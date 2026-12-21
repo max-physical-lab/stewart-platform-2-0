@@ -1,5 +1,5 @@
 """tools/rust_gate.sh (#1315): the one Rust gate that lint and the jobdesk task rust-lint run. It finds cargo the way lint does,
-never skips (#1283), and runs the same three cargo commands in order. The cargo here is a fake that logs its arguments."""
+never skips (#1283), and runs the same two cargo commands in order. The cargo here is a fake that logs its arguments."""
 
 import shutil
 import subprocess
@@ -13,7 +13,6 @@ GATE = ROOT / "tools" / "rust_gate.sh"
 COMMANDS = [
     "fmt --manifest-path rtcore/Cargo.toml --all -- --check",
     "clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings",
-    "clippy --locked --manifest-path rtcore/Cargo.toml -p sp2-py --features extension-module -- -D warnings",
 ]
 
 
@@ -67,7 +66,7 @@ def test_without_cargo_the_gate_fails_before_any_cargo_command_and_names_the_fix
     assert "rustup toolchain install 1.100.1" in res.stderr
 
 
-def test_the_gate_runs_the_three_cargo_commands_in_order_with_the_cargo_it_found(repo, tmp_path):
+def test_the_gate_runs_the_two_cargo_commands_in_order_with_the_cargo_it_found(repo, tmp_path):
     log = tmp_path / "cargo.log"
     bin_dir = tmp_path / "bin"
     _fake_cargo(bin_dir, log)

@@ -1,8 +1,7 @@
 //! Pure deterministic control core for Stewart Platform 2.0.
 //!
 //! Zero OS I/O and zero heap allocation on the 800 Hz tick hot path.
-//! Shared as the single source of truth by `sp2-daemon` (live/emu) and
-//! `sp2-py` (Python simulation and offline evaluation).
+//! Shared as the single source of truth by `sp2-daemon` (live/emu).
 
 pub mod clock;
 pub mod engine;

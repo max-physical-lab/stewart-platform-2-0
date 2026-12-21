@@ -87,7 +87,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | 項目 | 內容 | 說明 |
 |---|---|---|
 | `host/` | 唯一控制器 `host.server`：動詞表、模式、安全閘、校正、錄製、主機端的 `host.client` | [`architecture.md`](docs/architecture.md)（主機、實機與模擬機、停止） |
-| `rtcore/` | Rust 硬即時控制核心工作區（`sp2-core`、`sp2-daemon`、`sp2-py`）：800 Hz 無鎖控制迴圈與單一實作核心 | [`architecture.md`](docs/architecture.md) |
+| `rtcore/` | Rust 硬即時控制核心工作區（`sp2-core`、`sp2-daemon`）：800 Hz 無鎖控制迴圈與單一實作核心 | [`architecture.md`](docs/architecture.md) |
 | `web/` | 頁面（`index.html` 實機監控、`agent.html` 唯讀、`control.html` 操作、`replay.html` 回放、`script.html` Routine 規劃）與其模組 | [`architecture.md`](docs/architecture.md)（介面、viewer、控制頁） |
 | `twin/` | CAD → 資產與 MJCF：STEP 讀取、零件分類、關節量測、GLB、碰撞網格 | [`architecture.md`](docs/architecture.md)（CAD → 資產管線） |
 | `space/` | 動作空間與碰撞：IK 分支追蹤、精確網格碰撞、`motion_space.json` 的生成 | [`architecture.md`](docs/architecture.md)（動作空間的 Python 實作） |

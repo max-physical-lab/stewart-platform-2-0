@@ -3,7 +3,6 @@ resolver = "3"
 members = [
     "crates/sp2-core",
     "crates/sp2-daemon",
-    "crates/sp2-py",
 ]
 default-members = [
     "crates/sp2-core",
