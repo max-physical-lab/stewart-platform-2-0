@@ -37,7 +37,7 @@ UP_GAP = (
     1.44,
     1.46,
 )  # s from "says enabled" to the power-up's end, drawn from the time it says enabled (bench 12-11: 1.46 s at most; #522)
-UP_READY = (
+UP_END_RANGE = (
     UP_ENABLE[0] + UP_GAP[0],
     UP_ENABLE[1] + UP_GAP[1],
 )  # s from the supply: the span in which a power-up ends (what a test waits past)
