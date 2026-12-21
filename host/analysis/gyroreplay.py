@@ -2,8 +2,8 @@
 `rtcore/crates/sp2-daemon/tests/gyro_replay.rs`.
 
 One stretch of a REAL tape (its raw ESP lines and arrival times, each leg's reads as the engine saw them arrive) and the slips the test adds
-to it: a crank slip happens downstream of the encoders, so only the gyro's stream changes. A slip's plate rate is what
-`host/analysis/gyroresidual.py` injects (`slip_move`: the plate's rotation when the cranks turn without the encoders; a minimum-jerk step of the
+to it: a crank slip happens downstream of the encoders, so only the gyro's stream changes. A slip's plate rate is injected here
+(`slip_move`: the plate's rotation when the cranks turn without the encoders; a minimum-jerk step of the
 given duration through the sensor's 41 Hz filter), in the plate's frame: the test turns it into counts with the inverse of the alarm's own mount.
 
     uv run python -m host.analysis.gyroreplay TAPE --rig RIG --start S --secs N --onsets T... --out rtcore/testdata/gyro_replay.json
@@ -17,12 +17,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import sosfilt
+from scipy.signal import butter, sosfilt
+from scipy.spatial.transform import Rotation
 
-from host.analysis import gyroresidual as G
+from host.cal import imudyn as D
 from host.link import reads as rd
 from host.sense import imumount as IM
 from host.tapes import tape as _tape
@@ -38,6 +40,8 @@ SLIPS = (
     ("three_legs_same_sign", (0, 2, 4), (1, 1, 1)),
 )
 TAIL_S = 0.4  # how long after a slip's start its pulse is kept (the filter's ring-out)
+DPS = 180.0 / math.pi
+DLPF_HZ = IM.RANGE.gyro_bw_hz  # the sensor's gyro filter in every recording (imu cfg 1 1 3): modelled as a 2nd-order Butterworth
 
 
 def us(x) -> list:
@@ -106,10 +110,34 @@ def pose_at(ik: CrankIK, st: dict, t_us: int) -> np.ndarray:
     return ik.forward(np.array(q), np.asarray(st["guess_pose"][min(tick, len(st["guess_pose"]) - 1)], float))
 
 
+def slip_move(ik: CrankIK, pose: np.ndarray, legs: tuple, signs: tuple, deg: float) -> dict:
+    """The plate's step when the cranks of `legs` turn by deg*sign without the encoders (the belts' teeth skip downstream of the motor shaft):
+    the rotation (body frame, rad), the pose change (mm, deg). ValueError when the platform cannot close there."""
+    q = ik.solve(pose)
+    dq = np.zeros(6)
+    dq[list(legs)] = np.radians(deg) * np.asarray(signs, float)
+    pose1 = ik.forward(q + dq, pose)
+    R0, R1 = D.rotations(np.array([pose, pose1]))
+    rv = Rotation.from_matrix(R0.T @ R1).as_rotvec()
+    return {"rotvec": rv, "dpose": pose1 - pose, "rot_deg": float(np.linalg.norm(rv) * DPS)}
+
+
+def slip_profile(rv: np.ndarray, dur: float, t: np.ndarray) -> np.ndarray:
+    """The plate's rate (rad/s, body frame) over `t` s after the slip begins: the rotation `rv` made in `dur` s on a minimum-jerk path (a smooth,
+    one-piece step; the real shape is not measured)."""
+    x = np.clip(t / dur, 0.0, 1.0)
+    shape = np.where((t > 0) & (t < dur), 30 * x**2 * (1 - x) ** 2 / dur, 0.0)
+    return shape[:, None] * rv[None, :]
+
+
+def dlpf_sos():
+    return butter(2, DLPF_HZ, fs=1000.0, output="sos")
+
+
 def pulse(rv: np.ndarray, dur: float, t_imu: np.ndarray) -> np.ndarray:
-    """(n, 3) rad/s at each IMU sample time after the slip's start: the slip through the sensor's filter (`gyroresidual.pulse_on_grid`'s model)."""
+    """(n, 3) rad/s at each IMU sample time after the slip's start: the slip through the sensor's filter."""
     tf = np.arange(0.0, TAIL_S + dur, 1e-3)
-    y = sosfilt(G.dlpf_sos(), G.slip_profile(rv, dur, tf), axis=0)
+    y = sosfilt(dlpf_sos(), slip_profile(rv, dur, tf), axis=0)
     return np.column_stack([np.interp(t_imu, tf, y[:, j], right=0.0) for j in range(3)])
 
 
@@ -121,7 +149,7 @@ def slips(ik: CrankIK, st: dict, onsets_s: tuple[float, ...]) -> list[dict]:
             for on in onsets_s:
                 t_on = st["from_us"] * 1e-6 + on
                 pose = pose_at(ik, st, int(t_on * 1e6))
-                mv = G.slip_move(ik, pose, legs, signs, SLIP_DEG)
+                mv = slip_move(ik, pose, legs, signs, SLIP_DEG)
                 first = int(np.searchsorted(t_imu, t_on))
                 after = t_imu[first:] - t_on
                 after = after[after < TAIL_S + dur]
