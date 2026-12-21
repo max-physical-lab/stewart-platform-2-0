@@ -1,5 +1,5 @@
 """Parity of the follow check across its two implementations: the C core's `follow_check` (firmware/g474/core/fw_reads.c, run
-through the emulator library over a hardened core) and host/link/reads.py `follow_stalls` on a recorded run.
+through the emulator library over the C core) and host/link/reads.py `follow_stalls` on a recorded run.
 
 One frozen-reads scenario (firmware/g474/test/ut_follow_diag.c's hang, on the emulator's crude plant): every leg sweeps, leg 2's
 drive is then frozen deaf to F5 while the sweep continues, and the C core faults it. The reads the core actually took during the
@@ -38,7 +38,7 @@ def _world() -> SettingsWorld:
     rng = np.random.default_rng(3)
     clocks = cold_clocks(3)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    return SettingsWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0, hardened=True))
+    return SettingsWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0))
 
 
 class _Run:
