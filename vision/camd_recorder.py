@@ -55,7 +55,7 @@ class BoardRecorder:
     def start(
         self, name: str, mode: str, seconds: float, *, out_dir: Path, camera_info: dict, target_info: dict
     ) -> Path:
-        """Create <out_dir>/<name>/ (info.json, rows.jsonl) and make it current. Raises Busy: one recording
+        """Create <out_dir>/<name>/ (its info file and its rows file) and make it current. Raises Busy: one recording
         at a time, and recordings are never overwritten."""
         with self.lock:
             if self.rec:
