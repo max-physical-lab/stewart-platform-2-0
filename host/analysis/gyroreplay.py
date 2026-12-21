@@ -37,7 +37,6 @@ SLIPS = (
     ("single_leg3_minus", (3,), (-1,)),
     ("three_legs_same_sign", (0, 2, 4), (1, 1, 1)),
 )
-SAMPLE_RATE_HZ = 200.0
 TAIL_S = 0.4  # how long after a slip's start its pulse is kept (the filter's ring-out)
 
 
