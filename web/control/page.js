@@ -229,6 +229,7 @@ export function build(app, link, first) {
   const events = (m) => routeEvent(W, m, (t) => now.alert(t));
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
   store.subscribe((s) => s.power, (p) => ghost.visible(p === ON && bar.ghost())); // the ghost follows the store's power: the one power the gate reads too
+  ghost.visible(powered() && bar.ghost()); // subscribers fire on a change only: the seeded power is applied once here, or the ghost's default-visible root shows on a page opened unpowered
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera);

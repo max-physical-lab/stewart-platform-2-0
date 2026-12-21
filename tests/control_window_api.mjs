@@ -51,7 +51,7 @@ export function instrumented(src = MAIN) {
 // The page as build(app, link, first) leaves it: `api` is what build returns, `win` every top-level name of build (a window, a
 // local function, a value), `app` the 3D app the page was given, `probe` the ball the gate's hello would build (the page's `ball`
 // is null until a simulated plant says so; its members are read from this one).
-export async function buildPage() {
+export async function buildPage(first = FIRST) {
   const imports = await importsOf();
   const names = Object.keys(imports);
   const win = {};
@@ -59,7 +59,7 @@ export async function buildPage() {
   const app = makeApp(RIG);
   const build = make(...names.map((n) => imports[n]), (o) => Object.assign(win, o));
   let api;
-  try { api = build(app, LINK, FIRST); } catch (e) {
+  try { api = build(app, LINK, first); } catch (e) {
     const m = /tabs\.(\w+) is not a function/.exec(e.message);
     if (m) throw new Error(`build() reads desk.tabs.${m[1]}, which desk.tabs does not have: renamed or removed (desk.tabs is pinned as DESK_TABS in control_window_api_data.mjs)`, { cause: e });
     throw e;
