@@ -4,9 +4,7 @@ the fake G474 itself sent and saw, and the close writes the `closed` row with th
 
 from __future__ import annotations
 
-import re
 import time
-from pathlib import Path
 
 import numpy as np
 
@@ -18,16 +16,6 @@ from host.rtclient.protocol import ENGINE_COUNTS, LINK_COUNTS
 from kin.crank import CrankIK
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
-
-ROOT = Path(__file__).resolve().parent.parent
-
-
-def _monitor_keys() -> set[str]:
-    """The keys the monitor's link panel reads (web/monitor/view.js linkFacts)."""
-    src = (ROOT / "web" / "monitor" / "view.js").read_text(encoding="utf-8")
-    body = src[src.index("const linkFacts") :].split(";", 1)[0]
-    return set(re.findall(r"link\.(\w+)", body))
-
 
 def _quiet(machine: RtMachine, board: FakeG474Pty) -> tuple[int, int]:
     """(the daemon's STATUS count, the board's) at a point where neither moves: the board is silent for QUIET_S, under the link's 0.3 s timeout,

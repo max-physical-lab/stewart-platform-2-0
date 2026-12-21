@@ -10,7 +10,6 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 LANE_LIB = ROOT / "tools" / "lane-lib.sh"
 FAKE_JOBDESK = ROOT / "tests" / "fake_jobdesk.sh"
-PLAT = ROOT / "tools" / "plat.sh"
 LOCKF = ROOT / "tools" / "lockf.sh"
 
 
