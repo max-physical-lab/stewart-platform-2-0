@@ -827,13 +827,31 @@ class RtMachine:
     def _kv(self, cmd: str, params: dict[str, Any]) -> dict[str, str]:
         return dict(tok.split("=", 1) for tok in self._call_rpc(cmd, params).split() if "=" in tok)
 
+    @staticmethod
+    def _kv_require(cmd: str, f: dict[str, str], *keys: str) -> None:
+        """Every key a kv reply is read for must be in it: a missing key is daemon/hub skew, refused here rather than read as a
+        measured default (#1677: level 0, supply 'off')."""
+        if missing := [k for k in keys if k not in f]:
+            raise ValueError(f"{cmd}: daemon reply {f!r} misses {' '.join(missing)}")
+
+    @staticmethod
+    def _kv_bool(cmd: str, f: dict[str, str], key: str) -> bool:
+        if f[key] == "true":
+            return True
+        if f[key] == "false":
+            return False
+        raise ValueError(f"{cmd}: {key}={f[key]!r} in the daemon reply is not true/false")
+
     def light(self, level: int) -> wire.LightState:
-        return wire.LightState(level=int(self._kv("light", {"level": int(level)}).get("level", "0")), seq=0)
+        f = self._kv("light", {"level": int(level)})
+        self._kv_require("light", f, "level")
+        return wire.LightState(level=int(f["level"]), seq=0)
 
     def fan(self, level: int) -> wire.FanState:
         f = self._kv("fan", {"level": int(level)})
+        self._kv_require("fan", f, "level", "pm", "duty", "kick")
         return wire.FanState(
-            int(f.get("level", "0")), int(f.get("pm", "0")), int(f.get("duty", "0")), f.get("kick") == "true", 0
+            int(f["level"]), int(f["pm"]), int(f["duty"]), self._kv_bool("fan", f, "kick"), 0
         )
 
     def motor_power(self, level: int) -> MpwrState:
@@ -842,8 +860,10 @@ class RtMachine:
         ):  # the supply's switch ends the turns-proven state; asking the supply does not (host/rules/zeros.py)
             self.end_turns_proven()
         f = self._kv("mpwr", {"level": int(level)})
-        self._motor_supply = "on" if f.get("on") == "true" else "off"
-        return MpwrState(self._motor_supply == "on", int(f.get("ms", "0")), int(f.get("dwell_ms", "0")), 0)
+        self._kv_require("mpwr", f, "on", "ms", "dwell_ms")
+        on, ms, dwell_ms = self._kv_bool("mpwr", f, "on"), int(f["ms"]), int(f["dwell_ms"])
+        self._motor_supply = "on" if on else "off"  # cached only from a complete reply (#1677)
+        return MpwrState(on, ms, dwell_ms, 0)
 
     def motor_supply(self) -> str | None:
         return self._motor_supply
