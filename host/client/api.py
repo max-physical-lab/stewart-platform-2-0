@@ -500,7 +500,9 @@ class Client:
         )
         parked = at_park(out["pose"])  # (the server's release rule)
         power = self.frame()["host"]["power"]
-        if parked and power["state"] == "on":  # (the release was sent before the hold that ended the move: the board's word lags it)
+        if (
+            parked and power["state"] == "on"
+        ):  # (the release was sent before the hold that ended the move: the board's word lags it)
             self.wait_for(lambda f: f["host"]["power"]["state"] != "on", PARK_OFF_S)
             power = self.frame()["host"]["power"]
         if parked and power["state"] == "off":
