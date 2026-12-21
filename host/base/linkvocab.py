@@ -323,7 +323,7 @@ class PortOpenError(LinkError):
 
 
 class Unanswered(LinkError):
-    """A command the G474 did not answer while its STATUS still flowed (realmachine.power: the link is then declared lost, the G474 not
+    """A command the G474 did not answer while its STATUS still flowed (RtMachine.power: the link is then declared lost, the G474 not
     hearing us). Kept apart from a link that dropped under the command: with every leg silent it is the drives' state (a reboot waits on a
     drive with no motor power: host/served/realsession.py reprobe), not the board's silence."""
 

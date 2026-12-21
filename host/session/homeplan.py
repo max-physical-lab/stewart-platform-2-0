@@ -29,7 +29,7 @@ def home_plan(
 ):
     """The way from `start` to `home` certified in the motion space (host/safety/guard.py move: ValueError if it leaves it) and planned
     (host/rules/plan.py plan_path, at `speed` of the fastest: WAY_SPEED for a way home, a page's Go sets its own); its crank acceleration at the tick
-    is held to the cap here (host/safety/accel.py: ValueError, refused before it runs; the runtime guard in realrun is the detector).
+    is held to the cap here (host/safety/accel.py: ValueError, refused before it runs; the runtime guard, the daemon's (seen as telemetry in host/served/rtrun.py), is the detector).
     `progress(stage, fraction)` hears each stage (a way out's walk its own: host/safety/guard.py; fraction None: a stage not measured), `cancelled()`
     stops a way out between samples."""
     from ..safety import admission

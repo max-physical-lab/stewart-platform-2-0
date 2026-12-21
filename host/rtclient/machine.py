@@ -87,7 +87,7 @@ def _calib_to_daemon_config(
 
 
 class _AuxLink:
-    """Minimal LinkCore AUX facade over `sp2-daemon` so `espaux`, `TiltWatch`, `realsense`, `recimu` and recordings work on `RtMachine`."""
+    """Minimal AUX facade over `sp2-daemon` so `espaux`, `TiltWatch`, `realsense`, `recimu` and recordings work on `RtMachine`."""
 
     msg = None
     stopped: Any = None
@@ -245,7 +245,7 @@ class RtMachine:
         self._jumps_last, self._jumps_lock, self._opened = 0, threading.Lock(), False
         self._relabels_seen: tuple[tuple[int, ...], tuple[float, ...]] | None = None
         # zero under rtcore: the daemon's judge trips on a whole-turn read under drive (sp2-core engine: a driven relabel is a trip), and
-        # RtRunner's doubt seam ends the proof (#1282); `jumps` counts those too, as the Python runner's count does
+        # RtRunner's doubt seam ends the proof (#1282); `jumps` counts those too
         self.driven_jumps: tuple[int, ...] = (0,) * 6
         # the last motion in hand the daemon abandoned and the watchdog has not taken yet (`motion_abandoned` events, #1525: take_abandon)
         self._abandoned: Abandon | None = None
@@ -259,14 +259,12 @@ class RtMachine:
         self._reconnecting = False
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
-        # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
+        # host_silence(); logged by LinkWatch (host/link/linkwatch.py)
         # (host s, HealthMsg); the host s is None while untimed: no link offset yet
         self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)
         self._health_lock = threading.Lock()
         self._health = LinkWatch(self.log, self.health, {})
-        self._thermal = (
-            stallctx.thermal()
-        )  # read as each daemon stall arrives: the level then, as the Python watch logged it
+        self._thermal = stallctx.thermal()  # read as each daemon stall arrives: the level then
         # a held silence of the link reader asks for the machine's picture here (`thread_hold`), as StallWatch asks its snapshot (#1272)
         self._snapshot = stallctx.Snapshot(self._stall_context)
         # the stop outcomes heard (`stop_outcome`, #1303): close() waits for the one of its own stop before the daemon ends
@@ -310,8 +308,7 @@ class RtMachine:
             # The daemon's link watch runs (link_watch.rs): it is started before the IPC thread that answered the ping, and a daemon whose watch
             # did not start exits without answering (sp2-daemon lib.rs run_daemon). The link-stall metric's evidence that a watch ran in this
             # session (host/analysis/linkstall.py): without it a session with no silence is NOT MEASURED, never 0 (#1272). It says the watch's
-            # thread was started, not that it has looked, nor that it lives on (a later panic of it is not seen: as the Python StallWatch's
-            # thread); a stale socket file answers nothing (no listener). Its silences reach this log through the daemon's event ring, so a
+            # thread was started, not that it has looked, nor that it lives on (a later panic of it is not seen); a stale socket file answers nothing (no listener). Its silences reach this log through the daemon's event ring, so a
             # session that lost events (`rt_events_dropped`) reads its counts as a lower bound (linkstall `at_least`).
             self.log.add("stall_watch", who="rust")
             budget = open_telemetry_s(self._rate_hz, self.clock)
@@ -333,7 +330,7 @@ class RtMachine:
 
     def close(self, stop: bool = True) -> None:
         up = self.lost is None
-        # the link's counters as it closes, read while the daemon's telemetry is still there (the Python link's close row, #1325)
+        # the link's counters as it closes, read while the daemon's telemetry is still there (the link's close row, #1325)
         closing = self.stats if self._snap() is not None else None
         client, self._client, proc, self._proc = self._client, None, self._proc, None
         opened = client is not None or proc is not None
@@ -510,7 +507,7 @@ class RtMachine:
         return out
 
     def to_status(self, snap: Telemetry) -> Status:
-        """The Status the Python runner gives (host/base/linkvocab.py): each drive's encoder read time and the STATUS's now and off in G474
+        """The Status of host/base/linkvocab.py: each drive's encoder read time and the STATUS's now and off in G474
         s, the legs qok does not set unknown (NaN t and q). #1327: t was this snapshot's time for every valid drive, so a silent drive's
         reads seemed to advance until the G474 gave up on it."""
         valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
@@ -702,10 +699,10 @@ class RtMachine:
             try:
                 text = self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
             except ValueError as e:
-                # the G474's refusal: the zero did not move, and the log says so after the row above, as the Python link's reply row
+                # the G474's refusal: the zero did not move, and the log says so after the row above (the reply row)
                 self.log.add("reply", action="origin", ok=False, text=str(e))
                 raise
-            # (a lost reply, LinkError, has no reply row: whether it applied is not known, as on Python)
+            # (a lost reply, LinkError, has no reply row: whether it applied is not known)
             self.log.add("reply", action="origin", ok=True, text=text)
             self.calib = new
 
@@ -756,7 +753,7 @@ class RtMachine:
         try:
             self._call_rpc("config", {"cfg": _cfg_patch(self.calib, tuple(q_ref.get(i) for i in range(wire.N)))})
         finally:
-            # that CONFIG names these legs once; the daemon's later ones name the keeper's reference again, as the Python link's do
+            # that CONFIG names these legs once; the daemon's later ones name the keeper's reference again (`refresh_ref`)
             self._ref_sent = None
             self.refresh_ref()
 
@@ -879,8 +876,7 @@ class RtMachine:
             self._spacing = (snap.spacing_violations, now)
 
     def _log_relabels(self, snap: Telemetry) -> None:
-        """A leg whose relabel count moved since the last frame is logged `turn_jump`: its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, where the
-        Python line has the STATUS before it)."""
+        """A leg whose relabel count moved since the last frame is logged `turn_jump`: its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, the read the last frame carried)."""
         seen, self._relabels_seen = self._relabels_seen, (tuple(snap.relabels), tuple(snap.q_read))
         if seen is None:
             return
@@ -1019,7 +1015,7 @@ class RtMachine:
 
     def _on_board_state(self, ev: dict[str, Any]) -> None:
         """The G474's STATUS reported a state other than the last the daemon read on this connection (sp2-daemon `BoardState`, #1546): the
-        Python link's row (host/link/faulttext.py `log`: `state`, `was`, `drives`, `fault`), written when the state differs from the last this host
+        row (host/link/faulttext.py `log`: `state`, `was`, `drives`, `fault`), written when the state differs from the last this host
         told, so a reconnect into the state the board was in tells nothing."""
         state = str(ev["state"])
         if state != self._board_state_seen:
@@ -1128,9 +1124,9 @@ class RtMachine:
     def _on_run_gap(self, ev: dict[str, Any]) -> None:
         """A run gap of the daemon (link_watch.rs RunGap, #1303): its watch thread woke `ms` late. That thread is not the RT tick (which runs
         SCHED_FIFO and may have run), so this is no "whole process not run": it is logged as `process_stall` with `who="rust"`, and the
-        link-stall metric counts it apart from the Python hub's own run gaps (host/analysis/linkstall.py DAEMON). `core_wait_ms` near `ms`:
+        link-stall metric counts it apart from the hub's own run gaps (host/analysis/linkstall.py DAEMON). `core_wait_ms` near `ms`:
         the machine's other load held it off. A field the daemon did not send is None, never 0.
-        Not observed on the RT path (Parity-drop, Agent0 12-19): the hub process's own Python run gaps (host/base/stallwatch.py). The hub
+        Not observed on the RT path: the hub process's own run gaps (host/base/stallwatch.py). The hub
         still carries Stop, the pose stream, power and the lease there, but RtRunner starts no StallWatch."""
         self.log.add(
             "process_stall",

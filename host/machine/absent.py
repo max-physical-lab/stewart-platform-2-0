@@ -26,22 +26,22 @@ CAUSES = ("no_board", "port_held", "refused", "no_answer", "restarting")
 
 
 class AbsentMachine:
-    """Duck-typed as host/served/realmachine.RealMachine for what the session and the frames read; nothing here touches a device."""
+    """Duck-typed as the live machine, RtMachine (host/rtclient/machine.py), for what the session and the frames read; nothing here touches a device."""
 
     msg = None
     qok = 0
     hold_enable: str | None = None
     has_firmware = False  # (no G474 answers: there are no HEALTH frames)
-    zeros_unverified: str | None = None  # (set by the session once the machine is up: RealMachine)
+    zeros_unverified: str | None = None  # (set by the session once the machine is up: the live machine)
     zeros_injected: str | None = (
-        None  # (RealMachine's: a live test's injected doubt; no device, so only the flag is kept)
+        None  # (the live machine's: a live test's injected doubt; no device, so only the flag is kept)
     )
-    clock = None  # (RealMachine's link clock: none while no device is there)
+    clock = None  # (the live machine's link clock: none while no device is there)
     adoptable: frozenset = frozenset()
     expect = 0
-    reader_failed: str | None = None  # (RealMachine's: a device's reader thread; none here)
-    link = None  # (RealMachine's LinkCore: none while no device is there)
-    calib = None  # (the session sets it: Session.calib is the machine's; RealMachine's is its link's)
+    reader_failed: str | None = None  # (the live machine's: a device's reader thread; none here)
+    link = None  # (RtMachine.link, the AUX facade: none while no device is there)
+    calib = None  # (the session sets it: Session.calib is the machine's; the live machine's is its own)
 
     def __init__(self, why: str, cause: str = "no_board"):
         self.update(why, cause)

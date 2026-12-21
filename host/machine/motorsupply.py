@@ -21,7 +21,7 @@ DWELL_S = float(const("MPWR_DWELL_S"))  # the off-dwell the G474 refuses an ON i
 
 
 def supply(health: list) -> str | None:
-    """'on' or 'off' as the last HEALTH says (`health`: LinkCore.health(), (t, HealthMsg) pairs); None: no HEALTH yet, or one of a firmware without the switch."""
+    """'on' or 'off' as the last HEALTH says (`health`: RtMachine.health(), (t, HealthMsg) pairs); None: no HEALTH yet, or one of a firmware without the switch."""
     if not health or health[-1][1].mpwr is None:
         return None
     return "on" if health[-1][1].mpwr.on else "off"

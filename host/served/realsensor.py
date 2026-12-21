@@ -48,7 +48,7 @@ def measured_plate(host: Any) -> tuple | None:
 
 
 def poll_sensor(runner: Any, sensor: Any) -> None:
-    """Poll `sensor` into `runner.host` and latch its first fault (shared by RealRunner and RtRunner)."""
+    """Poll `sensor` into `runner.host` and latch its first fault (RtRunner's tick calls it)."""
     frames = sensor.poll()
     for f in frames:
         runner.host.frame(f)

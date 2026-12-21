@@ -47,7 +47,7 @@ ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motio
 
 class EnableGate(Protocol):
     """What the Enable gate reads and sets on a machine: the whole-turn check (host/safety/lastpose.py Keeper attaches itself as
-    `enable_check`) and the hold (`hold_enable`: the calibration journal's, or the check's own). RealMachine and CMachine both have them."""
+    `enable_check`) and the hold (`hold_enable`: the calibration journal's, or the check's own). RtMachine and CMachine both have them."""
 
     enable_check: Callable[[], None] | None
     hold_enable: str | None
@@ -87,7 +87,7 @@ def enable_held_by_motion_only(held: str) -> bool:
 
 
 def check_enable(m: EnableGate) -> None:
-    """The one Enable gate, run by each machine's power("enable") before its POWER frame (RealMachine.power, CMachine.power): the whole-turn
+    """The one Enable gate, run by each machine's power("enable") before its POWER frame (RtMachine.power, CMachine.power): the whole-turn
     check first (it may set the hold), then the hold. Refused: EnableHeld (a ValueError) `enable: <why>` (the verdict code is its prefix, powerrules.held_code)."""
     if m.enable_check is not None:
         m.enable_check()
@@ -96,7 +96,7 @@ def check_enable(m: EnableGate) -> None:
 
 
 def enable_refusal(qok: int, owed: tuple | None) -> str | None:
-    """The Enable refusals a machine with a link makes itself (RealMachine.power, after check_enable): an ORIGIN still owed (linksup._relabel:
+    """The Enable refusals a machine with a link makes itself (RtMachine.power, after check_enable): an ORIGIN still owed (the relabel:
     the G474 angles are not the calibration's yet), and a leg with no position after a reset (STATUS.qok). None: none of them."""
     if owed is not None:
         return f"enable: the whole turns are not yet set on the G474 (an ORIGIN is owed: {owed})"
@@ -128,7 +128,7 @@ class MachineView(Protocol):
     RtMachine (host/rtclient/machine.py) answers over the daemon's link to the G474, AbsentMachine (host/machine/absent.py) while no device is
     plugged in, CMachine (host/emu/cmachine.py) is the simulated G474. host/safety/powerview.py and host/tapes/runlog.py
     read this view. The Enable gate (`check_enable`, run by both machines' power;
-    its whole-turn check is the keeper of host/safety/lastpose.py, whose GateMachine is what RealMachine and CMachine both answer).
+    its whole-turn check is the keeper of host/safety/lastpose.py, whose GateMachine is what RtMachine and CMachine both answer).
     """
 
     def status(self) -> Status: ...
@@ -174,7 +174,7 @@ class MachineView(Protocol):
 
 class AuxLink(Protocol):
     """The link surface the ESP32-C3 tunnel (host/machine/espaux.py, espota.py) reads: the AUX lines, the link's clock, log, lock and
-    command seq. The rtcore machine's facade (host/rtclient/machine.py _AuxLink) is its one implementation (#1303: the Python LinkCore retired)."""
+    command seq. The facade of RtMachine (host/rtclient/machine.py `_AuxLink`) is its one implementation."""
 
     clock: Clock
     log: EventLog

@@ -142,7 +142,7 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
             sess.calib, doc, sess.calib.zero
         )  # (the running zero stays; the rev and the host keys are the file's)
         m = sess.machine
-        # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RealMachine.set_calib, #525; first: it reads the
+        # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RtMachine.set_calib, #525; first: it reads the
         # calibration the machine holds to see a whole-turn change)
         if m is not None and hasattr(m, "set_calib"):
             try:

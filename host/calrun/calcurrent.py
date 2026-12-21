@@ -56,7 +56,7 @@ def _checked(s, m, ma: list[float]) -> list[int]:
 
 def _publish(s, m, new: calmodel.Calib) -> None:
     """The one way a current reaches the machine, under the writer's lock: the session's calibration and the off G474's CONFIG (the supervision
-    sends it at once: RealMachine.set_calib)."""
+    sends it at once: RtMachine.set_calib)."""
     m.set_calib(new)
     s.calib = new
 

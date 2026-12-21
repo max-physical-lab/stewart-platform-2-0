@@ -27,7 +27,7 @@ FLAG_CLEARABLE = 64
 # the telemetry's link counters in their order (then max_gap, f64), as rtcore/crates/sp2-daemon/src/link_stats.rs names them (#1325)
 LINK_COUNTS = ("sent", "dropped", "status", "missed", "bad", "losses", "reconnects", "enables_acked")
 # the engine's counts after them, in their order: the pose filter's crank checks (#1515), the motions `invalidate_motion` abandoned (#1325)
-# the holds it re-aimed where it found the machine again (`resynced`, the host's own count on the Python runner: #1540) and the ticks the pose
+# the holds it re-aimed where it found the machine again (`resynced`, #1540) and the ticks the pose
 # filter stood outside the error ball of the certified stream targets (`tube_exits`, sp2-core tube.rs: #1539)
 ENGINE_COUNTS = ("crank_shortfalls", "crank_unverified", "crank_budget_out", "abandons", "resynced", "tube_exits")
 
@@ -64,8 +64,8 @@ class Telemetry(NamedTuple):
     relabels: tuple[int, ...]
     back: tuple[int, ...] | None = None
     spacing_violations: int = 0  # the pose filter's steps at a spacing outside its declared window: nonzero = a stream broke its bound (#1495)
-    # the link's counters, as the daemon's serial thread counts them (rtcore link_stats.rs, #1325): the Python link's names and meanings
-    # so the frame's host.link reads the same on both runners
+    # the link's counters, as the daemon's serial thread counts them (rtcore link_stats.rs, #1325): the names and meanings the link has always had
+    # so the frame's host.link reads the same on every runner
     link: dict[str, float] | None = None
     # the engine's counts (#1325): the pose filter's steps its crank check could not prove (shortfalls, unverified), its ticks whose work budget
     # ran out (#1515), and the motions a stall or a link interruption abandoned

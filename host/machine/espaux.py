@@ -1,4 +1,4 @@
-"""The ESP32-C3 behind the G474 (firmware/g474/core/fw_aux.h): one line to it and the lines it answers (RealMachine.esp, the `esp` verb).
+"""The ESP32-C3 behind the G474 (firmware/g474/core/fw_aux.h): one line to it and the lines it answers (RtMachine.esp, the `esp` verb).
 
 The G474 is a tunnel here: it sends our line on (AUX, answered by a REPLY once queued) and passes up every line the ESP sends that is
 not its heartbeat (AUXLINE), unread. What the lines mean is the ESP's (firmware/esp32c3-link/src/main.cpp lists its commands). So an

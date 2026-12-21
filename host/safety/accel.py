@@ -151,14 +151,14 @@ def guard_readings(t: ArrayLike, q_rad: ArrayLike) -> tuple[NDArray[np.float64],
 
 
 class GuardTrip(RuntimeError):
-    """A runtime guard's trip (this cap, realrun's jump check): the drives are told stop and the session faults, the hub serves on
-    (realrun `_trip`; the user 2026-12-07). Not the host's death: that is any other exception of the tick (`_died`)."""
+    """A runtime guard's trip (this cap, or the relabel check of host/safety/lastpose.py): the drives are told stop and the session faults, the hub serves on
+    (the live trip is the daemon's, seen as telemetry in host/served/rtrun.py `on_telemetry`; the user 2026-12-07). Not the host's death: that is any other exception of the tick (`_died`)."""
 
 
 class AccelGuard:
-    """The runtime detector (realrun): the commanded crank of each tick. The first two commanded ticks after the drives come on set the
+    """The host's copy of the daemon's runtime detector (rtcore sp2-core safety/accel.rs `AccelGuard`, read the same way): the commanded crank of each tick. The first two commanded ticks after the drives come on set the
     velocity reference (the enable gap is a position step, bounded by the tick's jump check); from the third the guard reading is held
-    to the cap. `push` raises GuardTrip past it: the drives are stopped, the trip logged and shown, the host lives (realrun `_trip`)."""
+    to the cap. `push` raises GuardTrip past it: the drives are stopped, the trip logged and shown, the host lives."""
 
     def __init__(self) -> None:
         self.reset()
@@ -174,7 +174,7 @@ class AccelGuard:
         )
         self.dq: NDArray[np.float64] = np.zeros(
             6
-        )  # (deg) over dt after dt_prev (s): what realrun logs past half the cap (#384)
+        )  # (deg) over dt after dt_prev (s): what the runtime guard logs past half the cap (#384)
         self.dt = self.dt_prev = 0.0
 
     def push(self, t: float, q_rad: ArrayLike) -> None:

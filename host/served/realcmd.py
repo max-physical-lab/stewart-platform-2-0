@@ -107,7 +107,7 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
 
 
 def fw_log(live, page, msg: dict) -> None:
-    """fw.log: the console text of the G474, read with the reader held and the drives off (RealMachine.diag). Refused with its code
+    """fw.log: the console text of the G474, read with the reader held and the drives off (RtMachine.diag). Refused with its code
     (streaming, no_link, busy) as a ValueError, which the page gets as a refusal."""
     try:
         got = live.session.machine.diag(float(msg.get("wait", 1.0)))
@@ -133,7 +133,7 @@ def fw(live, page, msg: dict) -> None:
 
 
 def esp(live, page, msg: dict) -> None:
-    """esp.send / esp.flash / esp.lines: the ESP32-C3 behind the G474 (RealMachine.esp, esp_flash: host/machine/espaux.py, espota.py);
+    """esp.send / esp.flash / esp.lines: the ESP32-C3 behind the G474 (RtMachine.esp, esp_flash: host/machine/espaux.py, espota.py);
     a refusal is a ValueError."""
     m = live.session.machine
     if msg.get("action") == "send":

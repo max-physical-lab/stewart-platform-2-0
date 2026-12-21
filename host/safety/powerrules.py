@@ -53,7 +53,7 @@ class View:
         int, ...
     ] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)
     held: str | None = (
-        None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
+        None  # the machine's Enable hold (RtMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
     )
     motor: str | None = (
         None  # the motor supply switch as the G474's last HEALTH says (host/machine/motorsupply.py): 'on' / 'off'; None: no switch to tell

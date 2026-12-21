@@ -1,4 +1,4 @@
-"""A firmware image to the ESP32-C3 through the G474 (RealMachine.esp_flash, the `esp flash` verb): the ESP's end is
+"""A firmware image to the ESP32-C3 through the G474 (RtMachine.esp_flash, the `esp flash` verb): the ESP's end is
 firmware/esp32c3-link/src/ota.h, the line format firmware/esp32c3-link/src/otaline.h.
 
     ota begin <size> <md5>   ->  ota ready …

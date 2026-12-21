@@ -56,7 +56,7 @@ class Log(Protocol):  # host/log's EventLog: add(kind, **fields)
 
 
 class GateMachine(Protocol):
-    """The machine the keeper judges and holds: RealMachine (its link) or CMachine (the simulated G474: its reads are the plant's, so it never
+    """The machine the keeper judges and holds: RtMachine (the live one) or CMachine (the simulated G474: its reads are the plant's, so it never
     relabels a leg, and its `rx` is the plant's now). The keeper sets `enable_check` on it; `check_enable` (host/machine/machine.py) runs it."""
 
     enable_check: Callable[[], None] | None
@@ -87,8 +87,8 @@ class GateMachine(Protocol):
 
 @runtime_checkable
 class RefHolder(Protocol):
-    """A machine that keeps the CONFIG's reference elsewhere than its own CONFIG: the rtcore machine, whose sp2-daemon writes CONFIG on
-    its own (host/rtclient/machine.py `refresh_ref`, #1513). The Python link asks `boot_ref` at each CONFIG and is not one."""
+    """A machine that keeps the CONFIG's reference elsewhere than its own CONFIG: RtMachine, whose sp2-daemon writes CONFIG on
+    its own (host/rtclient/machine.py `refresh_ref`, #1513). A machine that sends its own CONFIG asks `boot_ref` at each one and is not one."""
 
     def refresh_ref(self) -> None:
         """`boot_ref`'s answer may have moved: send it again if it did."""

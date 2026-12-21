@@ -1,4 +1,4 @@
-"""Thin Python runner delegating the 800 Hz tick loop to `sp2-daemon` (host/rtclient/)."""
+"""Thin runner delegating the 800 Hz tick loop to `sp2-daemon` (host/rtclient/)."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ class RtRunner:
     sent_log: Any = None
     _tape_rec: Any = None
     beat_at: float | None = None
-    # the loop thread (rt-sync): public, the name the Python runner gives it (tests/test_real_safety.py `ticking`, #1527)
+    # the loop thread (rt-sync): public, the name tests/test_real_safety.py `ticking` reads (#1527)
     thread: threading.Thread | None = None
     _held: Any = None
     _traj: Any = None
@@ -195,7 +195,7 @@ class RtRunner:
                 for t, s in timed:
                     sink.append((t, np.asarray(s.q_cmd, dtype=float)))
             if (rec := self._tape_rec) is not None:
-                # each drive's read time (G474 s) and the clock fit that maps it (the daemon's, as mirror_host keeps it), as the Python runner's
+                # each drive's read time (G474 s) and the clock fit that maps it (the daemon's, as mirror_host keeps it), as the tape keeps them
                 # tape keeps them (#1327: every read was stamped with its STATUS's arrival, θ 0)
                 nan, theta = float("nan"), self.host.sync.theta
                 for t, s in timed:
@@ -243,7 +243,7 @@ class RtRunner:
                     Reading(st.t.copy(), q_a.copy(), np.zeros(6))
                     if self.host.enc is None
                     else self.host.enc.update(replace(st, q=q_a))
-                )  # (each drive's G474 read time, as the Python runner's: #1327 stamped every read now)
+                )  # (each drive's own G474 read time, #1327)
                 self.host.sync.theta = self.machine.theta(snap)
 
     def _loop(self) -> None:

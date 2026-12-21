@@ -207,7 +207,7 @@ class Facts:
     absent_why: str | None = None  # its words (the open's failure)
     unread: tuple[int, ...] = ()  # the legs with no encoder read (an open session's STATUS: a leg's q or t not finite)
     host_dead: str | None = None
-    link_lost: str | None = None  # an open session's link is down (RealMachine.lost)
+    link_lost: str | None = None  # an open session's link is down (RtMachine.lost)
     state: str = "off"  # the firmware's power state (STATUS)
     fault: str | None = None
     pose_lost: str | None = None  # Host.lost

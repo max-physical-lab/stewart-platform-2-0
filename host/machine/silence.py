@@ -28,7 +28,7 @@ class HostSilence:
 
 
 def of(health: list) -> HostSilence | None:
-    """The silence as the last HEALTH says (`health`: LinkCore.health(), (t, HealthMsg) pairs); None: no HEALTH yet, or a firmware without the tail."""
+    """The silence as the last HEALTH says (`health`: RtMachine.health(), (t, HealthMsg) pairs); None: no HEALTH yet, or a firmware without the tail."""
     if not health or health[-1][1].quiet is None:
         return None
     episodes, now, longest_ms = health[-1][1].quiet

@@ -74,7 +74,7 @@ def _key(m: wire.HealthMsg) -> tuple:
 
 class LinkWatch:
     def __init__(self, log, health: Callable[[], list], stats: dict | Callable[[], dict]):
-        """`health()`: the link's [(t, HealthMsg)], oldest first (LinkCore.health: takes its lock, so never call this holding it)."""
+        """`health()`: the link's [(t, HealthMsg)], oldest first (RtMachine.health: takes `_health_lock`, so never call this holding it)."""
         self.log, self.health, self.stats = log, health, stats
         self.last: wire.HealthMsg | None = None
         self.last_key: tuple | None = None

@@ -237,7 +237,7 @@ def open_machine(
     link_timeout: float | None = None,
     adoptable: frozenset[int] = frozenset(),
 ):
-    """(a RealMachine, opened, and what to close after it: the emulator process if any). `emu`: its launch arguments. `adoptable`: the
+    """(an RtMachine, opened, and what to close after it: the emulator process if any). `emu`: its launch arguments. `adoptable`: the
     CRCs an unsettled journal operation may have left the G474 holding (host/calrun/reconcile.py journal_crcs), accepted at the handshake."""
     emulator = None
     device = spec.device
@@ -256,7 +256,7 @@ def open_machine(
 def require_rtcore() -> None:
     """A REAL machine runs on the rtcore daemon or does not start (#1346 A2, #1429): the one gate for a REAL open. realbuild.build calls it
     first (fail-fast: a refused start opens nothing), and _open_link calls it before any machine is built, so the relink (Session.opened)
-    cannot fall through to the Python RealMachine. The runner decision and the refusal's wording live in env.py (rtenv.real_refusal)."""
+    cannot reach a runner other than rtcore. The runner decision and the refusal's wording live in env.py (rtenv.real_refusal)."""
     why = rtenv.real_refusal()
     if why is not None:
         raise MachineRefused(why)
@@ -272,7 +272,7 @@ def _open_link(
     adoptable: frozenset[int],
 ):
     if spec.kind == "real":
-        require_rtcore()  # every REAL open, start and relink alike, passes here: no REAL spec reaches RealMachine on another runner (#1429)
+        require_rtcore()  # every REAL open, start and relink alike, passes here: no REAL spec reaches a runner other than rtcore (#1429)
         # fail closed (#1565): the daemon checks the G474's firmware only against an expected fw it is given, and skips the check when it gets none.
         # A REAL calibration without meta.fw would therefore connect to any firmware; refuse it here, before any link is built, for every REAL open.
         if calib.expected_fw is None:
