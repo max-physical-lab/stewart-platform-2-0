@@ -97,6 +97,7 @@ pub struct Tube {
     margin: f64,
     exits: u64,
     streaks: u64,
+    overflow: u64,
     outside: bool,
 }
 
@@ -116,6 +117,7 @@ impl Tube {
             margin: TURN_SHARE,
             exits: 0,
             streaks: 0,
+            overflow: 0,
             outside: false,
         }
     }
@@ -138,6 +140,11 @@ impl Tube {
         self.streaks
     }
 
+    /// The targets dropped from the chain's start for want of room (zero for a stream within `CHAIN_CAP` targets of lag).
+    pub fn overflow(&self) -> u64 {
+        self.overflow
+    }
+
     fn push(&mut self, target: &Pose) {
         if self.len == 0 {
             self.pts[0] = *target;
@@ -156,6 +163,7 @@ impl Tube {
             self.pts.copy_within(1..CHAIN_CAP, 0);
             self.len -= 1;
             self.aim_idx = self.aim_idx.saturating_sub(1).max(1);
+            self.overflow += 1;
         }
         self.pts[self.len] = *target;
         self.len += 1;
