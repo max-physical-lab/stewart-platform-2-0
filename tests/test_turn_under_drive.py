@@ -1,21 +1,14 @@
-"""#929: a leg's read that jumps a whole turn while its drive is on. The drive turns the shaft until the read matches the command again, so no
-later look at the angles sees it: the jump itself holds Enable (host/safety/lastpose.py _latch_driven), across a hub restart too, until a seed.
-The link's own tracking of which jumps were under drive has no
-daemon counterpart test yet; its cases are in #1561."""
+"""The reference's doubt across a hub restart and a rezero commit: a leg marked in doubt holds Enable through a restart, a commit of other legs
+leaves it held, and only a commit that proves it lifts the hold (#935). The whole-turn read under drive that marks a leg is the daemon's trip
+(tests/test_rtrun_trip_doubt.py)."""
 
 from types import SimpleNamespace
 from typing import Any, cast
-
-import pytest
 
 from host.link import wire
 from host.link.calmodel import TURN
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
-
-
-def _status(q0, t, state) -> Any:
-    return SimpleNamespace(qok=wire.QOK_ALL, status=SimpleNamespace(q=[q0] + [0.0] * 5, t=[t] * 6, state=state))
 
 
 def _machine():
@@ -30,26 +23,22 @@ def _machine():
         jumps=0,
         calib=calib,
     )
-    m.driven_jumps = (0,) * 6
     m.status = lambda: SimpleNamespace(state="stopped", q=[0.0] * 6)
     return cast(Any, m)
 
 
-def test_a_jump_under_drive_holds_though_the_angles_agree_and_the_next_session_holds_too(tmp_path):
+def test_a_marked_leg_holds_through_a_restart_and_only_its_own_proof_lifts_it(tmp_path):
     p = str(tmp_path / "last_pose.json")
     m = _machine()
     k = Keeper(m, p)
-    c.seed_last_pose(p, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL)
-    k.check()
-    assert k.held is None
-
-    m.driven_jumps = (0, 0, 1, 0, 0, 0)
-    k.check()  # the next look latches the jump and holds Enable
-    assert k.held is not None and "continuity leg 2" in k.held and m.hold_enable == k.held and k.doubted == (2,)
-
-    k.housekeep()  # the mark is written by the housekeeping pass, not the tick
+    c.seed_last_pose(
+        p, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL, doubt=(2,)
+    )  # the mark a run before this one left
     last = c.read_last_pose(p, k.frame())
     assert last is not None and last.doubt == (2,) and last.q == (0.0,) * 6
+
+    k.check()
+    assert k.held is not None and "continuity leg 2" in k.held and m.hold_enable == k.held and k.doubted == (2,)
 
     again = Keeper(_machine(), p)  # a hub restart: the angles agree with the file
     again.check()
@@ -84,14 +73,3 @@ def test_a_commit_of_another_leg_keeps_a_leg_the_continuity_check_found_a_turn_o
     k.seed(m.calib, None, proved=[0])
     kept = c.read_last_pose(k.path, k.frame())
     assert k.doubted == (1,) and m.hold_enable == k.held and kept is not None and kept.doubt == (1,)
-
-
-@pytest.mark.parametrize("first", ["check", "housekeep"])
-def test_a_jump_another_look_latches_holds_enable_and_doubts_its_leg(tmp_path, first):
-    m = _machine()
-    k = Keeper(m, str(tmp_path / "last_pose.json"))
-    c.seed_last_pose(k.path, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL)
-    m.driven_jumps = (1, 0, 0, 0, 0, 0)
-    getattr(k, first)()  # an Enable's check or a housekeeping pass gets there first
-    assert m.hold_enable is not None and "continuity leg 0" in m.hold_enable
-    assert k.held == m.hold_enable and k.doubted == (0,)

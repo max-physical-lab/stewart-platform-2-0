@@ -28,7 +28,6 @@ def _stub(clock):
         jumps=0,
         calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0),
     )
-    m.driven_jumps = (0,) * 6
     m.status = lambda: SimpleNamespace(state=m.state, q=list(m.q))
     return cast(Any, m)  # a test double: the Keeper's machine, duck-typed
 

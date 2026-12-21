@@ -131,7 +131,7 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_stream_verb.py": 1,
     "test_tiltwatch.py": 9,
     "test_trial_finish.py": 2,
-    "test_turn_under_drive.py": 4,
+    "test_turn_under_drive.py": 2,
     "test_unknown_ball_emu.py": 1,
     "test_vision_stream_guard.py": 1,
     "test_visioncal.py": 1,

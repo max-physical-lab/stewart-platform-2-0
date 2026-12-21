@@ -247,9 +247,6 @@ class RtMachine:
         # turn_jump line
         self._jumps_last, self._jumps_lock, self._opened = 0, threading.Lock(), False
         self._relabels_seen: tuple[tuple[int, ...], tuple[float, ...]] | None = None
-        # zero under rtcore: the daemon's judge trips on a whole-turn read under drive (sp2-core engine: a driven relabel is a trip), and
-        # RtRunner's doubt seam ends the proof (#1282); `jumps` counts those too
-        self.driven_jumps: tuple[int, ...] = (0,) * 6
         # the last motion in hand the daemon abandoned and the watchdog has not taken yet (`motion_abandoned` events, #1525: take_abandon)
         self._abandoned: Abandon | None = None
         self._abandon_lock = threading.Lock()

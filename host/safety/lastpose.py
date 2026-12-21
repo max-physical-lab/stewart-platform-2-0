@@ -10,9 +10,8 @@
                 against its own last one, by their G474 stamps: a step the crank cannot make in that time), so a crank that moves, however
                 fast, keeps its reference current, across lost STATUS too; the file is judged against the reads only before the first sample.
     trip_driven(why)  the runner's trip seam, asked once on the daemon trip's rising edge. The daemon stops the drives; this holds Enable on every leg
-                and marks the reference, so a restart holds too. check() and the passes latch a leg's read jump with the drives on the same way
-                (#929): the drives turn the shaft until the read matches the command again, so the angles then agree with the reference while
-                the crank stands a turn off.
+                and marks the reference, so a restart holds too. The daemon is the only judge of a whole-turn read under drive: its drives turn
+                the shaft until the read matches the command again, so the angles afterwards agree with the reference while the crank stands a turn off.
     seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
                 commit made, and it is the only exit from a continuity hold, for the legs the commit proved: any other leg in doubt stays held and marked.
 
@@ -68,10 +67,6 @@ class GateMachine(Protocol):
     def clock(self) -> Clock: ...
     @property
     def jumps(self) -> int: ...  # the link's relabel count (host/rtclient/machine.py)
-    @property
-    def driven_jumps(
-        self,
-    ) -> tuple[int, ...]: ...  # per leg, the relabels seen with the drives on (host/rtclient/machine.py)
     @property
     def rx(self) -> float: ...  # the host time of the newest STATUS
     @property
@@ -158,7 +153,6 @@ class Keeper:
             None  # the last sample that did not jump a turn; None until a pass has judged the file
         )
         self._jumps = 0  # the link's relabel count at that sample (host/rtclient/machine.py `jumps`)
-        self._driven = machine.driven_jumps  # the relabels under drive already held for (or seeded past)
         self._mark: tuple[
             int, ...
         ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
@@ -197,26 +191,9 @@ class Keeper:
             self._mark = tuple(sorted({*self._mark, *legs}))
         self._hold(f"turn_doubt: guard trip ({why}): calibrate from the camera (cal vision-apply)", legs)
 
-    def _latch_driven(self) -> None:
-        """A relabel under drive not seen yet: hold Enable and owe the file its mark."""
-        if self.machine.driven_jumps == self._driven:
-            return
-        with self._lk:
-            now = self.machine.driven_jumps
-            legs = tuple(i for i, (a, b) in enumerate(zip(self._driven, now, strict=True)) if a != b)
-            self._driven = now
-            if not legs:
-                return
-            why = _driven_why(legs)
-            # a whole turn read under drive: the turns are no longer proven (host/rules/zeros.py)
-            end_turns_proven(self.machine)
-            self._mark = tuple(sorted({*self._mark, *legs}))
-            self._hold(why, tuple(sorted({*self.doubted, *legs})))
-
     def check(self) -> None:
         """Hold Enable when the angles disagree with the reference or there is none. Sticky: only `seed` (a rezero commit) lifts it.
         No valid STATUS yet is no decision (the machine refuses Enable without one anyway, and the next call judges)."""
-        self._latch_driven()
         with self._lk:
             if self.held is not None:
                 return
@@ -290,7 +267,6 @@ class Keeper:
         """One pass: the sample and the decision under `_lk`, then the write (if any) outside it, so Enable's check never waits for the fsync.
         `flush`: write now if a write is allowed at all, moved or not."""
         with self._wlk:
-            self._latch_driven()
             self._write_mark()
             with self._lk:
                 plan = self._sample(flush)
@@ -426,8 +402,7 @@ class Keeper:
         self._ref_moved()
 
     def _unproved(self, proved: Sequence[int]) -> tuple[int, ...]:
-        """The legs in doubt (held, latched, or marked in the file, whatever its frame) that a commit proving `proved` leaves in doubt."""
-        self._latch_driven()
+        """The legs in doubt (held, or marked in the file, whatever its frame) that a commit proving `proved` leaves in doubt."""
         last = c.read_last_pose(self.path)
         return tuple(sorted({*self.doubted, *self._mark, *(() if last is None else last.doubt)} - set(proved)))
 
@@ -459,7 +434,7 @@ class Keeper:
                     (tuple(q) if angles is None else None),
                     m.jumps,
                 )  # (given angles are not reads that were followed)
-                self._driven, self._mark = m.driven_jumps, ()
+                self._mark = ()
                 self.pacer.wrote(self.clock.now(), q)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
                 if self.held is not None:
@@ -498,10 +473,6 @@ class Keeper:
             self.log.add(
                 "continuity", what=kind, **kw
             )  # (EventLog.add's first parameter is the kind: `what` is this keeper's own)
-
-
-def _driven_why(legs: Sequence[int]) -> str:
-    return "turn_doubt: continuity " + "; ".join(f"leg {i} read jumped a whole turn under drive" for i in legs)
 
 
 def _left_why(legs: Sequence[int]) -> str:

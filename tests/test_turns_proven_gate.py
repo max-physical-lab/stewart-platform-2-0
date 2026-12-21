@@ -68,7 +68,6 @@ def _drive(state: str) -> Callable[[], Status]:
 def _keeper(tmp_path: Path, m: RtMachine) -> Keeper:
     m.clock = ManualClock()
     m.calib = _calib()
-    m.driven_jumps = (0,) * 6
     path = str(tmp_path / "last_pose.json")
     k = Keeper(cast(Any, m), path)  # the served session hands its machine over untyped too (host/served/realsession.py)
     c.seed_last_pose(path, [0.0] * 6, k.frame(), 1, 0.0, qok=0x3F)
@@ -295,16 +294,12 @@ def test_a_paused_pass_still_sees_a_power_loss_on_a_machine_that_carries_the_sta
     assert m.turns_proven is False
 
 
-def test_a_daemon_trip_or_a_relabel_under_drive_ends_the_state_and_a_quiet_look_does_not(tmp_path: Path):
-    """Mutants: no expiry in trip_driven; none in _latch_driven (a relabel under drive is latched by the check at each Enable)."""
+def test_a_daemon_trip_ends_the_state_and_a_quiet_look_does_not(tmp_path: Path):
+    """Mutant: no expiry in trip_driven."""
     m = _doubted()
     k = _keeper(tmp_path, m)
     k.check()  # a quiet look: nothing relabelled
     assert m.turns_proven is True
-    m.driven_jumps = (1, 0, 0, 0, 0, 0)  # leg 0 read a whole turn under drive
-    k.check()
-    assert m.turns_proven is False
-    m.turns_proven = True
     k.trip_driven(TRIP)  # the rtcore runner's daemon trip
     assert m.turns_proven is False
 

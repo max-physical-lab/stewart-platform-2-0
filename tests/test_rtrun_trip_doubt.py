@@ -24,7 +24,6 @@ class _Crank(MachineStub):
     """An RtMachine double (tests/machinestub.py) whose STATUS is an on G474 and whose daemon trip reason is TRIP: the one fields the chain reads."""
 
     last_trip = TRIP
-    driven_jumps = (0,) * 6  # (rtcore never relabels under drive: the daemon's trip is the only sign of a lost turn)
 
     def status(self) -> Status:
         return Status(np.zeros(6), np.zeros(6), state="on")
