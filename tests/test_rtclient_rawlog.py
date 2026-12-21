@@ -13,6 +13,10 @@ from host.link.calmodel import IDENTITY
 from host.rtclient import conn
 from tests.rtstub import rt_machine
 
+# The daemon's stderr pump runs in a thread against the fake proc below: its death must fail
+# these tests, not pass under a warning (#1683).
+pytestmark = pytest.mark.filterwarnings("error::pytest.PytestUnhandledThreadExceptionWarning")
+
 
 def _machine():
     clk = Clock(1.0)
@@ -93,6 +97,10 @@ def _open_and_capture_command(monkeypatch: pytest.MonkeyPatch, binary: Path, log
     cmds: list[list[str]] = []
 
     class _Exited:
+        # A real Popen always carries the attribute (the pipe here, None when stderr is not piped);
+        # conn._pump_stderr reads it unguarded, so the double carries it too.
+        stderr = None
+
         def poll(self) -> int:
             return 1
 
