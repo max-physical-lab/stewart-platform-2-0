@@ -168,7 +168,9 @@ class Client:
         if (h := m.get("host")) and h.get("pose") is not None and h.get("setpoint") is not None:
             self.trace.append((m["t"], h["pose"], h["setpoint"], h.get("readAge")))
         if (tick := (m.get("host") or {}).get("tick")) and "overruns" in tick:
-            self.ticks.append((m["t"], tick["overruns"], tick.get("skipped", 0)))
+            self.ticks.append(
+                (m["t"], tick["overruns"], tick.get("skipped"))
+            )  # (skipped None where the hub's tick block carries none: not measured, never a default 0)
 
     def hear(self, m: dict) -> None:
         with self._cv:

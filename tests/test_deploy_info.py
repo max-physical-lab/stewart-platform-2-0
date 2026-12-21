@@ -153,7 +153,7 @@ def test_api_deploy_emu_reports_power_off():
             ticks, over, skipped = (
                 d["loop"][k] for k in ("ticks", "overruns", "skipped")
             )  # what jobdesk's bench log takes the share from
-            assert ticks >= 0 and 0 <= over <= ticks and skipped >= 0
+            assert ticks >= 0 and 0 <= over <= ticks and skipped is None  # (#1725: the daemon sends no skipped count)
             ticks0 = ticks
             await asyncio.sleep(0.5)
             d = await (await c.get("/api/deploy")).json()

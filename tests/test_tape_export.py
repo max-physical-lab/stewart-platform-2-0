@@ -512,6 +512,18 @@ def test_a_runs_tracking_says_whether_its_numbers_count():
     assert loop_health(None, "emu") == loop_health({"ticks": 0}, "emu") == loop_health({"ticks": 5}, "emu") == {}
 
 
+def test_a_loop_with_unmeasured_skipped_is_judged_on_its_overruns_and_keeps_none():
+    """#1725: a daemon recording's skipped is None (the daemon counts no never-run ticks: rt_loop.rs ticks each wake and counts a wake a
+    period late as an overrun). The verdict rests on the measured overruns; None stays None in the loop block, never read as a measured 0."""
+    from host.safety.ladder import OVERRUN_MAX, loop_health
+
+    loop = {"ticks": 10_000, "overruns": int(OVERRUN_MAX * 10_000), "skipped": None, "max_ms": 3.0, "load1": 2.0}
+    got = loop_health(loop, "real:/dev/x")["loop"]
+    assert got["valid"] is True and got["skipped"] is None, got
+    over = loop_health({**loop, "overruns": loop["overruns"] + 1}, "real:/dev/x")["loop"]
+    assert over["valid"] is False and over["skipped"] is None, over
+
+
 def test_a_run_of_identified_legs_is_scored_on_those_legs(tmp_path):
     """The export's measured pose is the FK of the legs the session drove (the recording's `meta.legs_geom`), not CAD's: reads that are
     exactly the identified legs' cranks for the setpoint score 0 there, and millimetres off on CAD's (#931)."""

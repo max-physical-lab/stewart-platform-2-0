@@ -419,6 +419,17 @@ def test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion():
     assert "tick ran late" not in m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)["why"]
 
 
+def test_a_late_tick_with_unmeasured_skipped_says_the_overruns_without_inventing_skipped():
+    """#1725: a daemon frame's tick block carries skipped=None (no such count is sent). behind() differences what was measured and says
+    so, instead of arithmetic on None or a fabricated "0 skipped"."""
+    from host.client.reasons import behind
+
+    tick = {"n": 5000, "overruns": 112, "skipped": None, "max_ms": 240.4}
+    assert behind({"tick": tick}, [(1.0, 112, None)]) is None  # (nothing measured ran late during it)
+    said = behind({"tick": tick}, [(1.0, 100, None)]) or ""
+    assert "12 overruns" in said and "0 skipped" not in said and "not measured" in said, said
+
+
 def test_a_recording_without_out_is_its_facts_and_score_not_its_megabytes():
     from host.client.asks import run_brief
 
