@@ -388,20 +388,19 @@ def test_the_tape_begins_at_its_start_marker():
 
 
 def _watch_live(state: str, host_t: float):
-    """A live stand-in for `realsessionrec.watch`/`_powered`: one automatic recording under way, the machine in `state`."""
+    """A live stand-in for `realsessionrec.watch`/`powered`: one automatic recording under way, the machine in `state`
+    (its session, machine, host and status built by tests.livestub's builders and linkvocab.Status)."""
     from types import SimpleNamespace
 
-    machine = SimpleNamespace(status=lambda: SimpleNamespace(state=state))
+    from host.base.linkvocab import Status
+    from tests.livestub import host_stub, resting_machine, session_stub
+
+    machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state))
+    session = session_stub(machine=machine, host=host_stub(t=host_t))
     recs = SimpleNamespace(
         session_rec=SimpleNamespace(name="a", t0=0.0, meta={"auto": True}), recording=None, auto_retry_t=0.0
     )
-    return SimpleNamespace(
-        absent=False,
-        spec="real:/dev/x",
-        recs=recs,
-        session=SimpleNamespace(host=SimpleNamespace(t=host_t), machine=machine),
-        _out=lambda m: None,
-    )
+    return SimpleNamespace(absent=False, spec="real:/dev/x", recs=recs, session=session, _out=lambda m: None)
 
 
 def test_powered_is_a_powered_hold_on_fault_and_stopped_too():
@@ -415,7 +414,7 @@ def test_powered_is_a_powered_hold_on_fault_and_stopped_too():
         ("enabling", False),
         ("disconnected", False),
     ):
-        assert realsessionrec._powered(_watch_live(state, 0.0)) is powered, state
+        assert realsessionrec.powered(_watch_live(state, 0.0)) is powered, state
 
 
 def test_watch_rolls_the_automatic_recording_on_through_a_fault(monkeypatch):
@@ -423,7 +422,7 @@ def test_watch_rolls_the_automatic_recording_on_through_a_fault(monkeypatch):
     limit: at MAX_S the segment rolls on under the same lock, as it does `on`; only `off` ends it."""
     calls: list[tuple] = []
     monkeypatch.setattr(realsessionrec, "finish", lambda live, ended, **kw: calls.append(("finish", ended)))
-    monkeypatch.setattr(realsessionrec, "_auto", lambda live, last: calls.append(("auto", last.name)))
+    monkeypatch.setattr(realsessionrec, "roll_auto", lambda live, last: calls.append(("auto", last.name)))
     for state in ("on", "fault", "stopped"):
         calls.clear()
         realsessionrec.watch(_watch_live(state, 10.0))

@@ -154,20 +154,20 @@ def yield_auto(live, rec, given: list) -> None:
 
 
 def watch(live) -> None:
-    """The watchdog's: the automatic recording starts while the drives hold powered (`on`/`fault`/`stopped`, `_powered`) and nothing
+    """The watchdog's: the automatic recording starts while the drives hold powered (`on`/`fault`/`stopped`, `powered`) and nothing
     records, rolls on at MAX_S and ends when the drives leave that hold; any other session recording past MAX_S ends (`ended: "limit"`)."""
     rec = live.recs.session_rec
-    powered = _powered(live)
+    powered_now = powered(live)
     if rec is not None and not auto(rec):
         if live.session.host.t - rec.t0 > MAX_S:
             finish(live, "limit")
-    elif rec is not None and not powered:
+    elif rec is not None and not powered_now:
         finish(live, OFF)
-    elif powered and live.recs.recording is None and (rec is None or live.session.host.t - rec.t0 > MAX_S):
+    elif powered_now and live.recs.recording is None and (rec is None or live.session.host.t - rec.t0 > MAX_S):
         if rec is None and time.monotonic() < live.recs.auto_retry_t:
             return
         try:
-            _auto(live, rec)
+            roll_auto(live, rec)
         except Exception as e:  # noqa: BLE001 a recording that fails never holds the machine (the watchdog's own failure would): told once per RETRY_S
             live.recs.auto_retry_t = time.monotonic() + RETRY_S
             live._out(
@@ -178,7 +178,7 @@ def watch(live) -> None:
             )
 
 
-def _powered(live) -> bool:
+def powered(live) -> bool:
     """The drives of a machine that records itself hold powered (#1004, #1696): `on` (enabled, holding), `fault` (the other legs hold
     at the fault pose) and `stopped` (braked and holding) are the powered holds (host/safety/boardstate.py); the recording runs to
     their end (a release, a park's release: `off`), through a fault of any length, diagnosis rows included."""
@@ -189,7 +189,7 @@ def _powered(live) -> bool:
     )
 
 
-def _auto(live, last) -> None:
+def roll_auto(live, last) -> None:
     """The next automatic segment: started, or rolled on from `last` (ended at the limit under the same lock, so no tick falls between them)."""
     s = live.session
     name = _free_name(live)
