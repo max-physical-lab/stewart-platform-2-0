@@ -12,7 +12,7 @@ import json
 import threading
 from collections import deque
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import pytest
@@ -917,28 +917,11 @@ def test_a_window_whose_ranges_send_is_refused_starts_nothing_and_holds_nothing(
     assert esp.sent == [] and not esp.stream and recimu.share_of(esp.on_aux).n == 0
 
 
-class _HeldCheck:
-    """`_given_up` whose first read on the starter thread waits: the refusal's stop is held between its check and its
-    set while the holder's detach stop runs (the two stops come from different threads since #1698)."""
-
-    def __init__(self, starter):
-        self.starter_ident = starter.ident
-        self.entered, self.release, self.other_checked = threading.Event(), threading.Event(), threading.Event()
-        self._held_once = False
-
-    def __bool__(self) -> bool:
-        if threading.get_ident() == self.starter_ident and not self._held_once:
-            self._held_once = True
-            self.entered.set()
-            self.release.wait(5)
-        else:
-            self.other_checked.set()
-        return False
-
-
 def test_a_refusal_and_a_detach_stopping_together_give_the_share_up_once(monkeypatch):
     """The starter's refusal stop and the holder's detach stop race: exactly one of them gives the share up, so `n`
-    ends at 0 (not -1) however the check-and-set interleaves."""
+    ends at 0 (not -1) however the check-and-set interleaves. The starter is held between the claim's check and its
+    set through the public `give_up_hook` seam (recimu: a test seam), released only once the detach's claim has had
+    its chance: an unchecked claim reaches the hook at once and both give (red); the locked claim makes it wait."""
     esp = Esp([0, 0, 8192], stream=False)
     machine = resting_machine(link=esp, esp=esp.esp)
     allow_refusal = threading.Event()
@@ -961,15 +944,24 @@ def test_a_refusal_and_a_detach_stopping_together_give_the_share_up_once(monkeyp
     monkeypatch.setattr(recimu, "give", counting_give)
     bad = recimu.begin(machine)
     assert bad is not None and bad.starter is not None
-    held = _HeldCheck(bad.starter)
-    bad._given_up = cast(Any, held)  # (the swap before the refusal lands: the starter is still held in its send)
+    starter_ident = bad.starter.ident
+    entered, release, other_claimed = threading.Event(), threading.Event(), threading.Event()
+
+    def hook() -> None:
+        if threading.get_ident() == starter_ident:
+            entered.set()
+            release.wait(5)
+        else:
+            other_claimed.set()
+
+    bad.give_up_hook = hook  # (set before the refusal lands: the starter is still held in its send)
     allow_refusal.set()
-    assert held.entered.wait(5)  # the starter is between the check and the set
+    assert entered.wait(5)  # the starter is between the check and the set
     detach = threading.Thread(target=bad.stop, name="detach-stop", daemon=True)
     detach.start()
-    if held.other_checked.wait(0.5):  # (an unchecked race checks at once; a lock-guarded one waits and never checks)
+    if other_claimed.wait(0.5):  # (an unchecked claim reaches the hook at once; a locked one waits on the lock)
         assert gave.wait(5)  # the detach's give is in: its set is done
-    held.release.set()
+    release.set()
     detach.join(5)
     bad.settle()
     assert not detach.is_alive()
