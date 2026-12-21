@@ -1,12 +1,14 @@
 //! Real-time control engine: explicit finite state machine, modes, and 800 Hz tick.
 
 pub mod crank_check;
+pub mod gyro;
 pub mod modes;
 pub mod state;
 pub mod tick;
 pub mod trim;
 pub mod tube;
 
+pub use gyro::{GyroAlarm, GyroState, GyroTrip, ImuFeed};
 pub use modes::{
     ControlMode, EngineCmd, MAX_TRAJ_SAMPLES, ModeKind, PoseFilter, TrajectoryStore,
     spline_curvature,

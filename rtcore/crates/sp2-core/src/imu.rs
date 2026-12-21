@@ -1,0 +1,93 @@
+//! The plate IMU's lines as the ESP32-C3 sends them through the G474's AUX tunnel (`host/sense/imumount.py` `parse`, `parse_cfg`):
+//! `imu ax ay az gx gy gz t ts` (seven integer counts and the ESP's clock, 10 us units mod 100 s) and the range answer
+//! `ok imu accel=4g gyro=500dps dlpf=3`. Any other line is not the IMU's data.
+
+/// One parsed line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ImuLine {
+    /// A sample: the gyro's counts in the sensor's axes, and the ESP's clock when it was taken (s, mod [`STAMP_WRAP_S`]).
+    Sample { gyro: [i16; 3], stamp_s: f64 },
+    /// The answer to `imu cfg`: the gyro's full scale (deg/s), which the counts of every later sample are in.
+    GyroRange { dps: u32 },
+}
+
+/// The ESP's sample clock wraps every 100 s.
+pub const STAMP_WRAP_S: f64 = 100.0;
+
+/// Parses one line; `None` when it is not a sample or a range answer.
+pub fn parse(text: &str) -> Option<ImuLine> {
+    let mut it = text.split_whitespace();
+    match it.next()? {
+        "imu" => parse_sample(it),
+        "ok" => parse_range(it),
+        _ => None,
+    }
+}
+
+fn parse_sample<'a>(mut it: impl Iterator<Item = &'a str>) -> Option<ImuLine> {
+    let mut v = [0i64; 7];
+    for slot in &mut v {
+        *slot = it.next()?.parse().ok()?;
+    }
+    let stamp = it.next()?;
+    if it.next().is_some() || stamp.len() != 7 || !stamp.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let mut gyro = [0i16; 3];
+    for (g, c) in gyro.iter_mut().zip(&v[3..6]) {
+        *g = i16::try_from(*c).ok()?;
+    }
+    Some(ImuLine::Sample {
+        gyro,
+        stamp_s: stamp.parse::<f64>().ok()? * 1e-5,
+    })
+}
+
+fn parse_range<'a>(mut it: impl Iterator<Item = &'a str>) -> Option<ImuLine> {
+    if it.next()? != "imu" {
+        return None;
+    }
+    it.find_map(|kv| kv.strip_prefix("gyro=")?.strip_suffix("dps")?.parse().ok())
+        .map(|dps| ImuLine::GyroRange { dps })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sample_line_is_its_gyro_counts_and_the_esp_clock() {
+        let got = parse("imu 100 -200 8000 -12 34 5 6000 0123456").unwrap();
+        assert_eq!(
+            got,
+            ImuLine::Sample {
+                gyro: [-12, 34, 5],
+                stamp_s: 1.23456
+            }
+        );
+    }
+
+    #[test]
+    fn the_range_answer_names_the_gyro_full_scale() {
+        assert_eq!(
+            parse("ok imu accel=4g gyro=500dps dlpf=3"),
+            Some(ImuLine::GyroRange { dps: 500 })
+        );
+        assert_eq!(parse("ok imu rate=200"), None);
+    }
+
+    #[test]
+    fn a_line_that_is_not_a_whole_sample_is_nothing() {
+        for bad in [
+            "imu 1 2 3 4 5 6 7 012345",
+            "imu 1 2 3 4 5 6 7 0123456 9",
+            "imu 1 2 3 4 5 x 7 0123456",
+            "imu 1 2 3 4 70000 6 7 0123456",
+            "ESP,12,3400",
+            "",
+        ] {
+            assert_eq!(parse(bad), None, "{bad:?}");
+        }
+    }
+}

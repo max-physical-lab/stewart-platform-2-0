@@ -38,6 +38,10 @@ pub enum GuardTrip {
         legs: u8,
         was_deg: [f64; LEGS],
     },
+    /// The plate IMU's rotation over the window disagrees with the encoders' by `resid_deg` (engine/gyro.rs): a leg's crank slipped.
+    GyroResidual {
+        resid_deg: f64,
+    },
 }
 
 impl fmt::Display for GuardTrip {
@@ -71,6 +75,12 @@ impl fmt::Display for GuardTrip {
                 }
                 write!(f, ")")
             }
+            Self::GyroResidual { resid_deg } => write!(
+                f,
+                "the plate IMU's rotation disagrees with the encoders' by {resid_deg:.2} deg over {} s (> {} deg): a crank slipped",
+                crate::engine::gyro::WINDOW_S,
+                crate::engine::gyro::THRESHOLD_DEG
+            ),
             Self::NonFinite { leg } => write!(f, "non-finite crank angle on leg {leg}"),
             Self::NonFiniteClock => write!(
                 f,

@@ -11,6 +11,7 @@ use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump
 use crate::tag_grid::filter_spacing_window;
 use crate::wire::{BoardState, QOK_ALL};
 
+use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
@@ -80,6 +81,8 @@ pub struct ControlEngine {
     /// Motions `invalidate_motion` abandoned (a stall, a link interruption or an unplaceable tick while not holding), since the engine was
     /// made (#1325): the host sees a trajectory or stream cut short without reading the mode around it.
     abandons: u64,
+    /// The moving-gyro alarm (`gyro.rs`, #1617).
+    gyro: GyroAlarm,
 }
 
 impl ControlEngine {
@@ -142,7 +145,13 @@ impl ControlEngine {
             pending_relabel: None,
             relabels: [0; LEGS],
             abandons: 0,
+            gyro: GyroAlarm::new(rise, rebase),
         }
+    }
+
+    /// An IMU line from the serial thread (`gyro.rs`).
+    pub fn feed_imu(&mut self, feed: ImuFeed) {
+        self.gyro.feed(feed, self.was_on);
     }
 
     /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall. A trajectory or a stream in
@@ -290,6 +299,7 @@ impl ControlEngine {
             self.last_sent = None;
             self.accel.reset();
             self.switch.reset();
+            self.gyro.disarm();
             self.state = MachineState::Stopped;
             return self.output(None, true, input.status);
         }
@@ -379,6 +389,10 @@ impl ControlEngine {
                 }
             }
             self.enc.update(&st.t_s, &q_host);
+            if !stalled {
+                let read_t = st.t_s.map(|t| self.clock.host(t));
+                self.gyro.reads(&read_t, &q_host);
+            }
         }
 
         let (raw_q, is_mode_path) = if !is_on || !was_on || self.lost_pose {
@@ -412,6 +426,7 @@ impl ControlEngine {
 
         let mut send_q = None;
         let mut power_stop = false;
+        let gyro_trip = self.gyro.advance(&self.ik, link_t, is_on);
 
         if is_on {
             if self.last_sent.is_none() {
@@ -419,9 +434,14 @@ impl ControlEngine {
             }
             let reads = input.status.map_or([f64::NAN; LEGS], |s| s.q_rad);
             let last_ref = self.last_sent.as_ref().map(|(q, ts)| (q, *ts));
-            match check_jump(&q_cont, last_ref, &reads, t, self.rate_hz)
-                .and_then(|()| self.accel.push(t, &q_cont))
-            {
+            let verdict = match gyro_trip {
+                Some(g) => Err(GuardTrip::GyroResidual {
+                    resid_deg: g.resid_deg,
+                }),
+                None => check_jump(&q_cont, last_ref, &reads, t, self.rate_hz)
+                    .and_then(|()| self.accel.push(t, &q_cont)),
+            };
+            match verdict {
                 Ok(()) => {
                     self.last_sent = Some((q_cont, t));
                     send_q = Some(q_cont);
@@ -473,6 +493,7 @@ impl ControlEngine {
 
     /// A guard trip: the drives stop (`halting`), the trip is latched for telemetry, and the motion in hand is dropped.
     fn trip_on(&mut self, trip: GuardTrip) {
+        self.gyro.disarm();
         self.tripped = Some(trip);
         self.trips += 1;
         self.halting = true;
@@ -514,6 +535,8 @@ impl ControlEngine {
             crank_unverified: self.pose_filter.crank_unverified(),
             crank_budget_out: self.pose_filter.crank_budget_out(),
             abandons: self.abandons,
+            gyro_resid_deg: self.gyro.resid_deg(),
+            gyro_state: self.gyro.state(),
         }
     }
 

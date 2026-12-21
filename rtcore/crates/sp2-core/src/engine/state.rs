@@ -1,6 +1,7 @@
 //! Single explicit machine state machine, encoder reading tracker, and
 //! fixed-capacity setpoint history (zero heap allocation on the hot path).
 
+use super::gyro::GyroState;
 use super::tube::TubeExit;
 use crate::LEGS;
 use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, ZERO_POSE};
@@ -360,4 +361,7 @@ pub struct TickOutput {
     pub tube_exits: u64,
     pub tube_streaks: u64,
     pub tube_exit: Option<TubeExit>,
+    /// The moving-gyro alarm (`gyro.rs`): the window's residual (deg; NaN while blind or idle) and what the detector is doing.
+    pub gyro_resid_deg: f64,
+    pub gyro_state: GyroState,
 }

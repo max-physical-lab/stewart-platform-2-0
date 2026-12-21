@@ -11,6 +11,7 @@ pub mod engine;
 pub mod fw_cfg {
     include!(concat!(env!("OUT_DIR"), "/fw_cfg_gen.rs"));
 }
+pub mod imu;
 pub mod kin;
 pub mod linkclock;
 pub mod safety;
