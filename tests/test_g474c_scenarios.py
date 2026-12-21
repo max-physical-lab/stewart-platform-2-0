@@ -1,8 +1,10 @@
 """The C firmware core, whole (host/emu/world.py World: the core over six SERVO42D models on the buses, a crude shaft under each
-drive), through its scenarios: the cold boot, enable, the locked F5 stream, release, E-stop and resume, a stall trip and its clear,
-a silent host, a mute drive, a drive that restarts or loses its enable, commands out of turn. Each says what the firmware does (the
+drive), through its scenarios: the cold boot, enable, the locked F5 stream, release, E-stop and resume, a blocked drive's
+follow fault and its Enable recovery, a silent host, a mute drive, a drive that restarts or loses its enable, commands out of turn. Each says what the firmware does (the
 states it passes, its faults and refusals in its own words) and is pinned bit for bit: every frame put on a bus, every command a
 drive was sent and the firmware's state every `every` steps, hashed, against this platform's golden (tests/goldens.py).
+The stopped-disable scenario below carries no digest pin: it is a strict xfail for #1682, so it turns red (XPASS)
+the day that gap is fixed, instead of staying xfail on a golden recorded from the buggy trajectory.
 
 The goldens pin the C core over the settings-page drives (host/emu/settings.py: the full provisioning boot
 runs, as on the bench). A change of what the firmware sends re-records them (--force-regen, reviewed)."""
@@ -18,6 +20,7 @@ import pytest
 
 from host.emu import lib as c
 from host.emu.settings import SettingsWorld
+from tests.allowance import allowed
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import q32, us
 from tests.g474c.world import cal_and_start
@@ -233,6 +236,24 @@ def test_a_drive_that_loses_its_enable_is_a_fault(golden):
     assert any("disabled (0x3A = 0)" in f for f in seen)
     assert answers[-1] == "", answers
     golden("disable_on", digest)
+
+
+@allowed(
+    gap=1682,
+    why="under the beat reads (FW_FLAG_EVERY=5) flag reads cease while stopped, so a held drive that loses its enable "
+    "is never seen (fw_reads.c disabled() has a STOPPED branch the scheduling cannot reach)",
+)
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1682: a drive that loses its enable while stopped-held is not detected under the beat reads",
+)
+def test_a_drive_that_loses_its_enable_while_stopped_is_a_fault():
+    """STOPPED: a held drive (the core still drives it) reads 0x3A = 0 through the gap flags (fw_reads.c, the locked timer): the core
+    faults and forgets that leg's angle (SD9). No digest pin (see the module docstring): the assertion fails before any golden."""
+    w, _, _, _ = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "held_disable", 2)], 2.2
+    )
+    assert w.snap()["state"] == "fault" and "leg 2: disabled (0x3A = 0) while held (stopped)" in w.snap()["fault"]
 
 
 @pytest.mark.parametrize("seed", [11, 12, 13])
