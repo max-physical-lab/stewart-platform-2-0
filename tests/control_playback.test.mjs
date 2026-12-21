@@ -83,7 +83,7 @@ test('the frames: the history is the span before a sample thinned to a few, the 
   assert.ok(h.length <= 20 && h.length > 1 && h[0].t >= d.frames[150].t - 5 && h.at(-1).t < d.frames[150].t);
   assert.equal(clock(75.25), '1:15.3');
   assert.equal(runOf(d).t.length, 200);
-  globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ message: 'wrong kind' }) });
+  globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ error: 'wrong_kind', message: 'wrong kind' }) }); // playframe sends both: the code and the sentence
   await assert.rejects(loadFrames('', 'x'), /wrong kind/);
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ schema: 'sp2.playframes/1', frames: [] }) });
   await assert.rejects(loadFrames('', 'x'), /not a recording/);

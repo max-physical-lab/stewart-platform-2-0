@@ -17,6 +17,13 @@ test('a refusal throws the host words, {error} or {message} alike', async () => 
   await assert.rejects(unwrap(res(false, 409, { message: 'wrong kind' })), /^Error: wrong kind$/);
 });
 
+test('when both are sent, the sentence wins over the machine code (playframe sends both)', async () => {
+  await assert.rejects(
+    unwrap(res(false, 404, { error: 'no_run', message: "run 'x': there is no such recording on this hub" })),
+    /^Error: run 'x': there is no such recording on this hub$/,
+  );
+});
+
 test('a refusal with no words (or no JSON body) throws HTTP <status>, plus the hint when given', async () => {
   await assert.rejects(unwrap(res(false, 500, {})), /^Error: HTTP 500$/);
   await assert.rejects(unwrap(res(false, 500, new SyntaxError('no json'))), /^Error: HTTP 500$/);

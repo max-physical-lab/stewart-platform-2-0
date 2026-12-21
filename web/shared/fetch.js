@@ -1,5 +1,6 @@
-// The one way the pages read a host JSON answer: a refusal throws the host's own words (`{error}`, or `{message}`
-// where the host sends that), never a bare status another page would phrase differently; a status with no words
+// The one way the pages read a host JSON answer: a refusal throws the host's own words (`{message}`, or `{error}`
+// where the host sends only that; playframe sends both, and the sentence wins over the machine code), never a bare
+// status another page would phrase differently; a status with no words
 // (or no JSON body) throws `HTTP <status>` plus `hint`. An ok answer that is not JSON is an error, not null:
 // no caller may read an unparseable answer as an empty measurement. The exception is an answer whose status is
 // itself the report (the camera's health: 503 down/dead): getJsonAny returns the body whatever the status.
@@ -8,7 +9,7 @@
 export async function unwrap(res, hint = '') {
   const body = await res.json().catch(() => null);
   if (!res.ok)
-    throw new Error(body?.error ?? body?.message ?? `HTTP ${res.status}${hint}`);
+    throw new Error(body?.message ?? body?.error ?? `HTTP ${res.status}${hint}`);
   if (body === null)
     throw new Error(`HTTP ${res.status}: the answer is not JSON`);
   return body;
