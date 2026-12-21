@@ -319,6 +319,16 @@ def test_the_motor_supply_levels_are_the_wires_and_the_dwell_is_the_firmwares():
     assert const("MPWR_DWELL_S") == 3.0
 
 
+def test_the_esp_links_baud_is_the_g474s_aux_baud():
+    """The ESP32-C3 link's Serial1 baud (firmware/esp32c3-link/src/main.cpp's default `baud`, the value `Serial1.begin(baud, ...)`
+    opens with) must equal the G474's BOARD_AUX_BAUD (firmware/g474/include/board.h): either side rebuilt at another rate silently
+    loses the link, and only the HEALTH aux counters show it. The ESP's rate is changeable at run time over USB; its default is the pin."""
+    (g474,) = re.findall(r"#define BOARD_AUX_BAUD\s+(\d+)[uUlL]*\b", strip_c(BOARD.read_text()))
+    esp = BOARD.parents[2] / "esp32c3-link" / "src" / "main.cpp"
+    (link,) = re.findall(r"\bbaud\s*=\s*(\d+)[uUlL]*\s*[,;]", strip_c(esp.read_text()))
+    assert int(link) == int(g474) > 0
+
+
 def test_the_esp_refusals_the_host_reads_are_the_g474s_own_words():
     """The host tells a G474 with no ESP behind it (host/calrun/restwindow.py: "no ESP", #1295) and a full transmit buffer (espaux.Full) from the
     G474's REPLY text alone, so both must stay the firmware's words (firmware/g474/core/fw_app.c aux_send)."""
