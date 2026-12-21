@@ -8,7 +8,12 @@ use crate::serial_io::IpcToSerial;
 
 use super::{ANCHOR_BATCH_MAX, AnchorCursor, Held, IpcChannels, StopWaiters, TAPE_BATCH_MAX};
 
-pub(super) fn forward_serial(out: &mut ClientOut, id: u64, rpc: IpcToSerial, ch: &mut IpcChannels) -> bool {
+pub(super) fn forward_serial(
+    out: &mut ClientOut,
+    id: u64,
+    rpc: IpcToSerial,
+    ch: &mut IpcChannels,
+) -> bool {
     if ch.serial_tx.push(rpc).is_err() {
         return send_event(
             out,
@@ -23,7 +28,11 @@ pub(super) fn forward_serial(out: &mut ClientOut, id: u64, rpc: IpcToSerial, ch:
 }
 
 /// Tells the client the anchors of the segments it has not heard, at most [`ANCHOR_BATCH_MAX`] a pass.
-pub(super) fn send_anchors(out: &mut ClientOut, ch: &IpcChannels, cursor: &mut AnchorCursor) -> bool {
+pub(super) fn send_anchors(
+    out: &mut ClientOut,
+    ch: &IpcChannels,
+    cursor: &mut AnchorCursor,
+) -> bool {
     ch.raw_anchors.since(cursor.next, &mut cursor.buf);
     for a in cursor.buf.iter().take(ANCHOR_BATCH_MAX) {
         if !send_event(out, &anchor_event(a)) {

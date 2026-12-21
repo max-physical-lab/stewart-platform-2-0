@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 #[path = "daemon_e2e/config_resend.rs"]
 mod config_resend;
 #[path = "daemon_e2e/driving.rs"]

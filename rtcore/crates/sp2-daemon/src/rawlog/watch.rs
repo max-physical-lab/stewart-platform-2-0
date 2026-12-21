@@ -140,7 +140,6 @@ mod tests {
         );
     }
 
-
     fn stats_with(dropped: u64) -> RawStats {
         let stats = RawStats::default();
         stats.dropped.store(dropped, Ordering::Relaxed);

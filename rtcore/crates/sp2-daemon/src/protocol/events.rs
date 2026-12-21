@@ -429,5 +429,4 @@ mod tests {
             "{receipts:?}"
         );
     }
-
 }

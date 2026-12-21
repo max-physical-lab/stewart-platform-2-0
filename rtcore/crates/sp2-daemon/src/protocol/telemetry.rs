@@ -322,4 +322,3 @@ fn read_u64(b: &[u8], at: &mut usize) -> u64 {
     *at += 8;
     x
 }
-

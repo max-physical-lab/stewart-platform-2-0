@@ -1,6 +1,10 @@
-
+use sp2_core::LEGS;
+use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
 use sp2_daemon::protocol::*;
+use sp2_daemon::rawlog::SEGMENT_BYTES;
+use sp2_daemon::serial_io::SerialConfig;
+use sp2_daemon::{DaemonOptions, run_daemon};
 use std::fs;
 use std::os::fd::RawFd;
 use std::os::unix::net::UnixStream;
@@ -8,12 +12,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-
-use sp2_core::LEGS;
-use sp2_core::kin::ZERO_POSE;
-use sp2_daemon::rawlog::SEGMENT_BYTES;
-use sp2_daemon::serial_io::SerialConfig;
-use sp2_daemon::{DaemonOptions, run_daemon};
 
 use super::harness::*;
 
@@ -636,4 +634,3 @@ fn a_stop_owed_across_an_outage_beats_the_link_loss_deadline_with_the_raw_log_on
         back.elapsed()
     );
 }
-

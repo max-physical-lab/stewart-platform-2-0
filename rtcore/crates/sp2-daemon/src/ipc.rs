@@ -660,5 +660,4 @@ mod tests {
         );
         fs::remove_file(&path).unwrap();
     }
-
 }

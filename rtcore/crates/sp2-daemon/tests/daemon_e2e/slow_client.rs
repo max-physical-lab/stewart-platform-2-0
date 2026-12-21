@@ -1,12 +1,10 @@
-
+use super::harness::*;
 use sp2_daemon::protocol::*;
 use std::fs;
 use std::io::Write;
 use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
-
-use super::harness::*;
 
 /// A host that reads nothing fills its socket, and a telemetry write then misses its 20 ms deadline. The daemon used to drop
 /// the client there: the host read EOF, its session died and the machine braked (#1328). A live client keeps its session.
