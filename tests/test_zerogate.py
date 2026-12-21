@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.cal import zerogate
+from tests.livestub import live_stub, resting_machine, session_stub
 
 
 class Vision:
@@ -23,14 +24,13 @@ class Vision:
 def clock(monkeypatch):
     now = [1000.0]
     monkeypatch.setattr(zerogate, "time", SimpleNamespace(monotonic=lambda: now[0]))
-    zerogate._kicked_at.clear()
     return now
 
 
 def _live(vision, doubted="legs [0] slipped"):
-    return SimpleNamespace(
+    return live_stub(
+        session=session_stub(machine=resting_machine(zeros_unverified=doubted)),
         vision=vision,
-        session=SimpleNamespace(machine=SimpleNamespace(zeros_unverified=doubted)),
         admitted_epoch=lambda: 7,
     )
 

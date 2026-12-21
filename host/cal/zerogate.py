@@ -33,7 +33,6 @@ from host.safety.powerrules import HELD_HINTS, held_code
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
 STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
 KICK_BACKOFF_S = 10.0  # s between the gate's automatic check asks (#1671): a refused drive re-asks no sooner, so repeated refusals do not ORIGIN in a loop
-_kicked_at: dict[int, float] = {}  # live id -> the monotonic time of its last accepted automatic check ask
 
 
 def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: float | None = None) -> str | None:
@@ -209,10 +208,10 @@ def kick(live) -> None:
     if vc is None or live.session.machine.zeros_unverified is None:
         return
     now = time.monotonic()
-    if now - _kicked_at.get(id(live), -math.inf) < KICK_BACKOFF_S:
+    if now - getattr(live, "kick_at", -math.inf) < KICK_BACKOFF_S:  # (the hub's own last accepted ask: fresh per live)
         return
     try:
         vc.check_zeros(live.admitted_epoch())  # (a Stop after the ask voids its write)
     except ValueError:  # (busy: the next gate or the next job asks again)
         return
-    _kicked_at[id(live)] = now
+    live.kick_at = now

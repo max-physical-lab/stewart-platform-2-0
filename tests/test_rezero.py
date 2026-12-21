@@ -13,8 +13,10 @@ from host.link import calmodel
 from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN
+from host.base.linkvocab import Status
 from tests.calfixtures import check_vc, seed_cal, trusted_row
 from tests.emufix import crude_session, sent_with_status, wait_booted
+from tests.livestub import resting_machine, session_stub
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 
@@ -464,41 +466,45 @@ def test_a_keeper_seed_failure_after_the_publish_does_not_unwrite_the_commit(tmp
         s.close()
 
 
-def test_a_revert_whose_file_write_fails_adopts_the_committed_file():
-    """#1671: a Stop-voided commit whose revert write fails leaves the camera's trusted values in the file: memory adopts the file under
-    the hold (one calibration), instead of restoring the pre-publish state beside a file that says otherwise."""
+def test_a_revert_whose_file_write_fails_adopts_the_committed_file(tmp_path, monkeypatch):
+    """#1671: a Stop-voided camera commit whose revert write fails leaves the camera's trusted values in the file: memory adopts the
+    file under the hold (one calibration), instead of the pre-publish state beside a file that says otherwise."""
     import threading
-    from types import SimpleNamespace
 
-    committed = calmodel.Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0, 0.0, 0.0, 0.0, 0.0, 0.01))
-    doc = {
-        "turns": list(committed.turns),
-        "zero": list(committed.zero),
-        "rev": 5,
-        "zeros": {"state": "trusted", "source": "vision", "rev": 5},
-    }
+    class Stops:
+        """Admitted at the ask, voiding at the publish's commit: the Stop that came since."""
 
-    class Store:
-        def update(self, actor, msg, fn, origin=None):
+        def __init__(self):
+            self.lock = threading.Lock()
+
+        def check(self, epoch):
+            pass
+
+        def commit(self, epoch, lock, fn):
+            raise ValueError("a Stop came since the ask")
+
+    real_update = CalStore.update
+
+    def fail_update(self, actor, msg, apply, origin=None, **kw):
+        if "reverted" in msg:  # (only the revert's write fails: begin/commit run as they do)
             raise OSError("the file is gone")
+        return real_update(self, actor, msg, apply, origin=origin, **kw)
 
-        def read(self):
-            return doc
-
-    machine = SimpleNamespace(origin=lambda turns, origin=None: None, zeros_unverified="doubted", hold_enable=None)
-    session = SimpleNamespace(
-        machine=machine,
-        calib=replace(committed, rev=4),
-        host=SimpleNamespace(cal=None),
-        runner=SimpleNamespace(lock=threading.Lock()),
-        keeper=None,
-    )
-    rezero._revert_published(
-        session, Store(), BASE, [5], {5: 4}, {}, "op1", SimpleNamespace(prior=None, zeros_before=None)
-    )
-    assert machine.hold_enable is not None  # (Enable held until the next open settles it)
-    assert (session.calib.turns, session.calib.zero, session.calib.rev) == (committed.turns, committed.zero, 5)
-    assert machine.zeros_unverified is None  # (the file's trusted marker, adopted with it)
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    monkeypatch.setattr(CalStore, "update", fail_update)
+    s = crude_session()
+    try:
+        wait_booted(s)
+        truth = s.machine.status().q.copy()
+        truth[0] += TURN
+        with pytest.raises(ValueError, match="a Stop came since the ask"):
+            rezero.rezero(s, truth, [0], stops=Stops(), epoch=1, camera=True)
+        saved = CalStore(tmp_path / "cal.json").read()
+        assert saved["zeros"]["state"] == "trusted"  # (the camera commit the revert could not take back)
+        assert (s.calib.turns, s.calib.zero, s.calib.rev) == (tuple(saved["turns"]), tuple(saved["zero"]), saved["rev"])
+        assert s.machine.zeros_unverified is None and s.machine.hold_enable is not None  # (adopted, and held)
+    finally:
+        s.close()
 
 
 class _StillClock:
@@ -515,26 +521,23 @@ class _StillClock:
 def test_still_waits_for_a_leg_still_settling_then_takes_it_at_rest():
     """#1669: a leg sagging after an ORIGIN settles across samples: still() compares consecutive samples and waits (bounded session
     time), instead of judging one 0.3 s window — under host load that window caught the sag mid-flight and refused a leg at rest."""
-    from types import SimpleNamespace
-
     clock = _StillClock()
-    samples = [np.array([v, 0.0, 0.0, 0.0, 0.0, 0.0]) for v in (0.02, 0.01, 0.004, 0.004)]
-    machine = SimpleNamespace(status=lambda: SimpleNamespace(q=samples.pop(0)))
-    got = rezero.still(SimpleNamespace(machine=machine, clock=clock))
+    samples = iter([np.array([v, 0.0, 0.0, 0.0, 0.0, 0.0]) for v in (0.02, 0.01, 0.004, 0.004)])
+    machine = resting_machine(status=lambda: Status(0.0, next(samples), state="off"))
+    got = rezero.still(session_stub(machine=machine, clock=clock))
     assert got[0] == 0.004 and clock.t == pytest.approx(0.9)  # (three windows: the sag, then still)
 
 
 def test_still_refuses_a_leg_that_never_settles_and_one_with_no_angle():
     """#1669: the wait is bounded on session time: a leg that keeps moving, and one with no angle (NaN), refuse by the bound, named."""
     import itertools
-    from types import SimpleNamespace
 
     clock = _StillClock()
     n = itertools.count()
 
     def status():
-        return SimpleNamespace(q=np.array([0.01 * next(n), np.nan, 0.0, 0.0, 0.0, 0.0]))
+        return Status(0.0, np.array([0.01 * next(n), np.nan, 0.0, 0.0, 0.0, 0.0]), state="off")
 
     with pytest.raises(ValueError, match=r"legs \[0, 1\] are moving or unknown"):
-        rezero.still(SimpleNamespace(machine=SimpleNamespace(status=status), clock=clock))
+        rezero.still(session_stub(machine=resting_machine(status=status), clock=clock))
     assert clock.t <= rezero.STILL_WAIT_S + 0.3  # (bounded: no hang)
