@@ -38,9 +38,11 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from .terms import FAST, run
+from .terms import WALK_TOL as TOL
+
 if TYPE_CHECKING:
     from .tracked_platform import Platform
-    from .space import Space as Engine
 
 COVER = 2 * (1 - 1e-9)  # consecutive samples at most this many e apart: their balls meet on the segment
 LADDER = 2  # ranges: balls up to e·2^LADDER (climb; 2 asks fewest: a larger ball rarely passes, space.climbaudit)
@@ -63,8 +65,6 @@ def walk(sp, P, start, to, tol):
     """A generator (yields u after each sample) -> {pose, u, stop}: the last
     certified pose on the line from P's pose to `to` (space/space.py walk with
     meshes=FAST; tol: the boundary's resolution per axis)."""
-    from .space import FAST
-
     if sp.err is None:
         raise ValueError("the fast wall walks the error ball's cover: a Space with err")
     to = np.asarray(to, float)
@@ -97,8 +97,6 @@ def walk(sp, P, start, to, tol):
 
 def _bisect(sp, P, at, a, b, s0, stop, tol_u):
     """The last sample that passes between a (passed, P's state s0) and b (failed: stop), to tol_u."""
-    from .space import FAST
-
     while b - a > tol_u:
         mid = (a + b) / 2
         P.restore(s0)
@@ -115,13 +113,8 @@ def _bisect(sp, P, at, a, b, s0, stop, tol_u):
 def ladder(sp) -> list:
     """sp and its twins at error balls e·2^j (j = 1 … LADDER): one collider, its tables and probe."""
     if sp._ladder is None:
-        from .space import Space
-
-        e, rho = sp.err["e"], sp.err["rho"]
-        sp._ladder = [sp] + [
-            Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2**j, "rho": rho}, prober=sp.prober)
-            for j in range(1, LADDER + 1)
-        ]
+        e = sp.err["e"]
+        sp._ladder = [sp] + [sp.clone(e=e * 2**j) for j in range(1, LADDER + 1)]
     return sp._ladder
 
 
@@ -130,8 +123,6 @@ def climb(sp, P, to, tol):
     sample's ball one level up from the last one's, down a level per failure
     (a level that failed is not tried again on this walk), then walk's
     bisection with e (a generator, as walk)."""
-    from .space import FAST
-
     L, e, to, frm = ladder(sp), sp.err["e"], np.asarray(to, float), P.last()
     d = to - frm
     at = lambda u: frm + u * d
@@ -158,13 +149,11 @@ def climb(sp, P, to, tol):
 def project(sp, P, to) -> dict:
     """The farthest certified pose on the line from P's pose to `to` -> {pose,
     u, stop} (P ends there): for the stream, scripts and an RL action's clamp."""
-    from .space import FAST, run
-
     return run(sp.walk(P, np.asarray(to, float), meshes=FAST))
 
 
 def ranges(
-    sp: Engine, P: Platform, pose: NDArray[np.float64], box: Sequence[ArrayLike] | NDArray[np.float64] | None = None
+    sp, P: Platform, pose: NDArray[np.float64], box: Sequence[ArrayLike] | NDArray[np.float64] | None = None
 ) -> Generator[object, None, dict[str, Any]]:
     """A generator (yields between samples) -> per axis the connected interval
     around `pose` the fast wall certifies (climb) with the other five fixed, within
@@ -172,7 +161,6 @@ def ranges(
     each), why: {lo, hi} (each axis's stop, text; None: free to the end)},
     or {refused} where `pose` itself is not on it. P is reset and ends at `pose`."""
     from .stops import stop_text
-    from .space import FAST, TOL
 
     P.reset()
     c = sp.check(P, np.asarray(pose, float), FAST)

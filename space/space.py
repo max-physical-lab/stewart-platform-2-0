@@ -25,7 +25,6 @@ kinematic side only).
 from __future__ import annotations
 
 import weakref
-from collections.abc import Generator
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -35,7 +34,8 @@ import numpy as np
 from source.closure import code_fingerprint, imports
 
 from . import limits as tables  # the module (Space takes a Limits named limits)
-from .terms import CLEAR
+from .terms import CLEAR, FAST, run
+from .terms import WALK_TOL as TOL
 from .jsjson import stringify
 from .legkin import rot_dist
 from .stops import kinematic
@@ -48,12 +48,10 @@ if TYPE_CHECKING:
     from .probe import Probe  # the collision library's probe: loaded by Space.__init__ only with a CAD collider
 
 KIN = np.array([2, 2, 2, 1, 1, 1], float)  # mm, deg: kinematic march
-TOL = np.array([0.01, 0.01, 0.01, 0.005, 0.005, 0.005])  # mm, deg: boundary resolution
 BACKOFF = np.full(6, 0.01)  # kept inside a reach / branch root
 SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner violation can slip through)
 
 
-FAST: Literal["fast"] = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
 Meshes = bool | Literal["fast"]
 SEARCH = 15  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
@@ -87,15 +85,6 @@ def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, 
             ]
         )
     )
-
-
-def run[T](g: Generator[object, None, T]) -> T:
-    """Drive a generator to its end -> its return value."""
-    try:
-        while True:
-            next(g)
-    except StopIteration as e:
-        return e.value
 
 
 class Space:
@@ -135,6 +124,23 @@ class Space:
             self.step,
             self.err,
             prober=Probe.of(self.collider).lane(),
+        )
+
+    def clone(self, err=None, *, e=None) -> Space:
+        """This space with another operational error: the same rig, collider, limits, margin, step and prober.
+        `e` (mm, deg's rho kept from this space's err) or the whole err dict (space/project.py ladder's twins)."""
+        if e is not None:
+            if err is not None:
+                raise ValueError("Space.clone: give e or err, not both")
+            err = {"e": e, "rho": self.err["rho"]}
+        return Space(
+            self.rig,
+            self.collider,
+            self.limits,
+            self.margin,
+            self.step,
+            self.err if err is None else err,
+            prober=self.prober,
         )
 
     def moved(self, st0, st1) -> float:

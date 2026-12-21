@@ -497,15 +497,6 @@ forbidden_modules = ["tools"]
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
-name = "space.project and space.space depend on each other today (#1746)"
-type = "independence"
-modules = ["space.project", "space.space"]
-ignore_imports = [
-    "space.project -> space.space",
-    "space.space -> space.project",
-]
-
-[[tool.importlinter.contracts]]
 name = "vision.camd, camd_http and camd_uds depend on each other today (#1747)"
 type = "independence"
 modules = ["vision.camd", "vision.camd_http", "vision.camd_uds"]
