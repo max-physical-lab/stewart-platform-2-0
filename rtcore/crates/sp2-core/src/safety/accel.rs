@@ -6,8 +6,6 @@ use std::fmt;
 
 use crate::LEGS;
 
-pub const A_MOTOR_BOUND: f64 = 86_650.0;
-pub const A_CLEAN_OBS: f64 = 5_000.0;
 pub const A_LIM: f64 = 5_000.0;
 pub const A_TRIM: f64 = 180.0 / PI; // 1 rad/s^2 in deg/s^2
 pub const A_PLAN: f64 = A_LIM - A_TRIM;

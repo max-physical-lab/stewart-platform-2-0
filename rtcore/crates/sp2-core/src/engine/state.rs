@@ -111,14 +111,6 @@ pub enum MachineState {
 }
 
 impl MachineState {
-    pub fn is_driving(self) -> bool {
-        matches!(self, Self::On)
-    }
-
-    pub fn is_powered(self) -> bool {
-        matches!(self, Self::Enabling | Self::On)
-    }
-
     pub fn allows_motion_command(self) -> bool {
         matches!(self, Self::On)
     }
@@ -184,11 +176,6 @@ pub struct StatusSnapshot {
 impl StatusSnapshot {
     pub fn all_drives_off(&self) -> bool {
         self.drives.iter().all(|&d| d == DriveState::Off)
-    }
-
-    pub fn unpowered(&self) -> bool {
-        self.board_state == BoardState::Off
-            || (self.board_state == BoardState::Fault && self.all_drives_off())
     }
 }
 
