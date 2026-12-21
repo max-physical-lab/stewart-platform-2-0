@@ -116,6 +116,9 @@ class _Link:
     def frame(self, fresh=False):
         return {"host": {"power": {"state": "off"}}}  # (released: the restore has nothing to release first)
 
+    def ask(self, *a, **kw):
+        return {}  # (run()'s sense read: no ball seen)
+
     def wait_for(self, *a):
         return True
 
@@ -152,19 +155,21 @@ def test_a_restore_that_reads_another_current_is_a_failure(released, monkeypatch
 
 
 def test_a_run_whose_restore_fails_exits_non_zero_and_records_it(monkeypatch, tmp_path):
+    """run()'s restore is the real one: every try's calrun fails on the link, so the run records why and exits."""
     out = tmp_path / "run"
+    link = _Link(fails=99)  # (no try lands: _boot's calrun raises each time)
     monkeypatch.setattr(currentsweep.paths, "out_dir", lambda *a: out)
     monkeypatch.setattr(currentsweep, "pose_of", lambda name: [0.0] * 6)
-    monkeypatch.setattr(
-        currentsweep, "connect", lambda hub: argparse.Namespace(ask=lambda msg: {"ball": {"why": "none"}})
-    )
+    monkeypatch.setattr(currentsweep, "connect", lambda hub: link)
     monkeypatch.setattr(currentsweep, "current_of", lambda c: [3000] * 6)
-    monkeypatch.setattr(currentsweep, "sweep", lambda *a: "done")
-    monkeypatch.setattr(currentsweep, "restore", lambda *a: "link down")
+    monkeypatch.setattr(currentsweep, "sweep", lambda *a: "done")  # (the sweep itself: _swept's tests)
+    monkeypatch.setattr(currentsweep.time, "sleep", lambda s: None)
     monkeypatch.setattr(currentsweep.signal, "signal", lambda *a: None)
     with pytest.raises(SystemExit, match="NOT ended"):
         currentsweep.run(argparse.Namespace(name="x", hub="dev", levels=None, hold=1.0, plan=False, overwrite=False))
-    assert "NOT ended" in json.loads((out / "link.json").read_text())["ended"]
+    ended = json.loads((out / "link.json").read_text())["ended"]
+    assert ended.startswith("done; the trial NOT ended") and "ConnectionError: link down" in ended
+    assert link.calls == [("current", {"end": True})] * currentsweep.RESTORE_TRIES
 
 
 TAU = 0.030  # s: the delay of the synthetic drives
