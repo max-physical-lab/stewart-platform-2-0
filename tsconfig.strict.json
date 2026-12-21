@@ -13,7 +13,6 @@
     "web/control/plan.js",
     "web/control/routinefacts.js",
     "web/control/viewcube-geom.js",
-    "web/control/viewcube-input.js",
     "web/control/viewcube.js",
     "web/control/window/card.js",
     "web/shared/kin/placement.js",
