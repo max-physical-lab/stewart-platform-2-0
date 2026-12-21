@@ -398,3 +398,87 @@ def test_a_drill_cut_between_the_two_flashes_writes_the_good_image_back(tmp_path
         os.killpg(p.pid, sig)  # nor does a second one cut the write back
     assert p.wait(timeout=30) != 0
     assert "done good.bin" in log.read_text(), log.read_text()
+
+
+def _hub_plist(home: Path, state: Path | None) -> None:
+    """A plist in Apple's XML layout with SP2_STATE_DIR not first in its dict (plutil reads by key, not position)."""
+    keys = "" if state is None else f"\t\t<key>SP2_STATE_DIR</key>\n\t\t<string>{state}</string>\n"
+    plist = home / "Library" / "LaunchAgents" / "com.stewart2.real.plist"
+    plist.parent.mkdir(parents=True)
+    plist.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n<dict>\n'
+        "\t<key>Label</key>\n\t<string>com.stewart2.real</string>\n"
+        "\t<key>EnvironmentVariables</key>\n\t<dict>\n"
+        "\t\t<key>PATH</key>\n\t\t<string>/usr/bin:/bin</string>\n"
+        f"{keys}"
+        "\t</dict>\n</dict>\n</plist>\n"
+    )
+
+
+def test_an_image_older_than_its_build_inputs_is_refused_before_anything_moves(tmp_path):
+    """(#1280) a failed rebuild leaves the last image and its sidecar, both consistent: only the mtime tells them stale."""
+    env, log, _ = _rig(tmp_path, 'echo "flash $*" >> LOG\n')
+    img = _firmware_image(tmp_path / "fw.bin")
+    os.utime(img, (1, 1))
+    os.utime(f"{img}.fw_id", (1, 1))
+    p = subprocess.run(
+        ["sh", str(ROOT / "tools/fw-flash.sh"), str(img)],
+        env=env,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert p.returncode == 2 and "older than" in p.stdout + p.stderr, (p.stdout, p.stderr)
+    assert _calls(log) == [], _calls(log)
+
+
+def test_the_pin_takes_the_state_dir_from_the_hub_plist_when_the_caller_exports_none(tmp_path):
+    """(#1566) without SP2_STATE_DIR the pin wrote into <deploy>/design/out; the hub's plist names the state dir it reads."""
+    env, log, _ = _rig(tmp_path, 'echo "flash $*" >> LOG\n')
+    env.pop("SP2_STATE_DIR")
+    hub_state, pin_saw = tmp_path / "hub-state", tmp_path / "pin-saw"
+    _hub_plist(tmp_path, hub_state)
+    _stub(
+        tmp_path / "bin",
+        "uv",
+        f'echo "uv $*" >> {log}\n'
+        f'case "$*" in\n*host.cal.fwpin*) echo "$SP2_STATE_DIR" > {pin_saw} ;;\n'
+        '*--full*) echo \'{"motor": "on", "fault": null, "power": "off"}\' ;;\n'
+        '*) echo \'{"state": {"power": "off"}}\' ;;\nesac\n',
+    )
+    img = _firmware_image(tmp_path / "fw.bin")
+    p = subprocess.run(
+        ["sh", str(ROOT / "tools/fw-flash.sh"), str(img)],
+        env=env,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert p.returncode == 0, (p.stdout, p.stderr)
+    assert pin_saw.read_text().strip() == str(hub_state), (p.stdout, p.stderr)
+
+
+@pytest.mark.parametrize("plist", ["missing", "without-state-dir"])
+def test_no_state_dir_and_no_hub_plist_refuses_before_anything_moves(tmp_path, plist):
+    env, log, _ = _rig(tmp_path, 'echo "flash $*" >> LOG\n')
+    env.pop("SP2_STATE_DIR")
+    if plist == "without-state-dir":
+        _hub_plist(tmp_path, None)
+    img = _firmware_image(tmp_path / "fw.bin")
+    p = subprocess.run(
+        ["sh", str(ROOT / "tools/fw-flash.sh"), str(img)],
+        env=env,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert p.returncode == 2 and "SP2_STATE_DIR" in p.stdout + p.stderr, (p.stdout, p.stderr)
+    assert _calls(log) == [], _calls(log)

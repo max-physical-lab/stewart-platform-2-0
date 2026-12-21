@@ -25,8 +25,17 @@ bin=${1:-}
 hub=${SP2_HUB:-real}
 label=gui/$(id -u)/com.stewart2.real
 plist=$HOME/Library/LaunchAgents/com.stewart2.real.plist
+# The pin (host.cal.fwpin) reads its state dir from the environment alone: unset, it lands in the deploy's design/out (#1566). The hub's plist is the record of it.
+if [ -z "${SP2_STATE_DIR:-}" ]; then
+    SP2_STATE_DIR=$(plutil -extract EnvironmentVariables.SP2_STATE_DIR raw -o - "$plist" 2>/dev/null) || SP2_STATE_DIR=
+    [ -n "$SP2_STATE_DIR" ] || {
+        echo "SP2_STATE_DIR is unset and $plist names no state dir: refused before anything moved (export SP2_STATE_DIR, the hub's state dir, and retry)" >&2
+        exit 2
+    }
+    export SP2_STATE_DIR
+fi
 poll=${SP2_FLASH_POLL:-3}
-state=${SP2_STATE_DIR:-$HOME/sp2-state}/fw-flash
+state=$SP2_STATE_DIR/fw-flash
 pend=$state/pending # the image of a flash that began and has not ended: the hub is stopped for it
 log=$state/last.log
 C() { uv run --frozen --no-sync python -m host.client --hub "$hub" "$@" --full 2>&1 | tail -1; } # (--full: the short reply is free to change, #997)
@@ -177,6 +186,13 @@ if [ -z "$bin" ]; then # no image: a cut flash's, as recorded
 else
     fw_id_of "$bin" >/dev/null || {
         echo "no valid FW_ID for $bin (no $bin.fw_id, or its sha256 is not this image's: build with firmware/g474 extra.py): refused before anything moved, meta.fw unchanged" >&2
+        exit 2
+    }
+    # A failed rebuild leaves the last image and its sidecar, consistent with each other: only the build inputs' mtimes show it is stale (#1280).
+    stale_inputs=$(find firmware/g474/core firmware/g474/src firmware/g474/include firmware/g474/link.ld firmware/g474/platformio.ini \
+        firmware/g474/extra.py firmware/g474/fwid.py -newer "$bin" 2>/dev/null | head -3)
+    [ -z "$stale_inputs" ] || {
+        echo "$bin is older than its build inputs ($(echo $stale_inputs)): rebuild it with pio run -d firmware/g474 -e drg_st10; refused before anything moved" >&2
         exit 2
     }
     settle_plate
