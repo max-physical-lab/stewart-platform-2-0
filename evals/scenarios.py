@@ -45,14 +45,13 @@ from control.reference import Path as RefPath
 from plant.ballbody import pivot
 from control.estimator import KFSpec
 from host.cal.zerogate import MotionHeld, hold_refusal
-from host.session.simtrial import Trial, lag
+from host.session.simtrial import Trial, WARMUP, lag
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
 from plant.plant import Plant
 from hw.camera import CameraSpec
 from hw.drop import DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (drop_case: evals/montecarlo.py imports it from here)
 from plant.whatif import set_j0
 
-WARMUP = 0.3  # s at home before the ball
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count
 

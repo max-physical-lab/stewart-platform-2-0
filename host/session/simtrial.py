@@ -176,6 +176,7 @@ def _planner(rig: dict) -> Dynamics:
 
 
 LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
+WARMUP = 0.3  # s at home before the ball
 
 
 def fit_lag(
