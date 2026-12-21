@@ -1731,7 +1731,11 @@ mod tests {
                 break;
             }
             let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-            assert!(out.tripped.is_none(), "the brake tripped: {:?}", out.tripped);
+            assert!(
+                out.tripped.is_none(),
+                "the brake tripped: {:?}",
+                out.tripped
+            );
             q_sim = out.send_q.unwrap();
         }
         assert!(
