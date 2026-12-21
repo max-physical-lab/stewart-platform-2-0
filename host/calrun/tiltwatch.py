@@ -46,7 +46,10 @@ POWERED_POLL_S = (
 )
 LOG = "tiltwatch.jsonl"
 STALE, SKIPPED = "stale", "skipped"  # the watch's own statuses besides zeroswatch's (ok, suspect, doubt, unclosed)
-REMEASURE = "uv run python -m host.analysis.imurec level NAME  # moves the platform (~1 min of stills)"  # until then a stale calibration judges nothing
+REMEASURE = (
+    "jobdesk run --why \"IMU level\" -- sh -c 'SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec level --hub real'"
+    "  # moves the platform (~1 min of stills); jobdesk places it on felix, where the store is"
+)  # until then a stale calibration judges nothing
 
 
 def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np.ndarray, np.ndarray]:

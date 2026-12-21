@@ -152,7 +152,7 @@ over = "felix"
 [[rule]]
 # 同上：實機的 run（keeper 持 bench）、燒錄、校準與相機延遲量測要 felix 的板子、USB 與它本機的 camd（127.0.0.1）。camd 上 tailnet、
 # REAL 腳本改在 oscar 跑並取回錄影之後（Agent12、Agent1；Agent0 12-15），這條就拿掉。
-match = 'host\.client\.keeper|tools/fw-flash\.sh|ident/camlatency|tools/calrun'
+match = 'host\.client\.keeper|tools/fw-flash\.sh|ident/camlatency|tools/calrun|host\.analysis\.imurec'
 needs = []
 over = "felix"
 
