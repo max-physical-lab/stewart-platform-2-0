@@ -259,6 +259,30 @@ fn golden_cobs_vectors() {
 }
 
 #[test]
+fn golden_frames_cover_every_wiremsg_variant_and_power_action() {
+    let fixture = load_fixture();
+    let frames = fixture["frames"].as_array().unwrap();
+    let types: std::collections::HashSet<&str> = frames
+        .iter()
+        .map(|f| f["fields"]["type"].as_str().unwrap())
+        .collect();
+    for want in [
+        "target", "power", "config", "origin", "aux", "fan", "light", "motion", "mpwr", "status", "reply", "health",
+        "auxline", "fanstate", "lightstate", "mpwrstate",
+    ] {
+        assert!(types.contains(want), "no golden frame for WireMsg variant {want}");
+    }
+    let actions: std::collections::HashSet<&str> = frames
+        .iter()
+        .filter(|f| f["fields"]["type"] == "power")
+        .map(|f| f["fields"]["action"].as_str().unwrap())
+        .collect();
+    for want in ["enable", "release", "stop", "clear", "reboot", "inject"] {
+        assert!(actions.contains(want), "no golden frame for power action {want}");
+    }
+}
+
+#[test]
 fn golden_frames_byte_for_byte() {
     let fixture = load_fixture();
     let frames = fixture["frames"].as_array().unwrap();

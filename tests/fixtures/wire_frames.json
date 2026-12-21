@@ -145,6 +145,15 @@
    "hex": "03020b050503068400"
   },
   {
+   "name": "power_inject",
+   "fields": {
+    "type": "power",
+    "seq": 12,
+    "action": "inject"
+   },
+   "hex": "03020c04060f7c00"
+  },
+  {
    "name": "config",
    "fields": {
     "type": "config",
