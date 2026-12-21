@@ -336,7 +336,9 @@ def test_the_daemon_drop_counts_are_in_the_stats_and_logged_once_per_rise():
     clk, log, m = _machine()
     clk.t = 1.0
     _arrive(m, clk, 1, telem_dropped=3, tube_overflow=5)
-    assert m.stats["telem_dropped"] == 3 and m.stats["tube_overflow"] == 5  # the frame's host.link, beside the other daemon counts
+    assert (
+        m.stats["telem_dropped"] == 3 and m.stats["tube_overflow"] == 5
+    )  # the frame's host.link, beside the other daemon counts
     assert [(e["total"], e["new"]) for e in log.events("rt_telem_dropped")] == [(3, 3)]
     assert [(e["total"], e["new"]) for e in log.events("rt_tube_overflow")] == [(5, 5)]
     assert log.events("rt_telem_dropped")[0]["cause"] and log.events("rt_tube_overflow")[0]["cause"]
