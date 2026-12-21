@@ -464,8 +464,6 @@ source_modules = ["host"]
 forbidden_modules = ["bench", "mech", "ident", "evals", "tools"]
 allow_indirect_imports = false
 ignore_imports = [
-    "host.analysis.currentplot -> bench.plot_style",
-    "host.analysis.streamana -> bench.plot_style",
     "host.client.asks -> tools.estimate",
 ]
 

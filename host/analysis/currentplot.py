@@ -1,4 +1,4 @@
-"""The current relation's figures (host/analysis/currentsweep.py report), in the project's academic plot style (bench/plot_style.py), all
+"""The current relation's figures (host/analysis/currentsweep.py report), in the project's academic plot style (host/base/plot_style.py), all
 against the current: what the holds change by, and for each chirp the following error added and the lag, one curve per frequency. The dotted
 lines are the sweep's criteria."""
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bench.plot_style import apply_common_style, create_figure, style_axes
+from host.base.plot_style import apply_common_style, create_figure, style_axes
 
 FREQS = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0)  # Hz: the frequencies of a chirp that get a curve
 

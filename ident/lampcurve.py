@@ -15,7 +15,7 @@ dark -> last unclipped level, in % of that range) and its exponent (`gamma`: B =
 (`hysteresis`, % of the range), the PWM's flicker verdict, and the table brightness -> duty (`lut`, `duty_for`): "how bright" as a share of the unclipped range to
 the duty that gives it. **Exposure and gain must not move during the sweep**: camd's camera may be on auto exposure (vision/camd.py: `--exposure-ms` unset), which
 compresses the curve and drifts inside a plateau; `drift` and `hysteresis` flag it (a flat curve says so too), and the result is then the pipeline's, not the lamp's.
-The figure (CM, bench/plot_style.py) and the curve (a `lampcurve` JSON file) are written beside the recording."""
+The figure (CM, host/base/plot_style.py) and the curve (a `lampcurve` JSON file) are written beside the recording."""
 
 from __future__ import annotations
 
@@ -199,7 +199,7 @@ def lines(c: dict[str, Any]) -> list[str]:
 
 
 def plot(c: dict[str, Any], path: Path) -> None:
-    from bench import plot_style as ps  # lazy: defers matplotlib
+    from host.base import plot_style as ps  # lazy: defers matplotlib
 
     ps.apply_common_style()
     fig, ax, _ = ps.create_figure()

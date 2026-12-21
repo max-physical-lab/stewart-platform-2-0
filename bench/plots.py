@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from .plot_style import SUMMARY_AXES_STYLE, apply_common_style, create_figure, style_axes
+from host.base.plot_style import SUMMARY_AXES_STYLE, apply_common_style, create_figure, style_axes
 
 apply_common_style()
 TAB = [f"tab:{c}" for c in ("blue", "orange", "green", "red", "purple", "brown")]

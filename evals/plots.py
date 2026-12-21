@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from bench.plot_style import apply_common_style
+from host.base.plot_style import apply_common_style
 from bench.plots import TAB, fig_ax, finish
 from hw.drop import SETTLE_MM
 

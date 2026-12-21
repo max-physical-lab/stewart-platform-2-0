@@ -13,7 +13,7 @@ A tape is a session recording (`rec start|end`, host/served/realsessionrec.py) w
   sent      the commanded cranks (deg): the acceleration's ripple (`ripple`), its jerk p99 and the largest acceleration, from SKIP s on
   follow    host/tapes/tapestat.py stat of the drives' reads against the commanded cranks (delay, rms)
 `--plot` draws one leg's target-side and drive-side lines on one time axis (the page's target as the host held it, the filter's output,
-the commanded crank, the encoder) in the academic figure style (bench/plot_style.py). The camera is not here: host/analysis/camtrack.py
+the commanded crank, the encoder) in the academic figure style (host/base/plot_style.py). The camera is not here: host/analysis/camtrack.py
 reads the same tape.
 """
 
@@ -120,7 +120,7 @@ def plot(path: str | Path, out: str | Path, leg: int = 0) -> Path:
     import matplotlib
 
     matplotlib.use("Agg")
-    from bench.plot_style import apply_common_style, create_figure, style_axes  # lazy: matplotlib (the plot only)
+    from host.base.plot_style import apply_common_style, create_figure, style_axes  # lazy: matplotlib (the plot only)
     from kin.crank import CrankIK  # lazy: numba (the plot only)
     from space.scene import ASSETS  # lazy: the scene's imports (the plot only)
 

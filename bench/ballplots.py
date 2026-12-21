@@ -35,16 +35,16 @@ def _plt() -> Any:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from bench.plot_style import apply_common_style  # lazy: matplotlib (the plots only)
+    from host.base.plot_style import apply_common_style  # lazy: matplotlib (the plots only)
 
     apply_common_style()
     return plt
 
 
 def _sheet(**layout: float) -> tuple[Any, Any]:
-    """A figure and its axes in the shared layout (bench/plot_style.py)."""
+    """A figure and its axes in the shared layout (host/base/plot_style.py)."""
     _plt()
-    from bench.plot_style import FigureLayout, create_figure  # lazy: matplotlib (the plots only)
+    from host.base.plot_style import FigureLayout, create_figure  # lazy: matplotlib (the plots only)
 
     fig, ax, _ = create_figure(FigureLayout(**layout), dpi=300)
     return fig, ax
@@ -57,7 +57,7 @@ def _finish(
     plt = _plt()
     from matplotlib.lines import Line2D
 
-    from bench.plot_style import style_axes  # lazy: matplotlib (the plots only)
+    from host.base.plot_style import style_axes  # lazy: matplotlib (the plots only)
 
     style_axes(ax, grid=True)
     ax.set_xlabel(xlabel)
