@@ -4,11 +4,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RECONNECT_MS, applyClose, applyOpen, applyText, applyToggle, newFeedState } from '../web/monitor/feed.js';
+import { FEED } from '../web/monitor/view.js';
 
 const J = (o) => JSON.stringify(o);
 
 test('the reconnect delay is the one named 2 s policy', () => {
   assert.equal(RECONNECT_MS, 2000);
+});
+
+test('the page_lost words take their interval from RECONNECT_MS, not a second copy', () => {
+  assert.match(FEED.page_lost.means, new RegExp(`reconnects every ${RECONNECT_MS / 1000} s`));
 });
 
 test('open marks the link open; a frame message lands with its arrival time', () => {

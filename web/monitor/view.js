@@ -3,6 +3,7 @@
 // out. The feed is the monitor's own layer, above the machine's: off (the toggle), connecting, the real hub away, or its frames late.
 
 import { crankDeg, crankRate, crankSense } from '../shared/crank.js';
+import { RECONNECT_MS } from './feed.js';
 
 export const STALE_S = 2; // s without a frame: what is shown is no longer now
 
@@ -11,7 +12,7 @@ export const STALE_S = 2; // s without a frame: what is shown is no longer now
 export const FEED = {
   off: { title: 'Monitor off', tone: 'down', means: 'this page receives nothing (the toggle): the machine is not watched from here', next: 'turn the monitor on' },
   connecting: { title: 'Connecting', tone: 'cool', means: 'this hub is opening its feed from the real hub', next: 'wait' },
-  page_lost: { title: 'This hub unreachable', tone: 'alarm', means: 'this page lost the hub that serves it: it reconnects every 2 s', next: 'check that hub (on felix: com.stewart2.sim)' },
+  page_lost: { title: 'This hub unreachable', tone: 'alarm', means: `this page lost the hub that serves it: it reconnects every ${RECONNECT_MS / 1000} s`, next: 'check that hub (on felix: com.stewart2.sim)' },
   hub_down: { title: 'Real hub unreachable', tone: 'alarm', means: 'the real hub (:8731) does not answer this hub: its server is down or restarting', next: 'check com.stewart2.real on felix' },
   stale: { title: 'Feed stalled', tone: 'warn', means: `no frame for over ${STALE_S} s: what is shown is the last one`, next: 'wait; check the real hub' },
 };

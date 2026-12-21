@@ -5,7 +5,7 @@
 // real hub is lost (a `down`, or this page's socket closes) its hello and frame are cleared, so nothing of it is shown
 // as if current; the last board words (`words`) are kept, as view.js expects while the feed is down.
 
-export const RECONNECT_MS = 2000; // this page's socket retry after a close (the feed line's page_lost words say the same, view.js FEED)
+export const RECONNECT_MS = 2000; // this page's socket retry after a close (view.js's page_lost words are built from it)
 
 /** {feed, hello, words, frame, at, bad}: feed is view.js's input; at is the last frame's arrival (performance.now()); bad counts unparseable frames */
 export const newFeedState = (on) => ({ feed: { on, link: 'opening', state: 'connecting', why: null, source: null }, hello: null, words: null, frame: null, at: 0, bad: 0 });
