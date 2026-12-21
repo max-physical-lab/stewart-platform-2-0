@@ -42,7 +42,6 @@ def test_without_cargo_the_gate_fails_and_names_the_fix(repo, tmp_path):
     res = _check(repo, str(_only_sed(tmp_path)), home)
     assert res.returncode == 1, "a node without cargo must fail the Rust gate, not skip it"
     assert "rustup toolchain install 1.100.1" in res.stderr
-    assert "node-bootstrap.sh" in res.stderr
 
 
 def test_cargo_on_the_path_passes_silently(repo, tmp_path):

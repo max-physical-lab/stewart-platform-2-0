@@ -34,8 +34,7 @@ def sp2_daemon_binary() -> Path:
     if not shutil.which("cargo") and not (Path.home() / ".cargo" / "bin" / "cargo").is_file():
         pytest.fail(
             f"the sp2-daemon for these tests is not current ({found.stale or f'missing: {found.path}'}) and there is no cargo on this node to "
-            "build it (#1283). Fix: sh deploy/node-bootstrap.sh from the jobdesk checkout (installs rustup and the rust-toolchain.toml pin), "
-            "or rustup toolchain install <channel in rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
+            "build it (#1283). Fix: install rustup (https://rustup.rs), then rustup toolchain install <channel in rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
         )
     ran = subprocess.run(
         ["sh", str(paths.ROOT / "deploy" / "build-rtcore.sh")], cwd=paths.ROOT, capture_output=True, text=True

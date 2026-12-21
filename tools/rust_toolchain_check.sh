@@ -6,5 +6,5 @@ if command -v cargo >/dev/null 2>&1 || [ -x "$HOME/.cargo/bin/cargo" ]; then
 fi
 channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 echo "lint: rtcore/ changed and cargo is not installed on this node, so the Rust gate (fmt, clippy) cannot run. A skipped gate is not a pass (#1283)." >&2
-echo "fix: sh deploy/node-bootstrap.sh (in the jobdesk checkout: installs rustup and the rust-toolchain.toml pin), or: rustup toolchain install $channel --profile minimal -c rustfmt -c clippy" >&2
+echo "fix: install rustup (https://rustup.rs), then: rustup toolchain install $channel --profile minimal -c rustfmt -c clippy" >&2
 exit 1
