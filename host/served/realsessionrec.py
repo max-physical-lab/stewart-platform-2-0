@@ -7,9 +7,10 @@ session's tape holds the run. A session recording ends at `end`, at the length l
 "closed"`, written with what it has; at a server's shutdown that is best effort: the process may end before the worker has written). Its files are made in
 the certify worker as a script's are (runfiles.save_soon).
 
-The automatic one (#1004): while the drives of a machine in AUTO_MACHINES are on and nothing else records, the watchdog (`watch`) keeps a
+The automatic one (#1004): while the drives of a machine in AUTO_MACHINES hold powered (`on`, `fault` or `stopped`: the fault holds the
+pose powered too, #1696) and nothing else records, the watchdog (`watch`) keeps a
 session recording on (meta `auto`, the frame's kind `auto`), the same tap and the same tape. It rolls into its next segment at MAX_S (no tick
-between: the next one attaches under the same lock), ends when the drives leave `on` (`ended: "off"`), and gives the tap to any explicit
+between: the next one attaches under the same lock), ends when the drives leave that hold (`off` at a release or a park's end: `ended: "off"`), and gives the tap to any explicit
 recording, a session's, a script's or a trial's, as it attaches (`ended: "yielded"`, saved once the lock is let go: `handover`). Measured
 before it was turned on: neither the tap nor the export child costs the REAL tick (#1004: late ticks 1.02 % recording, 0.52 % saving, 1.08 %
 neither, 3.52 M ticks)."""
@@ -52,7 +53,7 @@ def verb(live, page, msg: dict) -> None:
         start(live, msg.get("name"), msg.get("label"), leasing.owner_meta(live, page))
     elif auto(live.recs.session_rec):
         raise ValueError(
-            f"rec end: no session recording is on (the automatic one, {live.recs.session_rec.name}, records while the drives are on)"
+            f"rec end: no session recording is on (the automatic one, {live.recs.session_rec.name}, records while the drives hold powered)"
         )
     elif not finish(live, "ended", refuse_internal=True):  # (the verb table has these two rows)
         raise ValueError("rec end: no session recording is on")
@@ -153,8 +154,8 @@ def yield_auto(live, rec, given: list) -> None:
 
 
 def watch(live) -> None:
-    """The watchdog's: the automatic recording starts while the drives are on and nothing records, rolls on at MAX_S and ends when the drives
-    leave `on`; any other session recording past MAX_S ends (`ended: "limit"`)."""
+    """The watchdog's: the automatic recording starts while the drives hold powered (`on`/`fault`/`stopped`, `_powered`) and nothing
+    records, rolls on at MAX_S and ends when the drives leave that hold; any other session recording past MAX_S ends (`ended: "limit"`)."""
     rec = live.recs.session_rec
     powered = _powered(live)
     if rec is not None and not auto(rec):
@@ -178,11 +179,13 @@ def watch(live) -> None:
 
 
 def _powered(live) -> bool:
-    """The drives of a machine that records itself are on (#1004)."""
+    """The drives of a machine that records itself hold powered (#1004, #1696): `on` (enabled, holding), `fault` (the other legs hold
+    at the fault pose) and `stopped` (braked and holding) are the powered holds (host/safety/boardstate.py); the recording runs to
+    their end (a release, a park's release: `off`), through a fault of any length, diagnosis rows included."""
     return (
         not live.absent
         and str(live.spec).split(":")[0] in AUTO_MACHINES
-        and live.session.machine.status().state == "on"
+        and live.session.machine.status().state in ("on", "fault", "stopped")
     )
 
 

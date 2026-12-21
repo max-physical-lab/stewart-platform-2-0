@@ -385,3 +385,116 @@ def test_the_tape_begins_at_its_start_marker():
     rec.tee({"t": 0.2, "kind": "rec_start"})
     rec.tee({"t": 0.3, "kind": "move"})
     assert [e["kind"] for e in rec.events] == ["rec_start", "move"]
+
+
+def _watch_live(state: str, host_t: float):
+    """A live stand-in for `realsessionrec.watch`/`_powered`: one automatic recording under way, the machine in `state`."""
+    from types import SimpleNamespace
+
+    machine = SimpleNamespace(status=lambda: SimpleNamespace(state=state))
+    recs = SimpleNamespace(
+        session_rec=SimpleNamespace(name="a", t0=0.0, meta={"auto": True}), recording=None, auto_retry_t=0.0
+    )
+    return SimpleNamespace(
+        absent=False,
+        spec="real:/dev/x",
+        recs=recs,
+        session=SimpleNamespace(host=SimpleNamespace(t=host_t), machine=machine),
+        _out=lambda m: None,
+    )
+
+
+def test_powered_is_a_powered_hold_on_fault_and_stopped_too():
+    """#1696: `fault` (the other legs hold) and `stopped` (braked and holding) are powered holds like `on`
+    (host/safety/boardstate.py): the automatic recording ends only when the drives leave them (release, park)."""
+    for state, powered in (
+        ("on", True),
+        ("fault", True),
+        ("stopped", True),
+        ("off", False),
+        ("enabling", False),
+        ("disconnected", False),
+    ):
+        assert realsessionrec._powered(_watch_live(state, 0.0)) is powered, state
+
+
+def test_watch_rolls_the_automatic_recording_on_through_a_fault(monkeypatch):
+    """#1696: in `fault`/`stopped` the watchdog neither ends the automatic recording (`off`) nor waits past the
+    limit: at MAX_S the segment rolls on under the same lock, as it does `on`; only `off` ends it."""
+    calls: list[tuple] = []
+    monkeypatch.setattr(realsessionrec, "finish", lambda live, ended, **kw: calls.append(("finish", ended)))
+    monkeypatch.setattr(realsessionrec, "_auto", lambda live, last: calls.append(("auto", last.name)))
+    for state in ("on", "fault", "stopped"):
+        calls.clear()
+        realsessionrec.watch(_watch_live(state, 10.0))
+        assert calls == [], state  # (under the limit: still recording)
+        calls.clear()
+        realsessionrec.watch(_watch_live(state, realsessionrec.MAX_S + 1.0))
+        assert calls == [("auto", "a")], state  # (past it: rolled on, not ended)
+    calls.clear()
+    realsessionrec.watch(_watch_live("off", 10.0))
+    assert calls == [("finish", realsessionrec.OFF)]
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_the_automatic_recording_holds_through_a_fault_until_park(tmp_path, monkeypatch):
+    """#1696 on the emulated served machine (AUTO_MACHINES widened to it): a follow fault (`frozen_f5`: the drive
+    stops following F5, the firmware faults the board) mid-move leaves the machine powered at the fault pose.
+    The automatic recording keeps the tap through the fault and the held period, the fault's diagnosis rows land
+    in its events, and it ends `off` only when park releases the drives at the park pose."""
+    import asyncio
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(realsessionrec, "AUTO_MACHINES", ("emu",))
+    hold_link_s = 4.0  # link s held at the fault pose before the fault is taken away
+
+    async def go():
+        async with emu_server(booted=True) as (c, _hub, live):
+            cl = await off_loop(hc.Client, client_url(c))
+            try:
+                await off_loop(cl.claim)
+                await enable_when_allowed(cl)
+                await until(lambda: _auto_name(live) is not None, 30)
+                auto_name = live.recs.session_rec.name
+                await move_home(cl, live)
+                assert live.recs.session_rec.name == auto_name
+                moving = asyncio.create_task(off_loop(cl.move, [0.0, 0.0, 135.0, 0.0, 0.0, 0.0], 0.1))
+                await until(lambda: type(live.session.host.mode).__name__ == "Go", 60)
+                live.session.emulator.command("fault 1 frozen_f5")  # (the follow fault: leg 1 stops following)
+                await until(lambda: live.session.machine.status().state == "fault", 120)
+                try:
+                    await moving  # (the move ended at the fault: refused, or answered with the fault)
+                except hc.Refused:
+                    pass
+                fault_at = live.session.clock.now()
+                await until(lambda: live.session.clock.now() >= fault_at + hold_link_s, 180)
+                assert live.recs.session_rec is not None and live.recs.session_rec.name == auto_name, (
+                    "the automatic recording ended at the fault"
+                )
+                live.session.emulator.command("fault 1 frozen_f5 off")
+                await enable_when_allowed(cl)
+                await until(
+                    lambda: (st := live.session.machine.status()).state == "on" and not st.fault, 120
+                )
+                await off_loop(cl.park)
+                await until(lambda: live.recs.session_rec is None, 60)
+                got = await off_loop(cl.wait_recorded, auto_name, 240.0)
+                assert got["ended"] == "off"  # (at park's end, not at the fault)
+            finally:
+                await off_loop(cl.close)
+        doc = hwcrun.read(tmp_path / "runs" / f"{auto_name}.json", robotjson.robot_of(realrecord_rig()))
+        events = doc["meta"]["events"]
+        fault_rows = [
+            e
+            for e in events
+            if e.get("state") == "fault"
+            or "fault" in e["kind"]
+            or e.get("fault")
+            or "fault" in str(e.get("why") or "")
+        ]
+        assert fault_rows, [e["kind"] for e in events]  # (the diagnosis rows are in the tape)
+        assert doc["t"][-1] - fault_rows[0]["t"] >= hold_link_s - 1.0  # (the held period's ticks are recorded)
+        assert events[0]["kind"] == "rec_start" and events[-1]["kind"] == "rec_end"
+        assert events[-1].get("ended") == "off" and events[-1]["t"] >= fault_rows[0]["t"] + hold_link_s - 1.0
+
+    run(go(), 900)
