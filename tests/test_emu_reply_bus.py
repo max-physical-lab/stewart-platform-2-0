@@ -30,6 +30,28 @@ def reply(w: World) -> float:
     return w.buses[0].flight[0][0]
 
 
+def _answered(w: World, frame: bytes) -> list[bytes]:
+    """The reply body the drive serves for `frame` (captured at the reply seam, evaluated as the drive serves it)."""
+    got: list[bytes] = []
+    orig = w.reply
+
+    def capturing(leg, payload):
+        got.append(payload() if callable(payload) else payload)
+        return orig(leg, payload)
+
+    w.reply = capturing  # type: ignore[method-assign]
+    w.at_drive(0, frame)(0.0)
+    return got
+
+
+def test_the_crude_world_answers_a_follow_faults_diagnosis_reads():
+    """#1691: fw_boot.c's diagnosis reads 0x34 (the IO byte: no input wired in the sim, 0) and 0x00 0x90 (the end-limit
+    config: an unsupported read answers FF FF); the plain World must model both, as SettingsWorld does over it."""
+    w = _world()
+    assert _answered(w, b"\x34") == [b"\x34\x00"]
+    assert _answered(w, b"\x00\x90") == [b"\x90\xff\xff"]
+
+
 def test_a_reply_marks_its_bus_busy_to_the_core_only_at_its_last_bit():
     w = _world()
     end = reply(w)
