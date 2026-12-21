@@ -140,6 +140,9 @@ def test_api_deploy_emu_reports_power_off():
     async def go():
         async with emu_server() as (c, hub, _live):
             await until(lambda: hub.live is not None, 60)
+            await until(
+                lambda: hub.live.snapshot()[0].machine.stats.get("jitter_max_ms") is not None, 60
+            )  # the daemon's first telemetry
             d = await (await c.get("/api/deploy")).json()
             assert d["machine"]["kind"] == "emu" and d["power"]["state"] in ("off", "fault")
             assert d["energized"] is False  # served with the power, from the same predicate

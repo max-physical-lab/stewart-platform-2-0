@@ -149,9 +149,11 @@ class _AuxLink:
     def up(self) -> bool:
         return self._m.lost is None
 
-    def target_gap_ms(self) -> float:
-        """The daemon's RT tick lateness max over its recent ring, in ms: the host-load signal. Not a gap between TARGET writes; the name is kept for jobdesk's reader."""
-        return float(self._m.stats.get("jitter_max_ms", 0.0))
+    def target_gap_ms(self) -> float | None:
+        """The daemon's RT tick lateness max over its recent ring, in ms: the host-load signal. Not a gap between TARGET writes; the name is kept for jobdesk's reader. None until the daemon has measured it (its first telemetry)."""
+        if (ms := self._m.stats.get("jitter_max_ms")) is None:
+            return None
+        return float(ms)
 
 
 class Abandon(NamedTuple):

@@ -112,3 +112,11 @@ def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts(monkeypa
     assert s["jitter_max_ms"] == f["jitter"][2]
     assert s["sent"] == f["link"]["sent"] and s["max_gap"] == f["link"]["max_gap_s"]
     assert {k: s[k] for k in ENGINE_COUNTS} == {k: f[k] for k in ENGINE_COUNTS}
+
+
+def test_target_gap_is_none_until_the_daemon_measures_its_tick_lateness(monkeypatch):
+    """jobdesk reads target_gap_ms as the host-load signal: a missing measurement is None (not measured), never 0.0 (not late)."""
+    m = rt_machine(IDENTITY)
+    assert m.link.target_gap_ms() is None
+    monkeypatch.setattr(m, "_snap", lambda: decode_telemetry(bytes.fromhex(GOLDEN["hex"])))
+    assert m.link.target_gap_ms() == GOLDEN["fields"]["jitter"][2]
