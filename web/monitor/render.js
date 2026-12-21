@@ -46,14 +46,15 @@ function layersSection() {
         ladder.replaceChildren(...rows.map((r) => h('li', {}, h('span', { class: 'lname' }, r.layer), h('span', { class: 'mark' }), h('span', { class: 'lstates' }))));
       }
       rows.forEach((r, i) => {
-        const li = ladder.children[i];
+        const li = /** @type {HTMLElement} */ (ladder.children[i]);
+        const lstates = /** @type {HTMLElement} */ (li.children[2]);
         const here = r.states.find((s) => s.here);
         const words = r.states.map((s) => s.title).join(' · ');
         li.dataset.mark = r.mark;
         li.dataset.tone = here?.tone ?? '';
         put(li.children[1], MARK[r.mark]);
-        say(li.children[2], here ? here.title : ''); // the other layers' states: in the title, and in the definitions
-        li.children[2].title = words;
+        say(lstates, here ? here.title : ''); // the other layers' states: in the title, and in the definitions
+        lstates.title = words;
       });
     },
   };

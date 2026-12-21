@@ -346,9 +346,8 @@ export const UNITS = {
     'ghost.place',
     'ball.set',
     'ball.estimate',
+    'helloOf',
     'ball.setAtPlate',
-    'helloOf',
-    'helloOf',
     'ball.estimate',
     'ball.set',
     'ball.estimate',
@@ -381,6 +380,7 @@ export const UNITS = {
     'store.get',
     'helloOf',
     'modeNames',
+    'helloOf',
     'store.get',
   ],
   'sim': [

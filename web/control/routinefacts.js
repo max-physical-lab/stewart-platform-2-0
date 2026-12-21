@@ -13,11 +13,11 @@ export const routineSub = (r) => (r.error ? r.error : `${num(r.duration_us / 1e6
 export const conditionsWord = (r) => (r.error ? '' : r.conditions ?? 'not compiled (no conditions): recompile');
 
 /** the routine a run played, `routine NAME` ('' for a run of none); a run recorded before routines were immutable also says its dry-run `amp` @param {any} run a catalogue run */
-export const playedWord = (run) => (run.routine ? `routine ${run.routine.name}${typeof run.amp === 'number' && run.amp !== 1 ? ` · amp ${num(run.amp, 2)}` : ''}` : '');
+const playedWord = (run) => (run.routine ? `routine ${run.routine.name}${typeof run.amp === 'number' && run.amp !== 1 ? ` · amp ${num(run.amp, 2)}` : ''}` : '');
 
 const MB = 1e6;
 /** a run's size on disk: its tape and its document together, in MB @param {any} r */
-export const runSize = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
+const runSize = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
 
 /** what a run is, in one line: its length, how it ended, the routine it played and its size (a run recorded before the manifest
  * says only that). `kind` puts the recording's kind first, `events` adds the event count, and `sizeFirst` puts the size before

@@ -86,7 +86,7 @@ export function build(app, link, first) {
   let ball = null, plateTop = null, shown = null;
   const store = createPageState({ link: link.up(), ready: first.readiness, hello: first, power: stateValue(first.power) }), modeOf = () => store.get().mode; // the shared facts (state/pageState.js)
   setVerbs(first.verbs); // the first hello's rows, before any card asks (the verbs step re-reads them at every hello)
-  const helloOf = () => store.get().hello, modesOf = () => { const hm = helloOf(); return hm?.modes ? modeNames(hm) : []; }, powered = () => store.get().power === ON;
+  const helloOf = () => store.get().hello, modesOf = () => (helloOf()?.modes ? modeNames(helloOf()) : []), powered = () => store.get().power === ON;
   const follow = followPanel({ changed: () => {
     if (modeOf() === 'stream')
     pose.retell();
@@ -372,7 +372,8 @@ export function build(app, link, first) {
           ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
           ball.estimate(est, f.base.pose);
         } else if (est) {
-          ball.setAtPlate(est.pos, f.base.pose, est.radius ?? helloOf()?.balance?.radius ?? 20, helloOf()?.balance?.kind ?? 'pingpong');
+          const bal = helloOf()?.balance ?? {};
+          ball.setAtPlate(est.pos, f.base.pose, est.radius ?? bal.radius ?? 20, bal.kind ?? 'pingpong');
           ball.estimate(est, f.base.pose);
         } else {
           ball.set(null);

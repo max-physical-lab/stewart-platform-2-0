@@ -15,6 +15,7 @@
     "web/control/viewcube-geom.js",
     "web/control/viewcube.js",
     "web/control/window/card.js",
+    "web/shared/format.js",
     "web/shared/kin/placement.js",
     "web/shared/theme-key.js",
     "web/shared/units.js"
