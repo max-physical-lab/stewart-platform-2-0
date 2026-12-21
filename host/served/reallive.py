@@ -175,7 +175,7 @@ class RealLive:
             start=lambda fn: threading.Thread(
                 target=self.end.guarded(fn, "stop"), name="real-stop", daemon=True
             ).start(),
-            cancel=self.end.cancel_jobs,
+            cancel=self.end.guarded(self.end.cancel_jobs, "stop-cancel"),
             complete=self.stop_completed,
         )
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
@@ -211,7 +211,9 @@ class RealLive:
         for c in self.companions:
             c.start()
         if not self.absent:  # the certify worker's build starts now, not at the first Run (see _warm_certify)
-            threading.Thread(target=self._warm_certify, name="real-warm", daemon=True).start()
+            threading.Thread(
+                target=self.end.guarded(self._warm_certify, "certify-warm"), name="real-warm", daemon=True
+            ).start()
 
     def _warm_certify(self) -> None:
         """The certify worker's first call paid its build: ~8.9 s on felix (docs/process/449-run-latency.md: the cold−warm gap of every script
@@ -328,7 +330,7 @@ class RealLive:
         ):  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
             threading.Thread(
-                target=self._warm_certify, name="real-warm", daemon=True
+                target=self.end.guarded(self._warm_certify, "certify-warm"), name="real-warm", daemon=True
             ).start()  # (as start() does for a hub that began with its device)
 
     def stop(self) -> None:

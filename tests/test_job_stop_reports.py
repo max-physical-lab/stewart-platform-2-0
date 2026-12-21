@@ -90,6 +90,6 @@ def test_every_host_builds_its_stop_admission_with_the_same_collaborators():
     src = (root / "served/reallive.py").read_text(encoding="utf-8")
     call = src[src.index("self.stops = StopAdmission(") :]
     call = call[: call.index("\n        )")]
-    assert "cancel=self.end.cancel_jobs" in call, (
+    assert 'cancel=self.end.guarded(self.end.cancel_jobs, "stop-cancel")' in call, (
         "the RealLive constructor's StopAdmission does not wire the job cancel"
     )
