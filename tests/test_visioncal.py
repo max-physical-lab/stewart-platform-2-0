@@ -329,7 +329,9 @@ def test_a_check_that_raises_is_reported_in_the_check_result(store, tmp_path, mo
             time.sleep(0.01)
     finally:
         vc.stop()
-    assert vc.result["ok"] is True  # (the calibrate passed; the failure is the check's, reported there)
+    assert (
+        vc.result is not None and vc.result["ok"] is True
+    )  # (the calibrate passed; the failure is the check's, reported there)
     assert vc.check is not None and vc.check["ok"] is False
     assert "RuntimeError" in vc.check["msg"] and "plate exploded (test)" in vc.check["msg"]
 

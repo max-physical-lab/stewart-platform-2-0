@@ -49,7 +49,8 @@ def check_blocker(session) -> str | None:
     proof admitted would void that move's epoch and hold the machine mid-move, so a check that will not run ends nothing and asks for no still."""
     if (state := session.machine.status().state) not in ("off", "stopped"):
         return f"the machine is {state}"
-    if recovering(getattr(getattr(session, "host", None), "mode", None)):
+    host = session.host
+    if host is not None and recovering(host.mode):
         return "a recovery move is installed"
     return None
 

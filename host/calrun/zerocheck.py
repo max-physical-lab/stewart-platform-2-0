@@ -18,7 +18,6 @@ Without a camera still the zeros stay doubted: the plate IMU only detects (host/
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -213,8 +212,7 @@ def _begin(s, z) -> tuple[int | None, dict | None]:
     """The check's start, under the runner's lock a move installs under: the state blocker first (#1690 round 3 — a check queued while off
     that wakes behind an admitted recovery move_home must not void that move's epoch), then the turns proof ended and its epoch read before
     the still (zeros.py's contract). (the epoch, None) when the check runs, (None, the refusal) when it does not: nothing ended, no still."""
-    lock = getattr(getattr(s, "runner", None), "lock", None)
-    with lock if lock is not None else contextlib.nullcontext():
+    with s.runner.lock:
         if (why_block := check_blocker(s)) is not None:
             return None, {
                 "ok": False,
@@ -272,17 +270,18 @@ def run(vc) -> dict:
         and (proved := _already_proved(s, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, epoch0)) is not None
     ):
         return proved
-    return _write(s, vc, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, near)
-
-
-def _write(s, vc, row, truth, e_deg, plate, why, rev, z_rev, voided, near) -> dict:
-    """The check's write from its still: near home the camera's fraction, trusted by the same commit; away from home whole turns only, proven
-    against the epoch the write published unless an end during the still or the write voided it (the run docstring's contract)."""
-    from host.calrun import calwrites  # lazy: calwrites -> rezero -> this module
-
     epoch = (
         vc.epoch
     )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
+    return _write(s, vc, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, near, epoch=epoch)
+
+
+def _write(s, vc, row, truth, e_deg, plate, why, rev, z_rev, voided, near, epoch) -> dict:
+    """The check's write from its still, admitted under `epoch` (the caller hands it through, as the write guard requires): near home the
+    camera's fraction, trusted by the same commit; away from home whole turns only, proven against the epoch the write published unless an
+    end during the still or the write voided it (the run docstring's contract)."""
+    from host.calrun import calwrites  # lazy: calwrites -> rezero -> this module
+
     epoch_before_write = zeros.turns_epoch(
         s.machine
     )  # (captured before the write (#1690 round 3): an external end during it voids the proof — rezero compares and says so)
