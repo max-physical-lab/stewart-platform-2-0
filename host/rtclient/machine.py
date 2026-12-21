@@ -149,6 +149,7 @@ class _AuxLink:
         return self._m.lost is None
 
     def target_gap_ms(self) -> float:
+        """The daemon's RT tick lateness max over its recent ring, in ms: the host-load signal. Not a gap between TARGET writes; the name is kept for jobdesk's reader."""
         return float(self._m.stats.get("jitter_max_ms", 0.0))
 
 
