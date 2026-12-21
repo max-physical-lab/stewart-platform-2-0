@@ -26,6 +26,7 @@ CYCLES: frozenset[tuple[str, ...]] = frozenset(
             "host.calrun.zerocheck",
         ),  # zerocheck.run writes the camera's truth through calwrites lazily; rezero reads zerocheck's zeros-state helpers at import
         ("host.served.realbuild", "host.served.reallive"),
+        ("tools.dailyops", "tools.dailyreport"),  # dailyreport imports dailyops at top; dailyops imports dailyreport.jobdesk_dir inside a function (one definition of where the jobdesk state is)
         ("space.project", "space.space"),
         ("vision.camd", "vision.camd_http", "vision.camd_uds"),
     }
@@ -141,6 +142,7 @@ DYNAMIC_IMPORTS: dict[str, int] = {
     "host/safety/planner.py": 1,  # the planner's state "module:name" (certjobs.Walks, served: above safety in the layers contract, so it is named as data, as the worker's factory is; loaded on the planner's thread)
     "ident/steps.py": 1,  # the identification step's module, by its step name (MODULE)
     "source/provenance.py": 1,  # the product's terms "module:fn" (TERMS)
+    "tools/regen.py": 1,  # the regen generators' modules named in its GENERATORS table (tests.* modules exposing generated())
 }
 
 
