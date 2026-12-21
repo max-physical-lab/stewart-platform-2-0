@@ -34,6 +34,7 @@ from . import camd_age, camd_recorder, camowner, uvc
 from .camopen import open_camera_quiet, wait_for_camera
 from .camd_age import FrameAgeTracker
 from .camd_recorder import BoardRecorder
+from .camd_uvc import profile_uvc
 from .camd_modes import CALIBRATION_EXPOSURE_MS, CALIBRATION_PROFILE, PROFILES, RECORD_MODES
 from .camd_video import Video
 from .source import Grab, Source
@@ -517,21 +518,6 @@ class Camd:
             cv2.circle(out, (int(round(p[0])), int(round(p[1]))), 5, (0, 220, 0), 2)
         cv2.putText(out, f"{len(ids)} corners", (12, 36), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 220, 0), 2)
         return cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
-
-
-def profile_uvc(
-    args: argparse.Namespace,
-) -> tuple[dict[str, float | None], dict[str, float | None]]:
-    """Per-profile (exposure_ms, gain) maps for board and ball, falling back to --exposure-ms / --gain."""
-    exposures = {
-        "board": args.board_exposure_ms if args.board_exposure_ms is not None else args.exposure_ms,
-        "ball": args.ball_exposure_ms if args.ball_exposure_ms is not None else args.exposure_ms,
-    }
-    gains = {
-        "board": args.board_gain if args.board_gain is not None else args.gain,
-        "ball": args.ball_gain if args.ball_gain is not None else args.gain,
-    }
-    return exposures, gains
 
 
 def main() -> None:
