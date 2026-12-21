@@ -112,7 +112,7 @@
 ## ADR-0013 推送閘以 LLM 審查為主，合併前只跑 lint 與 test:changed；完整測試在合併後由 felix 跑
 
 - **日期**：2026-12-01（`tests.yml` 的說明：「user 12-01: merge first, keep cleaning up after」）
-- **狀態**：已接受
+- **狀態**：已被 merge-queue 流程取代（2026-12-22，見 [`workflow.md`](workflow.md)〈推送閘〉）；合併前只有 `lint` 閘，`test:changed` 改為合併後檢查
 - **脈絡**：推送閘與全套測試的分工（[`workflow.md`](workflow.md)〈推送閘〉）。
 - **決定**：`CLAUDE.md` 規則 8：合併前只跑 `npm run lint` 與 `npm run test:changed`（距離 2 的測試檔）；合併後 `tests.yml` 在 GitHub hosted runner 跑預設層整套，每晚加 slow 層（#838；Mac 限定的檔每晚在 felix）。`npm test` 全套不在推送閘內。
 - **理由**：`CLAUDE.md` 規則 8 寫「研究專案：LLM 審查為主」；`tests.yml` 的說明寫「user 12-01: merge first, keep cleaning up after」。
