@@ -104,7 +104,10 @@ def vision_check(live, page, msg: dict) -> None:
 
 
 def vision_apply(live, page, msg: dict) -> None:
-    """calrun.vision.apply: the vision calibration's job, started on its thread (host/camera/visionzero.py); the answer is the snapshot (progress)."""
+    """calrun.vision.apply: start the vision calibration's job on its thread (host/camera/visionzero.py); the answer is the snapshot
+    (progress). Off or stopped only — refused while `on` here and again at write time; this verb never enables, moves or stops the machine
+    (no settling: stop it first). Near home every leg takes the camera's whole turn and fraction, trusted by the same write; away from
+    home whole turns only, the fraction pending near home. A later Stop voids its write."""
     from host.camera import visioncal  # lazy: defers aiohttp/numba
 
     vc = live.vision

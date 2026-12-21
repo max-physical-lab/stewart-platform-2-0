@@ -15,7 +15,8 @@ Nothing moves and nothing is written to a drive: the G474 relabels its frame (ho
 where it is. Allowed while `off` or `stopped`; a machine that is `on` is stopped first (braked and holding, the same hold),
 and is left stopped: Enable resumes where it stands, in the new frame. A camera-still write (`still_read` given, the zero check and the
 calibrate) is the exception: it refuses while `on` and never stops a held machine — its truth was measured at the still's pose, so the
-write verifies the drives still read that pose's reads and plans from them, never from a newer one.
+write verifies the drives still read that pose's reads and plans from them in one round, never from a newer one: a read-back miss refuses
+(and rolls back) instead of planning a fresher still.
 
 The journal (host/cal/calstore.py begin/commit/abort) is written before the G474 moves, so a failure leaves the machine as it was:
 a failed operation is rolled back (ORIGIN to the frame the legs read before), and the journal says so. When that cannot be
@@ -283,11 +284,12 @@ def rezero(
     the zeros trusted (set_legs); away from home callers pass camera=False with keep_fraction (whole turns only, the zeros stay doubted).
     `still_read`: the calibrated crank reads paired with the camera still the truth came from (rad, all legs). Given, the write refuses while the
     machine is `on` (never settling it) and when the drives no longer read `still_read` within WRITE_MATCH — a fraction measured at one pose is
-    never written at another — and the first round plans from `still_read`, never from a newer read. Ungiven (a fixture, a direct re-zero), the
-    machine is settled as before and the round plans from a fresh still.
+    never written at another — and plans from `still_read` in that one round, never from a newer read: a read-back miss after ORIGIN refuses
+    and rolls back (the caller measures again) rather than planning a fresher still. Ungiven (a fixture, a direct re-zero), the
+    machine is settled as before and the rounds plan from fresh stills.
     ValueError: refused or not at rest; the machine, then, is as it was
-    (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
-    is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
+    (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again — three times, or once for a
+    camera-still write; then ORIGIN is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
     anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock).
     The runner's lock R is held only for O(1) work (#230): the stills, the settle and read waits, the journal, ORIGIN and the store's writes run
@@ -322,7 +324,7 @@ def rezero(
             raise ValueError("rezero: the still's reads are not six finite angles")
         moved = np.abs((q0 + base.zero_error) - still_read)
         if not np.all(moved[legs] < WRITE_MATCH):
-            bad = np.flatnonzero(~(moved < WRITE_MATCH)).tolist()
+            bad = [i for i in legs if not moved[i] < WRITE_MATCH]
             raise ValueError(
                 f"rezero: leg(s) {bad} moved {np.degrees(moved[bad]).round(3).tolist()}° since the camera still "
                 f"(more than {WRITE_MATCH_DEG}°): a fraction measured at the still's pose is not written at another pose"
@@ -337,8 +339,9 @@ def rezero(
     floor0 = {i: math.floor(q_plan[i] / TURN) for i in legs}
     op = _Operation(publish_hook=publish_hook)
     misses: list[np.ndarray] = []
+    rounds = 1 if still_read is not None else 3  # (a camera-still write plans its one round from the still's reads: never a newer read)
     try:
-        for r in range(3):
+        for r in range(rounds):
             q = q_plan if r == 0 else still(session)
             result, miss = zero_round(
                 session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, stops, epoch, camera
@@ -347,7 +350,7 @@ def rezero(
                 return result
             misses.append(miss)
         raise ValueError(
-            f"rezero: legs read {np.degrees(misses[-1]).round(2).tolist()}° off after three tries: not saved"
+            f"rezero: legs read {np.degrees(misses[-1]).round(2).tolist()}° off after {'one try' if rounds == 1 else 'three tries'}: not saved"
         )
     except BaseException as e:
         if (
