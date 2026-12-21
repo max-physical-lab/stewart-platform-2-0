@@ -9,7 +9,7 @@ import { ask } from './inspect.js';
 import { numRow } from './format.js';
 import { RPM } from './units.js';
 
-export function attachSim(viewer, kin, status) {
+export function attachSim(viewer, kin, status, askSim = ask) {
   let raf = 0, pending = null, gen = 0; // bumped by stop() (and so by play, frame): a run asked before it is not played
 
   // Ask the host for a run of script `name` (its first run of a script takes
@@ -23,7 +23,7 @@ export function attachSim(viewer, kin, status) {
       status.textContent = `sim ${name}: running on the host…`;
     let res;
     try {
-      res = await ask('simulate', { scenario: name });
+      res = await askSim('simulate', { scenario: name });
     } catch (e) {
       if (status && my === gen)
         status.textContent = `sim ${name}: ${e.message}`;
