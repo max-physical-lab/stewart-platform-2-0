@@ -16,6 +16,7 @@ from host.rtclient.protocol import (
     BOARD_STATES,
     DRIVE_STATES,
     ENGINE_COUNTS,
+    GYRO_STATES,
     LINK_COUNTS,
     MACHINE_STATES,
     MODE_KINDS,
@@ -31,7 +32,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 432
+    assert len(payload) == TELEMETRY_BYTES == 448
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -55,6 +56,11 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     link = {k: v for k, v in f["link"].items() if k != "max_gap_s"} | {"max_gap": f["link"]["max_gap_s"]}
     assert t.link is not None and t.link == link and t.link["sent"] == 1001 and t.link["max_gap"] == 0.0625
     assert (
+        (t.gyro_resid_deg, t.gyro_state)
+        == (f["gyro_resid_deg"], GYRO_STATES[f["gyro_state"]])
+        == (0.25, "blind: gyro gap")
+    )
+    assert (
         t.engine
         == {
             k: f[k]
@@ -72,15 +78,15 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
 
 
 def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
-    """A daemon that speaks sp2.rt/6 (424 bytes, no ticks outside the tube) or sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
+    """A daemon that speaks sp2.rt/12 (432 bytes, no gyro alarm) or sp2.rt/6 (424 bytes, no ticks outside the tube) or sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
     by its ping reply when the host opens (tests/test_rtclient_health.py); the length check is the second line: an old frame is no prefix
     of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=rf"length 424 != 432 \({re.escape(PROTOCOL)}\)"):
-        decode_telemetry(payload[:-8])
-    with pytest.raises(ValueError, match=r"length 312 != 432"):
-        decode_telemetry(payload[:-120])
-    with pytest.raises(ValueError, match=r"length 440 != 432"):
+    with pytest.raises(ValueError, match=rf"length 432 != 448 \({re.escape(PROTOCOL)}\)"):
+        decode_telemetry(payload[:-16])
+    with pytest.raises(ValueError, match=r"length 312 != 448"):
+        decode_telemetry(payload[:-136])
+    with pytest.raises(ValueError, match=r"length 456 != 448"):
         decode_telemetry(payload + bytes(8))
 
 
@@ -93,7 +99,17 @@ def test_the_stats_of_a_machine_with_no_telemetry_are_none_and_never_zero():
     """Before the daemon's first telemetry (and while none is held) its counts are not measured: None, so no reader takes them for a
     measured 0. The host's own facts (the link time, the log's health) are real and stay."""
     s = rt_machine(IDENTITY).stats
-    counted = ("ticks", "overruns", "trips", "spacing_violations", "max_gap", *LINK_COUNTS, *ENGINE_COUNTS)
+    counted = (
+        "ticks",
+        "overruns",
+        "trips",
+        "spacing_violations",
+        "max_gap",
+        *LINK_COUNTS,
+        *ENGINE_COUNTS,
+        "gyro_resid_deg",
+        "gyro_state",
+    )
     assert {k: s[k] for k in counted} == dict.fromkeys(counted)
     assert s["link_time_unknown"] is not None and s["untimed_ticks"] == 0
 
@@ -110,6 +126,7 @@ def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts():
     assert s["jitter_max_ms"] == f["jitter"][2]
     assert s["sent"] == f["link"]["sent"] and s["max_gap"] == f["link"]["max_gap_s"]
     assert {k: s[k] for k in ENGINE_COUNTS} == {k: f[k] for k in ENGINE_COUNTS}
+    assert (s["gyro_resid_deg"], s["gyro_state"]) == (0.25, "blind: gyro gap")
 
 
 def test_target_gap_is_none_until_the_daemon_measures_its_tick_lateness():

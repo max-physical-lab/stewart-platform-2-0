@@ -29,7 +29,8 @@ use crate::link_stats::LinkCounts;
 /// 9 (#1614): every tape tick carries the engine's setpoint. 10: recovery plans require a current camera authorization to start and continue.
 /// 11 (#1585): an operator can await the outcome of its own urgent board Stop.
 /// 12 (#1543): a trip clears on the first on-tick after an Enable; no command clears it.
-pub const PROTOCOL: &str = "sp2.rt/12";
+/// 13 (#1617): the telemetry ends with the moving-gyro alarm's residual (`gyro_resid_deg`) and state (`gyro_state`), after `tube_exits`.
+pub const PROTOCOL: &str = "sp2.rt/13";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -93,6 +94,11 @@ pub struct TelemetrySnapshot {
     /// Ticks the commanded pose stood farther than the certificate's error ball from the chain of certified stream targets (`TickOutput::tube_exits`,
     /// sp2-core tube.rs, #1539): zero while the stream is followed inside what the host certified.
     pub tube_exits: u64,
+    /// The moving-gyro alarm's residual rotation over its window, degrees (`TickOutput::gyro_resid_deg`, sp2-core engine/gyro.rs, #1617); NaN
+    /// while the alarm is not watching.
+    pub gyro_resid_deg: f64,
+    /// The alarm's state: `GyroState::code` (0 idle, 1 watching, 2 + `Blind` reason).
+    pub gyro_state: u64,
 }
 
 pub const TELEMETRY_BYTES: usize = 8
@@ -112,6 +118,8 @@ pub const TELEMETRY_BYTES: usize = 8
     + 8 * 8
     + 8
     + 3 * 8
+    + 8
+    + 8
     + 8
     + 8
     + 8;
@@ -178,6 +186,8 @@ impl TelemetrySnapshot {
         ] {
             write_u64(&mut buf, &mut at, v);
         }
+        write_f64(&mut buf, &mut at, self.gyro_resid_deg);
+        write_u64(&mut buf, &mut at, self.gyro_state);
         buf
     }
 
@@ -256,6 +266,8 @@ impl TelemetrySnapshot {
             resynced,
             tube_exits,
         ]: [u64; 6] = core::array::from_fn(|_| read_u64(buf, &mut at));
+        let gyro_resid_deg = read_f64(buf, &mut at);
+        let gyro_state = read_u64(buf, &mut at);
         Some(Self {
             t_s,
             state,
@@ -289,6 +301,8 @@ impl TelemetrySnapshot {
             abandons,
             resynced,
             tube_exits,
+            gyro_resid_deg,
+            gyro_state,
         })
     }
 }

@@ -13,8 +13,8 @@ use rtrb::{Consumer, Producer};
 use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::engine::{
-    Abandon, ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
-    TickOutput, TrajectoryStore,
+    Abandon, ControlEngine, ControlMode, EngineCmd, ImuFeed, MachineState, StatusSnapshot,
+    TickInput, TickOutput, TrajectoryStore,
 };
 use sp2_core::kin::CrankIK;
 use sp2_core::tag_grid::LATE_REBASE_FRACTION;
@@ -83,6 +83,7 @@ impl StagedTrajectory {
 
 pub struct RtChannels {
     pub serial_rx: Consumer<SerialToRt>,
+    pub imu_rx: Consumer<ImuFeed>,
     pub serial_tx: EventTx<RtToSerial>,
     pub cmd_rx: Consumer<RtCommand>,
     pub traj_rx: Consumer<StagedTrajectory>,
@@ -252,6 +253,9 @@ fn intake(
 ) -> bool {
     // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
     // tick that drains several loses none of them; the freshest one is this tick's status.
+    while let Ok(feed) = ch.imu_rx.pop() {
+        engine.feed_imu(feed);
+    }
     let mut interrupted = false;
     while let Ok(s) = ch.serial_rx.pop() {
         interrupted |= flags.up && !s.link_up;
@@ -585,6 +589,8 @@ pub fn run_rt_thread(
                 abandons: out.abandons,
                 resynced: out.resynced,
                 tube_exits: out.tube_exits,
+                gyro_resid_deg: out.gyro_resid_deg,
+                gyro_state: out.gyro_state.code(),
             });
         }
     }
@@ -734,6 +740,7 @@ mod tests {
     impl Bench {
         fn new(engine: ControlEngine) -> Self {
             let (serial, serial_rx) = RingBuffer::new(64);
+            let (_imu_tx, imu_rx) = RingBuffer::new(64);
             let (serial_tx, serial_out) = RingBuffer::new(64);
             let (cmds, cmd_rx) = RingBuffer::new(64);
             let (trajs, traj_rx) = RingBuffer::new(8);
@@ -745,6 +752,7 @@ mod tests {
                 engine,
                 ch: RtChannels {
                     serial_rx,
+                    imu_rx,
                     serial_tx: EventTx::new(
                         serial_tx,
                         std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),

@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use crate::event_tx::EventTx;
 use sp2_core::LEGS;
-use sp2_core::engine::StatusSnapshot;
+use sp2_core::engine::{ImuFeed, StatusSnapshot};
 use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
@@ -644,6 +644,11 @@ pub(crate) fn handle_wire_msg(
             }
         }
         WireMsg::AuxLine(a) => {
+            let imu = sp2_core::imu::parse(&a.text)
+                .and_then(|line| ImuFeed::of(line, rx_link_s.is_finite().then_some(rx_link_s)));
+            if let Some(feed) = imu {
+                let _ = ch.imu_tx.push(feed);
+            }
             let _ = ch.event_tx.push(IpcEvent::AuxLine {
                 seq: a.seq,
                 text: a.text,

@@ -1318,6 +1318,20 @@
                 "null"
               ]
             },
+            "gyro_resid_deg": {
+              "description": "the plate IMU's rotation less the encoders' over the moving-gyro alarm's window, degrees (#1617); null while the alarm is not watching, and before the daemon's first telemetry",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "gyro_state": {
+              "description": "the moving-gyro alarm's state: idle, watching, or blind with the reason (#1617); null before the daemon's first telemetry",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "log_errors": {
               "description": "event-log events not in the file after a write error",
               "type": "integer"

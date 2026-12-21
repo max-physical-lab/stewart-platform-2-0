@@ -144,6 +144,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let ipc_link = open_link_time(origin, opts.clock.as_deref(), &floor)?;
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
+    let (imu_tx, imu_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
     let (ipc_to_ser_tx, ipc_to_ser_rx) = RingBuffer::new(64);
     let (cmd_tx, cmd_rx) = RingBuffer::new(256);
@@ -206,6 +207,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     rt_rx: rt_to_ser_rx,
                     ipc_rx: ipc_to_ser_rx,
                     rt_tx: EventTx::new(ser_to_rt_tx, Arc::clone(&events_refused_ser)),
+                    imu_tx: EventTx::new(imu_tx, Arc::clone(&events_refused_ser)),
                     event_tx: EventTx::new(ev_ser_tx, events_refused_ser),
                     health_tx: health_ser,
                     beat,
@@ -231,6 +233,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 psp_rt,
                 RtChannels {
                     serial_rx: ser_to_rt_rx,
+                    imu_rx,
                     serial_tx: EventTx::new(rt_to_ser_tx, Arc::clone(&events_refused_rt)),
                     cmd_rx,
                     traj_rx,

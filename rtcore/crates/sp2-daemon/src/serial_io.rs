@@ -164,6 +164,8 @@ pub struct SerialChannels {
     pub rt_rx: Consumer<RtToSerial>,
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: EventTx<SerialToRt>,
+    /// The plate IMU's lines for the moving-gyro alarm (`sp2_core::engine::gyro`). A full ring loses samples; the alarm sees that as a gap.
+    pub imu_tx: EventTx<sp2_core::engine::ImuFeed>,
     pub event_tx: EventTx<IpcEvent>,
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
     pub health_tx: Arc<DropOldestRing<HealthEvent>>,
@@ -1342,6 +1344,7 @@ pub(crate) mod offline_tests {
         let (_rt_tx, rt_rx) = RingBuffer::new(8);
         let (ipc_tx, ipc_rx) = RingBuffer::new(8);
         let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
+        let (imu_tx, _imu_rx) = RingBuffer::new(8);
         let (event_tx, event_rx) = RingBuffer::new(8);
         let (beat, _stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
         let (target, _target_stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
@@ -1349,6 +1352,7 @@ pub(crate) mod offline_tests {
             rt_rx,
             ipc_rx,
             rt_tx: EventTx::new(to_rt_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
+            imu_tx: EventTx::new(imu_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             event_tx: EventTx::new(event_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             health_tx: Arc::new(DropOldestRing::new(
                 4,

@@ -271,15 +271,15 @@ def _telemetry(*head: object) -> bytes:
     """A telemetry payload of `head`, sp2.rt/4's fields (through each leg's relabel count), with sp2.rt/5's link and engine counts and
     sp2.rt/6's re-aimed holds and sp2.rt/7's ticks outside the tube zero (#1325, #1540, #1539): the tests below are about the fields they pack; the layout itself is held by
     tests/test_rtclient_telemetry_golden.py."""
-    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd6Q", *head, *(0,) * 8, 0.0, *(0,) * 6)
+    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd6QdQ", *head, *(0,) * 8, 0.0, *(0,) * 6, float("nan"), 0)
 
 
 def test_protocol_constants_match_rust_layout() -> None:
     assert (
-        TELEMETRY_BYTES == 432
+        TELEMETRY_BYTES == 448
     )  # + the board's config CRC, u32 (#1331); + each drive's read time, the board's now and off, the tick's link time (#1327);
     # + the pose filter's spacing violations, u64 (#1495); + each leg's relabel count, 6 u32 (#1507); + the link's counters, 8 u64 and
-    # max_gap f64, and the engine's counts, 4 u64 (#1325); + the engine's re-aimed holds, u64 (#1540); + the ticks outside the tube of certified targets, u64 (#1539)
+    # max_gap f64, and the engine's counts, 4 u64 (#1325); + the engine's re-aimed holds, u64 (#1540); + the ticks outside the tube of certified targets, u64 (#1539); + the moving-gyro alarm's residual f64 and state u64 (#1617)
     assert TAPE_SAMPLE_BYTES == 164  # includes each tick's f64 engine setpoint (#1614)
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
     assert len(pkt) == 4 + 1 + 56

@@ -449,11 +449,22 @@ class RtMachine:
         silent.) The link's counters (`sent`, `status`, `missed`, `bad`, `losses`, `reconnects`, `max_gap`, `enables_acked`, `dropped`) are the
         daemon's serial thread's, and the logs' health is this log's, so
         `host.link` reads the same on both runners (#1325); the engine's counts are the daemon's pose filter's crank checks (#1515) and the motions
-        its engine abandoned (`abandons`). The daemon's counts are None until its first telemetry, and while none is held: not measured, never 0."""
+        its engine abandoned (`abandons`); `gyro_resid_deg` and `gyro_state` are its moving-gyro alarm's (#1617: the residual None while the alarm is not
+        watching, and the state says why when it is blind). The daemon's counts are None until its first telemetry, and while none is held: not measured, never 0."""
         unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed, **self.log.health()}
         if (s := self._snap()) is None:
             unmeasured = dict.fromkeys(
-                ("ticks", "overruns", "trips", "spacing_violations", "max_gap", *LINK_COUNTS, *ENGINE_COUNTS)
+                (
+                    "ticks",
+                    "overruns",
+                    "trips",
+                    "spacing_violations",
+                    "max_gap",
+                    *LINK_COUNTS,
+                    *ENGINE_COUNTS,
+                    "gyro_resid_deg",
+                    "gyro_state",
+                )
             )
             return {**unmeasured, **unknown}
         # A telemetry without its counter block says None for each count, so the frame shows the gap instead of losing the keys.
@@ -467,6 +478,8 @@ class RtMachine:
             "overruns": s.overruns,
             "trips": s.trips,
             "spacing_violations": s.spacing_violations,
+            "gyro_resid_deg": s.gyro_resid_deg,
+            "gyro_state": s.gyro_state,
             "jitter_p50_ms": s.jitter_p50_ms,
             "jitter_p99_ms": s.jitter_p99_ms,
             "jitter_max_ms": s.jitter_max_ms,

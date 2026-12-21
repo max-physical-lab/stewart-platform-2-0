@@ -1,19 +1,20 @@
-"""`sp2.rt/12` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/13` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
 
 import json
+import math
 import socket
 import struct
 from typing import Any, NamedTuple
 
-PROTOCOL = "sp2.rt/12"  # A trip clears on the first on-tick after an Enable; no command clears it.
+PROTOCOL = "sp2.rt/13"  # The telemetry ends with the moving-gyro alarm's residual and state (#1617).
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd6Q"), struct.Struct("<d6f6fHBB13d")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd6QdQ"), struct.Struct("<d6f6fHBB13d")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -30,6 +31,17 @@ LINK_COUNTS = ("sent", "dropped", "status", "missed", "bad", "losses", "reconnec
 # the holds it re-aimed where it found the machine again (`resynced`, #1540) and the ticks the pose
 # filter stood outside the error ball of the certified stream targets (`tube_exits`, sp2-core tube.rs: #1539)
 ENGINE_COUNTS = ("crank_shortfalls", "crank_unverified", "crank_budget_out", "abandons", "resynced", "tube_exits")
+# the moving-gyro alarm's state, by the code rtcore's `GyroState::code` sends (sp2-core engine/gyro.rs): 2 + the `Blind` reason from 2 up
+GYRO_STATES = (
+    "idle",
+    "watching",
+    "blind: window filling",
+    "blind: gyro gap",
+    "blind: gyro frozen",
+    "blind: encoder reads unusable",
+    "blind: gyro range not confirmed",
+    "blind: no gyro samples",
+)
 
 
 class Telemetry(NamedTuple):
@@ -70,6 +82,9 @@ class Telemetry(NamedTuple):
     # the engine's counts (#1325): the pose filter's steps its crank check could not prove (shortfalls, unverified), its ticks whose work budget
     # ran out (#1515), and the motions a stall or a link interruption abandoned
     engine: dict[str, int] | None = None
+    # the moving-gyro alarm (#1617): the plate IMU's rotation less the encoders' over its window, degrees (None: not watching), and its state
+    gyro_resid_deg: float | None = None
+    gyro_state: str | None = None
 
     @property
     def link_up(self) -> bool:
@@ -154,6 +169,8 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     link_counts: dict[str, float] = {k: int(x) for k, x in zip(LINK_COUNTS, v[50:58], strict=True)}
     link_counts["max_gap"] = float(v[58])
     engine: dict[str, int] = dict(zip(ENGINE_COUNTS, (int(x) for x in v[59:65]), strict=True))
+    gyro_resid = float(v[65])
+    gyro_code = int(v[66])
     return Telemetry(
         t0,
         st,
@@ -182,6 +199,8 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         sv,
         link_counts,
         engine,
+        None if math.isnan(gyro_resid) else gyro_resid,
+        GYRO_STATES[gyro_code] if gyro_code < len(GYRO_STATES) else f"unknown gyro state {gyro_code}",
     )
 
 
