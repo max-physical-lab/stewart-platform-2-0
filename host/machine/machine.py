@@ -95,7 +95,7 @@ def check_enable(m: EnableGate) -> None:
         raise EnableHeld(f"enable: {m.hold_enable}")
 
 
-def enable_refusal(qok: int, owed: tuple | None) -> str | None:
+def enable_held_refusal(qok: int, owed: tuple | None) -> str | None:
     """The Enable refusals a machine with a link makes itself (RtMachine.power, after check_enable): an ORIGIN still owed (the relabel:
     the G474 angles are not the calibration's yet), and a leg with no position after a reset (STATUS.qok). None: none of them."""
     if owed is not None:

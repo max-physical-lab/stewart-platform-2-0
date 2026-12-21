@@ -45,7 +45,7 @@ def _live(m):
 
 def test_enable_with_zeros_doubted_reaches_the_daemon_and_is_not_refused_for_the_zeros(monkeypatch):
     m = _doubted()
-    monkeypatch.setattr(rtmachine, "enable_refusal", lambda qok, owed: None)
+    monkeypatch.setattr(rtmachine, "enable_held_refusal", lambda qok, owed: None)
     sent = m.sent
     m.power("enable")  # no ValueError: the zeros do not refuse Enable
     assert sent == [("power", {"action": "enable"})]
@@ -54,7 +54,7 @@ def test_enable_with_zeros_doubted_reaches_the_daemon_and_is_not_refused_for_the
 def test_enable_with_an_injected_doubt_is_not_refused_for_the_zeros_either(monkeypatch):
     m = _doubted()
     m.zeros_injected = "injected: test"
-    monkeypatch.setattr(rtmachine, "enable_refusal", lambda qok, owed: None)
+    monkeypatch.setattr(rtmachine, "enable_held_refusal", lambda qok, owed: None)
     sent = m.sent
     m.power("enable")
     assert sent == [("power", {"action": "enable"})]
@@ -87,7 +87,7 @@ def test_a_turn_doubt_hold_lets_enable_hold_in_place_and_refuses_the_first_move(
     (host/machine/machine.py check_enable)."""
     m = _doubted()
     m.hold_enable = "turn_doubt: guard trip (drive): confirm the landing, or calibrate"
-    monkeypatch.setattr(rtmachine, "enable_refusal", lambda qok, owed: None)
+    monkeypatch.setattr(rtmachine, "enable_held_refusal", lambda qok, owed: None)
     sent = m.sent
     m.power("enable")
     assert sent == [("power", {"action": "enable"})]  # Enable commands no motion
@@ -99,7 +99,7 @@ def test_another_hold_still_refuses_enable(monkeypatch):
     """Only the motion-only holds (MOTION_ONLY_HOLDS) lose their Enable refusal: a calibration write in doubt still refuses Enable."""
     m = _doubted()
     m.hold_enable = "cal_pending: rezero 7 outcome unknown"
-    monkeypatch.setattr(rtmachine, "enable_refusal", lambda qok, owed: None)
+    monkeypatch.setattr(rtmachine, "enable_held_refusal", lambda qok, owed: None)
     sent = m.sent
     import pytest
 

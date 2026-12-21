@@ -1,6 +1,6 @@
 """Enable on rtcore is refused while the G474 holds a config that is not the calibration's (#1348): an ORIGIN it applied that the host has
 not adopted yet (a journal's pending ORIGIN, or one whose reply was lost) leaves its whole turns differing from the calibration's, and
-Enable would drive on them. The Python runner refuses while an ORIGIN is owed (host/machine/machine.py enable_refusal); on rtcore the
+Enable would drive on them. The Python runner refuses while an ORIGIN is owed (host/machine/machine.py enable_held_refusal); on rtcore the
 daemon owns the check, so a client that talks to it directly is refused too. The daemon also owns the CRCs it may leave on the board
 (`adoptable`): the host's clearing of that set after reconcile reaches it.
 

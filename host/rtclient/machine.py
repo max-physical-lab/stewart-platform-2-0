@@ -28,7 +28,7 @@ from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
 from host.machine import espaux, espota
-from host.machine.machine import DiagRefused, check_enable, enable_refusal
+from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
@@ -646,7 +646,7 @@ class RtMachine:
             # Enable is not gated by the zeros: an enabled machine holds where its cranks are, read off the encoders (#1559). The zeros gate
             # motion (host/cal/zerogate.py drive_gate). An owed ORIGIN (owed=None here) is sp2-daemon's refusal: it refuses Enable unless the
             # board reports the expected config (serial_handshake.rs enable_refusal, #1348)
-            if why := enable_refusal(self.qok, None):
+            if why := enable_held_refusal(self.qok, None):
                 raise ValueError(why)
         if action == "stop" and leg is None:
             if stopnote.confirmation_requested():
