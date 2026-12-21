@@ -431,6 +431,7 @@ class Camd:
         sha = _sha()  # a subprocess, once per process: outside the lock
         with self.lock:
             corners = len(self.dets[-1]["ids"]) if self.dets else 0
+            rec = self.rec  # once: stop/start run under the recorder's lock, not this one, so a second read could see a different recording (or none)
             return {
                 "frame_age_ms": self._frame_age(),
                 "camera": "dead" if self.dead else "ok",
@@ -449,7 +450,7 @@ class Camd:
                 "png_dropped": self.png_dropped,
                 "png_failed": self.png_failed,
                 "detections": self.seq,
-                "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
+                "recording": None if rec is None else {"name": rec["name"], "frames": rec["count"]},
                 "subscribers": sum(t is not self.board_tap for t in self.taps),
                 "video": {"name": self.video.dir.name, "frames": self.video.frames}
                 if self.video and self.video.running()
