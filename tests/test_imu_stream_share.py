@@ -606,12 +606,13 @@ def test_a_stream_a_recording_found_running_is_not_taken_over_when_its_samples_s
     assert bad is not None and bad.starter is not None
     bad.starter.join(5.0)
     assert bad.report["started"] is False and espaux.stream_state(session.machine) == espaux.OFF
+    assert esp.on_aux.share.n == 0  # (#1698: the refused start gave its share back at once, not at its stop)
     sends_to(monkeypatch, esp)  # (the G474 has room again: the reader's own window takes the share and gives it back)
-    assert w.sample() == "ok" and esp.sent[-2:] == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}"]
-    assert esp.stream  # (the refused recording still counts on the share: the reader's give-back turns nothing off)
+    assert w.sample() == "ok" and esp.sent[-3:] == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
+    assert not esp.stream  # (the window, the last real holder out, turned it off at its give-back)
     bad.stop()
     bad.settle()
-    assert esp.sent[-1] == "imu 0" and not esp.stream  # (the last holder out stops it)
+    assert esp.sent.count("imu 0") == 1 and esp.on_aux.share.n == 0  # (already given up: its stop sends nothing more)
 
 
 def test_a_refused_window_is_a_skipped_look_with_its_reason_not_an_error(monkeypatch, rig, tmp_path):
@@ -884,6 +885,24 @@ def test_a_window_whose_share_start_is_refused_holds_nothing_and_starts_nothing(
     with pytest.raises(espaux.Full, match="transmit buffer is full"):
         imuwindow.read_texts(machine)
     assert esp.sent == [IM.RANGE.command] and not esp.stream and recimu.share_of(esp.on_aux).n == 0
+
+
+def test_a_refused_recording_start_holds_no_share_and_its_stop_sends_nothing(monkeypatch):
+    """#1698: a start the G474 refuses gives the share back where the refusal is known (the starter), not at the
+    holder's later stop: `n` is 0 before any stop, and that stop neither counts again nor sends `imu 0` for a
+    stream that never started."""
+    esp = Esp([0, 0, 8192], stream=False)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    sends_to(monkeypatch, esp, refuse=f"imu {recimu.IMU_HZ}")
+    bad = recimu.begin(machine)
+    assert bad is not None and bad.starter is not None
+    bad.starter.join(5.0)
+    assert not bad.report["started"] and "refused" in bad.report and not esp.stream
+    assert esp.on_aux.share.n == 0 and not esp.on_aux.share.ours
+    esp.sent.clear()
+    bad.stop()
+    bad.settle()
+    assert esp.sent == [] and esp.on_aux.share.n == 0
 
 
 def test_a_window_whose_ranges_send_is_refused_starts_nothing_and_holds_nothing(monkeypatch, rig):

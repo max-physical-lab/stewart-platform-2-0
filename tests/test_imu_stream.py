@@ -187,6 +187,7 @@ def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_p
     rec = realrecord.ServedRecording("imu-refused", "imu", {"kind": "script", "machine": "real:/dev/x"})
     rec.attach(host_stub(), cast(Any, esp.machine))
     cast(Any, rec.imu).settle()
+    assert esp.heard.share.n == 0  # (#1698: the refused start holds no share, before detach ever stops it)
     rec.detach()
     cast(Any, rec.imu).settle()
     assert (
@@ -195,6 +196,7 @@ def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_p
     )
     assert "started" in rec.meta["imu_stream"] and not rec.meta["imu_stream"]["started"]
     assert sent == [CFG, "imu 200"]  # (no `imu 0`: nothing was started)
+    assert esp.heard.share.n == 0
 
 
 def test_a_machine_with_no_esp_link_starts_nothing(monkeypatch, tmp_path):
