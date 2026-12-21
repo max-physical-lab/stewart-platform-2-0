@@ -18,6 +18,7 @@ Without a camera still the zeros stay doubted: the plate IMU only detects (host/
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -26,6 +27,7 @@ import numpy as np
 from host.base.linkvocab import N
 from host.cal import calib as _calib
 from host.cal.calstore import CalStore, origin_of
+from host.cal.zerogate import check_blocker
 from host.calrun import calreads
 from host.calrun.trusted import trusted_still
 from host.link.calmodel import TURN_DEG
@@ -213,21 +215,34 @@ def run(vc) -> dict:
     memory and the zeros stay doubted, the fraction pending near home (#1690) — or, when the camera's whole turns already are the file's, proven
     in memory only, with no ORIGIN and no rev bump. The still's own quality and its pose decide; no encoder agreement does. The write refuses
     while the machine is `on` (off or stopped, checked again at write time) and when the drives no longer read the still's reads: no check stops
-    or brakes a machine, automatic or asked. Doubted zeros only: trusted zeros have nothing to check. Never raises."""
+    or brakes a machine, automatic or asked. The machine's state and any installed move are checked before the turns proof is ended, under the
+    runner's lock a move installs under: a check that wakes behind an admitted recovery move_home refuses without ending the proof, taking a
+    still or writing (host/cal/zerogate.py `check_blocker`). Doubted zeros only: trusted zeros have nothing to check. Never raises."""
     from host.calrun import (
         calwrites,
     )  # lazy: calwrites -> rezero -> this module (zerocheck is imported first by rezero)
 
     s = vc.live.session
-    # a zero check ends the turns-proven state: an older proof does not stand over zeros being checked (host/rules/zeros.py)
-    zeros.end_turns_proven(s.machine)
-    epoch0 = zeros.turns_epoch(
-        s.machine
-    )  # (read before the still: an end during the check voids its proof, zeros.py's contract)
     store = calreads.store(s)
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
+    lock = getattr(getattr(s, "runner", None), "lock", None)
+    with lock if lock is not None else contextlib.nullcontext():
+        # (the state is checked before the proof is ended, under the runner's lock a move installs under (#1690 round 3): a check queued
+        # while off that wakes behind an admitted recovery move_home — machine on, its mode installed — must not void that move's epoch)
+        if (why_block := check_blocker(s)) is not None:
+            return {
+                "ok": False,
+                "rev": z.get("rev"),
+                "msg": f"zero check: {why_block}: nothing checked, the turns proof is untouched: "
+                "stop it and clear any running move, then ask again",
+            }
+        # a zero check ends the turns-proven state: an older proof does not stand over zeros being checked (host/rules/zeros.py)
+        zeros.end_turns_proven(s.machine)
+        epoch0 = zeros.turns_epoch(
+            s.machine
+        )  # (read before the still: an end during the check voids its proof, zeros.py's contract)
     rev = store.rev()  # the file as the check began: a change to it during the still is refused
     try:
         row = trusted_still(vc, "zero check")

@@ -184,7 +184,7 @@ def test_a_check_while_held_on_is_refused_and_stops_nothing(tmp_path, monkeypatc
         assert s.machine.status().state == "on"
         rev = CalStore(path).rev()
         out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
-        assert out["ok"] is False and "zero it off or stopped" in out["msg"]
+        assert out["ok"] is False and "the machine is on" in out["msg"] and "nothing checked" in out["msg"]
         assert _zeros(path).state == zeros.DOUBTED and CalStore(path).rev() == rev  # (nothing written)
         assert s.machine.zeros_unverified is not None
         assert s.machine.status().state == "on"  # (not settled: still held, untouched)
@@ -402,7 +402,7 @@ def test_an_off_home_still_while_held_on_proves_nothing(tmp_path, monkeypatch):
         assert s.machine.status().state == "on"
         rev = CalStore(path).rev()
         out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
-        assert out["ok"] is False and "nothing is proven while on" in out["msg"]
+        assert out["ok"] is False and "nothing checked" in out["msg"] and "the machine is on" in out["msg"]
         assert CalStore(path).rev() == rev and zeros.trust_of(s.machine) is not zeros.ZeroTrust.WHOLE_TURNS
         assert s.machine.status().state == "on"
     finally:
@@ -698,3 +698,59 @@ def test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read(tmp_path, monkey
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.HOME_VERIFIED
     finally:
         s.close()
+
+
+def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_still(tmp_path, monkeypatch):
+    """#1690 round 3 (wake-window race): the check was queued while the machine was off; by the time the vision thread wakes it, a recovery
+    move_home (admitted under the whole-turns proof) is installed and the machine is on. Ending the proof at the check's start would void the
+    move's epoch and the watchdog would hold the machine mid-move. The check refuses before ending anything: no still, no write, the proof and
+    its epoch untouched — first with the recovery mode installed while still off, then held on."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
+    try:
+        # (prove the turns: WHOLE_TURNS, the state a recovery move_home is admitted under)
+        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
+        assert out["ok"] is True and zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
+        epoch = zeros.turns_epoch(s.machine)
+        rev = CalStore(path).rev()
+        calls: list = []
+        row = _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0)
+
+        def recording_still(_vc, label):
+            calls.append(label)
+            return row
+
+        monkeypatch.setattr(zerocheck, "trusted_still", recording_still)
+        # (the wake window: a recovery Go is installed, bound to the proof epoch, the machine not yet read as on)
+        installed = s.host.mode
+        s.host.mode = SimpleNamespace(
+            recovery_epoch=epoch, frame=None, label="move", pose=lambda t, h: home_pose()
+        )
+        try:
+            out = zerocheck.run(check_vc(s))
+        finally:
+            s.host.mode = installed
+        assert out["ok"] is False and "nothing checked" in out["msg"] and "proof is untouched" in out["msg"]
+        assert calls == [] and _proof_intact(s, epoch) and CalStore(path).rev() == rev
+        # (and held on, the plain form of the same race)
+        for _ in range(100):  # (Enable waits for rest: the re-zero's settle may still be moving)
+            try:
+                s.drive_power("enable")
+                break
+            except Exception:  # noqa: BLE001 (the platform is still moving: wait and Enable again)
+                s.clock.sleep(0.1)
+        for _ in range(100):
+            if s.machine.status().state == "on":
+                break
+            s.clock.sleep(0.1)
+        assert s.machine.status().state == "on"
+        out = zerocheck.run(check_vc(s))
+        assert out["ok"] is False and "nothing checked" in out["msg"]
+        assert calls == [] and _proof_intact(s, epoch) and CalStore(path).rev() == rev
+        assert s.machine.status().state == "on"  # (not stopped, not braked: the move keeps its machine)
+    finally:
+        s.close()
+
+
+def _proof_intact(s, epoch) -> bool:
+    return bool(s.machine.turns_proven) and zeros.turns_epoch(s.machine) == epoch
