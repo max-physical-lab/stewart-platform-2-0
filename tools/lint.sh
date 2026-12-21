@@ -41,8 +41,8 @@
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
-# The steps run in TIERS (see `step`/`settle` below), each tier's steps in parallel: 0 the environment (1 s); 1 the cheap static checks, the formatters,
-# the gates and the two import-isolation tests (~6 s, ≤1.5 GB); 2 the repo-rule tests and the type check, the two likeliest failures and the longest
+# The steps run in TIERS (see `step`/`settle` below), each tier's steps in parallel: 0 the environment (1 s); 1 the cheap static checks, the formatters
+# and the gates (~6 s, ≤1.5 GB); 2 the repo-rule tests, the type check and the two import-isolation tests, the likeliest failures and the longest
 # steps (~2 GB together), with vulture. A tier with a failure ends the run (exit 1, that tier's failures printed): the 25 failed runs of 12-14 lost 40-120 s
 # each to stages that could not change the verdict (#1022). SP2_LINT_KEEP_GOING=1 runs every tier (CI). Each is timed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -168,9 +168,6 @@ if [ -f rtcore/Cargo.toml ] && { [ -n "$all" ] || [ -n "$rs_changed" ]; }; then
   step rust sh tools/rust_gate.sh
 fi
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
-# hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
-step hub-imports $pt tests/test_hub_startup_heavy_imports.py
-step real-imports $pt tests/test_real_no_sim_imports.py
 settle
 
 # Tier 2, the likely failures (in the 12-14 census: the repo rules 14 of 25, the types 10), which take the longest: the rule tests and the type check at once
@@ -207,6 +204,10 @@ step rules $pt tests/test_jobdesk_guard.py tests/test_migration_gate.py tests/te
 if [ -n "$all" ] || printf '%s\n' "$pyfiles" | grep -q '^host/'; then
   step write-guard $pt tests/test_write_path_guard.py
 fi
+# hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded. They sat in Tier 1
+# at ~10 s each and bounded it; in Tier 2 they run beside the type check, which is longer.
+step hub-imports $pt tests/test_hub_startup_heavy_imports.py
+step real-imports $pt tests/test_real_no_sim_imports.py
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
 step basedpyright stage_basedpyright  # (the biggest step, ~1.4 GB warm and 2.2 cold)
