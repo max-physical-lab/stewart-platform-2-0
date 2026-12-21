@@ -264,7 +264,6 @@ strict = [
     "tools/dailysize.py",
     "tools/pyright_scope.py",
     "tools/regen.py",
-    "tools/spawn_witness.py",
     "tools/strict_gate_js.py",
     "tools/suppression_gate.py",
     "tools/vulture_whitelist.py",
