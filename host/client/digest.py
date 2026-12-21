@@ -231,12 +231,14 @@ def _gyro(frame: dict) -> str | None:
 
 def _reference(hello: dict) -> dict[str, Any]:
     """What `pose` is read against, from hello: `home` (pose 0 is the CAD origin; `move --target home` goes there, so a cold agent sees where home
-    is) and `level`, the [roll, pitch] that is level to gravity (pose angles are the base's; `level_why` when a stored one is not applied)."""
+    is) and `level`, the [roll, pitch] that is level to gravity (pose angles are the base's; omitted while any `rp` is None, with `level_why`
+    when a stored one is not applied or cannot be read)."""
     out: dict[str, Any] = {}
     if (home := hello.get("home")) is not None:
         out["home"] = [round(float(x), POSE_DIGITS) for x in home]
     if level := hello.get("level"):
-        out["level"] = [round(float(x), POSE_DIGITS) for x in level["rp"]]
+        if all(x is not None for x in level["rp"]):
+            out["level"] = [round(float(x), POSE_DIGITS) for x in level["rp"]]
         if level.get("why"):
             out["level_why"] = level["why"]
     return out

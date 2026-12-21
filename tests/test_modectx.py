@@ -198,4 +198,4 @@ def test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_
 
     monkeypatch.setattr(modectx, "level_pose", broken)
     path.write_text("broken")
-    assert modectx.level_said() == {"rp": [0.0, 0.0], "why": "ValueError: not JSON"}
+    assert modectx.level_said() == {"rp": [None, None], "why": "ValueError: not JSON"}

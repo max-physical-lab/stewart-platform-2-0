@@ -133,12 +133,13 @@ def _level_of(ident: tuple[int, int, int] | None, path: Path) -> tuple[float, fl
 
 def level_said() -> dict:
     """hello.level (`status` shows it): {"rp": [roll, pitch] deg of `level_pose`, "why": `level_why`, or why the file cannot be read}. Read again
-    only when the calibration file changed: a read parses its whole history (~60 ms at 2000 revs) and hello is built on the hub's event loop."""
+    only when the calibration file changed: a read parses its whole history (~60 ms at 2000 revs) and hello is built on the hub's event loop.
+    An unreadable file says `rp` [None, None] (unknown, never a guessed 0.0) with the reason as `why`."""
     path = paths.calibration_path()
     try:
         roll, pitch, why = _level_of(fileid.identity(path), path)
     except Exception as e:  # noqa: BLE001 a hello that fails locks every client out; the Balance that needs the level still refuses on it
-        roll, pitch, why = 0.0, 0.0, f"{type(e).__name__}: {e}"
+        return {"rp": [None, None], "why": f"{type(e).__name__}: {e}"}
     return {"rp": [roll, pitch], "why": why}
 
 

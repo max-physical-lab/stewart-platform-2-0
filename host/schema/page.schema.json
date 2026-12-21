@@ -38,7 +38,10 @@
             "rp": {
               "type": "array",
               "items": {
-                "type": "number"
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "minItems": 2,
               "maxItems": 2

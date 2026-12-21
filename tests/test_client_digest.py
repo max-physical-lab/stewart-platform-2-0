@@ -68,6 +68,10 @@ def test_a_digest_names_the_roll_and_pitch_that_are_level_to_gravity():
     assert d["level"] == [1.19, -1.07] and "level_why" not in d
     stale = digest(_frame(), {"level": {"rp": [0.0, 0.0], "why": "older than the zeros"}})
     assert stale["level"] == [0.0, 0.0] and stale["level_why"] == "older than the zeros"
+    unknown = digest(_frame(), {"level": {"rp": [None, None], "why": "ValueError: not JSON"}})
+    assert "level" not in unknown and unknown["level_why"] == "ValueError: not JSON"  # (unknown is not 0.0: skipped, why kept)
+    partial = digest(_frame(), {"level": {"rp": [1.19, None], "why": "ValueError: not JSON"}})
+    assert "level" not in partial and partial["level_why"] == "ValueError: not JSON"
     assert "level" not in digest(_frame())
 
 
