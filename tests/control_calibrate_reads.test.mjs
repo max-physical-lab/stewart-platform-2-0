@@ -143,8 +143,8 @@ test('a hello forgets the refusals: a read that has its row now leaves no refusa
   const w = panelWith(t, without('cal', 'status'));
   w.p.active(true);
   assert.equal(leafOf(w), 'not on this machine');
-  setVerbs(VERB_ROWS); // the host now has the row
-  w.p.hello({ verbs: VERB_ROWS });
+  setVerbs(VERB_ROWS); // the host now has the row (the verbs step's job, before the panel's hello)
+  w.p.hello({ verbs: [] }); // the hello itself forgets, whatever it carries
   assert.equal(leafOf(w), '', 'the stale refusal is gone with the hello');
 });
 

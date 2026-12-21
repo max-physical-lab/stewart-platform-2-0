@@ -148,8 +148,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     },
     hello(m) {
       wordsOf = m.powerWords ?? {};
-      legs = !!has(m, 'power', 'reboot');
-      switches = !!has(m, 'power', 'motor');
+      legs = !!has('power', 'reboot');
+      switches = !!has('power', 'motor');
       paint();
     },
     // the host went away or a new session said hello: the state shown is the last session's, so it goes until a frame says it (#245)

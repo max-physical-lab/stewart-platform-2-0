@@ -88,10 +88,11 @@ test('put writes a node text only when it changes', () => {
 test('has is the verb lookup the page uses everywhere', () => {
   const hello = { verbs: [{ type: 'power', action: 'reboot' }, { type: 'sim', action: null }, { type: 'cal', action: 'vision' }] };
   setVerbs(hello.verbs); // the rows the hello brought (the verbs step sets them on the page)
-  assert.ok(has(hello, 'power', 'reboot'));
-  assert.ok(has(hello, 'sim'));
-  assert.equal(has(hello, 'cal', 'status'), null);
-  assert.equal(has({}, 'power'), null);
+  assert.ok(has('power', 'reboot'));
+  assert.ok(has('sim'));
+  assert.equal(has('cal', 'status'), null);
+  setVerbs([]); // no rows yet: nothing can be built
+  assert.equal(has('power'), null);
 });
 
 test('one definition of the shared helpers on the page: no local put, no second ARM_MS, no inline verb lookup', () => {

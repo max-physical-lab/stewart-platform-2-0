@@ -129,9 +129,9 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   };
   paint();
   return {
-    /** hello: whether this machine has the vision calibration (hello.verbs: cal.vision) */
-    hello(m) {
-      hasVision = !!has(m, 'cal', 'vision');
+    /** hello: whether this machine has the vision calibration (the cal.vision row) */
+    hello() {
+      hasVision = !!has('cal', 'vision');
       forget(); // the rows are the new hello's: an earlier refusal is not the same read's
       paint();
       poll();

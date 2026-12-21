@@ -109,7 +109,7 @@ function addOpenFields(msg, row, values, name0) {
 }
 
 
-/** Whether the host has the verb (type, action) on this machine: its live row (the page reads the rows at every hello, and
- * build() seeds the first hello's, so the rows are never a snapshot of another machine's). The hello is the callers' context:
- * by the bus order (window/registry.js) every hello step that asks runs after the verbs step set this hello's rows. */
-export const has = (_hello, type, action = null) => rowOf(type, action);
+/** Whether the host has the verb (type, action) on this machine: its live row. The rows are setVerbs' (build() seeds the first
+ * hello's, the verbs step re-reads them at every hello), so they are never a snapshot of another machine's; by the bus order
+ * (window/registry.js) every hello step that asks runs after the verbs step set this hello's rows. */
+export const has = (type, action = null) => rowOf(type, action);

@@ -45,10 +45,10 @@ test('the gate: a move is open when linked, running, powered and nobody else dri
 test('has: whether this hub takes a verb (hello.verbs), not a kind flag', () => {
   const hello = { verbs: [{ type: 'sim', action: 'drop' }, { type: 'move', action: null }] };
   setVerbs(hello.verbs); // the rows the hello brought (the verbs step sets them on the page)
-  assert.ok(has(hello, 'sim', 'drop') && has(hello, 'move'));
-  assert.equal(has(hello, 'sim', 'throw'), null);
+  assert.ok(has('sim', 'drop') && has('move'));
+  assert.equal(has('sim', 'throw'), null);
   setVerbs([]); // no rows yet: nothing can be built
-  assert.equal(has({}, 'move'), null);
+  assert.equal(has('move'), null);
   useVerbRows();
 });
 

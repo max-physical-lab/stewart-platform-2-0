@@ -125,7 +125,7 @@ export function build(app, link, first) {
       inspect.onSettle();
     }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
-      askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(helloOf(), 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
+      askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has('ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
     },
     tail: [...follow.tail, ...move.tail], after: move.notes,
   });
@@ -138,7 +138,7 @@ export function build(app, link, first) {
   let pick = null; // build()'s own, late-bound: attachPick needs inspect.show (inspect.js), and inspect's callbacks read pick only after it is attached
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(link.send, gate, targetReason.lane(2, { visible: () => modeOf() === 'script' }));
-  const sw = modeSwitch({ modes: has(first, 'mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
+  const sw = modeSwitch({ modes: has('mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
   const poseCtl = poseControl(desk, { sw, pose, script, ballDash: catcher.panel, slot: targetReason });
@@ -284,8 +284,8 @@ export function build(app, link, first) {
     } },
     power: { hello: (m) => power.hello(m), frame: (f) => power.frame(f.host.power, f.power_can) }, // host/safety/powerrules.py
     inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them
-    pitcher: { hello: (m) => catcher.card.win.show(!!has(m, 'sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
-    tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb }) }, // Components
+    pitcher: { hello: () => catcher.card.win.show(!!has('sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
+    tabs: { hello: (m) => desk.tabs.offer({ pitcher: has('sim', 'drop'), disturb: m.sim?.disturb }) }, // Components
     forget: { hello: () => {
       built.forget();
       refusals.forget();
