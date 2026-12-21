@@ -1,8 +1,10 @@
 """The turns-proven state (host/rules/zeros.py, #1030) on the rtcore machine: a camera still at rest that puts every leg under SAFE_DEG proves the
 whole turns, not the fraction. While the zeros stay doubted it admits Enable and a move home at the speed cap, and nothing else. It ends on a
-trip, a relabel under drive, an observed power or link loss, a zero commit, a motion outside the allow-list, every power command but Enable
-(RtMachine.power, RtMachine.motor_power), a new origin or calibration (RtMachine.origin, RtMachine.set_calib), and every zero check
-(zerocheck.run). The Python machine never takes it (test_the_python_machine_never_takes_the_state); no other test here
+trip, a relabel under drive, an observed power or link loss, a zero commit, a motion outside the allow-list at rest with no recovery move
+installed (zerogate.check_blocker: while one runs the motion is still refused, but the proof is not ended, or the running move's epoch would
+be voided mid-move), every power command but Enable (RtMachine.power, RtMachine.motor_power), a new origin or calibration
+(RtMachine.origin, RtMachine.set_calib), and every zero check that runs (zerocheck.run, under the same blocker). The Python machine never
+takes it (test_the_python_machine_never_takes_the_state); no other test here
 depends on it. Each test names the line its mutant breaks."""
 
 from __future__ import annotations
@@ -50,11 +52,14 @@ def _rt() -> RtMachine:
 
 
 def _doubted() -> RtMachine:
-    """The rtcore machine with its zeros doubted and the whole-turns-proven state set (a fixture: the state zeros.end_turns_proven ends)."""
+    """The rtcore machine with its zeros doubted and the whole-turns-proven state set (a fixture: the state zeros.end_turns_proven ends), at
+    rest (off): the still that proved the turns was taken at rest, and a refused motion ends the state only where a check can run — at rest
+    with no recovery move installed (zerogate.check_blocker; while one runs the refusal stands but the proof is untouched)."""
     m = _rt()
     m.zeros_unverified = DOUBT
     m.zeros_injected = None
     m.turns_proven = True
+    m.status = lambda: Status(np.zeros(6), np.zeros(6), state="off")
     return m
 
 
