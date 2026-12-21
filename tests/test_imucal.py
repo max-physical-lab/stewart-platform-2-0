@@ -54,6 +54,17 @@ def test_section_round_trip(setup):
     assert ideal.rev is None and np.allclose(ideal.A, IM.sensor_axes(rig)) and np.allclose(ideal.up, imucal.EZ)
 
 
+def test_section_without_gyro_gain_reads_unknown_not_unit():
+    sec = stored(np.eye(3))
+    del sec["gyro"]["k"]
+    cal = imucal.of({"imu": sec, "rev": 7})
+    assert cal.kg is None  # (unknown, never a guessed unit gain, #1677)
+    assert imucal.of({}).kg is None
+    from host.served import realsense
+
+    assert realsense.reading(np.array([0.0, 0.0, 1.0]), np.array([0.1, 0.0, 0.0]), 25.0, cal)["gyro_dps"] is None
+
+
 def test_one_writer(tmp_path):
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
     store.update("bringup:test", "seed", lambda d: d.update({"version": 1}), create=True)

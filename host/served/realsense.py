@@ -55,7 +55,7 @@ def reading(f: np.ndarray, w: np.ndarray, temp: float, cal: imucal.Cal) -> dict:
     return {
         "tilt_deg": [round(float(v), 2) for v in tilt],
         "accel_g": [round(float(v), 4) for v in accel],
-        "gyro_dps": [round(float(v), 2) for v in np.degrees(cal.A @ (w / cal.kg))],
+        "gyro_dps": None if cal.kg is None else [round(float(v), 2) for v in np.degrees(cal.A @ (w / cal.kg))],
         "temp_c": round(float(temp), 1),
         "calibrated": cal.rev is not None,
     }
