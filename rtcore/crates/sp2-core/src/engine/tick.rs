@@ -268,6 +268,12 @@ impl ControlEngine {
         matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable
     }
 
+    /// Whether the measured cranks currently place nowhere (`follow_truth`'s FK failed): pose commands
+    /// are refused while this holds, and the daemon's refusal replies name it.
+    pub fn lost_pose(&self) -> bool {
+        self.lost_pose
+    }
+
     /// The cranks the last tick sent (raw `q` less the live trim): what a new command must
     /// continue from, and what the measured cranks of a resting machine agree with.
     fn sent_cranks_now(&self) -> [f64; LEGS] {
