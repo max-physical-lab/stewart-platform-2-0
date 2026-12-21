@@ -68,6 +68,20 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
         eng.trim.cal.is_none() && eng.trim.cur.is_none(),
         "premise: the drop cleared cal and cur"
     );
+    // The drop's intake window: the held cranks changed to the dropped sent cranks, whose
+    // pose nothing has judged yet, so the window must read as held without a pose and a
+    // pose target drained in it must be refused instead of seeded from the stale setpoint.
+    assert!(
+        eng.held_without_pose(),
+        "the drop window must read as held without a pose"
+    );
+    assert!(
+        !eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: eng.setpoint,
+            expires_at: t + 1.0,
+        }),
+        "a pose target in the drop window must be refused"
+    );
     // The next ticks: only the re-seat keeps the sent command where the drop left it.
     for _ in 0..3 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
