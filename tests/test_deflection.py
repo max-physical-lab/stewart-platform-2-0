@@ -129,9 +129,9 @@ def solids(cad_parts):  # the session's CAD model (conftest.py): loaded once, no
     return {n: by_id[names[n]].solid.wrapped for n in PARTS if names.get(n) in by_id}
 
 
-@pytest.mark.slow  # 496 s in CI run 46650451303 (the finer tessellation of the sampled parts)
+@pytest.mark.slow  # the sampled parts' true points against their meshes' slack (jobdesk 43220 before the kernel swap: 357 s)
 def test_every_true_point_lies_within_its_triangles_slack(solids):
-    from twin.deflection import _faces, _nodes, collision_mesh, meshed
+    from twin.deflection import _faces, _nodes, collision_mesh, covered, meshed
 
     assert len(solids) >= 6, sorted(solids)
     rng, worst, checked = np.random.default_rng(5), -np.inf, 0
@@ -144,14 +144,15 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
             if got is None:  # no triangles (the build skips it too)
                 continue
             n = len(got[1])
-            T, s = V[F[at : at + n]], S[at : at + n]
+            s = S[at : at + n]
             at += n
             if fine is None or not n:
                 continue
             Y = np.concatenate([fine[0], lifted(g, fine, rng)])  # another tessellation's nodes and interiors
             for chunk in np.array_split(Y, max(1, len(Y) // 200)):
-                over = (point_triangle(chunk[:, None], T[:, 0], T[:, 1], T[:, 2]) - s).min(1)
-                worst = max(worst, float(over.max()))
+                # covered()'s nearest triangle is point_triangle's minimum (test_the_kernels_nearest_triangle_is_numpys)
+                tri, dist = covered(V, F[at - n : at], chunk)
+                worst = max(worst, float((dist - s[tri]).max()))
                 solid_checked += len(chunk)
         assert solid_checked > 0, f"{name}: no point was checked"
         checked += solid_checked
