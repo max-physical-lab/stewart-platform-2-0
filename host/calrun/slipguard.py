@@ -36,17 +36,7 @@ class SlipGuard:
             int, int
         ] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
-        self.unwritten = False  # the last trip's marker did not reach the file: the file's `safe` is then not the flag's source (zerocheck follows the file only when this is false)
-        self.lock = threading.Lock()  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
-
-    def clear_if(self, machine, before) -> bool:
-        """The zero check's clear (host/calrun/zerocheck.py run): `machine.zeros_unverified` set to None only while it still is `before`,
-        under the lock a trip sets it under, so a trip between the check's compare and its clear is never wiped. False: it changed."""
-        with self.lock:
-            if machine.zeros_unverified != before:
-                return False
-            machine.zeros_unverified = None
-            return True
+        self.lock = threading.Lock()  # the trip's: a trip sets the flag under it (rows come from the stream's thread and the vision thread's Measure and checks)
 
     def consume(self, row: dict) -> bool:
         """True when this row trips the guard (the host held, the zeros refused and marked)."""
@@ -68,16 +58,14 @@ class SlipGuard:
             if was_blocked and not was_proven:
                 return False
             e = [round(float(x), 2) for x in row["e_deg"]]
-            why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding until camera calibration"
+            why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); the zeros are doubted until a camera still writes them"
             machine.zeros_unverified = why
             self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
         self.live.hold(why)
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "slip_trip", f"slip guard: {why}")
         try:
             zerocheck.adopt_rev(s, zerocheck.mark_unsafe(calreads.store(s), e, why))
-            self.unwritten = False
         except Exception as err:  # noqa: BLE001 the guard never takes the stream down: the flag holds in this session either way
-            self.unwritten = True
             jsonlog.event(
                 logging.getLogger(__name__),
                 logging.ERROR,

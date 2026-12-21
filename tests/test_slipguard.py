@@ -2,7 +2,6 @@
 host, refuse Enable (the machine's flag) and mark the file's zeros unsafe, so the zero check (zerocheck.run) must pass again. One bad row,
 a row whose pixels do not fit, a fast row within its own σ, or the legs taking turns do not trip it (12-05: leg 2 slipped 9-62° unseen)."""
 
-import threading
 from types import SimpleNamespace
 
 import pytest
@@ -61,7 +60,6 @@ def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):
         and "legs [2] slipped" in z["reason"]
         and zerocheck.flags(z) is not None
     )  # (a restart refuses too)
-    assert g.unwritten is False  # (the file's marker was written: no slip_marker_not_written)
     g.consume(_row(SLIP))
     assert len(live.held) == 1  # (already refused: held once)
 
@@ -89,24 +87,6 @@ def test_no_session_no_trip(live):
     for _ in range(SG.K):
         g.consume(_row(SLIP))
     assert live.held == []
-
-
-def test_the_zero_checks_clear_takes_the_guards_lock_and_keeps_a_trip_made_meanwhile(live):
-    """#374 review r3: zerocheck.run clears the refusal it saw (`before`) through clear_if, under the lock a trip sets it under: a trip that
-    lands while the clear waits is never wiped; with no trip, the clear happens."""
-    g, m = SG.SlipGuard(live), live.session.machine
-    m.zeros_unverified = "re-zeroed"
-    with g.lock:  # (a trip mid-way: it holds the lock and sets the flag)
-        cleared = []
-        t = threading.Thread(target=lambda: cleared.append(g.clear_if(m, "re-zeroed")))
-        t.start()
-        t.join(0.2)
-        assert t.is_alive()  # (the clear waits for the lock)
-        m.zeros_unverified = "legs [2] slipped (test)"
-    t.join(2.0)
-    assert cleared == [False] and m.zeros_unverified == "legs [2] slipped (test)"
-    m.zeros_unverified = "re-zeroed"
-    assert g.clear_if(m, "re-zeroed") and m.zeros_unverified is None
 
 
 def test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros(live):

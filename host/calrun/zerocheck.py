@@ -34,9 +34,6 @@ RESTORED_UNREAD = "restored encoder reference needs camera verification"
 # at most MODEL_ERR_OFF_HOME_DEG (plus noise) off, so the half turn is the midpoint between a correct zero and a whole-turn error.
 MODEL_ERR_OFF_HOME_DEG = 4.4
 SAFE_DEG = TURN_DEG / 2  # 11.25°
-NEAR_HOME_RHO = (
-    0.75  # the accepted region of the camera model (docs/geometric-identification.md §7): reported, not gating
-)
 
 
 def owed(z: dict | None, legs) -> list[int]:

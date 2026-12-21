@@ -1,7 +1,7 @@
 """Vision calibration (user 11-30), owned by the served machine: how far each leg's reading is from where the camera sees the plate.
 
-One measurement is one still from camd (host/camera/visionacquire.py acquire: the plate held still over FRAMES frames, each paired with the machine's
-crank angles) judged on the board model the calibration store holds (host/camera/visionwork.py, in its own child: the same judge as the skip
+One measurement is one still from camd (host/camera/visionacquire.py acquire: the plate held still over FRAMES frames, the window paired with the mean of the machine's
+encoder reads over it) judged on the board model the calibration store holds (host/camera/visionwork.py, in its own child: the same judge as the skip
 monitor). Its row: per leg e_deg = true − read (deg), their rms, the still's reprojection rms_px, the corners seen, and whether the still is
 trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too, with `why`: the board is not in view (no corner in any frame),
 no encoder reads to pair the frames with, the plate moved (corners, but no still), camd is down, no board model in the store, or the judge failed.
@@ -11,7 +11,7 @@ hub's start: the slip guard (host/calrun/slipguard.py, #374) reads every row. It
 (`full_rate`), else one detection a second (#491). An emulated machine has no camera of its own (the board camera sees the bench's plate): its
 stream starts with Live only, and the slip guard does not read it. Live keeps the rows (the page draws them as a timeline,
 Follow reads them, the log keeps them); Live off keeps none. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
-Off: a measure() asks for one; a calibrate() runs host/camera/visionzero.py's job (two stills, the re-zero, a check) on the same thread. What the
+Off: a measure() asks for one; a calibrate() runs host/camera/visionzero.py's job (two stills, the re-zero) on the same thread. What the
 thread is doing now is `progress` ({job, step, k, n}: a still's frame k of n, the judge, the re-zero), the last job's outcome `result`. Rows are kept in memory for the page (ROWS) and appended to visionlog.jsonl (the board's dir) for good. Reading
 the camera never drives a motor: the verbs are free (host/contract/verbtable.py cal.vision*).
 """
@@ -647,7 +647,7 @@ def no_still(st: dict) -> str:
     if not st["seen"]:
         return "neither the board nor the plate's stickers detected"
     if not st.get("paired"):
-        return f"no encoder reads at the frames' exposures ({st.get('reads', 'the machine sent none')})"
+        return f"no encoder reads to pair the still's frames with ({st.get('reads', 'the machine sent none')})"
     board, stickers = st.get("corners", 0), st.get("sticker_corners", 0)
     seen = f"peak {board} board corners, {stickers} sticker corners"
     if max(board, stickers) < MIN_IDS:

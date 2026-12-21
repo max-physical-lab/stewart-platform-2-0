@@ -1,5 +1,5 @@
 """One still for the vision calibration (host/camera/visioncal.py): the next frames camd detects while the plate is
-held, each paired with the machine's encoder reads at its exposure. Moved out of the retired skip monitor so the vision
+held, the window paired with the mean of the machine's encoder reads over it (at rest one mean stands for every frame). Moved out of the retired skip monitor so the vision
 calibration does not depend on the skip judge."""
 
 from __future__ import annotations
@@ -18,9 +18,9 @@ POLL_WAIT = 0.05  # s: one /detections call waits this long for a new detection;
 
 
 def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict:
-    """One still: examine windows of `frames` detections until one qualifies or the deadline, each paired with the crank angles at its exposure (arrival − tau) from
-        the machine's stamped encoder reads (host/link/readhist.py: the status is fed in as it is polled; a frame with no trusted reads around its
-        exposure has no q, and a still cannot run through it).
+    """One still: examine windows of `frames` detections until one qualifies or the deadline, the window paired with the mean, per leg, of the machine's stamped
+        encoder reads at the window's exposures (arrival − tau; host/link/readhist.py: the status is fed in as it is polled; a leg no frame has a trusted read
+        for leaves the window unpaired, and a still cannot run through it).
         -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
         whether any frame saw the board, the most corners one saw, and how many frames had the encoders' reads around their exposure (not seen:
         neither target is in view; seen but none paired: no reads to pair; else no run qualified; host/camera/visioncal.py why). on_frame(k): after

@@ -7,8 +7,9 @@ zero. The re-zero's own preconditions stand: the legs at rest for ORIGIN, and ea
     still 1, still 2   two trusted stills (host/camera/visioncal.py one(): quality only, rms px and the corners). Each one is a plate at rest in the
                        camera (host/cal/stills.py: the corners hold still). They must agree with each other: every leg's camera crank within AGREE
                        (camnoise.AGREE_DEG, four sd of a camera-vs-camera difference). The camera's crank is their mean: read + e.
-    apply              all six legs at the file's rev (rezero camera=True). Refused only when what turns a read into a crank angle (_frame) was
-                       rewritten since the first still. The residual e (camera minus encoder, per leg) goes into the zero's record.
+    apply              all six legs at the file's rev (rezero camera=True). Refused when the stills disagree, are not finite, a Stop came since
+                       the ask, or what turns a read into a crank angle (_frame) was rewritten since the first still. The residual e (camera
+                       minus encoder, per leg) goes into the zero's record.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
 is. Each step is the job's `progress` (host/camera/visioncal.py snapshot): the page draws it."""

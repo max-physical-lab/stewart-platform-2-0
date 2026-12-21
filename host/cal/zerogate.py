@@ -1,9 +1,10 @@
 """The zeros gate, for MOTION only (#1559): a move, a stream, a script or a park is refused while the machine's zeros are doubted, by a real doubt
 (`zeros_unverified`) or an injected one (`zeros_injected`; host/machine/machine.py zeros_refusal). Enable is never gated by the zeros: an enabled
 machine holds where its cranks are, read off the encoders. Every driving verb reaches this through `drive_gate` (the one admission point for motion).
-A camera still at rest that puts every leg under SAFE_DEG lifts a whole-turn doubt to the turns-proven state (host/rules/zeros.py); a still near home
-verifies the zeros. Only a real doubt is lifted by a still: an injected one by calrun.zeros.clear alone. The check is asked for from the vision
-thread; with no camera still the plate IMU can refuse a zero but never trust one (camd down, the dark)."""
+The camera is the authority for the zeros: a trusted still at rest writes every leg's whole turn and fraction from the camera and trusts them in
+the same commit (host/calrun/zerocheck.py, host/calrun/rezero.py camera=True); no encoder agreement gates it. Only a real doubt is lifted by a
+still: an injected one by calrun.zeros.clear alone. The check is asked for from the vision thread; with no camera still the plate IMU can refuse a
+zero but never trust one (camd down, the dark)."""
 
 from __future__ import annotations
 
