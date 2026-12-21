@@ -65,7 +65,9 @@ class ImuStream:
         self.starter = None if was_on and known else threading.Thread(target=self._begin, name="imu-start", daemon=True)
         self._end: threading.Thread | None = None
         self._given_up = False
-        self._give_lock = threading.Lock()  # the starter's refusal stop and a holder's detach stop claim the give-up here, one of them only
+        self._give_lock = (
+            threading.Lock()
+        )  # the starter's refusal stop and a holder's detach stop claim the give-up here, one of them only
         if self.starter is not None:
             with share.lock:
                 share.starter = self.starter
