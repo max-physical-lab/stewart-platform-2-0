@@ -10,9 +10,7 @@ Both faces are CAD's (catalog JSON bboxes of `platform/moving_plate` and `frame/
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
@@ -52,12 +50,6 @@ class PlateGap:
         self.arm = np.array(
             [0.0, 0.0, under - self.center[2]]
         )  # centre -> the underside below it, in the plate's frame
-
-    @classmethod
-    def of_assets(cls, assets: Path, center: np.ndarray) -> PlateGap:
-        return cls(
-            json.loads((assets / "rig.json").read_text()), json.loads((assets / "catalog.json").read_text()), center
-        )
 
     # ---- the blocks: none ----
     def sizes(self) -> dict[str, int]:
