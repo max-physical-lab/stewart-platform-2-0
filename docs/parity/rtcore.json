@@ -42,34 +42,6 @@
   ],
   "items": [
     {
-      "key": "log:camera_fault",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/served/realsensor.py",
-        "text": "runner.log.add(\"camera_fault\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "measurement:tick_lateness",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/served/realrun.py",
-        "text": "def jitter(self) -> dict:"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
       "key": "measurement:overruns",
       "kind": "measurement",
       "status": "mapped",
@@ -262,48 +234,6 @@
       "safety": true
     },
     {
-      "key": "log:stall_context",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/served/realrun.py",
-        "text": "\"stall_context\" if \"context\" in fields"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:source_switch",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/served/realrun.py",
-        "text": "self.log.add(\"source_switch\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:cmd_step",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/served/realrun.py",
-        "text": "\"cmd_step\","
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
       "key": "log:guard_trip",
       "kind": "log",
       "status": "mapped",
@@ -318,48 +248,6 @@
       "test": "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it",
       "proved_on": "new",
       "safety": true
-    },
-    {
-      "key": "measurement:late_by_cause",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/served/realrun.py",
-        "text": "def late_cause("
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "measurement:skipped_ticks",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/served/realrun.py",
-        "text": "self.skipped += 1"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "behaviour:idle_resting_pace",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/served/realrun.py",
-        "text": "def resting(self, st)"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
     },
     {
       "key": "behaviour:doubt_hook",
@@ -458,48 +346,6 @@
       "safety": true
     },
     {
-      "key": "log:light_unclaimed",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkrx.py",
-        "text": "log.add(\"light_unclaimed\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:fan_unclaimed",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkrx.py",
-        "text": "log.add(\"fan_unclaimed\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:mpwr_unclaimed",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkrx.py",
-        "text": "log.add(\"mpwr_unclaimed\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
       "key": "log:config_reply",
       "kind": "log",
       "status": "mapped",
@@ -562,34 +408,6 @@
       "test": "tests/test_rtclient_e2e.py::test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget",
       "proved_on": "new",
       "safety": false
-    },
-    {
-      "key": "log:reply.linksup",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linksup.py",
-        "text": "log.add(\"reply\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:relabel_unanswered",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linksup.py",
-        "text": "log.add(\"relabel_unanswered\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
     },
     {
       "key": "log:hold_end",
@@ -688,23 +506,6 @@
       "safety": false
     },
     {
-      "key": "log:esp_flash",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/machine/espflash.py",
-        "text": "log.add(\"esp_flash\""
-      },
-      "new": {
-        "file": "host/machine/espota.py",
-        "text": "log.add(\"esp_flash\""
-      },
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
       "key": "log:esp",
       "kind": "log",
       "status": "mapped",
@@ -719,20 +520,6 @@
       "test": "tests/test_rtclient_e2e.py::test_rtmachine_aux_link_supports_realesp_and_esp_lines_age",
       "proved_on": "new",
       "safety": false
-    },
-    {
-      "key": "log:open_failed",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/machine/realmachine.py",
-        "text": "log.add(\"open_failed\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
     },
     {
       "key": "log:stop.realmachine",
@@ -783,90 +570,6 @@
       "safety": false
     },
     {
-      "key": "log:reply.realmachine",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/machine/realmachine.py",
-        "text": "log.add(\"reply\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:power",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/machine/realmachine.py",
-        "text": "log.add(\"power\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:no_reply",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/machine/realmachine.py",
-        "text": "log.add(\"no_reply\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "measurement:rtt",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/link/rtt.py",
-        "text": "def summary(self) -> dict:"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:config.linkcore",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkcore.py",
-        "text": "\"config\","
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:config.realmachine",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/machine/realmachine.py",
-        "text": "\"config\", seq=seq, q_ref"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
       "key": "log:turn_jump",
       "kind": "log",
       "status": "mapped",
@@ -881,20 +584,6 @@
       "test": "tests/test_config_ref_reboot_emu.py::test_a_drives_off_relabel_is_never_taken_as_the_reference_across_reboots_and_a_hub_restart_daemon",
       "proved_on": "new",
       "safety": true
-    },
-    {
-      "key": "log:reply_unclaimed",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkrx.py",
-        "text": "\"reply_unclaimed\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
     },
     {
       "key": "log:origin",
@@ -943,48 +632,6 @@
       "test": "rtcore/crates/sp2-daemon/src/rt_loop.rs::a_ticks_time_is_its_targets_tag_so_the_board_reads_the_pose_at_the_time_it_was_computed_for",
       "proved_on": "new",
       "safety": false
-    },
-    {
-      "key": "test:realrun_cmdstep",
-      "kind": "test",
-      "status": "open",
-      "old": {
-        "file": "tests/test_realrun_cmdstep.py",
-        "text": "def test_a_step_past_half_the_cap_names_its_source_and_the_trims_step"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "test:realrun_causes",
-      "kind": "test",
-      "status": "open",
-      "old": {
-        "file": "tests/test_realrun_causes.py",
-        "text": "def test_the_loop_counts_an_overrun_under_the_cause_the_tick_before_it_gave"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "test:idle_tick",
-      "kind": "test",
-      "status": "open",
-      "old": {
-        "file": "tests/test_idle_tick.py",
-        "text": "def test_the_tick_rests_while_off_and_an_enable_wakes_it_at_once"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
     },
     {
       "key": "log:raw.down",
@@ -1161,34 +808,6 @@
       "test": "tests/test_rtclient_e2e.py::test_the_g474_health_frames_reach_the_host_through_the_daemon",
       "proved_on": "new",
       "safety": false
-    },
-    {
-      "key": "log:fault_snapshot",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "log.add(\"fault_snapshot\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:fault_snapshot_skipped",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "log.add(\"fault_snapshot_skipped\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
     }
   ]
 }
