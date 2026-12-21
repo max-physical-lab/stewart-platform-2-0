@@ -394,20 +394,6 @@
       "safety": true
     },
     {
-      "key": "log:write_stall",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkcore.py",
-        "text": "log.add(\"write_stall\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
-    },
-    {
       "key": "log:firmware",
       "kind": "log",
       "status": "mapped",
@@ -470,20 +456,6 @@
       "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::daemon_stops_sending_targets_while_the_board_status_stream_is_behind",
       "proved_on": "new",
       "safety": true
-    },
-    {
-      "key": "log:lag_flush",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkcore.py",
-        "text": "log.add(\"lag_flush\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
     },
     {
       "key": "log:light_unclaimed",
@@ -716,20 +688,6 @@
       "safety": false
     },
     {
-      "key": "log:slow_write",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/slowwrite.py",
-        "text": "log.add(\"slow_write\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
-    },
-    {
       "key": "log:esp_flash",
       "kind": "log",
       "status": "open",
@@ -867,20 +825,6 @@
       "issue": 1561
     },
     {
-      "key": "measurement:target_gap",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/link/targetgap.py",
-        "text": "def ms(self, now: float, up: bool) -> float:"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
-    },
-    {
       "key": "measurement:rtt",
       "kind": "measurement",
       "status": "open",
@@ -923,20 +867,6 @@
       "issue": 1561
     },
     {
-      "key": "log:deaf",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkcore.py",
-        "text": "\"deaf\","
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
-    },
-    {
       "key": "log:turn_jump",
       "kind": "log",
       "status": "mapped",
@@ -953,20 +883,6 @@
       "safety": true
     },
     {
-      "key": "log:reader_error",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linksup.py",
-        "text": "\"reader_error\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
-    },
-    {
       "key": "log:reply_unclaimed",
       "kind": "log",
       "status": "open",
@@ -978,20 +894,6 @@
       "test": null,
       "proved_on": "old",
       "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:slow_writes",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/slowwrite.py",
-        "text": "\"slow_writes\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
       "issue": 1561
     },
     {
@@ -1197,20 +1099,6 @@
       "safety": true
     },
     {
-      "key": "log:motion",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/machine/realmachine.py",
-        "text": "link.log.add(\"motion\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
-    },
-    {
       "key": "log:motion_abandoned",
       "kind": "log",
       "status": "mapped",
@@ -1300,20 +1188,6 @@
       "test": null,
       "proved_on": "old",
       "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "log:linkwatch_error",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "log.add(\"linkwatch_error\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
       "issue": 1561
     }
   ]
