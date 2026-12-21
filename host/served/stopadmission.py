@@ -1,7 +1,8 @@
 """The served machine's Stop admission (host/served/reallive.py owns one, `RealLive.stops`): the Stop count, the pending Stop tokens and the
-epochs of the admitted commands, under one lock (`lock`, the admission lock), and a Stop's two effects at admission (the trim's freeze and
-Follow's close), made through the `trim` collaborator the session gives. It reads no other state and takes no other lock except one: the Stop's
-Follow close (TrimFreeze.close_and_freeze -> vision.set_follow -> the Follow's lock V) runs under `lock`, so the order is S -> V (never V -> S).
+epochs of the admitted commands, under one lock (`lock`, the admission lock), and a Stop's effect at admission (Follow's close, through the
+`trim` collaborator the session gives; the trim's freeze is the daemon's, read back from its telemetry by the runner, #1678). It reads no other
+state and takes no other lock except one: the Stop's Follow close (TrimFreeze.close_follow -> vision.set_follow -> the Follow's lock V) runs
+under `lock`, so the order is S -> V (never V -> S).
 A caller that holds the engine's or the runner's lock takes `lock` inside it, never the reverse (round 11 doc fix; order R->S, CAL->S, S->V)."""
 
 from __future__ import annotations
@@ -17,33 +18,26 @@ PENDING_WHY = "a Stop is still being applied: the machine is stopping; send it a
 
 
 class Trim(Protocol):
-    """The trim's side of a Stop: closed and frozen at admission, thawed by a new drive's install, read by Follow's on."""
+    """The trim's side of a Stop: Follow closed at admission; the freeze itself is the daemon's (its telemetry bit, mirrored into the host),
+    read here by Follow's on and the trim writes' check."""
 
-    def close_and_freeze(self) -> None: ...
-
-    def thaw(self) -> None: ...
+    def close_follow(self) -> None: ...
 
     def frozen(self) -> bool: ...
 
 
 class TrimFreeze:
-    """The trim's side of a Stop (stopadmission.Trim): Follow is closed and the host's trim frozen where it is, at a Stop's admission (under the
-    admission lock); a new drive's install thaws the trim. The session's fields are read here, not in the admission."""
+    """The trim's side of a Stop (stopadmission.Trim): Follow is closed at a Stop's admission (under the admission lock). The trim's freeze
+    is not written here: the daemon owns it (rtcore TrimState) and the runner mirrors its telemetry bit into the host's freeze cell
+    (host/served/rtrun.py `mirror_host`, #1678). The session's fields are read here, not in the admission."""
 
     def __init__(self, live):
         self._live = live
 
-    def close_and_freeze(self) -> None:
-        vision, session = self._live.vision, self._live.session  # None: no vision calibration, no session up
+    def close_follow(self) -> None:
+        vision = self._live.vision  # None: no vision calibration
         if vision is not None:
             vision.set_follow(False)
-        if session is not None:
-            session.host.trim_frozen = True
-
-    def thaw(self) -> None:
-        session = self._live.session  # None while no session is up (as close_and_freeze)
-        if session is not None:
-            session.host.trim_frozen = False
 
     def frozen(self) -> bool:
         session = self._live.session
@@ -87,9 +81,7 @@ class StopAdmission:
         if runner is not None:
             runner.stop_pending = self.pending  # read without taking the admission lock while the runner lock is held
         if host is not None:
-            self.freeze.value = (
-                self.freeze.value or host.trim_frozen
-            )  # (a freeze the session already holds is kept: a bind never thaws)
+            self.freeze.value = host.trim_frozen  # keep the session's last mirrored freeze across the swap (the runner's mirror re-reads the daemon's bit at its next tick)
             host.freeze = self.freeze
 
     def submit_stop(self, kind: Any, page: Any, msg: dict) -> None:
@@ -126,7 +118,7 @@ class StopAdmission:
 
     def admit(self, key: Any, kind: Any, is_stop: bool, msg: dict, drives: frozenset) -> str | None:
         """A command's admission: a driving command is refused while a Stop is pending (its token is taken with the Stop's epoch bump, so a drive
-        checked before the Stop cannot be admitted after it: round 9 BLOCK 2). A Stop closes Follow and freezes the trim FIRST, then bumps the
+        checked before the Stop cannot be admitted after it: round 9 BLOCK 2). A Stop closes Follow FIRST, then bumps the
         epoch and takes its token; the token and the bump happen even when the close raises (round 10 B6: a Stop never disappears). Returns the
         refusal's words, or None when admitted (`admitted` holds its epoch)."""
         with self.lock:
@@ -134,7 +126,7 @@ class StopAdmission:
                 return PENDING_WHY
             if is_stop:
                 try:
-                    self._trim.close_and_freeze()
+                    self._trim.close_follow()
                 finally:
                     self.epoch += 1
                     self.tokens += 1
@@ -200,8 +192,8 @@ class StopAdmission:
 
     def follow_on(self, set_follow, who, client, epoch: int | None) -> None:
         """Vision Follow turned on (calrun.vision.follow): the Stop check and the on in one critical section under `lock`, the lock the Stop's
-        close takes (the order S -> V: set_follow takes V inside it). Refused while a Stop's freeze holds the trim (round 9 decision 4: a
-        Follow on after a Stop waits for a new drive's install to thaw the trim). The section is an in-memory flag: no I/O under `lock`."""
+        close takes (the order S -> V: set_follow takes V inside it). Refused while the daemon's freeze holds the trim (mirrored into the
+        host; the daemon thaws it on the next motion). The section is an in-memory flag: no I/O under `lock`."""
         with self.lock:
             self.check(epoch)
             if self._trim.frozen():
@@ -210,10 +202,3 @@ class StopAdmission:
                 )
             set_follow(True, who, client)
 
-    def thaw_if_no_stop(self, epoch: int) -> None:
-        """A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)
-        and none is pending: the freeze is written under `lock` alone, so this check and the Stop's freeze are ordered by it. The caller holds
-        the runner lock before `lock`. Stop admission does not take the runner lock."""
-        with self.lock:
-            if self.tokens == 0 and self.epoch == epoch:
-                self._trim.thaw()

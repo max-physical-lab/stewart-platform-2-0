@@ -1,6 +1,7 @@
-"""The Stop lifecycle as the served machine admits it (host/served/stopadmission.py): a Stop freezes the trim and bumps the Stop count; a
-command admitted before the Stop is voided; a Stop still pending refuses drives; a finished Stop thaws only for a drive admitted after it.
-Each test is one scenario of the table in the round-15 review (no emulator: the admission and the freeze are the same code the emulator runs)."""
+"""The Stop lifecycle as the served machine admits it (host/served/stopadmission.py): a Stop bumps the Stop count and takes its token; a
+command admitted before the Stop is voided; a Stop still pending refuses drives. The trim's freeze is the daemon's, mirrored into the host
+(the runner's telemetry read-back, #1678): admission itself writes no freeze.
+Each test is one scenario of the table in the round-15 review (no emulator: the admission is the same code the emulator runs)."""
 
 from types import SimpleNamespace
 
@@ -29,7 +30,8 @@ def _stop(live) -> None:
 def test_a_stop_freezes_the_trim_and_its_finished_run_leaves_it_frozen():
     live = _live()
     _stop(live)
-    assert live.session.host.trim_frozen is True
+    assert live.session.host.trim_frozen is False, "the admission wrote the freeze itself"
+    live.session.host.trim_frozen = True  # the daemon's freeze, mirrored in from its telemetry
     assert live.stops.tokens == 0
     with pytest.raises(ValueError, match="froze the trim"):
         live.stops.trim_check(live.stops.epoch)
@@ -48,47 +50,6 @@ def test_a_drive_is_refused_while_a_stop_is_still_pending():
     live = _live()
     assert live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
     assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) == PENDING_WHY
-
-
-def test_a_drive_admitted_after_a_finished_stop_thaws_the_trim():
-    live = _live()
-    _stop(live)
-    epoch = live.stops.epoch  # a new drive: admitted and installed after the Stop
-    assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) is None
-    live.stops.thaw_if_no_stop(epoch)
-    assert live.session.host.trim_frozen is False
-
-
-def test_a_drive_admitted_before_a_finished_stop_does_not_thaw_the_trim():
-    """Round 10 survivor M3: the thaw compares the Stop count (epoch) the drive saw, not only the tokens: the Stop's token is already back."""
-    live = _live()
-    assert live.stops.admit("drive", "move", False, {"type": "move"}, DRIVE) is None
-    epoch = live.stops.epoch  # the drive's install checks this count
-    _stop(live)
-    live.stops.thaw_if_no_stop(epoch)
-    assert live.session.host.trim_frozen is True, "a drive admitted before the Stop thawed the freeze"
-
-
-def test_a_stop_still_pending_does_not_thaw_the_trim():
-    live = _live()
-    _stop(live)
-    assert (
-        live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
-    )  # a second Stop, its token held
-    live.stops.thaw_if_no_stop(live.stops.epoch)
-    assert live.session.host.trim_frozen is True
-
-
-def test_two_stops_thaw_only_when_both_have_finished():
-    live = _live()
-    for _ in range(2):
-        assert live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
-    live.stops.give_token()
-    live.stops.thaw_if_no_stop(live.stops.epoch)
-    assert live.session.host.trim_frozen is True, "the first of two Stops thawed the freeze"
-    live.stops.give_token()
-    live.stops.thaw_if_no_stop(live.stops.epoch)
-    assert live.session.host.trim_frozen is False
 
 
 def test_a_trim_admitted_before_a_stop_is_refused_after_it():

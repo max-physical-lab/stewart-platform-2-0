@@ -9,13 +9,12 @@ import numpy as np
 
 from host.served.stopadmission import TrimFreeze
 from tests import built
-from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 from tests.trim_freeze_support import drive_host, make_live, run
 
 from host.camera import visiontrim
 from host.calrun import caltrim
 from host.base.linkvocab import Status
-from host.rules.level import RAMP, RAMP_ACC
 from host.session.host import Hold, Host
 from kin.crank import ZERO
 from host.served.realmodes import Plan, Request
@@ -109,8 +108,9 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     live.stops = stops_for(live)
     hold = Hold(h.setpoint.copy())
     run(h, 50, hold)  # settled in Hold (what a Stop leaves)
-    TrimFreeze(live).close_and_freeze()  # the Stop's admission hook: Follow closed, the trim frozen
-    assert h.trim_frozen is True
+    TrimFreeze(live).close_follow()  # the Stop's admission hook: Follow closed (the freeze is the daemon's, mirrored in)
+    assert h.trim_frozen is False, "the Stop's admission wrote the freeze itself"
+    h.trim_frozen = True  # the daemon's freeze, mirrored into the host from its telemetry
     with pytest.raises(ValueError, match="froze the trim"):
         caltrim.trim(
             live, 2, 0.5
@@ -127,31 +127,11 @@ def test_a_stop_during_a_drive_holds_the_trim_through_the_drive_window_and_the_h
     from host.session.host import Hold
 
     h, drive = drive_host(rig_json, 0.05)
-    h.trim_frozen = True  # the Stop's admission (TrimFreeze.close_and_freeze)
+    h.trim_frozen = True  # the daemon's freeze, mirrored in
     sent = run(h, 20, drive)  # still driving until the reply
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6)), "the trim moved in the drive window after a Stop"
     sent += run(h, 800, Hold(h.setpoint.copy()))
     assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a Stop"
-
-
-def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
-    """The freeze is cleared by the install of a new drive (reallive.drive, under the runner's lock), not by the mode alone."""
-    from types import SimpleNamespace
-
-    from host.served import reallive
-
-    h, drive = drive_host(rig_json, 0.05)
-    h.trim_frozen = True
-    run(h, 20, drive)
-    assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
-    stub = live_stub(session=session_stub(host=h), spec=SimpleNamespace(kind="emu"), started_by=None)
-    stub.stops = stops_for(stub)
-    stub.snapshot = snapshot_of(stub)
-    reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
-    run(h, 200, drive)
-    assert h.trim is not None and np.abs(h.trim).max() > 0, (
-        "a new drive did not move the trim: the freeze outlived its Stop"
-    )
 
 
 def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
@@ -182,31 +162,9 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
         rezero.settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
 
 
-def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_frozen(rig_json):
-    """Round 7 P1 (the review's probe): a Stop freezes the trim; a new drive is installed after it (a thaw); the Stop's trailing hold lands
-    after that drive. The hold owns the freeze: the held machine does not move for 800 ticks."""
-    from host.served import reallive
-
-    h, drive = drive_host(rig_json, 0.05)
-    h.trim_frozen = True  # the Stop's admission
-    live = make_live(h)
-    run(h, 5, drive)
-    live.drive("page", drive, None)  # a new drive admitted after the Stop: its install thaws the trim
-    run(h, 5, drive)
-    reallive.RealLive.hold(
-        cast(Any, live), stopped=True
-    )  # the Stop's trailing hold (round 9 decision 4: the flag is what freezes)
-    assert h.trim_frozen is True, "the Stop's trailing hold did not re-assert the freeze"
-    sent = run(h, 800, Hold(h.setpoint.copy()))
-    assert np.abs(sent[-1] - sent[100]).max() < 1e-9, (
-        "the held machine moved after a Stop's hold"
-    )  # (after the trim's settle: 50 ms, #347)
-    assert np.abs(sent[-1] - sent[0]).max() <= RAMP**2 / (2 * RAMP_ACC) + 1e-9, "the frozen trim moved past its settle"
-
-
 def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_json):
-    """Round 7 P2 (the review's probe): start_trial thawed the trim before its fallible steps (the ready gate); a raise after the thaw
-    left the machine held with the trim free (2.79 deg in 800 Held ticks). The thaw is the last step, and a failure re-freezes."""
+    """A start that fails before its install changes no freeze: Python never writes the freeze (the daemon's, mirrored in), so a
+    failure leaves the mirrored value as it was."""
     from host.served import reallive
 
     h, _ = drive_host(rig_json, 0.05)
@@ -221,17 +179,16 @@ def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_
     assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a failed start"
 
 
-def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
-    """Round 7 P2, the success path: the trial's Balance is installed, the trim follows it again (the last step of start_trial)."""
-    from host.served import reallive
-
+def test_the_stops_admission_closes_follow_but_never_writes_the_freeze(rig_json):
+    """#1678: the freeze has one owner, the daemon. Admission closes Follow only; the gate reads the mirrored cell, and nothing in
+    Python writes it (the runner's mirror of the telemetry bit is the served writer)."""
     h, _ = drive_host(rig_json, 0.05)
-    h.trim_frozen = True
-    plant = SimpleNamespace(
-        home=np.zeros(6), m=SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.1, 0.1, 0.01]))
-    )
-    live = make_live(h, ready=lambda: (plant,))
-    p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
-    reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
-    assert live.trials.trial is not None, "the trial did not start"
-    assert h.trim_frozen is False, "a started trial did not thaw the trim"
+    live = make_live(h)
+    calls: list = []
+    live.vision = SimpleNamespace(set_follow=lambda on, who=None, client=None: calls.append(on))
+    trim = TrimFreeze(live)
+    trim.close_follow()
+    assert calls == [False], "the Stop's admission did not close Follow"
+    assert h.trim_frozen is False and trim.frozen() is False, "the admission wrote the freeze"
+    h.trim_frozen = True  # the daemon's freeze, mirrored in
+    assert trim.frozen() is True, "the gate does not read the mirrored freeze"

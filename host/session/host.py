@@ -93,8 +93,9 @@ class Reading:
 
 
 class FreezeCell:
-    """A Stop's trim freeze, as one cell: the served machine owns it (host/served/stopadmission.py StopAdmission) and binds it into every session it
-    opens, so a swap of the session keeps the freeze (round 12 #145). A host alone (an emulator, a test) owns its own."""
+    """The trim's freeze, as one cell: on the served machine the daemon owns the freeze (rtcore TrimState) and the runner mirrors its
+    telemetry bit into this cell (host/served/rtrun.py `mirror_host`, #1678); the served machine binds one cell into every session it opens
+    (host/served/stopadmission.py StopAdmission). A host alone (an emulator, a test) owns its own cell."""
 
     __slots__ = ("value",)
 
@@ -176,7 +177,7 @@ class Host:
         self.trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.freeze = (
             FreezeCell()
-        )  # a Stop froze the trim where it is (trim_frozen); the served machine's cell is bound in (StopAdmission.bind)
+        )  # the trim's freeze (trim_frozen): served, the daemon's bit mirrored in; the served machine's cell is bound in (StopAdmission.bind)
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.legs_geom: dict | None = None  # the legs the IK was built from (`use_ik`); None: CAD's
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
@@ -312,7 +313,8 @@ class Host:
         key = (x.tobytes(), self.setpoint.tobytes())
         try:  # the angles sent, the calibrated zero put back (the plate's model as it is, the ramp's remainder in it) must close on a pose.
             # (rule: docs/pitfalls.md#trim-freeze-rule)
-            # How far that pose is from the setpoint is not judged: a trim is a repair (user 11-30: in any mode except after a Stop (trim_frozen: only a Stop's freeze, kept by every other hold, and thawed by a drive's install), Follow's vision increments
+            # How far that pose is from the setpoint is not judged: a trim is a repair (user 11-30: in any mode except while the trim is
+            # frozen (trim_frozen: the daemon's freeze, mirrored here, thawed by the daemon on the next motion), Follow's vision increments
             # too), and while it ramps the plate is off by what is left of it, at RAMP's speed, coming back (judged, a knocked leg's
             # correction dropped the whole calibration halfway).
             # A held machine sends the same bits tick after tick: ik.forward is a function of its inputs (kin/crank.py), so the bits that
@@ -322,7 +324,7 @@ class Host:
         except (
             ValueError
         ):  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
-            if self.trim_frozen:  # a Stop froze it: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
+            if self.trim_frozen:  # the trim is frozen: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
                 return sent
             self.trim, self.cal, self.trim_v, self.trim_dropped = (
                 None,
@@ -349,7 +351,8 @@ class Host:
 
     @property
     def trim_frozen(self) -> bool:
-        """A Stop froze the trim where it is: kept until a new drive's install (reallive.drive or realmodes.install_trial) thaws it."""
+        """The trim is frozen where it is: served, the daemon's freeze mirrored from its telemetry (its thaw is the daemon's, on the next
+        motion); a host alone sets it through the setter."""
         return self.freeze.value
 
     @trim_frozen.setter
@@ -364,11 +367,11 @@ class Host:
         )  # (a stall is not a leap)
         self.trim_t = t
         want = self._target = self.trim_target()
-        if self.trim_frozen and self.power == "on":  # a Stop froze the trim: brought to rest within its share (settle),
+        if self.trim_frozen and self.power == "on":  # the trim is frozen: brought to rest within its share (settle),
             self.trim, self.trim_v = settle(
                 self.trim, dt, self.trim_v
-            )  # then it stays where it is (no ramp, no frame taken) until a NEW
-            return  # drive is installed. With nothing driven the freeze holds nothing: the frame is taken at once like any other (REAL 12-12 #563:
+            )  # then it stays where it is (no ramp, no frame taken) until the daemon thaws it.
+            return  # With nothing driven the freeze holds nothing: the frame is taken at once like any other (REAL 12-12 #563:
             # a freeze a probe left behind kept the old trim off, the zeros a slip apply wrote after it never reached `host.enc.q`)
         if self.trim is None and want is None:
             self.trim_v = None

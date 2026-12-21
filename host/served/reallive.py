@@ -583,7 +583,6 @@ class RealLive:
         with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
             self.stops.check(epoch)
-            seen = self.stops.epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
             if since is not None:
                 s.require_on()
                 if page is not None and self.lease.holder != page:
@@ -620,10 +619,6 @@ class RealLive:
             self.started_hold = (
                 s.machine.motion_hold()
             )  # (a run asked for during a hold is its explicit end: realhold.broken)
-            # a NEW drive thaws the trim a Stop froze: last, after every fallible step, and only if no Stop came since (docs/pitfalls.md#trim-freeze-rule;
-            # the Stop writes its freeze under the admission lock alone, so that lock orders the thaw, not the runner's)
-            if not zeros.recovering(mode):
-                self.stops.thaw_if_no_stop(seen)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
         """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""
@@ -631,8 +626,8 @@ class RealLive:
 
     def hold(self, why: str | None = None, label: str | None = "idle", stopped: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `label`: the session mode the
-        hold says (idle; None: the mode's own stays, a script or move that ended, or was stopped: still Script or Move). `stopped`: a Stop's trailing hold,
-        the one hold that freezes the trim (round 9 decision 4): it writes trim_frozen under the runner's lock; any other leaves the trim's freeze as it is."""
+        hold says (idle; None: the mode's own stays, a script or move that ended, or was stopped: still Script or Move). `stopped`: a Stop's
+        trailing hold (the move's verdict says stopped); the trim's freeze is the daemon's, mirrored, never a hold's to write (#1678)."""
         s, sp = self.snapshot()
         with s.runner.lock:
             end = realhold.locked(self, why, stopped, session=s, label=label, spec=sp)

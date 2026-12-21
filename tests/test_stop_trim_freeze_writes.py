@@ -64,9 +64,8 @@ def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_the_
 
 
 def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held(monkeypatch):
-    """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's freeze, epoch bump and token are written under
-    the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock. The drive's thaw is
-    ordered by the same admission lock (thaw_if_no_stop), not by the runner's lock."""
+    """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's Follow close, epoch bump and token are
+    written under the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock."""
 
     from host.served import reallive
     from host.served.realstops import StopQueue
@@ -90,9 +89,7 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
         t.start()
         t.join(30)  # the runner's lock stays held until finally: a Stop that waited for it would still be alive here
         assert not t.is_alive(), "the Stop's admission waited for the runner's lock"
-        assert host.trim_frozen is True and live.stops.epoch == 1, (
-            "the Stop was not admitted and frozen while the runner's lock was held"
-        )
+        assert live.stops.epoch == 1, "the Stop was not admitted while the runner's lock was held"
     finally:
         runner_lock.release()
 
@@ -141,15 +138,6 @@ def test_a_hold_that_is_not_a_stop_leaves_the_freeze_as_it_is(rig_json):
     assert h.trim_frozen is True, "a non-Stop hold thawed a frozen trim"
 
 
-def test_a_stops_trailing_hold_freezes_the_trim(rig_json):
-    """Round 9 decision 4: the Stop's own hold (its `stopped` flag) freezes the trim, after a drive that thawed it (the freeze is the hold's)."""
-    h, _ = drive_host(rig_json, 0.05)
-    live = _real(h)
-    assert h.trim_frozen is False
-    live.hold(label=None, stopped=True)
-    assert h.trim_frozen is True, "a Stop's trailing hold did not freeze the trim"
-
-
 def test_an_adopt_hold_does_not_freeze_an_unfrozen_trim(rig_json):
     """Round 9 decision 4: the adopt's hold is not a Stop: the adopted session's trim is not frozen by it (it was not frozen before)."""
     h, _ = drive_host(rig_json, 0.05)
@@ -176,8 +164,8 @@ def test_a_start_trial_that_fails_keeps_the_freeze_it_had_and_creates_none(rig_j
 
 
 def test_follow_cannot_be_on_while_the_trim_is_frozen(rig_json, monkeypatch):
-    """Round 9 decision 4 (the claim, now enforced): a Stop closes Follow and freezes the trim; a Follow turned on after it is refused until a
-    new drive's install thaws the trim (calhandlers.vision_follow -> RealLive.follow_on, under the admission lock). Once thawed, it is allowed."""
+    """A Follow turned on while the trim is frozen (the daemon's freeze, mirrored in) is refused (calhandlers.vision_follow ->
+    RealLive.follow_on, under the admission lock). Once the daemon thaws it (mirrored back), it is allowed."""
     from host.calrun import calhandlers, calreads
     from host.camera import visioncal
 
@@ -191,33 +179,9 @@ def test_follow_cannot_be_on_while_the_trim_is_frozen(rig_json, monkeypatch):
     with pytest.raises(ValueError, match="froze the trim"):
         calhandlers.vision_follow(live, 1, {"on": True})
     assert calls == [], "Follow turned on while the trim was frozen"
-    h.trim_frozen = False  # a new drive's install thawed it
+    h.trim_frozen = False  # the daemon thawed it, mirrored back
     calhandlers.vision_follow(live, 1, {"on": True})
     assert calls == [True], "Follow was refused after the trim was thawed"
-
-
-def test_the_script_stop_and_the_platform_power_stop_each_freeze_the_trim(rig_json, monkeypatch):
-    """Round 9 decision 4: the two Stops' trailing holds pass `stopped` (realscripts.stop: stopScript; powerverb.power: the platform's stop).
-    A power action that is not a Stop (release) does not freeze."""
-    from host.served import realscripts
-    from host.session import powerverb
-
-    h, _ = drive_host(rig_json, 0.05)
-    live = _real(h)
-    cast(Any, h).mode = SimpleNamespace(
-        label="script"
-    )  # a mode that moves the host (anything but a Hold): the Stop holds it
-    realscripts.stop(live)
-    assert h.trim_frozen is True, "stopScript's hold did not freeze the trim"
-
-    h.trim_frozen = False
-    live.session.drive_power = lambda action, leg=None: (
-        None
-    )  # the platform rig's power action (its G474 answer is not the test's)
-    powerverb.power(live, {"type": "power", "action": "release"})
-    assert h.trim_frozen is False, "a release (not a Stop) froze the trim"
-    powerverb.power(live, {"type": "power", "action": "stop"})
-    assert h.trim_frozen is True, "the platform power Stop's hold did not freeze the trim"
 
 
 def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeypatch):
@@ -246,8 +210,7 @@ def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeyp
 
 
 def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_was(rig_json):
-    """A drive's thaw is its last step (after the recording's attach, the mode's install): a drive that fails before it leaves
-    the freeze as it was, frozen or not, and the machine keeps its Stop's freeze."""
+    """A drive that fails before it installs leaves the freeze as it was, frozen or not: Python never writes the freeze."""
     h, drive = drive_host(rig_json, 0.05)
     h.trim_frozen = True
     live = _real(h)
@@ -262,23 +225,6 @@ def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_
         live.drive("page", drive, Failing())
     assert h.trim_frozen is True, "a drive that failed before its install thawed the trim"
     assert live.started_by is None and h.mode is not drive, "the failed drive was installed"
-
-
-def test_a_drive_admitted_before_a_stop_that_has_finished_does_not_thaw_the_freeze():
-    """#178: the epoch term of thaw_if_no_stop decides here. The drive checked at epoch e0; a Stop was admitted after it and applied (no token
-    is pending, so only the epoch moved). The stale drive's thaw must not clear the Stop's freeze; a drive that checks the current epoch does."""
-    h = SimpleNamespace(trim_frozen=False, t=0.0, setpoint=np.zeros(6), trim=None, cal=None)
-    live = make_live(cast(Any, h))
-    e0 = live.stops.epoch
-    live.stops.admit(
-        "stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset()
-    )  # admitted: freezes, bumps the epoch, takes a token
-    live.stops.give_token()  # applied: no token pending
-    assert live.stops.tokens == 0 and live.stops.epoch == e0 + 1 and h.trim_frozen is True
-    live.stops.thaw_if_no_stop(e0)
-    assert h.trim_frozen is True, "a drive that checked before a finished Stop thawed the Stop's freeze"
-    live.stops.thaw_if_no_stop(live.stops.epoch)  # (the control: a drive that checked after the Stop does thaw)
-    assert h.trim_frozen is False
 
 
 def test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost():

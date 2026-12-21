@@ -1,5 +1,5 @@
 """The served machine's hold (host/served/reallive.py RealLive.hold): the host holds where it is, in two parts. `locked` is the part under the
-runner's lock (the mode, the label, the trial's and recording's hand-over, the Stop's trim freeze); `after` is the part after it (the
+runner's lock (the mode, the label, the trial's and recording's hand-over); `after` is the part after it (the
 trial's finish on its own thread, the recording's save, the watchdog's word); `watch` is the watchdog's pass that decides which hold. Functions
 over the served machine (`live`), so RealLive stays under the 500-line rule."""
 
@@ -26,8 +26,6 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     s0, sp0 = live.snapshot()
     s = s0 if session is None else session
     sp = sp0 if spec is None else spec
-    if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
-        s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
     m = s.host.mode
     played = m.outcome() if isinstance(m, ScriptRun) and m.over(s.host.t) else None  # (a script that ran its length)
     tr, mt, mark = live.trials.trial, live.trials.meter, live.trials.mark

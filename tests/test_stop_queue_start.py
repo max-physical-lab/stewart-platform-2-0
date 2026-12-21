@@ -52,9 +52,8 @@ def test_a_failed_start_gives_the_admission_its_token_back():
 
 
 class _NoTrim:
-    def close_and_freeze(self) -> None: ...
+    def close_follow(self) -> None: ...
 
-    def thaw(self) -> None: ...
 
     def frozen(self) -> bool:
         return False

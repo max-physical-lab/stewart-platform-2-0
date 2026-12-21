@@ -381,16 +381,13 @@ def refuse_second_tap(live, rec) -> None:
 def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> None:
     """A real trial the page `page` started (`start` above, after the session's Balance is installed): its clock from now,
     its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
-    `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop). A Stop admitted after that check but before
-    the thaw keeps the freeze and the trial runs until its trailing hold ends it (that hold runs under the runner's lock, after this start)."""
+    `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop)."""
     s = live.session
     req = p.request
     with s.runner.lock:
         live.stops.check(epoch)
         refuse_second_tap(live, rec)
         h = s.host
-        seen = live.stops.epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
-        # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
         tr = Trial(req.mode, p.stage, p.scale, h.t, req.secs, req.record, req.ctl)
         plant = s.ready()[0]
         meter = Meter(tr, plant.home)
@@ -402,5 +399,3 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
         live.started_hold = s.machine.motion_hold()  # (as at any install: realhold.broken, SC3 #1199)
         live.recs.recording = rec
-        # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
-        live.stops.thaw_if_no_stop(seen)
