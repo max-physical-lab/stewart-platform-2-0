@@ -1,13 +1,14 @@
-//! The firmware's numbers the host mirrors, generated from the headers they are written in
-//! (firmware/g474/core/fw_cfg.h, fw_wire.h, fw_fan.h, fw_mpwr.h, fw_app.h), never typed:
-//! `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`.
-//!
-//! Only object-like `#define FW_<name> <number, or another FW_ name>` lines are read, plus the
-//! `WT_*` and `FW_RESET_*` enums the wire names: a hex or decimal integer (an optional C suffix),
-//! a float, `INT16_MIN`/`INT64_MIN`, or a chain of FW_ names. A name the headers lack, or whose
-//! value is anything else, stops the build: a number the host would misread is not a silent copy.
-//! (The Python side's reader is host/base/fwcfg.py; this is its Rust twin for the numbers the
-//! engine and the wire mirror.)
+// The firmware's numbers the host mirrors, generated from the headers they are written in
+// (firmware/g474/core/fw_cfg.h, fw_wire.h, fw_fan.h, fw_mpwr.h, fw_app.h), never typed:
+// `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`.
+//
+// Only object-like `#define FW_<name> <number, or another FW_ name>` lines are read, plus the
+// `WT_*` and `FW_RESET_*` enums the wire names: a hex or decimal integer (an optional C suffix),
+// a float, `INT16_MIN`/`INT64_MIN`, or a chain of FW_ names. A name the headers lack, a float
+// read for an integer constant, or a value that is anything else stops the build naming its
+// header, name and value: a number the host would misread is not a silent copy (40.5 must not become 40).
+// (The Python side's reader is host/base/fwcfg.py; this is its Rust twin for the numbers the
+// engine and the wire mirror.)
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -87,8 +88,10 @@ fn is_fw_name(t: &str) -> bool {
     t.starts_with("FW_") && t.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
 }
 
-/// `c_name`'s value in the merged defines, following FW_ chains (the header's floats are doubles).
-fn resolve(defs: &HashMap<String, String>, c_name: &str) -> Result<Num, String> {
+/// `c_name`'s value in the merged defines, following FW_ chains (the header's floats are doubles):
+/// the number, and the name it was finally read under — the name whose header `main` looks up for
+/// `emit`'s errors.
+fn resolve(defs: &HashMap<String, String>, c_name: &str) -> Result<(Num, String), String> {
     let mut name = c_name.to_string();
     for _ in 0..8 {
         let raw = defs
@@ -102,15 +105,15 @@ fn resolve(defs: &HashMap<String, String>, c_name: &str) -> Result<Num, String> 
             }
         }
         match t {
-            "INT64_MIN" => return Ok(Num::Min64),
-            "INT16_MIN" => return Ok(Num::Min16),
+            "INT64_MIN" => return Ok((Num::Min64, name)),
+            "INT16_MIN" => return Ok((Num::Min16, name)),
             _ => {}
         }
         if let Some(v) = parse_int(t) {
-            return Ok(Num::Int(v));
+            return Ok((Num::Int(v), name));
         }
         if let Ok(v) = t.parse::<f64>() {
-            return Ok(Num::Float(v));
+            return Ok((Num::Float(v), name));
         }
         if is_fw_name(t) {
             name = t.to_string();
@@ -123,15 +126,25 @@ fn resolve(defs: &HashMap<String, String>, c_name: &str) -> Result<Num, String> 
     Err(format!("{c_name} is defined through itself in the headers"))
 }
 
-/// The literal for `num` under Rust type `ty`.
-fn emit(num: &Num, ty: &str) -> String {
+/// The literal for `num` under Rust type `ty`, under the header and name it was read from: a
+/// float (or a type minimum) under a type that is not its own stops the build naming all three —
+/// emitting `40.5 as u8` would silently make 40 of it.
+fn emit(num: &Num, ty: &str, header: &str, name: &str) -> Result<String, String> {
     match num {
-        Num::Min64 => "i64::MIN".to_string(),
-        Num::Min16 => "i16::MIN".to_string(),
-        Num::Int(v) if ty == "f64" => format!("{v}.0"),
-        Num::Int(v) => v.to_string(),
-        Num::Float(v) if ty == "f64" => format!("{v:?}"),
-        Num::Float(v) => format!("{v:?} as {ty}"),
+        Num::Min64 if ty == "i64" => Ok("i64::MIN".to_string()),
+        Num::Min16 if ty == "i16" => Ok("i16::MIN".to_string()),
+        Num::Min64 => Err(format!(
+            "{header}: {name} is INT64_MIN in the headers: a {ty} constant cannot take it"
+        )),
+        Num::Min16 => Err(format!(
+            "{header}: {name} is INT16_MIN in the headers: a {ty} constant cannot take it"
+        )),
+        Num::Int(v) if ty == "f64" => Ok(format!("{v}.0")),
+        Num::Int(v) => Ok(v.to_string()),
+        Num::Float(v) if ty == "f64" => Ok(format!("{v:?}")),
+        Num::Float(v) => Err(format!(
+            "{header}: {name} is {v:?} in the headers: a {ty} constant cannot take a float value"
+        )),
     }
 }
 
@@ -169,6 +182,7 @@ fn main() -> Result<(), String> {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?);
     let core = manifest.join("../../../firmware/g474/core");
     let mut defs: HashMap<String, String> = HashMap::new();
+    let mut origins: HashMap<String, String> = HashMap::new();
     let mut texts: HashMap<&str, String> = HashMap::new();
     for file in HEADERS {
         let header = core.join(file);
@@ -189,14 +203,23 @@ fn main() -> Result<(), String> {
             }
             let value = value.split("//").next().unwrap_or("").trim();
             defs.insert(name.to_string(), value.to_string());
+            origins.insert(name.to_string(), file.to_string());
         }
         texts.insert(file, clean);
     }
     let mut out =
         String::from("// Generated by build.rs from firmware/g474/core headers. Do not edit.\n");
     for (rust, c, ty) in WANTED {
-        let num = resolve(&defs, c)?;
-        writeln!(out, "pub const {rust}: {ty} = {};", emit(&num, ty)).map_err(|e| e.to_string())?;
+        let (num, term) = resolve(&defs, c)?;
+        let header = origins
+            .get(&term)
+            .ok_or_else(|| format!("{c} resolves to {term}, which no header defined"))?;
+        writeln!(
+            out,
+            "pub const {rust}: {ty} = {};",
+            emit(&num, ty, header, &term)?
+        )
+        .map_err(|e| e.to_string())?;
     }
     // The wire's message types (`WT_*` in fw_wire.h): `T_<name>` as the wire module names them.
     let wire = texts.get("fw_wire.h").ok_or("fw_wire.h was not read")?;
@@ -220,4 +243,28 @@ fn main() -> Result<(), String> {
     let dest =
         PathBuf::from(std::env::var("OUT_DIR").map_err(|e| e.to_string())?).join("fw_cfg_gen.rs");
     std::fs::write(&dest, out).map_err(|e| format!("{}: {e}", dest.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use super::*;
+
+    /// A float under an integer type stops the build naming its header, its name and its value:
+    /// `#define FW_X 40.5` must never silently become the integer constant 40.
+    #[test]
+    fn a_float_for_an_integer_constant_is_an_error_naming_header_name_and_value() {
+        let mut defs: HashMap<String, String> = HashMap::new();
+        defs.insert("FW_X".to_string(), "40.5".to_string());
+        let (num, name) = resolve(&defs, "FW_X").unwrap();
+        let err = emit(&num, "u8", "fw_cfg.h", &name).unwrap_err();
+        assert!(err.contains("fw_cfg.h"), "{err}");
+        assert!(err.contains("FW_X"), "{err}");
+        assert!(err.contains("40.5"), "{err}");
+        assert_eq!(emit(&num, "f64", "fw_cfg.h", &name).unwrap(), "40.5");
+        defs.insert("FW_Y".to_string(), "40".to_string());
+        let (num, name) = resolve(&defs, "FW_Y").unwrap();
+        assert_eq!(emit(&num, "u8", "fw_cfg.h", &name).unwrap(), "40");
+    }
 }
