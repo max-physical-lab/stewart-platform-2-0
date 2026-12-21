@@ -36,7 +36,6 @@ dev = [
     "jsonschema>=4.26.0",
     "pypdf>=5.0",
     "pytest>=9.1.1",
-    "pytest-split>=0.11.0",
     "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8.0",
     "radon==6.0.1",
@@ -47,7 +46,7 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-addopts = "-p tests.goldens -p tests.junitstamp -m 'not slow and not timing' --splitting-algorithm least_duration"  # the default tier (no slow, no timing: #507, the timing lane runs those); npm test (the whole suite) passes -m ''. The split (pytest-split, --splits N) packs by .test_durations (longest first, least-loaded shard; the hosted run's JUnit times, #155): 24 shards -> slowest 265 s at HEAD, 23 -> 277 s (300 s is the limit)
+addopts = "-p tests.goldens -p tests.junitstamp -m 'not slow and not timing'"  # the default tier (no slow, no timing: #507, the timing lane runs those); npm test (the whole suite) passes -m ''
 timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate; slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
@@ -250,7 +249,6 @@ strict = [
     "tests/test_real_no_sim_imports.py",
     "tests/test_selection_lane_declaration.py",
     "tests/test_spawn_main.py",
-    "tests/test_suite_hosted_timeout.py",
     "tests/test_waiting_awake.py",
     "tests/test_wall_replies.py",
     "tests/test_wallclock_rules.py",
