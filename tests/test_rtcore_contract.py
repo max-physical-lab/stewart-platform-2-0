@@ -709,6 +709,15 @@ def test_an_uncommitted_change_to_an_input_file_is_refused_like_one_in_rtcore(
     assert ran.returncode == 2 and "refusing to cache dirty rtcore/" in ran.stderr, (ran.returncode, ran.stderr)
 
 
+def test_the_rtcore_workflow_runs_the_one_rust_gate_script() -> None:
+    """The Rust gate's commands live in tools/rust_gate.sh alone (#1334): the workflow calls that script, so a command changed
+    there is what CI runs too, and no second copy of cargo fmt/clippy can drift from lint's."""
+    workflow = (ROOT / ".github" / "workflows" / "rtcore.yml").read_text()
+    assert "sh tools/rust_gate.sh" in workflow, "rtcore.yml does not call tools/rust_gate.sh"
+    copies = [ln.strip() for ln in workflow.splitlines() if re.search(r"\bcargo\s+(fmt|clippy)\b", ln)]
+    assert not copies, f"rtcore.yml repeats the Rust gate's cargo commands (call tools/rust_gate.sh instead): {copies}"
+
+
 def test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_the_build_script_reads_only_listed_files() -> (
     None
 ):
