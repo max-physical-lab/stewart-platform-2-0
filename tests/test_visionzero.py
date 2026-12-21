@@ -1,6 +1,8 @@
 """host/camera/visionzero.py: Calibrate from the camera. Two trusted stills whose camera cranks agree give the camera's crank for all six legs; the
 apply writes all six legs through calwrites.zero_from_truth (the one re-zero), and nothing is gated by the encoders: each leg's residual is recorded
-with the zero. Stills that disagree, a still that is not trusted, or a leg that never reads, apply nothing. The stills and the re-zero are faked
+with the zero. The camera-quality gate (#1690): stills near home write the fraction and trust the zeros in the same commit; stills away from home
+(the park pose, the rest pose, no plate pose at all) write whole turns only (keep_fraction, camera=False) and leave the zeros doubted, the fraction
+pending near home. Stills that disagree, a still that is not trusted, or a leg that never reads, apply nothing. The stills and the re-zero are faked
 (no camera, no machine here)."""
 
 from types import SimpleNamespace
@@ -14,7 +16,11 @@ import pytest
 from host.calrun import trusted
 from host.camera import visionzero
 from host.served import realturn
+from space.scene import home_pose
 from tests.livestub import live_stub, session_stub
+
+HOME = home_pose().tolist()
+REST = [-0.3, -0.1, 134.8, 0.0, 0.1, 0.0]  # the unpowered rest (z 134.8, #1208): not near home
 
 
 class OwnLock:
@@ -36,8 +42,8 @@ class OwnLock:
         return self._owner == threading.get_ident()
 
 
-def fake_row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True, rms_px=0.5):
-    """A judged still: `e` is the camera minus the encoder (deg), `read` the encoder's crank (deg)."""
+def fake_row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True, rms_px=0.5, plate=None):
+    """A judged still: `e` is the camera minus the encoder (deg), `read` the encoder's crank (deg), `plate` its pose (mm, deg) or None."""
     return {
         "ok": ok,
         "trusted": trusted,
@@ -46,6 +52,7 @@ def fake_row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=T
         "rms_px": rms_px,
         "why": None if ok else "board not detected",
         "target": "board",
+        "plate": plate,
     }
 
 
@@ -79,11 +86,13 @@ class Fake:
 
 
 def apply_calls(monkeypatch, rev: int = 8, turns=None):
-    """The re-zero, faked: each call's (legs, truth, expect_rev, origin); returns the list."""
+    """The re-zero, faked: each call's (legs, truth, expect_rev, origin, keep_fraction, camera); returns the list."""
     calls: list = []
 
-    def fake(s, legs, truth, expect_rev, lock_timeout, origin=None, stops=None, epoch=None):
-        calls.append((list(legs), list(truth), expect_rev, origin))
+    def fake(
+        s, legs, truth, expect_rev, lock_timeout, origin=None, stops=None, epoch=None, keep_fraction=False, camera=True
+    ):
+        calls.append((list(legs), list(truth), expect_rev, origin, keep_fraction, camera))
         return {"rev": rev, "turns": turns or {4: 1}}
 
     monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", fake)
@@ -91,41 +100,54 @@ def apply_calls(monkeypatch, rev: int = 8, turns=None):
 
 
 def test_every_leg_is_written_to_the_camera_crank_whatever_the_encoder_reads(monkeypatch, tmp_path):
-    """(a) A camera apply with an encoder 20° off relabels the leg: the truth is the camera's crank (read + e), and the apply writes it."""
+    """(a) A camera apply near home with an encoder 20° off relabels the leg: the truth is the camera's crank (read + e), and the apply writes it
+    with the fraction (camera=True: trusted by the same commit)."""
     e = (0.1, -0.2, 0.0, 1.2, 20.0, -3.2)  # leg 4: the camera sees the leg 20° from where the encoder reads it
     calls = apply_calls(monkeypatch)
-    vc = Fake([fake_row(e), fake_row(e), fake_row(e)], tmp_path / "calib.json")
+    vc = Fake([fake_row(e, plate=HOME)] * 3, tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
-    ((legs, truth, rev, origin),) = calls
-    assert legs == list(range(6)) and rev == 7
+    ((legs, truth, rev, origin, keep_fraction, camera),) = calls
+    assert legs == list(range(6)) and rev == 7 and not keep_fraction and camera
     assert truth[4] == pytest.approx(30.0) and truth[5] == pytest.approx(-13.2)
-    assert r["ok"] and r["legs"] == list(range(6)) and r["rev"] == 8
+    assert r["ok"] and r["legs"] == list(range(6)) and r["rev"] == 8 and r["near"] is True
+    assert "zeros trusted" in r["msg"]
     assert vc.steps == ["still 1 of 2", "still 2 of 2", "apply"], "no verify still gates the apply"
 
 
 def test_small_residuals_are_written_too_and_recorded_with_the_zero(monkeypatch, tmp_path):
-    """No |e| threshold gates the write; the residual (camera minus encoder) per leg goes into the zero's record."""
+    """No |e| threshold gates the write near home; the residual (camera minus encoder) per leg goes into the zero's record."""
     e = (0.1, -0.2, 0.0, 0.3, -0.4, 0.05)
     calls = apply_calls(monkeypatch)
-    r = visionzero.calibrate(Fake([fake_row(e), fake_row(e)], tmp_path / "calib.json"))
-    ((legs, truth, _, origin),) = calls
-    assert legs == list(range(6))
+    r = visionzero.calibrate(Fake([fake_row(e, plate=HOME)] * 2, tmp_path / "calib.json"))
+    ((legs, truth, _, origin, keep_fraction, camera),) = calls
+    assert legs == list(range(6)) and not keep_fraction and camera
     assert origin["residual_deg"] == [0.1, -0.2, 0.0, 0.3, -0.4, 0.05] and origin["source"] == "vision"
     assert origin["judged_by"] == "board" and r["residual_deg"] == origin["residual_deg"]
 
 
 @pytest.mark.parametrize("target", ["board", "stickers"])
-def test_a_still_away_from_home_is_applied_the_same(monkeypatch, tmp_path, target):
-    """The camera's crank is the answer at any pose: no plate pose, no near-home split, no keep_fraction (the whole turn and the fraction both come
-    from the camera)."""
+def test_stills_at_the_park_pose_write_whole_turns_only(monkeypatch, tmp_path, target):
+    """#1690: stills at the park/rest pose (z 134.8, #1208) are where the camera's crank carries degrees of pose-dependent error, so the apply
+    writes whole turns only (keep_fraction, camera=False: the encoder keeps its fraction, the zeros stay doubted), on either target. A whole
+    turn is 22.5°, so the error cannot pick the wrong one."""
     off = (22.6, 0.3, -22.4, 3.0, 22.5, 0.1)
     calls = apply_calls(monkeypatch)
-    at = {"target": target}
+    at = {"target": target, "plate": REST}
     vc = Fake([{**fake_row(off), **at}, {**fake_row(off), **at}], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
-    ((legs, truth, _, origin),) = calls
+    ((legs, truth, _, origin, keep_fraction, camera),) = calls
     assert legs == list(range(6)) and origin["judged_by"] == target
-    assert r["ok"] and r["by"] == target
+    assert keep_fraction is True and camera is False
+    assert r["ok"] and r["by"] == target and r["near"] is False
+    assert "fraction is pending near home" in r["msg"] and "zeros stay doubted" in r["msg"]
+
+
+def test_a_still_with_no_plate_pose_is_not_near_home(monkeypatch, tmp_path):
+    """A still the judge could not place (no `plate`) cannot show it is near home: whole turns only, the fraction pending."""
+    calls = apply_calls(monkeypatch)
+    r = visionzero.calibrate(Fake([fake_row((0.0, 0.0, 0.0, 3.0, 0.0, 0.0))] * 2, tmp_path / "calib.json"))
+    ((_, _, _, _, keep_fraction, camera),) = calls
+    assert keep_fraction is True and camera is False and r["ok"] and r["near"] is False
 
 
 def test_stills_whose_camera_cranks_disagree_apply_nothing(monkeypatch, tmp_path):
@@ -207,7 +229,7 @@ def test_the_re_zero_stage_runs_without_the_runner_lock(monkeypatch, tmp_path):
     """The stills and the re-zero's stage run without the runner's lock (#230: the lock is taken only for the O(1) Stop check and publish)."""
     owned = []
 
-    def fake(s, legs, truth, rev, lock_timeout, origin=None, stops=None, epoch=None):
+    def fake(s, legs, truth, rev, lock_timeout, origin=None, stops=None, epoch=None, **_kw):
         owned.append(s.runner.lock.owned())
         return {"rev": 8, "turns": {4: 1}}
 

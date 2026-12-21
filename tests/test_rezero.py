@@ -468,6 +468,25 @@ def test_a_keeper_seed_failure_after_the_publish_does_not_unwrite_the_commit(tmp
         s.close()
 
 
+def test_a_turns_only_camera_rezero_keeps_the_fraction_and_leaves_the_zeros_doubted(tmp_path, monkeypatch):
+    """#1690: a camera truth good to a few degrees (away from home) written with keep_fraction and camera=False takes the whole turn it picks and
+    keeps each leg's calibrated fraction; the zeros are not trusted (doubted in file and machine until a still near home)."""
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = crude_session()
+    try:
+        wait_booted(s)
+        seed_cal(s.calib, tmp_path / "cal.json")
+        fraction, turns = s.calib.zero_error.copy(), s.calib.turns
+        truth = s.machine.status().q + s.calib.zero_error + np.array([TURN + 0.05, 0, 0, 0, 0, 0])
+        rezero.rezero(s, truth, [0], keep_fraction=True, camera=False)
+        assert s.calib.turns[0] == turns[0] + 1
+        assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)
+        doc = CalStore(tmp_path / "cal.json").read()
+        assert doc["zeros"]["state"] == "doubted" and s.machine.zeros_unverified is not None
+    finally:
+        s.close()
+
+
 def test_a_revert_whose_file_write_fails_keeps_memory_on_the_g474_frame(tmp_path, monkeypatch):
     """#1671: a Stop-voided camera commit whose revert write fails: ORIGIN has already put the G474 back to floor0, so memory
     goes back to base/prior and matches the G474 (it interprets every crank reading, observation included, during the hold) —

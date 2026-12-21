@@ -266,23 +266,30 @@ def test_calibrate_arms_the_issuer_and_epoch_before_the_thread_is_woken(store, t
 
 
 @pytest.mark.parametrize(
-    "out",
+    "out, proof",
     [
-        {
-            "ok": False,
-            "msg": "the two stills disagree",
-        },  # (#1183: a failed Calibrate trusted the zeros and cleared the slip guard's refusal)
-        {"ok": True, "msg": "re-zeroed", "by": "board"},
-        {"ok": True, "msg": "re-zeroed", "by": "stickers"},  # (#1030: the stickers judge as the board does)
-        {"ok": True, "msg": "re-zeroed", "by": "board", "near": False},
+        (
+            {"ok": False, "msg": "the two stills disagree"},
+            None,
+        ),  # (#1183: a failed Calibrate trusted the zeros and cleared the slip guard's refusal)
+        ({"ok": True, "msg": "re-zeroed", "by": "board", "near": True}, None),  # (trusted by its own commit)
+        (
+            {"ok": True, "msg": "re-zeroed", "by": "stickers", "near": True},
+            None,
+        ),  # (#1030: near home the stickers judge as the board does)
+        (
+            {"ok": True, "msg": "whole turns written", "by": "board", "near": False},
+            "check",
+        ),  # (#1208/#1690: away from home, whole turns only: the check judges, and proves the turns)
     ],
 )
-def test_a_calibrate_is_its_own_proof_and_runs_no_zero_check(store, tmp_path, monkeypatch, out):
-    """The camera apply writes and trusts the zeros in its own commit, so a passed Calibrate is the proof and a failed one is not: neither runs
-    the zero check."""
+def test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home(store, tmp_path, monkeypatch, out, proof):
+    """What a Calibrate proves (#1690): one near home that passed is the zeros' proof, trusted by the apply's own commit (no still after it);
+    one away from home decides whole turns only, so the zero check runs and proves the turns (the fraction pending near home); one that did not
+    pass leaves them as they were and runs no check."""
     seen = []
     monkeypatch.setattr(visionzero, "calibrate", lambda vc, issuer=None, epoch=None: out)
-    monkeypatch.setattr(zerocheck, "run", lambda vc: seen.append("check") or {"ok": True, "msg": "verified"})
+    monkeypatch.setattr(zerocheck, "run", lambda vc: seen.append("check") or {"ok": True, "msg": "turns proven"})
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=_CountingJudge())
     vc.start()
     try:
@@ -292,7 +299,11 @@ def test_a_calibrate_is_its_own_proof_and_runs_no_zero_check(store, tmp_path, mo
             time.sleep(0.01)
     finally:
         vc.stop()
-    assert vc.check is not None and vc.check["ok"] is out["ok"] and seen == []
+    assert (
+        vc.check is not None
+        and vc.check["ok"] is (proof is not None or out["ok"])
+        and seen == ([] if proof is None else [proof])
+    )
 
 
 def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monkeypatch):

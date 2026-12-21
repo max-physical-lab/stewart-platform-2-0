@@ -1,15 +1,19 @@
 """The vision calibration's Calibrate (user 11-30: the Calibrate window's Vision mode calibrates the machine, not only measures it). The camera is the
-absolute authority for every leg's crank angle: two trusted stills of the plate at rest that agree with each other give the camera's crank for all
-six legs, and the apply writes all six legs' whole turns and fractions to it (host/calrun/rezero.py, the only re-zero). The zeros are trusted by that
-same commit. No encoder agreement gates it: the reads give only the offset at that instant, and that offset (the residual) is recorded with the
-zero. The re-zero's own preconditions stand: the legs at rest for ORIGIN, and each reading the camera's angle back after it (host/calrun/rezero.py).
+absolute authority for every leg's crank angle it is trusted with: two trusted stills of the plate at rest that agree with each other give the
+camera's crank for all six legs, and the apply writes all six legs to it (host/calrun/rezero.py, the only re-zero). Where the stills stand decides
+what is trusted (#1690): near home the apply writes the fractions and the zeros are trusted by the same commit; away from home the camera's crank
+carries degrees of pose-dependent model error, so the apply writes whole turns only (keep_fraction, camera=False: the encoder keeps its fraction,
+a 22.5° turn cannot be picked wrong by a few degrees) and the zeros stay doubted, the fraction pending near home. No encoder agreement gates it:
+the reads give only the offset at that instant, and that offset (the residual) is recorded with the zero. The re-zero's own preconditions stand: the
+legs at rest for ORIGIN, and each reading the camera's angle back after it (host/calrun/rezero.py).
 
     still 1, still 2   two trusted stills (host/camera/visioncal.py one(): quality only, rms px and the corners). Each one is a plate at rest in the
                        camera (host/cal/stills.py: the corners hold still). They must agree with each other: every leg's camera crank within AGREE
-                       (camnoise.AGREE_DEG, four sd of a camera-vs-camera difference). The camera's crank is their mean: read + e.
-    apply              all six legs at the file's rev (rezero camera=True). Refused when the stills disagree, are not finite, a Stop came since
-                       the ask, or what turns a read into a crank angle (_frame) was rewritten since the first still. The residual e (camera
-                       minus encoder, per leg) goes into the zero's record.
+                       (camnoise.AGREE_DEG, four sd of a camera-vs-camera difference). The camera's crank is their mean: read + e. Near home is
+                       both stills' plate within NEAR_HOME_RHO of home (host/calrun/zerocheck.py near_home; no plate: not near home).
+    apply              all six legs at the file's rev, `camera=near`, `keep_fraction=not near`. Refused when the stills disagree, are not finite, a
+                       Stop came since the ask, or what turns a read into a crank angle (_frame) was rewritten since the first still. The residual
+                       e (camera minus encoder, per leg) goes into the zero's record.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
 is. Each step is the job's `progress` (host/camera/visioncal.py snapshot): the page draws it."""
@@ -20,6 +24,7 @@ import numpy as np
 
 from host.calrun import calwrites
 from host.calrun.trusted import trusted_still
+from host.calrun.zerocheck import near_home
 from host.cal.calstore import origin_of
 from host.cal import calhist
 from host.calrun.calreads import store
@@ -33,7 +38,7 @@ READS_WAIT = (
 
 
 def calibrate(vc, issuer: tuple = (None, None), epoch: int | None = None) -> dict:
-    """The job on the vision thread (vc: host/camera/visioncal.py VisionCal); its result: {ok, msg, legs, residual_deg, turns, rev}. Never raises.
+    """The job on the vision thread (vc: host/camera/visioncal.py VisionCal); its result: {ok, msg, legs, residual_deg, turns, rev, near}. Never raises.
     `issuer`: (who, client) of the page that asked; the re-zero records it with the camera model it measured the legs by. `epoch`: the Stop
     count the command was admitted under: a Stop since (during the stills, or before the re-zero's commit) stops the job before it writes."""
     try:
@@ -69,9 +74,9 @@ def _frame(calib) -> tuple:
     return tuple(calib.legmap), tuple(calib.sign), tuple(calib.turns), tuple(calib.zero)
 
 
-def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str] | dict:
+def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool] | dict:
     """Two stills whose camera cranks agree: (each leg's residual e (deg), the camera's crank for each leg (model deg), what the stills were judged
-    on), else the refusal."""
+    on, whether both stills' plate is near home), else the refusal."""
     frame = _frame(s.calib)
     a = trusted_still(vc, "still 1 of 2")
     _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
@@ -96,13 +101,14 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str] | di
         return {"ok": False, "msg": "the calibration's zero or turns were rewritten between the stills: measure again"}
     e = (np.asarray(a["e_deg"]) + np.asarray(b["e_deg"])) / 2
     stickers = "stickers" in (a.get("target"), b.get("target"))
-    return e, (ca + cb) / 2, "stickers" if stickers else "board"
+    near = near_home(a.get("plate")) and near_home(b.get("plate"))  # (no plate: not near home, whole turns only)
+    return e, (ca + cb) / 2, "stickers" if stickers else "board", near
 
 
 def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     if isinstance(got := _stills(vc, s, epoch), dict):
         return got
-    e, truth, judged_by = got
+    e, truth, judged_by, near = got
     residual = [round(float(x), 3) for x in e]
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
@@ -128,16 +134,21 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         ),
         stops=vc.live.stops,
         epoch=epoch,
+        keep_fraction=not near,
+        camera=near,
     )
-    s.turns.confirm(range(6))  # (every leg is the camera's now: any turn doubt the wait holds ends)
+    s.turns.confirm(range(6))  # (every leg's whole turn is the camera's now: any turn doubt the wait holds ends)
+    what = "all six legs' whole turns" if not near else "all six legs"
+    words = f"re-zeroed {what} from the camera (rev {out['rev']}, turns {out['turns']}, judged on the {judged_by})"
     return {
         "ok": True,
         "legs": list(range(6)),
         "residual_deg": residual,
         "by": judged_by,
+        "near": near,
         "rev": out["rev"],
         "turns": out["turns"],
-        "msg": f"re-zeroed all six legs from the camera (rev {out['rev']}, turns {out['turns']}, judged on the {judged_by}); zeros trusted",
+        "msg": words + ("; zeros trusted" if near else "; the fraction is pending near home: zeros stay doubted"),
     }
 
 

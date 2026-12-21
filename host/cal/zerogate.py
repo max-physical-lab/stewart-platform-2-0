@@ -1,10 +1,11 @@
 """The zeros gate, for MOTION only (#1559): a move, a stream, a script or a park is refused while the machine's zeros are doubted, by a real doubt
 (`zeros_unverified`) or an injected one (`zeros_injected`; host/machine/machine.py zeros_refusal). Enable is never gated by the zeros: an enabled
 machine holds where its cranks are, read off the encoders. Every driving verb reaches this through `drive_gate` (the one admission point for motion).
-The camera is the authority for the zeros: a trusted still at rest writes every leg's whole turn and fraction from the camera and trusts them in
-the same commit (host/calrun/zerocheck.py, host/calrun/rezero.py camera=True); no encoder agreement gates it. Only a real doubt is lifted by a
-still: an injected one by calrun.zeros.clear alone. The check is asked for from the vision thread; with no camera still the plate IMU can refuse a
-zero but never trust one (camd down, the dark)."""
+The camera is the authority for the zeros: a trusted still near home writes every leg's fraction from the camera and trusts them in the same commit,
+a still away from home writes whole turns only and proves them (host/calrun/zerocheck.py, host/calrun/rezero.py); no encoder agreement gates either
+write (#1690). Only a real doubt is lifted by a still: an injected one by calrun.zeros.clear alone. The check is asked for from the vision thread —
+from this gate itself while the zeros are doubted or their fraction is pending (`kick`, backed off) — and the still's pose decides whether it trusts
+or only proves; with no camera still the plate IMU can refuse a zero but never trust one (camd down, the dark)."""
 
 from __future__ import annotations
 
@@ -48,9 +49,17 @@ def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: fl
     if trust is ZeroTrust.WHOLE_TURNS:
         if not proven_permits(action):
             end_turns_proven(m)
+            if not installing:
+                kick(
+                    live
+                )  # (the fraction is pending: a still near home completes the trust, #1690; backed off like every automatic ask)
             return proven_refusal(action)
         if installing and action == "move_home":
             return home_refusal(rate_deg_s, home_cap_deg_s())
+        if not installing:
+            kick(
+                live
+            )  # (held near home and still, the check the gate just asked trusts the zeros before the move even starts)
         return None
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
     if installing or m.zeros_injected is not None:

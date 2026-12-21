@@ -122,7 +122,7 @@ def payload(
 ) -> dict:
     """What the journal says the operation is: enough for reconcile to tell, after a crash, whether the G474 took it, and where to put the
     G474 back (`floor0`: each leg's whole turn before the operation; the G474 may hold it, not the file's turn). `camera`: the truth is a
-    camera still's, so a reconcile that commits the operation writes the zeros trusted, as the operation itself would have."""
+    near-home camera still's (#1690), so a reconcile that commits the operation writes the zeros trusted, as the operation itself would have."""
     return {
         "legs": list(legs),
         "k_of": {str(i): k for i, k in k_of.items()},
@@ -149,8 +149,8 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
 
 
 def set_legs(legs, new: Calib, raw, camera: bool = False):
-    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. `camera`: the truth is a camera
-    still's, so the zeros are trusted (vision, rev) in this same write, whatever they were before. Otherwise a write that leaves the zeros as they were
+    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. `camera`: the truth is a
+    near-home camera still's (#1690), so the zeros are trusted (vision, rev) in this same write, whatever they were before. Otherwise a write that leaves the zeros as they were
     and relabels no running leg keeps their verdict (zerocheck.same_zeros); changed zeros, or a relabelled leg (the journal's `k_of` is not its
     `floor0`: ORIGIN gave it another whole turn than the board held, #715's rule, #728), are doubted until a still checks them (`zeros`: the rev this
     write will be, `legs`: whose safety that check has to prove (zerocheck.owed), and `raw`: the crank read every leg showed right after ORIGIN, the
@@ -270,8 +270,9 @@ def rezero(
     publish_hook: Callable[[], None] | None = None,
     camera: bool = False,
 ) -> dict:
-    """Make each of `legs` read `truth[i]` (crank rad, true angle). `camera`: the truth is a camera still's, so the commit writes the zeros trusted
-    (set_legs). ValueError: refused or not at rest; the machine, then, is as it was
+    """Make each of `legs` read `truth[i]` (crank rad, true angle). `camera`: the truth is a near-home camera still's (#1690), so the commit writes
+    the zeros trusted (set_legs); away from home callers pass camera=False with keep_fraction (whole turns only, the zeros stay doubted).
+    ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before

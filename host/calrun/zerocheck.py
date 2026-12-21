@@ -1,11 +1,14 @@
-"""The zeros check: one trusted camera still, which writes the zeros from the camera (the calibration rewrite, phase 2).
+"""The zeros check: a camera still that verifies the zeros, or leaves them doubted with their whole turns proven (the calibration rewrite, phase 2).
 
-The zeros state is in the calibration file (`zeros`, host/rules/zeros.py): trusted(vision, rev) when the camera verified them, doubted
-(reason, legs, rev, pose_deg) otherwise. Enable and status read that state and nothing else. The still is taken by the hub itself (the vision
-thread: visioncal's `zerocheck` job; nothing waits for a person). The camera is the absolute authority for the crank angles: a check with doubted
-zeros takes one trusted still at rest, and writes every leg's whole turn and fraction from it, trusted by the same commit (host/calrun/rezero.py).
-No encoder agreement gates it: the still's own quality (host/camera/visioncal.py one()) decides whether it counts. The re-zero's own preconditions
-stand: the legs at rest for ORIGIN, and each reading the camera's angle back after it (host/calrun/rezero.py).
+The zeros state is in the calibration file (`zeros`, host/rules/zeros.py): trusted(vision, rev) when a camera still near home verified them,
+doubted (reason, legs, rev, pose_deg) otherwise; the turns-proven state (in memory, host/rules/zeros.py) is the fraction-pending middle: the whole
+turns are proven, the zeros still doubted. Enable and status read that state and nothing else. The still is taken by the hub itself (the vision
+thread: visioncal's `zerocheck` job; nothing waits for a person). The camera is the absolute authority for the crank angles, gated by its own
+quality (host/camera/visioncal.py one()) and by where its model is accurate (#1690): a still near home (`near_home`) writes every leg's fraction
+from the camera, trusted by the same commit; a still away from home writes whole turns only (keep_fraction, host/calrun/rezero.py: the encoder
+keeps its fraction, a few degrees of model error cannot pick a wrong 22.5° turn), proves the turns, and leaves the zeros doubted. No encoder
+agreement gates either write. The write stops an enabled machine first (calwrites settle_held, rezero's settle: braked holding, left stopped) and
+reads each leg back after ORIGIN (host/calrun/rezero.py).
 
 Safety (Enable's whole-turn bound): SAFE_DEG is a half turn. A crank turn is TURN_DEG (the gearbox, host/link/calmodel). Slip detection (slipguard)
 still raises a doubt when a camera row puts a leg a half turn off its encoder; the doubt is cleared by the next camera write, never by a veto on it.
@@ -27,6 +30,7 @@ from host.calrun.trusted import trusted_still
 from host.link.calmodel import TURN_DEG
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
+from space.scene import home_pose
 
 ACTOR = "host:zerocheck"
 RESTORED_UNREAD = "restored encoder reference needs camera verification"
@@ -34,6 +38,37 @@ RESTORED_UNREAD = "restored encoder reference needs camera verification"
 # at most MODEL_ERR_OFF_HOME_DEG (plus noise) off, so the half turn is the midpoint between a correct zero and a whole-turn error.
 MODEL_ERR_OFF_HOME_DEG = 4.4
 SAFE_DEG = TURN_DEG / 2  # 11.25°
+# Accuracy (#1690): the accepted region of the camera model (docs/geometric-identification.md §7, ρ ≤ 0.75: held-out p95 0.34° near home against
+# ~4° per leg at the rest pose). Only stills inside it write a fraction; away from home the camera picks whole turns only.
+NEAR_HOME_RHO = 0.75
+
+
+def near_home(plate) -> bool:
+    """The still's plate pose (mm, deg; the judge's `plate`) within NEAR_HOME_RHO of home: the largest axis's distance from home over the box's
+    half width (the measure docs/geometric-identification.md §7 uses). No plate: not near home."""
+    if plate is None:
+        return False
+    from host.cal.geomsolve import BOX_HI, BOX_LO  # lazy: heavy library (scipy.optimize, 7 s cold: the solver's box)
+
+    half = (BOX_HI - BOX_LO) / 2
+    return bool(np.abs((np.asarray(plate, float) - home_pose()) / half).max() <= NEAR_HOME_RHO)
+
+
+def _plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
+    """The still's plate pose (mm, deg) and why there is none. The judge's own (the identified geometry's); the handheld board model gives none
+    (its pose is not the host's camera pose, host/calrun/skipwatch.py), so the pose is the FK of the cranks the camera implies (read + e): the
+    plate where the camera puts it, in the rig's own kinematics. None when those cranks reach no pose."""
+    if (plate := row.get("plate")) is not None:
+        return np.asarray(plate, float), None
+    from core.rig import rig_of  # lazy: the rig
+    from kin.crank import CrankIK  # lazy: numba
+
+    try:
+        return CrankIK(rig_of()).forward(
+            np.radians(np.asarray(row["read_deg"], float) + np.asarray(e, float)), guess=home_pose()
+        ), None
+    except ValueError as err:
+        return None, str(err)
 
 
 def owed(z: dict | None, legs) -> list[int]:
@@ -116,9 +151,11 @@ def frame_block(live) -> dict:
 
 
 def run(vc) -> dict:
-    """The check, on the vision thread: one trusted still taken now, and its camera crank for every leg written as the zeros (camera apply: trusted
-    by the same commit, host/calrun/rezero.py). The still's own quality is the only gate. Doubted zeros only: trusted zeros have nothing to check.
-    Refused when the machine is not off or stopped (the write needs it, as any re-zero). Never raises."""
+    """The check, on the vision thread: one trusted still taken now. Near home its camera crank for every leg is written as the zeros, trusted by
+    the same commit; away from home only the whole turns are written (keep_fraction: the encoder keeps its fraction), the turns are proven in
+    memory and the zeros stay doubted, the fraction pending near home (#1690). The still's own quality and its pose decide; no encoder agreement
+    does. The write settles a machine enabled and holding still near home (calwrites settle_held: stopped, braked holding) instead of refusing it,
+    so the gate's automatic ask can complete the trust with no person. Doubted zeros only: trusted zeros have nothing to check. Never raises."""
     from host.calrun import (
         calwrites,
     )  # lazy: calwrites -> rezero -> this module (zerocheck is imported first by rezero)
@@ -149,6 +186,8 @@ def run(vc) -> dict:
         }
     e = np.asarray(row["e_deg"], float)
     truth = np.asarray(row["read_deg"], float) + e
+    plate, why = _plate_of(row, e)
+    near = near_home(plate)
     epoch = (
         vc.epoch
     )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
@@ -162,15 +201,34 @@ def run(vc) -> dict:
             origin_of("zerocheck", verb="zero.check", residual_deg=[round(float(x), 3) for x in e]),
             stops=vc.live.stops,
             epoch=epoch,
+            keep_fraction=not near,
+            camera=near,
+            settle_held=True,
         )
     except Exception as err:  # noqa: BLE001 (a refusal, a conflict, a link error: said, nothing else is written)
         return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
-    s.turns.confirm(range(N))  # (every leg is the camera's now: any turn doubt the wait holds ends)
+    s.turns.confirm(range(N))  # (every leg is the camera's turn now: any turn doubt the wait holds ends)
+    e_deg = [round(float(x), 3) for x in e]
+    if near:
+        return {
+            "ok": True,
+            "rev": out["rev"],
+            "e_deg": e_deg,
+            "near": True,
+            "msg": f"zeros written from the camera and trusted (rev {out['rev']})",
+        }
+    # the write's publish ended any older proof: prove the turns it just wrote, unless an end ran since (the fresh epoch)
+    zeros.prove_turns_unless_ended(s.machine, True, zeros.turns_epoch(s.machine))
     return {
         "ok": True,
         "rev": out["rev"],
-        "e_deg": [round(float(x), 3) for x in e],
-        "msg": f"zeros written from the camera and trusted (rev {out['rev']})",
+        "e_deg": e_deg,
+        "near": False,
+        "msg": (
+            f"whole turns written from the camera and proven (rev {out['rev']}); "
+            "the fraction is pending near home: zeros stay doubted"
+            + (f" (no plate pose: {why})" if plate is None else "")
+        ),
     }
 
 
