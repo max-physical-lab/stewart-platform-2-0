@@ -1,7 +1,7 @@
 """The stop rows through the real sp2-daemon (#1303): each stop the daemon writes to the board comes back as one `stop_outcome` event
 (rtcore stop_owed.rs), and RtMachine logs it as `stop` (the board took it), `stop_refused` (it answered with a refusal) or
 `stop_failed` (not written, or no reply), with the cause that decided it. These are the rows the Python link logged in
-host/rtclient/machine.py (docs/parity/rtcore.json)."""
+host/rtclient/machine.py (rtcore migration, in git history)."""
 
 from __future__ import annotations
 

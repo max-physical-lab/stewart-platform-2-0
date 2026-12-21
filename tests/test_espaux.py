@@ -127,7 +127,7 @@ class _Rows:
 def test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send():
     """The `esp` verb on RtMachine (host/rtclient/machine.py `_AuxLink`): the line goes to sp2-daemon's `aux` RPC, the ESP's answer comes
     back on the AUX facade, and the hub log records every send as `esp`, a refused one with the daemon's words (log:esp,
-    docs/parity/rtcore.json). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
+    rtcore migration, in git history). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
     tests/test_rtclient_e2e.py's."""
     log = _Rows()
 

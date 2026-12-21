@@ -236,7 +236,7 @@ class _Rows:
 def test_rtmachine_carries_the_update_through_the_daemon_and_logs_it():
     """The same update on RtMachine: every line goes to sp2-daemon's `aux` RPC through RtMachine.link (host/rtclient/machine.py
     `_AuxLink`), the ESP's K and answers come back on it, and the hub log records the confirmed update as `esp_flash` (log:esp_flash,
-    docs/parity/rtcore.json). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
+    rtcore migration, in git history). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
     tests/test_rtclient_e2e.py's."""
     log = _Rows()
     m: RtMachine = AuxRtMachine(lambda text: e.put(m.link, text), clock=cast(Any, _Clock()), log=cast(Any, log))
@@ -253,7 +253,7 @@ def test_rtmachine_carries_the_update_through_the_daemon_and_logs_it():
 def test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update():
     """The `esp flash` verb itself (host/served/realcmd.py `esp`, max-physical-lab/stewart-platform-2-0#1454) on RtMachine, the machine a REAL
     hub serves: the page's base64 image reaches the ESP through the daemon's `aux` RPC, the reply is the update's report, and the hub log
-    records the confirmed update (log:esp_flash, docs/parity/rtcore.json). The daemon is stood in for at its RPC (tests/rtstub.py
+    records the confirmed update (log:esp_flash, rtcore migration, in git history). The daemon is stood in for at its RPC (tests/rtstub.py
     AuxRtMachine)."""
     log = _Rows()
     m: RtMachine = AuxRtMachine(lambda text: e.put(m.link, text), clock=cast(Any, _Clock()), log=cast(Any, log))
