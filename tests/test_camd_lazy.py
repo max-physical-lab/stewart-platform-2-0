@@ -74,40 +74,47 @@ IDLE_WINDOW_S = 2.5
 
 
 def _idle_run():
-    """A 30 fps camera watched by nobody for IDLE_WINDOW_S: (the source, camd)."""
+    """A 30 fps camera watched by nobody for the measured window: (the source, camd, the window in seconds).
+
+    The window is the monotonic time the sleep actually took: a loaded node oversleeps IDLE_WINDOW_S, and the camd thread's reads
+    and detections in that longer span are the rate the product declares, not a violation of the nominal window."""
     src = CountingSrc()
     c = camd.Camd(lambda p: src, Target())
     try:
+        t0 = time.monotonic()
         time.sleep(IDLE_WINDOW_S)
+        window = time.monotonic() - t0
     finally:
         src.close()
-    return src, c
+    return src, c, window
 
 
-def _assert_idle_rate(src, c, grab_idle_s=camd.GRAB_IDLE_S):
+def _assert_idle_rate(src, c, window, grab_idle_s=camd.GRAB_IDLE_S):
     """What camd's declared idle rates allow in the window: the grab thread reads once per GRAB_IDLE_S (not the camera's 30/s) and the head detects
     once per IDLE_S, the first at once (the constants are the product's own: #550 moved them off the one-a-second #491 first set)."""
     reads_at_most = (
-        math.ceil(IDLE_WINDOW_S / grab_idle_s) + 2
+        math.ceil(window / grab_idle_s) + 2
     )  # (the first read at once, the last at the window's edge, a thread's start)
     assert 2 <= src.read_n <= reads_at_most, (
-        f"{src.read_n} reads in {IDLE_WINDOW_S} s while idle: the full rate is 30 a second (allowed {reads_at_most})"
+        f"{src.read_n} reads in {window:.2f} s while idle: the full rate is 30 a second (allowed {reads_at_most})"
     )
-    assert 1 <= c.seq <= 1 + math.ceil(IDLE_WINDOW_S / camd.IDLE_S), (
-        f"{c.seq} detections in {IDLE_WINDOW_S} s: one per {camd.IDLE_S} s, the first at once"
+    assert 1 <= c.seq <= 1 + math.ceil(window / camd.IDLE_S), (
+        f"{c.seq} detections in {window:.2f} s: one per {camd.IDLE_S} s, the first at once"
     )
     assert src.decoded <= 0.2 * src.read_n + 3  # the frames of its due times, not all of them (#491)
 
 
 def test_idle_the_head_detects_at_the_idle_rate_and_decodes_only_the_frames_that_are_due():
-    _assert_idle_rate(*_idle_run())
+    src, c, window = _idle_run()
+    _assert_idle_rate(src, c, window)
 
 
 def test_a_camd_that_reads_at_the_cameras_full_rate_while_idle_is_caught(monkeypatch):
     """The red case of the idle assertion: the grab thread's idle wait gone (it drains the camera at its rate again, the 13.3/s of #491) fails it."""
     monkeypatch.setattr(camd, "GRAB_IDLE_S", 0.0)
     with pytest.raises(AssertionError, match="while idle"):
-        _assert_idle_rate(*_idle_run())
+        src, c, window = _idle_run()
+        _assert_idle_rate(src, c, window)
 
 
 @pytest.mark.timing  # a latency claim: a snap while idle decodes a frame in about a frame time (a speed)
