@@ -4,14 +4,11 @@
 // `kind` (emu | real) is the label every run of that hub carries: it appears only here, as a label on data. A page loaded by a name /api/hubs does not
 // list (a local hub) is its own hub's only.
 
+import { getJson } from '../../shared/fetch.js';
+
 /** @typedef {{name: string, origin: string, self: boolean, kind: string | null, runs: any[], error: string | null}} HubData */
 
-const json = async (url) => {
-  const r = await fetch(url);
-  if (!r.ok)
-    throw new Error(`${url}: HTTP ${r.status}`);
-  return r.json();
-};
+const json = (url) => getJson(url);
 
 /** the hubs to read: /api/hubs' plain views that are up (this page's own first), or this hub alone when /api/hubs lists none of them as this page's */
 export function hubsToRead(doc) {

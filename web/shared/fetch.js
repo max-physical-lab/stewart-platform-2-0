@@ -1,0 +1,17 @@
+// The one way the pages read a host JSON answer: a refusal throws the host's own words (`{error}`, or `{message}`
+// where the host sends that), never a bare status another page would phrase differently; a status with no words
+// (or no JSON body) throws `HTTP <status>` plus `hint`. An ok answer that is not JSON is an error, not null:
+// no caller may read an unparseable answer as an empty measurement.
+
+/** a fetch Response -> its parsed body, or the host's refusal as an Error */
+export async function unwrap(res, hint = '') {
+  const body = await res.json().catch(() => null);
+  if (!res.ok)
+    throw new Error(body?.error ?? body?.message ?? `HTTP ${res.status}${hint}`);
+  if (body === null)
+    throw new Error(`HTTP ${res.status}: the answer is not JSON`);
+  return body;
+}
+
+/** GET `url` as JSON (the host's refusal throws, see unwrap) */
+export const getJson = async (url, init) => unwrap(await fetch(url, init));

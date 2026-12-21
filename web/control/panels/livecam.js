@@ -13,6 +13,7 @@ import { policy } from '../policy.js';
 import { el } from '../ui.js';
 import { stateWord } from '../notice/index.js';
 import { hubTarget } from '../hubtarget.js';
+import { getJson } from '../../shared/fetch.js';
 
 const STREAM = '/api/camera/stream', STATUS = '/api/camera/status'; // this tab's machine's (hubtarget.js origin)
 const SIZE = [640, 480]; // camd's grey frame (vision/camd_http.py), 4:3 as the sensor
@@ -66,7 +67,7 @@ async function* parts(body) {
 // to the request itself, otherwise a stream that began and then ended or stalled
 async function why(refused) {
   try {
-    const s = await (await fetch(hubTarget.origin() + STATUS, { cache: 'no-store', signal: AbortSignal.timeout(policy.camera.stall) })).json();
+    const s = await getJson(hubTarget.origin() + STATUS, { cache: 'no-store', signal: AbortSignal.timeout(policy.camera.stall) });
     if (s?.camera !== 'ok')
       return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
     return refused ? 'camera busy: every stream slot is taken (another control page tab)'

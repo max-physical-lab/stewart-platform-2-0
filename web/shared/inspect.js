@@ -4,6 +4,7 @@
 // contact segments (red) and closest-point links (amber) on top. No collider
 // runs in the browser. Adds no input handlers (the agent page is read-only).
 import { token } from 'hwc/shared/tokens.js';
+import { unwrap } from './fetch.js';
 
 // The opacity of the parts a check leaves ghosted (the rest): one owner for every page's inspection (control's ghost toggle reads it too)
 export const GHOST = 0.12;
@@ -22,14 +23,7 @@ export async function ask(what, body, { timeout = undefined, signal = timeout ? 
   const at = origin();
   const r = await fetch(at ? `${at}/api/${what}` : `./api/${what}`, body === undefined ? { signal }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
-  const out = await r.json().catch((e) => { // an answer that cannot be read is none (never a refusal)
-    if (r.ok)
-      throw e;
-    return { error: `HTTP ${r.status} (is the page served by \`npm run serve\`?)` };
-  });
-  if (!r.ok)
-    throw new Error(out.error ?? `HTTP ${r.status}`);
-  return out;
+  return unwrap(r, ' (is the page served by `npm run serve`?)');
 }
 
 // A report as the host sends it; JSON has no infinity: no clearance under the margin arrives as null, read here as

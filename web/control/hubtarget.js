@@ -3,6 +3,7 @@
 // stays on it. Per-machine URLs (the socket, a replay, the camera, the routines page) are built here; on the page's own hub they
 // stay relative.
 import { policy } from './policy.js';
+import { getJson } from '../shared/fetch.js';
 
 const KEY = 'hub';
 const parsed = (v) => (v != null && /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535 ? Number(v) : null);
@@ -36,7 +37,7 @@ export const hubTarget = {
    * up after policy.hub.settle (a hub that does not answer: the own hub, not a page held on "connecting").
    */
   // (get is async: a throw in it, even before its fetch, is a refusal the own hub follows)
-  async settle({ get = async () => (await fetch('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) })).json() } = {}) {
+  async settle({ get = async () => getJson('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) }) } = {}) {
     if (!away()) {
       if (new URLSearchParams(location.search).has(KEY))
       this.set(null);

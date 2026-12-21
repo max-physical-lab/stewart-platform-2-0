@@ -28,7 +28,7 @@ function hub({ stream = 'live', camera = 'ok' } = {}) {
   const h = { asked: [], timers: [], signal: null, push: null, end: null };
   globalThis.fetch = async (url, init) => {
     h.asked.push(url);
-    if (url === '/api/camera/status') { if (camera === 'throw') throw new Error('offline'); if (camera === 'hang') return new Promise(() => {}); return { json: async () => ({ camera }) }; }
+    if (url === '/api/camera/status') { if (camera === 'throw') throw new Error('offline'); if (camera === 'hang') return new Promise(() => {}); return { ok: true, status: 200, json: async () => ({ camera }) }; }
     if (stream !== 'live') return { ok: false, status: stream, body: null };
     h.signal = init.signal;
     const body = new ReadableStream({ start(c) {

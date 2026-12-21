@@ -84,7 +84,7 @@ test('once the line is on the sibling, the page\'s own hub is the row it was ser
 
 test('by default the switcher fetches /api/hubs from the hub the line is on', async () => {
   const asked = [];
-  globalThis.fetch = (u) => { asked.push(u); return Promise.resolve({ json: () => Promise.resolve({ hubs: [] }) }); };
+  globalThis.fetch = (u) => { asked.push(u); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ hubs: [] }) }); };
   hubSwitch({ every: () => 0, here: { port: () => 8731, served: () => false, origin: () => 'http://h:8731' } });
   hubSwitch({ every: () => 0, here: { port: () => 8730, served: () => false, origin: () => '' } });
   assert.deepEqual(asked, ['http://h:8731/api/hubs', '/api/hubs']);

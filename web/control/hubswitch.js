@@ -8,6 +8,7 @@ import { policy } from './policy.js';
 import { el, put } from './ui.js';
 import { setVar } from './style.js';
 import { hubTarget } from './hubtarget.js';
+import { getJson } from '../shared/fetch.js';
 
 
 // a hub (/api/hubs row) -> {label, state, tone}: pure
@@ -75,7 +76,7 @@ export function inPage(h, page) {
  * get(): the /api/hubs document (by default the hub this tab's line is on answers: a hub that served the page and went away, a deploy, does not
  * freeze the switcher; its sibling_cors lets the page read it); onSwitch(h): move this tab's line to hub h (none: every press loads its page) -> {root}
  */
-export function hubSwitch({ here = hubTarget, get = () => fetch(`${here.origin()}/api/hubs`).then((r) => r.json()), every = policy.every, onSwitch = null } = {}) {
+export function hubSwitch({ here = hubTarget, get = () => getJson(`${here.origin()}/api/hubs`), every = policy.every, onSwitch = null } = {}) {
   const root = el('nav', { class: 'hubs sys', 'aria-label': 'switch machine', hidden: '' });
   const segs = new Map(); // name -> {a, label, state}
   let last = null, page = null; // the latest document; the row of the hub that served the page, as first seen: its build (the page's, whatever that hub runs later)

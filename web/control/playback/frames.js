@@ -2,16 +2,14 @@
 // once per run from the hub that holds it. The player (hw-console's replay player: hwc player module) steps through them by time; each is handed to the page's own bus.
 import { policy } from '../policy.js';
 import { num } from '../ui.js';
+import { getJson } from '../../shared/fetch.js';
 
 const SCHEMA = 'sp2.playframes/1';
 export const SPEEDS = policy.playback.speeds;
 
 /** the frames of run `name` on the hub at `origin` ('' = this page's own): the host's document; the host's own words when it refuses (another machine's run, no such run) */
 export async function loadFrames(origin, name) {
-  const res = await fetch(`${origin}/api/runs/${encodeURIComponent(name)}/frames`);
-  const body = await res.json().catch(() => null);
-  if (!res.ok)
-    throw new Error(body?.message ?? `the host answered ${res.status}`);
+  const body = await getJson(`${origin}/api/runs/${encodeURIComponent(name)}/frames`);
   if (body?.schema !== SCHEMA || !Array.isArray(body.frames) || !body.frames.length)
     throw new Error(`${name}: not a recording's frames (${SCHEMA})`);
   return body;

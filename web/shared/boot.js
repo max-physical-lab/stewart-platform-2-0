@@ -12,6 +12,7 @@ import { boot as hwcBoot } from 'hwc/shared/boot.js';
 import { attachRig } from './rig.js';
 import { attachInspect } from './inspect.js';
 import { attachSim } from './simview.js';
+import { getJson } from './fetch.js';
 
 // The interactive pages (control, monitor, replay) draw the display model (display GLB: the render model with each part simplified
 // within the bound of twin/displayterms.py, 0.3 % of its extent, baked once at `npm run assets` (twin/display.py); #488). Before, each page
@@ -24,7 +25,7 @@ const DISPLAY_MODEL = 'model_display.glb';
 // coalesce: one render per animation frame (viewer.js; the interactive page); display: draw the display model (above) rather than
 // the model as built.
 export async function boot(container, status, { coalesce = false, display = false, progress = undefined } = {}) {
-  const robot = await (await fetch('./api/robot')).json(); // {id, robot_hash}
+  const robot = await getJson('./api/robot'); // {id, robot_hash}
   const files = { robot: 'rig.json', ...(display ? { model: DISPLAY_MODEL } : {}) };
   const ctx = await hwcBoot(container, status, { coalesce, progress, files, ground: 'pedestal', robotId: robot.id,
     attach: (drawn) => attachRig(drawn),
