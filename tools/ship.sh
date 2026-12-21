@@ -90,6 +90,16 @@ case $state in
      url=$(gh pr view --json url --jq .url 2>/dev/null) || machinery "gh pr view failed" "check gh auth (gh auth status), then ship again" ;;
 esac
 
+# The queue closes only what the PR body names (closingIssuesReferences), never a commit's `Fixes #N`, and --fill
+# lists commit titles only: every closing keyword in the commits goes into the body, once (#1785).
+keys=$(git log --format=%B origin/main..HEAD | grep -oiE '(fix(e[sd])?|close[sd]?|resolve[sd]?) #[0-9]+' | sort -uf)
+if [ -n "$keys" ]; then
+  body=$(gh pr view --json body --jq .body 2>/dev/null) || machinery "gh pr view failed" "check gh auth (gh auth status), then ship again"
+  missing=$(printf '%s\n' "$keys" | while IFS= read -r k; do printf '%s' "$body" | grep -qiF "$k" || printf '%s\n' "$k"; done)
+  [ -z "$missing" ] || gh pr edit --body "$(printf '%s\n\n%s\n' "$body" "$missing")" >/dev/null ||
+    machinery "gh pr edit failed: the PR would merge without closing its issues" "check gh auth (gh auth status), then ship again"
+fi
+
 if ! out=$(gh pr merge --auto --rebase 2>&1); then
   printf '%s\n' "$out" >&2
   machinery "could not enable auto-merge into the merge queue" "the queue needs allow_auto_merge and a merge-queue ruleset on main; ask the coordinator, then ship again"

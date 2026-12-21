@@ -34,6 +34,8 @@ def _stubs(tmp_path: Path) -> None:
     gh.write_text(
         '#!/bin/sh\ncase "$*" in\n'
         '*"--json url"*) echo "https://example.invalid/pr/1" ;;\n'
+        '*"--json body"*) echo "commit titles from --fill" ;;\n'
+        '*"pr edit"*) printf "%s\\n" "$@" > "$(dirname "$0")/edit.log" ;;\n'
         "*state*) exit 1 ;;\n"  # no PR yet: ship creates one
         "*) exit 0 ;;\n"
         "esac\n"
@@ -45,7 +47,7 @@ def _stubs(tmp_path: Path) -> None:
 
 
 def _ship_scenario(
-    tmp_path: Path, *, feature_text: str, main_text: str
+    tmp_path: Path, *, feature_text: str, main_text: str, feature_msg: str = "feature"
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
@@ -84,7 +86,7 @@ def _ship_scenario(
     git("push", "-q", "-u", "origin", "main")
 
     git("switch", "-qc", "feature")
-    feature_tip = commit("file.txt", feature_text, "feature")
+    feature_tip = commit("file.txt", feature_text, feature_msg)
     git("switch", "-q", "main")
     commit("file.txt", main_text, "main moves")
     main_tip = git("rev-parse", "HEAD").stdout.strip()
@@ -160,3 +162,24 @@ def test_ship_hands_over_to_origin_mains_copy_when_the_branchs_differs(tmp_path:
     r = subprocess.run(["sh", "tools/ship.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=120)
     assert r.returncode == 0 and "https://example.invalid/pr/1" in r.stdout, r.stderr
     assert "shipping with main's" in r.stderr and "MAIN-SHIP-COPY" in r.stderr, r.stderr
+
+
+def test_ship_puts_the_commits_closing_keywords_into_the_pr_body(tmp_path: Path):
+    """#1785: the merge queue closes only what the PR body names; --fill's body has commit titles only, so ship adds
+    every closing keyword from the commits, once, and keeps the body it found."""
+    r, _, _ = _ship_scenario(
+        tmp_path,
+        feature_text="one\n2\n3\n4\nfive\n",
+        main_text="ONE\n2\n3\n4\n5\n",
+        feature_msg="feature\n\nFixes #12\nfixes #12\nRefs #13\nCloses #14",
+    )
+    assert r.returncode == 0, r.stderr
+    edit = (tmp_path / "bin" / "edit.log").read_text()
+    assert "commit titles from --fill" in edit
+    assert edit.lower().count("fixes #12") == 1 and "Closes #14" in edit and "#13" not in edit, edit
+
+
+def test_ship_leaves_the_pr_body_alone_without_closing_keywords(tmp_path: Path):
+    r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / "bin" / "edit.log").exists()
