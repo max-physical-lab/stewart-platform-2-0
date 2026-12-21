@@ -665,7 +665,7 @@ mod tests {
 
     use rtrb::RingBuffer;
     use sp2_core::engine::ModeKind;
-    use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+    use sp2_core::kin::ZERO_POSE;
     use sp2_core::safety::GuardTrip;
     use sp2_core::safety::turnjump::TURN_RAD;
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
