@@ -294,7 +294,8 @@ def test_a_move_that_stops_short_names_the_first_of_lost_cancelled_limit_then_th
 
 
 def test_a_stream_waits_to_see_the_filter_move_then_for_it_to_stop():
-    """The two predicates follow_stream hands arrival(): began (the stream is moving) and ended (it is there and not moving)."""
+    """The two predicates follow_stream hands arrival(): began (the stream is moving) and ended (it is there and not
+    moving, or the machine left `on`: a fault ends the wait there, #1693)."""
     seen: list = []
 
     class Rec(_Seen):
@@ -306,9 +307,18 @@ def test_a_stream_waits_to_see_the_filter_move_then_for_it_to_stop():
         [0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5
     )
     began, ended = seen[:2]
-    on, off, none = ({"host": {"stream": s}} for s in ({"moving": True}, {"moving": False}, None))
+
+    def frame(stream, state="on"):
+        return {"host": {"stream": stream, "power": {"state": state}}}
+
+    on, off, none, faulted = (
+        frame({"moving": True}),
+        frame({"moving": False}),
+        frame(None),
+        frame(None, "fault"),
+    )
     assert began(on) is True and began(off) is False and began(none) is False
-    assert ended(on) is False and ended(off) is True and ended(none) is False
+    assert ended(on) is False and ended(off) is True and ended(none) is False and ended(faulted) is True
 
 
 def test_a_stream_is_done_when_its_filter_has_stopped_and_a_moving_one_has_not_ended():

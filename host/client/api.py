@@ -29,6 +29,10 @@ import aiohttp
 from core import paths
 from host.session import holding, policy
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
+from host.base.rigdata import (
+    PARK_POSE,
+    PARK_TOL,
+)  # (a park's target and how near counts as there: host/served/realpark.py)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from .powerwait import answered, left_of
@@ -44,6 +48,9 @@ START = (
     2 * policy.CERTIFY_S + 15.0
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
+PARK_OFF_S = (
+    10.0  # s for the board to say `off` after a park's release was sent (it is sent before the hold that ends the move)
+)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
 
@@ -409,10 +416,11 @@ class Client:
         return self.previews[mark].get("throw") or {}
 
     def finish_move(self, plan: dict, target, timeout: float = START, t_cmd: float | None = None) -> dict:
-        """What a move did, after `move` returned its plan (see `arrival`): it ends when the host's move key goes null, `plan.T` s plus `timeout`."""
+        """What a move did, after `move` returned its plan (see `arrival`): it ends when the host's move key goes null or
+        the machine leaves `on` (a fault ends it there, not at the watchdog's hold), `plan.T` s plus `timeout`."""
         return self.arrival(
             lambda f: f["host"]["move"] is not None,
-            lambda f: f["host"]["move"] is None,
+            lambda f: f["host"]["move"] is None or f["host"]["power"]["state"] != "on",
             float(plan["T"]) + timeout,
             target,
             "the move",
@@ -422,10 +430,13 @@ class Client:
 
     def follow_stream(self, target, timeout: float = START, t_cmd: float | None = None) -> dict:
         """What a stream target did, after `stream` was sent: the filter is on its way (host.stream.moving) until the plate has arrived at what the walk
-        certified; a target past the stream's budget is stopped short, and `why` says where (`limit`)."""
+        certified, or the machine leaves `on`; a target past the stream's budget is stopped short, and `why` says where (`limit`)."""
         return self.arrival(
             lambda f: bool((f["host"]["stream"] or {}).get("moving")),
-            lambda f: f["host"]["stream"] is not None and not f["host"]["stream"]["moving"],
+            lambda f: (
+                (f["host"]["stream"] is not None and not f["host"]["stream"]["moving"])
+                or f["host"]["power"]["state"] != "on"
+            ),
             timeout,
             target,
             "the stream",
@@ -469,16 +480,41 @@ class Client:
         return out
 
     def park(self, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:
-        """A certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; returns once they are off. The plan
-        ({T, Tmin, binding, dry}); `dry`: planned and told only."""
+        """A certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; returns the plan
+        ({T, Tmin, binding, dry}) once they are off. The wait is a move's (`arrival`, as `finish_move`): it ends when the
+        move ends or the machine leaves `on`, so a fault mid-park is answered at once, not at a timeout: `Refused` saying
+        why it ended (the fault, when there is one) and the pose it stopped at, the drives not released. `dry`: planned only."""
         with self._cv:
             mark = len(self.planned)
+        t_cmd = self.frame()["t"]  # (host time of the command: the arrival's score start, as `move`'s)
         msg = {"type": "park", **({} if speed is None else {"speed": speed}), **({"dry": True} if dry else {})}
         self.command(msg, lambda: len(self.planned) > mark, timeout)
         plan = self.planned[mark]
-        if not dry and not self.wait("off", plan["T"] + START):
-            raise TimeoutError("park: the drives are not off (the frames' mode and power say where it stopped)")
-        return plan
+        if dry:
+            return plan
+        out = self.arrival(
+            lambda f: f["host"]["move"] is not None,
+            lambda f: f["host"]["move"] is None or f["host"]["power"]["state"] != "on",
+            float(plan["T"]) + START,
+            PARK_POSE,
+            "the park",
+            t_cmd,
+            float(plan["T"]),
+        )
+        off = np.abs(
+            np.asarray(out["pose"], float) - PARK_POSE
+        )  # (the server's own at-park rule, host/served/realpark.py)
+        at_park = bool(off[:3].max() <= PARK_TOL[0] and off[3:].max() <= PARK_TOL[1])
+        power = self.frame()["host"]["power"]
+        if (
+            at_park and power["state"] == "on"
+        ):  # (the release was sent before the hold that ended the move: the board's word lags it)
+            self.wait_for(lambda f: f["host"]["power"]["state"] != "on", PARK_OFF_S)
+            power = self.frame()["host"]["power"]
+        if at_park and power["state"] == "off":
+            return plan
+        why = out.get("why") or power.get("fault") or f"the machine is {power['state']}"
+        raise Refused(f"park: {why} (stopped at {out['pose']}, not released)", re="park")
 
     def readiness(self, timeout: float = 5.0) -> dict:
         """Which modes may run now, and why not (readiness.get: the server's document)."""
