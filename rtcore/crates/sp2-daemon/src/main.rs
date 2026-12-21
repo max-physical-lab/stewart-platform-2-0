@@ -192,8 +192,17 @@ fn run(args: &[String]) -> ExitCode {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
-        })
-        .ok();
+        });
+    // Without the watch a daemon outlives its owner holding the serial port: refuse to run rather than run unwatched.
+    let sig_poller = match sig_poller {
+        Ok(h) => h,
+        Err(e) => {
+            warn(&format!(
+                "sp2-daemon: cannot start the owner-death watch: {e}"
+            ));
+            return ExitCode::from(1);
+        }
+    };
 
     let (serial_cfg, lash, rise, rebase) = match cfg_file {
         Some(c) => {
@@ -239,9 +248,7 @@ fn run(args: &[String]) -> ExitCode {
 
     let res = run_daemon(opts, Arc::clone(&shutdown));
     shutdown.store(true, Ordering::Release);
-    if let Some(h) = sig_poller {
-        let _ = h.join();
-    }
+    let _ = sig_poller.join();
     match res {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
