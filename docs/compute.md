@@ -6,7 +6,7 @@
 
 - **兩台 Mac 各有一個佇列：`jobdesk`**（獨立 repo `max-physical-lab/jobdesk`，`~/project/max-physical-lab/jobdesk`；2026-12-12 取代本 repo 的槽位 lane、記憶體看門狗、`where.sh`、`labctl.py`）。放行看 CPU 與記憶體，記憶體不足時暫停最新工作的整棵行程樹、有空間再繼續，每件工作記下實際耗時與佔用。看兩台：`jobdesk board`（在跑什麼、為何跑、等什麼）。
 - **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出、balance 蒙地卡羅）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定，主機目前是否收件看 `jobdesk board`；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
-- RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試不在預設層（pyproject addopts 排除，#507），只在計時 lane 跑：`jobdesk submit --alone -- sh tools/rtf.sh uv run pytest -m timing <檔>`（jobdesk 整台占一個租用節點，沒有節點才用 oscar）；伺服器指令永遠本機。
+- RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試不在預設層（pyproject addopts 排除，#507），只在計時 lane 跑：`jobdesk timing <檔>`（`.jobdesk.toml` 的 `[task.timing]` 宣告任務，限 Mac 量測、不用租用 Linux 節點，內部經 `tools/rtf.sh` 判）；伺服器指令永遠本機。
 
 ## `tools/lane.sh`
 
@@ -81,7 +81,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 ## RTF／計時量測
 
 - `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
-- 計時指令（`evals.fidelity` 取時間、`evals.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試不進預設層（負載下會失敗的界限不能擋正常測試，#507），只在計時 lane 經 `tools/rtf.sh` 跑（只給過／不過的判定，可在獨占的租用節點；要記錄的 RTF 數字仍只在 Mac 量）；伺服器指令永遠本機。
+- 計時指令（`evals.fidelity` 取時間、`evals.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試不進預設層（負載下會失敗的界限不能擋正常測試，#507），只在計時 lane 經 `tools/rtf.sh` 跑（宣告任務 `jobdesk timing`，限 Mac；只給過／不過的判定，要記錄的 RTF 數字也只在 Mac 量）；伺服器指令永遠本機。
 
 ## 估時（`tools/estimate.py`，`tools/estimate_history.py`）
 
