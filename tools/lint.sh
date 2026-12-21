@@ -42,7 +42,8 @@
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
 # The steps run in TIERS (see `step`/`settle` below), each tier's steps in parallel: 0 the environment (1 s); 1 the cheap static checks, the formatters
-# and the gates (~6 s, ≤1.5 GB); 2 the repo-rule tests, the type check and the two import-isolation tests, the likeliest failures and the longest
+# and the gates (≤1.5 GB; the five JS checks — tsc, strict-js, eslint, knip, depcruise — only when the diff touches a JS-relevant file, see
+# js_changed below); 2 the repo-rule tests, the type check and the two import-isolation tests, the likeliest failures and the longest
 # steps (~2 GB together), with vulture. A tier with a failure ends the run (exit 1, that tier's failures printed): the 25 failed runs of 12-14 lost 40-120 s
 # each to stages that could not change the verdict (#1022). SP2_LINT_KEEP_GOING=1 runs every tier (CI). Each is timed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -101,12 +102,24 @@ settle() { # settle: wait for the stages of this tier, print the failures' outpu
   [ -z "$bad" ] || [ -n "${SP2_LINT_KEEP_GOING:-}" ] || { echo "lint: failed:$failed (the later tiers did not run: fix these, run again)" >&2; exit 1; }
 }
 
+# Whether the five JS checks will run, settled before Tier 0 (which exists for them): the diff vs $base — the same base the rust gate
+# below diffs, so CI's merge_group range (BASE from the workflow) scopes this exactly as it scopes rust — touches a JS subject (web/
+# JS/TS/HTML, the JS tests and tools knip scans), a manifest or config those checks resolve through (package.json/lock, tsconfig*,
+# eslint/knip/depcruise configs, pyproject.toml/uv.lock for the hwc pin tsc resolves), or a checker script itself. Any untracked file
+# also runs them: its path is not yet known to be outside that set, and guessing would skip a check silently (CLAUDE.md rule 13).
+js_changed=$( { git diff --name-only --no-renames "$base" -- \
+  'web/*.js' 'web/*.mjs' 'web/*.ts' 'web/*.html' 'tests/*.mjs' 'tests/*.js' 'tools/*.mjs' 'tools/*.js' \
+  'package.json' 'package-lock.json' 'tsconfig*.json' 'pyproject.toml' 'uv.lock' \
+  'eslint.config.mjs' 'knip.json' '.dependency-cruiser.control.cjs' \
+  'tools/lint.sh' 'tools/strict_gate_js.py' 'tools/felix-venv.sh'; \
+  git ls-files --others --exclude-standard; } | head -n 1 )
+
 # Tier 0, the environment (1 s): a checkout without node_modules (a new worktree) failed tsc, depcruise, knip and eslint at 4 s each, 5 of the
 # 25 failed lint runs of 12-14 (#1022). node_modules becomes a copy-on-write CLONE of the keyed copy for this package-lock.json (tools/felix-venv.sh
 # ensure-node: one `npm ci` per lock on this machine): instant, no space, and a later `npm install` here changes this checkout only, never the
 # shared copy or another worktree (a link did: stewart-worktree-setup-traps). A directory that is there but lacks a tool is the checkout's own: it
 # is told to `npm ci`, not replaced; a link a lane made works as it is.
-if [ ! -x node_modules/.bin/tsc ] || [ ! -x node_modules/.bin/eslint ] || [ ! -x node_modules/.bin/knip ] || [ ! -x node_modules/.bin/depcruise ]; then
+if { [ -n "$all" ] || [ -n "$js_changed" ]; } && { [ ! -x node_modules/.bin/tsc ] || [ ! -x node_modules/.bin/eslint ] || [ ! -x node_modules/.bin/knip ] || [ ! -x node_modules/.bin/depcruise ]; }; then
   [ ! -e node_modules ] || [ -L node_modules ] || { echo "lint: node_modules here lacks a tool lint runs: run \`npm ci\` in $PWD, then lint again" >&2; exit 2; }
   echo "lint: node_modules is missing here: cloning the keyed copy for package-lock.json (tools/felix-venv.sh ensure-node)" >&2
   keyed=$(sh tools/felix-venv.sh ensure-node "$HOME/.cache/sp2-node" | tail -n 1) && [ -d "$keyed/node_modules" ] && {
@@ -122,8 +135,11 @@ if [ -e .venv ] && ! uv sync --check --frozen >/dev/null 2>&1; then  # (no .venv
   exit 2
 fi
 
-# tsc and the strict JS gate resolve the pages' "hwc/…" imports through .hwc-web (gitignored), a link to hwc's browser modules (`uv run hwc path web`).
-ln -sfn "$(uv run hwc path web)" .hwc-web
+# tsc and the strict JS gate resolve the pages' "hwc/…" imports through .hwc-web (gitignored), a link to hwc's browser modules (`uv run hwc path web`):
+# made only when a JS check will run, as it is theirs.
+if [ -n "$all" ] || [ -n "$js_changed" ]; then
+  ln -sfn "$(uv run hwc path web)" .hwc-web
+fi
 
 # Tier 1, seconds: the checks a small change breaks most (in the 12-14 census: complexity, type errors, formatting) and the cheap whole-repo ones.
 step ruff uv run ruff check . --output-format concise
@@ -141,21 +157,25 @@ step suppression uv run python -I tools/suppression_gate.py
 # every derived fixture is what its generator makes now (tools/regen.py): one line says to run `sh tools/regen.sh`
 step regen uv run python -I tools/regen.py --check
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
-step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
+if [ -n "$all" ] || [ -n "$js_changed" ]; then
+  step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
+fi
 pyfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
 # the JS half (tools/strict_gate_js.py, #160): tsconfig.strict.json's listed web/ modules stay strict-clean and a changed web/ module
 # that passes strict is listed there. The changed web/*.js, as above.
 if [ -n "$all" ]; then
   step strict-js uv run python -I tools/strict_gate_js.py --all
-else
+elif [ -n "$js_changed" ]; then
   jsfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- 'web/*.js'; git ls-files --others --exclude-standard -- 'web/*.js'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
   # shellcheck disable=SC2086 — paths in this repo have no spaces
   step strict-js uv run python -I tools/strict_gate_js.py $jsfiles
 fi
-step tsc npx --no-install tsc -p tsconfig.json
-step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
-# web/ function-size gate (#163, ADR-0017: complexity 15 error, max-statements-per-line 1 error, 80-line warning; eslint.config.mjs)
-step eslint npx --no-install eslint web
+if [ -n "$all" ] || [ -n "$js_changed" ]; then
+  step tsc npx --no-install tsc -p tsconfig.json
+  step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
+  # web/ function-size gate (#163, ADR-0017: complexity 15 error, max-statements-per-line 1 error, 80-line warning; eslint.config.mjs)
+  step eslint npx --no-install eslint web
+fi
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
 step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
 # rtcore/ Rust fmt + clippy gate when rtcore/ or a file of deploy/rtcore-inputs.txt changed (or --all); single sequential step avoids parallel rustup toolchain races

@@ -6,8 +6,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 SELECTED_BY = ("tools/lint.sh", "tools/felix-venv.sh")
 LINT = Path(__file__).resolve().parent.parent / "tools" / "lint.sh"
+JS_STEPS = ("depcruise", "strict-js", "tsc", "knip", "eslint")
 
 
 def checkout(tmp_path):
@@ -33,6 +36,25 @@ def checkout(tmp_path):
 
 def lint(tmp_path, env):
     return subprocess.run(["sh", "tools/lint.sh"], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+
+
+def commit_change(tmp_path, env, relpath, text="x\n"):
+    path = tmp_path / relpath
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    for args in (
+        ["add", relpath],
+        ["-c", "user.name=t", "-c", "user.email=t@local", "commit", "-q", "--no-gpg-sign", "-m", "change"],
+    ):
+        subprocess.run(["git", "-C", str(tmp_path), *args], env=env, check=True, capture_output=True)
+
+
+def js_steps_run(stderr):
+    return [s for s in JS_STEPS if f"lint: {s} ok" in stderr or f"lint: {s} FAILED" in stderr]
+
+
+def based_on_head(tmp_path, env):
+    subprocess.run(["git", "-C", str(tmp_path), "update-ref", "refs/remotes/origin/main", "HEAD"], env=env, check=True)
 
 
 def stubbed(tmp_path, env, **scripts):
@@ -89,3 +111,69 @@ def test_a_stage_that_dies_without_a_verdict_fails_the_lint(tmp_path):
     (tmp_path / "new.txt").write_text("a change\n")
     r = lint(tmp_path, env)
     assert r.returncode == 1 and "lint: failed: lizard" in r.stderr, (r.returncode, r.stdout, r.stderr)
+
+
+def test_a_python_only_diff_runs_no_js_step(tmp_path):
+    """The gate that skips must not skip silently past a lint that never ran: ruff's status proves the tiers ran, and no JS step's does."""
+    env = stubbed(tmp_path, checkout(tmp_path))
+    base = subprocess.run(
+        ["git", "-C", str(tmp_path), "rev-parse", "HEAD"], env=env, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    based_on_head(tmp_path, env)
+    commit_change(tmp_path, env, "mod.py")
+    r = lint(tmp_path, env | {"BASE": base})  # (CI's merge_group sets BASE: js_changed diffs the same base)
+    assert r.returncode == 0 and "lint: ruff ok" in r.stderr, (r.returncode, r.stdout, r.stderr)
+    assert js_steps_run(r.stderr) == [], r.stderr
+
+
+@pytest.mark.parametrize(
+    "relpath",
+    [
+        "web/x.js",
+        "web/x.mjs",
+        "web/x.ts",
+        "web/x.html",
+        "tests/x.mjs",
+        "tests/x.js",
+        "tools/x.mjs",
+        "tools/x.js",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        "tsconfig.strict.json",
+        "pyproject.toml",
+        "uv.lock",
+        "eslint.config.mjs",
+        "knip.json",
+        ".dependency-cruiser.control.cjs",
+        "tools/strict_gate_js.py",
+        "tools/felix-venv.sh",
+    ],
+)
+def test_each_js_trigger_class_runs_every_js_step(tmp_path, relpath):
+    env = stubbed(tmp_path, checkout(tmp_path))
+    based_on_head(tmp_path, env)
+    commit_change(tmp_path, env, relpath)
+    r = lint(tmp_path, env)
+    assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+    assert set(js_steps_run(r.stderr)) == set(JS_STEPS), r.stderr
+
+
+def test_the_lint_script_itself_is_a_js_trigger(tmp_path):
+    env = stubbed(tmp_path, checkout(tmp_path))
+    based_on_head(tmp_path, env)
+    commit_change(tmp_path, env, "tools/lint.sh", (tmp_path / "tools" / "lint.sh").read_text() + "# a change\n")
+    r = lint(tmp_path, env)
+    assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+    assert set(js_steps_run(r.stderr)) == set(JS_STEPS), r.stderr
+
+
+def test_an_untracked_file_runs_every_js_step(tmp_path):
+    env = stubbed(tmp_path, checkout(tmp_path))
+    based_on_head(tmp_path, env)
+    (tmp_path / "unseen.txt").write_text(
+        "not yet git's business\n"
+    )  # (its path is unknown: guessing would skip silently)
+    r = lint(tmp_path, env)
+    assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+    assert set(js_steps_run(r.stderr)) == set(JS_STEPS), r.stderr
