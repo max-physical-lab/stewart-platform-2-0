@@ -189,11 +189,6 @@ class Clock:
             caught = m if p is None or self.linear() - world <= AHEAD else p[2]
             return self.recs.write(4, (world, advanced, caught))
 
-    def world_link(self) -> float | None:
-        """The emulator's published world in link time (None: it has not published, the real machine). The TARGETs at or before it are due."""
-        p = self._progress()
-        return None if p is None else p[0]
-
     def world_wall(self) -> float | None:
         """The monotonic instant the emulator's world last advanced (None: it has not published). The hub's liveness check (I4)."""
         p = self._progress()
