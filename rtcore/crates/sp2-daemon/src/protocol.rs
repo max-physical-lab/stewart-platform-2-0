@@ -373,6 +373,7 @@ pub enum RtEvent {
         ok: bool,
         samples: usize,
         busy: bool,
+        not_driving: bool,
     },
     Trip(GuardTrip),
     /// The engine abandoned the motion in hand (`ControlEngine::invalidate_motion`, #1525).
@@ -403,6 +404,7 @@ impl RtEvent {
                 ok,
                 samples,
                 busy,
+                not_driving,
             } => IpcEvent::Reply {
                 id,
                 ok,
@@ -410,6 +412,8 @@ impl RtEvent {
                     format!("loaded {samples} samples")
                 } else if busy {
                     "cannot load trajectory while another trajectory is playing".to_string()
+                } else if not_driving {
+                    "driving not allowed: a hold, a pending stop, a host stall or the link refuses drives".to_string()
                 } else {
                     "trajectory invalid or exceeds capacity".to_string()
                 },
@@ -1191,6 +1195,23 @@ mod tests {
         assert!(
             (receipts[0] - 0.6).abs() < 1e-9 && (receipts[63] - 6.9).abs() < 1e-9,
             "{receipts:?}"
+        );
+    }
+
+    /// A load refused because the machine is not driving reads as that, not as an invalid trajectory (#1508).
+    #[test]
+    fn a_load_refused_for_driving_says_driving_not_allowed() {
+        let event = RtEvent::TrajReply {
+            id: 8,
+            ok: false,
+            samples: 3,
+            busy: false,
+            not_driving: true,
+        }
+        .into_ipc();
+        assert!(
+            matches!(&event, IpcEvent::Reply { ok: false, text, .. } if text.starts_with("driving not allowed")),
+            "{event:?}"
         );
     }
 }

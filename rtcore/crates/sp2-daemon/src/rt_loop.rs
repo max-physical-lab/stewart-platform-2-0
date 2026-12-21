@@ -298,6 +298,7 @@ fn intake(
             ok,
             samples,
             busy,
+            not_driving: !driving_allowed,
         });
         // Send StagedTrajectory back to ipc-bridge for deallocation off the RT thread.
         let _ = ch.traj_recycle_tx.push(st);
@@ -1272,6 +1273,8 @@ mod tests {
                     RtEvent::TrajReply {
                         id: 8,
                         ok: false,
+                        busy: false,
+                        not_driving: true,
                         ..
                     },
                     RtEvent::CmdReply {
