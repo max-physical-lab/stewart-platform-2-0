@@ -21,15 +21,16 @@ const chart = () => {
   return { canvas: c, box: el('div', { class: 'chart' }, c) };
 };
 
-// feed: the charts' (samples {t, goal, pose, q, qTarget}). The crank limits come with hello (limits(): [{min, max}] deg
-// per leg | null: no bands, an automatic scale), so they are the session's, not a file fetched at boot.
+// feed: the charts' (samples {t, goal, pose, q, qTarget}). The crank limits and restDeg come with hello (limits(limits, restDeg):
+// [{min, max}] deg per leg | null, and the rest angle; both present or the cranks are unknown: no bands, an automatic scale, no
+// angle from a guessed sense/rest), so they are the session's, not a file fetched at boot.
 export function timelinePanel(desk, feed) {
   let home = [0, 0, 0, 0, 0, 0], view = 'pose';
-  let sense = { sign: [1, 1, 1, 1, 1, 1] }, rest = 0; // rest: hello's restDeg; the cranks are shown as θ = rest − own (0° out, 90° up)
+  let sense = null, rest = null; // hello's crankSense(limits) and restDeg; the cranks are shown as θ = rest − own (0° out, 90° up), unknown until both arrive
   /** @type {{ range: number[] | { sym: number }, ticks: number[] | undefined, bands: number[][] }} */
   const cs = { range: { sym: 30 }, ticks: undefined, bands: [] }; // the crank chart's axis, from the limits
   const rel = (p, k) => (p ? p[k] - home[k] : null);
-  const own = (q, i) => crankDeg(q, i, sense, rest);
+  const own = (q, i) => (sense ? crankDeg(q, i, sense, rest) : null);
   const series = (ks, get, color) => ks.flatMap((k) => [
     { get: (b) => get(b, k, 'target'), color: color(k), dash: true },
     { get: (b) => get(b, k, 'actual'), color: color(k), label: (b) => `${SHORT[k]} ${num(get(b, k, 'actual'), 1)}` }]);
@@ -94,14 +95,15 @@ export function timelinePanel(desk, feed) {
     home: (h) => {
       home = [...h];
     },
-    limits(limits, restDeg = 0) {
-      rest = restDeg;
-      sense = limits ? crankSense(limits) : { sign: [1, 1, 1, 1, 1, 1] };
-      const lo = limits ? rest - sense.hi : 0, hi = limits ? rest - sense.lo : 0; // θ = rest − own: the limits swap
-      const pad = limits ? 0.12 * (hi - lo) : 0;
-      cs.range = limits ? [lo - pad, hi + pad] : { sym: 30 };
-      cs.ticks = limits ? [lo, 0, 90, hi].filter((t) => t >= lo && t <= hi) : undefined;
-      cs.bands = limits ? [[lo - pad, lo], [hi, hi + pad]] : [];
+    limits(limits, restDeg) {
+      const known = !!limits && Number.isFinite(restDeg); // either missing: sense/rest unknown, no angle from a guess
+      rest = known ? restDeg : null;
+      sense = known ? crankSense(limits) : null;
+      const lo = known ? rest - sense.hi : 0, hi = known ? rest - sense.lo : 0; // θ = rest − own: the limits swap
+      const pad = known ? 0.12 * (hi - lo) : 0;
+      cs.range = known ? [lo - pad, hi + pad] : { sym: 30 };
+      cs.ticks = known ? [lo, 0, 90, hi].filter((t) => t >= lo && t <= hi) : undefined;
+      cs.bands = known ? [[lo - pad, lo], [hi, hi + pad]] : [];
       feed.redraw();
     },
     // every frame: the S size's values and the collapsed title's lag
