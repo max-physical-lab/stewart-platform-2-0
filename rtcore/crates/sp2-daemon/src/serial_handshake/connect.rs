@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use sp2_core::engine::StatusSnapshot;
@@ -142,6 +142,8 @@ pub fn handshake(
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
+    use std::sync::atomic::Ordering;
+
     use sp2_core::LEGS;
 
     use super::*;
