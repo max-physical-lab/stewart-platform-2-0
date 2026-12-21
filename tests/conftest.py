@@ -256,10 +256,10 @@ def _no_emulator_left_running():
 
 @pytest.fixture
 def real_start_check_off(monkeypatch):
-    """Opt-out for a test whose subject is not the runner: it opens a REAL machine on the Python runner, which every REAL open refuses
-    (machsel.require_rtcore: the start's fail-fast and _open_link's gate, #1346 A2, #1429). Named and per test, so a new hub test cannot
-    bypass the check unseen. Removed with the Python runner (#1303); tests/test_real_start_runner.py and
-    tests/test_relink_rtcore_gate.py run the real check."""
+    """Opt-out for a test whose subject is not the runner gate: it opens a REAL machine to judge something else, and
+    machsel.require_rtcore (which asks the rtclient env afresh whether a runnable daemon exists, #1346 A2, #1429, #1456) would
+    refuse that open for a reason the test is not about. Named and per test, so a new hub test cannot bypass the check unseen.
+    tests/test_real_start_runner.py and tests/test_relink_rtcore_gate.py run the real check."""
     from host.session import machsel
 
     monkeypatch.setattr(machsel, "require_rtcore", lambda: None)

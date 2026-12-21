@@ -26,8 +26,16 @@
 #                           emu_child_imports). Each scan reads its per-file facts from tests/scanfacts.py (cached by the file's content, on this
 #                           machine): a run parses the files that changed, and its verdict is the cold run's. hub-imports and real-imports: a
 #                           fresh process imports the hub / the real modules and names what got loaded (10 s each, so one stage each). They see no
-#                           built products (SP2_ASSETS_DIR). Left out: test_write_path_guard (85 s), the tests that need built web/assets
-#                           (test_imports, test_calib, test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
+#                           built products (SP2_ASSETS_DIR). The rules stage also holds test_python_runner_retired (the #1303 tombstone),
+#                           test_regen (the .gitattributes driver list is regen.py's table) and test_jobdesk_rules (.jobdesk.toml's own
+#                           regexes). test_write_path_guard rescans host/** (66 s measured): its own stage, only when the diff touches
+#                           host/ (or --all). Left out: the tests that need built web/assets (test_imports, test_calib,
+#                           test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
+#   regression, step-trailer
+#                           the two range checks CI used to run alone (lint.yml), so land passed what main's CI then failed:
+#                           a Fixes commit that changes production code carries a test or a No-test trailer
+#                           (tools/regression_test_check.py, #156); a cad/*.step change carries Shapr3D-export:/Vendor-model:
+#                           (tools/step_trailer_check.py, rule 7). Both judge $base..HEAD here, as they judged the pushed range there.
 #   regen                   tools/regen.py --check: the files the repo derives from its own code (the page's verb rows, the power fixtures, the refusals, the
 #                           firmware test vectors) are what their generators make now; the fix is `sh tools/regen.sh` (one table, #1017)
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, lizard
@@ -125,6 +133,8 @@ step complexity uv run python -I tools/complexity_gate.py
 # every "only shrinks" allowance file, judged against BASE (not the tree that raised it): no new key, no raised count (tools/allowance_gate.py, audit-5)
 step allowances uv run python -I tools/allowance_gate.py "$base"
 step test_weaken uv run python -I tools/test_weaken_check.py "$base" HEAD  # CLAUDE.md §9: no weakened test without its trailer; refactors change no test
+step regression uv run python -I tools/regression_test_check.py "$base" HEAD  # #156: a fix commit brings its test or a No-test trailer (was CI-only: land passed what main's CI failed)
+step step-trailer uv run python -I tools/step_trailer_check.py "$base" HEAD  # rule 7: a cad/*.step change carries its Shapr3D-export:/Vendor-model: trailer (was CI-only)
 # CLAUDE.md rule 11: a migration's old paths take no added line while it is open; items and old paths leave it only with a trailer or once their files are gone (the mapped tests run in jobdesk's parity-proof)
 step migration uv run python -I tools/migration_gate.py "$base" HEAD
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
@@ -191,7 +201,12 @@ stage_basedpyright() {
 }
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
 # each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed.
-step rules $pt tests/test_jobdesk_guard.py tests/test_migration_gate.py tests/test_migration_proof.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py
+step rules $pt tests/test_jobdesk_guard.py tests/test_migration_gate.py tests/test_migration_proof.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_python_runner_retired.py tests/test_regen.py tests/test_jobdesk_rules.py
+# test_write_path_guard rescans host/** (66.6 s measured by jobdesk test, 12-21): too slow for every lint, so it runs only when the
+# diff touches host/ -- its whole subject -- or under --all. $pyfiles is Tier 1's changed-.py list.
+if [ -n "$all" ] || printf '%s\n' "$pyfiles" | grep -q '^host/'; then
+  step write-guard $pt tests/test_write_path_guard.py
+fi
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
 step basedpyright stage_basedpyright  # (the biggest step, ~1.4 GB warm and 2.2 cold)
