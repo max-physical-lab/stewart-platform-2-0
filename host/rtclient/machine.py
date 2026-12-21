@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import math
 from collections import deque
 from dataclasses import replace
@@ -15,6 +16,7 @@ from typing import Any, NamedTuple
 import numpy as np
 
 from core import paths
+from host import jsonlog
 from host.base import stallctx
 from host.base.rate import HOST_HZ
 from host.link import stopnote, wire
@@ -38,6 +40,8 @@ SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations
 # the daemon's telemetry leaves every TELEM_STRIDE ticks of its loop (rtcore sp2-daemon rt_loop.rs TELEM_STRIDE; tests/test_rtclient_open_deadline.py
 # holds the two equal). The loop paces on link time and waits for nothing else: not the serial link, telemetry flows with the link down.
 TELEM_STRIDE = 16
+
+_log = logging.getLogger(__name__)
 
 
 def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
@@ -374,12 +378,21 @@ class RtMachine:
     def _on_stop_outcome(self, ev: dict[str, Any]) -> None:
         """A stop sp2-daemon wrote to the board and how it ended (rtcore stop_owed.rs `outcome`, #1303): `stop` when the board took it,
         `stop_refused` when it answered with a refusal, `stop_failed` when it was not written or no reply came. `cause` is who decided it
-        (operator, client_eof, connect, link_loss, trip; and host_died, the host's own stop_failed when its stop did not reach the daemon:
-        host/served/rtrun.py `_died`); `why` is the daemon's text, with the board's words."""
-        self.log.add(
-            "stop" if ev.get("ok") else "stop_refused" if ev.get("refused") else "stop_failed",
-            cause=str(ev.get("cause", "")),
-            why=str(ev.get("text", "")),
+        (operator, client_eof, connect, link_loss, trip, recovery; and host_died, the host's own stop_failed when its stop did not reach the
+        daemon: host/served/rtrun.py `_died`); `why` is the daemon's text, with the board's words. The stop that took is also who stopped
+        the machine (host/link/stopnote.py daemon_stop: frame.board and status say it, #1665) and is said in the hub log, where a stop
+        otherwise left no line."""
+        cause, text = str(ev.get("cause", "")), str(ev.get("text", ""))
+        kind = "stop" if ev.get("ok") else "stop_refused" if ev.get("refused") else "stop_failed"
+        self.log.add(kind, cause=cause, why=text)
+        self.link.stopped = stopnote.daemon_stop(self.link.stopped, cause, text, self.clock.now(), bool(ev.get("ok")))
+        jsonlog.event(
+            _log,
+            logging.INFO if ev.get("ok") else logging.WARNING,
+            "machine_stop",
+            f"sp2-daemon: {kind} ({cause}): {text}",
+            cause=cause,
+            outcome=kind,
         )
         with self._stops:
             self._stops_heard += 1

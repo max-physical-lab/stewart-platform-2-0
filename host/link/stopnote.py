@@ -1,5 +1,7 @@
 """Who stopped the machine (#777): the one record of the stop that did it, kept where every POWER is written (host/rtclient/machine.py `power`), so a page's Stop, the host's own and a lost link's all pass it. A caller that knows who is behind a stop says so around its write
-(`author`: host/served/stopadmission.py run_stop); any other stop is the host's own."""
+(`author`: host/served/stopadmission.py run_stop); any other host-written stop is the host's own. A stop sp2-daemon decides and writes itself
+(a trip, a recovery whose evidence expired, a lost link: its `stop_outcome`) is recorded by `daemon_stop` at the same place, with the
+daemon's cause: the first stop since the machine was last driven is the one that stopped it, whichever side wrote it (#1665)."""
 
 from __future__ import annotations
 
@@ -99,6 +101,16 @@ def noted(board: dict, machine: Any) -> dict:
         return board
     last: Stop | None = link.stopped
     return board if last is None else {**board, "cause": last.cause, "why": last.words()}
+
+
+def daemon_stop(last: Stop | None, cause: str, text: str, now: float, ok: bool) -> Stop | None:
+    """The record after sp2-daemon reports a stop it wrote (`stop_outcome`, host/rtclient/machine.py `_on_stop_outcome`): a stop the board
+    took (`ok`) decides who stopped the machine, under the daemon's cause (trip, recovery, link_loss, client_eof, connect) and its words; a
+    refused or failed one stopped nothing. An `operator` stop is the host's own written stop, which `written` already recorded with its
+    author, so it adds nothing here. First since the last drive wins, as in `written`."""
+    if last is not None or not ok or cause == "operator":
+        return last
+    return Stop(cause, f"sp2-daemon ({cause}: {text})" if text else f"sp2-daemon ({cause})", now)
 
 
 def written(last: Stop | None, action: str, now: float) -> Stop | None:

@@ -38,6 +38,25 @@ def test_a_stop_nobody_claimed_is_the_hosts_own():
     assert stopnote.client("gui", None) == ("playground", "the playground (power stop)")
 
 
+def test_a_daemon_stop_is_who_stopped_the_machine_and_no_host_stop_replaces_it():
+    """#1665: a stop sp2-daemon decided itself (its recovery evidence expired) is recorded with the daemon's cause; a later host-written
+    stop (a script's own cleanup press) does not replace it as who stopped the machine."""
+    last = stopnote.daemon_stop(None, "recovery", "the board accepted it", 398.5, True)
+    assert last is not None and (last.cause, last.by) == ("recovery", "sp2-daemon (recovery: the board accepted it)")
+    assert stopnote.written(last, "stop", 401.2) is last
+    assert stopnote.daemon_stop(last, "trip", "the board accepted it", 399.0, True) is last
+    said = stopnote.noted(STOPPED, Machine(last))
+    assert (said["cause"], said["why"]) == (
+        "recovery",
+        "stopped by sp2-daemon (recovery: the board accepted it) at t=398.5 s",
+    )
+
+
+def test_only_a_taken_daemon_stop_counts_and_an_operator_stop_is_the_hosts_to_record():
+    assert stopnote.daemon_stop(None, "trip", "the board refused it", 1.0, False) is None
+    assert stopnote.daemon_stop(None, "operator", "the board accepted it", 1.0, True) is None
+
+
 def test_only_a_client_stop_requests_a_board_outcome():
     seen = []
     session = session_stub(

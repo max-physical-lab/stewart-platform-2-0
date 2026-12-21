@@ -118,6 +118,32 @@ def test_a_stop_outcome_is_logged_as_stop_stop_refused_or_stop_failed_with_its_c
     assert log.events("rt_event_unknown") == []
 
 
+def test_a_daemon_stop_outcome_records_who_stopped_the_machine_and_says_it_in_the_hub_log(
+    caplog: pytest.LogCaptureFixture,
+):
+    """#1665: a stop sp2-daemon wrote on its own (recovery expired) is the recorded stop (stopnote.daemon_stop, through the machine's
+    link.stopped, so frame.board and status name it), and the hub log gets the line the link log alone used to keep."""
+    import logging
+
+    from host.link import stopnote
+
+    _log, m = _machine()
+    with caplog.at_level(logging.INFO):
+        m.handle_event(
+            {
+                "event": "stop_outcome",
+                "cause": "recovery",
+                "ok": True,
+                "refused": False,
+                "text": "the board accepted it",
+            }
+        )
+    last = m.link.stopped
+    assert last is not None and last.cause == "recovery" and "the board accepted it" in last.by
+    assert any("recovery" in r.getMessage() for r in caplog.records)  # (the hub log's line)
+    assert stopnote.written(last, "stop", 999.0) is last  # (a later host-written stop does not replace it)
+
+
 def test_a_tube_exit_is_logged_with_its_pose_and_distance():
     """#1539: the daemon's pose filter stood outside the error ball of the certified stream targets: one row per excursion, never dropped."""
     log, m = _machine()
