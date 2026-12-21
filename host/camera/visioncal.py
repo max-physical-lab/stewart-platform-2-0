@@ -100,10 +100,12 @@ class VisionCal:
         self.on = False
         self.slip = SlipGuard(live)  # every recorded row judged for a crank slipped past its encoder (#374)
         self.stream: VisionStream | None = None  # Live's rows (set_live)
-        self._coverage_lock = threading.Lock()
-        self._coverage_epoch = 0
-        self._coverage_after = time.monotonic()
-        self._coverage_session = live.session
+        self._coverage_lock, self._coverage_epoch, self._coverage_after, self._coverage_session = (
+            threading.Lock(),
+            0,
+            time.monotonic(),
+            live.session,
+        )
         self._session_after = self._coverage_after
         self._coverage_at: float | None = None
         self._coverage_seen: float | None = None
@@ -235,8 +237,7 @@ class VisionCal:
             self._coverage_session = current
             self._coverage_epoch += 1
             self._session_after = self._coverage_after = time.monotonic()
-            self._coverage_at = self._coverage_seen = None
-            self._coverage_reason = "the session changed"
+            self._coverage_at, self._coverage_seen, self._coverage_reason = None, None, "the session changed"
 
     def coverage_gap(self, reason: str = "camera stream gap or failure") -> None:
         """Invalidate evidence, including results still queued before this gap."""
@@ -425,8 +426,7 @@ class VisionCal:
         `who`/`client`: the page that asked (the write records it). `epoch`: the Stop count the command was admitted under (a Stop since cancels it)."""
 
         def arm() -> None:  # (before the thread is woken: it reads them the moment it wakes)
-            self.issuer, self.epoch = (who, client), epoch
-            self.result = None
+            self.issuer, self.epoch, self.result = (who, client), epoch, None
 
         self._ask("calibrate", arm)
 
@@ -538,7 +538,7 @@ class VisionCal:
                 self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
                 self._checked(self._proof(self.result))
             else:
-                self._checked(zerocheck.run_guarded(self))
+                self._checked(self._check())
             if (
                 self.calibration_light
                 and self.live.session is session
@@ -553,7 +553,18 @@ class VisionCal:
         turns, near home it trusts); one that did not pass leaves them as they were."""
         if not out.get("ok"):
             return {"ok": False, "msg": f"calibrate did not pass, the zeros stay as they were: {out.get('msg', '')}"}
-        return {"ok": True, "msg": out.get("msg", "")} if out.get("near") else zerocheck.run_guarded(self)
+        return {"ok": True, "msg": out.get("msg", "")} if out.get("near") else self._check()
+
+    def _check(self) -> dict:
+        """The zero check's outcome, or its failure said in the outcome (#1690 round 3, rule 13): `run` is contracted never to raise, but a
+        non-ValueError past its catches (a malformed row) must still land in `check` — never a lost result beside an ok calibrate."""
+        try:
+            return zerocheck.run(self)
+        except Exception as e:  # noqa: BLE001 (the failure is the result: said, with how to retry)
+            return {
+                "ok": False,
+                "msg": f"zero check failed ({type(e).__name__}: {e}): the zeros stay as they were; ask again",
+            }
 
     def _checked(self, out: dict) -> None:
         """The zero check's outcome kept (`check`) and said: the zeros' flags tell only whether it passed (#432)."""

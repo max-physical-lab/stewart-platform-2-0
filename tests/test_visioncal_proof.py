@@ -3,6 +3,7 @@ ratchet): a check that raises is reported in the check result, never lost beside
 
 import json
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,7 +11,22 @@ from host.calrun import zerocheck
 from host.cal.calstore import CalStore
 from host.camera import visionzero
 from host.camera.visioncal import VisionCal
-from tests.test_visioncal import _CountingJudge, _live
+from tests.livestub import host_stub, live_stub, session_stub
+from tests.test_visioncal import Judge
+
+
+def proof_live():
+    """The served live as VisionCal reads it (tests/test_visioncal.py's _live, kept local: no private reach across test modules)."""
+    return live_stub(session=session_stub(host=host_stub(), applied=SimpleNamespace(geom=None)))
+
+
+class CountingJudge(Judge):
+    def __init__(self):
+        super().__init__()
+        self.closed = 0
+
+    def close(self):
+        self.closed += 1
 
 
 @pytest.fixture
@@ -35,7 +51,7 @@ def test_a_check_that_raises_is_reported_in_the_check_result(store, tmp_path, mo
         raise RuntimeError("plate exploded (test)")
 
     monkeypatch.setattr(zerocheck, "run", boom)
-    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=_CountingJudge())
+    vc = VisionCal(proof_live(), {}, store_path=str(store), log_dir=tmp_path, worker=CountingJudge())
     vc.start()
     try:
         vc.calibrate()
