@@ -36,7 +36,8 @@ reserve = "p90"
 cpu = 2
 
 # CLAUDE.md rule 11 (tools/migration_proof.py): every mapped test of a migration (docs/parity/*.json) passes. A no-op unless the diff touches
-# a migration (its paths, its mapped tests' files, its switch) or a migration turns done; the daily report runs it with --full.
+# a migration (its paths, its mapped tests' files, its switch) or a migration turns done. The daily report only reads the parity JSON
+# (tools/dailyparity.py); a full manual proof is `jobdesk parity-proof --full`.
 # Its Rust proofs run cargo: the Mac nodes carry it, a rented Linux node does not (#1299, the land failed there): needs = darwin.
 [task.parity-proof]
 cmd = "uv run python -m tools.migration_proof"
