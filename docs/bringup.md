@@ -146,7 +146,7 @@ The lease (`hwc.serve.lease`, `host/session/leasing.py`) says who commands: ever
 | | |
 |---|---|
 | Measured | per crank the encoder zero error `z` (6 offsets, `Cal.zero`): the crank the camera sees minus the crank the encoder reads, at rest |
-| How | the vision zero: `host/camera/visionzero.py` (two trusted stills whose camera cranks agree within `camnoise.AGREE_DEG`; all six legs' whole turns and fractions written from their mean through `host/calrun/rezero.py` — the camera is the authority, no encoder agreement gates it); on files and in the sim `ident/step_zero.py` (step `zero`) |
+| How | the vision zero: `host/camera/visionzero.py` (two trusted stills whose camera cranks agree within `camnoise.AGREE_DEG`; all six legs' whole turns written from their mean, and the fractions too near home only (`keep_fraction` away from home) through `host/calrun/rezero.py` — the camera is the authority, no encoder agreement gates it); on files and in the sim `ident/step_zero.py` (step `zero`) |
 | Safety | nothing moves: the G474 relabels its frame (ORIGIN); the plate stands still |
 | Sets | `Cal.zero` → `Host.cal` (the host trims by it at rest, `host/session/host.py _retrim`); the plate's own level is the IMU's (`imu.level_rad`, `host/cal/imucal.py`, adopted by `imurec level`: its one writer) |
 | Accept | §0.1 gate: two stills agree; residual tilt ≤ 0.1° and pose ≤ 0.5 mm / 0.12° (the zero's covariance through `calibrate.check`) |
