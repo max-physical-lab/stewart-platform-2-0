@@ -114,6 +114,40 @@ def test_crank_check_is_none_without_zero_deg_and_a_number_with_one(tmp_path):
     assert tape_export.crank_check(tape.read(str(zeroed))) is not None
 
 
+def _legs_with_zero_deg(tmp_path, value):
+    """The legs fixture tape with `zero_deg` replaced by `value` in its header line (#1677)."""
+    src = legs_tape0(tmp_path / "legs.jsonl")
+    lines = [json.loads(x) for x in open(src)]
+    lines[0]["zero_deg"] = value
+    bad = tmp_path / "badzero.jsonl"
+    bad.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    return bad
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "not-a-list",  # unparsable: np.asarray(..., float) raises
+        {"deg": [0.0] * 6},  # unparsable: a dict is not a float either
+        [0.0, 0.0],  # wrong shape: two legs, not six
+        [[0.0] * 6],  # wrong shape: (1, 6), not (6,)
+        1.5,  # wrong shape: a scalar, not (6,)
+    ],
+)
+def test_crank_check_is_none_for_an_unusable_zero_deg(tmp_path, value):
+    """#1677: `_zero_deg`'s contract is None for every header zero offset that carries nothing usable, unparsable or wrong-shaped
+    alike: the crank check is then unknown, never a crash and never a guessed zero."""
+    assert tape_export.crank_check(tape.read(str(_legs_with_zero_deg(tmp_path, value)))) is None
+
+
+def test_a_legs_tape_with_an_unparsable_zero_deg_is_refused(tmp_path):
+    """#1677: an unparsable zero_deg refuses the legs export with the zero_deg refusal, not numpy's conversion error."""
+    bad = _legs_with_zero_deg(tmp_path, "not-a-list")
+    with pytest.raises(ValueError, match="zero_deg"):
+        tape_export.export(bad, tmp_path / "runs")
+    assert not (tmp_path / "runs").exists()
+
+
 def served_run(n: int = 1000):
     """A served script's RunLog of `n` ticks at 200 Hz from 50 s: a small wave, one HEALTH frame pair, one camera frame pair."""
     from host.tapes.runlog import BUS_FIELDS, FIELDS, LEG_FIELDS, Health, RunLog

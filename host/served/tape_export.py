@@ -142,7 +142,10 @@ def _zero_deg(rec: TapeFile) -> np.ndarray | None:
     z = rec.header.get("zero_deg")
     if z is None:
         return None
-    z = np.asarray(z, float)
+    try:
+        z = np.asarray(z, float)
+    except (TypeError, ValueError):
+        return None
     return z if z.shape == (6,) else None
 
 
