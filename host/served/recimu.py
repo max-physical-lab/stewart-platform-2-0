@@ -65,6 +65,7 @@ class ImuStream:
         self.starter = None if was_on and known else threading.Thread(target=self._begin, name="imu-start", daemon=True)
         self._end: threading.Thread | None = None
         self._given_up = False
+        self._give_lock = threading.Lock()  # the starter's refusal stop and a holder's detach stop claim the give-up here, one of them only
         if self.starter is not None:
             with share.lock:
                 share.starter = self.starter
@@ -108,17 +109,27 @@ class ImuStream:
         else:
             self.report["stopped"] = answer == "ok imu rate=0"
 
+    def _claim_give_up(self) -> bool:
+        """This hold's one give-up, claimed atomically: the starter (on a refusal) and the holder (at its stop) stop
+        from different threads, and only the first claim reaches `give` — a second would take the share twice."""
+        with self._give_lock:
+            if self._given_up:
+                return False
+            self._given_up = True
+            return True
+
     def stop(self) -> None:
         """Give up this hold. The last one out turns off a stream a recording turned on, on a thread of its own. Does not wait; `settle` does."""
-        if not self._given_up:
-            self._given_up = True
+        if self._claim_give_up():
             self._end = give(self.share, lambda: self._ask("imu 0", "stop"), self._gate)
 
     def settle(self, timeout: float = 2 * ANSWER_S + 0.5) -> None:
-        """Wait (bounded) for the start's answer and the stop's, so the report is what the ESP said."""
-        for th in (self.starter, self._end):
-            if th is not None:
-                th.join(timeout)
+        """Wait (bounded) for the start's answer and the stop's, so the report is what the ESP said. The starter is
+        joined first: its refusal stop may start the give thread and set `_end` while settle waits."""
+        if self.starter is not None:
+            self.starter.join(timeout)
+        if self._end is not None:
+            self._end.join(timeout)
 
 
 def begin(machine) -> ImuStream | None:
@@ -180,8 +191,7 @@ class ObserverStream(ImuStream):
         return "ready"
 
     def stop(self) -> None:
-        if not self._given_up:
-            self._given_up = True
+        if self._claim_give_up():
 
             def stop_owned() -> None:
                 heard = self.link.on_aux

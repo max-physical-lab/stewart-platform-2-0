@@ -12,7 +12,7 @@ import json
 import threading
 from collections import deque
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -915,3 +915,99 @@ def test_a_window_whose_ranges_send_is_refused_starts_nothing_and_holds_nothing(
     with pytest.raises(espaux.Full, match="transmit buffer is full"):
         imuwindow.read_texts(machine)
     assert esp.sent == [] and not esp.stream and recimu.share_of(esp.on_aux).n == 0
+
+
+class _HeldCheck:
+    """`_given_up` whose first read on the starter thread waits: the refusal's stop is held between its check and its
+    set while the holder's detach stop runs (the two stops come from different threads since #1698)."""
+
+    def __init__(self, starter):
+        self.starter_ident = starter.ident
+        self.entered, self.release, self.other_checked = threading.Event(), threading.Event(), threading.Event()
+        self._held_once = False
+
+    def __bool__(self) -> bool:
+        if threading.get_ident() == self.starter_ident and not self._held_once:
+            self._held_once = True
+            self.entered.set()
+            self.release.wait(5)
+        else:
+            self.other_checked.set()
+        return False
+
+
+def test_a_refusal_and_a_detach_stopping_together_give_the_share_up_once(monkeypatch):
+    """The starter's refusal stop and the holder's detach stop race: exactly one of them gives the share up, so `n`
+    ends at 0 (not -1) however the check-and-set interleaves."""
+    esp = Esp([0, 0, 8192], stream=False)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    allow_refusal = threading.Event()
+    gives: list[int] = []
+    gave = threading.Event()
+    given = recimu.give
+
+    def send(_link, text, wait):
+        if text == f"imu {recimu.IMU_HZ}":
+            assert allow_refusal.wait(5)
+            raise espaux.Full("esp: transmit buffer is full")
+        return esp.esp(text, wait)
+
+    def counting_give(*args, **kwargs):
+        gives.append(1)
+        gave.set()
+        return given(*args, **kwargs)
+
+    monkeypatch.setattr(espaux, "send", send)
+    monkeypatch.setattr(recimu, "give", counting_give)
+    bad = recimu.begin(machine)
+    assert bad is not None and bad.starter is not None
+    held = _HeldCheck(bad.starter)
+    bad._given_up = cast(Any, held)  # (the swap before the refusal lands: the starter is still held in its send)
+    allow_refusal.set()
+    assert held.entered.wait(5)  # the starter is between the check and the set
+    detach = threading.Thread(target=bad.stop, name="detach-stop", daemon=True)
+    detach.start()
+    if held.other_checked.wait(0.5):  # (an unchecked race checks at once; a lock-guarded one waits and never checks)
+        assert gave.wait(5)  # the detach's give is in: its set is done
+    held.release.set()
+    detach.join(5)
+    bad.settle()
+    assert not detach.is_alive()
+    assert gives == [1] and esp.on_aux.share.n == 0
+
+
+def test_settle_waits_for_the_give_thread_the_starter_starts(monkeypatch):
+    """`settle` joins the starter first and only then reads `_end`: a refusal whose stop starts the give thread
+    (a newer starter holds the share, so ours was not cleared) is waited for, not left sending after settle."""
+    share = espaux.Share()
+    share.n, share.ours = 1, True  # (begin already counted this hold)
+    allow_refuse, stop_entered, stop_finish = threading.Event(), threading.Event(), threading.Event()
+
+    def send(_link, text, wait):
+        if text == IM.RANGE.command:
+            return {"lines": [{"text": CFG}]}
+        if text == f"imu {recimu.IMU_HZ}":
+            assert allow_refuse.wait(5)
+            raise espaux.Full("esp: transmit buffer is full")
+        if text == "imu 0":
+            stop_entered.set()
+            assert stop_finish.wait(5)
+            return {"lines": [{"text": "ok imu rate=0"}]}
+        raise AssertionError(text)
+
+    monkeypatch.setattr(espaux, "send", send)
+    stream = recimu.ImuStream(SimpleNamespace(on_aux=None), share, was_on=False)
+    superseded = threading.Thread(target=lambda: None)
+    superseded.start()
+    superseded.join()
+    share.starter = superseded  # (a newer starter's claim: this refusal does not clear `ours`)
+    settling = threading.Thread(target=lambda: stream.settle(timeout=10.0), name="settle-test", daemon=True)
+    settling.start()
+    allow_refuse.set()
+    assert stop_entered.wait(5)  # the starter's give thread is sending `imu 0`
+    settling.join(0.5)
+    assert settling.is_alive(), "settle returned while the starter's give thread was still sending"
+    stop_finish.set()
+    settling.join(5)
+    assert not settling.is_alive()
+    assert stream.report["stopped"] is True and share.n == 0 and not share.ours
