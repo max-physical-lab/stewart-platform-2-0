@@ -19,6 +19,9 @@ class _Clock:
     def __init__(self):
         self.slept = 0.0
 
+    def now(self):
+        return self.slept
+
     def sleep(self, seconds):
         self.slept += seconds
 
@@ -26,10 +29,11 @@ class _Clock:
 class _Machine(MachineStub):
     def __init__(self, reads, state="off"):
         super().__init__()
-        self._reads, self.state = list(reads), state
+        self._reads, self.state, self._i = list(reads), state, 0
 
     def status(self):
-        q = self._reads.pop(0) if len(self._reads) > 1 else self._reads[0]
+        q = self._reads[self._i % len(self._reads)]  # (cycling: still() polls until its settling bound)
+        self._i += 1
         return Status(np.zeros(6), np.asarray(q, float), state=self.state)
 
 
