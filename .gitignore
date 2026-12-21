@@ -7,6 +7,14 @@ web/assets/
 web/.assets-*/
 .pio/
 design/out/
+
+# REAL room footage is never committed (CLAUDE.md §5); tests/test_repo_rules.py holds the same list
+*.mp4
+*.mov
+*.avi
+*.webm
+*.mkv
+*.m4v
 .hwc-web
 .hwc-ops
 .strict-gate-cache.*

@@ -449,6 +449,20 @@ def test_pyproject_names_existing_test_files() -> None:
     assert not missing, f"pyproject.toml names test files that do not exist: {missing}"
 
 
+ROOM_FOOTAGE_SUFFIXES = (".mp4", ".mov", ".avi", ".webm", ".mkv", ".m4v")
+
+
+def test_room_footage_is_git_ignored_and_untracked() -> None:
+    """CLAUDE.md §5: REAL video never enters git (public repo, #1281). Every video suffix is ignored by .gitignore, so a
+    recording written next to the code cannot be staged by `git add -A`; and no tracked file carries one."""
+    for suffix in ROOM_FOOTAGE_SUFFIXES:
+        probe = f"runs/room-capture{suffix}"
+        hit = subprocess.run(["git", "check-ignore", "-q", probe], cwd=ROOT, capture_output=True)
+        assert hit.returncode == 0, f"{probe} is not git-ignored: add `*{suffix}` to .gitignore"
+    footage = tracked(*ROOM_FOOTAGE_SUFFIXES)
+    assert not footage, f"room footage is tracked (git rm --cached it, and keep it outside git): {footage}"
+
+
 # The comment-citation guard's logic is tests/cite_guard.py; this file holds its tests and the hwc pin it resolves against.
 def locked_hwc_rev() -> str:
     """The hwc rev uv.lock pins: the `#sha` of its git source."""
