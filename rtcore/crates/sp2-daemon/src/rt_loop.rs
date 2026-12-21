@@ -2196,7 +2196,11 @@ mod tests {
         );
     }
 
-    /// The tube overflow of the last tick is kept where the ipc thread reads it for the host (#1675).
+    /// The tube overflow of the last tick is kept where the ipc thread reads it for the host (#1675):
+    /// a stream racing ahead of the filter at 10 mm a tick (as tube.rs's own test feeds its chain),
+    /// more targets than the chain's 256 rooms — the filter follows at its accel allowance, the
+    /// targets it has not reached pile past the chain's room, and the count the last tick reports
+    /// is not zero. Deleting the store in `control_step` turns this red.
     #[test]
     fn the_tube_overflow_of_the_last_tick_is_kept_for_the_host() {
         let ik = symmetric_ik();
@@ -2205,10 +2209,33 @@ mod tests {
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         t += DT;
-        let out = bench.tick_at(t, t, Some(status(10, BoardState::On, t, q0)));
+        let mut out = bench.tick_at(t, t, Some(status(10, BoardState::On, t, q0)));
+        for i in 1..=400u32 {
+            t += DT;
+            let mut pose = ZERO_POSE;
+            pose[0] = f64::from(i) * 10.0;
+            bench.cmd(
+                9000 + u64::from(i),
+                EngineCmd::SetPoseTarget {
+                    pose,
+                    expires_at: t + 0.5,
+                },
+            );
+            out = bench.tick_at(
+                t,
+                t,
+                Some(status((10 + i) as u16, BoardState::On, t, q0)),
+            );
+        }
+        assert!(
+            out.tube_overflow > 0,
+            "400 targets at 10 mm a tick past a 256-deep chain overflow it, got {}",
+            out.tube_overflow
+        );
         assert_eq!(
             bench.ch.tube_overflow.load(Ordering::Relaxed),
-            out.tube_overflow
+            out.tube_overflow,
+            "the last tick's overflow is the count kept for the host"
         );
     }
 }
