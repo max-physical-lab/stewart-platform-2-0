@@ -33,12 +33,22 @@ pub enum ControlMode {
         target: [f64; LEGS],
         expires_at: f64,
     },
+    /// Braking a trajectory in crank space (`tick.rs`): a trajectory has no pose-filter velocity to brake
+    /// with, so a Hold that froze its setpoint dropped the commanded crank speed to zero in one tick and the
+    /// accel guard read v/dt on the stop itself (#1684). From `q0` at `t0` along `v0` (rad/s), decelerating
+    /// linearly to rest over `dur`, then a Hold at the stopped pose.
+    CrankBrake {
+        q0: [f64; LEGS],
+        v0: [f64; LEGS],
+        t0: f64,
+        dur: f64,
+    },
 }
 
 impl ControlMode {
     pub fn kind(self) -> ModeKind {
         match self {
-            Self::Hold { .. } | Self::PoseBrake => ModeKind::Hold,
+            Self::Hold { .. } | Self::PoseBrake | Self::CrankBrake { .. } => ModeKind::Hold,
             Self::Trajectory { .. } => ModeKind::Trajectory,
             Self::PoseStream { .. } => ModeKind::PoseStream,
         }

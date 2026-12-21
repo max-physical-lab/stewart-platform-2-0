@@ -8,7 +8,7 @@ use crate::clock::ClockModel;
 use crate::kin::{CrankIK, LashIK, ZERO_POSE};
 use crate::safety::turnjump::{Relabel, TurnJudge};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
-use crate::tag_grid::filter_spacing_window;
+use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 use crate::wire::{BoardState, QOK_ALL};
 
 use super::gyro::{GyroAlarm, ImuFeed};
@@ -20,6 +20,9 @@ use super::state::{
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
 use super::tube::{Tube, TubeExit};
+
+/// A commanded crank slower than this (deg/s) is at rest: a Hold needs no brake (`host/session/brake.py` STILL).
+const STILL_DEG_S: f64 = 0.05;
 
 pub struct ControlEngine {
     pub ik: CrankIK,
@@ -33,6 +36,11 @@ pub struct ControlEngine {
     pub mode: ControlMode,
     pub setpoint: [f64; LEGS],
     pub q: [f64; LEGS],
+    /// The last tick's raw (pre-trim) crank angles and their time, and the velocity between the last two:
+    /// what a Hold during a trajectory brakes from (`enter_crank_brake`, #1684).
+    last_raw_q: [f64; LEGS],
+    last_raw_t: f64,
+    raw_vel: [f64; LEGS],
     pub trim: TrimState,
     fk_guess: [f64; LEGS],
     far_t: f64,
@@ -112,6 +120,9 @@ impl ControlEngine {
             mode: ControlMode::Hold { pose: ZERO_POSE },
             setpoint: ZERO_POSE,
             q: q0,
+            last_raw_q: q0,
+            last_raw_t: f64::NAN,
+            raw_vel: [0.0; LEGS],
             trim: TrimState::new(rate_hz),
             fk_guess: ZERO_POSE,
             far_t: f64::NEG_INFINITY,
@@ -182,25 +193,11 @@ impl ControlEngine {
         match cmd {
             EngineCmd::Stop => {
                 self.trim.frozen = true;
-                self.mode = ControlMode::Hold {
-                    pose: self.setpoint,
-                };
-                self.stream_expired = false;
+                self.brake_or_hold();
                 true
             }
             EngineCmd::Hold => {
-                if matches!(
-                    self.mode,
-                    ControlMode::PoseStream { .. } | ControlMode::PoseBrake
-                ) && self.pose_filter.is_moving()
-                {
-                    self.mode = ControlMode::PoseBrake;
-                } else {
-                    self.mode = ControlMode::Hold {
-                        pose: self.setpoint,
-                    };
-                }
-                self.stream_expired = false;
+                self.brake_or_hold();
                 true
             }
             EngineCmd::StartTrajectory { start_t } => {
@@ -208,6 +205,7 @@ impl ControlEngine {
                     || self.traj.is_empty()
                     || self.lost_pose
                     || !start_t.is_finite()
+                    || matches!(self.mode, ControlMode::CrankBrake { .. })
                 {
                     return false;
                 }
@@ -226,6 +224,7 @@ impl ControlEngine {
                     || self.lost_pose
                     || !expires_at.is_finite()
                     || !pose.iter().all(|v| v.is_finite())
+                    || matches!(self.mode, ControlMode::CrankBrake { .. })
                 {
                     return false;
                 }
@@ -254,6 +253,53 @@ impl ControlEngine {
                 true
             }
         }
+    }
+
+    /// The mode a Hold/Stop leaves the engine in: a moving stream brakes through its filter, a moving
+    /// trajectory brakes in crank space (#1684: freezing its setpoint read v/dt on the accel guard), anything
+    /// at rest holds where it stands. While it brakes, `apply_cmd` refuses a new motion: taking it would
+    /// discard the brake's velocity in one tick, the same reading.
+    fn brake_or_hold(&mut self) {
+        if matches!(
+            self.mode,
+            ControlMode::PoseStream { .. } | ControlMode::PoseBrake
+        ) && self.pose_filter.is_moving()
+        {
+            self.mode = ControlMode::PoseBrake;
+        } else if matches!(
+            self.mode,
+            ControlMode::Trajectory { .. } | ControlMode::CrankBrake { .. }
+        ) && self.enter_crank_brake()
+        {
+            // `enter_crank_brake` set the mode.
+        } else {
+            self.mode = ControlMode::Hold {
+                pose: self.setpoint,
+            };
+        }
+        self.stream_expired = false;
+    }
+
+    /// Enters `CrankBrake` from the last tick's raw crank velocity, decelerating at the spacing-ratio cap so
+    /// the board's reading of the brake stays under `A_G` at any spacing in the window (`tag_grid`). At rest
+    /// (or with no tick to measure a velocity from) there is nothing to brake.
+    fn enter_crank_brake(&mut self) -> bool {
+        let vmax_deg = self
+            .raw_vel
+            .iter()
+            .map(|v| v.abs().to_degrees())
+            .fold(0.0, f64::max);
+        if !vmax_deg.is_finite() || vmax_deg <= STILL_DEG_S || !self.last_raw_t.is_finite() {
+            return false;
+        }
+        let cap = a_cap_at(self.pose_filter.rho_max()).min(A_G);
+        self.mode = ControlMode::CrankBrake {
+            q0: self.last_raw_q,
+            v0: self.raw_vel,
+            t0: self.last_raw_t,
+            dur: vmax_deg / cap,
+        };
+        true
     }
 
     pub fn is_trim_frozen(&self) -> bool {
@@ -403,6 +449,15 @@ impl ControlEngine {
         } else {
             (self.step_mode(t, link_t), true)
         };
+        if self.last_raw_t.is_finite() && t > self.last_raw_t {
+            let dt_raw = t - self.last_raw_t;
+            if dt_raw.is_finite() && dt_raw > 0.0 {
+                self.raw_vel =
+                    core::array::from_fn(|i| (raw_q[i] - self.last_raw_q[i]) / dt_raw);
+            }
+        }
+        self.last_raw_q = raw_q;
+        self.last_raw_t = t;
 
         self.history.push(t, self.setpoint);
         let (q_kept, dropped) =
@@ -621,6 +676,12 @@ impl ControlEngine {
                 self.command_pose(pose)
             }
             ControlMode::PoseBrake => self.brake_pose_stream(),
+            ControlMode::CrankBrake {
+                q0,
+                v0,
+                t0,
+                dur,
+            } => self.brake_crank(t, q0, v0, t0, dur),
             ControlMode::PoseStream { target, expires_at } => {
                 if !expires_at.is_finite() || link_t > expires_at {
                     self.stream_expired = true;
@@ -638,6 +699,42 @@ impl ControlEngine {
                     self.observe_tube(&commanded);
                     q
                 }
+            }
+        }
+    }
+
+    /// One tick of `CrankBrake`: the quadratic from `q0` at `t0` along `v0` decelerating to rest over `dur`
+    /// (each leg's deceleration is its share of the cap, `enter_crank_brake`), then a Hold at the stopped
+    /// pose. A brake pose the FK cannot solve holds the last cranks, as `command_pose` does.
+    fn brake_crank(
+        &mut self,
+        t: f64,
+        q0: [f64; LEGS],
+        v0: [f64; LEGS],
+        t0: f64,
+        dur: f64,
+    ) -> [f64; LEGS] {
+        self.pose_filter.note_spacing(self.filter_dt());
+        let s = (t - t0).clamp(0.0, dur);
+        let ended = t - t0 >= dur;
+        let q_brake: [f64; LEGS] =
+            core::array::from_fn(|i| q0[i] + v0[i] * (s - s * s / (2.0 * dur)));
+        match self.solve_fk(t, &q_brake) {
+            Some(p) => {
+                self.q = q_brake;
+                self.setpoint = p;
+                self.unreachable = false;
+                if ended {
+                    self.mode = ControlMode::Hold { pose: p };
+                }
+                q_brake
+            }
+            None => {
+                self.unreachable = true;
+                self.mode = ControlMode::Hold {
+                    pose: self.setpoint,
+                };
+                self.q
             }
         }
     }
