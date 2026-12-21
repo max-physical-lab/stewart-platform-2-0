@@ -20,11 +20,12 @@ use sp2_core::clock::ClockModel;
 use sp2_core::engine::{Abandon, StatusSnapshot};
 use sp2_core::wire::*;
 
+use crate::diag::warn;
 use crate::health_ring::DropOldestRing;
 use crate::imu_range::{ImuRange, write_ask};
 use crate::link_clock::LinkTime;
 use crate::link_stats::{LinkStats, acked, missed_between};
-use crate::os_rt::elapsed_s;
+use crate::os_rt::{elapsed_s, promote_serial_io};
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::rawlog::{
     HealthWatch, QUIET_LIMIT_S, QuietEvent, QuietWatch, RawHealth, RawStats, RawTap,
@@ -248,6 +249,14 @@ pub fn run_serial_thread(
     mut ch: SerialChannels,
     mut link: LinkTime,
 ) {
+    // This thread drains STATUS: unpromoted, a loaded machine starves it past
+    // MOTION_READ_MAX_AGE_S and the link is declared lost (#1699).
+    match promote_serial_io() {
+        Ok(class) => warn(&format!("sp2-daemon serial-io: scheduling class {class}")),
+        Err(msg) => warn(&format!(
+            "sp2-daemon serial-io: {msg} (continuing without the full real-time class)"
+        )),
+    }
     let mut seq: u16 = 0;
     let mut probes = ProbeSeqs::default();
     let mut backoff_ms = RECONNECT_MIN_MS;
