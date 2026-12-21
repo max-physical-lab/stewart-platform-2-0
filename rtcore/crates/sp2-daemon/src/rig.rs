@@ -259,8 +259,7 @@ mod tests {
                 "config with null {field} must be refused: {nulled}"
             );
         }
-        let cfg: DaemonConfigFile =
-            serde_json::from_str(&text(None, None)).unwrap(); // (the hub's full wiring parses)
+        let cfg: DaemonConfigFile = serde_json::from_str(&text(None, None)).unwrap(); // (the hub's full wiring parses)
         let serial = cfg.into_serial("dev".to_string(), 1.0);
         assert_eq!(serial.addr, [9, 8, 7, 6, 5, 4]);
         assert_eq!(serial.sign, [-1, -1, 1, 1, -1, 1]);
