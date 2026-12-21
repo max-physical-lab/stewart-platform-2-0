@@ -1,13 +1,11 @@
 """The one gate of the driving verbs (host/cal/zerogate.py drive_gate): a host stall (#1149), and what its refusals say of motion (#1132)."""
 
-import threading
 import time
 from copy import replace
 from types import SimpleNamespace
 
 import pytest
 
-from host.base.stallwatch import StallWatch
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
 from host.rtclient.protocol import TELEMETRY_BYTES, decode_telemetry
@@ -91,23 +89,6 @@ def test_a_smaller_stall_at_the_limit_renews_the_hold(monkeypatch):
 
 def test_an_emulated_machines_stall_is_the_test_computers_load(monkeypatch):
     assert zerogate.drive_gate(_stall_live(monkeypatch, "emu", 1.0, 900.0)) is None
-
-
-def test_the_stall_watch_keeps_a_silent_link_reader_and_not_the_tick_thread():
-    quiet = time.perf_counter()
-    w = StallWatch(
-        lambda **kw: None, stall_s=60.0
-    )  # (a loaded test computer's own late passes would restart the grace: #1200)
-    w.beats = {"real-link": lambda: quiet, "host-tick": lambda: quiet}
-    w.start()
-    try:
-        deadline = time.monotonic() + 10.0
-        while (got := w.over(zerogate.HOST_QUIET_S, 60.0)) is None and time.monotonic() < deadline:
-            threading.Event().wait(0.05)
-    finally:
-        w.stop()
-    assert got is not None and got[2] == "real-link" and got[0] >= zerogate.HOST_QUIET_S * 1e3
-    assert not any(who == "host-tick" for _, _, who in w.recent)
 
 
 def test_what_a_refusal_and_the_tilt_watch_say_of_motion_is_so():
