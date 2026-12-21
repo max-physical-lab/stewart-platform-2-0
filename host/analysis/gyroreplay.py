@@ -41,7 +41,9 @@ SLIPS = (
 )
 TAIL_S = 0.4  # how long after a slip's start its pulse is kept (the filter's ring-out)
 DPS = 180.0 / math.pi
-DLPF_HZ = IM.RANGE.gyro_bw_hz  # the sensor's gyro filter in every recording (imu cfg 1 1 3): modelled as a 2nd-order Butterworth
+DLPF_HZ = (
+    IM.RANGE.gyro_bw_hz
+)  # the sensor's gyro filter in every recording (imu cfg 1 1 3): modelled as a 2nd-order Butterworth
 
 
 def us(x) -> list:
