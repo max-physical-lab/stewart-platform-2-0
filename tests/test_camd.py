@@ -396,6 +396,9 @@ class _FakeClock:
     def time(self) -> float:
         return self.now
 
+    def strftime(self, fmt: str) -> str:
+        return time.strftime(fmt, time.localtime(self.now))
+
 
 def _detections_on_a_fake_clock(
     monkeypatch, cam_fps: int, max_fps: float, asks: bool = True, secs: float = 1.5, ask_from: float = 0.0
@@ -428,6 +431,28 @@ def _detections_on_a_fake_clock(
     d.work(Camera())
     d.src.close()
     return d.seq
+
+
+def test_a_recording_on_the_fake_clock_expires_and_stamps_on_it(monkeypatch, out):
+    """Patching camd.time before constructing Camd (the pattern above) drives the recording too: the 60 s taken at fake
+    1000.0 expires at fake 1061.0, and the row's wall is the fake clock's, not the real one's."""
+    clock = _FakeClock()
+    clock.now = 1000.0
+    monkeypatch.setattr(camd, "time", clock)
+    d = camd.Camd(lambda p: FakeSrc(), Target())
+    try:
+        d.record("fakeclock", "plate", 60)
+        img = np.zeros((960, 1280), np.uint8)
+        ids, px = np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]])
+        d.log_frame(img, 1000.0, ids, px)
+        clock.now = 1061.0  # past the 60 s the recording was taken for, on the fake clock
+        d.log_frame(img, 1061.0, ids, px)  # expired: ends the recording, writes no row
+        assert d.rec is None
+        rows = [json.loads(line) for line in (out / "fakeclock" / "rows.jsonl").read_text().splitlines()]
+        assert rows[0]["wall"] == 1000.0 and rows[0]["mono"] == 1000.0 and len(rows) == 1
+    finally:
+        d.stop()
+        d.src.close()
 
 
 def test_a_consumer_that_asks_without_pause_gets_max_fps(monkeypatch):
