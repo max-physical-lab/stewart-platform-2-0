@@ -296,10 +296,14 @@ static void lock(fw_t *f, double t) {
     }
 }
 
+bool fw_sending(const fw_t *f) {
+    return f->state == FW_ON || (f->state == FW_FAULT && !f->braked) || (f->state == FW_BOOTING && f->adopted_mask && !f->braked) ||
+           (f->state == FW_ENABLING && f->en_mask != FW_ALL_LEGS); /* (the legs Enable does not touch go on holding) */
+}
+
 /* the sends due at t: on the F5 timer the drives not locked, then each bus's slot frames due */
 void fw_sends(fw_t *f, double t) {
-    bool sending = f->state == FW_ON || (f->state == FW_FAULT && !f->braked) || (f->state == FW_BOOTING && f->adopted_mask && !f->braked) ||
-                   (f->state == FW_ENABLING && f->en_mask != FW_ALL_LEGS); /* (the legs Enable does not touch go on holding) */
+    bool sending = fw_sending(f);
     if (!sending) { /* an E-stop's F7 stands at once: no slot frame after it */
         for (int i = 0; i < FW_N; i++) {
             f->leg[i].slot_t = f->leg[i].send_at = INFINITY;

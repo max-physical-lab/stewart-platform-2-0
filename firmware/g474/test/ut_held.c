@@ -1,4 +1,4 @@
-/* A drive the core holds (ON, STOPPED, FAULT, CLEARING, a braked BOOTING) whose supply was cut restarts: it reads 0x3A = 0 and its 0x31 begins at 0 (R38). The core
+/* A drive the core holds (ON, STOPPED, FAULT, CLEARING, BOOTING, ENABLING) whose supply was cut restarts: it reads 0x3A = 0 and its 0x31 begins at 0 (R38). The core
  * forgets that leg's angle and faults, in every held state (fw_reads.c disabled). A stall trip also reads 0x3A = 0 (0x3E tells them apart):
  * that one is a trip, not a restart, and keeps the angle. An enable not yet seen (ENABLING) is no lost enable. */
 #include <limits.h>
@@ -248,6 +248,7 @@ static void clearing_held_losing_enable_is_detected_by_the_timer_reads_alone(voi
     run_for(0.4);
     CHECK(w.f.state == FW_FAULT && w.f.qok_mask == 63 && strstr(w.f.fault, "stall trip") != NULL);
     CHECK(fw_power(&w.f, w.now, FW_POWER_CLEAR));
+    double clear_at = w.now;
     CHECK(w.f.state == FW_CLEARING && w.f.leg[0].drive == DV_CLEARING && w.f.leg[2].drive == DV_ON);
     timer_run(0.2);
     CHECK(w.f.state == FW_CLEARING && w.f.qok_mask == 63);
@@ -261,6 +262,8 @@ static void clearing_held_losing_enable_is_detected_by_the_timer_reads_alone(voi
     CHECK(b.d[2].sent[0x3A] > asked_before); /* 0x3A was asked in CLEARING, by the reads alone */
     CHECK(!(w.f.qok_mask >> 2 & 1) && w.f.leg[2].drive == DV_OFF && strstr(w.f.fault, "leg 2: disabled (0x3A = 0) while held (clearing)") != NULL);
     CHECK(w.now - lost_at <= 0.15);
+    timer_run(clear_at + FW_CLEAR_WAIT + 0.3 - w.now); /* the relapse ends the clear in a fault, the tripped leg unresolved */
+    CHECK(w.f.state == FW_FAULT && w.f.relapse && w.f.leg[2].drive == DV_OFF && w.f.leg[0].drive == DV_TRIPPED);
 }
 
 /* BOOTING with an adopted drive and a Stop standing (#1774): slots parked (fw_sends), so the timer
@@ -292,6 +295,92 @@ static void booting_braked_adopted_losing_enable_is_detected_by_the_timer_reads_
     CHECK(w.now - lost_at <= 0.15);
 }
 
+/* BOOTING unbraked with an adopted drive (#1774 follow-up): the boot is still open (leg 5 mute), the
+ * adopted leg is DV_ON on its slots, so its locked gaps carry the flags while it holds. Its enable cut
+ * right after adoption (once its slot locks) is a lost enable within the 0.15 s bound, not only once
+ * leg 5's no-reply fault ends the boot. Production scheduling alone (no fw_expect). */
+static void booting_unbraked_adopted_losing_enable_is_detected_by_the_gap_flags(void) {
+    memset(&b, 0, sizeof b);
+    for (int i = 0; i < FW_N; i++) b.d[i].pos = b.d[i].tgt = 12345 + 100 * i; /* (an enabled drive holds its own reference) */
+    b.d[2].enabled = true;
+    b.d[5].mute = true;
+    uw_init(&w);
+    uw_identity_cal(&w);
+    b.done = 0;
+    while (w.now < 0.5 && !(w.f.leg[2].drive == DV_ON && isfinite(w.f.leg[2].slot_t))) ud_run(&w, &b, w.now + 0.001);
+    CHECK(w.f.state == FW_BOOTING && !w.f.braked && w.f.adopted_mask == 4 && w.f.leg[2].drive == DV_ON); /* the boot is open: leg 5 has not answered */
+    double lost_at = w.now;
+    b.d[2].enabled = false; /* the drive restarted: still answering, enable gone */
+    while (w.f.leg[2].drive == DV_ON && w.now - lost_at < 1.0) {
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, w.now + 0.001);
+    }
+    CHECK(w.f.state == FW_FAULT && w.f.leg[2].drive == DV_OFF && strstr(w.f.fault, "leg 2: disabled (0x3A = 0) while held (booting)") != NULL);
+    CHECK(w.now - lost_at <= 0.15);
+}
+
+/* The adopt window: B_ENQ read 0x3A = 1, so adopt() marks the enable seen before the leg turns DV_ON.
+ * Cutting the enable in that window (before any post-adoption 0x3A read could mark it) is still a lost
+ * enable, found by the braked timer rotation within 0.15 s. Deleting the mark in adopt() leaves
+ * en_seen false forever here: every read after the cut says 0, so the loss is never judged. */
+static void booting_braked_adopted_losing_enable_at_adoption_is_detected(void) {
+    memset(&b, 0, sizeof b);
+    for (int i = 0; i < FW_N; i++) b.d[i].pos = b.d[i].tgt = 12345 + 100 * i; /* (an enabled drive holds its own reference) */
+    b.d[2].enabled = true;
+    b.d[5].mute = true;
+    uw_init(&w);
+    uw_identity_cal(&w);
+    b.done = 0;
+    int asked_at_adopt = -1;
+    while (w.now < 0.5 && asked_at_adopt < 0) {
+        ud_run(&w, &b, w.now + 0.001);
+        if (w.f.adopted_mask >> 2 & 1) asked_at_adopt = b.d[2].sent[0x3A];
+    }
+    CHECK(asked_at_adopt >= 0 && w.f.state == FW_BOOTING);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP) && w.f.braked);
+    while (w.now < 0.5 && w.f.leg[2].drive != DV_ON) ud_run(&w, &b, w.now + 0.001);
+    CHECK(w.f.leg[2].drive == DV_ON && b.d[2].sent[0x3A] == asked_at_adopt); /* no post-adoption 0x3A yet: only adopt()'s mark can judge this loss */
+    double lost_at = w.now;
+    b.d[2].enabled = false; /* the drive restarted: still answering, enable gone */
+    while (w.f.leg[2].drive == DV_ON && w.now - lost_at < 1.0) {
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, w.now + 0.001);
+    }
+    CHECK(w.f.state == FW_FAULT && w.f.leg[2].drive == DV_OFF && strstr(w.f.fault, "leg 2: disabled (0x3A = 0) while held (booting)") != NULL);
+    CHECK(w.now - lost_at <= 0.15);
+}
+
+/* ENABLING out of a follow fault re-enables only the faulting leg; the legs it does not touch go on
+ * holding (fw_sends), enable seen long ago. One of those losing its enable mid-enable is a lost enable
+ * within 0.15 s, not only once the machine is ON again. The faulting leg's first two F3 1 are lost
+ * (skip_f3_on), stretching ENABLING by two FW_SETTLE retries so the bound is judged inside it. */
+static void enabling_untouched_held_leg_losing_enable_is_detected(void) {
+    booted_and_enabled();
+    fw_fail_defer(&w.f, "test: a follow fault", 1);
+    run_for(0.3); /* its diagnosis reads are in; every leg read fresh since */
+    CHECK(w.f.state == FW_FAULT && w.f.follow_mask == 2 && !w.f.leg[1].hold_wait);
+    for (double end = w.now + 3.0; !isfinite(w.f.leg[4].slot_t) && w.now < end; timer_run(0.05)) {
+    } /* an unlocked leg gets position-only reads until it locks (as ON): wait for its slot, so its gaps carry the flags */
+    CHECK(isfinite(w.f.leg[4].slot_t));
+    b.d[1].skip_f3_on = 2;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING && w.f.en_mask == 2);
+    CHECK(w.f.leg[4].drive == DV_ON && w.f.leg[4].en_seen && isfinite(w.f.leg[4].slot_t)); /* held on its slot, untouched by this Enable */
+    double enable_at = w.now;
+    while (w.now - enable_at < 0.3 && !(w.f.leg[4].flag_pos >= FW_FLAG_EVERY && (w.f.leg[4].flag_alt & 1))) {
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, w.now + 0.001);
+    } /* cut it as its 0x3A flag comes due (odd flag_alt: the enable flag is next): the bound then judges the suspect/trip path, not the flag cadence ON already relies on */
+    CHECK(w.f.state == FW_ENABLING && w.f.leg[4].flag_pos >= FW_FLAG_EVERY && (w.f.leg[4].flag_alt & 1));
+    double lost_at = w.now;
+    b.d[4].enabled = false; /* the drive restarted: still answering, enable gone */
+    while (w.f.leg[4].drive == DV_ON && w.now - lost_at < 1.0) {
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, w.now + 0.001);
+    }
+    CHECK(w.f.state == FW_FAULT && w.f.leg[4].drive == DV_OFF && strstr(w.f.fault, "leg 4: disabled (0x3A = 0) while held (enabling)") != NULL);
+    CHECK(w.now - lost_at <= 0.15);
+}
+
 /* flag_pos counts position reads since the last flag read (fw_slots.c); on timer reads while held
  * nothing resets it, so it saturates instead of overflowing (~248 days at 100 Hz, #1774) */
 static void flag_pos_saturates_while_held(void) {
@@ -304,6 +393,9 @@ static void flag_pos_saturates_while_held(void) {
 }
 
 void ut_held(void) {
+    enabling_untouched_held_leg_losing_enable_is_detected();
+    booting_unbraked_adopted_losing_enable_is_detected_by_the_gap_flags();
+    booting_braked_adopted_losing_enable_at_adoption_is_detected();
     clearing_held_losing_enable_is_detected_by_the_timer_reads_alone();
     booting_braked_adopted_losing_enable_is_detected_by_the_timer_reads_alone();
     flag_pos_saturates_while_held();
