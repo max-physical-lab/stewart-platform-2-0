@@ -270,7 +270,7 @@ class RtMachine:
         # (host s, HealthMsg); the host s is None while untimed: no link offset yet
         self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)
         # the daemon's own drop counts, told with each HEALTH frame (#1675): snapshots its telemetry ring had no room for,
-        # and certified tube targets dropped for want of room; 0 until a frame tells them
+        # and certified tube targets dropped for want of room; 0 until a frame tells them, shown in `stats` and logged on each rise
         self.daemon_telem_dropped = 0
         self.daemon_tube_overflow = 0
         self._health_lock = threading.Lock()
@@ -467,7 +467,9 @@ class RtMachine:
         daemon's serial thread's, and the logs' health is this log's, so
         `host.link` reads the same on both runners (#1325); the engine's counts are the daemon's pose filter's crank checks (#1515) and the motions
         its engine abandoned (`abandons`); `gyro_resid_deg` and `gyro_state` are its moving-gyro alarm's (#1617: the residual None while the alarm is not
-        watching, and the state says why when it is blind). The daemon's counts are None until its first telemetry, and while none is held: not measured, never 0."""
+        watching, and the state says why when it is blind). `telem_dropped` and `tube_overflow` are sp2-daemon's own drop counts (#1675), as
+        its last HEALTH told them (0 until one has: a drop before the first HEALTH is told, and logged, by that frame). The daemon's counts are
+        None until its first telemetry, and while none is held: not measured, never 0."""
         unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed, **self.log.health()}
         if (s := self._snap()) is None:
             unmeasured = dict.fromkeys(
@@ -483,7 +485,12 @@ class RtMachine:
                     "gyro_state",
                 )
             )
-            return {**unmeasured, **unknown}
+            return {
+                **unmeasured,
+                **unknown,
+                "telem_dropped": self.daemon_telem_dropped,
+                "tube_overflow": self.daemon_tube_overflow,
+            }
         # A telemetry without its counter block says None for each count, so the frame shows the gap instead of losing the keys.
         link: dict[str, Any] = s.link if s.link is not None else dict.fromkeys(("max_gap", *LINK_COUNTS))
         engine: dict[str, Any] = s.engine if s.engine is not None else dict.fromkeys(ENGINE_COUNTS)
@@ -500,6 +507,8 @@ class RtMachine:
             "jitter_p50_ms": s.jitter_p50_ms,
             "jitter_p99_ms": s.jitter_p99_ms,
             "jitter_max_ms": s.jitter_max_ms,
+            "telem_dropped": self.daemon_telem_dropped,
+            "tube_overflow": self.daemon_tube_overflow,
         }
 
     def holds(self, cfg: int) -> bool:
@@ -931,11 +940,18 @@ class RtMachine:
             self.on_tape_cb(samples)
 
     def _daemon_counts(self, ev: dict[str, Any]) -> None:
-        """A HEALTH frame's daemon drop counts (#1675): kept on the machine beside the HealthMsg they ride, never inside it."""
-        for key, attr in (("telem_dropped", "daemon_telem_dropped"), ("tube_overflow", "daemon_tube_overflow")):
+        """A HEALTH frame's daemon drop counts (#1675): kept on the machine beside the HealthMsg they ride, never inside it, shown in `stats`
+        (the frame's host.link), and said in the log once for the frame on which a count rose, with its cause: a drop seen, not only counted."""
+        for key, attr, cause in (
+            ("telem_dropped", "daemon_telem_dropped", "the daemon's telemetry ring had no room for a snapshot"),
+            ("tube_overflow", "daemon_tube_overflow", "the daemon's tube chain had no room for a certified target"),
+        ):
             told = ev.get(key)
             if isinstance(told, int) and not isinstance(told, bool):
+                was = getattr(self, attr)
                 setattr(self, attr, told)
+                if told > was:
+                    self.log.add(f"rt_{key}", cause=cause, total=told, new=told - was)
 
     def _on_health(self, ev: dict[str, Any]) -> None:
         """A decoded HEALTH frame from sp2-daemon: its fields are the HealthMsg fields the log keeps (host/link/linkwatch.py `row`); lists come
@@ -945,8 +961,10 @@ class RtMachine:
         Its host time is the daemon's receipt on link time (`rx_link_s`: the serial read that carried the frame, on the clock the telemetry's
         `link_s` is stamped with) mapped onto the host clock with the link offset (`_link_off`, the mapping the clock theta takes), so it lands
         on the host clock on SIM as on REAL. A frame the ring or the socket held reads as old as it waited, never as the current state (#1420).
-        A frame with no receipt (`rx_s`) is logged and refused. A frame whose link receipt is missing or not finite, or that arrives before any
+        A frame with no receipt (`rx_s`) is logged and refused; its daemon drop counts are still taken first (`_daemon_counts`), so a refused
+        frame does not hide a drop (#1675). A frame whose link receipt is missing or not finite, or that arrives before any
         telemetry has set the offset, is kept untimed (None): its named legs hold at any age, and it measures no silence (#1346)."""
+        self._daemon_counts(ev)
         rx = ev.get("rx_s")
         if not isinstance(rx, (int, float)) or isinstance(rx, bool) or not math.isfinite(rx):
             self.log.add("linkwatch_error", where="rt_health", error=f"no usable rx_s in a health frame: {rx!r}")
@@ -963,7 +981,6 @@ class RtMachine:
             and math.isfinite(rx_link)
             else None
         )
-        self._daemon_counts(ev)
         fields: dict[str, Any] = {
             k: tuple(v) if isinstance(v, list) else v
             for k, v in ev.items()
