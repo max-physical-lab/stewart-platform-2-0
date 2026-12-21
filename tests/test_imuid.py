@@ -182,8 +182,8 @@ def test_the_level_is_applied_only_while_nothing_it_was_measured_through_has_cha
     assert np.allclose(imucal.trim_deg({}, history), 0.0)
 
 
-def test_a_stale_section_says_why_in_one_set_of_words_for_every_caller():
-    """#812, #817: the refusal of a fit and the reason a trim is none are one text (the revs that changed what the IMU was measured through)."""
+def test_a_stale_section_says_why_in_one_set_of_words():
+    """#812, #817: the reason a stale section is refused and the reason a trim is none are one text (the revs that changed what the IMU was measured through)."""
 
     def entry(rev, actor, keys, source=""):
         return calhist.Entry(rev, "", actor, "", keys, "", Path("."), None, source)
@@ -191,11 +191,7 @@ def test_a_stale_section_says_why_in_one_set_of_words_for_every_caller():
     doc = {"imu": {"level_rad": [0.007, -0.028]}}
     history = [entry(1, "ident:imu", ("imu",))]
     assert imucal.stale_why(history) is None and imucal.trim_why(doc, history) is None
-    imucal.refuse_stale(history, "x")  # (fresh: nothing)
     old = [*history, entry(2, "vision:zero", ("zero", "turns"), "vision")]
     said = "the IMU calibration (rev 1) is older than the zeros (rev 2 changed zero, turns): measure it again (imurec level) first"
     assert imucal.stale_why(old) == said and imucal.trim_why(doc, old) == said
     assert imucal.trim_why({}, old) is None  # (no section stored: nothing was left out)
-    with pytest.raises(ValueError) as e:
-        imucal.refuse_stale(old, "calrun.zero.apply imu")
-    assert str(e.value) == "calrun.zero.apply imu: " + said

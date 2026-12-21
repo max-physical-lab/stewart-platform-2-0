@@ -108,13 +108,6 @@ def stale_why(history) -> str | None:
     return f"the IMU calibration (rev {f['fitted_at_rev']}) is older than the zeros ({what}): measure it again (imurec level) first"
 
 
-def refuse_stale(history, verb: str) -> None:
-    """ValueError `verb: <stale_why>` when the stored section no longer stands: a fit through it would write what the newer zeros disagree with (#789, #812)."""
-    why = stale_why(history)
-    if why is not None:
-        raise ValueError(f"{verb}: {why}")
-
-
 def trim_why(doc: dict, history) -> str | None:
     """Why `trim_deg` gives none while a section is stored (None: it is applied, or there is no section to apply)."""
     return stale_why(history) if isinstance(doc.get(KEY), dict) else None
