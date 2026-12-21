@@ -71,6 +71,33 @@ def test_a_reply_missing_a_key_refuses_instead_of_reading_a_default(cmd, reply):
     assert m.motor_supply() == "on"  # a refused reply must not overwrite a known supply with a guessed 'off' (#1677)
 
 
+@pytest.mark.parametrize(
+    "ev",
+    [
+        {"event": "motor_supply"},
+        {"event": "motor_supply", "on": None},
+        {"event": "motor_supply", "on": "true"},
+        {"event": "motor_supply", "on": 1},
+    ],
+)
+def test_a_motor_supply_event_without_a_bool_on_caches_unknown_not_off(ev):
+    """#1677: a `motor_supply` event whose `on` is missing or not a bool says nothing measured: the cached supply goes unknown
+    (None, as on link loss), never a guessed 'off' (or 'on' from a truthy string/int). It must not raise either: handle_event
+    runs on the rx thread, where a raise would tear down the socket."""
+    m = _KvMachine({"mpwr": "on=true ms=1 dwell_ms=2"})
+    m.motor_power(wire.MPWR_QUERY)  # caches the supply as 'on', through the public surface
+    m.handle_event(ev)
+    assert m.motor_supply() is None
+
+
+def test_a_motor_supply_event_with_a_bool_on_still_caches_it():
+    m = _KvMachine({"mpwr": "on=true ms=1 dwell_ms=2"})
+    m.handle_event({"event": "motor_supply", "on": True})
+    assert m.motor_supply() == "on"
+    m.handle_event({"event": "motor_supply", "on": False})
+    assert m.motor_supply() == "off"
+
+
 def test_a_refused_motor_reply_does_not_cache_off():
     """The dangerous default (#1677): a reply with no `on` key cached the supply as 'off', which the power rules then read as a
     measured off. It stays unknown (None here, nothing said yet)."""

@@ -1055,7 +1055,8 @@ class RtMachine:
         elif kind in ("thread_stall", "thread_hold", "process_stall"):
             self._on_watch(kind, ev)
         elif kind == "motor_supply":
-            self._motor_supply = "on" if ev.get("on") else "off"
+            on = ev.get("on")
+            self._motor_supply = ("on" if on else "off") if isinstance(on, bool) else None
         elif kind == "board_fault":
             self.board_fault = ev.get("fault")
         elif kind == "aux_line":
