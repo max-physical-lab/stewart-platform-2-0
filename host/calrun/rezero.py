@@ -309,20 +309,6 @@ def _planned(q0, base, still_read, legs) -> np.ndarray:
     return planned
 
 
-def _fail(
-    session, store: CalStore, op: _Operation, base: Calib, floor0: dict[int, int], e: BaseException, origin: dict
-) -> None:
-    """A rezero that raised: hold when the outcome is unknown, undo when it never committed. The caller re-raises."""
-    if (
-        op.unknown is not None and op.op_id is not None
-    ):  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
-        _hold(session.machine, store, op.op_id, op.unknown, ACTOR, origin)
-    elif (
-        not op.committed
-    ):  # (the file took the operation: its journal is closed, nothing to undo or abort: round 18 #208)
-        _undo_failed(session, store, op, base, floor0, e, origin)
-
-
 def rezero(
     session,
     truth,
@@ -386,7 +372,15 @@ def rezero(
             f"rezero: legs read {np.degrees(misses[-1]).round(2).tolist()}° off after {'one try' if rounds == 1 else 'three tries'}: not saved"
         )
     except BaseException as e:
-        _fail(session, store, op, base, floor0, e, origin)
+        if (
+            op.unknown is not None and op.op_id is not None
+        ):  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
+            _hold(m, store, op.op_id, op.unknown, ACTOR, origin)
+            raise
+        if (
+            not op.committed
+        ):  # (the file took the operation: its journal is closed, nothing to undo or abort: round 18 #208)
+            _undo_failed(session, store, op, base, floor0, e, origin)
         raise
 
 
