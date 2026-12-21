@@ -26,7 +26,9 @@ from tests.scanfacts import scan
 ROOT = Path(__file__).resolve().parent.parent
 MAX_PY_STMTS = 400  # ratchet threshold (AST statements, format-invariant); over-limit modules are baselined below
 MAX_CODE_LINES = 500  # ratchet threshold for non-Python files (non-blank, non-comment lines)
-SIZE_BASELINE = ROOT / "tests" / "module_size_baseline.json"  # file -> count, today's over-limit modules; exact, only shrinks
+SIZE_BASELINE = (
+    ROOT / "tests" / "module_size_baseline.json"
+)  # file -> count, today's over-limit modules; exact, only shrinks
 SELECTED_BY = (
     "*.py",
     "*.js",
@@ -94,7 +96,9 @@ def test_module_sizes_only_shrink() -> None:
     over = {f: size for f in files if (size := _module_size(f))[0] > size[1]}
     baseline = json.loads(SIZE_BASELINE.read_text())
     grew, shrank, stale = _size_ratchet(over, baseline)
-    assert not grew, "large modules (split by responsibility, rule 2; never a class into mixins to fit): " + "; ".join(grew)
+    assert not grew, "large modules (split by responsibility, rule 2; never a class into mixins to fit): " + "; ".join(
+        grew
+    )
     assert not shrank, "a baselined module shrank (lower its baseline entry with the code): " + "; ".join(shrank)
     assert not stale, "a baseline entry is stale (remove it, the baseline only shrinks): " + "; ".join(stale)
 
@@ -109,7 +113,12 @@ def test_the_size_ratchet_sees_growth_shrink_and_stale(tmp_path: Path) -> None:
     assert n == MAX_PY_STMTS + 5
     over = {"grown.py": (n, MAX_PY_STMTS)}
     grew, shrank, stale = _size_ratchet(over, {"grown.py": n - 3})
-    assert grew and "grown.py" in grew[0] and f"{n}>{MAX_PY_STMTS}" in grew[0] and "split by responsibility (rule 2)" in grew[0]
+    assert (
+        grew
+        and "grown.py" in grew[0]
+        and f"{n}>{MAX_PY_STMTS}" in grew[0]
+        and "split by responsibility (rule 2)" in grew[0]
+    )
     assert not shrank and not stale
     grew, _, _ = _size_ratchet(over, {})  # newly over the limit, no baseline entry
     assert grew and "split by responsibility (rule 2)" in grew[0]

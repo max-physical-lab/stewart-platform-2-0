@@ -34,9 +34,9 @@ def _stubs(tmp_path: Path) -> None:
     gh.write_text(
         '#!/bin/sh\ncase "$*" in\n'
         '*"--json url"*) echo "https://example.invalid/pr/1" ;;\n'
-        '*state*) exit 1 ;;\n'  # no PR yet: ship creates one
-        '*) exit 0 ;;\n'
-        'esac\n'
+        "*state*) exit 1 ;;\n"  # no PR yet: ship creates one
+        "*) exit 0 ;;\n"
+        "esac\n"
     )
     for tool in ("jobdesk", "uv"):  # lint passes; ruff format rewrites nothing
         (bin_dir / tool).write_text("#!/bin/sh\nexit 0\n")
@@ -44,7 +44,9 @@ def _stubs(tmp_path: Path) -> None:
         f.chmod(0o755)
 
 
-def _ship_scenario(tmp_path: Path, *, feature_text: str, main_text: str) -> tuple[subprocess.CompletedProcess, dict, Path]:
+def _ship_scenario(
+    tmp_path: Path, *, feature_text: str, main_text: str
+) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
     {feature tip before ship, main tip}, the work repo)."""
@@ -94,9 +96,7 @@ def _ship_scenario(tmp_path: Path, *, feature_text: str, main_text: str) -> tupl
 
 
 def test_ship_rebases_a_behind_branch_onto_origin_main_before_lint(tmp_path: Path):
-    r, tips, repo = _ship_scenario(
-        tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n"
-    )
+    r, tips, repo = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
     assert r.returncode == 0 and "https://example.invalid/pr/1" in r.stdout, r.stderr
     env = _env(tmp_path)
     ancestor = subprocess.run(
@@ -104,7 +104,9 @@ def test_ship_rebases_a_behind_branch_onto_origin_main_before_lint(tmp_path: Pat
     )
     assert ancestor.returncode == 0, "origin/main is not in the shipped history: ship did not rebase"
     assert (repo / "file.txt").read_text() == "ONE\n2\n3\n4\nfive\n"  # both sides' changes, rebased
-    assert subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
+    assert (
+        subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
+    )
 
 
 def test_ship_conflicting_rebase_exits_1_with_the_tree_restored(tmp_path: Path):
@@ -114,8 +116,12 @@ def test_ship_conflicting_rebase_exits_1_with_the_tree_restored(tmp_path: Path):
     assert r.returncode == 1, (r.stdout, r.stderr)
     assert "file.txt" in r.stderr and "conflict" in r.stderr, r.stderr
     env = _env(tmp_path)
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, env=env, capture_output=True, text=True).stdout.strip()
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, env=env, capture_output=True, text=True
+    ).stdout.strip()
     assert head == tips["feature"], "the branch tip moved: a refused ship must leave the tree as it was"
     assert (repo / "file.txt").read_text() == "ONE-feature\n2\n3\n4\n5\n"
-    assert subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
+    assert (
+        subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
+    )
     assert not (repo / ".git/rebase-merge").exists() and not (repo / ".git/rebase-apply").exists()
