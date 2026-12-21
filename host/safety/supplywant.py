@@ -10,6 +10,7 @@ import json
 import logging
 from collections import deque
 from pathlib import Path
+from typing import TypeVar
 
 from core.durable import replace_file
 from host import jsonlog
@@ -19,16 +20,28 @@ RESTORES_MAX = 3  # restores within WINDOW_S, then none: a board that resets on 
 WINDOW_S = 60.0
 SAY_EVERY_S = 60.0  # a reason that stays is said again this often (wall s); a changed reason is said at once
 _LOG = logging.getLogger("host.safety.supplywant")
+_T = TypeVar("_T")
+
+
+def recorded_value(path: Path, key: str, default: _T) -> _T | None:
+    """A last-asked record's value (`key` in the JSON at `path`): the stored value, `default` with no record in an
+    existing directory, None when it cannot be read -- a missing directory included, which hides what was asked."""
+    try:
+        return json.loads(path.read_text())[key]
+    except FileNotFoundError:
+        return default if path.parent.is_dir() else None
+    except (OSError, ValueError, KeyError, TypeError):  # (unreadable, or not written by this code)
+        return None
+
+
+def save_value(path: Path, key: str, value: object) -> None:
+    """The record at `path` holding `value` under `key`, written whole (core.durable.replace_file)."""
+    replace_file(path, json.dumps({key: value}).encode())
 
 
 def recorded(path: Path) -> str | None:
     """What a hub that starts now would want of the supply: the record's word, `on` with none, None when it cannot be read."""
-    try:
-        return json.loads(path.read_text())["want"]
-    except FileNotFoundError:
-        return "on" if path.parent.is_dir() else None
-    except (OSError, ValueError, KeyError, TypeError):  # (unreadable, or not written by this code)
-        return None
+    return recorded_value(path, "want", "on")
 
 
 class SupplyWant:
@@ -68,7 +81,7 @@ class SupplyWant:
         """What `power motor <state>` asked: kept across the hub's restarts, and the restore count starts over."""
         self.want, self._off_since, self._gave_up = state, None, False
         self._restores.clear()
-        replace_file(self.path, json.dumps({"want": state}).encode())
+        save_value(self.path, "want", state)
 
     def unsaved(self, state: str, why: OSError) -> str:
         """The words of an `ask` whose record was not written: what the hub's next start does instead."""

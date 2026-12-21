@@ -224,9 +224,15 @@ def fan(live, page, msg: dict) -> None:
 
 
 def light(live, page, msg: dict) -> None:
-    """light.set / light.get: the lamp on the G474 (host/machine/light.py), answered to the asking page with the board's level."""
+    """light.set / light.get: the lamp on the G474 (host/machine/light.py), answered to the asking page with the board's level; a set also
+    records the level asked (host/safety/lampwant.py), so a G474 reset gets it back, and says `unsaved` when the record could not be written."""
     m = live.session.machine
-    got = lightmod.set_level(m, float(msg["level"])) if msg.get("action") == "set" else lightmod.get(m)
+    if msg.get("action") == "set":
+        got = lightmod.set_level(m, float(msg["level"]))
+        if (why := powerverb.asked_lamp(live.session, got["level"])) is not None:
+            got = {**got, "unsaved": why}
+    else:
+        got = lightmod.get(m)
     live._out({"type": "light", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 

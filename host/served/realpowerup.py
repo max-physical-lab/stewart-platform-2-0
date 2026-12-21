@@ -1,5 +1,6 @@
 """A companion of RealLive: the hub's wait for the motor power (host/served/reallive.py `companions`; started and stopped with the others). Each look
-first restores a supply that was asked on and is off (a G474 reset: host/session/powerverb.py restore_supply, #912).
+first restores a supply that was asked on and is off and a lamp whose level the board no longer reads as asked (a G474 reset:
+host/session/powerverb.py restore_supply #912, restore_lamp #1781).
 
 A G474 that answers while its drives give no read (the 24 V motor supply is off) is a present machine, not an absent one: its session stays open and
 connected, and the frames say `no_motor_power` (host/safety/boardstate.py). The G474 does not sense the supply, but it pings its silent legs and reports
@@ -54,6 +55,7 @@ class Powerup:
         s = self.live.snapshot()[0]
         try:
             powerverb.restore_supply(s)
+            powerverb.restore_lamp(s)
             if s.waiting is None:
                 s.await_turns()  # (a leg named ambiguous under a running session: the next look is its wait's first)
                 return False
