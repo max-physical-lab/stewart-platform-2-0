@@ -9,7 +9,7 @@ mechanism takes part) to what the encoders read, by robust nonlinear least squar
               IK reads encoder angles: kin/mech.py ik_of, kin/lash.py LashIK);
               a prior per free entry (its block's sd) that also settles the frames the data cannot see
     loss      soft_l1 at f_scale sigmas: a leg that misreads in one still is an outlier on its own crank factor only. A source with
-              `robust = False` (a manual reference: host/sense/ruler.py) is quadratic: it is a deliberate measurement, not one of many
+              `robust = False` (a manual reference) is quadratic: it is a deliberate measurement, not one of many
               noisy ones, and an outlier loss would let hundreds of stills outvote it when it is the one thing the camera cannot see
 
 Which blocks are free is the caller's: the vision-only fit (lens, map: poses free, no mechanism), the first full fit (camera,
