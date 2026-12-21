@@ -64,6 +64,22 @@ test('a failed ask writes the status and rejects to the caller', async () => {
   assert.equal(placed.length, 0);
 });
 
+test('agent-setup ?sim= writes a rejected simulate to the status, not swallowed', async () => {
+  const { startAgent } = await import('hwc/agent.js');
+  const { agentSetup } = await import('../web/shared/agent-setup.js');
+  globalThis.window = globalThis;
+  globalThis.location = { search: '?sim=nope' };
+  globalThis.document = { body: {}, getElementById: () => null }; // startAgent passes document.body to its boot
+  delete globalThis.twin;
+  const status = { textContent: 'status' };
+  const boot = async () => ({ v: {}, parts: {}, kin: { setPose: async () => ({ ok: true }) }, drawn: {}, robot: { joints: [], kin: { base: { kind: 'none' } } },
+    raw: {}, catalog: {}, rig: {}, collision: { forget() {}, inspect: async () => ({}), hello: async () => ({}), inspectJoint: async () => ({}) }, sim: null,
+    simulate: async () => { throw new Error('no such scenario'); } });
+  await startAgent({ status, home: false, boot, setup: agentSetup(status) });
+  await new Promise((r) => setTimeout(r, 0)); // the simulate call's catch runs after setup returns
+  assert.match(status.textContent, /sim nope: no such scenario/);
+});
+
 test('frame(res, t) shows the nearest frame', async () => {
   const { sim, placed } = rig(async () => resOf('s', [frameAt(0, 0), frameAt(0.5, 5), frameAt(1, 9)]));
   const f = sim.frame(resOf('s', [frameAt(0, 0), frameAt(0.5, 5), frameAt(1, 9)]), 0.51);

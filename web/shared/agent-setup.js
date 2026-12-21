@@ -48,6 +48,8 @@ export function agentSetup(status) {
       status.textContent += `\nERROR: ${e.message}`;
     });
     if (params.get('sim'))
-      simulate(params.get('sim'), { playback: +(params.get('playback') ?? 0.25), loop: true }).catch(() => {}); // simview.js shows why
+      simulate(params.get('sim'), { playback: +(params.get('playback') ?? 0.25), loop: true }).catch((e) => {
+        status.textContent = `sim ${params.get('sim')}: ${e.message}`; // simview writes it too when its run is current; this says it when it is not
+      });
   };
 }
