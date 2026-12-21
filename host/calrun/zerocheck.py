@@ -274,6 +274,9 @@ def run(vc) -> dict:
     epoch = (
         vc.epoch
     )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
+    epoch_before_write = zeros.turns_epoch(
+        s.machine
+    )  # (captured before the write (#1690 round 3): an external end during it voids the proof — rezero compares and says so)
     try:
         out = calwrites.zero_from_truth(
             s,
@@ -288,6 +291,7 @@ def run(vc) -> dict:
             camera=near,
             still_read_deg=row["read_deg"],
             still_at=row.get("at"),
+            turns_epoch_before=epoch_before_write,
         )
     except Exception as err:  # noqa: BLE001 (a refusal, a conflict, a link error: said, nothing else is written)
         return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
@@ -300,10 +304,12 @@ def run(vc) -> dict:
             "near": True,
             "msg": f"zeros written from the camera and trusted (rev {out['rev']})",
         }
-    # The write's own publish and ORIGINs ended any older proof and counted ends by contract (host/rules/zeros.py), so epoch0 cannot
-    # prove across them; epoch0 gates the proof instead (an end during the still voided it above), and the fresh epoch proves atomically.
+    # (the proof is taken against the epoch the write itself published — after its own ORIGIN, publish and keeper-seed ends counted, and
+    # against the pre-write capture: an external end during staging voided it in the write (`voided`), an end during the still voided it
+    # above; a fresh epoch read here would forgive both)
+    voided = voided or bool(out.get("voided"))
     if not voided:
-        zeros.prove_turns_unless_ended(s.machine, True, zeros.turns_epoch(s.machine))
+        zeros.prove_turns_unless_ended(s.machine, True, out.get("epoch", zeros.turns_epoch(s.machine)))
     return {
         "ok": True,
         "rev": out["rev"],
