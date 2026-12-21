@@ -1,5 +1,7 @@
-"""#1303: the Python real-time runner is retired and the rtcore daemon is the only runner. Reintroducing its switch (SP2_RTCORE) or
-importing one of its deleted modules fails here, in lint, with no trailer to excuse it. `docs/parity/rtcore.json` keeps the old paths out."""
+"""#1303: the Python real-time runner is retired and the rtcore daemon is the only runner. Reintroducing its switch (SP2_RTCORE),
+one of its deleted files, or an import of a deleted module fails here, in lint, with no trailer to excuse it. The retired paths are
+the ones docs/parity/rtcore.json's old_paths listed when the migration finished; they are named here so the guard outlives the
+migration file."""
 
 import ast
 import re
@@ -30,6 +32,29 @@ RETIRED_MODULES = frozenset(
 )
 SWITCH = re.compile(r"\bSP2_RTCORE\b")
 
+# every old_path of the finished rtcore migration (docs/parity/rtcore.json at its deletion), plus tests/linkkit.py, whose
+# modules the import check below has always named
+RETIRED_PATHS = frozenset(
+    {
+        "host/link/ask.py",
+        "host/link/lagwatch.py",
+        "host/link/linkcore.py",
+        "host/link/linkio.py",
+        "host/link/linklog.py",
+        "host/link/linkrx.py",
+        "host/link/linksup.py",
+        "host/link/rtt.py",
+        "host/link/slowwrite.py",
+        "host/link/targetgap.py",
+        "host/link/turnjump.py",
+        "host/machine/mpwr.py",
+        "host/machine/realmachine.py",
+        "host/served/realrun.py",
+        "tests/pymachinestub.py",
+        "tests/linkkit.py",
+    }
+)
+
 
 def _tracked(suffixes: tuple[str, ...]) -> list[Path]:
     out = subprocess.run(
@@ -51,6 +76,11 @@ def test_the_switch_is_not_reintroduced() -> None:
         if SWITCH.search(p.read_text(errors="replace"))
     ]
     assert not hits, f"SP2_RTCORE is retired (#1303; the daemon is the only runner): {hits}"
+
+
+def test_no_retired_path_comes_back() -> None:
+    back = sorted(p for p in RETIRED_PATHS if (ROOT / p).exists())
+    assert not back, f"retired (#1303) paths must stay deleted; the daemon is the only runner: {back}"
 
 
 def test_no_module_imports_a_retired_module() -> None:
