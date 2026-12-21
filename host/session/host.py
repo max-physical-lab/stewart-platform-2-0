@@ -175,9 +175,7 @@ class Host:
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
         self.trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
         self.trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
-        self.freeze = (
-            FreezeCell()
-        )  # the trim's freeze (trim_frozen): served, the daemon's bit mirrored in; the served machine's cell is bound in (StopAdmission.bind)
+        self.freeze = FreezeCell()  # the trim's freeze (trim_frozen): served, the daemon's bit mirrored in; the served machine's cell is bound in (StopAdmission.bind)
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.legs_geom: dict | None = None  # the legs the IK was built from (`use_ik`); None: CAD's
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target

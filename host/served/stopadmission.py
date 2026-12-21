@@ -201,4 +201,3 @@ class StopAdmission:
                     "calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on"
                 )
             set_follow(True, who, client)
-

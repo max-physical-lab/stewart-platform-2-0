@@ -18,7 +18,6 @@ class _Trim:
     def close_follow(self):
         pass
 
-
     def frozen(self):
         return False
 

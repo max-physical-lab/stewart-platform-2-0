@@ -17,4 +17,3 @@ def test_platform_is_the_default_and_only_named_rig(monkeypatch):
     assert machsel.rig_kind() == "platform"
     monkeypatch.setenv("SP2_RIG", "platform")
     assert machsel.rig_kind() == "platform"
-
