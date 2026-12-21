@@ -3,7 +3,8 @@ absolute authority for every leg's crank angle it is trusted with: two trusted s
 camera's crank for all six legs, and the apply writes all six legs to it (host/calrun/rezero.py, the only re-zero). Where the stills stand decides
 what is trusted (#1690): near home the apply writes the fractions and the zeros are trusted by the same commit; away from home the camera's crank
 carries degrees of pose-dependent model error, so the apply writes whole turns only (keep_fraction, camera=False: the encoder keeps its fraction,
-a 22.5° turn cannot be picked wrong by a few degrees) and the zeros stay doubted, the fraction pending near home. No encoder agreement gates it:
+a 22.5° turn cannot be picked wrong by a few degrees) and the zeros stay doubted, the fraction pending near home — unless the write kept the
+zeros and whole turns already there, when their trusted verdict stands and the answer says so from the machine's flags. No encoder agreement gates it:
 the reads give only the offset at that instant, and that offset (the residual) is recorded with the zero. The re-zero's own preconditions stand: the
 legs at rest for ORIGIN, and each reading the camera's angle back after it (host/calrun/rezero.py).
 
@@ -147,15 +148,25 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     s.turns.confirm(range(6))  # (every leg's whole turn is the camera's now: any turn doubt the wait holds ends)
     what = "all six legs' whole turns" if not near else "all six legs"
     words = f"re-zeroed {what} from the camera (rev {out['rev']}, turns {out['turns']}, judged on the {judged_by})"
+    # (what the commit left, said from the machine's flags: an off-home write that kept the zeros and whole turns already there leaves a
+    # trusted verdict trusted (#1690 round 3) — `near` alone would call those zeros doubted while the machine reads trusted)
+    trusted = near or getattr(s.machine, "zeros_unverified", "doubted") is None
+    if near:
+        tail = "; zeros trusted"
+    elif trusted:
+        tail = "; the zeros stay trusted (same zeros and whole turns: the verdict stands)"
+    else:
+        tail = "; the fraction is pending near home: zeros stay doubted"
     return {
         "ok": True,
         "legs": list(range(6)),
         "residual_deg": residual,
         "by": judged_by,
         "near": near,
+        "trusted": trusted,
         "rev": out["rev"],
         "turns": out["turns"],
-        "msg": words + ("; zeros trusted" if near else "; the fraction is pending near home: zeros stay doubted"),
+        "msg": words + tail,
     }
 
 
