@@ -292,10 +292,7 @@ impl ControlEngine {
     fn enter_crank_brake(&mut self) -> bool {
         let v0: [f64; LEGS] =
             core::array::from_fn(|i| self.raw_vel[i].clamp(-V_MAX_RAD_S, V_MAX_RAD_S));
-        let vmax_deg = v0
-            .iter()
-            .map(|v| v.abs().to_degrees())
-            .fold(0.0, f64::max);
+        let vmax_deg = v0.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max);
         if !vmax_deg.is_finite() || vmax_deg <= STILL_DEG_S || !self.last_raw_t.is_finite() {
             return false;
         }
@@ -839,7 +836,11 @@ mod tests {
             let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
             let radial = [base_ang.cos(), base_ang.sin(), 0.0];
             let tang = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
-            let lower = [pivot[0] + crank * tang[0], pivot[1] + crank * tang[1], pivot[2]];
+            let lower = [
+                pivot[0] + crank * tang[0],
+                pivot[1] + crank * tang[1],
+                pivot[2],
+            ];
             let rod = ((upper[0] - lower[0]).powi(2)
                 + (upper[1] - lower[1]).powi(2)
                 + (upper[2] - lower[2]).powi(2))
@@ -918,7 +919,10 @@ mod tests {
         let (mut lo, mut hi) = (0.0f64, 300.0f64);
         for _ in 0..50 {
             let mid = 0.5 * (lo + hi);
-            if ik.solve(&[0.0, 0.0, mid, 0.0, 0.0, 0.0], None, None).is_ok() {
+            if ik
+                .solve(&[0.0, 0.0, mid, 0.0, 0.0, 0.0], None, None)
+                .is_ok()
+            {
                 lo = mid;
             } else {
                 hi = mid;
@@ -950,7 +954,9 @@ mod tests {
     fn brake_past_the_fk_edge_keeps_commanding_the_brake_curve() {
         let ik = symmetric_ik();
         let edge = z_edge(&ik);
-        let q_edge = ik.solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None).unwrap();
+        let q_edge = ik
+            .solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
         let q_m5 = ik
             .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
             .unwrap();
@@ -1022,8 +1028,12 @@ mod tests {
     #[test]
     fn brake_end_holds_the_final_crank_bits() {
         let ik = symmetric_ik();
-        let q_end = ik.solve(&[0.0, 0.0, 20.0, 0.0, 0.0, 0.0], None, None).unwrap();
-        let q_15 = ik.solve(&[0.0, 0.0, 15.0, 0.0, 0.0, 0.0], None, None).unwrap();
+        let q_end = ik
+            .solve(&[0.0, 0.0, 20.0, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        let q_15 = ik
+            .solve(&[0.0, 0.0, 15.0, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
         let v0: [f64; LEGS] = core::array::from_fn(|i| (q_end[i] - q_15[i]) * 8.0);
         let dur = 0.08;
         let q0: [f64; LEGS] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
@@ -1036,7 +1046,11 @@ mod tests {
         let mut end_tick = None;
         for k in 0..((dur / DT).ceil() as usize + 6) {
             let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-            assert!(out.tripped.is_none(), "brake tripped at {k}: {:?}", out.tripped);
+            assert!(
+                out.tripped.is_none(),
+                "brake tripped at {k}: {:?}",
+                out.tripped
+            );
             q_sim = out.send_q.unwrap();
             sent.push(q_sim);
             if end_tick.is_none() && t - t0 >= dur {
@@ -1116,7 +1130,10 @@ mod tests {
         eng.last_raw_t = t;
         assert!(eng.apply_cmd(EngineCmd::Hold));
         let ControlMode::CrankBrake { v0, dur, .. } = eng.mode else {
-            panic!("premise: the jumped velocity must enter a crank brake, got {:?}", eng.mode.kind());
+            panic!(
+                "premise: the jumped velocity must enter a crank brake, got {:?}",
+                eng.mode.kind()
+            );
         };
         assert!(
             v0.iter().all(|v| v.abs() <= V_MAX_RAD_S + 1e-12),

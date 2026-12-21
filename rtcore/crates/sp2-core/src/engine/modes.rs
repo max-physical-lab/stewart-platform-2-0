@@ -55,9 +55,10 @@ pub enum ControlMode {
 impl ControlMode {
     pub fn kind(self) -> ModeKind {
         match self {
-            Self::Hold { .. } | Self::PoseBrake | Self::CrankBrake { .. } | Self::CrankHold { .. } => {
-                ModeKind::Hold
-            }
+            Self::Hold { .. }
+            | Self::PoseBrake
+            | Self::CrankBrake { .. }
+            | Self::CrankHold { .. } => ModeKind::Hold,
             Self::Trajectory { .. } => ModeKind::Trajectory,
             Self::PoseStream { .. } => ModeKind::PoseStream,
         }
