@@ -125,7 +125,16 @@ def _off_plate(session, sensor, reply: dict, at) -> dict:
     """The stream's candidate is off the plate (#1170): one plate-restricted re-read of a fresh
     snap answers the ball on the plate; only an off-plate candidate (or a re-read that cannot run)
     is said as seen: False here, rather than a ball in two places."""
-    if (got := _plate_reread(session, sensor, at)) is None:
+    try:
+        got = _plate_reread(session, sensor, at)
+    except OSError as e:
+        return {
+            "t": reply["t"],
+            "age_ms": reply["age_ms"],
+            "seen": False,
+            "why": f"the plate re-read cannot fetch camd's /snap ({e}): the only candidate is off the plate",
+        }
+    if got is None:
         return {"t": reply["t"], "age_ms": reply["age_ms"], "seen": False, "why": "the only candidate is off the plate"}
     t, px, d_px, conf = got
     reread = Frame(t=t, ready=t, px=px, truth=np.full(2, np.nan), d_px=d_px)
@@ -170,16 +179,13 @@ def _model_px(det, px_map) -> tuple[np.ndarray, float]:
 
 def _plate_reread(session, sensor, at) -> tuple[float, np.ndarray, float, float] | None:
     """One snap, searched with only on-plate candidates kept (platemask, the ball's own radius of
-    margin): (t, model px, d_px, conf), or None when there is none or the snap cannot be had."""
+    margin): (t, model px, d_px, conf), or None when there is none. Raises OSError when camd's /snap cannot be fetched."""
     if (pair := _local_detector(sensor)) is None:
         return None
     det, px_map = pair
     import cv2
 
-    try:
-        _, body, _ = camproxy.fetch("/snap", timeout=2.0)
-    except OSError:
-        return None
+    _, body, _ = camproxy.fetch("/snap", timeout=2.0)
     gray = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_GRAYSCALE)
     if gray is None:
         return None

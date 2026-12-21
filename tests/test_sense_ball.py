@@ -278,6 +278,25 @@ def test_sense_says_no_ball_when_only_an_off_plate_candidate_is_there(monkeypatc
     assert got.get("seen") is False and "off the plate" in got.get("why", ""), got
 
 
+def test_sense_says_camd_snap_failed_when_the_plate_reread_cannot_fetch_it(monkeypatch):
+    """The off-plate re-read needs camd's /snap; when that fails the refusal names it, not the candidate."""
+    cam = Camera(rig_of())
+    R, x = pose_rotation(*POSE[3:]), CENTER + POSE[:3]
+    under = x + R @ np.array([0.0, 0.0, cam.plate_top - 40.0])
+    picture = synth.render(cam, R, x, under, 20.0, synth.Imaging(), np.random.default_rng(1))
+    from vision.detect import Detector
+
+    feature = Detector(DetectorSpec(**cli.ball_gate(cam, 20.0)), cam.f, (cam.cx, cam.cy)).detect(picture)
+    assert feature is not None
+
+    def down(path, timeout=3.0):
+        raise OSError("camd is not answering")
+
+    monkeypatch.setattr(camproxy, "fetch", down)
+    got = realball.ball(_session(_sensor_with_off_plate_newest(cam, picture, spots=[(*feature.px, feature.d_px)])))
+    assert got.get("seen") is False and "/snap" in got.get("why", "") and "camd is not answering" in got["why"], got
+
+
 def test_sense_says_why_there_is_no_ball():
     remote = RemoteSensor(os.path.join(tempfile.mkdtemp(), "none.sock"), DetectorSpec(), 650.0, 1280, 960, lazy=True)
     sensor = RealSensor(remote, Camera(rig_of()), time.monotonic)
