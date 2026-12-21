@@ -17,11 +17,11 @@ from host.emu.cmachine import CMachine
 from host.link import wire
 from host.link.calmodel import TURN
 from host.safety import continuity as c
-from host.safety.turnres import AGREE
 from host.served import realreprobe
 from host.served.realpowerup import FAST_PERIOD, Powerup
 from host.served.realturn import waiting_view
 from tests.realturn_box import (
+    FRACTION,
     GAP,
     LEG,
     LOOKS,
@@ -71,8 +71,8 @@ def test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_w
     named = [cfg for cfg in rig.configs if LEG in cfg]
     assert named, "the host sent no q_ref for the leg the G474 refused"
     assert (
-        abs(named[0][LEG] - m.truth()[LEG]) <= AGREE
-    )  # the q_ref is the camera's crank: the plant's moved value, within the margin
+        abs(named[0][LEG] - m.truth()[LEG]) <= FRACTION
+    )  # the q_ref is the camera's whole turn with the encoder's fraction: the plant's moved value, within the fraction's rounding
     assert LEG in rig.reboots, "the leg was not rebooted after its q_ref"
     assert rig.kinds("turn_seeded") == 1 and rig.started, (
         "the keeper's reference was not re-seeded from the verified reads"
@@ -135,7 +135,7 @@ def test_a_running_session_waits_for_a_leg_the_g474_names_ambiguous_after_a_powe
         assert looks < 10 * LOOKS, f"not drivable: {rig.s.waiting.why}"
     assert LEG in rig.reboots and not rig.keeper.paused and rig.keeper.held is None, (rig.reboots, rig.keeper.held)
     assert rig.kinds("waiting_for_turns") == 1 and rig.kinds("turn_seeded") == 1 and not rig.started
-    assert np.abs(np.asarray(m.status().q) - m.truth()).max() <= AGREE
+    assert np.abs(np.asarray(m.status().q) - m.truth()).max() <= FRACTION
     m.power("enable")
     _until(m, lambda: m.status().state == "on")
 
@@ -178,27 +178,24 @@ def test_no_camera_pose_means_no_whole_turn_is_named_and_the_look_waits_without_
         assert steady == [steady[0]] * len(steady), f"the wait's log grows across looks: {per_look}"
 
 
-def test_a_camera_that_disagrees_with_the_encoder_refuses_the_whole_turn(tmp_path):
+def test_a_camera_two_degrees_off_the_encoder_still_relabels_the_leg_and_the_session_is_drivable(tmp_path):
+    """The camera is the absolute authority: a 2° gap between it and the encoder is not a gate. The leg is relabelled on the camera's whole turn with
+    the encoder's fraction, and the session is drivable once every leg reads."""
     m = boot_machine(tmp_path)
     bias = np.zeros(6)
-    bias[LEG] = math.radians(2.0)  # past AGREE (0.91 deg): the camera and the encoder do not agree on the leg
-    path = str(tmp_path / "last_pose.json")
-    rig = Rig(m, path, PlantCamera(m, SEED, bias=bias))
+    bias[LEG] = math.radians(2.0)
+    rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED, bias=bias))
     power_gap(m, {LEG: MOVE})
     power_back(rig)
-    with open(path) as f:
-        held = f.read()  # the keeper's reference before the look
-    assert not any(look_once(rig) for _ in range(LOOKS)), "a leg whose camera disagrees is not drivable"
-    assert all(LEG not in cfg for cfg in rig.configs), "a q_ref was named for the leg the camera disagrees about"
-    assert LEG in rig.s.turns.refused or LEG in rig.s.turns.bad, "the leg is not refused"
-    assert rig.kinds("turn_seeded") == 0
-    with open(path) as f:
-        assert f.read() == held, "a refused whole turn must not move the keeper's reference"
-    assert c.read_last_pose(path, rig.keeper.frame()) is not None
+    recover_turn(rig)
+    named = [cfg for cfg in rig.configs if LEG in cfg]
+    assert named, "the host sent no q_ref for the leg the G474 refused"
+    assert LEG in rig.reboots and rig.s.waiting is None, rig.s.waiting
+    assert rig.kinds("turn_seeded") == 1
 
 
 def test_a_leg_read_a_whole_turn_off_is_never_drivable(tmp_path):
-    """#508, the invariant: a session is drivable only when every leg reads where the plate is (within AGREE of the camera's crank). The G474 can
+    """#508, the invariant: a session is drivable only when every leg reads on the whole turn the plate is on (within half a turn of the camera's crank). The G474 can
     take a leg's whole turn wrong without naming it (a plate moved k whole turns reads as a small move: the residue is the same), so the leg the
     camera does not match is refused and the session waits on it; it is never driven."""
     m = boot_machine(tmp_path)
@@ -208,21 +205,23 @@ def test_a_leg_read_a_whole_turn_off_is_never_drivable(tmp_path):
     ready = any(look_once(rig) for _ in range(LOOKS))
     if ready:
         off = np.abs(np.asarray(m.status().q, float) - m.truth())
-        assert np.all(off <= AGREE), f"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate"
+        assert np.all(off < TURN / 2), f"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate"
     else:
         assert LEG in rig.s.turns.refused or LEG in rig.s.turns.bad, rig.s.waiting.why
 
 
-def test_a_camera_half_a_turn_off_on_the_moved_leg_is_refused_not_placed_on_the_other_turn(tmp_path):
+def test_the_camera_names_the_whole_turn_even_when_it_is_a_half_turn_from_the_encoders_residue(tmp_path):
+    """A camera's whole turn is the answer whatever the encoder says: the encoder cannot tell the camera's half-turn error, so the leg goes on the
+    camera's turn (a camera wrong by a whole turn is not detected by the encoders: the apply's zero record keeps the residual)."""
     m = boot_machine(tmp_path)
     bias = np.zeros(6)
-    bias[LEG] = TURN / 2  # the camera names the neighbouring turn: a whole turn from the residue's nearest turn
+    bias[LEG] = TURN / 2
     rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED, bias=bias))
     power_gap(m, {LEG: MOVE})
     power_back(rig)
-    assert not any(look_once(rig) for _ in range(LOOKS)), "a camera a half turn off is not drivable"
-    assert all(LEG not in cfg for cfg in rig.configs), "a q_ref was named on the neighbouring turn"
-    assert LEG in rig.s.turns.refused or LEG in rig.s.turns.bad, "the leg is not refused"
+    recover_turn(rig)
+    named = [cfg for cfg in rig.configs if LEG in cfg]
+    assert named and LEG in rig.reboots, "the leg was not relabelled from the camera"
 
 
 @pytest.mark.parametrize("gap", [GAP, 3 * GAP])
@@ -234,7 +233,7 @@ def test_the_same_turn_is_recovered_after_a_short_and_a_long_power_gap(tmp_path,
     power_back(rig)
     recover_turn(rig)
     named = [cfg for cfg in rig.configs if LEG in cfg]
-    assert named and abs(named[0][LEG] - m.truth()[LEG]) <= AGREE
+    assert named and abs(named[0][LEG] - m.truth()[LEG]) <= FRACTION
 
 
 def test_three_legs_moved_the_fault_text_names_what_fits_and_the_host_refuses_the_rest(tmp_path):
@@ -248,6 +247,6 @@ def test_three_legs_moved_the_fault_text_names_what_fits_and_the_host_refuses_th
     ready = any(look_once(rig) for _ in range(LOOKS))
     if ready:
         off = np.abs(np.asarray(m.status().q, float) - m.truth())
-        assert np.all(off <= AGREE), f"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate"
+        assert np.all(off < TURN / 2), f"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate"
     else:
         assert rig.s.waiting is not None and rig.s.waiting.why, "a session that is not ready must say why"

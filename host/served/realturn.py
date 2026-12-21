@@ -8,11 +8,12 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
                       (the board in the camera's view decides: the plate IMU only detects, it never chooses a turn).
     send(...)         CONFIG with the accepted q_refs (drives off: the G474 takes it only then), recording each attempt.
     settle(...)       after the reads: a leg that was silent in this wait (or relabelled) and reads again is checked against the camera's whole turn
-                      (the G474's structured angle, not its text; a relabelled leg against the angle it was given). A disagreement is refused and
-                      said: a silent G474 can take a wrong whole turn without naming it (k turns of displacement with a residue inside the window
-                      reads as a small move), so with a camera a read leg is not trusted on the encoder alone. With no fresh camera angle the leg is
-                      unconfirmed (Turns.unconfirmed): the wait keeps the session and says the leg and what would confirm it: a fresh camera pose
-                      verifies or refuses it. A camera re-zero can confirm the reads (Turns.confirm). An emulator
+                      (the G474's structured angle, not its text; a relabelled leg against the angle it was given). Only the whole turn is judged:
+                      a half turn or more off is refused and said; a smaller gap is the same turn. A silent G474 can take a wrong whole turn
+                      without naming it (k turns of displacement with a residue inside the window reads as a small move), so with a camera a read
+                      leg's whole turn is checked. With no fresh camera angle the leg is unconfirmed (Turns.unconfirmed): the wait keeps the session
+                      and says the leg and what would confirm it: a fresh camera pose verifies or refuses it. A camera apply can confirm the reads
+                      (Turns.confirm). An emulator
                       (no bench plate: its camera is no evidence) keeps the keeper's continuity check, as before this recovery. The leg the G474
                       named ambiguous still waits, said.
     seed_recovered(.) when every leg reads: the keeper's reference becomes the reads, but only if every leg the recovery did not relabel agrees
@@ -80,19 +81,14 @@ class Turns:
         self.unconfirmed: dict[
             int, str
         ] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh camera pose confirms it
-        self.slipped: dict[
-            int, str
-        ] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
-        self.rezeroing = False  # a camera re-zero is under way (host/camera/visionzero.py): a disagreeing leg may be relabelled (turnres.pick)
 
     def confirm(self, legs) -> list[int]:
-        """A camera re-zero (host/camera/visionzero.py): the legs' reads are the plate's, so they are verified and the wait ends for them. Returns the legs confirmed
-        (none: the legs were neither unconfirmed nor refused)."""
-        done = [leg for leg in sorted(legs) if leg in self.unconfirmed or leg in self.bad or leg in self.slipped]
+        """A camera apply (host/camera/visionzero.py): the legs' reads are the plate's, so they are verified and the wait ends for them. Returns the legs
+        confirmed (none: the legs were neither unconfirmed nor refused)."""
+        done = [leg for leg in sorted(legs) if leg in self.unconfirmed or leg in self.bad]
         for leg in done:
             self.unconfirmed.pop(leg, None)
             self.bad.pop(leg, None)
-            self.slipped.pop(leg, None)
             self.verified.add(leg)
         return done
 
@@ -205,17 +201,14 @@ def decide(s, turns: Turns, delta: Mapping[int, float | None], legs: list[int], 
     out = []
     for leg in due:
         crank = None if cam is None or not math.isfinite(cam[leg]) else float(cam[leg])
-        out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank, turns.rezeroing))
+        out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank))
     return out
 
 
-def _gave(turns: Turns, took: list[tuple[int, float]], slips: dict[int, str]) -> None:
-    """The q_refs the G474 took: what each leg's read is checked against, and which were given off the camera (`slips`: leg -> why)."""
+def _gave(turns: Turns, took: list[tuple[int, float]]) -> None:
+    """The q_refs the G474 took: what each leg's read is checked against."""
     for leg, q in took:
         turns.applied[leg] = turns.expect[leg] = q
-        turns.slipped.pop(leg, None)
-        if leg in slips:
-            turns.slipped[leg] = slips[leg]
 
 
 def _say_refused(turns: Turns, picks: list[Pick], refused: dict[int, str]) -> None:
@@ -244,7 +237,7 @@ def send(s, turns: Turns, picks: list[Pick], now: float) -> list[int]:
             )  # refused and paced: the next try waits RETRY_S
             took = []
         else:
-            _gave(turns, took, {p.leg: p.why for p in picks if p.slip is not None})
+            _gave(turns, took)
     for leg in [leg for leg, _ in took] + list(refused):
         turns.attempts[leg] = now
     _say_refused(turns, picks, refused)
@@ -259,8 +252,9 @@ def prune(turns: Turns, silent: list[int]) -> None:
 
 def settle(s, turns: Turns, st) -> None:
     """The reads after a look. A leg that was silent in this wait (`gone`) or relabelled (`applied`) and reads again is checked against its whole
-    turn: a relabelled leg against the angle it was given (`expect`), any other against the fresh camera pose now. Within turnres.AGREE it is
-    verified; past it, refused and said (`bad`, kept for the wait). With no camera angle for the leg it stays unconfirmed (`unconfirmed`, said)
+    turn: a relabelled leg against the angle it was given (`expect`), any other against the fresh camera pose now. Within half a turn of the
+    camera it is the same whole turn and verified (the fraction is not judged here); past that it is another whole turn, refused and said (`bad`,
+    kept for the wait until a camera apply reads back within half a turn). With no camera angle for the leg it stays unconfirmed (`unconfirmed`, said)
     on a bench session: the G474 takes a silent leg's wrong whole turn without a name, and the keeper's flip test (0.75 turn) cannot see an alias
     inside its window. An emulator keeps the keeper's judgment (see gated)."""
     gone = [leg for leg in range(len(st.q)) if not math.isfinite(st.q[leg])]
@@ -270,14 +264,6 @@ def settle(s, turns: Turns, st) -> None:
     need = _to_check(turns, st)
     cam = camera_crank(s) if any(leg not in turns.applied for leg in need) else None
     for leg in need:
-        if (
-            leg in turns.slipped
-        ):  # read on the encoder's turn, off the camera: only a re-zero (Turns.confirm) settles it
-            turns.applied.pop(leg, None)
-            turns.expect.pop(leg, None)
-            turns.attempts.pop(leg, None)
-            turns.unconfirmed[leg] = turns.slipped[leg]
-            continue
         ref = _reference(turns, leg, cam)
         if ref is None:
             if gated(s):
@@ -344,14 +330,18 @@ def _reference(turns: Turns, leg: int, cam: np.ndarray | None) -> float | None:
 
 
 def _judge(turns: Turns, leg: int, read: float, ref: float) -> None:
-    """Verified within turnres.AGREE of the reference; past it, refused and said (kept for the wait)."""
+    """The whole turn only: a read within half a turn of its reference is the same whole turn and verified (the fraction is the encoder's and
+    is not judged against the camera: a sub-degree gap is the camera's own error, not a wrong turn). A read a half turn or more away is another
+    whole turn: `bad` and said until a camera apply reads back within half a turn."""
     gap = read - ref
-    if abs(gap) <= turnres.AGREE:
+    if abs(gap) < TURN / 2:
         turns.verified.add(leg)
         turns.refused.pop(leg, None)
+        turns.bad.pop(leg, None)
     else:
         turns.bad[leg] = (
-            f"leg {leg}: reads {math.degrees(read):.1f}°, {math.degrees(gap):+.2f}° from the camera's (> {turnres.AGREE_DEG:.2f}°): not trusted"
+            f"leg {leg}: reads {math.degrees(read):.1f}°, {math.degrees(gap):+.2f}° from the camera's (a whole turn off): "
+            "cal vision-apply relabels it from the camera"
         )
 
 

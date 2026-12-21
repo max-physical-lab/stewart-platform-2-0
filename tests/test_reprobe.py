@@ -13,6 +13,7 @@ import pytest
 
 from host.base.linkvocab import LinkError, Unanswered
 from host.base.linkvocab import Status
+from host.link.calmodel import TURN
 from host.served import realturn
 from host.served.realreprobe import Waiting
 from host.served.realsession import Session
@@ -364,9 +365,10 @@ def test_no_health_since_open_holds_every_silent_leg_and_says_why():
     assert all("since open" in s.turns.refused.get(leg, "") for leg in (0, 1, 3)), s.turns.refused
 
 
-def test_the_q_ref_sent_after_a_release_is_the_camera_angle_read_after_it(monkeypatch):
-    """#1419: the camera pose is read again once the drives are off, and the CONFIG names that read: a camera that moved with the release gives the
-    q_ref the G474 is sent, not the one read before it. The HEALTH stays fresh throughout, so leg 1 is named and sent, then rebooted."""
+def test_the_q_ref_sent_after_a_release_is_the_whole_turn_of_the_camera_read_after_it(monkeypatch):
+    """#1419: the camera pose is read again once the drives are off, and the CONFIG names that read: a camera that moved a whole turn with the release
+    gives the q_ref the G474 is sent (the camera's turn, with the encoder's fraction), not the one read before it. The HEALTH stays fresh throughout,
+    so leg 1 is named and sent, then rebooted."""
     g = FakeG474(
         Status(
             np.zeros(6),
@@ -380,7 +382,7 @@ def test_the_q_ref_sent_after_a_release_is_the_camera_angle_read_after_it(monkey
     g.fresh_health = (0.0, SimpleNamespace(ambiguous=(None, delta, None, None, None, None)))
     s, _ = _session(g)
     s.turns.applied[1] = 0.8
-    moved = 0.005  # rad (0.29°): within AGREE, so the camera read after the release is the one named
+    moved = TURN  # rad: the camera moved a whole turn with the release, so the camera read after it sets the turn named
     monkeypatch.setattr(
         realturn,
         "camera_crank",

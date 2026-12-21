@@ -60,23 +60,28 @@ def test_settle_verifies_a_relabelled_leg_that_agrees_with_its_camera():
     assert t.verified == {2} and not t.applied and not t.expect and 2 not in t.attempts and not t.bad
 
 
-def test_settle_refuses_a_relabel_that_disagrees_with_its_camera():
+def test_settle_verifies_a_relabel_two_degrees_off_the_camera_as_the_same_turn():
+    """Only the whole turn is judged: a 2° gap is the camera's own error (the fraction is not judged), not another turn."""
     t = Turns()
     t.applied, t.expect = {2: 0.5}, {2: 0.5}
     realturn.settle(None, t, SimpleNamespace(q=[0.0, 0.0, 0.5 + math.radians(2.0), 0.0, 0.0, 0.0]))
-    assert not t.verified and 2 in t.bad and "not trusted" in t.bad[2]
-    assert "+2.00°" in t.bad[2]  # the disagreement, in degrees, as the session says it
+    assert t.verified == {2} and not t.bad
 
 
-def test_a_slipped_relabel_reads_unconfirmed_until_a_re_zero_confirms_it():
+def test_settle_refuses_a_relabel_a_whole_turn_off_the_camera_and_says_the_camera_apply_relabels_it():
     t = Turns()
-    s, _ = _session()
-    took = realturn.send(s, t, [Pick(2, 0.5, "leg 2: the gear slipped, or the camera", slip=0.1)], now=1.0)
-    assert took == [2]
-    for _ in range(2):  # (it stays unconfirmed at every look: it is never verified against the angle it was given)
-        realturn.settle(s, t, SimpleNamespace(q=[0.0, 0.0, 0.5, 0.0, 0.0, 0.0]))
-        assert 2 in t.unconfirmed and 2 not in t.verified and 2 not in t.bad
-    assert t.confirm(range(6)) == [2] and t.verified == {2} and not t.unconfirmed and not t.slipped
+    t.applied, t.expect = {2: 0.5}, {2: 0.5}
+    realturn.settle(None, t, SimpleNamespace(q=[0.0, 0.0, 0.5 + TURN, 0.0, 0.0, 0.0]))
+    assert not t.verified and 2 in t.bad and "cal vision-apply relabels it from the camera" in t.bad[2]
+    assert f"{math.degrees(TURN):+.2f}°" in t.bad[2]  # the disagreement, in degrees, as the session says it
+
+
+def test_a_whole_turn_refusal_is_confirmed_by_the_camera_apply_and_nothing_else_clears_it():
+    t = Turns()
+    t.bad[2] = (
+        "leg 2: reads 0.0°, -22.50° from the camera's (a whole turn off): cal vision-apply relabels it from the camera"
+    )
+    assert t.confirm([2]) == [2] and t.verified == {2} and not t.bad
 
 
 def test_settle_leaves_a_leg_still_silent_as_it_was():
@@ -212,10 +217,10 @@ def test_a_leg_silent_in_the_wait_that_reads_again_a_whole_turn_from_the_camera_
     t = Turns()
     t.gone = {3}
     realturn.settle(s, t, _st(q=(0, 0, 0, 0.2 - TURN, 0, 0)))  # the G474 reads it one whole turn below the camera
-    assert 3 in t.bad and "not trusted" in t.bad[3] and 3 not in t.verified
+    assert 3 in t.bad and "cal vision-apply relabels it from the camera" in t.bad[3] and 3 not in t.verified
 
 
-def test_a_leg_that_reads_again_within_agree_of_the_camera_is_verified():
+def test_a_leg_that_reads_again_within_the_same_turn_of_the_camera_is_verified():
     s, _ = _session(q_seen=[0, 0, 0, 0.2, 0, 0])
     t = Turns()
     t.gone = {3}

@@ -32,6 +32,9 @@ SETTLE = 1500  # plant steps the unpowered plant settles after the move
 LOOKS = 60  # looks the session waits through (each: a status read and, while a leg is silent, a reprobe): 6 s of sim at the paced rate
 FINISH = ("calib", 7, False)
 NOISE = math.radians(0.16)  # one still's crank sd (host/cal/camnoise.py SIGMA_STILL_DEG)
+FRACTION = math.radians(
+    0.1
+)  # a relabelled leg keeps the encoder's fraction: the G474's Δ rounding (0.05°) and no model error in the emulator
 
 
 class PlantClock:

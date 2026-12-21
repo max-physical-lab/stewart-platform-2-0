@@ -8,8 +8,9 @@ import re
 import numpy as np
 
 from host.link.calmodel import TURN
-from host.safety.turnres import AGREE
+from host.served import realturn
 from tests.realturn_box import (
+    FRACTION,
     LEG,
     LOOKS,
     SEED,
@@ -65,10 +66,13 @@ def test_a_leg_read_again_with_no_camera_is_confirmed_by_the_first_fresh_pose(tm
     assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
     cam.on = True
     recover_turn(rig)  # the first fresh pose agrees with every read: the legs are verified, the session is ready
-    assert np.all(np.abs(np.asarray(m.status().q, float) - m.truth()) <= AGREE)
+    assert np.all(np.abs(np.asarray(m.status().q, float) - m.truth()) <= FRACTION)
 
 
-def test_a_leg_read_a_whole_turn_off_is_refused_by_the_first_fresh_pose(tmp_path):
+def test_the_named_legs_take_the_camera_whole_turn_at_the_first_fresh_pose_and_an_unnamed_whole_turn_waits(tmp_path):
+    """With no camera the named legs are held (their whole turns are not guessed). The first fresh camera pose names each one's whole turn: the G474
+    takes a q_ref within half a turn of the camera and the leg is rebooted on it. A leg the G474 does not name that reads a whole turn off (LEG here)
+    stays unconfirmed and the session keeps waiting: only a camera apply (ORIGIN) relabels it."""
     m = boot_machine(tmp_path)
     cam = PlantCamera(m, SEED, on=False)
     rig = Rig(m, str(tmp_path / "last_pose.json"), cam)
@@ -76,9 +80,16 @@ def test_a_leg_read_a_whole_turn_off_is_refused_by_the_first_fresh_pose(tmp_path
     power_back(rig)
     assert not any(look_once(rig) for _ in range(5))
     assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
+    named = sorted(realturn.named_legs(m))
+    assert named, "the G474 names no leg: nothing to relabel from the camera"
     cam.on = True
-    assert not any(look_once(rig) for _ in range(LOOKS)), "a leg the camera puts a whole turn away is not drivable"
-    assert LEG in rig.s.turns.bad, "the first fresh pose does not refuse the leg read a whole turn off"
+    for _ in range(LOOKS):
+        look_once(rig)
+    for leg in named:
+        sent = [float(cfg[leg]) for cfg in rig.configs if leg in cfg]
+        assert sent and abs(sent[0] - float(m.truth()[leg])) < TURN / 2, (leg, sent, float(m.truth()[leg]))
+        assert leg in rig.reboots, (leg, rig.reboots)
+    assert LEG in rig.s.turns.bad and rig.s.waiting is not None, (rig.s.turns.bad, rig.s.waiting and rig.s.waiting.why)
 
 
 def test_stop_without_camera_does_not_confirm_the_reads(tmp_path):
