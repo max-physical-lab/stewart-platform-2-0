@@ -15,7 +15,7 @@
  "rtcore/crates/sp2-daemon/src/serial_handshake.rs": 796,
  "rtcore/crates/sp2-daemon/src/serial_io.rs": 1396,
  "tests/test_imu_stream_share.py": 596,
- "tests/test_rezero.py": 410,
+ "tests/test_rezero.py": 402,
  "tests/test_rtclient_e2e.py": 1043,
  "tests/test_rtcore_contract.py": 501,
  "tests/test_stopnote.py": 418,
