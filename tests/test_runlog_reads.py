@@ -1,5 +1,5 @@
 """A run's reads, aged: how old each drive's newest read was at each tick (`RunLog.read_ages`), how far the command moved while it aged and how far
-the read stood from the command when it was taken (`RunLog.read_cranks`), and the `read` field of the score and the spikes tools/score_tapes.py names
+the read stood from the command when it was taken (`RunLog.read_cranks`), and the `read` field of the score and the spikes bench/score_tapes.py names
 from them. The runs are made by hand: a drive read every 20 ticks (100 ms), its angle the command's at the tick it was read (or off it)."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import pytest
 
 from host.base import tracking
 from tests.test_tape_export import served_run
-from tools import score_tapes
+from bench import score_tapes
 
 N, DT, EVERY = 400, 0.005, 20
 

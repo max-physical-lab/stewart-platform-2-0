@@ -1,9 +1,9 @@
-"""tools/score_tapes.py: the numbers its offline table is read from, by a hand-made document (not a recording)."""
+"""bench/score_tapes.py: the numbers its offline table is read from, by a hand-made document (not a recording)."""
 
 import numpy as np
 import pytest
 
-from tools import score_tapes
+from bench import score_tapes
 
 
 def _doc(delay_s: float = 0.1, dt: float = 0.01, n: int = 200) -> dict:

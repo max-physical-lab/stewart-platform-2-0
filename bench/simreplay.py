@@ -25,7 +25,7 @@ from host.served.tape_export import script_document
 from host.session.basicmodes import Follow
 from host.session.siminproc import assemble
 from host.tapes.runlog import Recorder, RunLog
-from tools.score_tapes import dynamics, kind_of
+from bench.score_tapes import dynamics, kind_of
 
 LEAD_S, REST_S = 1.5, 0.5  # s to the first setpoint, and at rest there, before the run that is scored
 FIRST_POSE = np.zeros(6)  # the pose the simulated machine boots at

@@ -1,6 +1,6 @@
 """Score recorded tapes with the one score of a motion (host/base/tracking.py): commanded against measured, offline, any machine's tapes.
 
-  uv run python -m tools.score_tapes DIR [--machine real] [--out FILE]
+  uv run python -m bench.score_tapes DIR [--machine real] [--out FILE]
 
 Each tape (`*.tape.mcap`, `*.tape.jsonl.gz`) of DIR whose header machine starts with `--machine` (default `real`) is exported to a temporary document by the
 recording's own exporter (host/served/tape_export.py), and its `meta.tracking` is read: how far the plate (the pose the encoders say, through the
