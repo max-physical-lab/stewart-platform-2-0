@@ -248,7 +248,7 @@ def test_zero_from_truth_names_its_kind_or_it_is_not_called(tmp_path, monkeypatc
         before = CalStore(path).read()
         truth = np.degrees(s.machine.status().q + s.calib.zero_error).tolist()
         with pytest.raises(TypeError):
-            calwrites.zero_from_truth(s, list(range(6)), truth, s.calib.rev, 10.0)  # type: ignore[call-arg]
+            calwrites.zero_from_truth(s, list(range(6)), truth, s.calib.rev, 10.0)  # type: ignore[call-arg]  # the kind keywords are omitted on purpose: the unnamed call is the behaviour under test
         after = CalStore(path).read()
         assert after["rev"] == before["rev"] and after["turns"] == before["turns"], "an unnamed zero wrote"
         assert np.allclose(after["zero"], before["zero"]), "an unnamed zero wrote the fraction"
