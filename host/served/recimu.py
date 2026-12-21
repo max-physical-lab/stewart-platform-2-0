@@ -27,7 +27,7 @@ from collections.abc import Callable
 from host.machine import espaux
 from host.sense import imumount as IM
 
-IMU_HZ = 200  # the rate a recording asks: the campaigns' STREAM_HZ (host/analysis/imurec.py); 200 Hz reads as the stream off on the G474 (#333)
+IMU_HZ = espaux.IMU_HZ  # the rate a recording asks (espaux.IMU_HZ: one rate for every hold); 200 Hz reads as the stream off on the G474 (#333)
 ANSWER_S = 0.5  # s an answer is listened for (espaux.send's wait)
 
 

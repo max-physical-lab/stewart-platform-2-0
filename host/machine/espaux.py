@@ -37,6 +37,9 @@ QUIET = (
     0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
 )
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
+IMU_HZ = (
+    200  # Hz a hold that turns the stream on asks for (host/served/recimu.py's IMU_HZ is this one: one rate, one owner)
+)
 IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
 # its CAN tx_refused 5-9x and f5_deferred 1.8x while holding (A/B 2026-12-04; 200 Hz read as the stream off) and a drive's F5 went
 # unfollowed for 3.8 s. 2026-12-12 A/B on REAL with the drives held (docs/hardware/controller-g474.md, bench/results/2026-12-12-imu-rate-ab): 200 Hz = off (tx_refused 141 vs 144/s), 500 Hz 245/s, 1000 Hz 598/s: the cap stays. 200 Hz loses nothing the plate's motion has: the gyro filtered at 41 Hz (`imu cfg _ _ 3`) is sampled past Nyquist.
@@ -166,6 +169,12 @@ def _heard(machine) -> Heard | None:
     return heard if isinstance(heard, Heard) else None
 
 
+def heard(machine) -> Heard | None:
+    """The ESP's `Heard` on `machine` (its link's `on_aux`), or None: no ESP link (the in-process simulator, which answers
+    `esp` itself and has no stream share to take)."""
+    return _heard(machine)
+
+
 def streaming(machine) -> bool | None:
     """Whether the ESP's IMU stream is running on `machine`: a sample heard within STREAM_LIVE_S, and the ESP has not said it stopped it (the last `imu N`
     it answered is not 0: the tail of a stream just stopped is no stream, #1069). None: no ESP link (the in-process simulator)."""
@@ -240,6 +249,96 @@ class Share:
         self.stopping = False
         self.found = False
         self.starter: threading.Thread | None = None
+
+
+def window_hold(machine) -> Callable[[], None] | None:
+    """One still window's hold on the stream (host/calrun/imuwindow.py): the share taken synchronously on the caller's thread.
+    When no hold has the stream on, the ranges are set and the stream is started here (`IMU_HZ`); when one has, nothing is sent
+    (shared). The caller reads by listening (`hear`); the returned give-back (idempotent) ends the hold, the last holder out
+    stopping the stream. The sends at take and give-back run under the gate, so they serialize with a recording's changeover
+    (`recimu.begin`/`give`); the gate is not held while reading, so a recording that begins inside the window shares the stream
+    and the give-back stops nothing while it holds. None: no ESP link (the simulator, which answers `esp` itself). A send the
+    link refuses raises as `send` did, the take already undone."""
+    heard = _heard(machine)
+    if heard is None:
+        return None
+    share, gate, link = heard.share, heard.gate, machine.link
+    with share.lock:
+        share.n += 1
+        shared = share.ours and not share.stopping
+    if not shared:
+        gate.acquire()
+        try:
+            with share.lock:
+                if share.ours:
+                    shared = True  # (a hold that began while this take waited for the gate turned the stream on)
+                else:
+                    share.ours = True
+            if not shared:
+                _window_start(link, share)
+        finally:
+            gate.release()
+    return _window_give(share, gate, link)
+
+
+def _window_start(link, share: Share) -> None:
+    """The stream on for a window hold (under the gate): the ranges, then `imu IMU_HZ`, its answer checked as `recimu` checks
+    its start's. A refusal undoes the take (its count, and `ours` when it was the only hold) and raises."""
+    try:
+        send(link, RANGE.command, wait=0.5)
+        lines = send(link, f"imu {IMU_HZ}", wait=0.5)["lines"]
+    except ValueError:
+        _window_undo(share)
+        raise
+    if f"ok imu rate={IMU_HZ}" not in [ln["text"] for ln in lines]:
+        _window_undo(share)
+        raise ValueError(f"esp: imu {IMU_HZ}: the stream did not start (no `ok imu rate={IMU_HZ}` answer)")
+    # (the ranges answer is not checked, as the reader's own send never checked it: a refused send raised above)
+
+
+def _window_undo(share: Share) -> None:
+    with share.lock:
+        share.n -= 1
+        if share.n == 0:
+            share.ours = False
+
+
+def _window_give(share: Share, gate, link) -> Callable[[], None]:
+    """A window hold's give-back: the count down at once; the last holder out of a stream a hold turned on stops it, under the
+    gate and rechecked there (a hold taken since keeps it on), mirroring `recimu.give` on the caller's own thread."""
+    given = False
+
+    def give() -> None:
+        nonlocal given
+        if given:
+            return
+        given = True
+        with share.lock:
+            share.n -= 1
+            if share.n == 0:
+                share.found = False
+            last = share.n == 0 and share.ours
+        if not last:
+            return
+        gate.acquire()
+        try:
+            with share.lock:
+                if share.n > 0 or not share.ours:
+                    return  # (a hold began since: the stream is its now; the gate is released by the finally)
+                share.stopping = True
+            try:
+                send(link, "imu 0", wait=0.5)
+            except ValueError:
+                pass  # (given back either way: a stop never sent leaves the stream for the next hold to share)
+            finally:
+                with share.lock:
+                    share.stopping = False
+                    if share.n == 0:
+                        share.ours = False
+        finally:
+            gate.release()
+
+    return give
 
 
 @dataclass(frozen=True)

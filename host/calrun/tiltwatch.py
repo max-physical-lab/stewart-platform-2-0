@@ -3,7 +3,7 @@ statuses cannot disagree). Its blind spot (a whole-tooth slip on three alternati
 stays the net for it.
 
 Every POLL_S (POWERED_POLL_S while the motor supply is on, CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuwindow.SECS) when the
-plate is idle (restwindow.due): a stream a recording keeps open is listened to (#1065), else it is asked for (imuwindow.STREAM_HZ) and stopped after.
+plate is idle (restwindow.due): a stream a recording keeps open is listened to (#1065), else the share's hold is taken for the window (imuwindow: espaux.window_hold at IMU_HZ) and given back after.
 It judges the window as one look on the 200 Hz grid (zeroswatch.look_residual, the crank held at the window's pose, which is still), and steps the
 watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.owe blocks motion and holds the powered plate while recording the doubt.
 The watch cannot write encoder offsets or establish zero trust. Gravity-based tilt is judged only at rest.
@@ -54,7 +54,7 @@ REMEASURE = (
 
 def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np.ndarray, np.ndarray]:
     """One still window of the plate IMU's raw reads: stamps (s, unwrapped across the ESP's wrap) and specific force (n, 3) g in the sensor's axes.
-    The reads are imuwindow.read_texts': a stream a recording keeps open is listened to and left as it is, else it is asked for and stopped after;
+    The reads are imuwindow.read_texts': a stream a recording keeps open is listened to and left as it is, else the share's hold is taken and given back after;
     `between` is called after each (restwindow.still_read: a move and back inside the window is seen, #541). ValueError when too few samples came back
     (the ESP's IMU is not there, or the link lost them; a stream that ended inside the window), Refused when the stream running is not in IM.RANGE."""
     texts, _ = imuwindow.read_texts(machine, between)
@@ -101,6 +101,10 @@ class TiltWatch:
         self.error: str | None = None
         self._stop = threading.Event()
         self._wake = threading.Event()  # set: look now (look_now), or the stop
+        self._cal_stamp: tuple[int, int, int, int] | None = (
+            None  # the cal file's (ino, ctime_ns, mtime_ns, size) the cached verdict below was read at
+        )
+        self._cal_is_stale: bool | None = None
         self._thread = threading.Thread(target=self._run, name="real-tilt", daemon=True)
         self._motion = None
         if os.environ.get("SP2_IMU_MOTION_SHADOW") == "1":
@@ -132,15 +136,37 @@ class TiltWatch:
         if not self.on:
             self.watch, self.status = zeroswatch.Watch(), "ok"
 
+    def _is_stale(self, s: Any) -> bool:
+        """Whether the stored IMU calibration no longer stands (`imucal.stale` over the session's store history), cached on the
+        cal file's stamp (its inode, ctime, mtime and size: (mtime, size) alone would serve the cached verdict over a same-size
+        rewrite inside the mtime granularity, or over a replaced file): a newly stored section moves the file (its rev), so it is
+        picked up here without a hub restart, and an unchanged file costs one stat per look or snapshot."""
+        st = store(s)
+        try:
+            f = Path(st.path).stat()
+            stamp = (f.st_ino, f.st_ctime_ns, f.st_mtime_ns, f.st_size)
+        except (AttributeError, OSError):  # (a store with no file to stamp: read the verdict fresh)
+            stamp = None
+        if stamp is not None and stamp == self._cal_stamp and self._cal_is_stale is not None:
+            return self._cal_is_stale
+        stale = imucal.stale(st.history())
+        self._cal_stamp, self._cal_is_stale = stamp, stale
+        return stale
+
     def snapshot(self) -> dict:
+        status = self.status
+        if status == STALE and (s := self.live.session) is not None and not self._is_stale(s):
+            status = (
+                zeroswatch.OK
+            )  # (a calibration stored since the last look (`imurec level`): no longer stale, judged at the next look)
         out = {
             "on": self.on,
-            "status": self.status,
+            "status": status,
             "streak": self.watch.streak,
             "error": self.error,
             "last": self.last,
         }
-        todo = {zeroswatch.DOUBT: zeros.REMEDIES[zeros.DOUBT][1], STALE: REMEASURE}.get(self.status)
+        todo = {zeroswatch.DOUBT: zeros.REMEDIES[zeros.DOUBT][1], STALE: REMEASURE}.get(status)
         return {**out, "next": todo} if todo else out
 
     def cadence(self) -> float:
@@ -181,9 +207,7 @@ class TiltWatch:
         st = s.machine.status()
         if (why := restwindow.due(self.live, st)) is not None:
             return self._skip(why)
-        if imucal.stale(
-            store(s).history()
-        ):  # the zeros changed since the IMU was measured: the change would read as tilt
+        if self._is_stale(s):  # the zeros changed since the IMU was measured: the change would read as tilt
             self.status = STALE
             return self._skip(STALE)
         try:

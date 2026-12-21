@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import asyncio
 import json
+import os
 import threading
 from types import SimpleNamespace
 
@@ -242,6 +243,75 @@ def test_a_stale_calibration_judges_nothing_and_says_so(monkeypatch, rig, tmp_pa
     w, _, owed, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), stale=True)
     assert w.sample() == tiltwatch.SKIPPED and w.status == tiltwatch.STALE and owed == []
     assert w.snapshot()["next"] == tiltwatch.REMEASURE
+
+
+def test_a_newly_stored_imu_level_leaves_stale_without_a_restart(monkeypatch, rig, tmp_path):
+    """#1686: `imurec level` stores a new IMU section (the calibration file's rev moves) and
+    `tilt.status` leaves `stale` at once, with no hub restart and before the next look."""
+    real_stale = imucal.stale
+    q = np.zeros(6)
+    w, _, owed, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), stale=True)
+    cal_path = tmp_path / "cal.json"
+    cal_path.write_text('{"rev": 2101}')
+    entries = [
+        SimpleNamespace(rev=2000, keys=("imu",), source="ident:imu", actor="ident:imu"),
+        SimpleNamespace(rev=2001, keys=("zero",), source="manual", actor="cal:zero"),
+    ]
+    stub = SimpleNamespace(path=cal_path, read=lambda: {}, history=lambda: list(entries))
+    monkeypatch.setattr(tiltwatch, "store", lambda s: stub)
+    monkeypatch.setattr(tiltwatch.imucal, "stale", real_stale)
+    assert w.sample() == tiltwatch.SKIPPED and w.status == tiltwatch.STALE and owed == []
+    assert w.snapshot()["next"] == tiltwatch.REMEASURE
+    entries.append(
+        SimpleNamespace(rev=2106, keys=("imu",), source="ident:imu", actor="ident:imu")
+    )  # imurec level's store
+    cal_path.write_text('{"rev": 2106, "imu": {}}')
+    st = cal_path.stat()
+    os.utime(cal_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    snap = w.snapshot()
+    assert snap["status"] != tiltwatch.STALE and snap.get("next") != tiltwatch.REMEASURE
+    assert w.sample() == "ok" and owed == []
+
+
+def test_a_same_stamp_rewrite_and_a_replaced_cal_file_are_not_served_the_cached_verdict(monkeypatch, rig, tmp_path):
+    """#1686 review: the verdict cache keyed on (mtime_ns, size) alone serves the old verdict over a
+    same-size rewrite whose mtime is restored (inside the mtime granularity) and over a replaced file.
+    The stamp carries the inode and ctime too, so both land as a new read: each would serve stale here
+    under the old key."""
+    real_stale = imucal.stale
+    q = np.zeros(6)
+    w, _, owed, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), stale=True)
+    cal_path = tmp_path / "cal.json"
+    cal_path.write_text('{"rev": 2101}')
+    entries = [
+        SimpleNamespace(rev=2000, keys=("imu",), source="ident:imu", actor="ident:imu"),
+        SimpleNamespace(rev=2001, keys=("zero",), source="manual", actor="cal:zero"),
+    ]
+    stub = SimpleNamespace(path=cal_path, read=lambda: {}, history=lambda: list(entries))
+    monkeypatch.setattr(tiltwatch, "store", lambda s: stub)
+    monkeypatch.setattr(tiltwatch.imucal, "stale", real_stale)
+    assert w.sample() == tiltwatch.SKIPPED and w.status == tiltwatch.STALE and owed == []
+    st0 = cal_path.stat()  # the stamp the cached `stale` verdict was read at
+
+    entries.append(
+        SimpleNamespace(rev=2106, keys=("imu",), source="ident:imu", actor="ident:imu")
+    )  # a store that makes the calibration fresh again
+    cal_path.write_text('{"rev": 2106}')  # (same size as before)
+    os.utime(cal_path, ns=(st0.st_atime_ns, st0.st_mtime_ns))  # (mtime restored; ctime cannot be)
+    st1 = cal_path.stat()
+    assert (st1.st_mtime_ns, st1.st_size) == (st0.st_mtime_ns, st0.st_size) and st1.st_ctime_ns != st0.st_ctime_ns
+    assert w.snapshot()["status"] != tiltwatch.STALE  # (the old key served the cached stale here)
+    assert w.sample() == "ok" and owed == []
+
+    entries.append(
+        SimpleNamespace(rev=3000, keys=("zero",), source="manual", actor="cal:zero")
+    )  # the zeros moved again: stale again
+    put = tmp_path / "cal.json.put"
+    put.write_text('{"rev": 3000}')  # (same size, same mtime as st1's file)
+    os.utime(put, ns=(st1.st_atime_ns, st1.st_mtime_ns))
+    os.replace(put, cal_path)  # (a replaced file: a new inode under the path)
+    assert cal_path.stat().st_ino != st0.st_ino
+    assert w.sample() == tiltwatch.SKIPPED and w.status == tiltwatch.STALE and owed == []
 
 
 def test_the_watch_is_polled_slowly_and_a_suspect_is_looked_at_again_soon(tmp_path):

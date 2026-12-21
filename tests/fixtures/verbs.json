@@ -551,6 +551,16 @@
   }
  },
  {
+  "verb": "esp.hold",
+  "widget": null,
+  "args": {}
+ },
+ {
+  "verb": "esp.release",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "esp.flash",
   "widget": null,
   "args": {

@@ -1,6 +1,6 @@
 """The plate IMU's stream has many readers and one owner (#1065). A recording keeps the 200 Hz stream open for the whole powered time (#1004); the tilt
 watch, the slip guard's IMU veto, the whole-turn judge and the slip flow read a window of it. They listen to a stream that is running and change
-nothing about it (no `imu N`, no `imu 0`, no ranges); with none running they ask for one and stop it after, as before.
+nothing about it (no `imu N`, no `imu 0`, no ranges); with none running they take the share's hold and give it back after, never a rate of their own.
 
 The ESP here is a real `espaux.Heard` on a link whose stream flows while link time passes: `espaux.streaming`, the gate and the listener are the
 production ones (the earlier tests stubbed `streaming`, which is how a stream that never closed went unseen)."""
@@ -24,11 +24,13 @@ from host.link import wire
 from host.machine import espaux
 from host.machine.machine import AuxLink
 from host.sense import imumount as IM
-from host.served import driveimu, recimu
+from hwc.serve.lease import Lease
+from host.served import driveimu, realcmd, recimu
+from host.session import leasing
 from host.session.basicmodes import Hold
 from kin.crank import CrankIK
 from tests.built import fresh_rig
-from tests.livestub import host_stub, live_stub, resting_machine
+from tests.livestub import host_stub, live_stub, real_live, resting_machine, session_stub
 
 CFG = "ok imu accel=4g gyro=500dps dlpf=3"  # (what the ESP answers `imu cfg 1 1 3` with: IM.RANGE)
 
@@ -164,6 +166,7 @@ def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=F
             hold(why)
 
     monkeypatch.setattr(tiltwatch.zerocheck, "owe", owe)
+    sends_to(monkeypatch, esp)  # (the share starter's espaux.send goes to the fake ESP, as the machine's esp() does)
     return live, session, status, owed, held
 
 
@@ -308,6 +311,7 @@ def test_the_rest_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, ri
     r = imuturn.rest(session.machine, rig[1])
     assert np.isclose(np.linalg.norm(r.f), 1.0) and esp.sent == [] and esp.stream
     esp2 = Esp(counts_at(rig, q), stream=False)
+    sends_to(monkeypatch, esp2)
     imuturn.rest(SimpleNamespace(esp=esp2.esp, link=esp2), rig[1])
     assert (
         esp2.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"] and not esp2.stream
@@ -602,9 +606,12 @@ def test_a_stream_a_recording_found_running_is_not_taken_over_when_its_samples_s
     assert bad is not None and bad.starter is not None
     bad.starter.join(5.0)
     assert bad.report["started"] is False and espaux.stream_state(session.machine) == espaux.OFF
-    assert w.sample() == "ok" and esp.sent[-2:] == [f"imu {imuwindow.STREAM_HZ}", "imu 0"]  # (the reader's own window)
+    sends_to(monkeypatch, esp)  # (the G474 has room again: the reader's own window takes the share and gives it back)
+    assert w.sample() == "ok" and esp.sent[-2:] == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}"]
+    assert esp.stream  # (the refused recording still counts on the share: the reader's give-back turns nothing off)
     bad.stop()
     bad.settle()
+    assert esp.sent[-1] == "imu 0" and not esp.stream  # (the last holder out stops it)
 
 
 def test_a_refused_window_is_a_skipped_look_with_its_reason_not_an_error(monkeypatch, rig, tmp_path):
@@ -721,3 +728,171 @@ def test_a_machine_with_no_esp_link_takes_no_hold():
     assert drive.take(resting_machine(link=None)) is None
     assert drive.drop() is None
     assert drive.watch(_host_word("off"), 0.0) is None
+
+
+def _esp_live(esp):
+    """The live `realcmd.esp` reads (tests/livestub.py's factories): its session's machine, its lease, its answers."""
+    machine = resting_machine(link=esp, esp=esp.esp)
+    out: list[dict] = []
+    live = real_live(session_stub(machine=machine), out.append, Lease())
+    return live, machine, out
+
+
+def test_a_client_hold_and_release_leaves_the_drives_stream_on(monkeypatch):
+    """#1686: a client (imurec's campaign) holds the stream through the hub the way a recording
+    does, never by a raw `imu N`: its release gives back only its own share, so the drive's hold
+    keeps the stream on (the old raw `imu 0` through `esp send` turned it off under the drive,
+    and the gyro alarm read blind with the drives still on)."""
+    esp = Esp([0, 0, 8192], stream=False)
+    live, machine, out = _esp_live(esp)
+    sends_to(monkeypatch, esp)
+    drive = driveimu.DriveHold()
+    driven = drive.take(machine)
+    assert driven is not None
+    driven.settle()
+    assert esp.stream and esp.sent == [IM.RANGE.command, f"imu {recimu.IMU_HZ}"]
+    page = 7
+    realcmd.esp(live, page, {"type": "esp", "action": "hold", "id": 1})
+    assert out[-1]["data"] == {"held": True}
+    held = leasing.imu_hold(live.lease, page)
+    assert held is not None
+    held.settle()
+    assert recimu.share_of(esp.on_aux).n == 2
+    esp.run_for(0.1)
+    realcmd.esp(live, page, {"type": "esp", "action": "release", "id": 2})
+    assert out[-1]["data"] == {"held": False, "released": True}
+    assert esp.stream and "imu 0" not in esp.sent and recimu.share_of(esp.on_aux).n == 1
+    esp.run_for(0.1)  # the drive's samples keep flowing after the client's release
+    assert espaux.flowing(machine)
+    dropped = drive.drop()
+    assert dropped is not None
+    dropped.settle()
+    assert not esp.stream and esp.sent.count("imu 0") == 1
+
+
+def test_a_client_hold_ends_when_its_connection_ends(monkeypatch):
+    """#1686: a crashed client cannot leave the stream on: the hub's page-leave hook
+    (`hwc` Config.on_page with no request) gives its hold back."""
+    esp = Esp([0, 0, 8192], stream=False)
+    live, machine, _ = _esp_live(esp)
+    sends_to(monkeypatch, esp)
+    page = 9
+    realcmd.esp(live, page, {"type": "esp", "action": "hold", "id": 1})
+    held = leasing.imu_hold(live.lease, page)
+    assert held is not None
+    held.settle()
+    assert esp.stream
+    leasing.on_page(live.lease)(page, None)
+    assert leasing.imu_hold(live.lease, page) is None
+    held.settle()
+    assert not esp.stream and esp.sent.count("imu 0") == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "imu 0",
+        "imu 200",
+        "imu 1",  # (the plain forms)
+        "imu  0",
+        " imu 0",
+        "imu 0 ",
+        "imu\t0",  # (whitespace: any amount, anywhere)
+        "IMU 0",
+        "Imu 200",  # (case)
+        "imu -1",
+        "imu +5",
+        "imu -0",  # (signed: the ESP's %lu takes the sign)
+        "imu 200Hz",
+        "imu 0x10",  # (a non-digit tail: the ESP's %lu parses the leading digits and stops)
+        "imu 0 junk",  # (extra words after the rate)
+        "imu200",
+        "imu0",
+        "imu-1",  # (no space: the ESP's sscanf format space takes none)
+    ],
+)
+def test_esp_send_refuses_to_switch_the_stream(monkeypatch, text):
+    """#1686: `esp send` no longer lets a client switch the stream (the Share is its one
+    owner): refused before anything reaches the ESP, naming the hold/release way. Every form
+    the ESP's own parse (`sscanf(c, "imu %lu", &hz)`) would switch on is refused, in any case
+    and spacing — a digits-only match let `imu -1`, `imu 0 junk` and `IMU 0` through."""
+    esp = Esp([0, 0, 8192])
+    live, _, _ = _esp_live(esp)
+    sends_to(monkeypatch, esp)
+    with pytest.raises(ValueError, match="esp hold"):
+        realcmd.esp(live, 7, {"type": "esp", "action": "send", "text": text})
+    assert esp.sent == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["imu", "imu id", "imu cfg 1 1 3", "imu rate 0123abcd", "imu avg 5", "imu abc", "ping"],
+)
+def test_esp_send_still_sends_a_non_stream_imu_line(monkeypatch, text):
+    """The refusal is the stream switch only: a single sample, `imu id`, the ranges, a rate
+    query, the oversample average and lines the ESP does not switch on go through."""
+    esp = Esp([0, 0, 8192])
+    live, _, out = _esp_live(esp)
+    sends_to(monkeypatch, esp)
+    realcmd.esp(live, 7, {"type": "esp", "action": "send", "text": text})
+    assert out[-1]["ok"] and esp.sent == [text]
+
+
+def test_a_window_with_no_stream_running_takes_the_share_and_gives_it_back(monkeypatch, rig):
+    """#1686 review: with no stream running the window sends no rate of its own beside the share: it holds the share while it reads (n=1 at the
+    read — the old raw `imu 100`/`imu 0` left n=0) and gives it back after, the last holder out stopping the stream."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), stream=False)
+    sends_to(monkeypatch, esp)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    during: list[int] = []
+    texts, _ = imuwindow.read_texts(machine, lambda: during.append(recimu.share_of(esp.on_aux).n))
+    assert during == [1]
+    assert sum(IM.parse(t, IM.RANGE) is not None for t in texts) >= imuwindow.MIN_SAMPLES
+    assert esp.sent == [IM.RANGE.command, f"imu {recimu.IMU_HZ}", "imu 0"] and not esp.stream
+    assert recimu.share_of(esp.on_aux).n == 0
+
+
+def test_a_recording_beginning_inside_a_window_keeps_the_stream_the_window_gives_back(monkeypatch, rig):
+    """The share is the one owner: a recording that begins while a window holds the stream shares it, and the window's give-back turns nothing off
+    under it (the old raw `imu 0` at the window's end did); the recording is the last one out."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), stream=False)
+    sends_to(monkeypatch, esp)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    rec: list = []
+
+    def between():
+        if not rec:
+            rec.append(recimu.begin(machine))
+
+    imuwindow.read_texts(machine, between)
+    assert rec and rec[0] is not None and rec[0].report.get("shared")
+    assert esp.stream and "imu 0" not in esp.sent  # (the window gave back only its own share)
+    rec[0].stop()
+    rec[0].settle()
+    assert not esp.stream and esp.sent.count("imu 0") == 1
+
+
+def test_a_window_whose_share_start_is_refused_holds_nothing_and_starts_nothing(monkeypatch, rig):
+    """A start the G474 refuses (no room) is the window's refusal, in the send's own error: no stream was started over it, and the share is given
+    back (nothing held, no stop sent for a stream that never started)."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), stream=False)
+    sends_to(monkeypatch, esp, refuse=f"imu {recimu.IMU_HZ}")
+    machine = resting_machine(link=esp, esp=esp.esp)
+    with pytest.raises(espaux.Full, match="transmit buffer is full"):
+        imuwindow.read_texts(machine)
+    assert esp.sent == [IM.RANGE.command] and not esp.stream and recimu.share_of(esp.on_aux).n == 0
+
+
+def test_a_window_whose_ranges_send_is_refused_starts_nothing_and_holds_nothing(monkeypatch, rig):
+    """The ranges send refused: the window refuses with the send's own error before any stream is started (the counts would be
+    mis-scaled), and the take is already undone: nothing sent after it, nothing held."""
+    q = np.zeros(6)
+    esp = Esp(counts_at(rig, q), stream=False)
+    sends_to(monkeypatch, esp, refuse=IM.RANGE.command)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    with pytest.raises(espaux.Full, match="transmit buffer is full"):
+        imuwindow.read_texts(machine)
+    assert esp.sent == [] and not esp.stream and recimu.share_of(esp.on_aux).n == 0
