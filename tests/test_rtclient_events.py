@@ -31,6 +31,13 @@ def _machine():
     clk = Clock(1.0)
     log = EventLog(clock=clk)
     return log, rt_machine(IDENTITY, clock=clk, log=log)
+def test_a_reply_nobody_waits_for_is_logged_not_dropped():
+    log, m = _machine()
+    m.handle_event({"event": "reply_unmatched", "id": 9, "ok": True, "text": "late"})
+    [e] = log.events("rt_reply_unmatched")
+    assert (e["id"], e["ok"], e["text"]) == (9, True, "late")
+
+
 def test_an_aux_line_without_a_seq_is_logged_as_malformed_and_never_fed_to_the_link(monkeypatch: pytest.MonkeyPatch):
     log, m = _machine()
     fed: list[tuple[Any, ...]] = []

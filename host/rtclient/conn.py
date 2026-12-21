@@ -308,6 +308,11 @@ class RtClient:
                 if w is not None:
                     w.ok, w.text = bool(ev.get("ok", False)), str(ev.get("text", ""))
                     w.event.set()
+                elif self._on_event is not None:
+                    # no waiter (it timed out): handed to the owner, which logs it
+                    self._on_event(
+                        {"event": "reply_unmatched", "id": ev.get("id"), "ok": ev.get("ok"), "text": ev.get("text")}
+                    )
             elif self._on_event is not None:
                 self._on_event(ev)
 

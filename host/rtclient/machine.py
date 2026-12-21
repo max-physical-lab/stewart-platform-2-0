@@ -1165,6 +1165,8 @@ class RtMachine:
             self.log.add(
                 "rt_config_reply", seq=int(ev.get("seq", 0)), ok=bool(ev.get("ok", False)), text=str(ev.get("text", ""))
             )
+        elif kind == "reply_unmatched":
+            self.log.add("rt_reply_unmatched", id=ev.get("id"), ok=ev.get("ok"), text=str(ev.get("text", "")))
         elif kind in ("telemetry_dropped", "tape_dropped", "events_dropped"):
             dropped = self._measured(ev.get("dropped"), int)
             self.log.add(f"rt_{kind}", dropped=dropped)
