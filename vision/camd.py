@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import functools
-import json
 import logging
 import math
 import queue
@@ -25,15 +24,16 @@ from dataclasses import asdict
 import cv2
 import numpy as np
 
-from core import durable, paths
+from core import paths
 from hwc.ops.jsonlog import (
     configure,
     event,
 )  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
-from . import camd_age, camowner, uvc
+from . import camd_age, camd_recorder, camowner, uvc
 from .camopen import open_camera_quiet, wait_for_camera
 from .camd_age import FrameAgeTracker
+from .camd_recorder import BoardRecorder
 from .camd_modes import CALIBRATION_EXPOSURE_MS, CALIBRATION_PROFILE, PROFILES, RECORD_MODES
 from .camd_video import Video
 from .source import Grab, Source
@@ -47,15 +47,12 @@ BIND, PORT = (
     paths.port("camd"),
 )  # deploy/ops.json (loopback: other machines reach it through the hub, #1207)
 OUT = paths.board_dir()
-IMG_EVERY = 0.5  # s between saved images in mode=plate
-LENS_MIN = 20  # corners a lens-mode frame needs to be kept
 MAX_FPS = 15.0  # frames detected per second while recording or watched (one per IDLE_S otherwise): the CPU budget of 11-28 (6/s at 56 ms a frame,
 IDLE_S = 5.0  # s between detections when nothing records or watches (#550: at 1/s the idle search held ~19% of a core on felix even half-size; a watching consumer ends the wait via the wake)
 GRAB_IDLE_S = 0.8  # s the grab thread waits between reads at idle (#550 follow-up): the frame delivery at the camera's rate, not detection, was the remaining idle CPU
 # ~0.34 of a felix core: the host faults if it is stalled > 250 ms; 10/s with OpenCV's threads held ~1 core) at vision/target.py's
 # one-window detector (19-23 ms a frame on felix loaded, 11-30)
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
-PNG_QUEUE = 16  # saved images waiting for the writer thread (#491): a full queue drops the image (png_dropped), the detector never waits on a PNG
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = (
@@ -64,6 +61,7 @@ SNAP_WAIT_S = (
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
 frame_age_bound = camd_age.frame_age_bound  # re-exported: callers name it on this module
 frame_age_summary = camd_age.frame_age_summary
+PNG_QUEUE = camd_recorder.PNG_QUEUE
 _LOG = logging.getLogger("vision.camd")
 DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
 REC_MAX_S = 600.0
@@ -126,7 +124,6 @@ class Camd:
             0.0,
             0.0,
         )  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
-        self.rec: dict | None = None
         self.video: Video | None = None
         self.home: str | None = (
             None  # "board", asked while recording (the last ball subscriber left): taken when the recording ends (#1180)
@@ -146,14 +143,32 @@ class Camd:
         self.frame_ages = FrameAgeTracker()  # the frame ages at detection (#1272 chain), owned with their lock
         self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
         self.taps: list[TapSource] = []
-        self.png_q: queue.Queue = queue.Queue(maxsize=PNG_QUEUE)  # (path, image) for the writer thread
-        self.png_dropped = self.png_failed = (
-            0  # saved images dropped (queue full) and not written (the writer's error); guarded by lock
-        )
-        threading.Thread(target=self._png_writer, daemon=True, name="png").start()
+        self.board_recorder = BoardRecorder(self.t0, self._stop_board)  # the board recording owns its state, file and PNG writer
         self.board_tap = self.tap()
         self._start_grab()
         threading.Thread(target=self.work, args=(self.board_tap,), daemon=True, name="work").start()
+
+    # The board recording's state, owned by BoardRecorder: these keep the names its readers use
+    # (health, the UDS recording refusal, the PNG tests pinning a recording of their own dict).
+    @property
+    def rec(self) -> dict | None:
+        return self.board_recorder.rec
+
+    @rec.setter
+    def rec(self, value: dict | None) -> None:
+        self.board_recorder.rec = value
+
+    @property
+    def png_q(self) -> queue.Queue:
+        return self.board_recorder.png_q
+
+    @property
+    def png_dropped(self) -> int:
+        return self.board_recorder.png_dropped
+
+    @property
+    def png_failed(self) -> int:
+        return self.board_recorder.png_failed
 
     def tap(self) -> TapSource:
         t = TapSource(self.src.info)
@@ -311,54 +326,8 @@ class Camd:
         self.primary = "board" if len(board[0]) >= SEEN else "stickers" if len(stick[0]) >= SEEN else self.primary
         return board, stick
 
-    def _png_writer(self) -> None:
-        """The saved images are written here, not on the detector thread (#491: the detector wrote each PNG under its lock). A write that fails
-        is counted (png_failed); the writer goes on."""
-        while True:
-            path, img = self.png_q.get()
-            try:
-                ok = cv2.imwrite(path, img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
-            except Exception:  # noqa: BLE001 -- one image lost is counted; the writer goes on
-                ok = False
-            if not ok:
-                with self.lock:
-                    self.png_failed += 1
-
     def log_frame(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray, sids=None, spx=None) -> None:
-        with self.lock:
-            r = self.rec
-        if r is None:
-            return
-        if time.monotonic() > r["until"]:
-            self._stop_board(expected=r)
-            return
-        with self.lock:
-            if self.rec is not r:
-                return
-            k = r["count"]
-            save = (len(ids) >= LENS_MIN) if r["mode"] == "lens" else (t - r["last_img"] >= IMG_EVERY)
-            name = f"{k:06d}.png" if save else None
-            if save:
-                try:
-                    self.png_q.put_nowait((str(r["dir"] / name), img))
-                    r["last_img"] = t
-                except queue.Full:  # the writer is behind: the row says no image (img null), png_dropped counts it
-                    self.png_dropped += 1
-                    name = None
-            wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: the host's run ticks are on it
-            row = {
-                "k": k,
-                "mono": round(t, 6),
-                "t": round(t - self.t0, 4),
-                "wall": round(wall, 4),
-                "ids": ids.tolist(),
-                "px": np.round(px, 3).tolist(),
-                "sids": [] if sids is None else sids.tolist(),
-                "spx": [] if spx is None else np.round(spx, 3).tolist(),
-                "img": name,
-            }
-            r["fh"].write(json.dumps(row) + "\n")
-            r["count"] = k + 1
+        self.board_recorder.log_frame(img, t, ids, px, sids, spx)
 
     def record(self, name: str, mode: str, seconds: float) -> dict:
         with self.profile_lock:
@@ -377,31 +346,12 @@ class Camd:
             raise Busy("camera calibration is using the camera")
         if mode == "video":
             return self._record_video(name, seconds)
-        with self.lock:
-            if self.rec:
-                raise Busy(f"recording {self.rec['name']}: stop it first")
-            d = OUT / name
-            if d.exists():
-                raise Busy(f"{d} exists: choose another name (recordings are never overwritten)")
-            d.mkdir(parents=True)
-            info = {
-                "name": name,
-                "mode": mode,
-                "seconds": seconds,
-                "started": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "camera": self.src.info,
-                "target": asdict(self.target),
-            }
-            durable.replace_file(d / "info.json", json.dumps(info, indent=1).encode())
-            self.rec = {
-                "name": name,
-                "mode": mode,
-                "dir": d,
-                "fh": open(d / "rows.jsonl", "w"),
-                "count": 0,
-                "last_img": -1e9,
-                "until": time.monotonic() + seconds,
-            }
+        try:
+            d = self.board_recorder.start(
+                name, mode, seconds, out_dir=OUT, camera_info=self.src.info, target_info=asdict(self.target)
+            )
+        except camd_recorder.Busy as e:
+            raise Busy(str(e)) from None
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s ({mode})"}
 
     def _record_video(self, name: str, seconds: float) -> dict:
@@ -425,13 +375,11 @@ class Camd:
 
     def _stop_board(self, expected: dict | None = None) -> str | None:
         """An expired frame can only end the recording it belonged to."""
-        with self.lock:
-            if self.rec is None or (expected is not None and self.rec is not expected):
-                return None
-            r, self.rec = self.rec, None
-        r["fh"].close()
+        said = self.board_recorder.stop(expected)
+        if said is None:
+            return None
         self.settle()
-        return f"{r['dir']}: {r['count']} frames"
+        return said
 
     def stop(self, mode: str | None = None) -> dict:
         """Ends the board recording and the video; mode "video": the video only."""
