@@ -60,15 +60,12 @@ from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
 from .decomp import MAX_PIECES, convex_pieces_many
 from .planes import cut_planes
-from .fat import fat_report, fatness, flag_fat  # noqa: F401 (fatness: the tests)
+from .fat import PAD, TOL, fat_report, fatness, flag_fat  # noqa: F401 (fatness: the tests)
 from .outer import outer
 from .slab import prisms
-from .tessellation import CHORD
 from core import procpool
 from core.units import MM
 
-PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
-TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)
 FAT = 2.0  # a whole hull holding more than this many times its part's volume is refused (`build`) unless Rule.fat_ok
 
 
