@@ -51,19 +51,3 @@ def out(tmp_path, monkeypatch):
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
     return tmp_path / "board"
 
-
-class _FakeClock:
-    """camd's clock for one test (vision/camd.py reads time.monotonic and time.time): the test sets `now`, so a count of detections does
-    not depend on how fast this computer runs the detector (#549)."""
-
-    def __init__(self) -> None:
-        self.now = 0.0
-
-    def monotonic(self) -> float:
-        return self.now
-
-    def time(self) -> float:
-        return self.now
-
-    def strftime(self, fmt: str) -> str:
-        return time.strftime(fmt, time.localtime(self.now))

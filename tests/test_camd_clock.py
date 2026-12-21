@@ -1,14 +1,32 @@
 """vision/camd.py on a fake clock: detection rates and a recording's expiry and stamps follow the set `now` (#549)."""
 
 import json
+import time
 
 import numpy as np
 
-from tests.camd_fakes import FakeSrc, _FakeClock, out  # noqa: F401 (the `out` fixture)
+from tests.camd_fakes import FakeSrc, out  # noqa: F401 (the `out` fixture)
 from vision import camd
 from vision.source import Grab
 from vision.target import Target
 from vision.tap import TapSource
+
+
+class _FakeClock:
+    """camd's clock for one test (vision/camd.py reads time.monotonic and time.time): the test sets `now`, so a count of detections does
+    not depend on how fast this computer runs the detector (#549)."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def time(self) -> float:
+        return self.now
+
+    def strftime(self, fmt: str) -> str:
+        return time.strftime(fmt, time.localtime(self.now))
 
 
 def _detections_on_a_fake_clock(
