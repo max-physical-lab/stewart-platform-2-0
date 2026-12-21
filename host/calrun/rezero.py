@@ -602,6 +602,8 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
         session.calib, m.zeros_unverified, session.host.cal = (prior.calib, prior.zeros_unverified, prior.host_cal)
     else:
         session.calib = replace(session.calib, zero=base.zero)
-    if doc is not None:  # (a revert that landed: the file holds `base`'s legs at a new rev — adopt the rev, never turns from a failed write)
+    if (
+        doc is not None
+    ):  # (a revert that landed: the file holds `base`'s legs at a new rev — adopt the rev, never turns from a failed write)
         session.calib = replace(base, rev=doc["rev"])
         m.zeros_unverified = zerocheck.flags(doc.get("zeros"))

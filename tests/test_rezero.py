@@ -507,7 +507,9 @@ def test_a_revert_whose_file_write_fails_keeps_memory_on_the_g474_frame(tmp_path
             rezero.rezero(s, truth, [0], stops=Stops(), epoch=1, camera=True)
         _until_frame(s, before)  # (the G474 is back in the floor0 frame the revert's ORIGIN put it in)
         saved = CalStore(tmp_path / "cal.json").read()
-        assert saved["turns"][0] == was + 1 and saved["zeros"]["state"] == "trusted"  # (the camera commit the revert could not take back)
+        assert (
+            saved["turns"][0] == was + 1 and saved["zeros"]["state"] == "trusted"
+        )  # (the camera commit the revert could not take back)
         assert s.calib.turns[0] == was and s.calib.zero[0] == zero0  # (memory matches the G474, not the file)
         assert s.calib.rev != saved["rev"]  # (the file's rev was not adopted on the failed write)
         assert s.machine.hold_enable is not None  # (held: the file disagrees until reconcile)
