@@ -312,32 +312,4 @@ impl CrankIK {
         }
         Err(KinError("FK did not converge"))
     }
-
-    fn damped_step(
-        &self,
-        q: &[f64; LEGS],
-        x: &[f64; LEGS],
-        branch: &[u8; LEGS],
-    ) -> Option<[f64; LEGS]> {
-        let j = self.jacobian(x, Some(branch))?;
-        let cur = self.solve(x, Some(q), Some(branch)).ok()?;
-        let mut rhs = [0.0; LEGS];
-        for i in 0..LEGS {
-            rhs[i] = wrap(q[i] - cur[i]);
-        }
-        let mut dx = solve_6x6(j, rhs)?;
-        for _ in 0..8 {
-            let mut cand = [0.0; LEGS];
-            for i in 0..LEGS {
-                cand[i] = x[i] + dx[i];
-            }
-            if self.solve(&cand, Some(q), Some(branch)).is_ok() {
-                return Some(cand);
-            }
-            for v in &mut dx {
-                *v *= 0.5;
-            }
-        }
-        None
-    }
 }
