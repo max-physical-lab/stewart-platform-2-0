@@ -11,12 +11,6 @@ def min_jerk(tau: float) -> tuple[float, float, float]:
     return t**3 * (10 - 15 * t + 6 * t * t), 30 * t * t * (1 - t) ** 2, 60 * t * (1 - t) * (1 - 2 * t)
 
 
-def min_jerk_u(tau):
-    """u(τ) alone, for an array of τ (clipped)."""
-    t = np.clip(np.asarray(tau, float), 0.0, 1.0)
-    return t**3 * (10 - 15 * t + 6 * t * t)
-
-
 def along(q0, q1, s: float) -> np.ndarray:
     """The min-jerk path from q0 to q1 at s ∈ [0, 1] (clipped): q0 + (q1 − q0)·u(s)."""
     return np.asarray(q0, float) + (np.asarray(q1, float) - np.asarray(q0, float)) * min_jerk(s)[0]

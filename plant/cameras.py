@@ -155,12 +155,6 @@ class ExtCam:
         d = d @ self.rot
         return d / np.linalg.norm(d, axis=-1, keepdims=True)
 
-    def matrix(self) -> np.ndarray:
-        """3×4 [R | −R·pos] (normalized image coordinates; a pinhole's)."""
-        assert self.spec.fisheye is None, "triangulate: pinhole cameras only"
-        return np.hstack([self.rot, -(self.rot @ self.pos)[:, None]])
-
-
 @dataclass(frozen=True)
 class ExtRig:
     cams: tuple  # ExtCam in the mount's frame

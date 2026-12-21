@@ -76,7 +76,6 @@ class Calib:
         }
 
 
-IDENTITY_MAP = tuple(range(1, N + 1))
 IDENTITY = Calib(tuple(range(1, N + 1)), (1,) * N, (0,) * N, (0.0,) * N, {"note": "the emulator's wiring (identity)"})
 
 
