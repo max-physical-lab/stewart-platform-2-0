@@ -8,8 +8,7 @@ name: deps
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [main]  # post-merge only: GitHub-hosted runs are budgeted (org flagged 12-03); a PR run would double each change
   schedule:
     - cron: "17 3 * * 1"  # weekly, Monday 11:17 Taipei: new advisories land on old locks without any push
   workflow_dispatch:

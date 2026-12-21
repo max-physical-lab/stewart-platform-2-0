@@ -2,10 +2,8 @@
 name: rtcore
 
 on:
-  push:
+  push:  # main only, post-merge: a PR run would double each change's GitHub-hosted run (budgeted, org flagged 12-03)
     branches: [main]
-    paths: ["rtcore/**", "rust-toolchain.toml", "firmware/g474/core/fw_cfg.h", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
-  pull_request:
     paths: ["rtcore/**", "rust-toolchain.toml", "firmware/g474/core/fw_cfg.h", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
 
 permissions:
