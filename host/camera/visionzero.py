@@ -106,10 +106,8 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool
     stickers = "stickers" in (a.get("target"), b.get("target"))
     near = near_home(a.get("plate")) and near_home(b.get("plate"))  # (no plate: not near home, whole turns only)
     read = (np.asarray(a["read_deg"], float) + np.asarray(b["read_deg"], float)) / 2
-    at = (a.get("at"), b.get("at"))
-    still_at = (
-        min(at) if all(t is not None for t in at) else None
-    )  # (the oldest still ages the write: its reads are the stalest)
+    known = [float(t) for t in (a.get("at"), b.get("at")) if t is not None]
+    still_at = min(known) if len(known) == 2 else None  # (the oldest still ages the write: its reads are the stalest)
     return e, (ca + cb) / 2, "stickers" if stickers else "board", near, read, still_at
 
 
@@ -152,7 +150,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     words = f"re-zeroed {what} from the camera (rev {out['rev']}, turns {out['turns']}, judged on the {judged_by})"
     # (what the commit left, said from the machine's flags: an off-home write that kept the zeros and whole turns already there leaves a
     # trusted verdict trusted (#1690 round 3) — `near` alone would call those zeros doubted while the machine reads trusted)
-    trusted = near or getattr(s.machine, "zeros_unverified", "doubted") is None
+    trusted = near or s.machine.zeros_unverified is None
     if near:
         tail = "; zeros trusted"
     elif trusted:

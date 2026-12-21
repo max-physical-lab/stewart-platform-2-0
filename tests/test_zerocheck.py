@@ -7,6 +7,7 @@ Without a camera still the zeros stay doubted and refused. A restart reads the s
 import threading
 import time
 from types import MethodType, SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -31,6 +32,9 @@ OFF_HOME_CORRECT = [-0.12, 2.97, 1.7, -0.57, 0.22, 0.72]
 SAME_POSE_WRONG = [-0.115, -0.0008, 1.71, -0.58, 0.22, 0.73]
 AT_HOME_WRONG = [-0.07, -3.46, 0.76, -0.56, 0.02, 0.95]
 OK_NEAR_HOME = [0.05, -0.1, 0.0, 0.02, 0.0, -0.08]
+READ_TOL_DEG = (
+    zerocheck.TURN_DEG / 45
+)  # deg: a leg reads the camera's crank within a forty-fifth of a turn after a write
 OFF_HOME = home_pose() + np.array([0, 0, 35.0, 0, 0, 0])  # rho 0.875: a plate pose away from home
 NEAR_HOME = home_pose() + np.array([0, 0, 10.0, 0, 0, 0])  # rho 0.25: a plate pose near home
 
@@ -167,7 +171,9 @@ def test_a_near_home_check_after_a_turns_only_check_completes_the_trust(tmp_path
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.HOME_VERIFIED
-        assert abs(_reads(s)[1] - (row["read_deg"][1] + AT_HOME_WRONG[1])) < 0.5  # (the fraction is the camera's now)
+        assert (
+            abs(_reads(s)[1] - (row["read_deg"][1] + AT_HOME_WRONG[1])) < READ_TOL_DEG
+        )  # (the fraction is the camera's now)
     finally:
         s.close()
 
@@ -290,7 +296,7 @@ def test_a_camera_still_3_46_off_at_home_is_written_and_trusted(tmp_path, monkey
         row = _still(s, AT_HOME_WRONG, NEAR_HOME, later_deg=0.0)
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
-        assert abs(_reads(s)[1] - (row["read_deg"][1] + AT_HOME_WRONG[1])) < 0.5
+        assert abs(_reads(s)[1] - (row["read_deg"][1] + AT_HOME_WRONG[1])) < READ_TOL_DEG
     finally:
         s.close()
 
@@ -306,7 +312,7 @@ def test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose(tmp_path, 
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED
         assert s.machine.zeros_unverified is None
-        assert abs(_reads(s)[5] - (row["read_deg"][5] + whole[5])) < 0.5
+        assert abs(_reads(s)[5] - (row["read_deg"][5] + whole[5])) < READ_TOL_DEG
     finally:
         s.close()
     s, path = rezero_once(tmp_path / "off", monkeypatch)
@@ -331,7 +337,7 @@ def test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it(
         row = _still(s, [0.0, 0.0, 0.0, 0.0, 20.0, 0.0], NEAR_HOME)
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED
-        assert abs(_reads(s)[4] - (row["read_deg"][4] + 20.0)) < 0.5, (
+        assert abs(_reads(s)[4] - (row["read_deg"][4] + 20.0)) < READ_TOL_DEG, (
             "the leg does not read the camera's crank after the write"
         )
     finally:
@@ -735,12 +741,13 @@ def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_st
 
         monkeypatch.setattr(zerocheck, "trusted_still", recording_still)
         # (the wake window: a recovery Go is installed, bound to the proof epoch, the machine not yet read as on)
-        installed = s.host.mode
-        s.host.mode = SimpleNamespace(recovery_epoch=epoch, frame=None, label="move", pose=lambda t, h: home_pose())
+        host = cast(Any, s.host)  # (the stub mode is no Host mode type: the install is the behaviour under test)
+        installed = host.mode
+        host.mode = SimpleNamespace(recovery_epoch=epoch, frame=None, label="move", pose=lambda t, h: home_pose())
         try:
             out = zerocheck.run(check_vc(s))
         finally:
-            s.host.mode = installed
+            host.mode = installed
         assert out["ok"] is False and "nothing checked" in out["msg"] and "proof is untouched" in out["msg"]
         assert calls == [] and _proof_intact(s, epoch) and CalStore(path).rev() == rev
         # (and held on, the plain form of the same race)
