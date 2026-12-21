@@ -157,7 +157,7 @@ The lease (`hwc.serve.lease`, `host/session/leasing.py`) says who commands: ever
 
 **Procedure:**
 1. Plate at rest at home, camera on, the legs not yet re-zeroed by it. Calibrate window → Vision mode (or `calrun.vision.apply`): still 1, still 2 (each `e_deg`: camera crank minus read crank, per leg); the two stills' camera cranks must agree within `camnoise.AGREE_DEG` (`host/camera/visionzero.py` `_stills`). The reads themselves gate nothing: `e_deg` is the recorded residual, not a vote.
-2. The truth is the stills' mean camera crank; all six legs are re-zeroed to it — whole turns and fractions (`host/calrun/rezero.py` via `calwrites.zero_from_truth`), trusted by the same commit. No encoder agreement gates the write (#1664); a verify still follows.
+2. The truth is the stills' mean camera crank; all six legs are re-zeroed to it — whole turns and fractions (`host/calrun/rezero.py` via `calwrites.zero_from_truth`), trusted by the same commit. No encoder agreement gates the write (#1664), and no verify still follows: the apply's own commit is the proof. Away from home only the whole turns are written (`keep_fraction`), the zeros stay doubted with the fraction pending near home, and the turns are proven from the check's still (`host/calrun/zerocheck.py`).
 3. `ident/step_zero.py` takes the same two stills from `runs/zero_stills.npz` (`e_deg` (2, 6)) and gates the zero's residual: `Cal.zero` = their mean, `cov` = one still's sd² / 2 (`camnoise.SIGMA_STILL_DEG` 0.16°), `calibrate.check` over the test poses. The sim's stills are the hidden `World.zero` plus one still's noise: the sim's camera is its own model and has none of the real camera model's residual.
 
 ## 3. Servo response per joint: td, kp, kv (J0 fixed, #1293)
