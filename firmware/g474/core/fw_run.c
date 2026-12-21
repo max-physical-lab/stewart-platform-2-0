@@ -132,7 +132,8 @@ void fw_supply(fw_t *f, double now, bool on) {
 }
 
 /* Host silence (fw_cfg.h: FW_USB_QUIET, #945): ON only. Past QUIET the machine is `host_quiet`: every drive held where it measures now (not at the last target: the
- * host's command may be what went wrong), no fault, no timer that ends it. The host's first TARGET back (fw_admit.c host_back) or its own Release/Stop are the ways out. */
+ * host's command may be what went wrong), no fault, no timer that ends it. The host's MOTION back ends it (fw_admit.c fw_motion); unhardened, its first
+ * TARGET does (usb_raw). Its own Release or Stop ends it too. */
 static void host_silence(fw_t *f, double t) {
     if (f->state != FW_ON) {
         f->host_quiet = false;

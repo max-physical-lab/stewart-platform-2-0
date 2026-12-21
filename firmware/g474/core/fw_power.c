@@ -121,7 +121,8 @@ static bool power_stop(fw_t *f, fw_state s) {
     return true;
 }
 
-/* Issue #276: a host silence (or a leg that stopped answering) is a fault that holds the drives; the host's Stop is the only way out a link
+/* Issue #276: a leg that stopped answering is a fault that holds the drives (a host silence is a hold, fw_run.c host_silence, not a fault);
+ * the host's Stop is the only way out a link
  * can take, and it must land whichever came first (a loss's Stop reaching a stalled-then-resumed emulator after the firmware's own 250 ms
  * fault). A Stop taken in a fault that trips nothing (no clear to undo, no boot unfinished) settles it to stopped, the braked, holding
  * state the Stop asks for, once every F7 is on the wire: until then the status says so. A trip stays a fault (Clear undoes it). */
