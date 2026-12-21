@@ -42,7 +42,25 @@ async function states(page, where) {
     await c.evaluate((el, k) => el.setAttribute('data-tc', String(k)), i);
     for (const how of ['hover', 'focus']) {
       if (how === 'hover') await c.hover({ timeout: 1000, force: true }).catch(() => {}); else await c.focus({ timeout: 1000 }).catch(() => {});
-      await page.waitForTimeout(170); // the kit's 120 ms colour transition (components.css .opt) has run: the rested colour is judged
+      // the rested colour is judged: wait until the control's colours stop changing (the kit's 120 ms colour
+      // transition, components.css .opt, has run), instead of a fixed sleep paid whether anything transitions
+      await page.evaluate((sel) => new Promise((res) => {
+        const el = document.querySelector(sel);
+        if (!el) return res();
+        const sig = () => [el, ...el.querySelectorAll('*')].map((n) => {
+          const s = getComputedStyle(n);
+          return `${s.color}|${s.backgroundColor}|${s.fill}|${s.stroke}|${s.borderTopColor}`;
+        }).join(';');
+        let prev = sig(), still = 0;
+        const t0 = performance.now();
+        const tick = () => {
+          const cur = sig();
+          if (cur === prev) { still += 1; if (still >= 2) return res(); } else { prev = cur; still = 0; }
+          if (performance.now() - t0 > 300) return res(); // a cap, never a hang: a still-changing colour is judged as-is
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }), `[data-tc="${i}"]`);
       note(`${where} ${how} #${i}`, await page.evaluate(sweep, { root: `[data-tc="${i}"]` }));
     }
     await c.evaluate((el) => el.removeAttribute('data-tc'));
