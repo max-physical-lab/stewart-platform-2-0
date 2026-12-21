@@ -17,13 +17,15 @@ good as a lone sticker's (p95 0.50 px against 0.52); 2 mm on top for the hand.
 **The size** (synthetic bench: the rig's pinhole camera through the 6 mm acrylic, render → detect → fitted corners → the plate's pose (host/sense/board.py
 VisionBoard) → legs; PSF σ 0.7 px, noise 2; 50 poses per slip set and 50 in the operating envelope, six stickers at the rim):
   * 12 mm marker (16 mm sticker). Corner error p50/p95 0.28/0.47 px at 12 mm, 0.49/1.38 at 6 mm; at σ 1.6 px, noise 8 the 12 mm marker loses 0–3 of ~200
-    visible, 8 mm 6–17 %. The detector is made with `minMarkerDistanceRate` 0 (the white square on clear acrylic makes twin quads; the default dropped 5–8 %).
+    visible, 8 mm 6–17 %. The bench's detector had windows of 13–33 px and `minMarkerDistanceRate` 0 (the white square on clear acrylic makes twin quads; the default dropped 5–8 % there; with
+    the detector of vision/target.py now, 37 of 360 sticker views lost against 39, the same).
   * end to end at the rim (render → detect → fit → pose → legs, 50 poses a set): fewer than 2 markers in 4–12 %, pose error p95 0.33–0.87 mm /
     0.16–0.41° (max 1.53 mm / 0.72°), crank error p95 0.67–1.52°; the whole turn classified right in every pose read from ≥ 2 markers.
   * the margin that matters is not noise but a systematic vision-vs-FK frame offset: the worst leg's crank moves 1.2/2.6/8 deg per mm of pose offset
     (p50/p95/max) and 2.2/4.7/9.3 deg per degree of tilt or yaw, so 4.3 mm (p95) or 1.4 mm (worst) of unmodelled offset eats the 11.25°.
   * a ball over a sticker (home pose, 0–32 mm off its centre, pingpong/golf/tennis): found in 54/54, error p95 0.28 px against 0.29 clean.
-  Unmeasured: the real lens's blur and noise; the stickers' print scale and the adhesive's thickness (the fit reads the scale: 0.985 on the bench's print).
+  The real camera is not this bench's: its stickers' paper reads gray 60–100 beside a light ring at 185 (12-21; the render's is white on 110), of which the first detector read two of the seven whole ones;
+  vision/target.py `detector` has the real frames' numbers. Unmeasured: the stickers' print scale and the adhesive's thickness (the fit reads the scale: 0.985 on the bench's print).
 """
 
 from __future__ import annotations

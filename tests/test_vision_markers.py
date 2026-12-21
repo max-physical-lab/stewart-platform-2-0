@@ -151,18 +151,12 @@ def test_every_sticker_is_found_at_home_to_a_fraction_of_a_pixel(cam):
     "seed, off", [(7, [5.8, 4.1, 1.3, 6.0, -6.1, -3.3]), (47, [-6.2, -1.7, -2.2, -9.1, -9.7, -7.6])]
 )
 def test_a_sticker_is_not_lost_to_its_own_white_square(cam, seed, off):
-    """On clear acrylic the sticker's white square and the grey beside it make a second, outer quad round the marker; OpenCV's default
-    `minMarkerDistanceRate` (merging near quads) keeps the bigger one, which does not decode: the marker is gone. At these two poses of the bench the
-    default read 4 and 5 of 6; the detector of `Markers` reads all of them."""
+    """On clear acrylic the sticker's white square and the grey beside it make a second, outer quad round the marker, which does not decode: the
+    marker must still be read. At these two poses of the bench all six are."""
     m = S.STICKERS
     img, _ = sticker_frame(cam, Markers(m.ids[:6], m.side), home_pose() + np.asarray(off), seed, at=RIM)
     ids, _ = detect(m, img)
     assert sorted({int(i) // 4 for i in ids}) == list(range(6))
-    default = cv2.aruco.ArucoDetector(marker_dictionary(m), detector(m).getDetectorParameters())
-    params = default.getDetectorParameters()
-    params.minMarkerDistanceRate = cv2.aruco.DetectorParameters().minMarkerDistanceRate
-    default.setDetectorParameters(params)
-    assert len(default.detectMarkers(img)[0]) < 6  # (the premise: with OpenCV's own rate one is lost)
 
 
 def test_a_board_is_no_sticker_and_a_sticker_no_board(cam):
@@ -206,3 +200,35 @@ def test_stickers_against_a_bright_surround_are_read_where_the_boards_threshold_
     params.minMarkerDistanceRate = 0.0  # (as the stickers' detector: only the threshold differs)
     board = cv2.aruco.ArucoDetector(marker_dictionary(S.STICKERS), params)
     assert board.detectMarkers(img)[1] is None  # (the premise: with the board's threshold, not one of the six)
+
+
+@pytest.fixture(scope="module")
+def dim_ring_frame():
+    """felix's camd frame of the ten stickers on the 12-21 bench (the hub's /api/camera/snap, a JPEG at quality 90 with its "0 corners" caption; light 1.0,
+    plate at x 1.2 y −1.5 z 24.6 mm, pitch −6°, a tennis ball on it): the paper of each sticker reads gray 60–100 where the plate's light ring behind it
+    reads 185, the black 0–25. Seven stickers are whole in the frame (ids index 1, 2, 5–9); the two at the bottom edge are cut by it and the last
+    (index 0) is joined to a dark structure along two sides (read only at half size). The detector of #1081 read two (index 6 and 7), the half-size frame none (#1661)."""
+    img = cv2.imread(str(Path(__file__).parent / "fixtures" / "stickers_dim_ring.jpg"), cv2.IMREAD_GRAYSCALE)
+    assert img is not None and img.shape == (960, 1280)
+    return img
+
+
+def test_stickers_on_a_dim_white_against_a_bright_ring_are_read_whole(dim_ring_frame):
+    """The quiet zone is darker than the ring behind it, so a threshold of the neighbourhood's mean takes the zone for ink and the marker's own border
+    is no contour: the detector got the zone's outer quad, whose bits are misaligned and do not decode (read from the border's quad, each of these
+    has no bit wrong). Each sticker's corners are its black border's, not the zone's."""
+    ids, px = detect(S.STICKERS, dim_ring_frame)
+    assert sorted({int(i) // 4 for i in ids}) == [1, 2, 5, 6, 7, 8, 9]
+    quads = px.reshape(-1, 4, 2)
+    side = np.linalg.norm(quads - np.roll(quads, -1, axis=1), axis=-1)
+    assert (
+        side.min() > 40 and side.max() < 58
+    )  # px: the border's edge, 6 modules of ~8 px (the zone's quad is 8 modules, 64 px)
+    assert side.max() / side.min() < 1.3  # a square seen at an angle, no corner off its edge
+
+
+def test_the_half_size_frame_of_the_idle_search_reads_the_dim_stickers_too(dim_ring_frame):
+    """camd's idle search (vision/camd.py `targets`) detects on the frame at half size, a marker of ~25 px: six of the eight in view are read there (index 0 too)."""
+    half = cv2.resize(dim_ring_frame, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    ids, _ = detect(S.STICKERS, half)
+    assert len({int(i) // 4 for i in ids} & {0, 1, 2, 5, 6, 7, 8, 9}) >= 5

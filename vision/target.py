@@ -178,6 +178,12 @@ def _params() -> cv2.aruco.DetectorParameters:
     return params
 
 
+AGREE = 1.0  # px: two detections of one marker are the same quad when every corner is within this (the windows' contours differ by the refinement's 0.1-0.3 px)
+_TONE = np.round(255 * (np.arange(256) / 255) ** 0.7).astype(
+    np.uint8
+)  # the stickers' tone curve: the frame the quads are searched on (`detector`)
+
+
 def marker_dictionary(m: Markers) -> cv2.aruco.Dictionary:
     """The stickers' ids alone, as a dictionary: a code that is not one of them is no marker (the error correction is that of the few, the false
     positives that of none), and the dictionary index m is the marker's place in `m.ids`."""
@@ -193,13 +199,18 @@ def detector(target: Markers) -> cv2.aruco.ArucoDetector: ...
 def detector(target: Target | Markers) -> cv2.aruco.CharucoDetector | cv2.aruco.ArucoDetector:
     params = _params()
     if isinstance(target, Markers):
-        # threshold windows 13, 23, 33 at OpenCV's constant 7, not the board's single window 33 at constant 2: a sticker is a lone ~50 px marker
-        # whose white square is a few px wide against whatever the acrylic shows behind it, and against a bright surround the board's threshold
-        # merges the marker's border with it (#1081). Board recording stick-1035, 78 stills: 4.76 stickers a still against 2.79, the corners
-        # fitting at 1.22 px rms against 15.5; felix's 13 live frames 62 stickers against 31. Not OpenCV's own windows (3, 13, 23): as many on
-        # the bench, but its 3 px window takes the white square's outer quad for the marker on renders (a 3.6 px corner at home).
-        params.adaptiveThreshWinSizeMin, params.adaptiveThreshWinSizeMax, params.adaptiveThreshWinSizeStep = 13, 33, 10
-        params.adaptiveThreshConstant = 7
+        # The marker is found as the contour of what the neighbourhood's mean calls dark. A sticker's paper is not the brightest thing near it: on the
+        # bench (12-21, light 1.0) it reads gray 60-100 beside a light ring at 185 and the black at 0-25, so with windows of a marker's size (OpenCV's
+        # 3-23, the 13-33 of #1081) the paper and the border are one dark blob, the contour is the paper's outer quad and its bits are read misaligned
+        # (all seven whole stickers of that frame read with no bit wrong from their border's quad; the detector got 2, the half-size frame 0). Windows
+        # to 193 px (10: 13, 33, ... 193; one marker is 50 px) average the ring in, and the tone curve `_TONE` (exponent 0.7) lifts the black toward
+        # the paper so the constant (15, a gray step) holds in the dim frames of dusk as in bright ones. Measured on 29 real frames (the 12-21 frame,
+        # board stills, six-sticker recordings, the tennis run's video; at most 188 markers are read by any setting tried): 167 read against 111, 6 lost
+        # (a marker of 14-25 px or a glare frame); the 12-21 frame 7 of 7 whole (2; a later, lit frame 7 against 4), at half size 6 (0); rendered views through the rig's camera (noise 2 to 8, PSF
+        # 0.7 to 1.6 px): the same count and corner error (p50 0.30 px) as before. 14 ms a 1280×960 frame against 5, 7 at half size against 2 (this Mac). Windows 30 px apart lost one sticker of ten on a rendered view at home (the 20 px ones: none in 120 poses).
+        params.adaptiveThreshWinSizeMin, params.adaptiveThreshWinSizeMax, params.adaptiveThreshWinSizeStep = 13, 203, 20
+        params.adaptiveThreshConstant = 15
+        params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_NONE  # refined on the frame itself, `_refine`
         # a sticker's white square on clear acrylic makes a second, outer quad round the marker's own (the grey beside the white reads as dark to the
         # adaptive threshold): with OpenCV's 0.05 distance rule the bigger one wins the pair and fails to decode, and the marker is lost (bench: 5 to 8 %
         # of the visible ones, at any size). Stickers stand vision/stickers.py MIN_GAP apart or more: no two candidates are one marker's twins to merge.
@@ -212,27 +223,39 @@ def detector(target: Target | Markers) -> cv2.aruco.CharucoDetector | cv2.aruco.
     return cv2.aruco.CharucoDetector(target.board(), cp, params)
 
 
+def _refine(gray: np.ndarray, quad: np.ndarray) -> np.ndarray:
+    """`quad`'s corners moved to the nearest corner of the image `gray` itself (OpenCV's own refinement: a window of 0.3 module, at most 5 px; 30
+    iterations, 0.1 px), not of the tone-curved one the quads were found on: the two put a corner 0.24 px apart on average (105 markers of the real
+    frames), and the gray one keeps the edges where they were (the gradient along the quads' sides, 0.848 against 0.852 before and 0.841 refined on the curve)."""
+    win = max(1, min(5, round(0.3 * np.sqrt(cv2.contourArea(quad.astype(np.float32))) / 6)))  # 6 modules a marker
+    c = quad.astype(np.float32).reshape(-1, 1, 2)
+    cv2.cornerSubPix(gray, c, (win, win), (-1, -1), (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.1))
+    return c.reshape(4, 2).astype(float)
+
+
+def _agreed(quads: list[np.ndarray]) -> np.ndarray:
+    """The one quad of a marker found by several threshold windows: the one the most others lie within `AGREE` px of at every corner, the larger on
+    a tie (a window too small for the border's width reads its inner contour; the border's edge is the larger)."""
+    area = [cv2.contourArea(q.astype(np.float32)) for q in quads]
+    votes = [sum(float(np.linalg.norm(q - r, axis=1).max()) < AGREE for r in quads) for q in quads]
+    return quads[max(range(len(quads)), key=lambda i: (votes[i], area[i]))]
+
+
 def detect(
     target: Target | Markers, gray: np.ndarray, det: cv2.aruco.CharucoDetector | cv2.aruco.ArucoDetector | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
     """(ids (k,), pixels (k, 2), OpenCV's convention: pixel i centered at i) of the corners seen in a gray frame; k may be 0. Stickers: a marker seen
-    gives its four corners, ids 4·m + c."""
+    gives its four corners, ids 4·m + c, found on the tone-curved frame and refined on the frame itself (`_refine`), the quad most windows agree on."""
     det = detector(target) if det is None else det
     if isinstance(target, Markers):
-        seen, found, _ = cast(cv2.aruco.ArucoDetector, det).detectMarkers(gray)
+        seen, found, _ = cast(cv2.aruco.ArucoDetector, det).detectMarkers(cv2.LUT(gray, _TONE))
         if found is None or len(found) == 0:
             return np.zeros(0, int), np.zeros((0, 2))
-        quads = [np.asarray(q, float).reshape(4, 2) for q in seen]
-        best: dict[
-            int, int
-        ] = {}  # a marker found twice (its border's outer and inner contour, at a scale the threshold window is small for): the larger quad is the border's edge
-        for i, w in enumerate(found.ravel().astype(int).tolist()):
-            if w not in best or cv2.contourArea(quads[i].astype(np.float32)) > cv2.contourArea(
-                quads[best[w]].astype(np.float32)
-            ):
-                best[w] = i
-        order = sorted(best)  # (by the index in `m.ids` of each marker seen)
-        return np.concatenate([4 * w + np.arange(4) for w in order]), np.concatenate([quads[best[w]] for w in order])
+        by_id: dict[int, list[np.ndarray]] = {}
+        for q, w in zip(seen, found.ravel().astype(int).tolist(), strict=True):
+            by_id.setdefault(w, []).append(_refine(gray, np.asarray(q, float).reshape(4, 2)))
+        order = sorted(by_id)  # (by the index in `m.ids` of each marker seen)
+        return np.concatenate([4 * w + np.arange(4) for w in order]), np.concatenate([_agreed(by_id[w]) for w in order])
     corners, ids, _, _ = cast(cv2.aruco.CharucoDetector, det).detectBoard(gray)
     if ids is None or len(ids) == 0:
         return np.zeros(0, int), np.zeros((0, 2))
