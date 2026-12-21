@@ -1,7 +1,7 @@
 /* The G474's power states and what it does when a drive fails (controller-g474 §6).
  *   booting  power-up: configure, find each origin, then off
  *   off      drives disabled, the platform where it fell (reads go on)
- *   enabling F3 1 per drive, then (once all are enabled) 0x92 -> F5 here per drive; on
+ *   enabling F3 1 per drive, then (once all are enabled) 0x92 -> F5 here per drive; on. From a follow fault only the faulting legs: F3 0, F3 1, 0x92 -> F5 here, the others holding (power_enable)
  *   on       the host's crank angles go out as F5 (silent past USB_QUIET: host_quiet, held at the measured pose until the host is back, fw_run.c)
  *   stopped  F7: every drive braked to rest and holding; the host ignored
  *   fault    something failed: the running drives hold where they were (the heartbeat; after an E-stop no
@@ -16,6 +16,13 @@
 static const char *const STATE[] = {"booting", "off", "enabling", "on", "stopped", "fault", "clearing"};
 static const char *const ACTION[] = {"enable", "release", "stop", "clear", "reboot", "inject"};
 
+unsigned fw_moving_legs(const fw_t *f, unsigned mask) {
+    unsigned m = 0;
+    for (int i = 0; i < FW_N; i++)
+        if ((mask >> i & 1) && fabs(f->leg[i].qd) > FW_REST) m |= 1u << i;
+    return m;
+}
+
 static bool at_rest(fw_t *f, const char *action) {
     unsigned stale = fw_stale_legs(f);
     if (stale) { /* a leg that has not answered lately: its last speed is not its speed */
@@ -24,13 +31,7 @@ static bool at_rest(fw_t *f, const char *action) {
         snprintf(f->err, sizeof f->err, "%s: legs %s have not answered a position read for %.0f ms: not known to be at rest", action, l, FW_READ_FRESH * 1e3);
         return false;
     }
-    double m = 0.0;
-    for (int i = 0; i < FW_N; i++) {
-        double a = fabs(f->leg[i].qd);
-        if (isnan(a)) { m = NAN; break; }
-        if (a > m) m = a;
-    }
-    if (m > FW_REST) {
+    if (fw_moving_legs(f, FW_ALL_LEGS)) {
         snprintf(f->err, sizeof f->err, "%s: the platform is moving (stop, let it come to rest)", action);
         return false;
     }
@@ -52,34 +53,68 @@ static bool stop_from(const fw_t *f, fw_state s) {
 }
 static bool clear_from(fw_state s) { return s == FW_FAULT || s == FW_OFF; }
 
-/* from off: F3 1 to each drive first (it clears the lag a disabled drive has gathered and shifts its coordinates by it,
- * servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
-static void enable_drives(fw_t *f, double now) {
+/* F3 1 to the drives in `mask` first (it clears the lag a disabled drive has gathered and shifts its coordinates by it, servo42d-model §5); the zero follows in
+ * enabled_step, when 0x39 is ~0; until then a leg is `unzeroed` and holds by the drive's own reference. From off every drive; out of a follow fault the legs that
+ * stopped following, whose F3 0 came first (fw_steps.c released). */
+void fw_enable_drives(fw_t *f, double now, unsigned mask) {
     fw_admit_reset(f);
+    f->unzeroed |= mask;
     for (int i = 0; i < FW_N; i++) {
+        if (!(mask >> i & 1)) continue;
         fw_send_ctl(f, i, 0xF3, true);
         f->leg[i].drive = DV_ON;
+        if (f->cfg.hardened) f->leg[i].target = NAN; /* its F3 1 shifts its coordinates: no absolute F5 (one in the old ones jumps it by the lag it cleared) until the zero sets its target (the unhardened core is the Python model's: its goldens pin the F5s it sends here) */
         f->leg[i].en_seen = false; /* (its 0x3A = 1 comes with the F3's effect: until then a disabled read is not a lost enable) */
     }
-    fw_expect(f, FW_ALL_LEGS);
+    fw_expect(f, mask);
     f->en_tries = 0;
+    f->en_mask = mask;
     f->state = FW_ENABLING;
-    fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
+    fw_at(f, now + FW_SETTLE, TS_ENABLED, mask, NAN);
+}
+
+/* A follow fault's way out (#341): the drive that stopped following keeps the lag it gathered, and an Enable that resumes over it stops short or faults again, while the
+ * drive off and on again clears it (F3 1 drops the lag and shifts the drive's coordinates by it, then the zero). So the legs that stopped following (follow_mask) go through
+ * F3 0, F3 1, 0x92 and F5 here, the same steps as a Release and an Enable from off (fw_steps.c), and the other legs hold throughout (fw_sends). The leg has no torque from its
+ * F3 0 to its F3 1, at least FW_SETTLE (more while its 0x3A read is late), and again FW_SETTLE for each F3 1 asked again; the plate may sag along its one free degree of freedom
+ * meanwhile (a Release lets every leg go, which is safe at any pose). A leg that does not take an F3 faults, naming it, and follow_mask stays, so the next Enable tries it
+ * again (a leg that took the F3 0 but not the F3 1 is disabled: Release first). The way is taken out of a follow fault, and out of the stopped it settles to after a Stop;
+ * after a second fault, a Clear or an E-stop that stood when the fault came, the fault is not (only) a follow fault and the old resume stands. */
+static void power_enable_legs(fw_t *f, double now, unsigned mask) {
+    fw_set_target_all(f); /* held where each stands: the F3 0 meets no lag */
+    fw_f5_all(f);
+    f->en_mask = mask; /* (the F5 heartbeat of the other legs goes on in this enabling: fw_sends) */
+    f->state = FW_ENABLING;
+    f->has_fault = false;
+    f->stop_settles = f->relapse = f->trip_only = f->braked = false; /* (a Stop's brake: its F7s are over, the F5 heartbeat holds the legs now, as in the resume) */
+    fw_at(f, now + FW_RELEASE_AFTER, TS_RELEASE, mask, NAN);
 }
 
 // Enable from off (the drives are enabled), from stopped, or from a fault (#953): resume where the platform stands, the drives never released. From a fault it is
-// the host's acknowledgement that the cause is gone; every check below still has to hold, and a cause that is not gone faults again by itself.
+// the host's acknowledgement that the cause is gone; every check below still has to hold, and a cause that is not gone faults again by itself. Out of a follow fault
+// the legs that stopped following are re-enabled first (power_enable_legs).
 static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
     if (s == FW_FAULT && f->booted_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->booted_mask, "have no origin (the boot failed): reboot them or Release");
     if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
     if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->qok_mask, "have no crank angle (qok 0): Release, then reboot the legs");
     if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
     if (s == FW_OFF) {
-        enable_drives(f, now);
+        fw_enable_drives(f, now, FW_ALL_LEGS);
         return true;
     }
     if (fw_legs_where(f, 2) != FW_ALL_LEGS) /* stopped after a clear that never ran the others */
         return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled (a fault that dropped them): Release, then Enable");
+    unsigned off = 0;
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].drive != DV_ON) off |= 1u << i;
+    if (off) /* (a drive that is enabled but not held by the core: nothing to resume) */
+        return refuse(f, "enable: legs", off, "are disabled: Release, then Enable");
+    if (f->unzeroed) /* a Stop or a fault came between a leg's F3 1 and its zero: its coordinates are unknown */
+        return refuse(f, "enable: legs", f->unzeroed, "re-enabled but not zeroed: Release, then Enable");
+    if (f->follow_mask) { /* (kept until the leg is zeroed: an Enable that fails on the leg is asked again; a Stop after the fault does not end it) */
+        power_enable_legs(f, now, f->follow_mask);
+        return true;
+    }
     fw_set_target_all(f); /* resume where it stands */
     fw_admit_reset(f);
     f->state = FW_ON;
@@ -101,6 +136,7 @@ static bool power_release(fw_t *f, double now, fw_state s) {
                                                         : "release: the boot failed, there are no origins: power-cycle the machine"); /* (the unhardened text is the Python model's) */
         return false;
     }
+    f->follow_mask = 0; /* every leg lets go: nothing is left to re-enable */
     fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4); an adopted leg gets none (fw_f5: its Δ is unknown, F7 rested it) */
     fw_f5_all(f);
     f->state = FW_OFF;

@@ -1,6 +1,7 @@
 /* #341, a drive silently stops following F5: the follow fault holds the other legs at once, but the faulting leg keeps its command until the diagnosis reads
  * (0x39 first, then 0x35, 0x32, 0x3E, 0x34, 0x90) are in or FW_DIAG_CAP has passed, so the 0x39 position error shows the lag the drive had (a hold F5 at its read position
- * first made it ~0 by construction). The scripted drive 2 stays where it reads whatever it is told (frozen), and answers the reads with the values set below. */
+ * first made it ~0 by construction). The scripted drive 2 stays where it reads whatever it is told (frozen), and answers the reads with the values set below.
+ * The way out is an Enable that re-enables that leg alone (F3 0, F3 1, 0x92, F5 here) while the others hold; any other fault is resumed as before. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -303,6 +304,289 @@ static void any_other_fault_holds_every_leg_at_once(void) {
     }
 }
 
+/* the follow fault's leg is quiet (diagnosis over, the others holding) and at rest: what an Enable needs */
+static double follow_fault_at_rest(void) {
+    double tf = hang(NULL, 0);
+    ud_run(&w, &b, tf + 0.3);
+    CHECK(w.f.state == FW_FAULT && !w.f.leg[LEG].hold_wait && w.f.follow_mask == 1u << LEG);
+    return tf;
+}
+
+/* Enable out of a follow fault: F3 0, F3 1, 0x92 and the F5 that holds, in that order, to the faulting leg only; every other leg is sent no F3 and no 0x92 and its F5
+ * heartbeat never stops; then on, with the leg zeroed where it stands */
+static void enable_out_of_a_follow_fault_re_enables_only_that_leg(void) {
+    follow_fault_at_rest();
+    int n0 = w.n;
+    int64_t epoch[FW_N];
+    for (int i = 0; i < FW_N; i++) epoch[i] = w.f.leg[i].epoch;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING);
+    double t0 = w.now;
+    ud_run(&w, &b, t0 + 0.02);
+    CHECK(w.f.state == FW_ENABLING && !b.d[LEG].enabled && w.f.leg[LEG].drive == DV_OFF); /* its torque is off, the others' on */
+    for (int i = 0; i < FW_N; i++)
+        if (i != LEG) CHECK(b.d[i].enabled && w.f.leg[i].drive == DV_ON);
+    int n1 = w.n;
+    while (w.f.state != FW_ON && w.now < t0 + 0.4) ud_run(&w, &b, w.now + 1e-3);
+    CHECK(w.f.state == FW_ON && w.f.leg[LEG].epoch == epoch[LEG] + 1 && w.f.leg[LEG].target == 0.0); /* zeroed once, held at its zero */
+    ud_run(&w, &b, t0 + 0.4);
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.follow_mask == 0 && b.d[LEG].enabled && w.f.leg[LEG].drive == DV_ON);
+    int off = find_frame(n0, LEG, 0xF3, 0), on = find_frame(n0, LEG, 0xF3, 1), zero = find_frame(n0, LEG, 0x92, -1);
+    int hold = zero >= 0 ? find_f5(zero, LEG, 0) : -1; /* the F5 after the zero is at its zero */
+    CHECK(off >= 0 && on > off && zero > on && hold > zero);
+    CHECK(find_f5(n0, LEG, 0) == hold); /* and no F5 of its own at 0 before it */
+    for (int k = off; k < hold; k++) CHECK(!(w.fr[k].id == LEG + 1 && w.fr[k].d[0] == 0xF5)); /* none at all from its F3 0 to its zero: its coordinates shift with the F3 1 */
+    for (int i = 0; i < FW_N; i++) {
+        if (i == LEG) continue;
+        CHECK(find_frame(n0, i, 0xF3, -1) < 0 && find_frame(n0, i, 0x92, -1) < 0 && w.f.leg[i].epoch == epoch[i]);
+        CHECK(find_frame(n1, i, 0xF5, -1) >= 0 && w.f.leg[i].target == fw_motor(&w.f, i, w.f.leg[i].q)); /* held, throughout */
+        /* no gap of its F5s while the leg cycled */
+        double last = w.t[n1];
+        for (int k = n1; k < w.n; k++)
+            if (w.fr[k].id == i + 1 && w.fr[k].d[0] == 0xF5) {
+                CHECK(w.t[k] - last < 0.05);
+                last = w.t[k];
+            }
+    }
+}
+
+/* the leg's F3 0 is not taken (it is running still): no F3 1, a fault that names the leg and why, the others held */
+static void a_leg_that_refuses_f3_0_faults_by_name(void) {
+    follow_fault_at_rest();
+    b.d[LEG].stuck_on = true;
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "enable: legs [2] refused F3 0 (still running), not re-enabled") != NULL);
+    CHECK(find_frame(n0, LEG, 0xF3, 1) < 0 && find_frame(n0, LEG, 0x92, -1) < 0 && b.d[LEG].enabled && w.f.leg[LEG].drive == DV_ON);
+    CHECK(find_frame(n0, 0, 0xF3, -1) < 0 && find_f5(n0, 0, hold_counts(0)) >= 0);
+    CHECK(w.f.follow_mask == 1u << LEG); /* still its follow fault: the next Enable does not resume over the stuck lag */
+    b.d[LEG].stuck_on = false;
+    int n1 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING);
+    ud_run(&w, &b, w.now + 0.4);
+    int off = find_frame(n1, LEG, 0xF3, 0), on = find_frame(n1, LEG, 0xF3, 1), zero = find_frame(n1, LEG, 0x92, -1);
+    CHECK(w.f.state == FW_ON && off >= 0 && on > off && zero > on && w.f.follow_mask == 0 && w.f.unzeroed == 0);
+}
+
+/* the leg's F3 1 is not taken: asked again as in an Enable from off, then a fault that names the leg */
+static void a_leg_that_does_not_take_f3_1_faults_by_name(void) {
+    follow_fault_at_rest();
+    b.d[LEG].skip_f3_on = 100;
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.6);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "enable: legs [2] did not take F3 1") != NULL);
+    CHECK(find_frame(n0, LEG, 0x92, -1) < 0 && !b.d[LEG].enabled);
+    for (int i = 0; i < FW_N; i++)
+        if (i != LEG) CHECK(find_frame(n0, i, 0xF3, -1) < 0 && b.d[i].enabled);
+}
+
+/* a fault of any other kind, or a follow fault that another fault joined, is resumed as before: no F3 on the wire, on at once */
+static void enable_out_of_any_other_fault_resumes_as_before(int joined) {
+    if (joined) {
+        follow_fault_at_rest();
+        fw_fail(&w.f, "some other fault", false);
+        CHECK(w.f.follow_mask == 0);
+    } else {
+        start();
+        stream(0.0, 0.3, &k_tag);
+        fw_fail(&w.f, "a fault of another kind", false);
+        ud_run(&w, &b, w.now + 0.3);
+        CHECK(w.f.follow_mask == 0);
+    }
+    ud_run(&w, &b, w.now + 0.3);
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ON);
+    ud_run(&w, &b, w.now + 0.2);
+    for (int i = 0; i < FW_N; i++) CHECK(find_frame(n0, i, 0xF3, -1) < 0 && find_frame(n0, i, 0x92, -1) < 0);
+}
+
+static void enable_out_of_a_fault_of_another_kind_resumes_as_before(void) { enable_out_of_any_other_fault_resumes_as_before(0); }
+static void enable_out_of_a_follow_fault_that_another_fault_joined_resumes_as_before(void) { enable_out_of_any_other_fault_resumes_as_before(1); }
+
+static int f5_after(int from, int leg) { /* the first F5 to `leg` at or after index `from`; -1 none */
+    for (int k = from; k < w.n; k++)
+        if (w.fr[k].id == leg + 1 && w.fr[k].d[0] == 0xF5) return k;
+    return -1;
+}
+
+static int count_frames(int from, int leg, int code, int sub) {
+    int n = 0;
+    for (int k = from; k < w.n; k++)
+        if (w.fr[k].id == leg + 1 && w.fr[k].d[0] == code && (sub < 0 || w.fr[k].d[1] == sub)) n++;
+    return n;
+}
+
+static int run_to_frame(int from, int leg, int code, int sub) { /* runs until that frame is on the wire (at most 0.5 s) */
+    double lim = w.now + 0.5;
+    while (find_frame(from, leg, code, sub) < 0 && w.now < lim) ud_run(&w, &b, w.now + 1e-4);
+    return find_frame(from, leg, code, sub);
+}
+
+/* Release, then Enable from off: every leg zeroed, and on */
+static void release_then_enable_recovers(void) {
+    unsigned unzeroed = w.f.unzeroed;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_OFF && w.f.unzeroed == unzeroed); /* an F3 0 does not rebase a leg: only the zero does */
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_ON && w.f.unzeroed == 0 && w.f.en_mask == FW_ALL_LEGS);
+    for (int i = 0; i < FW_N; i++) CHECK(find_frame(n0, i, 0x92, -1) >= 0 && find_frame(n0, i, 0xF3, 1) >= 0 && b.d[i].enabled);
+}
+
+/* a second fault (`stop` 0) or a Stop (1) between the leg's F3 0 and its F3 1 (`stage` 0), or between its F3 1 and its zero (1): no F5 reaches the leg (its coordinates are
+ * shifted or it is off), no Enable resumes over it, and a Release then an Enable gets it back */
+static void a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(int stage, int stop) {
+    follow_fault_at_rest();
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    int off = run_to_frame(n0, LEG, 0xF3, 0), at = off;
+    CHECK(off >= 0);
+    if (stage) {
+        at = run_to_frame(n0, LEG, 0xF3, 1);
+        CHECK(at > off && w.f.unzeroed == 1u << LEG && w.f.state == FW_ENABLING);
+    }
+    if (stop) CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+    else fw_fail(&w.f, "some other fault", false);
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == (stop ? FW_STOPPED : FW_FAULT));
+    CHECK(f5_after(at, LEG) < 0); /* none to the leg after its F3 0, whatever came */
+    CHECK(w.f.unzeroed == (stage ? 1u << LEG : 0u) && b.d[LEG].enabled == (bool)stage);
+    CHECK(stage || find_frame(off, LEG, 0xF3, 1) < 0);
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, stage ? "[2] re-enabled but not zeroed" : "[2] are disabled") != NULL);
+    for (int i = 0; i < FW_N; i++)
+        if (i != LEG && !stop) CHECK(find_f5(at, i, hold_counts(i)) >= 0); /* the others held */
+    release_then_enable_recovers();
+}
+
+static void a_second_fault_between_f3_0_and_f3_1_leaves_the_leg_off(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(0, 0); }
+static void a_second_fault_between_f3_1_and_the_zero_sends_the_leg_no_f5(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(1, 0); }
+static void a_stop_between_f3_0_and_f3_1_leaves_the_leg_off(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(0, 1); }
+static void a_stop_between_f3_1_and_the_zero_refuses_the_resume(void) { a_fault_or_stop_in_the_re_enable_leaves_no_f5_and_no_resume(1, 1); }
+
+/* the sequence that must never end in a bare resume: a leg that runs away after its F3 1 is not zeroed (the whole Enable from off), a Release is refused by it (its F3 0 is
+ * not taken, the others' are), and nothing after that resumes over the leg's shifted coordinates (the runaway leg is lost to the restart check: its way back is a reboot) */
+static void a_refused_release_leaves_the_unzeroed_leg_unzeroed(void) {
+    follow_fault_at_rest();
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_OFF);
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    int on = run_to_frame(n0, LEG, 0xF3, 1);
+    CHECK(on >= 0);
+    b.d[LEG].frozen = false;
+    b.d[LEG].tgt = b.d[LEG].pos + 1000000000LL;
+    ud_run(&w, &b, w.now + 0.8);
+    CHECK(w.f.state == FW_FAULT && w.f.unzeroed == FW_ALL_LEGS && find_frame(on, LEG, 0x92, -1) < 0);
+    b.d[LEG].stuck_on = true;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "release: legs [2] refused F3 0") != NULL);
+    CHECK(w.f.unzeroed == FW_ALL_LEGS); /* the Release's F3 0s did not rebase anyone */
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* never a bare resume: some leg is disabled or not zeroed */
+}
+
+/* the first F3 1 is lost: asked again as in an Enable from off, the leg then zeroed once and held at its zero, no F5 before */
+static void an_f3_1_asked_again_that_then_takes_zeroes_the_leg_once(void) {
+    follow_fault_at_rest();
+    b.d[LEG].skip_f3_on = 1;
+    int n0 = w.n;
+    int64_t epoch = w.f.leg[LEG].epoch;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.6);
+    CHECK(w.f.state == FW_ON && count_frames(n0, LEG, 0xF3, 1) == 2 && count_frames(n0, LEG, 0x92, -1) == 1 && w.f.leg[LEG].epoch == epoch + 1 && w.f.unzeroed == 0);
+    int off = find_frame(n0, LEG, 0xF3, 0), zero = find_frame(n0, LEG, 0x92, -1);
+    CHECK(f5_after(off, LEG) > zero);
+}
+
+/* the leg is still moving when its F3 1 is checked (it was without torque and the plate sags): the zero is not taken from that read; asked again until FW_CHECK_FOR, then a
+ * fault that names the leg, the leg unzeroed and sent no F5 */
+static void a_leg_that_is_still_moving_is_not_zeroed(void) {
+    follow_fault_at_rest();
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    int on = run_to_frame(n0, LEG, 0xF3, 1);
+    CHECK(on >= 0);
+    b.d[LEG].frozen = false;
+    b.d[LEG].tgt = b.d[LEG].pos + 1000000000LL; /* it runs away at the ceiling */
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_ENABLING && find_frame(on, LEG, 0x92, -1) < 0);
+    ud_run(&w, &b, w.now + 0.5);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "enable: legs [2] not read at rest after F3 1, not zeroed") != NULL);
+    CHECK(find_frame(on, LEG, 0x92, -1) < 0 && f5_after(on, LEG) < 0 && w.f.unzeroed == 1u << LEG);
+}
+
+/* a partial Enable stopped between F3 0 and its check, released, and Enabled from off again at once: the old Enable's timed steps find another Enable in charge of the
+ * legs and leave it alone (they would fault it as having an F3 0 refused) */
+static void a_stopped_partial_enable_leaves_the_next_enable_alone(void) {
+    follow_fault_at_rest();
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    CHECK(run_to_frame(n0, LEG, 0xF3, 0) >= 0);
+    ud_run(&w, &b, w.now + 0.01);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP) && w.f.state == FW_STOPPED);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE) && w.f.state == FW_OFF);
+    ud_run(&w, &b, w.now + 0.002);
+    int n1 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING && w.f.en_mask == FW_ALL_LEGS);
+    ud_run(&w, &b, w.now + 0.5);
+    CHECK(w.f.state == FW_ON && w.f.en_mask == FW_ALL_LEGS && w.f.unzeroed == 0 && strstr(w.f.fault, "refused F3 0") == NULL);
+    for (int i = 0; i < FW_N; i++) CHECK(find_frame(n1, i, 0x92, -1) >= 0);
+}
+
+/* a Stop after the follow fault (settled to stopped, or its brake still standing) does not end it: the Enable out of it re-enables the leg too, the others held */
+static void enable_after_a_stop_or_under_a_brake_re_enables_the_leg(int brake) {
+    follow_fault_at_rest();
+    if (brake) {
+        w.f.braked = true;
+    } else {
+        CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+        ud_run(&w, &b, w.now + 0.2);
+        CHECK(w.f.state == FW_STOPPED && w.f.follow_mask == 1u << LEG);
+    }
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.state == FW_ENABLING && !w.f.braked);
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_ON);
+    int off = find_frame(n0, LEG, 0xF3, 0), on = find_frame(n0, LEG, 0xF3, 1), zero = find_frame(n0, LEG, 0x92, -1);
+    CHECK(off >= 0 && on > off && zero > on);
+    for (int i = 0; i < FW_N; i++)
+        if (i != LEG) CHECK(find_frame(n0, i, 0xF3, -1) < 0 && find_frame(n0, i, 0x92, -1) < 0);
+}
+
+static void enable_after_a_stop_re_enables_the_leg(void) { enable_after_a_stop_or_under_a_brake_re_enables_the_leg(0); }
+static void enable_under_a_brake_re_enables_the_leg(void) { enable_after_a_stop_or_under_a_brake_re_enables_the_leg(1); }
+
+/* a drive that reads enabled but the core does not hold (not DV_ON) is no resume: refused by name, follow fault or not */
+static void enable_refuses_a_leg_the_core_does_not_hold(void) {
+    follow_fault_at_rest();
+    w.f.leg[LEG].drive = DV_OFF;
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "enable: legs [2] are disabled: Release, then Enable") != NULL);
+    CHECK(w.f.state == FW_FAULT);
+}
+
+/* a timed enable check of an Enable that was stopped and released (another legs' mask) is not another Enable's check: it does not zero the legs before their own F3 1 has had FW_SETTLE */
+static void a_stale_enable_check_leaves_the_next_enable_alone(void) {
+    follow_fault_at_rest();
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(w.f.state == FW_OFF);
+    int n0 = w.n;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE) && w.f.en_mask == FW_ALL_LEGS);
+    double te = w.now;
+    fw_at(&w.f, te + 0.02, TS_ENABLED, 1u << LEG, NAN);
+    ud_run(&w, &b, te + 0.4);
+    int zero = find_frame(n0, 0, 0x92, -1);
+    for (int i = 1; i < FW_N; i++) {
+        int z = find_frame(n0, i, 0x92, -1);
+        if (z >= 0 && (zero < 0 || z < zero)) zero = z;
+    }
+    CHECK(w.f.state == FW_ON && zero >= 0 && w.t[zero] >= te + FW_SETTLE - 1e-3);
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0)
 
 void ut_follow_diag(void) {
@@ -320,4 +604,21 @@ void ut_follow_diag(void) {
     RUN(release_holds_the_waiting_leg_first);
     RUN(enable_holds_the_waiting_leg_first);
     RUN(any_other_fault_holds_every_leg_at_once);
+    RUN(enable_out_of_a_follow_fault_re_enables_only_that_leg);
+    RUN(a_leg_that_refuses_f3_0_faults_by_name);
+    RUN(a_leg_that_does_not_take_f3_1_faults_by_name);
+    RUN(enable_out_of_a_fault_of_another_kind_resumes_as_before);
+    RUN(enable_out_of_a_follow_fault_that_another_fault_joined_resumes_as_before);
+    RUN(a_second_fault_between_f3_0_and_f3_1_leaves_the_leg_off);
+    RUN(a_second_fault_between_f3_1_and_the_zero_sends_the_leg_no_f5);
+    RUN(a_stop_between_f3_0_and_f3_1_leaves_the_leg_off);
+    RUN(a_stop_between_f3_1_and_the_zero_refuses_the_resume);
+    RUN(an_f3_1_asked_again_that_then_takes_zeroes_the_leg_once);
+    RUN(a_leg_that_is_still_moving_is_not_zeroed);
+    RUN(a_stopped_partial_enable_leaves_the_next_enable_alone);
+    RUN(enable_after_a_stop_re_enables_the_leg);
+    RUN(enable_under_a_brake_re_enables_the_leg);
+    RUN(a_refused_release_leaves_the_unzeroed_leg_unzeroed);
+    RUN(enable_refuses_a_leg_the_core_does_not_hold);
+    RUN(a_stale_enable_check_leaves_the_next_enable_alone);
 }

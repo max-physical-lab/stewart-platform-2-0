@@ -134,6 +134,9 @@ typedef struct fw {
     bool has_fault, trip_only, relapse, braked;
     bool stop_settles;                 /* a host Stop taken in a non-trip fault: the fault settles to stopped once every F7 is on the wire (fw_power.c) */
     int en_tries;                      /* F3 1 asked again so far this Enable (fw_steps.c enabled_step) */
+    unsigned en_mask;                  /* the legs this Enable enables: all from off, the follow-faulted legs when Enable re-enables them out of a fault (fw_power.c) */
+    unsigned unzeroed;                 /* legs whose F3 1 went out and whose 0x92 has not: their F3 1 shifted the drive's coordinates by the lag it cleared, so no absolute F5 may reach them (target NaN, fw_set_target_all skips them), and no Enable resumes over them (fw_power.c); only the zero (fw_zero_here) or the supply's loss ends it: an F3 0 does not (a drive that refuses it is still shifted) */
+    unsigned follow_mask;              /* the legs whose follow fault the standing fault is (fw_fault.c fail), else 0: Enable re-enables them instead of resuming over their stuck lag */
     fw_state clear_to;
     unsigned booted_mask;              /* legs whose boot is done (an origin found, or the drive adopted) */
     unsigned adopted_mask;             /* legs whose drive 0x3A said enabled at power-up: the machine may be moving, the boot ends in fault */
@@ -273,6 +276,8 @@ void fw_got_pos(fw_t *f, int leg, double r, double t);
 void fw_got_trip(fw_t *f, int leg, bool tripped);
 void fw_got_en(fw_t *f, int leg, bool enabled);
 void fw_zero_here(fw_t *f, int leg);
+unsigned fw_moving_legs(const fw_t *f, unsigned mask); /* legs in mask whose last speed is above FW_REST (fw_power.c) */
+void fw_enable_drives(fw_t *f, double now, unsigned mask); /* F3 1 to the legs in mask, then the enable check (fw_power.c, fw_steps.c enabled_step) */
 void fw_at(fw_t *f, double t, int kind, unsigned mask, double until);
 void fw_due_run(fw_t *f, const fw_due *d);
 void fw_fail(fw_t *f, const char *why, bool trip); /* into fault: every drive held at its measured pose (a leg whose read is old keeps its command), never released */

@@ -38,11 +38,13 @@ static void fail(fw_t *f, const char *why, bool trip, unsigned defer) {
         fw_say(f, why);
         f->trip_only = f->trip_only && trip;
         f->relapse = true;
+        f->follow_mask = 0; /* the fault is no longer only a follow fault */
         return;
     }
     fw_ctl_cancel_enables(f); /* an F3 1 still waiting for its bus is not sent into a fault */
     bool braked = (f->state == FW_STOPPED || f->state == FW_BOOTING) && f->braked; /* an E-stop stands (also one given while booting with a drive running): no hold heartbeat over the F7 */
     if (braked) defer = 0;
+    f->follow_mask = defer;
     double command[FW_N];
     unsigned stale = fw_stale_legs(f);
     for (int i = 0; i < FW_N; i++) {
@@ -90,6 +92,7 @@ void fw_zero_here(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     l->c = l->q;
     l->epoch++;
+    f->unzeroed &= ~(1u << i);
     fw_send_ctl(f, i, 0x92, false);
     l->quiet = f->now + FW_QUIET;
     l->target = 0.0;

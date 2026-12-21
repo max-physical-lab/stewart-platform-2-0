@@ -169,7 +169,7 @@ void fw_f5_all(fw_t *f) { fw_f5_legs(f, FW_ALL_LEGS); }
 void fw_set_target_all(fw_t *f) { /* `self.target = N (q - c)`: the setter, the playout restarts */
     unsigned stale = fw_stale_legs(f); /* a leg that stopped answering keeps the command it has: its last read is not where it is now */
     for (int i = 0; i < FW_N; i++)
-        if (!(stale >> i & 1)) {
+        if (!(stale >> i & 1) && !(f->unzeroed >> i & 1)) { /* (a leg re-enabled and not zeroed has no target: fw_enable_drives) */
             f->leg[i].target = motor(f, i, f->leg[i].q);
             f->leg[i].fz_t = f->leg[i].fz_c = NAN; /* (the step to where it stands is no travel the drive failed to follow: its follow window starts over, #953) */
         }
@@ -301,7 +301,8 @@ static void lock(fw_t *f, double t) {
 
 /* the sends due at t: on the F5 timer the drives not locked, then each bus's slot frames due */
 void fw_sends(fw_t *f, double t) {
-    bool sending = f->state == FW_ON || (f->state == FW_FAULT && !f->braked) || (f->state == FW_BOOTING && f->adopted_mask && !f->braked);
+    bool sending = f->state == FW_ON || (f->state == FW_FAULT && !f->braked) || (f->state == FW_BOOTING && f->adopted_mask && !f->braked) ||
+                   (f->state == FW_ENABLING && f->en_mask != FW_ALL_LEGS); /* (the legs Enable does not touch go on holding) */
     if (!sending) { /* an E-stop's F7 stands at once: no slot frame after it */
         for (int i = 0; i < FW_N; i++) {
             f->leg[i].slot_t = f->leg[i].send_at = INFINITY;
