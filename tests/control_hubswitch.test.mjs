@@ -89,3 +89,24 @@ test('by default the switcher fetches /api/hubs from the hub the line is on', as
   hubSwitch({ every: () => 0, here: { port: () => 8730, served: () => false, origin: () => '' } });
   assert.deepEqual(asked, ['http://h:8731/api/hubs', '/api/hubs']);
 });
+
+test('a failed poll keeps the last paint, marked stale; the next answer clears the mark', async () => {
+  let fail = false, pollNow = null;
+  const s = hubSwitch({ get: () => (fail ? Promise.reject(new Error('down')) : Promise.resolve(DOC)),
+    every: (fn) => { pollNow = fn; return 0; }, here: { port: () => 8730, served: (h) => h.port === 8730, origin: () => '' } });
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  await tick();
+  assert.equal(s.root.dataset.stale, undefined, 'a answered poll is not stale');
+  fail = true;
+  pollNow();
+  await tick();
+  assert.equal(s.root.dataset.stale, 'true', 'an unanswered poll marks the switcher stale, not silently kept');
+  const real = [...s.root.children].find((a) => a.dataset.hub === 'real');
+  assert.equal(real.dataset.tone, 'down', 'the kept words wear the down tone while stale');
+  assert.equal(real.getAttribute('href'), 'http://h:8731/control.html', 'the last paint stays');
+  fail = false;
+  pollNow();
+  await tick();
+  assert.equal(s.root.dataset.stale, undefined, 'the next answer clears the stale mark');
+  assert.equal(real.dataset.tone, 'up');
+});

@@ -51,12 +51,13 @@ function paintHubs(root, segs, rows, how) {
   }
 }
 
-/** polls `get()` (the /api/hubs document) every policy.hub.poll while the page is visible, each answer to `paint` (an unreachable hub: the page's own link says so) */
-function pollHubs(get, every, paint) {
+/** polls `get()` (the /api/hubs document) every policy.hub.poll while the page is visible, each answer to `paint`;
+ * an unanswered poll goes to `fail` (the last paint stays, marked stale there: silence here would pass it off as now) */
+function pollHubs(get, every, paint, fail = () => {}) {
   const poll = () => {
     if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible')
       return;
-    get().then(paint, () => {});
+    get().then(paint, fail);
   };
   poll();
   every(poll, policy.hub.poll);
@@ -98,13 +99,18 @@ export function hubSwitch({ here = hubTarget, get = () => fetch(`${here.origin()
   };
   const mine = (h) => (onSwitch ? h.port === here.port() : h.self); // the hub this tab's line is on
   const paint = (doc) => {
+    delete root.dataset.stale;
     last = doc;
     const row = (doc?.hubs ?? []).find(here.served); // `self` is the answering hub's, which is not the page's once the line moved
     if (!page && row?.up && row.sha != null)
       page = row;
     paintHubs(root, segs, (doc?.hubs ?? []).map((h) => ({ ...h, self: !!mine(h) })), how);
   };
-  pollHubs(get, every, paint);
+  pollHubs(get, every, paint, () => {
+    root.dataset.stale = 'true';
+    for (const s of segs.values())
+      s.a.dataset.tone = 'down';
+  });
   document.body.append(root);
   // where the switcher ends (--hubs-bottom): on a phone the console starts under it, whatever its rows wrap to (console-phone.css)
   if (typeof ResizeObserver !== 'undefined')
