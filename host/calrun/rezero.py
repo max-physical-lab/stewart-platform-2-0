@@ -136,11 +136,13 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
     return "not_landed", None
 
 
-def set_legs(legs, new: Calib, raw):
-    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. A write that leaves the zeros as they
-    were and relabels no running leg keeps their verdict (zerocheck.same_zeros). Changed zeros, or a relabelled leg (the journal's `k_of` is not its
-    `floor0`: ORIGIN gave it another whole turn than the board held, #715's rule, #728), are unverified until a still checks them (`zeros`: the rev this write will be, `legs`: whose safety that check has to prove (zerocheck.owed),
-    and `raw`: the crank read every leg showed right after ORIGIN, the pose the re-zero's own still is at, host/calrun/zerocheck.py)."""
+def set_legs(legs, new: Calib, raw, camera: bool = False):
+    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. `camera`: the truth is a camera
+    still's, so the zeros are trusted (vision, rev) in this same write, whatever they were before. Otherwise a write that leaves the zeros as they were
+    and relabels no running leg keeps their verdict (zerocheck.same_zeros); changed zeros, or a relabelled leg (the journal's `k_of` is not its
+    `floor0`: ORIGIN gave it another whole turn than the board held, #715's rule, #728), are doubted until a still checks them (`zeros`: the rev this
+    write will be, `legs`: whose safety that check has to prove (zerocheck.owed), and `raw`: the crank read every leg showed right after ORIGIN, the
+    pose the re-zero's own still is at, host/calrun/zerocheck.py)."""
 
     def apply(doc: dict) -> None:
         turns, zero = list(doc["turns"]), list(doc["zero"])
@@ -151,6 +153,9 @@ def set_legs(legs, new: Calib, raw):
             turns[i], zero[i] = int(new.turns[i]), float(new.zero[i])
         kept = op.get("k_of") == op.get("floor0") and zerocheck.same_zeros(doc["zero"], zero)
         doc["turns"], doc["zero"] = turns, zero
+        if camera:
+            doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
+            return
         if kept:
             return
         doc["zeros"] = zeros.Zeros(
@@ -251,8 +256,10 @@ def rezero(
     stops=None,
     epoch: int | None = None,
     publish_hook: Callable[[], None] | None = None,
+    camera: bool = False,
 ) -> dict:
-    """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
+    """Make each of `legs` read `truth[i]` (crank rad, true angle). `camera`: the truth is a camera still's, so the commit writes the zeros trusted
+    (set_legs). ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
@@ -284,7 +291,7 @@ def rezero(
         for r in range(3):
             q = q0 if r == 0 else still(session)
             result, miss = zero_round(
-                session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, stops, epoch
+                session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, stops, epoch, camera
             )
             if result is not None:
                 return result
@@ -365,6 +372,7 @@ def zero_round(
     floor0: dict[int, int],
     stops=None,
     epoch: int | None = None,
+    camera: bool = False,
 ) -> tuple[dict | None, np.ndarray]:
     """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
     how far each leg read from its truth)."""
@@ -400,7 +408,9 @@ def zero_round(
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
         return None, miss
-    doc = _commit_zero(session, store, op, op_id, legs, new, read - new.zero_error, origin, base, floor0, stops, epoch)
+    doc = _commit_zero(
+        session, store, op, op_id, legs, new, read - new.zero_error, origin, base, floor0, stops, epoch, camera
+    )
     return {
         "legs": legs,
         "turns": {i: new.turns[i] for i in legs},
@@ -423,6 +433,7 @@ def _commit_zero(
     floor0: dict[int, int],
     stops=None,
     epoch: int | None = None,
+    camera: bool = False,
 ) -> dict:
     """Commit the operation to the file (a store write, outside R), then publish it in memory under R (`_publish`, through the Stop check).
     A commit that raised is settled by what the file holds (_landed): done when it landed, held when unknown, raised when it did not. A Stop
@@ -431,7 +442,7 @@ def _commit_zero(
         "zeros"
     )  # (the marker the file held: a revert puts it back, not a fresh "unverified")
     try:
-        doc = store.commit(op_id, ACTOR, set_legs(legs, new, raw), f"rezero legs {legs}", origin=origin)
+        doc = store.commit(op_id, ACTOR, set_legs(legs, new, raw, camera), f"rezero legs {legs}", origin=origin)
     except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
         state, landed = _landed(store, op_id)
         if (

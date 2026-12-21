@@ -97,7 +97,7 @@ def _probe_zero(monkeypatch, tmp_path=None):
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state))
-        calwrites.zero_from_truth(s, [0], [0.0] * 6, 1, False, 0.0)
+        calwrites.zero_from_truth(s, [0], [0.0] * 6, 1, 0.0)
 
     return fn
 

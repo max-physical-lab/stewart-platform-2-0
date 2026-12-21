@@ -83,14 +83,14 @@ def zero_from_truth(
     legs: list[int],
     truth_deg,
     expect_rev: int | None,
-    keep_fraction: bool,
     lock_timeout: float,
     origin: dict | None = None,
     stops=None,
     epoch: int | None = None,
 ) -> dict:
-    """Apply zero on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model).
-    The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check `epoch` (rezero)."""
+    """Apply a camera's crank truth on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model). The
+    camera is the absolute authority, so the legs' whole turns and fractions are written as given and the zeros are trusted by the same commit
+    (rezero camera=True). The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check `epoch`."""
     st = s.machine.status()
     if st.state not in ("off", "stopped"):
         raise Refused(f"the machine is {st.state}: zero it off or stopped")
@@ -108,11 +108,11 @@ def zero_from_truth(
             s,
             truth,
             legs,
-            keep_fraction=keep_fraction,
             lock_timeout=lock_timeout,
             origin=origin,
             stops=stops,
             epoch=epoch,
+            camera=True,
         )
     except Conflict as e:
         raise _conflict(e) from e

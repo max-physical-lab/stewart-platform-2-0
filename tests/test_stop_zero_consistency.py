@@ -90,9 +90,7 @@ def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consisten
     m.on_origin = stop_once  # a Stop admitted after the check, before the publish
     stops = live.stops
     with pytest.raises(ValueError):
-        calwrites.zero_from_truth(
-            session, [0], [0.0] * 6, session.calib.rev, False, 10.0, stops=stops, epoch=stops.epoch
-        )
+        calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, 10.0, stops=stops, epoch=stops.epoch)
     doc = CalStore(cal_file).read()
     assert "pending" not in doc, "the journal is still open"
     assert doc["turns"] == before["turns"] and np.allclose(doc["zero"], before["zero"]), (
@@ -110,9 +108,7 @@ def test_a_zero_admitted_before_a_stop_is_refused_before_it_moves(cal_file, monk
     epoch = live.stops.epoch
     live.stops.admit(1, "stop", True, STOP, frozenset())
     with pytest.raises(ValueError, match="Stop came"):
-        calwrites.zero_from_truth(
-            session, [0], [0.0] * 6, session.calib.rev, False, 10.0, stops=live.stops, epoch=epoch
-        )
+        calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, 10.0, stops=live.stops, epoch=epoch)
     assert session.machine.origins == [], "the G474 was told to relabel after a Stop"
     assert CalStore(cal_file).rev() == before and session.machine.hold_enable is None
 

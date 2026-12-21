@@ -19,7 +19,7 @@ def _platform(admitted):
 
 
 def _apply(live, epoch):
-    return calwrites.zero_from_truth(live.session, [0], [0.0] * 6, 1, False, 10.0, stops=live.stops, epoch=epoch)
+    return calwrites.zero_from_truth(live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch)
 
 
 def test_camera_zero_admitted_before_stop_writes_nothing(monkeypatch):
