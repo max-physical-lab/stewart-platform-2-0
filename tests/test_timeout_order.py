@@ -11,7 +11,6 @@ from pathlib import Path
 
 from host.base.fwcfg import const
 from host.base.rate import FIRMWARE_HZ
-from host.base.stallwatch import STALL_S
 
 RTCORE_SRC = Path(__file__).resolve().parents[1] / "rtcore" / "crates" / "sp2-daemon" / "src"
 
@@ -39,5 +38,6 @@ def test_a_status_period_is_no_lost_link_and_a_lost_link_comes_before_the_boards
 
 
 def test_a_stall_is_reported_before_it_costs_the_link():
-    """The host's stall watch (stallwatch.STALL_S) is the daemon's stall cut: 40 ms, a stall reported before the 50 ms link bound."""
-    assert STALL_S == LINK_STALL < LINK_TIMEOUT
+    """The daemon's stall cut (serial_io.rs LINK_STALL_S, 40 ms) is under its link bound (LINK_TIMEOUT_S, 50 ms): a stall is reported
+    before it costs the link."""
+    assert LINK_STALL < LINK_TIMEOUT
