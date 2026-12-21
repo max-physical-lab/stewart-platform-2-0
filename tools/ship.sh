@@ -1,13 +1,16 @@
 #!/bin/sh
 # sh tools/ship.sh: put this branch's commits on GitHub's merge queue (CLAUDE.md rule 8).
 #
-# The author side of the old `jobdesk land`: regenerate derived files and format, commit
-# whatever that rewrites as its own commit, run the push gate locally (`jobdesk lint`, the
-# early feedback the PR-head lint run used to give — on local compute, since GitHub-hosted
-# runs are the org's budgeted resource), push the branch, open (or reuse) its pull request
-# and enable auto-merge with the rebase method. The queue then judges the rebased stack
-# with the required `lint` check; a red entry is removed from the queue, back here to fix
-# and ship again. Nothing waits or polls GitHub: the merge is GitHub's to report.
+# The author side of the old `jobdesk land`: rebase onto origin/main, regenerate derived
+# files and format, commit whatever that rewrites as its own commit, run the push gate
+# locally (`jobdesk lint`, the early feedback the PR-head lint run used to give — on local
+# compute, since GitHub-hosted runs are the org's budgeted resource), push the branch, open
+# (or reuse) its pull request and enable auto-merge with the rebase method. The queue then
+# judges the rebased stack with the required `lint` check; a red entry is removed from the
+# queue, back here to fix and ship again. Nothing waits or polls GitHub: the merge is
+# GitHub's to report. The rebase comes first so the local gate judges the same tree (and
+# the same BASE ranges) the queue will: a local pass predicts the queue verdict, and a
+# rebase conflict surfaces here, where it is cheap, instead of after a GitHub-hosted run.
 #
 # Prints the PR URL and exits 0 once queued. Exit 1: refused locally (a red local lint
 # included), the message names the fix. Exit 75: GitHub or machinery failed (fetch, push,
@@ -32,6 +35,18 @@ n=$(git rev-list --count origin/main..HEAD)
 m=$(git rev-list --merges --count origin/main..HEAD)
 [ "$m" -eq 0 ] || refuse "$m merge commit(s) on $branch: the queue rebases, merge commits have no place in it" "git pull --rebase origin main, then ship again"
 
+# rebase onto origin/main before regen/lint, so the local gate judges the rebased tree the queue
+# will judge (with BASE = its base_sha, not the merge-base). A conflict aborts the rebase, leaves
+# the branch and tree exactly as they were, names the conflicting files and refuses (exit 1,
+# nothing pushed) — resolving it is local work, not a bounced queue entry.
+if ! out=$(git rebase origin/main 2>&1); then
+  printf '%s\n' "$out" >&2
+  conflicts=$(git diff --name-only --diff-filter=U)
+  git rebase --abort 2>/dev/null || true
+  [ -z "$conflicts" ] || printf 'ship: conflicting files (rebase aborted, branch restored, nothing pushed):\n%s\n' "$conflicts" >&2
+  refuse "rebasing $branch onto origin/main conflicted" "resolve it by hand (git rebase origin/main, fix each conflict, git rebase --continue), commit, then ship again"
+fi
+
 # regen + format, the derived-file rewrite land used to do after its rebase (here, before the queue)
 if ! out=$(sh tools/regen.sh 2>&1); then printf '%s\n' "$out" >&2; refuse "tools/regen.sh failed" "fix the generator, then ship again"; fi
 if ! out=$(uv run ruff format -q . 2>&1); then printf '%s\n' "$out" >&2; machinery "ruff format failed" "check uv (uv run ruff --version), then ship again"; fi
@@ -50,7 +65,9 @@ case $rc in
   *) machinery "jobdesk lint ended rc=$rc" "check jobdesk (jobdesk board), then ship again" ;;
 esac
 
-if ! out=$(git push -u origin "$branch" 2>&1); then
+# --force-with-lease: the rebase above rewrites commits this branch may already have pushed
+# (a re-ship); the lease still refuses if the remote branch moved since the fetch above.
+if ! out=$(git push --force-with-lease -u origin "$branch" 2>&1); then
   printf '%s\n' "$out" >&2
   machinery "git push failed" "if the branch diverged: git pull --rebase origin main, then ship again"
 fi
