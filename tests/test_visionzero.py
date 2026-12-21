@@ -64,7 +64,8 @@ class Fake:
         self.rows, self.steps, self.recorded = list(rows), [], []
         self.reads = [np.zeros(6)]  # the looks' reads in turn (the last one stays): all finite, no leg waits
         machine = SimpleNamespace(
-            status=lambda: SimpleNamespace(q=self.reads.pop(0) if len(self.reads) > 1 else self.reads[0])
+            zeros_unverified="zeros doubted (test)",
+            status=lambda: SimpleNamespace(q=self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]),
         )
         now = itertools.count()
         clock = SimpleNamespace(now=lambda: float(next(now)), sleep=lambda s: None)
@@ -157,6 +158,20 @@ def test_stills_at_the_park_pose_write_whole_turns_only(monkeypatch, tmp_path, t
     assert keep_fraction is True and camera is False
     assert r["ok"] and r["by"] == target and r["near"] is False
     assert "fraction is pending near home" in r["msg"] and "zeros stay doubted" in r["msg"]
+
+
+def test_an_off_home_apply_that_keeps_a_trusted_verdict_says_so(monkeypatch, tmp_path):
+    """#1690 round 3: away from home the apply writes whole turns only, but when the write keeps the zeros and whole turns already there
+    (rezero's kept case) the machine stays trusted — the message must say what the commit left (the flags), not what `near` alone implies:
+    'zeros stay doubted' beside a trusted machine contradicted the check's own 'no zeros to check' in the same snapshot."""
+    def fake(s, legs, truth, rev, timeout, origin=None, stops=None, epoch=None, **kw):
+        s.machine.zeros_unverified = None  # (the write kept the verdict: same zeros, same turns)
+        return {"rev": 8, "turns": {4: 1}}
+
+    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", fake)
+    r = visionzero.calibrate(Fake([fake_row((0.0,) * 6, plate=REST)] * 2, tmp_path / "calib.json"))
+    assert r["ok"] and r["near"] is False and r.get("trusted") is True
+    assert "zeros stay trusted" in r["msg"] and "zeros stay doubted" not in r["msg"]
 
 
 def test_a_still_with_no_plate_pose_is_not_near_home(monkeypatch, tmp_path):
