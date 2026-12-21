@@ -227,6 +227,7 @@ def watch(live) -> None:
             trip = _new_trip(s.runner)
             dropped = daemon_dropped(s.machine, s.runner, m)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
+            s.drive_hold.watch(s.host, s.clock.now())
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return

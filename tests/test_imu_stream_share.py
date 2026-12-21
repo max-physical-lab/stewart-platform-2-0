@@ -24,11 +24,11 @@ from host.link import wire
 from host.machine import espaux
 from host.machine.machine import AuxLink
 from host.sense import imumount as IM
-from host.served import recimu
+from host.served import driveimu, recimu
 from host.session.basicmodes import Hold
 from kin.crank import CrankIK
 from tests.built import fresh_rig
-from tests.livestub import live_stub, resting_machine
+from tests.livestub import host_stub, live_stub, resting_machine
 
 CFG = "ok imu accel=4g gyro=500dps dlpf=3"  # (what the ESP answers `imu cfg 1 1 3` with: IM.RANGE)
 
@@ -621,3 +621,103 @@ def test_a_refused_window_is_a_skipped_look_with_its_reason_not_an_error(monkeyp
         and w.error is None
         and esp.sent == []
     )
+
+
+def _host_word(power: str, enable_until: float | None = None):
+    """The host's word on the machine (a real Host: tests/livestub.py host_stub), as the drive hold reads it."""
+    return host_stub(power=power, enable_until=enable_until)
+
+
+def test_the_drive_hold_starts_the_stream_with_no_recording_and_its_release_stops_it(monkeypatch):
+    """#1673: an Enable holds the stream the way a recording starts it (the sensor's ranges, then `imu 200`), and the stream goes off when the drive
+    gives it up with no recording holding it. One hold, however often it is taken."""
+    esp = Esp([0, 0, 8192], stream=False)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    sends_to(monkeypatch, esp)
+    drive = driveimu.DriveHold()
+    hold = drive.take(machine)
+    assert hold is not None
+    hold.settle()
+    assert hold.report["started"] and esp.stream
+    assert esp.sent == [IM.RANGE.command, f"imu {recimu.IMU_HZ}"]
+    assert recimu.share_of(esp.on_aux).n == 1
+    assert drive.take(machine) is None and recimu.share_of(esp.on_aux).n == 1
+    assert drive.drop() is hold
+    hold.settle()
+    assert esp.sent[-1] == "imu 0" and not esp.stream
+    assert recimu.share_of(esp.on_aux).n == 0
+
+
+def test_a_recording_during_the_drive_shares_the_stream_and_the_last_one_out_turns_it_off(monkeypatch):
+    """The drive and a recording each keep their own share of one stream: it stays on while either holds it, and the last one out turns it off."""
+    esp = Esp([0, 0, 8192], stream=False)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    sends_to(monkeypatch, esp)
+    drive = driveimu.DriveHold()
+    taken = drive.take(machine)
+    assert taken is not None
+    taken.settle()
+    rec = recimu.begin(machine)
+    assert rec is not None and rec.report.get("shared")
+    rec.settle()
+    assert esp.sent.count(f"imu {recimu.IMU_HZ}") == 1
+    dropped = drive.drop()
+    assert dropped is not None
+    dropped.settle()
+    assert esp.stream and "imu 0" not in esp.sent
+    rec.stop()
+    rec.settle()
+    assert not esp.stream and esp.sent.count("imu 0") == 1
+
+
+def test_a_drive_taken_during_a_recording_keeps_the_stream_until_it_gives_it_up(monkeypatch):
+    """The other order: the recording started the stream, the drive shares it, the recording's end leaves it on, and the drive's release turns it off."""
+    esp = Esp([0, 0, 8192], stream=False)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    sends_to(monkeypatch, esp)
+    rec = recimu.begin(machine)
+    assert rec is not None
+    rec.settle()
+    assert rec.report["started"]
+    drive = driveimu.DriveHold()
+    hold = drive.take(machine)
+    assert hold is not None
+    hold.settle()
+    assert hold.report.get("shared")
+    rec.stop()
+    rec.settle()
+    assert esp.stream and "imu 0" not in esp.sent
+    dropped = drive.drop()
+    assert dropped is not None
+    dropped.settle()
+    assert not esp.stream and esp.sent.count("imu 0") == 1
+
+
+def test_the_watch_gives_the_hold_up_only_once_the_host_no_longer_says_driven(monkeypatch):
+    """A fault, a reboot or a lost link leaves `on` without a verb: the watch drops the hold then. Not while the machine is `on` or `enabling`, nor
+    while an Enable the host took is inside its window (`enable_until` against the session clock). Past the window the deadline stays set on the
+    served path (nothing clears it there), so the hold must go on the clock, not on the deadline's presence."""
+    esp = Esp([0, 0, 8192], stream=False)
+    machine = resting_machine(link=esp, esp=esp.esp)
+    sends_to(monkeypatch, esp)
+    drive = driveimu.DriveHold()
+    hold = drive.take(machine)
+    assert hold is not None
+    hold.settle()
+    assert drive.watch(_host_word("on"), esp.t) is None
+    assert drive.watch(_host_word("enabling"), esp.t) is None
+    assert drive.watch(_host_word("off", enable_until=esp.t + 2.0), esp.t) is None
+    assert esp.stream
+    given = drive.watch(_host_word("fault", enable_until=esp.t - 0.1), esp.t)
+    assert given is not None and given is hold
+    given.settle()
+    assert not esp.stream and esp.sent[-1] == "imu 0"
+    assert drive.watch(_host_word("fault"), esp.t) is None
+
+
+def test_a_machine_with_no_esp_link_takes_no_hold():
+    """The in-process simulator has no ESP: the drive holds nothing and nothing is sent."""
+    drive = driveimu.DriveHold()
+    assert drive.take(resting_machine(link=None)) is None
+    assert drive.drop() is None
+    assert drive.watch(_host_word("off"), 0.0) is None

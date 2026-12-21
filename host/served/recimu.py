@@ -1,9 +1,10 @@
 """The ESP's IMU stream for a recording (#423): a recording on a machine with an ESP starts the plate IMU at IMU_HZ when no stream is running,
-and stops it at its end, restoring what it found (a stream that was on stays on; one the recordings started is stopped).
+and stops it at its end, restoring what it found (a stream that was on stays on; one the recordings started is stopped). The drive's hold
+(host/served/driveimu.py, #1673) is taken through `begin` as well, so the holds on one stream are the recordings' and the drive's alike.
 
-The recordings share the stream (`espaux.Share`, one per ESP; the readers of the stream look at it, too): recordings follow each other with no tick between them (the automatic session
-recording rolls into its next segment, or gives the tap to an explicit one: host/served/realsessionrec.py, #1004), so the stream a recording
-started is kept on while the next one holds it, and the last one out turns it off. Its stop waits for the stream's gate and looks again
+The holds share the stream (`espaux.Share`, one per ESP; the readers of the stream look at it, too). Recordings follow each other with no tick
+between them (the automatic session recording rolls into its next segment, or gives the tap to an explicit one: host/served/realsessionrec.py,
+#1004), so the stream a recording started is kept on while the next one holds it, and the last one out turns it off. Its stop waits for the stream's gate and looks again
 before it sends: a recording that began meanwhile keeps the stream on; one that begins while the stop is being sent starts it again once the
 stop is answered (its start waits for the same gate).
 

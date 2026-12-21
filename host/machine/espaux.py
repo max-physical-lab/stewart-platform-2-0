@@ -225,12 +225,13 @@ def recent(link: AuxLink, n: int) -> list[dict]:
 
 
 class Share:
-    """The recordings' hold on one ESP's stream (host/served/recimu.py): how many hold it (`n`), whether a recording turned it on (`ours`: the last one out
-    turns it off), a stop being sent (`stopping`) and the latest start's thread (`starter`: a stop waits for it, so a start still waiting for a tilt
-    watch's read cannot land after the stop). `found`: a recording holds a stream it found running (someone else's: not its to stop, and not a reader's to
-    change while it records it). Read and written under `lock`, never held over a send. The readers of the stream (`stream_state`) read `n`, `ours` and
-    `found`: a recording that turned the stream on owns it, flowing or stalled; one that found it running holds it until it is said to be off. A recording
-    whose start was refused holds nothing (the session's recording runs the whole powered time, #1004: the readers are not blinded for it)."""
+    """The holds on one ESP's stream: the recordings' (host/served/recimu.py) and the drive's (host/served/driveimu.py), both taken through
+    `recimu.begin`. How many hold it (`n`), whether a hold turned it on (`ours`: the last one out turns it off), a stop being sent (`stopping`) and the
+    latest start's thread (`starter`: a stop waits for it, so a start still waiting for a tilt watch's read cannot land after the stop). `found`: a hold
+    holds a stream it found running (someone else's: not its to stop, and not a reader's to change while it is held). Read and written under `lock`,
+    never held over a send. The readers of the stream (`stream_state`) read `n`, `ours` and `found`: a hold that turned the stream on owns it, flowing or
+    stalled; one that found it running holds it until it is said to be off. A recording whose start was refused holds nothing (the session's recording
+    runs the whole powered time, #1004: the readers are not blinded for it)."""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
