@@ -26,7 +26,10 @@ CYCLES: frozenset[tuple[str, ...]] = frozenset(
             "host.calrun.zerocheck",
         ),  # zerocheck.run writes the camera's truth through calwrites lazily; rezero reads zerocheck's zeros-state helpers at import
         ("host.served.realbuild", "host.served.reallive"),
-        ("tools.dailyops", "tools.dailyreport"),  # dailyreport imports dailyops at top; dailyops imports dailyreport.jobdesk_dir inside a function (one definition of where the jobdesk state is)
+        (
+            "tools.dailyops",
+            "tools.dailyreport",
+        ),  # dailyreport imports dailyops at top; dailyops imports dailyreport.jobdesk_dir inside a function (one definition of where the jobdesk state is)
         ("space.project", "space.space"),
         ("vision.camd", "vision.camd_http", "vision.camd_uds"),
     }
