@@ -1,7 +1,8 @@
 //! The plate IMU's ranges, kept by the daemon (#1617): the moving-gyro alarm reads the gyro's counts at one full scale, and the ESP holds the
-//! ranges it was last told until it restarts. The daemon is the one sender of that line (`sp2_core::imu::RANGE_COMMAND`): it asks when a
+//! ranges it was last told until it restarts. The daemon sends that line (`sp2_core::imu::RANGE_COMMAND`) on its own: it asks when a
 //! connection to the board begins, again when the ESP says it restarted, and every [`RETRY_S`] until the ESP answers with the full scale the
 //! alarm reads at. Nothing is asked while the answer stands: the ESP re-initialises the sensor on every `imu cfg`.
+//! The host's IMU recorders send the same line before they stream (that is how a hub that connects later learns the answer).
 
 use sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS;
 use sp2_core::imu::{ImuLine, RANGE_COMMAND, parse};
