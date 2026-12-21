@@ -13,11 +13,21 @@ use crate::stop_owed::{StopCause, StopSignal};
 use super::flush::{forward_serial, send_event};
 use super::{IpcChannels, StopWaiters};
 
-pub(super) fn push_rt_cmd(out: &mut ClientOut, id: u64, cmd: EngineCmd, ch: &mut IpcChannels) -> bool {
+pub(super) fn push_rt_cmd(
+    out: &mut ClientOut,
+    id: u64,
+    cmd: EngineCmd,
+    ch: &mut IpcChannels,
+) -> bool {
     push_rt_action(out, id, RtAction::Engine(cmd), ch)
 }
 
-pub(super) fn push_rt_action(out: &mut ClientOut, id: u64, action: RtAction, ch: &mut IpcChannels) -> bool {
+pub(super) fn push_rt_action(
+    out: &mut ClientOut,
+    id: u64,
+    action: RtAction,
+    ch: &mut IpcChannels,
+) -> bool {
     if ch
         .cmd_tx
         .push(RtCommand {
@@ -452,5 +462,4 @@ mod tests {
         assert!(wire.contains("trajectory is unreachable at"), "{wire}");
         assert!(traj_rx.pop().is_err(), "a refused trajectory is not staged");
     }
-
 }

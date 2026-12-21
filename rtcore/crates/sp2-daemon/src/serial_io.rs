@@ -42,14 +42,14 @@ mod status_clock;
 
 mod flush;
 
-use flush::{UNANCHORED_ENABLE, flush_outbound};
 pub(crate) use flush::HeldEnable;
+use flush::{UNANCHORED_ENABLE, flush_outbound};
 
+pub(crate) use status_clock::LINK_STALL_S;
 use status_clock::{
     STATUS_CLOCK_RISE, anchor_or_sample, begin_status_clock, feed_counted, published_status,
     stale_why,
 };
-pub(crate) use status_clock::LINK_STALL_S;
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
 const RECONNECT_MIN_MS: u64 = 250;

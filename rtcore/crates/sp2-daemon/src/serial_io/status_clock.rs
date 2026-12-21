@@ -33,7 +33,12 @@ pub(super) fn begin_status_clock(clock: &mut ClockModel, link_now: f64, first_st
 
 /// Anchors at the frame's own receipt when the connection has no anchor yet, so a board rebooted or a link clock stepped during an
 /// outage is re-anchored (#1485); otherwise samples.
-pub(super) fn anchor_or_sample(clock: &mut ClockModel, anchored: &mut bool, rx_now: f64, stamp: f64) {
+pub(super) fn anchor_or_sample(
+    clock: &mut ClockModel,
+    anchored: &mut bool,
+    rx_now: f64,
+    stamp: f64,
+) {
     if *anchored {
         sample_status_clock(clock, rx_now, stamp);
     } else {
@@ -235,5 +240,4 @@ mod tests {
         assert_eq!(published_status(status_msg(QOK_ALL), true).qok, 0);
         assert_eq!(published_status(status_msg(QOK_ALL), false).qok, QOK_ALL);
     }
-
 }

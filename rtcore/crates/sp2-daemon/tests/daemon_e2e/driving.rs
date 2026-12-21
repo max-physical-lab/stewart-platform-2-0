@@ -1,18 +1,16 @@
-
-use sp2_core::wire::*;
-use sp2_daemon::protocol::*;
-use std::fs;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
-use std::thread;
-use std::time::{Duration, Instant};
-
 use sp2_core::LEGS;
 use sp2_core::engine::MachineState;
 use sp2_core::kin::ZERO_POSE;
+use sp2_core::wire::*;
+use sp2_daemon::protocol::*;
 use sp2_daemon::rawlog::SEGMENT_BYTES;
 use sp2_daemon::serial_io::SerialConfig;
 use sp2_daemon::{DaemonOptions, run_daemon};
+use std::fs;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use super::harness::*;
 
@@ -474,4 +472,3 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
     board_handle.join().unwrap();
     let _ = fs::remove_file(&sock_path);
 }
-

@@ -314,4 +314,3 @@ pub(super) fn flush_outbound(
     }
     Ok(())
 }
-

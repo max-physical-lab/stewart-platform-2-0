@@ -47,4 +47,3 @@ pub const KIND_BIN_POSE: u8 = 0x02;
 pub const KIND_BIN_TELEMETRY: u8 = 0x81;
 pub const KIND_BIN_TAPE: u8 = 0x82;
 pub const KIND_JSON_EVENT: u8 = 0x83;
-

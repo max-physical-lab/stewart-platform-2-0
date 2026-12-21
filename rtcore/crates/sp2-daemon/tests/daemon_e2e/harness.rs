@@ -388,7 +388,6 @@ pub(super) fn quiet_health(seq: u16, quiet_now: u8) -> HealthMsg {
     }
 }
 
-
 pub(super) fn open_pty() -> (RawFd, String) {
     let mut master: libc::c_int = -1;
     let mut slave: libc::c_int = -1;
@@ -422,7 +421,6 @@ pub(super) fn open_pty() -> (RawFd, String) {
     (master, name)
 }
 
-
 /// Writes what the pty accepts now, and keeps exactly those bytes.
 /// A fake board's answer to the daemon's connect probe (MPWR_QUERY, max-physical-lab/stewart-platform-2-0#1484): the supply is on.
 pub(super) fn probe_answer(msg: &WireMsg) -> Option<Vec<u8>> {
@@ -440,7 +438,6 @@ pub(super) fn probe_answer(msg: &WireMsg) -> Option<Vec<u8>> {
     }
 }
 
-
 /// How long a test waits for a daemon's socket to listen. The daemon spawns its threads before it binds
 /// (`run_daemon` in lib.rs), so on a loaded runner the bind can take seconds of wall time while the test
 /// thread is simply not scheduled: a fixed try count judged that scheduling luck, not the daemon (#1681:
@@ -450,7 +447,10 @@ pub(super) fn probe_answer(msg: &WireMsg) -> Option<Vec<u8>> {
 pub(super) const CONNECT_BUDGET: Duration = Duration::from_secs(60);
 
 /// Connects to the daemon's socket once it listens, or gives up after `within`.
-pub(super) fn try_connect_until(sock_path: &std::path::Path, within: Duration) -> Option<UnixStream> {
+pub(super) fn try_connect_until(
+    sock_path: &std::path::Path,
+    within: Duration,
+) -> Option<UnixStream> {
     let deadline = Instant::now() + within;
     loop {
         if let Ok(s) = UnixStream::connect(sock_path) {
@@ -507,7 +507,10 @@ pub(super) fn start_raw_logged_daemon(dir: &std::path::Path) -> RawRun {
 }
 
 /// As [`start_raw_logged_daemon`], with the raw log's segments rotating at `raw_segment_bytes`.
-pub(super) fn start_raw_logged_daemon_rotating(dir: &std::path::Path, raw_segment_bytes: u64) -> RawRun {
+pub(super) fn start_raw_logged_daemon_rotating(
+    dir: &std::path::Path,
+    raw_segment_bytes: u64,
+) -> RawRun {
     start_raw_logged_daemon_with(dir, raw_segment_bytes, None)
 }
 
@@ -607,7 +610,6 @@ pub(super) fn raw_test_dir() -> std::path::PathBuf {
     dir
 }
 
-
 /// The host's link clock file as an emulator's host writes it (host/base/clock.py: segment [version, link0, wall0, scale], progress,
 /// capacity; 12 native float64s, written under the file's flock), and its link time as the board reads it.
 #[derive(Clone)]
@@ -660,7 +662,6 @@ impl ClockFile {
         unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
     }
 }
-
 
 /// What a finite recording board has done so far, for a test that waits until the daemon has drained the board's whole
 /// stream (#1688): the bytes written to the pty, and whether the stream is over.
@@ -758,7 +759,12 @@ pub(super) fn spawn_recording_board(
 }
 
 /// Writes what the pty accepts now, and keeps exactly those bytes.
-pub(super) fn write_board(master_fd: RawFd, bytes: &[u8], written: &mut Vec<u8>, mark: Option<&BoardMark>) {
+pub(super) fn write_board(
+    master_fd: RawFd,
+    bytes: &[u8],
+    written: &mut Vec<u8>,
+    mark: Option<&BoardMark>,
+) {
     let n = unsafe { libc::write(master_fd, bytes.as_ptr().cast(), bytes.len()) };
     if n > 0 {
         written.extend_from_slice(&bytes[..n as usize]);
@@ -767,4 +773,3 @@ pub(super) fn write_board(master_fd: RawFd, bytes: &[u8], written: &mut Vec<u8>,
         }
     }
 }
-

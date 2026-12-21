@@ -17,7 +17,7 @@ use crate::stop_owed::{self, StopEnd, StopOwed, StopSignal};
 
 mod connect;
 
-pub use connect::{handshake, ProbeSeqs};
+pub use connect::{ProbeSeqs, handshake};
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
 pub(crate) const REPLY_TIMEOUT_S: f64 = 0.5;
@@ -854,8 +854,6 @@ mod tests {
         );
         assert_eq!(enable_refusal(&cfg, Some(pending)), None);
     }
-
-
     /// LOG! text cut out of a stream of COBS frames. testdata/serial_diag holds the AppC emulator's output (host/emu/applib.py): frames
     /// interleaved with the console text, and the expected text.
     fn diag_bytes(name: &str) -> Vec<u8> {

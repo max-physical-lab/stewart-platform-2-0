@@ -1,6 +1,10 @@
-
+use sp2_core::LEGS;
+use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
 use sp2_daemon::protocol::*;
+use sp2_daemon::rawlog::SEGMENT_BYTES;
+use sp2_daemon::serial_io::SerialConfig;
+use sp2_daemon::{DaemonOptions, run_daemon};
 use std::fs;
 use std::os::fd::RawFd;
 use std::os::unix::net::UnixStream;
@@ -8,12 +12,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-
-use sp2_core::LEGS;
-use sp2_core::kin::ZERO_POSE;
-use sp2_daemon::rawlog::SEGMENT_BYTES;
-use sp2_daemon::serial_io::SerialConfig;
-use sp2_daemon::{DaemonOptions, run_daemon};
 
 use super::harness::*;
 
@@ -368,4 +366,3 @@ fn a_resent_config_names_the_reference_the_host_last_sent_never_the_reads() {
     }
     rig.finish();
 }
-

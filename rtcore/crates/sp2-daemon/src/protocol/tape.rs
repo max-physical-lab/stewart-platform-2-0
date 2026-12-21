@@ -84,5 +84,4 @@ mod tests {
         assert_eq!(tail[LEGS], 2.25);
         assert_eq!(tail[LEGS + 1..], [3.0; LEGS]);
     }
-
 }

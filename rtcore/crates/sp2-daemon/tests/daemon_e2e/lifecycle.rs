@@ -426,4 +426,3 @@ fn a_paused_daemon_on_an_emulators_clock_reports_the_target_silence_in_link_time
         "the pause's target silence is not ~75 link ms: {stalls:?} in {events:?}"
     );
 }
-

@@ -50,7 +50,6 @@ fn up_bytes_recorded(part: &std::path::Path) -> usize {
     up
 }
 
-
 #[test]
 fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
     let _turn = daemon_turn();
@@ -350,4 +349,3 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
     assert!(res.is_err(), "the daemon started with no raw log");
     fs::remove_dir_all(&dir).unwrap();
 }
-
