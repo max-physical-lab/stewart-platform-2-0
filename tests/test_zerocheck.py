@@ -457,7 +457,7 @@ def test_a_still_with_no_plate_pose_gets_its_plate_from_the_cranks_the_camera_im
     from kin.crank import CrankIK
 
     row = {"read_deg": list(np.degrees(CrankIK(rig_of()).solve(NEAR_HOME))), "e_deg": [0.0] * 6}
-    plate, why = zerocheck._plate_of(row, np.zeros(6))
+    plate, why = zerocheck.plate_of(row, np.zeros(6))
     assert why is None and plate is not None and zerocheck.near_home(plate)
 
 

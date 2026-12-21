@@ -8,7 +8,8 @@ import pytest
 from host.calrun import calhandlers
 from host.contract import verbs
 from host.served import realcmd
-from tests.livestub import double_live, host_stub, live_stub, session_stub
+from host.base.linkvocab import Status
+from tests.livestub import double_live, host_stub, live_stub, resting_machine, session_stub
 
 
 @pytest.mark.parametrize(
@@ -45,8 +46,7 @@ def test_retired_raw_commands_are_rejected_before_any_writer(action, source):
 def test_camera_apply_remains_a_registered_command(monkeypatch):
     seen = []
     vc = SimpleNamespace(calibrate=lambda *a, **kw: seen.append((a, kw)), snapshot=lambda: {})
-    off = SimpleNamespace(status=lambda: SimpleNamespace(state="off"))
-    live = live_stub(vision=vc, admitted_epoch=lambda: 7, session=session_stub(machine=off))
+    live = live_stub(vision=vc, admitted_epoch=lambda: 7, session=session_stub(machine=resting_machine()))
     monkeypatch.setattr(calhandlers, "issuer", lambda *_: ("person", "page"))
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda *_: None)
     monkeypatch.setattr("host.camera.visioncal.verb", lambda *_: {})
@@ -54,7 +54,8 @@ def test_camera_apply_remains_a_registered_command(monkeypatch):
     assert verbs.handler_for(calhandlers.REAL, msg) is calhandlers.vision_apply
     calhandlers.vision_apply(live, 1, msg)
     assert seen == [(("person", "page"), {"epoch": 7})]
-    live.session = session_stub(machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on")))
+    on = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
+    live.session = session_stub(machine=on)
     with pytest.raises(ValueError, match="calibrate off or stopped"):
         calhandlers.vision_apply(live, 1, msg)
     assert seen == [(("person", "page"), {"epoch": 7})]  # (refused before the job queued: nothing calibrated)

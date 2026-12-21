@@ -55,7 +55,7 @@ def near_home(plate) -> bool:
     return bool(np.abs((np.asarray(plate, float) - home_pose()) / half).max() <= NEAR_HOME_RHO)
 
 
-def _plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
+def plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
     """The still's plate pose (mm, deg) and why there is none. The judge's own (the identified geometry's); the handheld board model gives none
     (its pose is not the host's camera pose, host/calrun/skipwatch.py), so the pose is the FK of the cranks the camera implies (read + e): the
     plate where the camera puts it, in the rig's own kinematics. None when those cranks reach no pose."""
@@ -248,7 +248,7 @@ def run(vc) -> dict:
     voided = zeros.turns_epoch(s.machine) != epoch0  # (an end ran while the still was taken: its proof is void)
     e = np.asarray(row["e_deg"], float)
     truth = np.asarray(row["read_deg"], float) + e
-    plate, why = _plate_of(row, e)
+    plate, why = plate_of(row, e)
     near = near_home(plate)
     e_deg = [round(float(x), 3) for x in e]
     if (
