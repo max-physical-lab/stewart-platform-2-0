@@ -170,7 +170,14 @@ fn z_trajectory(z0: f64, z1: f64, dur_s: f64) -> (Vec<[f64; LEGS]>, f64) {
     let poses = (0..n)
         .map(|k| {
             let u = (k as f64 * dt / dur_s).min(1.0);
-            [0.0, 0.0, z0 + (z1 - z0) * (u * u * (3.0 - 2.0 * u)), 0.0, 0.0, 0.0]
+            [
+                0.0,
+                0.0,
+                z0 + (z1 - z0) * (u * u * (3.0 - 2.0 * u)),
+                0.0,
+                0.0,
+                0.0,
+            ]
         })
         .collect();
     (poses, dt)
@@ -189,7 +196,10 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
 
     let (poses, store_dt) = z_trajectory(0.0, 80.0, 1.0);
-    assert!(eng.traj.load(1, store_dt, &poses, &spline_curvature(&poses)));
+    assert!(
+        eng.traj
+            .load(1, store_dt, &poses, &spline_curvature(&poses))
+    );
     assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }));
     let mut seq = 100u16;
     let mut last_q = q_sim;
@@ -204,7 +214,11 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
             status: Some(make_status(seq, BoardState::On, t, q_sim)),
             emergency_stop: false,
         });
-        assert!(out.tripped.is_none(), "tripped during the move: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "tripped during the move: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
         speed_deg_s = (0..LEGS)
             .map(|i| ((q_sim[i] - last_q[i]) / dt).to_degrees().abs())
@@ -266,9 +280,10 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
     // Recovery without a person: a new trajectory from where the brake stopped, taken at once.
     let z_stop = eng.setpoint[2];
     let (poses, store_dt) = z_trajectory(z_stop, z_stop + 10.0, 0.8);
-    assert!(eng
-        .traj
-        .load(2, store_dt, &poses, &spline_curvature(&poses)));
+    assert!(
+        eng.traj
+            .load(2, store_dt, &poses, &spline_curvature(&poses))
+    );
     assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }));
     for _ in 0..200 {
         t += dt;
