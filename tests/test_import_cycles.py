@@ -27,7 +27,6 @@ CYCLES: frozenset[tuple[str, ...]] = frozenset(
         ),  # zerocheck.run writes the camera's truth through calwrites lazily; rezero reads zerocheck's zeros-state helpers at import
         ("host.served.realbuild", "host.served.reallive"),
         ("space.project", "space.space"),
-        ("twin.fat", "twin.planes", "twin.proxies"),
         ("vision.camd", "vision.camd_http", "vision.camd_uds"),
     }
 )

@@ -16,6 +16,10 @@ import trimesh
 from scipy.spatial import ConvexHull
 
 from .nbwind import inside
+from .tessellation import CHORD
+
+PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
+TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)
 
 _SOLIDS: dict[
     str, trimesh.Trimesh
@@ -101,8 +105,6 @@ def flag_fat(
 ) -> None:
     """Note the proxy `nm` if a grown piece overhangs its part past PAD + TOL (unless its Rule is fat_ok: its clearance is
     measured). `pieces` are the raw convex pieces (the screen); `grown` is what the proxy is made of."""
-    from .proxies import PAD  # twin/proxies.py imports this module  # lazy: breaks import cycle
-
     cover = uncovered(grown, pts, faces)  # refused, never flagged: a proxy that does not reach its own mesh is a bug
     if cover > 1e-9:
         raise ValueError(
@@ -117,8 +119,6 @@ def flag_fat(
 
 def fat_report(flagged: list) -> str:
     """Every flagged proxy in one message: the build lists them all at once."""
-    from .proxies import PAD, TOL  # lazy: breaks import cycle
-
     lines = [
         f"{len(flagged)} proxies overhang their part by more than PAD + TOL ({PAD + TOL:.2f} mm; split or axis, decomp, or fat_ok with the measured clearance; docs/pitfalls.md#contact-proxy):"
     ]
