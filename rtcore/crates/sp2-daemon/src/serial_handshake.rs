@@ -16,8 +16,10 @@ use crate::serial_port::PortFd;
 use crate::stop_owed::{self, StopEnd, StopOwed, StopSignal};
 
 mod connect;
+mod probe;
 
-pub use connect::{ProbeSeqs, handshake};
+pub use connect::handshake;
+pub use probe::ProbeSeqs;
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
 pub(crate) const REPLY_TIMEOUT_S: f64 = 0.5;
