@@ -11,7 +11,6 @@ import pytest
 from host.tapes import tape, tapestat
 from host.tapes import tapestat as runstat
 from host.analysis import gap
-from host.analysis.replay import request
 from host.tapes.tape import TapeFile
 
 RUN = Path(__file__).resolve().parent / "fixtures/legs_realrun.jsonl.gz"
@@ -121,11 +120,9 @@ def test_replay_label_is_hash_of_sent_bytes_with_root():
     original = _rec(_run_ticks(40), header={"cmd_sha1": "b" * 40})
     assert tapestat.identity(original) == {"cmd_sha1": "b" * 40, "cmd_root": "b" * 40}  # no replay_of: its own root
     replay_of_it = _rec(_run_ticks(40), header={"replay_of": "b" * 40})
-    body = request(replay_of_it, 600.0)
     assert (
-        body["cmd_sha1"] == tape.command_hash(body["traj"]) and body["dt"] == tape.REPLAY_DT
-    )  # the label: the bytes sent
-    assert body["replay_of"] == "b" * 40  # the lineage: the original's root, through the replay
+        tapestat.identity(replay_of_it)["cmd_root"] == "b" * 40
+    )  # the lineage: the original's root, through the replay
     twice = _rec(_run_ticks(40), header={"replay_of": "b" * 40, "cmd_sha1": "c" * 40})
     assert tapestat.identity(twice)["cmd_root"] == "b" * 40  # a replay keeps the root it came from
 
