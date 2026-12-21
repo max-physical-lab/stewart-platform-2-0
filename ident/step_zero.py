@@ -1,7 +1,7 @@
 """Step 5: the encoders' zero error, by the camera (docs/bringup.md §2). The one producer of `zero` is the vision zero (host/camera/visionzero.py):
 two trusted stills of the plate at rest, each leg's error (the crank the camera sees minus the crank the encoder reads), which must agree
-(camnoise.AGREE_DEG); the zero is their mean. The sim records the stills the camera model gives (the hidden zero error plus one still's noise,
-camnoise.SIGMA_STILL_DEG: the sim's camera is its own model, so it has none of the real camera model's residual, zerocheck.MODEL_RESIDUAL_DEG).
+(camnoise.AGREE_DEG); the zero is their mean. The sim records the stills its own camera model gives (ident/stills.py: the hidden zero error
+plus one still's Gaussian noise, camnoise.SIGMA_STILL_DEG; there is no residual term beyond that noise).
 """
 
 from __future__ import annotations

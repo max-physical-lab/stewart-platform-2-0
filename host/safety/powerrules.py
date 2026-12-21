@@ -116,7 +116,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
 # an Enable hold's code is its message's prefix: the whole-turn keeper's (host/safety/lastpose.py) or the calibration journal's
 # (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
 HELD_HINTS = {
-    "turn_doubt": "fix the whole turns first. cal vision-check only verifies pending zeros. While off or stopped, use cal vision-apply.",
+    "turn_doubt": "fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera.",
     "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
 }
 
