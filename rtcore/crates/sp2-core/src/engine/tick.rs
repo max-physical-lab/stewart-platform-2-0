@@ -613,7 +613,8 @@ impl ControlEngine {
                         self.pose_filter.reset(self.setpoint);
                         self.tube.reset(&self.setpoint);
                     }
-                    self.observe_tube(&pose);
+                    let commanded = self.setpoint;
+                    self.observe_tube(&commanded);
                     q
                 }
             }
@@ -627,7 +628,8 @@ impl ControlEngine {
             self.pose_filter.reset(self.setpoint);
             self.tube.reset(&self.setpoint);
         }
-        self.observe_tube(&pose);
+        let commanded = self.setpoint;
+        self.observe_tube(&commanded);
         if self.unreachable || stopped {
             self.mode = ControlMode::Hold {
                 pose: self.setpoint,
