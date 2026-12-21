@@ -70,6 +70,12 @@ ON_SETTLE_S = (
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
 
 
+def ensure_emulated_state_dir() -> None:
+    """Creates the state directory of an emulated machine at open. Its missing directory would read as an unknown record (supplywant.recorded),
+    which is a fault on a real machine (an unmounted volume) and nothing here."""
+    paths.state_dir().mkdir(parents=True, exist_ok=True)
+
+
 def own_file(stem: str, boot_truth: bool) -> str:
     """A state file of this machine's (last_pose, motor_supply, idlepark). A simulated machine that boots with its reads as truth (#346) is new at
     each open: its own file, emptied here, before the boot CONFIG would name the last emulator's legs (the G474 refuses them as ambiguous: #684)."""
@@ -264,6 +270,8 @@ class Session:
                 ik := s.applied.legs_ik(rig_of())
             ) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik, s.applied.geom)
+            if spec.kind == "emu":
+                ensure_emulated_state_dir()
             s.keep_state(
                 real if continuity is None else continuity, boot_truth
             )  # (continuity: the real machine by default; emu opts in)
