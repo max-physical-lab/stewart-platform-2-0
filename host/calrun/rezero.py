@@ -264,7 +264,9 @@ class _Operation:
     moved: bool = False
     unknown: str | None = None
     voided: bool = False  # (an external turns-proof end ran during staging, against the caller's pre-write epoch: its proof is void)
-    published_epoch: int | None = None  # (the turns epoch after the write's own ends: the epoch a proof is taken against)
+    published_epoch: int | None = (
+        None  # (the turns epoch after the write's own ends: the epoch a proof is taken against)
+    )
     publish_hook: Callable[[], None] | None = (
         None  # the caller's part of the publish, under R (calwrites: the crank engine's zero)
     )

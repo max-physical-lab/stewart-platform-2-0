@@ -27,12 +27,12 @@ from host.rules.zeros import (
     home_refusal,
     proven_permits,
     proven_refusal,
+    recovering,
     trust_of,
     turns_epoch,
 )
 from host.safety.accel import crank_path
 from host.safety.powerrules import HELD_HINTS, held_code
-from host.session.basicmodes import Hold
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
 STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
@@ -43,15 +43,14 @@ _kicked_at: weakref.WeakKeyDictionary = (
 
 
 def check_blocker(session) -> str | None:
-    """Why an automatic zeros check must not start on `session` (None when it will run): the machine is not off or stopped, or a move is
-    installed (the host's mode is no Hold: a recovery move_home bound to the turns proof included). Checked before any turns proof is ended
-    for a check (#1690 round 3): ending it behind a move the proof admitted would void that move's epoch and hold the machine mid-move, so a
-    check that will not run ends nothing and asks for no still."""
+    """Why an automatic zeros check must not start on `session` (None when it will run): the machine is not off or stopped, or a recovery
+    move_home is installed (the host's mode bound to the turns proof, `zeros.recovering`). Any other installed move runs only while `on`,
+    which the state check already refuses. Checked before any turns proof is ended for a check (#1690 round 3): ending it behind a move the
+    proof admitted would void that move's epoch and hold the machine mid-move, so a check that will not run ends nothing and asks for no still."""
     if (state := session.machine.status().state) not in ("off", "stopped"):
         return f"the machine is {state}"
-    mode = getattr(getattr(session, "host", None), "mode", None)
-    if mode is not None and not isinstance(mode, Hold):
-        return "a move is installed"
+    if recovering(getattr(getattr(session, "host", None), "mode", None)):
+        return "a recovery move is installed"
     return None
 
 

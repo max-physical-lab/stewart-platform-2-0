@@ -192,9 +192,7 @@ def test_a_camera_still_write_without_the_stills_time_or_past_its_budget_refuses
         with pytest.raises(ValueError, match="still's time"):
             rezero.rezero(s, q0, [0], still_read=still_read)
         with pytest.raises(ValueError, match="old"):
-            rezero.rezero(
-                s, q0, [0], still_read=still_read, still_at=time.time() - (rezero.STILL_WRITE_MAX_S + 5.0)
-            )
+            rezero.rezero(s, q0, [0], still_read=still_read, still_at=time.time() - (rezero.STILL_WRITE_MAX_S + 5.0))
         assert "pending" not in CalStore(path).read()  # (nothing was journalled: both refused before the write)
     finally:
         s.close()

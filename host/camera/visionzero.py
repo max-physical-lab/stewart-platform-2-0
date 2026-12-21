@@ -107,7 +107,9 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool
     near = near_home(a.get("plate")) and near_home(b.get("plate"))  # (no plate: not near home, whole turns only)
     read = (np.asarray(a["read_deg"], float) + np.asarray(b["read_deg"], float)) / 2
     at = (a.get("at"), b.get("at"))
-    still_at = min(at) if all(t is not None for t in at) else None  # (the oldest still ages the write: its reads are the stalest)
+    still_at = (
+        min(at) if all(t is not None for t in at) else None
+    )  # (the oldest still ages the write: its reads are the stalest)
     return e, (ca + cb) / 2, "stickers" if stickers else "board", near, read, still_at
 
 
