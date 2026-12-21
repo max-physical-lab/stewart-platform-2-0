@@ -85,6 +85,7 @@ WRITES = {
     0x4A: (1, 2),
     0x96: (2, 6),
 }  # code: the bytes of the frame that are the value
+SETTINGS = (*WRITES, 0x01)  # every code a settings write answers (the 0x01 auto-report off included)
 
 
 @runtime_checkable
@@ -246,12 +247,7 @@ class World:
 
         def fn(ta: float) -> None:
             if code == 0xF5:
-                n = int.from_bytes(d[4:7], "big", signed=True)
-                dv.f5(ta, n / Q, (d[1] << 8) | d[2], d[3])
-                if self._ack_mode(leg) and dv.takes("f5"):  # frames nobody asked for
-                    self.unsolicited[leg] += 2
-                    self.reply(leg, b"\xf5\x01")(ta + 2e-4)
-                    self.reply(leg, b"\xf5\x02")(ta + 5e-3)
+                self._f5(leg, dv, d, ta)
             elif code == 0xF3:
                 dv.f3(ta, bool(d[1]))
             elif code == 0xF7:
@@ -263,38 +259,11 @@ class World:
             elif code in READS:
                 dv.request(ta, self.reply(leg, lambda: bytes([code]) + READS[code](dv)))
             elif code == 0x40:
-                dv.request(
-                    ta, self.reply(leg, b"\x40\x12\x01\x00\x09")
-                )  # a real drive's: 40 12 01 00 09 + crc
-            elif code == 0x00 and d[1] == 0x9D:
-
-                def cfg():
-                    err, tm = dv.stall_config()
-                    units, cnt = round(tm / 0.0202), round(math.degrees(err) * 100)
-                    return bytes([0x9D, int(err > 0), units >> 8, units & 255, cnt >> 8, cnt & 255])
-
-                dv.request(ta, self.reply(leg, cfg))
-            elif (
-                code == 0x00 and d[1] == 0x90
-            ):  # a follow fault's diagnosis: an unsupported read answers FF FF (fw_boot.c)
-                dv.request(ta, self.reply(leg, b"\x90\xff\xff"))
+                dv.request(ta, self.reply(leg, b"\x40\x12\x01\x00\x09"))  # a real drive's: 40 12 01 00 09 + crc
             elif code == 0x00:
-                key = (d[1], d[2] if d[1] == 0x96 else None)
-                val = self.regs[leg].get(key, b"\xff\xff")  # (an unsupported read answers FF FF)
-                dv.request(ta, self.reply(leg, bytes([d[1]]) + val))
-            elif code in WRITES or code == 0x01:
-                # (what it answers; a drive still powering up keeps nothing: drivelink.py TAKES)
-                ok = (leg, code) not in self.refuse
-                if code == 0x01:
-                    dv.request(ta, self.reply(leg, bytes([0x01, d[1], int(ok)])))
-                else:
-                    if ok and dv.takes("setting"):
-                        a, b = WRITES[code]
-                        self.regs[leg][(code, d[1] if code == 0x96 else None)] = bytes(d[a:b])
-                        self.writes[leg] += 1
-                    dv.request(
-                        ta, self.reply(leg, bytes([code, 2 if code == 0x83 and ok else int(ok)]))
-                    )
+                self._config_read(leg, dv, d, ta)
+            elif code in SETTINGS:
+                self._setting_write(leg, dv, d, ta)
             elif code == 0x9D:
                 units, cnt = (d[2] << 8) | d[3], (d[4] << 8) | d[5]
                 dv.set_stall(
@@ -312,6 +281,46 @@ class World:
                 raise AssertionError(f"a frame the model has no drive for: {d.hex()}")
 
         return fn
+
+    def _f5(self, leg: int, dv: DriveLink, d: bytes, ta: float) -> None:
+        n = int.from_bytes(d[4:7], "big", signed=True)
+        dv.f5(ta, n / Q, (d[1] << 8) | d[2], d[3])
+        if self._ack_mode(leg) and dv.takes("f5"):  # frames nobody asked for
+            self.unsolicited[leg] += 2
+            self.reply(leg, b"\xf5\x01")(ta + 2e-4)
+            self.reply(leg, b"\xf5\x02")(ta + 5e-3)
+
+    def _config_read(self, leg: int, dv: DriveLink, d: bytes, ta: float) -> None:
+        """A 0x00 read: the stall config (0x9D, the drive's own), a follow fault's diagnosis end-limit read (0x90:
+        unsupported, FF FF, fw_boot.c), else the settings register the code names (0x96 by sub-index)."""
+        if d[1] == 0x9D:
+
+            def cfg():
+                err, tm = dv.stall_config()
+                units, cnt = round(tm / 0.0202), round(math.degrees(err) * 100)
+                return bytes([0x9D, int(err > 0), units >> 8, units & 255, cnt >> 8, cnt & 255])
+
+            dv.request(ta, self.reply(leg, cfg))
+        elif d[1] == 0x90:
+            dv.request(ta, self.reply(leg, b"\x90\xff\xff"))
+        else:
+            key = (d[1], d[2] if d[1] == 0x96 else None)
+            val = self.regs[leg].get(key, b"\xff\xff")  # (an unsupported read answers FF FF)
+            dv.request(ta, self.reply(leg, bytes([d[1]]) + val))
+
+    def _setting_write(self, leg: int, dv: DriveLink, d: bytes, ta: float) -> None:
+        """A settings write (WRITES, or the 0x01 auto-report off): kept only where the supply state takes it
+        (drivelink.py TAKES); the answer is the refusal status a `refuse`d code gets, 2 for 0x83 kept nowhere."""
+        code = d[0]
+        ok = (leg, code) not in self.refuse
+        if code == 0x01:
+            dv.request(ta, self.reply(leg, bytes([0x01, d[1], int(ok)])))
+        else:
+            if ok and dv.takes("setting"):
+                a, b = WRITES[code]
+                self.regs[leg][(code, d[1] if code == 0x96 else None)] = bytes(d[a:b])
+                self.writes[leg] += 1
+            dv.request(ta, self.reply(leg, bytes([code, 2 if code == 0x83 and ok else int(ok)])))
 
     def fault(self, leg: int, kind: str, on: bool = True, k: int = 0) -> None:
         """Give drive `leg` a fault (host/emu/drivelink.py): `mute`, `frozen_f5` (attributes: `on`), `trip`, `lose_enable`, `restart` (acts),
