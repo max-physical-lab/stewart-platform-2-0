@@ -276,6 +276,18 @@ def run(vc) -> dict:
     return _write(s, vc, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, near, epoch=epoch)
 
 
+def run_guarded(vc) -> dict:
+    """`run`, or its failure said in the outcome (#1690 round 3, rule 13): `run` is contracted never to raise, but a non-ValueError past
+    its catches (a malformed row) must still land in the caller's check result — never a lost result beside an ok calibrate."""
+    try:
+        return run(vc)
+    except Exception as e:  # noqa: BLE001 (the failure is the result: said, with how to retry)
+        return {
+            "ok": False,
+            "msg": f"zero check failed ({type(e).__name__}: {e}): the zeros stay as they were; ask again",
+        }
+
+
 def _write(s, vc, row, truth, e_deg, plate, why, rev, z_rev, voided, near, epoch) -> dict:
     """The check's write from its still, admitted under `epoch` (the caller hands it through, as the write guard requires): near home the
     camera's fraction, trusted by the same commit; away from home whole turns only, proven against the epoch the write published unless an

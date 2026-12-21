@@ -538,7 +538,7 @@ class VisionCal:
                 self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
                 self._checked(self._proof(self.result))
             else:
-                self._checked(self._check())
+                self._checked(zerocheck.run_guarded(self))
             if (
                 self.calibration_light
                 and self.live.session is session
@@ -553,18 +553,7 @@ class VisionCal:
         turns, near home it trusts); one that did not pass leaves them as they were."""
         if not out.get("ok"):
             return {"ok": False, "msg": f"calibrate did not pass, the zeros stay as they were: {out.get('msg', '')}"}
-        return {"ok": True, "msg": out.get("msg", "")} if out.get("near") else self._check()
-
-    def _check(self) -> dict:
-        """The zero check's outcome, or its failure said in the outcome (#1690 round 3, rule 13): `run` is contracted never to raise, but a
-        non-ValueError past its catches (a malformed row) must still land in `check` — never a lost result beside an ok calibrate."""
-        try:
-            return zerocheck.run(self)
-        except Exception as e:  # noqa: BLE001 (the failure is the result: said, with how to retry)
-            return {
-                "ok": False,
-                "msg": f"zero check failed ({type(e).__name__}: {e}): the zeros stay as they were; ask again",
-            }
+        return {"ok": True, "msg": out.get("msg", "")} if out.get("near") else zerocheck.run_guarded(self)
 
     def _checked(self, out: dict) -> None:
         """The zero check's outcome kept (`check`) and said: the zeros' flags tell only whether it passed (#432)."""
