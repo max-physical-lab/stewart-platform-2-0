@@ -300,7 +300,7 @@ def test_the_gate_reads_each_shape_of_log_write_an_old_file_uses(code: str, kind
 
 
 def test_a_module_only_old_paths_import_retires_with_them(repo: Path) -> None:
-    """#1439 review: host/link/faulttext.py wrote `state` and `fault_text` for the Python link alone, outside old_paths, so its kinds had no items and
+    """#1439 review: a fault-text module wrote `state` and `fault_text` for the Python link alone, outside old_paths, so its kinds had no items and
     the gate was green. A module the old paths import that nothing else imports (a test is not a user) must be an old path itself."""
     (repo / "host/helper.py").write_text("HELP = 1\n")
     (repo / "host/old.py").write_text(OLD_TEXT + "from host import helper\n")

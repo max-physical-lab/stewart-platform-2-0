@@ -56,6 +56,7 @@ def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
 # s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, serial_io.rs REPLY_TIMEOUT_S) of
 # the write, which follows the Stop within a tick and a serial pass (#1303)
 CLOSE_STOP_S = 1.0
+FAULT_TEXT_ROWS = 16  # fault_text rows per state: a fault text the G474 keeps rewriting is not a flood
 # the HEALTH frames health() keeps: the G474 sends 10 Hz, so about 7 minutes
 HEALTH_KEEP = 4096
 
@@ -255,6 +256,9 @@ class RtMachine:
         # the board state the last `board_state` event told, kept across connections: the daemon
         # tells the first STATUS of each connection, so a reconnect into the same state is no change (#1546)
         self._board_state_seen: str | None = None
+        # the fault text the last `board_state` event carried, and the fault_text rows the current state has written
+        self._fault_text_seen: str | None = None
+        self._fault_text_rows = 0
         # a loss was logged and no connection has come up since: the daemon's failed attempts are the reconnect's (`reconnect_failed`, #1544)
         self._reconnecting = False
         self.link: Any = _AuxLink(self)
@@ -1014,14 +1018,21 @@ class RtMachine:
         self.log.add("motion_abandoned", why=got.why, mode=got.mode, traj_id=got.traj_id)
 
     def _on_board_state(self, ev: dict[str, Any]) -> None:
-        """The G474's STATUS reported a state other than the last the daemon read on this connection (sp2-daemon `BoardState`, #1546): the
-        row (host/link/faulttext.py `log`: `state`, `was`, `drives`, `fault`), written when the state differs from the last this host
-        told, so a reconnect into the state the board was in tells nothing."""
+        """The daemon's `board_state` (sp2-daemon `BoardState`, #1546): a state change is a `state` row (`state`, `was`, `drives`, `fault`) and
+        restarts the count of this state's `fault_text` rows. The same state with a fault text other than the last one told is a `fault_text`
+        row (`state`, `fault`), at most FAULT_TEXT_ROWS per state. The daemon reports a state the host last told as the same, so a reconnect
+        into the state the board was in writes nothing."""
         state = str(ev["state"])
+        fault = None if ev.get("fault") is None else str(ev["fault"])
         if state != self._board_state_seen:
-            drives, fault = [str(d) for d in ev.get("drives") or []], ev.get("fault")
+            drives = [str(d) for d in ev.get("drives") or []]
             self.log.add("state", state=state, was=self._board_state_seen, drives=drives, fault=fault)
             self._board_state_seen = state
+            self._fault_text_rows = 0
+        elif fault and fault != self._fault_text_seen and self._fault_text_rows < FAULT_TEXT_ROWS:
+            self._fault_text_rows += 1
+            self.log.add("fault_text", state=state, fault=fault)
+        self._fault_text_seen = fault
 
     def _on_tube_exit(self, ev: dict[str, Any]) -> None:
         """The daemon's pose filter left the tube of certified stream targets (sp2-core `Tube::observe`, #1539): the stream the host certified

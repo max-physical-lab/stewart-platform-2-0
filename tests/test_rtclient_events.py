@@ -11,7 +11,7 @@ from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
 from host.base.eventlog import EventLog
 from host.rtclient.env import Binary
-from host.rtclient.machine import RtMachine
+from host.rtclient.machine import FAULT_TEXT_ROWS, RtMachine
 from tests.rtstub import rt_machine
 from tests.test_rtclient_health import health_frame
 
@@ -101,8 +101,8 @@ def test_a_tube_exit_is_logged_with_its_pose_and_distance():
 
 
 def test_a_board_state_is_logged_as_the_python_links_state_row_once_per_change():
-    """#1546: the daemon tells the board's state on each change it reads, and the first STATUS of every connection. The host writes the Python
-    link's row (host/link/faulttext.py `log`) when the state differs from the last it told: a reconnect into the state the board was in is none."""
+    """#1546: the daemon tells the board's state on each change it reads, and the first STATUS of every connection. The host writes a `state` row
+    when the state differs from the last it told: a reconnect into the state the board was in is none."""
     log, m = _machine()
     told = [
         ("off", ["off"] * 6, None),
@@ -207,3 +207,46 @@ def test_a_health_whose_link_receipt_is_missing_is_kept_untimed():
     ((stamp, _),) = m.health()
     assert stamp is None
     assert m.host_silence() is None
+
+
+def _fault_text_rows(log: EventLog) -> list[tuple[str, str]]:
+    return [(e["state"], e["fault"]) for e in log.events("fault_text")]
+
+
+def test_a_changed_fault_text_under_the_same_state_is_a_fault_text_row():
+    """#1303 (log:fault_text): the G474 rewrites the fault text while the state stays `fault`; each new text is one row, an unchanged one none."""
+    log, m = _machine()
+    m.handle_event({"event": "board_state", "state": "fault", "drives": ["tripped"] * 6, "fault": "leg 3: crank error"})
+    m.handle_event(
+        {
+            "event": "board_state",
+            "state": "fault",
+            "drives": ["tripped"] * 6,
+            "fault": "leg 3: crank error; leg 1: 0x39 error",
+        }
+    )
+    assert _fault_text_rows(log) == [("fault", "leg 3: crank error; leg 1: 0x39 error")]
+    assert [e["fault"] for e in log.events("state")] == ["leg 3: crank error"]
+
+
+def test_a_fault_text_row_is_capped_at_sixteen_per_state_and_the_count_restarts_on_a_state_change():
+    log, m = _machine()
+    m.handle_event({"event": "board_state", "state": "fault", "drives": ["tripped"] * 6, "fault": "leg 3: x"})
+    for i in range(FAULT_TEXT_ROWS * 3):
+        m.handle_event({"event": "board_state", "state": "fault", "drives": ["tripped"] * 6, "fault": f"leg 3: x; {i}"})
+    assert len(_fault_text_rows(log)) == FAULT_TEXT_ROWS
+    assert _fault_text_rows(log)[-1] == ("fault", f"leg 3: x; {FAULT_TEXT_ROWS - 1}")
+    m.handle_event({"event": "board_state", "state": "on", "drives": ["on"] * 6, "fault": None})
+    m.handle_event({"event": "board_state", "state": "fault", "drives": ["tripped"] * 6, "fault": "leg 2: y"})
+    m.handle_event({"event": "board_state", "state": "fault", "drives": ["tripped"] * 6, "fault": "leg 2: y; more"})
+    assert _fault_text_rows(log)[-1] == ("fault", "leg 2: y; more")
+    assert len(_fault_text_rows(log)) == FAULT_TEXT_ROWS + 1
+
+
+def test_the_same_state_with_the_same_fault_text_writes_no_row():
+    log, m = _machine()
+    for _ in range(3):
+        m.handle_event({"event": "board_state", "state": "fault", "drives": ["tripped"] * 6, "fault": "leg 3: x"})
+    assert [e["fault"] for e in log.events("state")] == ["leg 3: x"]
+    assert _fault_text_rows(log) == []
+    assert log.events("rt_event_unknown") == []

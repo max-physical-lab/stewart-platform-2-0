@@ -35,7 +35,6 @@
     "host/machine/espaux.py",
     "host/machine/espota.py",
     "host/machine/motorsupply.py",
-    "host/link/faulttext.py",
     "host/link/linkwatch.py",
     "host/safety/lastpose.py",
     "host/served/realsensor.py"
@@ -659,9 +658,9 @@
       },
       "new": {
         "file": "host/rtclient/machine.py",
-        "text": "self.log.add(\"state\", state=state, was=self._board_state_seen"
+        "text": "self.log.add(\"fault_text\", state=state, fault=fault)"
       },
-      "test": "tests/test_rtclient_e2e.py::test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row",
+      "test": "tests/test_rtclient_e2e.py::test_a_changed_fault_text_under_the_same_state_is_logged_as_a_fault_text_row",
       "proved_on": "new",
       "safety": false
     },

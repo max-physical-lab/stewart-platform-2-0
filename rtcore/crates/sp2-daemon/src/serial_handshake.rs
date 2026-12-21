@@ -552,7 +552,10 @@ pub(crate) fn handle_wire_msg(
     match msg {
         WireMsg::Status(s) => {
             st.board_cfg = Some(s.cfg);
-            if st.last_state != Some(s.status.state) {
+            // The G474 rewrites its fault text a few ms after a fault without changing the state: a new non-empty text is told too.
+            let state_changed = st.last_state != Some(s.status.state);
+            let fault_text_changed = s.status.fault.is_some() && s.status.fault != st.last_fault;
+            if state_changed || fault_text_changed {
                 st.last_state = Some(s.status.state);
                 let _ = ch.event_tx.push(IpcEvent::BoardState {
                     state: s.status.state.as_str().to_string(),

@@ -1460,9 +1460,9 @@ pub(crate) mod offline_tests {
         );
     }
 
-    /// #1546, the Python link's `state` row (host/link/faulttext.py `log`): a STATUS that reports another state than the last read on the connection
-    /// is a `board_state` event with that STATUS's state, drives and fault text, and one that reports the same state is none. A state a few ms long
-    /// (`enabling`) is told: the events are not sampled at the telemetry's 50 Hz.
+    /// #1546: a STATUS that reports another state than the last read on the connection is a `board_state` event with that STATUS's state, drives
+    /// and fault text. A STATUS that reports the same state is one only when its fault text is new and non-empty (see the next test). A state a
+    /// few ms long (`enabling`) is told: the events are not sampled at the telemetry's 50 Hz.
     #[test]
     fn a_status_that_changes_the_boards_state_is_told_once_with_its_drives_and_fault() {
         let (mut ch, _ipc, mut ev) = channels();
@@ -1547,6 +1547,87 @@ pub(crate) mod offline_tests {
                     six("tripped"),
                     Some("leg 3: crank error".to_string())
                 ),
+            ]
+        );
+    }
+
+    /// The G474 rewrites its fault text while the state stays `fault`: each new non-empty text is a `board_state` event with the same state, the
+    /// same text is none, and a text that clears is none (the host's row is for a text that appears).
+    #[test]
+    fn a_new_fault_text_under_the_same_state_is_told_and_an_unchanged_one_is_not() {
+        let (mut ch, _ipc, mut ev) = channels();
+        let mut st = ConnState {
+            pending: HashMap::new(),
+            pending_origins: HashMap::new(),
+            last_rx: 0.0,
+            last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: Some(PENDING),
+            driving: false,
+            last_fault: None,
+            last_state: None,
+            power_seqs: HashSet::new(),
+            held: None,
+            pending_motion: None,
+            enable_seq: None,
+        };
+        let mut owed = StopOwed::default();
+        let mut cfg = config();
+        let steps = [
+            (Some("leg 3: crank error"), "first text in fault"),
+            (Some("leg 3: crank error"), "same text: none"),
+            (
+                Some("leg 3: crank error; leg 1: 0x39 error"),
+                "rewritten text: told",
+            ),
+            (
+                Some("leg 3: crank error; leg 1: 0x39 error"),
+                "same rewritten text: none",
+            ),
+            (None, "text cleared: none"),
+            (Some("leg 3: crank error"), "text back after a clear: told"),
+        ];
+        for (fault, _) in steps {
+            let m = StatusMsg {
+                seq: 1,
+                status: Status {
+                    t: [0.0; LEGS],
+                    q: [0.0; LEGS],
+                    state: BoardState::Fault,
+                    drives: [DriveState::Tripped; LEGS],
+                    fault: fault.map(str::to_string),
+                    clearable: false,
+                    now: 0.0,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 0,
+                cfg: 0,
+                tgt: 0,
+                ack: 0,
+                qok: 0x3F,
+            };
+            handle_wire_msg(
+                WireMsg::Status(m),
+                &mut cfg,
+                &mut ch,
+                &mut st,
+                0.0,
+                0.0,
+                &mut owed,
+            );
+        }
+        let mut told = Vec::new();
+        while let Ok(e) = ev.pop() {
+            if let IpcEvent::BoardState { fault, .. } = e {
+                told.push(fault);
+            }
+        }
+        assert_eq!(
+            told,
+            vec![
+                Some("leg 3: crank error".to_string()),
+                Some("leg 3: crank error; leg 1: 0x39 error".to_string()),
+                Some("leg 3: crank error".to_string()),
             ]
         );
     }

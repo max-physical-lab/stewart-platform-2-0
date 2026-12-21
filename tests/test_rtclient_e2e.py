@@ -108,6 +108,7 @@ class FakeG474Pty:
         self.muted = False  # the board is detached: it reads nothing and says nothing, so the daemon's link goes down
         self.power_actions: list[tuple[str, int | None]] = []
         self.state = "off"
+        self.fault: str | None = None  # the fault text every STATUS carries (the G474 rewrites it after a fault)
         self._stop_ev = threading.Event()
         self.targets_seen = 0
         self.stops_seen = 0
@@ -219,7 +220,7 @@ class FakeG474Pty:
     def _emit_status(self, now: float) -> None:
         self._seq = (self._seq + 1) & 0xFFFF
         drives = ("on",) * 6 if self.state in ("on", "stopped") else ("off",) * 6
-        st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, None, False, now, 0.0)
+        st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, self.fault, False, now, 0.0)
         frame = wire.encode(wire.StatusMsg(self._seq, st, 1, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL))
         if self._write_all(frame, timeout=0.002):
             self.statuses_sent += 1
@@ -1440,7 +1441,7 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
 
 def test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row() -> None:
     """#1546, through the real sp2-daemon: the G474's STATUS names a new state (off, then on at Enable, stopped at Stop): one `state` row each,
-    with the drives and the state before (host/link/faulttext.py `log`), written as the daemon tells it, not as the 50 Hz telemetry samples it. A
+    with the drives and the state before, written as the daemon tells it, not as the 50 Hz telemetry samples it. A
     STATUS that repeats the state writes none: the rows are three in all, over a board that sent several hundred."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
@@ -1460,6 +1461,29 @@ def test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_stat
                 ("on", "off", ("on",) * 6, None),
                 ("stopped", "on", ("on",) * 6, None),  # the board stops TARGETs and keeps the drives on
             ], rows
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
+def test_a_changed_fault_text_under_the_same_state_is_logged_as_a_fault_text_row() -> None:
+    """#1303 (log:fault_text), through the real sp2-daemon: the G474 rewrites its fault text while the state stays `fault`. Each new text is one
+    `fault_text` row with the state; the text the board repeats is none."""
+    bin_path = sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL and machine.lost is None, 3.0), machine.lost
+            board.state, board.fault = "fault", "leg 3: crank error"
+            assert wait_until(lambda: machine.status().state == "fault", 3.0), "the G474 did not fault"
+            board.fault = "leg 3: crank error; leg 1: 0x39 error"
+            assert wait_until(lambda: len(machine.log.events("fault_text")) == 1, 3.0), "no fault_text row"
+            time.sleep(0.3)  # the board keeps sending the same text: none of those is a row
+            rows = [(e["state"], e["fault"]) for e in machine.log.events("fault_text")]
+            assert rows == [("fault", "leg 3: crank error; leg 1: 0x39 error")], rows
         finally:
             machine.close()
     finally:

@@ -704,9 +704,10 @@ pub enum IpcEvent {
     BoardFault {
         fault: Option<String>,
     },
-    /// The board's state changed on a STATUS read in steady state (`board_state`, #1546): the state it reports now, the drives and the fault text of that
-    /// same STATUS (host/link/faulttext.py `log`). The first STATUS of a connection reports its state too: the host, which keeps the state it
-    /// last saw across connections, decides whether that is a change. Told on the change, not sampled: a state that lasts a few ms (`enabling`) is told.
+    /// The board's state changed on a STATUS read in steady state, or the fault text became a new non-empty one under the same state (`board_state`,
+    /// #1546): the state it reports now, the drives and the fault text of that same STATUS. The first STATUS of a connection reports its state too:
+    /// the host, which keeps the state it last saw across connections, decides whether that is a change. Told on the change, not sampled: a state
+    /// that lasts a few ms (`enabling`) is told.
     BoardState {
         state: String,
         drives: Vec<String>,
