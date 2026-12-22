@@ -480,3 +480,4 @@
 | 495 | ![](495-ball-replay-rests-current-calibration.png) | bal-1213a（2026-12-13 的校正）：11 段靜止，舊模型 0 段、新模型板面水平（不加任何偏差）10 段。 |
 | 496 | ![](496-machine-window-position-lost.jpg) | `/control.html`（emu＋替身相機，1211×908）：原 NOW 與 POWER 兩個視窗合併為 Machine；滑齒警報就在受影響的 L2 與「Leg 2 position lost」，Calibrate 為主要按鈕（#1814）。 |
 | 497 | ![](497-machine-window-calibrated.jpg) | 同頁按一次 Calibrate 之後 21 s：拍照 → 回 home → 再拍 → 保持在 home，「Calibrated」，六腿恢復綠色，模式解鎖。 |
+| 498 | ![](498-page-while-disconnected.jpg) | `/control.html`（emu，1211×908，載入途中把主機停掉）：只有一行「Reconnecting…」與進度條；第一個姿態畫出來之前不畫機器（先前載入時會畫出 CAD 原始擺位、腿與頂板沒接上）。`/` 現在直接開這一頁，獨立的監控頁已移除。 |

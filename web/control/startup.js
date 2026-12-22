@@ -7,7 +7,7 @@
 // note() is progress without a fraction (a page file arrived), wait() a word
 // that is none (the host not reachable yet: retrying); reopen() takes a stage
 // that was done back to waiting (the host's line dropped before the panels:
-// its next hello ends it again). The total is the
+// its next hello ends it again), and keeps why until the stage moves. The total is the
 // stages' fractions weighted by their durations measured on felix (STAGES),
 // and never goes back (a host build that restarts counts its steps again).
 // Stalled: active stages and no progress for policy.startup.stall.
@@ -15,20 +15,21 @@
 import { policy } from './policy.js';
 import { num } from 'hwc/ui/format.js';
 
+const LOADING = 'Loading', STARTING = 'Starting the machine'; // what the person is told: the page or the machine; which stage is the console's (loader.js finish)
 // [id, label, weight: ms]: the durations measured on felix are policy.startup.stage (policy.js holds the measurement)
 /** @type {[string, string, number][]} */
 const STAGES = [
-  ['code', 'page code', policy.startup.stage.code],
-  ['download', 'model + rig', policy.startup.stage.download],
-  ['parse', 'parse model', policy.startup.stage.parse],
-  ['scene', 'build scene', policy.startup.stage.scene],
-  ['host', 'live session', policy.startup.stage.host],
-  ['ui', 'build panels', policy.startup.stage.ui],
-  ['frame', 'first frame', policy.startup.stage.frame],
+  ['code', LOADING, policy.startup.stage.code],
+  ['download', LOADING, policy.startup.stage.download],
+  ['parse', LOADING, policy.startup.stage.parse],
+  ['scene', LOADING, policy.startup.stage.scene],
+  ['host', STARTING, policy.startup.stage.host],
+  ['ui', LOADING, policy.startup.stage.ui],
+  ['frame', LOADING, policy.startup.stage.frame],
 ];
 
 export function makeStartup({ stages = STAGES, now = () => performance.now(), stallMs = policy.startup.stall } = {}) {
-  const all = stages.map(([id, label, weight]) => ({ id, label, weight, state: 'pending', frac: 0, detail: '',
+  const all = stages.map(([id, label, weight]) => ({ id, label, weight, state: 'pending', frac: 0, detail: '', why: null,
     t0: null, t1: null }));
   const byId = new Map(all.map((s) => [s.id, s]));
   let shown = 0, error = null, moved = now();
@@ -48,6 +49,7 @@ export function makeStartup({ stages = STAGES, now = () => performance.now(), st
     }
     if (detail !== undefined)
       s.detail = detail;
+    s.why = null;
     moved = now();
     return true;
   }
@@ -75,7 +77,7 @@ export function makeStartup({ stages = STAGES, now = () => performance.now(), st
       if (s.state === 'done')
         Object.assign(s, { state: 'active', t1: null }); // its fraction stays: the total never goes back
       if (live(s))
-        s.detail = detail;
+        s.detail = s.why = detail;
     },
     wait(id, detail) {
       const s = get(id);
@@ -83,6 +85,7 @@ export function makeStartup({ stages = STAGES, now = () => performance.now(), st
       if (s.state === 'pending')
       touch(s);
       s.detail = detail;
+      s.why = null;
     }
     },
     end(id, detail) {

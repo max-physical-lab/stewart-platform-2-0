@@ -7,7 +7,7 @@ import { HOME } from './home_pose.mjs';
 
 install();
 export { LISTENED };
-// loader.js polls its stage rows on an interval; timers are unref'd, so a poll or a pending timeout never holds the test process open
+// loader.js redraws on an interval; timers are unref'd, so a poll or a pending timeout never holds the test process open
 const realSetInterval = globalThis.setInterval, realSetTimeout = globalThis.setTimeout;
 globalThis.setInterval = (...a) => realSetInterval(...a).unref();
 globalThis.setTimeout = (...a) => realSetTimeout(...a).unref();
@@ -16,7 +16,7 @@ document.querySelector = (sel) => document.body.querySelector(sel);
 const proto = Object.getPrototypeOf(el("div"));
 proto.getBoundingClientRect ??= () => ({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 });
 const deskRoot = el('div'); deskRoot.className = 'desk'; document.body.append(deskRoot); // web/control/main.js: document.querySelector('.desk')
-// loader.js reads its #loading root when it loads: its stage rows are built there and never shown
+// loader.js reads its #loading root when it loads: its line and bar are never shown
 document.getElementById = () => Object.assign(el('div'), { querySelector: () => el('i') });
 // The 2D context: every member the canvas API has is declared (a read of any other member throws); the drawing methods do nothing
 const CTX_METHODS = ['arc', 'arcTo', 'beginPath', 'bezierCurveTo', 'clearRect', 'clip', 'closePath', 'createLinearGradient', 'createPattern',

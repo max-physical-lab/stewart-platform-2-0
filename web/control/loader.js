@@ -1,27 +1,19 @@
 // The control page's startup bar (web/control.html runs it first, ahead of the
 // page's own code, so it draws while that code downloads): startup.js's
-// stages in #loading — the total bar, the stage under way with its bytes or
-// steps, each stage's time, a failure in red, a stall in amber. Page code:
+// stages in #loading as one bar and one line — what is loading, why it waits, a failure
+// in red, a stall in amber. Each stage's detail and time go to the console. Page code:
 // the files the browser has fetched so far, counted and summed (resource
 // timing; no total: the module graph is not known ahead). Drawn once per
 // animation frame, and every policy.loader.poll (a stall's clock runs while nothing
 // arrives); finish() logs each stage's time and takes the bar away.
 import { setVar } from './style.js';
 import { policy } from './policy.js';
-import { el } from 'hwc/ui/dom.js'; // the kit's plumbing only (dom.js, format.js; never ui.js): this file draws before the page's own code loads
-import { num } from 'hwc/ui/format.js';
+import { num } from 'hwc/ui/format.js'; // the kit's plumbing only (never ui.js): this file draws before the page's own code loads
 import { makeStartup, mb } from './startup.js';
 
 export const startup = makeStartup();
 const root = document.getElementById('loading');
-const fill = /** @type {HTMLElement} */ (root.querySelector('.ld-bar i')), line = root.querySelector('.ld-now'), list = root.querySelector('.ld-stages');
-// the stage rows, built once here at setup (the page's DOM is there: loader.js runs in the page before its own code)
-const rows = new Map(startup.view().stages.map((s) => {
-  const label = el('span', {}, s.label), detail = el('span', { class: 'ld-detail' }), time = el('span', { class: 'ld-time' });
-  const li = el('li', {}, label, detail, time);
-  list.append(li);
-  return [s.id, { li, detail, time }];
-}));
+const fill = /** @type {HTMLElement} */ (root.querySelector('.ld-bar i')), line = root.querySelector('.ld-now');
 const frame = { queued: false };
 
 function pageCode() { // the page and every file fetched so far: what the page's code took
@@ -54,14 +46,7 @@ function render() {
   const c = v.current;
   // the failure words go to the loader's own line: web/control.html marks it role="status" (polite), so a failure is said politely, never assertive
   line.textContent = v.error ? 'Couldn\'t load the page'
-    : v.stalled ? `Still loading ${c.label}…`
-      : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : '';
-  for (const s of v.stages) {
-    const r = rows.get(s.id);
-    r.li.dataset.state = s.state;
-    r.detail.textContent = s.detail;
-    r.time.textContent = s.ms === null ? '' : `${num(s.ms / 1000, 2)} s`;
-  }
+    : c ? c.why ?? `${c.label}${v.stalled ? ', slower than usual' : ''}` : '';
   if (v.error)
     policy.clear(poll); // it stays: the page went no further
 }
@@ -83,5 +68,6 @@ export function finish() {
   seen.disconnect();
   const v = startup.view();
   console.info(`startup (ms): ${JSON.stringify(Object.fromEntries(v.stages.map((s) => [s.id, Math.round(s.ms ?? 0)])))}`);
+  console.info(`startup: ${v.stages.filter((s) => s.detail).map((s) => `${s.id} ${s.detail}`).join(', ')}`);
   root.remove();
 }

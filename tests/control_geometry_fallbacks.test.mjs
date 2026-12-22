@@ -76,3 +76,9 @@ test('the .win geometry fallbacks are auto (unset inline: the window keeps its o
   assert.equal(win('--win-z'), 'auto');
   assert.equal(win('--win-max-h'), 'var(--win-max-h-default, none)');
 });
+
+test('geometry.css comes after the stylesheets whose rules it completes: the loading bar\'s width is a same-specificity tie', () => {
+  const html = readFileSync(fileURLToPath(new URL('../web/control.html', import.meta.url)), 'utf8');
+  const at = (f) => html.indexOf(`${f}"`);
+  assert.ok(at('look/loading.css') > 0 && at('look/loading.css') < at('./look/geometry.css'), 'loading.css after geometry.css holds the bar at width 0');
+});

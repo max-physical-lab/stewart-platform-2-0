@@ -153,3 +153,16 @@ test('the keyboard stays on the calibration: the button it pressed gives its foc
     assert.equal(document.activeElement, start);
   } finally { c.root.remove(); }
 });
+
+test('with the line down the window says it once: the word is offline, no reason line repeats it, and the buttons still say why', async () => {
+  const { WHY } = await import('../web/control/gate/gate.js');
+  const { c } = card();
+  c.frame(liveFrame(P('off')));
+  c.forget();
+  c.reset('offline');
+  c.alert('Reconnecting…', true);
+  c.gate(WHY.down, WHY.down);
+  assert.ok(c.root.textContent.includes('offline') && c.root.textContent.includes('Reconnecting…'));
+  assert.ok(![...c.root.querySelectorAll('.note')].some((n) => n.textContent.includes(WHY.down)), 'no line repeats Not connected');
+  assert.ok(byLabel(c.root, 'Enable').getAttribute('aria-disabled') === 'true', 'Enable stays locked');
+});
