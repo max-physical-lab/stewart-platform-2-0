@@ -104,4 +104,5 @@ class RecordingState:
         default_factory=list
     )  # the run-export threads (host/served/runfiles.py save_soon): the shutdown waits for them
     session_rec: Any = None
+    auto: Any = None  # the automatic recording's on or off (host/served/autorecord.py Switch)
     auto_retry_t: float = 0.0  # time.monotonic() before which the automatic recording is not tried again (host/served/realsessionrec.py watch)

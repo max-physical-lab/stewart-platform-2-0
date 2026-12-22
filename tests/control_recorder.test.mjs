@@ -30,26 +30,46 @@ function build(table) {
 }
 const run = (name) => ({ name, label: name, kind: 'session', duration_s: 4.2, ended: 'ended', events: 3, tape: { bytes: 2e6 }, doc: { bytes: 1e6 } });
 
-test('Record sends rec.start (with the typed name), End recording sends rec.end; a frame says which of the two shows', () => {
+test('Record sends rec.start (with the typed name), End sends rec.end; a frame says which of the two shows', () => {
   const t = build(PLATFORM);
-  t.root.querySelector('.rec-name').value = 'bench-1';
+  t.root.querySelector('.rec-name input').value = 'bench-1';
   t.press('Record');
   assert.deepEqual(t.sent.splice(0).map(({ type, action, name }) => ({ type, action, name })), [{ type: 'rec', action: 'start', name: 'bench-1' }]);
   t.panel.update({ recording: { name: 'bench-1', kind: 'session', t: 3.2 } });
   assert.equal(t.button('Record').hidden, true);
-  assert.equal(t.button('End recording').hidden, false);
-  t.press('End recording');
+  assert.equal(t.button('End').hidden, false);
+  t.press('End');
   assert.equal(t.sent.at(-1).type, 'rec');
   assert.equal(t.sent.at(-1).action, 'end');
   t.panel.update({ recording: { name: 'e1', kind: 'script', t: 1 } }); // a script's own recording: not this window's to end
-  assert.equal(t.button('End recording').hidden, true);
+  assert.equal(t.button('End').hidden, true);
   t.panel.update({ recording: { name: 'real-auto', kind: 'auto', t: 5 } }); // the automatic one (the drives on): a Record takes the tap from it, nothing ends it here
   assert.equal(t.button('Record').hidden, false);
-  assert.equal(t.button('End recording').hidden, true);
+  assert.equal(t.button('End').hidden, true);
   t.panel.update({ recording: null });
   assert.equal(t.button('Record').hidden, false);
 });
 
+
+test('one line says what is recorded now, and the Auto switch is the host\'s: a press asks, the next frame shows it', () => {
+  const t = build(PLATFORM);
+  const line = () => t.root.querySelector('.rec-now').textContent, auto = () => t.button('Auto record').getAttribute('aria-pressed');
+  const show = (auto_record, kind) => t.panel.update({ auto_record, recording: kind ? { name: 'x', kind, t: 12 } : null });
+  show(true);
+  assert.deepEqual([auto(), line()], ['true', 'Waiting for motion']);
+  show(true, 'auto');
+  assert.deepEqual([auto(), line()], ['true', 'Auto recording · 12 s']);
+  show(true, 'session'); // Record took over: Auto stays as it was, for after End
+  assert.deepEqual([auto(), line()], ['true', 'Recording · 12 s']);
+  t.press('Auto record');
+  assert.deepEqual(t.sent.splice(0).map(({ type, action, on }) => ({ type, action, on })), [{ type: 'rec', action: 'auto', on: false }]);
+  assert.equal(auto(), 'true', 'as the host last said, until it says otherwise');
+  show(false, 'session');
+  assert.deepEqual([auto(), line()], ['false', 'Recording · 12 s']);
+  show(false);
+  assert.deepEqual([auto(), line()], ['false', 'Not recording']);
+  assert.equal(t.button('Record').hidden, false);
+});
 
 test('Delete takes two presses; a redraw of the catalogue leaves no gate subscription behind; the playback is let go of a run that is gone', () => {
   const t = build(PLATFORM);

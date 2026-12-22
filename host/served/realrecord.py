@@ -26,6 +26,7 @@ from core import paths
 from host.emu import geomread
 from host.machine.espaux import is_beat
 from host.served import recimu, recvideo, runbundle
+from host.served.autorecord import Motion
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
@@ -179,6 +180,7 @@ class ServedRecording:
             None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
         )
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
+        self.motion: Motion | None = None  # the automatic recording's: only what it spans is written
         self.await_kind: str | None = None  # a session recording's start marker: nothing before it is kept (#557)
 
     def ticks(self) -> int:
@@ -369,8 +371,18 @@ class ServedRecording:
         """The machine is the simulated one (its spec `emu`: host/session/machsel.py; its camera frames are the virtual camera's, not camd's)."""
         return str(self.meta.get("machine", "")).split(":")[0] == "emu"
 
-    def run(self) -> RunLog:
-        return self._tap.run()
+    def kept(self) -> tuple[RunLog, SentLog, list[dict]]:
+        """What its files hold: the run, the sent samples and the event lines, cut to the motion when it was watched. The recording's own start
+        and end lines stay, at the cut's edges."""
+        run = self._tap.run()
+        events = [*self.events, *self.arrivals, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in self.aux)]
+        span = None if self.motion is None else self.motion.span()
+        if span is None:
+            return run, self.sent, events
+        t0, t1 = max(span[0], float(run.tick_t[0])), min(span[1], float(run.tick_t[-1]))
+        ends = ("rec_start", "rec_end")
+        cut = [{**e, "t": min(max(e["t"], t0), t1)} for e in events if t0 <= e["t"] <= t1 or e["kind"] in ends]
+        return run.between(t0, t1), self.sent.between(t0, t1), cut
 
 
 def make(

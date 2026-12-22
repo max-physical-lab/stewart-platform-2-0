@@ -31,6 +31,7 @@ const NULL_OK = {
   'modeswitch.js mode': 'the mode segs: tag(s ? s.root : …, …), the mode names are the host\'s (modereg.py)',
   'panels/fan.js fan.set': 'the fan and lamp switches: mark(sw.root), its word is the kit toggle\'s (Fan, Lamp)',
   'panels/fan.js light.set': 'the lamp switch: mark(sw.root), its word is the kit toggle\'s (Lamp)',
+  'panels/recorder.js rec.auto': 'the Auto record switch: tag(autoOn.root, …), its word is the kit toggle\'s',
   'pause.js sim.pause': 'the Pause button: tag(pauseT.root, …), its word is the pause kit\'s',
 };
 // a floor: the labelled tags the page has (a scanner that reads fewer than these has lost its reach, and the test would pass empty)
