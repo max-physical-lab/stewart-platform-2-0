@@ -14,7 +14,8 @@ BASE = "one\n2\n3\n4\n5\n"
 
 
 def _env(tmp_path: Path) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # (SHIP_*: a ship that handed over to main's copy runs this test; inherited, the stub ship would act on that checkout)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "SHIP_"))}
     env |= {
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_SYSTEM": os.devnull,
@@ -223,3 +224,4 @@ def test_ship_reruns_a_failed_test_once_and_names_it(tmp_path: Path):
     assert "green on its rerun" in r.stderr and "tests/test_x.py" in r.stderr, r.stderr
     runs = (tmp_path / "bin/test.log").read_text().splitlines()
     assert len(runs) == 2 and runs[1].endswith("tests/test_x.py"), runs
+

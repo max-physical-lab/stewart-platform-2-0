@@ -20,7 +20,10 @@
 # gh, jobdesk, commit), send it again.
 set -u
 cd "${SHIP_ROOT:-$(dirname "$0")/..}" || exit 75
-[ -z "${SHIP_FROM_MAIN:-}" ] || rm -f "$0"  # main's copy, written to a temp file by the hand-over below
+from_main=${SHIP_FROM_MAIN:-}
+[ -z "$from_main" ] || rm -f "$0"  # main's copy, written to a temp file by the hand-over below
+# not inherited by what ship runs: a test that runs ship.sh (tests/test_ship.py) would cd here and delete its own copy
+unset SHIP_FROM_MAIN SHIP_ROOT
 
 refuse() { echo "ship: $1" >&2; [ $# -lt 2 ] || echo "ship: fix: $2" >&2; exit 1; }
 machinery() { echo "ship: $1" >&2; [ $# -lt 2 ] || echo "ship: $2" >&2; exit 75; }
@@ -37,7 +40,7 @@ git fetch origin --quiet || machinery "git fetch origin failed" "check the netwo
 # The queue judges with origin/main's rules, so ship must too: a branch cut before a ship.sh change still holds
 # the old script, which would gate the branch on rules the queue no longer uses (#1784: a pre-ratchet copy passed
 # locally, the queue then refused the module sizes). Hand over to main's copy, once.
-if [ -z "${SHIP_FROM_MAIN:-}" ] && ! git diff --quiet origin/main HEAD -- tools/ship.sh; then
+if [ -z "$from_main" ] && ! git diff --quiet origin/main HEAD -- tools/ship.sh; then
   main_ship=$(mktemp "${TMPDIR:-/tmp}/ship.XXXXXX") || machinery "mktemp failed" "ship again"
   git show origin/main:tools/ship.sh >"$main_ship" || machinery "git show origin/main:tools/ship.sh failed" "ship again"
   echo "ship: this branch's tools/ship.sh is not origin/main's: shipping with main's" >&2
