@@ -47,6 +47,9 @@ def _checkout(tmp: Path, cmds: list[str]) -> Path:
     # and every run died on that import, so no stage ever started
     shutil.copytree(ROOT / "tools", ck / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "core", ck / "core", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(
+        ROOT / "estimates", ck / "estimates", ignore=shutil.ignore_patterns("__pycache__")
+    )  # (stages.py imports estimates.estimate_history since the library move (#1749): without it every run dies on that import, as with estimate before)
     reg = ck / "tools" / "jobreg.py"  # (the machine's /tmp/sp2-jobs is not the test's)
     reg.write_text(reg.read_text().replace('REG = Path("/tmp/sp2-jobs")', f"REG = Path({str(tmp / 'reg')!r})"))
     st = ck / "tools" / "stages.py"  # the fake pipeline joins the real PIPELINES of this checkout's copy
