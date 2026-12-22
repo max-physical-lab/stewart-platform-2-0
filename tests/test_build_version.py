@@ -46,9 +46,11 @@ from twin.buildterms import VERSION, build_terms
 # 3ec8db45f: source/closure.py's `_direct` (cached) is now `direct` (public, uncached) with `_direct = cache(direct)`: imports() reads each file the same
 # way once per process. Of the 56 syntax trees only source/closure.py differs from 342238739 (whose pin 9ca626d1ea628f6e it reproduces), and the
 # closure is the same 56 files: the built model is unchanged, VERSION kept.
+# 1d9c9a84d, e5cff1131 and this fix: twin/gearbox.py caches its analyzed spec (keyed by STEP hash, code, OCP version and float env) and writes
+# that cache through core.durable; the spec a run builds from is the one analyze() returns, so the built model is unchanged, VERSION kept.
 PIN = (
     6,
-    "0f9d6489a1f445aa",
+    "e0fb5cf5fabda9e3",
 )  # (VERSION 6: the rig JSON's legs carry their CAN address; the rebuild is the deploy's prepare)
 
 

@@ -39,6 +39,7 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf
 
+from core import durable
 from source import float_env
 from source.closure import code_fingerprint, imports
 
@@ -325,9 +326,8 @@ def load(step: Path) -> tuple[list[Part], dict]:
     _SPEC_MEMORY[mem] = stored
     try:
         cache.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache.with_name(f".{cache.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(stored))
-        os.replace(tmp, cache)
+        body = json.dumps(stored).encode()
+        durable.write_file(cache, lambda out: out.write(body), fullsync=False)  # a cache: lost on a crash, it is made again
         for old in sorted(cache.parent.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[_SPEC_KEEP:]:
             old.unlink(missing_ok=True)
     except OSError as e:
