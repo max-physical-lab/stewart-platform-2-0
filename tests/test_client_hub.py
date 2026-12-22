@@ -9,6 +9,7 @@ import pytest
 from host.client import cli
 from host.contract import verbs
 from host.client.api import Client
+from host.client.envelope import Fail
 from space.scene import home_pose
 
 
@@ -255,3 +256,34 @@ def test_run_with_a_bare_name_runs_that_saved_routine(fake):
     assert sent == {"type": "script", "name": "routine", "routine": "sweep-default"}
     for msg in ({"type": "script", "routine": "wobble"}, {"type": "script", "name": "routine"}, {"type": "script"}):
         assert cli.routine_named(cli.Ctx(cast(Client, c), msg, 5.0)) == msg
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_cal_recalibrate_answers_with_its_own_end_never_the_last_job_s(monkeypatch, ok):
+    """The reply comes before the first frame that shows the job: the frame at hand still says how the last one ended."""
+
+    def shown(running, result):
+        return {"host": {"recalibrate": {"running": running, "step": None, "result": result}}}
+
+    last = {"ok": True, "code": "done", "at": 100.0, "why": "calibrated, holding at home"}
+    mine = {"ok": ok, "code": "done" if ok else "no_view", "at": 200.0, "why": "this one"}
+    frames = [shown(False, last), shown(False, last), shown(True, None), shown(False, mine)]
+
+    class Hub:
+        def frame(self):
+            return frames[0]
+
+        def wait_until(self, pred, timeout, what=""):
+            while not pred():
+                if len(frames) == 1:
+                    return False
+                frames.pop(0)
+            return True
+
+    monkeypatch.setattr(cli, "ask", lambda *a: {"ok": True})
+    x = cli.Ctx(cast(Client, Hub()), {"type": "calrun", "action": "recalibrate"}, 5.0)
+    if ok:
+        assert cli.HANDLERS["calrun"](x) == mine
+    else:
+        with pytest.raises(Fail, match="no_view"):
+            cli.HANDLERS["calrun"](x)

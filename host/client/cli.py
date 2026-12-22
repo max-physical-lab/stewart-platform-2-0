@@ -375,11 +375,19 @@ def _park(x: Ctx) -> object:
     return plan if dry else {**plan, "outcome": "done"}  # (park returns once the drives are off)
 
 
+def _recalibrated(c: Client) -> float | None:
+    """When the calibration that the latest frame shows as ended did end (host s), None: one runs, or none has ended."""
+    job = c.frame()["host"].get("recalibrate") or {}
+    return None if job.get("running") or not job.get("result") else job["result"]["at"]
+
+
 def _calrun(x: Ctx) -> object:
-    said = ask(x.c, x.msg, x.timeout, x.opts)
     if x.msg.get("action") != "recalibrate" or not x.wait:
-        return said
-    if not x.c.wait_until(lambda: not x.c.frame()["host"]["recalibrate"]["running"], RECALIBRATE_S, "the recovery"):
+        return ask(x.c, x.msg, x.timeout, x.opts)
+    before = _recalibrated(x.c)
+    ask(x.c, x.msg, x.timeout, x.opts)
+    # Why: the reply can come before the first frame that shows the job, and the frame at hand then still carries the last job's result.
+    if not x.c.wait_until(lambda: _recalibrated(x.c) not in (None, before), RECALIBRATE_S, "the recovery"):
         raise TimeoutError(f"cal recalibrate did not end within {RECALIBRATE_S:g} s: `status` says where it stands")
     out = x.c.frame()["host"]["recalibrate"]["result"]
     if not out["ok"]:
