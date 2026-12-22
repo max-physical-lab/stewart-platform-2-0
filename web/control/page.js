@@ -43,7 +43,7 @@ import { bindAll } from './window/defineWindow.js';
 import { rowOf, setVerbs } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { modeNames, PLAN } from './plan.js';
-import { BUS } from './window/registry.js';
+import { BUS, layoutOf } from './window/registry.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
 import { library, libraryMenu } from './library.js';
@@ -78,7 +78,8 @@ export function build(app, link, first) {
   let bar = null, lib = null, playback = null; // playback: the Recorder's (web/control/playback/), made once the bus is
   const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port) }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
-    band: () => [bar?.root, hubs.root, lib?.fab, playback?.bar.root] })); // the console, the switcher, Components, the playback bar: fixed, nothing laid over them
+    // the console, the switcher, Components, and while a recording plays its bar alone: fixed, nothing laid over them
+    band: () => (document.body.dataset.replaying ? [playback?.bar.root] : [bar?.root, hubs.root, lib?.fab]) }));
   // build()'s own, read by build's closures only: ball (the simulated ball, rebuilt on a new plant), plateTop (its plant's height, hello),
   // shown (the last drawn pose and joints, the redraw check). The host facts live in the store (state/pageState.js) and are read
   // through helloOf/modesOf/powered below: a second copy of one could disagree with the gate about power, modes or the last hello.
@@ -386,11 +387,13 @@ export function build(app, link, first) {
     } } });
   document.body.append(playback.bar.root);
   store.subscribe((s) => s.playback, (n) => recorder.playing(n)); // the Recorder's row says which run plays
-  // while a recording plays only it is on the page (playback.css): what shows the machine now steps aside. A machine under power keeps its window, and its E-stop
+  // while a recording plays only it is on the page (playback.css; the desk's windows that draw it): what shows the machine now steps aside. A machine under
+  // power keeps its window, and its E-stop
   store.subscribe(replaying, (v) => {
     if (v)
       document.body.dataset.replaying = v; else
       delete document.body.dataset.replaying;
+    desk.only(v && ((id) => !!layoutOf(id)?.recorded || (v === 'powered' && id === 'power')));
   });
   let deep = new URLSearchParams(globalThis.location?.search ?? '').get('play'); // web/control.html?play=NAME: opens playing it (the data view's Play)
 

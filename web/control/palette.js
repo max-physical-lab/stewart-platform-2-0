@@ -48,7 +48,12 @@ export function palette({ windows = null, controls = () => pageControls(windows)
   const box = el('div', { class: 'pal-box', role: 'dialog', 'aria-label': 'commands' }, input, list);
   const root = el('div', { class: 'pal', hidden: '' }, box);
   let rows = [], sel = 0, back = null; // back: the element that had the focus when the palette opened
-  const shown = () => rows.filter((c) => `${c.name} ${c.where} ${c.hint}`.toLowerCase().includes(input.value.trim().toLowerCase()));
+  // what is typed, in a control's own name before its window's or its hint's: `lamp` is the Lamp, not the first control of the Fan & lamp window
+  const shown = () => {
+    const q = input.value.trim().toLowerCase(), has = (/** @type {string} */ t) => t.toLowerCase().includes(q);
+    const hits = rows.filter((c) => has(`${c.name} ${c.where} ${c.hint}`));
+    return [...hits.filter((c) => has(c.name)), ...hits.filter((c) => !has(c.name))];
+  };
   function render() {
     const hits = shown();
     sel = Math.min(sel, Math.max(0, hits.length - 1));

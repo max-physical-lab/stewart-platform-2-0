@@ -1,7 +1,6 @@
 // The Recorder's playback (web/control/playback/): the host's frames play through the page's own bus (its view steps) with only the source swapped, the gate
 // locks everything but a stop and the data verbs while one plays (the one place: gate.js), a seek refills the charts' history, and leaving puts the page back.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { install } from './dom.mjs';
 
@@ -116,7 +115,4 @@ test('while a recording plays the page is its own: only the windows that draw it
   const at = (playback, power) => replaying({ playback, power });
   assert.deepEqual([at(null, 'on'), at('run', 'off')], [null, 'alone']);
   for (const p of ['on', 'fault', 'stopped', 'enabling', 'unknown', 'clearing']) assert.equal(at('run', p), 'powered', p);
-  const css = readFileSync(new URL('../web/look/playback.css', import.meta.url), 'utf8');
-  assert.match(css, /body\[data-replaying\] :is\([^{]*\.win:not\(\[data-recorded\], #win-power\)\)/, 'the Machine window is not among what always steps aside');
-  assert.match(css, /body\[data-replaying="alone"\] #win-power \{/);
 });
