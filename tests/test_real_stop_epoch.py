@@ -23,6 +23,7 @@ from host.served import reallive, realmodes, realmove, realscripts
 from host.served.realmodes import Plan, Request
 from host.session import streamverb
 from host.session.modegate import Snapshot
+from host.session.scriptrun import AtHome
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from tests.helpers import routine_cmd
 from tests.livestub import CommandEpoch, LeaseStub, double_live, live_stub, resting_machine, runner_stub, session_stub
@@ -112,10 +113,9 @@ def make_live(monkeypatch, build_hook, cmd=None):
         ),
     )
     monkeypatch.setattr(realscripts.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
-    monkeypatch.setattr(
-        realscripts, "at_home", lambda s: None
-    )  # (a Run's own checks, all before its install: the hook stands where a start is built)
-    monkeypatch.setattr(realscripts.compiled, "refusal", lambda stamp, now: None)
+    # (a Run's own checks, all before its install: the hook stands where a start is built)
+    monkeypatch.setattr(realscripts, "way_home", lambda s, p, since, watch: AtHome(since))
+    monkeypatch.setattr(realscripts, "judged", lambda s, p, loaded, watch: loaded)
     monkeypatch.setattr(realscripts.routinerun, "refuse", lambda loaded: build_hook(live))
     monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: _plan_stub())
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))

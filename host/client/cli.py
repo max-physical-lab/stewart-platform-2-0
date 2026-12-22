@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
 import aiohttp
 
@@ -436,9 +436,7 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
     "readiness": _readiness,
     "mode": _mode,
     "stopScript": _stop_script,
-    "script": lambda x: run_script(
-        x.c, routine_named(x), x.timeout, lambda: cast(dict, _verb(x.c, {"type": "move", "target": "home"}, x.timeout))
-    ),
+    "script": lambda x: run_script(x.c, routine_named(x), x.timeout),
     **{k: (lambda x: ask(x.c, x.msg, x.timeout, x.opts)) for k in ANSWERED},
     "calrun": _calrun,
 }

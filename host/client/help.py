@@ -46,7 +46,7 @@ EVERYDAY: dict[tuple[str, str | None], str] = {
         "compile",
     ): "routines compile GEN --params JSON|FILE|k=v [--tol MM] [--save NAME]  (predicts the tracking error per segment; `--help`: GEN)",
     ("routines", "save"): "routines save NAME --compiled ID",
-    ("script", None): "run NAME [--record ID]  (a saved routine, from home; the reply is its score)",
+    ("script", None): "run NAME [--record ID]  (a saved routine: the plate goes home first; the reply is its score)",
     ("sim", "place"): "sim place xy=X,Y  (put the emulated ball there)",
 }
 BY_HELP = (

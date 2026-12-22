@@ -599,6 +599,15 @@ class RealLive:
                 raise ValueError(f"not run: {why}")
             zerogate.arm_home_recovery(self, s, mode, action)
             realmodes.refuse_second_tap(self, recording)
+            if isinstance(mode, ScriptRun):
+                mode.rebase(
+                    s.runner.next
+                )  # (it starts at the next tick, not at the one it was built at: no first step along its way)
+                if recording is not None:
+                    # the routine's own time 0, host s, and its length: the recording's windows are cut from it (after the way home), and a
+                    # playback's frames say how far into it they are
+                    recording.meta["script_t0"] = mode.t0 + mode.home.T
+                    recording.meta["script_T"] = mode.script.duration
             if recording is not None:
                 realsessionrec.yield_auto(self, recording, given)
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self), ball=self.opening.ball)

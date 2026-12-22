@@ -14,7 +14,7 @@ and never reads that mark as its own cancel (its walk is not cancellable); a com
 only the stuck call and keeps what is queued behind it.
 
 A compile makes a COMPILED routine (host/routines/compiled.py): its table stamped with this hub's conditions (space signature, rig, tick rate, home, caps,
-judge) and the verdict of the walk, under an id that covers them all. It is the only walk a routine ever has: a Run reads the stamp and walks nothing, and a
+judge) and the verdict of the walk, under an id that covers them all. A Run under the same conditions reads the stamp and walks nothing (else it judges the table again: host/served/realscripts.py), and a
 recompile for another setup is another routine (another id), saved beside the first, which is never changed.
 
 Replies follow the cal answer convention (host/calrun/calreads.py): `{type: routines, action, to, id, ok, data}`; a compile that fails is `ok: false` with

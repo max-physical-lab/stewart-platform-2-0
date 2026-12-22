@@ -78,50 +78,15 @@ def plate_brief(recorded: dict) -> dict:
     return {**recorded, "tracking": brief}
 
 
-NOT_HOME = "Move home first"  # (host/served/realscripts.py HOME_WAY: a routine refused only for where the plate is)
-
-
-def _send_run(c: Client, msg: dict, timeout: float, go_home: Callable[[], dict] | None) -> dict | None:
-    """The script command. A routine refused because the plate is not at home goes there first, by `go_home` (`move --target home`, that very path: the
-    hub's move under its own gates), and is sent once more; a move refused or short, or a Stop pressed on the way, ends it with no run. -> the way
-    home's {outcome, T, pose} (None: there was none)."""
-
-    def send() -> None:
-        c.command(msg, lambda: c.frame()["host"]["script"] is not None, max(timeout, 30.0))
-
-    try:
-        send()
-        return None
-    except Refused as e:
-        if go_home is None or NOT_HOME not in str(e):
-            raise
-    try:
-        moved = go_home()
-    except Refused as e:
-        raise Refused(f"not started: the move home first was refused: {e}", re=e.re, code=e.code) from e
-    except Fail as e:
-        raise Fail(e.code, f"not started: the move home first failed: {e.message}", e.result, **e.extra) from e
-    went = {k: moved[k] for k in ("outcome", "T", "pose") if k in moved}
-    if (c.frame(fresh=True)["host"].get("moved") or {}).get("stopped"):
-        raise Fail(
-            "failed",
-            "a Stop was pressed on the way home: the routine was not started",
-            result={"moved_home_first": went},
-        )
-    try:
-        send()
-    except Refused as e:
-        raise Refused(f"moved home first, then not started: {e}", re=e.re, code=e.code) from e
-    return went
-
-
-def run_script(c: Client, msg: dict, timeout: float, go_home: Callable[[], dict] | None = None) -> dict:
-    """Start the script (from home: _send_run) and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
+def run_script(c: Client, msg: dict, timeout: float) -> dict:
+    """Start the script (the hub takes the plate home first) and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
     printed (`recorded.name`, the stamped one when `--record` gave none): the run is then read back exactly (`runs get NAME`)."""
     rec = msg.get("record")
     routine = msg.get("routine") is not None
     session = None  # the name of a session recording that holds an unnamed run (no bundle of its own)
-    went = _send_run(c, msg, timeout, go_home)
+    c.command(
+        msg, lambda: c.frame()["host"]["script"] is not None, max(timeout, 180.0), stir=True
+    )  # (judged and its way home certified first: s without a word of that work, not of all of it)
     while True:
         f = c.frame()
         if rec is None and routine and (r := _recording_of(f)) is not None:
@@ -133,12 +98,7 @@ def run_script(c: Client, msg: dict, timeout: float, go_home: Callable[[], dict]
         )  # (progress: stdout is the one result document, #791)
         if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
             break
-    said = {} if went is None else {"moved_home_first": went}
-    try:
-        return {**said, **_run_ended(c, msg, rec, session, timeout)}
-    except Fail as e:  # (a run that did not play out still says the plate was moved for it)
-        e.result = {**said, **e.result} if isinstance(e.result, dict) else e.result
-        raise
+    return _run_ended(c, msg, rec, session, timeout)
 
 
 def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeout: float) -> dict:
@@ -156,7 +116,7 @@ def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeo
     if recorded and recorded.get("ended") not in (None, "done"):
         raise Fail(
             "failed",
-            f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script",
+            f"the run ended {recorded['ended']}, not done: {out.get('score', {}).get('secs', '?')} s of its script are recorded",
             result=out,
         )
     if (

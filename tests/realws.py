@@ -14,6 +14,7 @@ import aiohttp
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
+from host.base.rigdata import HOME_TOL
 from host.session import machsel
 from host.served import reallive, realbuild
 from host.rules.opening import Opening
@@ -171,7 +172,7 @@ STALL_S = 60.0  # awake wall s the plate may stand without coming closer to home
 
 
 async def home_on(ws, live, timeout: float = 240.0) -> None:
-    """A booted emulator rests at pose 0 and a routine starts from home (a Run plans no way there): Move to home over the hub, certified as its own command, and wait
+    """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
     for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
     (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
     times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline."""
@@ -179,23 +180,41 @@ async def home_on(ws, live, timeout: float = 240.0) -> None:
     await landed(live, timeout)
 
 
+def home_offset(session) -> float | None:
+    """How far the plate's setpoint is from home: the farthest crank, deg, through the host's IK (None: one of the two poses is out of the IK's reach)."""
+    p = session.ready()[0]
+    with session.runner.lock:
+        setpoint = session.host.setpoint.copy()
+    q, ok = session.host.ik.reach(setpoint)
+    q0, ok0 = session.host.ik.reach(np.asarray(p.home, float))
+    if not (np.all(ok) and np.all(ok0)):
+        return None
+    return float(np.degrees(np.abs(np.asarray(q) - np.asarray(q0)).max()))
+
+
+def away(session) -> str | None:
+    """Why the plate is not at home (None: it is, within HOME_TOL)."""
+    off = home_offset(session)
+    if off is None:
+        return "not at home: out of the IK's reach"
+    return None if off <= HOME_TOL else f"not at home: a crank is {off:.2f}° from its home"
+
+
 async def landed(live, timeout: float = 240.0) -> None:
     """Until a Move home has landed (the plate at home, nothing driving): the hang guard of `home_on` (the one wait, also the client test's)."""
-    from host.served import realscripts
-
     whole, stall, best = Budget(timeout), Budget(STALL_S), float("inf")
-    first = realscripts.at_home(
+    first = away(
         live.session
     )  # (where the plate stood when the Move was sent, so a failure says moving-slowly from not-moving)
-    while realscripts.at_home(live.session) is not None or live.started_by is not None:
+    while away(live.session) is not None or live.started_by is not None:
         status = live.session.status()
         assert status.state != "fault", f"Move home fault: {status.fault} (at the Move: {first})"
-        off = realscripts.home_offset(live.session)
+        off = home_offset(live.session)
         if off is not None and off < best - 0.05:
             best, stall = off, Budget(STALL_S)
         why = "stopped coming closer" if stall.out() else "did not arrive" if whole.out() else None
         assert why is None, (
-            f"the plate {why}: {realscripts.at_home(live.session)} (at the Move: {first}; best {best:.2f} deg, state {status.state}, "
+            f"the plate {why}: {away(live.session)} (at the Move: {first}; best {best:.2f} deg, state {status.state}, "
             f"started_by {live.started_by}, load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
         )
         await asyncio.sleep(0.1)

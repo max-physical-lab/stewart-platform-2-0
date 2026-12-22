@@ -26,9 +26,10 @@ from host.contract.modereg import MODES
 from host.rules.opening import Opening
 from host.machine.silence import HostSilence
 from host.session.policy import REAL_POLICY
-from host.served import reallive, realscripts
+from host.served import reallive
 from tests import built
 from tests.helpers import routine_cmd
+from tests.realws import away
 
 # every web/ script (fnmatch: * crosses folders): the hello and frame reads are scanned over all of web/, the host reads over web/control
 # (instruments, balls, camera); a change to any of them selects this test (source/affected.py), so a dead read fails the push gate
@@ -114,10 +115,10 @@ def test_frame_extension_matches_the_schema(session):
 
 
 def _move_home(live, out) -> None:
-    """A routine starts from home: take the Move there (its own certified command) and wait for the plate to land."""
+    """The plate at home by a Move of its own, and landed."""
     assert live.command({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, 7) is True
     stall = Stall()
-    while realscripts.at_home(live.session) is not None or live.started_by is not None:
+    while away(live.session) is not None or live.started_by is not None:
         stall.tick(len(out), "the plate did not reach home")
         time.sleep(0.05)
 

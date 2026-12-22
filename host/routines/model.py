@@ -25,7 +25,7 @@ from host.routines import compiled
 from host.rules.scriptmath import Script
 
 SCHEMA = "sp2.routine/2"
-SCHEMA_V1 = "sp2.routine/1"  # a routine saved before routines carried their conditions: listed, never run (recompile)
+SCHEMA_V1 = "sp2.routine/1"  # a routine saved before routines carried their conditions: listed, judged at its first run
 UNIT = 1_000_000  # micro-units per mm or deg
 AXES = ("x", "y", "z", "roll", "pitch", "yaw")
 DT_MIN_US, DT_MAX_US = 1_000, 100_000  # the spacing a routine may have

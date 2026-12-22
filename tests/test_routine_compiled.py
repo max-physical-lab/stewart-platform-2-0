@@ -1,5 +1,5 @@
 """host/routines/compiled.py and the store: a compiled routine is an immutable executable. Its id covers its table, the conditions it was compiled under and the
-verdict of the walk; a Run compares the conditions with the machine's and walks nothing; a mismatch is a refusal, never a walk or a rewrite."""
+verdict of the walk; a Run compares the conditions with the machine's, and the verdict stands or the table is judged again, never rewritten."""
 
 import json
 
@@ -34,24 +34,21 @@ def test_the_same_table_compiled_under_two_setups_is_two_routines_and_one_setup_
 
 
 @pytest.mark.parametrize(
-    ("change", "word"),
+    "change",
     [
-        (lambda c: {**c, "space": "x" * 16}, "space signature"),
-        (lambda c: {**c, "rig": "x" * 64}, "rig or drive fit"),
-        (lambda c: {**c, "rate": 400.0}, "tick rate"),
-        (lambda c: {**c, "home": [*HOME[:2], HOME[2] + 1.0, *HOME[3:]]}, "home pose"),
-        (lambda c: {**c, "accel_cap": 4000.0}, "acceleration cap"),
-        (lambda c: {**c, "judge": "x" * 64}, "judge"),
+        {"space": "x" * 16},
+        {"rig": "x" * 64},
+        {"rate": 400.0},
+        {"home": [*HOME[:2], HOME[2] + 1.0, *HOME[3:]]},
+        {"accel_cap": 4000.0},
+        {"judge": "x" * 64},
     ],
     ids=["space", "rig", "rate", "home", "accel_cap", "judge"],
 )
-def test_every_stamped_condition_is_compared_and_a_difference_is_a_refusal_naming_it(change, word):
+def test_a_verdict_stands_only_under_every_condition_it_was_judged_under(change):
     st = stamp()
-    assert compiled.refusal(st, now_of(st)) is None
-    why = compiled.refusal(st, change(now_of(st)))
-    assert (
-        why is not None and why.startswith("compiled for another machine") and word in why and why.endswith("recompile")
-    )
+    assert compiled.stands(st, now_of(st))
+    assert not compiled.stands(st, {**now_of(st), **change})
 
 
 def test_every_condition_is_in_the_id_so_another_setup_is_another_routine():
@@ -74,13 +71,12 @@ def test_the_machines_own_conditions_are_the_stamps_when_it_compiles_and_runs_on
     """conditions() is what both the compile and the Run read: the same call twice gives the same, and the rig, judge and caps are read from files and code."""
     a = compiled.conditions("sig", 800.0, HOME)
     assert a == compiled.conditions("sig", 800.0, HOME) and set(a) == set(compiled.WORDS)
-    assert len(a["rig"]) == len(a["judge"]) == 64 and a["accel_cap"] == pytest.approx(4943.0, abs=1.0)
+    assert len(a["rig"]) == 64 and len(a["judge"]) == 16 and a["accel_cap"] == pytest.approx(4943.0, abs=1.0)
 
 
-def test_a_routine_without_a_stamp_is_never_run_and_says_so():
-    why = compiled.refusal(None, now_of(stamp()))
-    assert why is not None and "not compiled" in why and "recompile" in why
-    assert "not compiled" in compiled.brief(None)
+def test_a_routine_without_a_stamp_has_no_verdict_and_says_so():
+    assert not compiled.stands(None, now_of(stamp()))
+    assert "not judged yet" in compiled.brief(None)
 
 
 def test_the_brief_is_one_line_of_the_stamped_conditions():
@@ -166,11 +162,25 @@ def test_an_edited_table_or_verdict_or_condition_does_not_load_and_so_never_reus
         store.load(tmp_path, "a")
 
 
-def test_a_routine_saved_before_conditions_are_stamped_lists_as_not_compiled(tmp_path):
+def test_a_routine_saved_before_conditions_are_stamped_lists_without_a_verdict(tmp_path):
     r = routine()
     d = model.meta_of("old", r, None, stamp())
     old = {k: v for k, v in d.items() if k not in ("table", "compiled")} | {"schema": model.SCHEMA_V1, "id": r.id}
     (tmp_path / "old.routine.json").write_text(json.dumps(old))
     (tmp_path / "old.samples.bin").write_bytes(r.samples.tobytes())
     doc, got = store.load(tmp_path, "old")
-    assert doc["compiled"] is None and got.id == r.id and compiled.refusal(doc["compiled"], now_of(stamp())) is not None
+    assert doc["compiled"] is None and got.id == r.id and not compiled.stands(doc["compiled"], now_of(stamp()))
+
+
+def test_the_judge_is_all_the_code_its_verdict_comes_from():
+    """The speed cap and the cranks' motion come from files the walk only imports: a change there is another judge."""
+    assert {
+        "host/rules/dynamics.py",
+        "host/rules/scriptmath.py",
+        "host/safety/accel.py",
+        "kin/crank.py",
+        "space/space.py",
+        "space/walkbatch.py",
+        "space/walkcover.py",
+        "space/walkkern.py",
+    } <= set(compiled.judge_files())

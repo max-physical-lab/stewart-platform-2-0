@@ -243,10 +243,9 @@ _ROWS: tuple[Verb, ...] = (
         cli="run [NAME] [--record ID] [--routine NAME]",
         summary=(
             "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, "
-            "use `routines compile`, then `routines save NAME --compiled ID`. The routine must be compiled for this machine. "
-            "The host does no planning at launch. A routine starts from home and ends at its last pose. "
-            "If the plate is away from home, the page asks for Move home. The CLI first runs `move --target home` "
-            "and reports its outcome, T and pose in `result.moved_home_first`. A refusal, a short move or a Stop cancels the run. "
+            "use `routines compile`, then `routines save NAME --compiled ID`. A routine last judged under another setup is judged again first (seconds). "
+            "The host takes the plate home first, by a certified way, and ends at the routine's last pose. "
+            "A Stop on the way home ends the run. "
             "Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. "
             f"Tracking numbers are valid only if no more than {BALANCE_OVERRUN_PCT:g} % of host ticks are late or skipped "
             f"(emulator {EMU_LATE_PCT:g} %). The run's checks and `ok` are judged independently. "

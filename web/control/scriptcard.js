@@ -1,7 +1,6 @@
 // Pose control's menu template (posecontrol.js; Position · Script): the host runs a saved routine (planned, compiled and saved on /script.html, which
-// only plans: the runs catalogue lists them). A saved routine is a compiled executable, immutable: it is run as it is, from home, with no parameter (a
-// different amplitude is a different routine) and nothing is walked or planned at the press — the plate must be home (a Move) and the routine compiled for
-// this machine, else the host refuses in words. Run / Stop are host commands; loop runs it again once it has ended. The readout is the panels' (the dash module).
+// only plans: the runs catalogue lists them). A saved routine is a compiled executable, immutable: it is run as it is, with no parameter (a
+// different amplitude is a different routine); the host takes the plate home first. A routine last judged under another setup is judged again first. Run / Stop are host commands; loop runs it again once it has ended. The readout is the panels' (the dash module).
 import { policy } from './policy.js';
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
 import { routineSub } from './routinefacts.js';
@@ -36,7 +35,7 @@ export function scriptCard(send, gate = openGate(), reason) {
     mine = null;
     status.set(msg, 'bad');
   };
-  // Run's busy label: only while the press waits for the host's word (nothing is certified at a press: the host answers at once)
+  // Run's busy label: only while the press waits for the host's word (seconds when the way home is planned first)
   const runBtn = tag(button('Run', () => run(), { variant: 'primary' }), 'script', 'script.run');
   const paintRun = () => (inflight.asking('script') ? busyAnnounce(runBtn, 'Starting…', 'Run') : busyAnnounce(runBtn, null, 'Run', endWord('script')));
   inflight.on((key) => {

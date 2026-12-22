@@ -165,7 +165,9 @@ def way_out(frame: dict, me: int | None = None, mine: str | None = None) -> str 
     if script := h.get(
         "script"
     ):  # (the stop is every page's, and says what it costs: cold agents waited 2 minutes not knowing they might, #1156)
-        what = f"{what}, started {script['elapsed']:.0f} s ago" if "elapsed" in script else what
+        if "elapsed" in script:  # (negative: the plate is on its way home first)
+            at = script["elapsed"]
+            what = f"{what}, started {at:.0f} s ago" if at >= 0 else f"{what}, going home first"
         stop = "`stop-script` (any page may send it; the plate brakes and holds, the rest of that script is not run)"
     else:
         stop = "`power stop` (any page may send it; what that page drives brakes and holds)"
