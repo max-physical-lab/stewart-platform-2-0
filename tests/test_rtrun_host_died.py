@@ -19,7 +19,7 @@ from host.served.realsession import Session
 from host.served.rtrun import RtRunner
 from host.session import machsel
 from tests.emufix import SCALE, powered
-from tests.rtstub import sp2_daemon_binary
+from tests.rtstub import sp2_daemon_binary, trip_jump_guard
 from tests.waiting import wait_until
 
 
@@ -161,13 +161,12 @@ def test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death(
 ) -> None:
     """A guard trip stops the drives and faults the session, and the hub keeps serving (the trip's own fault state): it is not the host's
     death. After the daemon's jump guard trips, no host_died row, `failed` stays None, and the sync loop keeps beating (the doubt seam and
-    an autonomous recovery need it). The trip is the one tests/test_trip_doubt_daemon_emu.py makes: a trajectory whose first pose jumps."""
+    an autonomous recovery need it). The trip is tests/rtstub.py trip_jump_guard."""
     with _driving(tmp_path, monkeypatch) as s:
         assert isinstance(s.machine, RtMachine)
         client = s.machine.client
         assert client is not None
-        client.load_trajectory(1, 1.0 / 400.0, [[0.0, 0.0, 10.0, 0.0, 0.0, 0.0]] * 20)
-        client.rpc("start_trajectory")
+        trip_jump_guard(client)
         wait_until(lambda: s.runner.tripped is not None, 10.0, "the daemon's trip", clock=s.clock)
         beat = s.runner.beat_at
         wait_until(

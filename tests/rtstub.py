@@ -1,7 +1,7 @@
 """What an rtcore test needs of the daemon. rt_machine: RtMachine's own constructor on a placeholder device the test never opens (open() is
 what starts sp2-daemon, so a test that drives the daemon opens its own machine, tests/test_rtclient_e2e.py; #1284). sp2_daemon_binary: the
 daemon a test that does drive it runs (#1455). BuildingEnv: host/rtclient/env.py as a session's launch sees it in a test run, so a session that
-launches the daemon gets a current one too (#1332)."""
+launches the daemon gets a current one too (#1332). trip_jump_guard: the daemon's own guard trip, for a test of what follows one."""
 
 import shutil
 import subprocess
@@ -16,6 +16,7 @@ from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.link.calmodel import IDENTITY, Calib
 from host.rtclient import env as rtenv
+from host.rtclient.conn import RtClient
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from tests import built
@@ -46,6 +47,17 @@ def sp2_daemon_binary() -> Path:
             f"{found.stale or 'missing'}): {ran.stderr.strip() or ran.stdout.strip()}"
         )
     return found.path
+
+
+def trip_jump_guard(client: RtClient) -> None:
+    """Trips the daemon's crank guard by a real trajectory: 0.1 s at the commanded pose (a start anywhere else is refused, "discontinuous
+    start"), then a step of 10 mm in z (about 5 deg of crank in one spacing, against the guard's 2 deg a tick)."""
+    held = client.latest_telemetry()
+    assert held is not None, "the daemon has sent no telemetry"
+    rest = list(held.pose)
+    stepped = [*rest[:2], rest[2] + 10.0, *rest[3:]]
+    client.load_trajectory(1, 1.0 / 400.0, [rest] * 40 + [stepped] * 20)
+    client.rpc("start_trajectory")
 
 
 def rt_machine(

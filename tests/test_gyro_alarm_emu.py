@@ -18,7 +18,7 @@ from host.session import machsel
 from kin.crank import forward_unique
 from tests.emufix import SCALE, powered
 from tests.livestub import real_live
-from tests.rtstub import sp2_daemon_binary
+from tests.rtstub import sp2_daemon_binary, trip_jump_guard
 
 # The alarm trips at 1.875 deg over its 0.5 s window (rtcore engine/gyro.rs). A driven SIM plate may show a quarter of that at most: the count's
 # rounding and the noise are far below it, so anything above is the phantom rotation of a gyro that reads no bias.
@@ -142,8 +142,7 @@ def test_a_fault_after_an_enable_with_no_recording_drops_the_drive_hold_and_the_
 
         client = s.machine.client
         assert client is not None
-        client.load_trajectory(1, 1.0 / 400.0, [[0.0, 0.0, 10.0, 0.0, 0.0, 0.0]] * 20)
-        client.rpc("start_trajectory")
+        trip_jump_guard(client)
         down_at: float | None = None
         end = s.clock.now() + ON_SETTLE_S + 10.0
         while espaux.stream_state(s.machine) != espaux.OFF and s.clock.now() < end:
