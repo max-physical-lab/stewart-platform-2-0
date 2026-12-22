@@ -72,10 +72,10 @@ const rank = (id, narrow) => (narrow ? WINDOWS[id].layout.narrow?.shrink : WINDO
 export const squeezeIds = () => desk().filter((id) => WINDOWS[id].layout.squeeze != null);
 
 // The bus (bus.js busFrom): each registration of the page's windows' steps, in the order they run. A stage is a key of bus.js's HELLO or FRAME
-// (`hello`, `frame`); ties in a stage run in this list's order. `view: true`: the step only draws the machine's state, so a playing recording's frames go through it too (bus.js). The 25 entries are the page's registrations, in the page's order (the
+// (`hello`, `frame`); ties in a stage run in this list's order. `view: true`: the step only draws the machine's state, so a playing recording's frames go through it too (bus.js). The 24 entries are the page's registrations, in the page's order (the
 // window with a hello and a frame at two places in the order: gate). `control_bus.test.mjs` holds the order.
 export const BUS = Object.freeze([
-  { name: 'reload', hello: 'page' }, { name: 'words', hello: 'page' }, { name: 'lead', hello: 'page' }, { name: 'modes', hello: 'page' },
+  { name: 'words', hello: 'page' }, { name: 'lead', hello: 'page' }, { name: 'modes', hello: 'page' },
   { name: 'verbs', hello: 'page' }, { name: 'lease', hello: 'page', frame: 'lease' }, { name: 'power', hello: 'page', frame: 'power' },
   { name: 'inflight', frame: 'inflight' }, { name: 'pitcher', hello: 'page' }, { name: 'tabs', hello: 'page' }, { name: 'forget', hello: 'page' },
   { name: 'stage', hello: 'page' }, { name: 'sim-windows', hello: 'page' }, { name: 'gate', hello: 'gate' }, { name: 'mode', frame: 'mode' },

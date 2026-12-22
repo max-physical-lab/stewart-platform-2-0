@@ -192,7 +192,7 @@ test('the .hwc-web guard: a missing link fails with the one fix (the config’s 
 });
 
 // (2) The HTML loading surface: pinned for the real page; refused for the elements and attributes that can load or run code.
-const SURFACE = ['link[rel=icon] href=./icon.svg', 'link[rel=stylesheet] href=/hwc/look/tokens.css', 'script[type=importmap] inline', 'script[type=module] src=./main.js'];
+const SURFACE = ['link[rel=icon] href=./icon.svg', 'link[rel=stylesheet] href=/hwc/look/tokens.css', 'script[type=importmap] inline', 'script[type=module] src=./shared/fresh.js', 'script[type=module] src=./main.js'];
 const IMPORTMAP = { imports: { three: '/vendor/three/build/three.module.js', 'three/addons/': '/vendor/three/examples/jsm/', 'hwc/': '/hwc/' } };
 const attr = (el, n) => el.attrs.find((a) => a.name === n)?.value;
 const elements = (node) => (node.content ?? node).childNodes ? [...(node.content ?? node).childNodes].flatMap((k) => (k.tagName ? [k, ...elements(k)] : elements(k))) : [];

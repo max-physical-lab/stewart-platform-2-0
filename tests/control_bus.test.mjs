@@ -116,15 +116,15 @@ test('the main page registers its windows on the bus (no hand fan-out)', () => {
 
 // The page's registrations as web/control/main.js declared them before BUS (name, hello stage, frame stage): the order the page runs, snapshotted.
 const OLD_BUS = [
-  ['reload', 'page', null], ['words', 'page', null], ['lead', 'page', null], ['modes', 'page', null], ['verbs', 'page', null],
+  ['words', 'page', null], ['lead', 'page', null], ['modes', 'page', null], ['verbs', 'page', null],
   ['lease', 'page', 'lease'], ['power', 'page', 'power'], ['inflight', null, 'inflight'], ['pitcher', 'page', null], ['tabs', 'page', null],
   ['forget', 'page', null], ['stage', 'page', null], ['sim-windows', 'page', null], ['gate', 'gate', null], ['mode', null, 'mode'],
   ['pause', null, 'pause'], ['gate', null, 'gate'], ['refusals', null, 'refusals'], ['world', null, 'world'], ['sim-frames', null, 'sim'],
   ['kin', null, 'pose'], ['adopt', null, 'pose'], ['ball', null, 'ball'], ['readouts', null, 'instruments'], ['instruments', null, 'instruments'],
 ];
 
-test('the registry declares the 25 bus registrations in the page\'s old order and stages', () => {
-  assert.equal(BUS.length, 25);
+test('the registry declares the 24 bus registrations in the page\'s old order and stages', () => {
+  assert.equal(BUS.length, 24);
   assert.deepEqual(BUS.map((u) => [u.name, u.hello ?? null, u.frame ?? null]), OLD_BUS);
   assert.ok(Object.isFrozen(BUS) && BUS.every((u) => Object.isFrozen(u)), 'BUS and its entries are frozen');
 });
@@ -140,7 +140,7 @@ test('busFrom runs the hellos and frames in the old order (the stage, then the r
   bus.hello({});
   const hellos = log.splice(0);
   bus.frame({});
-  assert.deepEqual(hellos, ['hello:reload', 'hello:words', 'hello:lead', 'hello:modes', 'hello:verbs', 'hello:lease', 'hello:power',
+  assert.deepEqual(hellos, ['hello:words', 'hello:lead', 'hello:modes', 'hello:verbs', 'hello:lease', 'hello:power',
     'hello:pitcher', 'hello:tabs', 'hello:forget', 'hello:stage', 'hello:sim-windows', 'hello:gate']);
   assert.deepEqual(log, ['frame:power', 'frame:lease', 'frame:inflight', 'frame:mode', 'frame:pause', 'frame:gate', 'frame:refusals',
     'frame:world', 'frame:sim-frames', 'frame:kin', 'frame:adopt', 'frame:ball', 'frame:readouts', 'frame:instruments']);

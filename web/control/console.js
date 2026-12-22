@@ -67,7 +67,7 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
   const root = el('nav', { class: 'console sys', 'data-kind': 'sim', 'aria-label': 'machine console' },
     machine?.head, row('driver', null, lease), time, world, foot);
   document.body.append(root, view.pop);
-  // where what hangs from the top of the page starts (--bar-bottom: the paused badge, the rebuilt prompt): under the
+  // where what hangs from the top of the page starts (--bar-bottom: the paused badge): under the
   // console when it runs across the top (a phone), else the page's own top
   const bottom = () => {
     const r = root.getBoundingClientRect();
