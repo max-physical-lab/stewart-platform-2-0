@@ -7,7 +7,6 @@ twin, the emulator's plant): in the lane with n = 2."""
 
 import json
 import os
-import re
 import subprocess
 import time
 from collections.abc import Callable
@@ -174,14 +173,11 @@ def test_every_silence_the_frame_can_carry_matches_the_schema():
 
 
 def test_the_pages_word_defaults_hold_no_copy_of_the_host():
-    """web/control/hostwords.js: the host's numbers are null until hello (setWords), and a word then shows '–'; no literal copy.
-    The values hello sends are pinned by test_hello_extension_matches_the_schema (f5Hz, clearWait, sim.hand.*)."""
-    src = (ROOT / "web/control/hostwords.js").read_text()
-    words = re.search(r"words = \{([^}]*)\}", src)
-    assert words is not None
-    fields = re.findall(r"(\w+):\s*(\S+?)\s*(?=,|$)", words.group(1))
-    assert {k for k, _ in fields} == {"f5Hz", "clearWait", "flick", "pushS"}
-    assert all(v == "null" for _, v in fields), fields
+    """web/control/hostwords.js: before hello (setWords) the host's number is null, so a word shows '–', and its power words are none.
+    The values hello sends are pinned by test_hello_extension_matches_the_schema (f5Hz, powerWords)."""
+    js = "import('./web/control/hostwords.js').then(({ words }) => console.log(JSON.stringify(words)))"
+    out = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == {"f5Hz": None, "power": {}}
 
 
 def test_the_pages_enumerations_are_the_hosts(session):
@@ -296,8 +292,8 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract(page_reads):
     [
         (
             "web/control/power.js",
-            "host.power.held",
-        ),  # web/control/page.js hands f.host.power to the card, which keeps it as p0 (#811)
+            "host.power.fault",
+        ),  # web/control/page.js hands the frame to the card, which binds its power block (#811)
         ("web/control/power/motor.js", "host.power.motor"),  # and on to another file's function
         ("web/control/scriptcard.js", "host.script.elapsed"),  # a name bound to a nullable block
     ],
