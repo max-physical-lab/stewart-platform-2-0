@@ -190,6 +190,17 @@ def power_back(rig: Rig) -> float:
     return rig.m.plant.t
 
 
+def brake(m: CMachine) -> None:
+    """`power stop` on a rig machine: from `fault` it brakes (fw_power.c stop_from); from `off` — where a
+    reprobe's release leaves it — there is nothing to brake, not a failure (the policy of
+    host/served/realreprobe.py _stop_if_on). Any other refusal stands."""
+    try:
+        m.power("stop")
+    except ValueError as e:
+        if "not while off" not in str(e):
+            raise
+
+
 def boot_machine(tmp_path) -> CMachine:
     m = CMachine(None, seed=SEED)
     m.boot()  # CONFIG and Enable at pose 0, the keeper's reference seeded at boot (no file yet)
