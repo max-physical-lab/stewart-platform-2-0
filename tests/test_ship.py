@@ -47,7 +47,7 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     # test_rc -1: the first `test` fails naming the one reached file, the rerun passes (a load-sensitive test)
     first_rc, then_rc = (1, 0) if test_rc == -1 else (test_rc, test_rc)
     (bin_dir / "jobdesk").write_text(
-        '#!/bin/sh\n[ "$1" = test ] || exit 0\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
+        '#!/bin/sh\ncase $1 in test|timing) ;; *) exit 0 ;; esac\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
         f'if [ -f "$d/ran" ]; then exit {then_rc}; fi\ntouch "$d/ran"\n'
         f'[ {first_rc} -eq 0 ] || echo "--- tests/test_x.py: FAILED rc={first_rc} (1 s)"\nexit {first_rc}\n'
     )
@@ -56,7 +56,13 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
 
 
 def _ship_scenario(
-    tmp_path: Path, *, feature_text: str, main_text: str, feature_msg: str = "feature", test_rc: int = 0
+    tmp_path: Path,
+    *,
+    feature_text: str,
+    main_text: str,
+    feature_msg: str = "feature",
+    test_rc: int = 0,
+    reached: str = "",
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
@@ -89,6 +95,8 @@ def _ship_scenario(
     shutil.copy(ROOT / "tools/ship.sh", repo / "tools/ship.sh")
     (repo / "tools/regen.sh").write_text("#!/bin/sh\nexit 0\n")
     commit("file.txt", BASE, "base")
+    if reached:
+        commit("tests/test_x.py", reached, "the reached test")
     git("add", "tools/ship.sh", "tools/regen.sh")
     git("commit", "-qm", "ship harness")
     git("remote", "add", "origin", str(origin))
@@ -224,3 +232,17 @@ def test_ship_reruns_a_failed_test_once_and_names_it(tmp_path: Path):
     assert "green on its rerun" in r.stderr and "tests/test_x.py" in r.stderr, r.stderr
     runs = (tmp_path / "bin/test.log").read_text().splitlines()
     assert len(runs) == 2 and runs[1].endswith("tests/test_x.py"), runs
+
+
+def test_ship_sends_a_reached_file_of_timing_tests_to_the_timing_task(tmp_path: Path):
+    """`jobdesk test` runs no timing test and ends a file of nothing else with 5, so a branch that reached one could never ship."""
+    r, _, _ = _ship_scenario(
+        tmp_path,
+        feature_text="one\n2\n3\n4\nfive\n",
+        main_text="ONE\n2\n3\n4\n5\n",
+        reached="import pytest\n\npytestmark = pytest.mark.timing  # (why)\n",
+    )
+    assert r.returncode == 0, r.stderr
+    ran = (tmp_path / "bin/test.log").read_text().splitlines()
+    assert "timing tests/test_x.py" in ran
+    assert not any(line.startswith("test ") and "tests/test_x.py" in line for line in ran)
