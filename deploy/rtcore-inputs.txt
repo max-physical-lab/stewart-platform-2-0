@@ -1,6 +1,11 @@
 # The files outside rtcore/ that a build of the daemon reads: the one list behind the build key and the dirty check (deploy/build-rtcore.sh),
 # lint's Rust stage (tools/lint.sh) and the paths filter of .github/workflows/rtcore.yml (tests/test_rtcore_contract.py holds the filter to it).
 # A file the build reads that is not here is a daemon that keeps its old numbers when the file changes (max-physical-lab/stewart-platform-2-0#1455).
-# rtcore/build.rs reads firmware/g474/core/fw_cfg.h (the board's guard, least spacing and crank envelope: sp2-core tag_grid).
+# rtcore/build.rs reads firmware/g474/core/fw_cfg.h (the board's guard, least spacing and crank envelope: sp2-core tag_grid)
+# and fw_wire.h, fw_fan.h, fw_mpwr.h, fw_app.h (the wire, fan, power and reset numbers it mirrors).
 rust-toolchain.toml
 firmware/g474/core/fw_cfg.h
+firmware/g474/core/fw_wire.h
+firmware/g474/core/fw_fan.h
+firmware/g474/core/fw_mpwr.h
+firmware/g474/core/fw_app.h
