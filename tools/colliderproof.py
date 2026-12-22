@@ -262,7 +262,7 @@ def run_tables(a: argparse.Namespace) -> int:
     from space import clearance as cl
     from space.cleartables import Tables
     from space.collide import CLEAR
-    from space.coal_oracle import CoalMeshes
+    from space.coal_oracle import CoalMeshes  # lazy: defers coal (space/coal_oracle.py imports it)
 
     e = _engine()
     C = e["C"]
