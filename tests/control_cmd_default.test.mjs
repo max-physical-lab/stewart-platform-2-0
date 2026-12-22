@@ -58,6 +58,7 @@ const SITES = [
   ['main.js:92 (ranges)', 'ranges', null, { pose: [0, 0, 0, 0, 0, 0], box: null }, 'target'],
   ['main.js:151 (stream)', 'stream', null, { target: [0, 0, 0, 0, 0, 0] }, 'target'],
   ['power.js:45', 'power', 'enable', {}, 'power'],
+  ['power/recovery.js (×)', 'calrun', 'dismiss', {}, 'power'],
   ['power/recovery.js (Calibrate)', 'calrun', 'recalibrate', {}, 'power'],
 ];
 

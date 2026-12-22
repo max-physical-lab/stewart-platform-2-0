@@ -8,6 +8,8 @@
 //
 // facts() -> {up, paused, off, state, lead, readiness, row(type, action)}
 //   calibrating: the host's calibration job runs: it locks every row that drives, but for what ends it (endsCalibration);
+//   held: why the host refuses every motion (its own words for the hold that stands: host.power.held), or null: it locks the rows that move the
+//   plate, the ones that need the machine on; a mode's switch only shows its controls, so only a mode that starts moving (balance) is one;
 //   playback: the run being played back in place (web/control/playback/), or null: it locks every row that is not a stop or a data row (below);
 //   up: the link; paused: the simulation (Pause, or asked); state: the power ('on' | 'off' | 'stopped' | …; the hello's gate block, the frame's
 //   host.power); off: state is not 'on' (kept for the callers that asked it); lead: who else drives (lease.js view().lead, null when this
@@ -68,6 +70,8 @@ const STOP_NAME = /(^|\.)stop$|^stopScript$/; // power.stop, calrun.job.stop, st
 // what a running calibration gives way to (host/served/recalibrate.py LETS_GO): the drives let go
 const endsCalibration = (row) => row.type === 'power' && ['release', 'motor'].includes(row.action);
 
+const movesPlate = (row) => row.drives === true && row.power === 'on' && row.type !== 'mode';
+
 // the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
 export function reasonOf(f, row) {
   if (!row)
@@ -84,7 +88,7 @@ export function reasonOf(f, row) {
     return WHY.calibrating; // the job has the machine (host/served/recalibrate.py refusal)
   if (!row.pausedOk && f.paused)
     return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)
-  return stateReason(f, row); // the machine's state, by the row's own field
+  return stateReason(f, row) ?? (f.held && movesPlate(row) ? f.held : null); // the machine's state, by the row's own field; then the hold
 }
 
 /** @typedef {{ why: (key: any) => string | null, facts: () => any, on: (fn: () => void) => () => void, changed: () => void, subscribers: () => number }} Gate */
@@ -108,7 +112,7 @@ export function createGate(facts) {
         const name = key.slice(5);
         // the mode row is the strictest of its values; its power is the mode's readiness; Idle has no state check on the host (realcmd.mode)
         const row = facts().row('mode', null);
-        return reasonOf(f, row && name === 'idle' ? { ...row, power: 'any' } : row) ?? modeReadiness(f.readiness, name).why;
+        return reasonOf(f, row && name === 'idle' ? { ...row, power: 'any' } : row) ?? (name === 'balance' ? f.held : null) ?? modeReadiness(f.readiness, name).why;
       }
       const [type, action] = keyOf(key), name = nameOf([type, action]);
       const row = f.row(type, action) ?? (stopKey(name) ? STOP_ROW : null);
@@ -131,7 +135,7 @@ export function createGate(facts) {
 // The facts the page's gate reads (web/control/main.js createGate), as the page's shared state holds them (web/control/state/pageState.js). session: each hello
 // (its verb rows may differ); a change of any field re-applies the locks (web/control/main.js subscribes with it).
 // mode: lock() reads the mode (the stream and move targets' gates differ by it), so a mode change relocks; sendWhy is a gate.why call, read live.
-export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session, playback: s.playback, calibrating: s.calibrating });
+export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session, playback: s.playback, calibrating: s.calibrating, held: s.held });
 
 // the facts nothing holds beyond (linked, unpaused, unleaded, no state, no playback), with `more`'s facts differing: a page
 // whose only facts are the link and the verb rows (the routines page) reads its gate through these, so the rows the host

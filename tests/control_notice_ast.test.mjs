@@ -105,6 +105,7 @@ const ALLOW_TEXT = {
   'panels/fan.js': [{ fn: 'paintMini', lhs: 'put(mini)', rhs: "onNames.length ? onNames.join(' + ') : lit.every(([, v]) => v === false) ? 'off' : '—'", why: 'the Fan & lamp card\'s head readout: which outputs the board says are on (fan, lamp), off, or none yet: a data cell of the board\'s last answers' }],
   'pose.js': [{ fn: 'readout', lhs: 'put(mini)', rhs: "off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home'", why: 'the Pose control\'s mini readout (the offset from home): a state word of the card' }],
   'power/recovery.js': [
+    { fn: 'dismissButton', lhs: 'node@aria-label', rhs: "'Clear this warning'", why: "the ×'s accessible name (its glyph says nothing to a reader): a control label, not a message" },
     { fn: 'paint', lhs: 'start.textContent', rhs: 'label', why: 'the Calibrate button\'s label (Calibrate, or Try again after a failed run): a control label; its busy is busyAnnounce' },
   ],
   'power.js': [

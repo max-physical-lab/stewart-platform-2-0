@@ -26,7 +26,7 @@ test('what may run is the host\'s: a code disables its button and titles it with
   assert.equal(locked(byLabel(c.root, 'Release')), false);
   c.frame(liveFrame(P('fault'), { ...ON, clear: null }));
   assert.equal(byLabel(c.root, 'Clear').hidden, false, 'a clear the host would take: Clear in Enable\'s place');
-  assert.equal(byLabel(c.root, 'Enable').hidden, true);
+  assert.equal(byLabel(c.root, 'Resume').hidden, true);
 });
 
 test('Release: the first press arms, a second within ARM_MS sends once; a late second arms again', () => {

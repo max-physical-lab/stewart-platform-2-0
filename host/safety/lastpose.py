@@ -12,8 +12,10 @@
     trip_driven(why)  the runner's trip seam, asked once on the daemon trip's rising edge. The daemon stops the drives; this holds Enable on every leg
                 and marks the reference, so a restart holds too. The daemon is the only judge of a whole-turn read under drive: its drives turn
                 the shaft until the read matches the command again, so the angles afterwards agree with the reference while the crank stands a turn off.
+    dismiss()   the operator's word that the plate IMU's rotation alarm (ROTATION_ALARM) was the whole machine being turned: that hold, and no other, is
+                lifted with the angles as they are read now.
     seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
-                commit made, and it is the only exit from a continuity hold, for the legs the commit proved: any other leg in doubt stays held and marked.
+                commit made, and it is the only exit from every other hold, for the legs the commit proved: any other leg in doubt stays held and marked.
 
 Nothing here moves a drive or a turn: the hold only refuses Enable, and the reference is never seeded by the periodic path.
 """
@@ -40,6 +42,7 @@ from host.base.linkvocab import Status
 HOUSEKEEP = (
     0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 )
+ROTATION_ALARM = "rotation_alarm"  # the hold's code: the plate IMU turned and the encoders did not
 NO_REFERENCE = "turn_doubt: no last_q — use cal vision-apply"
 SETTLE_S = 0.5  # s of STATUS time the reads must hold still, in one state, to be at rest
 FLUSH_WAIT_S = 3.0  # s (wall) `flush` waits at most for that: the supply's cut is never held longer
@@ -133,7 +136,7 @@ class Keeper:
         last = c.read_last_pose(path)  # (any frame: only the sequence number carries on from it)
         self.seq: int = last.seq if last is not None else 0
         self._marked = last is not None and last.rest  # the file says its pose is a settled rest
-        self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
+        self.held: str | None = None  # the hold this keeper set; only a seed, or `dismiss` for its one alarm, clears it
         self._power: tuple[str, int] | None = (
             None  # (state, qok) at the last pass: an observed power loss ends the turns-proven state
         )
@@ -181,15 +184,91 @@ class Keeper:
         return last.q
 
     # ---- the check ----
-    def trip_driven(self, why: str) -> None:
+    def trip_driven(self, why: str, rotation: bool = False) -> None:
         """The runner's trip seam (`doubt`), called once per daemon trip on its rising edge with the trip's reason. The daemon stopped the drives
         wherever it found the plate, so the pose the file holds is no zero source: every leg is doubted (held, marked in the file for the next
-        pass). A trip ends the turns-proven state (host/rules/zeros.py)."""
+        pass). A trip ends the turns-proven state (host/rules/zeros.py). `rotation`: the trip is the plate IMU's rotation guard and no other came
+        with it; that alone, from angles followed until then, is the hold `dismiss` may lift: a machine turned by hand trips it as a slipped crank does."""
         end_turns_proven(self.machine)
         legs = tuple(range(wire.N))
         with self._lk:
+            clean = is_rotation_alarm(self.held) or (
+                self.held is None
+                and not self._mark
+                and self.machine.hold_enable is None
+                and not self.paused
+                and self._followed(self.machine.jumps)
+            )
             self._mark = tuple(sorted({*self._mark, *legs}))
-        self._hold(f"turn_doubt: guard trip ({why}): calibrate from the camera (cal vision-apply)", legs)
+            if clean and rotation:
+                self._hold(f"{ROTATION_ALARM}: {why}, or the whole machine was turned", legs)
+            else:
+                self._hold(f"turn_doubt: guard trip ({why}): calibrate from the camera (cal vision-apply)", legs)
+
+    def dismiss(self, who: str | None = None) -> str:
+        """calrun.dismiss: the operator says the machine itself was turned, so the rotation alarm is no slip. Lifts that hold and returns its words;
+        the reference becomes the angles read now. No zero is written and nothing is enabled or moved. ValueError, the hold left as it stands: another
+        hold (a calibration lifts it), a safety stop, angles that are not live or not followed since the warning, a new trip meanwhile, or the reference
+        not written."""
+        m = self.machine
+        with self._wlk:
+            with self._lk:
+                held, jumps = self.held, m.jumps
+                if held is None:
+                    raise ValueError("no warning to dismiss")
+                if not is_rotation_alarm(held):
+                    raise ValueError(f"not a warning that can be dismissed: {held}")
+                st = self._status_or_none()
+                if st is not None and st.state == "fault":
+                    raise ValueError("clear the safety stop first (power clear)")
+                followed = not self.paused and self._followed(jumps)
+                if st is None or m.lost is not None or m.qok != wire.QOK_ALL or not followed:
+                    raise ValueError("a leg's position was lost since the warning: calibrate (cal recalibrate)")
+                if not c.may_write(
+                    linked=m.lost is None,
+                    state=st.state,
+                    qok=m.qok,
+                    q=(q := _legs(st.q)),
+                    age_s=self.clock.now() - m.rx,
+                    reference_ok=followed,
+                ):
+                    raise ValueError("the angles are not live: read them, then dismiss again")
+            try:
+                c.seed_last_pose(self.path, q, self.frame(), self.seq + 1, time.time(), qok=m.qok)
+            except (OSError, ValueError) as e:
+                raise ValueError(f"the warning stands, its dismissal could not be recorded: {e}") from e
+            with self._lk:
+                self.seq += 1
+                changed = self.held is not held or m.jumps != jumps
+                if changed:
+                    self._mark = tuple(range(wire.N))
+            if changed:
+                self._write_mark()  # (the file just written says no doubt)
+                raise ValueError("the machine's state changed meanwhile: read the warning again")
+            with self._lk:
+                self._trail, self._jumps, self._mark = tuple(q), jumps, ()
+                self.pacer.wrote(self.clock.now(), q)
+                self._marked = False
+                self._lift()
+                self._note("dismiss", seq=self.seq, why=held, who=who)
+        self._ref_moved()
+        return held
+
+    def _lift(self) -> None:
+        """Under `_lk`: this keeper's hold ends; another's on the machine (a calibration write in doubt) stands."""
+        if self.held is not None and self.machine.hold_enable == self.held:
+            self.machine.hold_enable = None
+        self.held, self.doubted = None, ()
+
+    def _alarm_seen(self, st: Status | None) -> None:
+        """Under `_lk`, each pass: angles not followed without a break since a rotation alarm say nothing of the cranks, even once they read again
+        (a crank moved unread comes back by an alias), so the alarm becomes a doubt that only a calibration lifts."""
+        m = self.machine
+        if not is_rotation_alarm(self.held):
+            return
+        if st is None or m.lost is not None or m.qok != wire.QOK_ALL or self.paused or not self._followed(m.jumps):
+            why = "turn_doubt: a leg's position was lost during a rotation alarm: calibrate from the camera (cal vision-apply)"
+            self._hold(why, tuple(range(wire.N)))
 
     def check(self) -> None:
         """Hold Enable when the angles disagree with the reference or there is none. Sticky: only `seed` (a rezero commit) lifts it.
@@ -337,10 +416,12 @@ class Keeper:
         `why` names a write the pacing does not hold back ('stop', 'rest', 'flush'); None: a periodic one."""
         m = self.machine
         if self.paused:  # no pass writes now; the power watch still runs where the state is
+            self._alarm_seen(None)
             self._watch_paused()
             return None
         st = self._status_or_none()
         self._power_seen(st)
+        self._alarm_seen(st)
         if st is None:
             return None
         if self._prev == "on" and st.state in ("stopped", "off"):
@@ -437,10 +518,7 @@ class Keeper:
                 self._mark = ()
                 self.pacer.wrote(self.clock.now(), q)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
-                if self.held is not None:
-                    if m.hold_enable == self.held:
-                        m.hold_enable = None
-                    self.held, self.doubted = None, ()
+                self._lift()
                 if left:
                     self._hold(_left_why(left), left)
                 self._note("seed", seq=self.seq, rev=rev)
@@ -473,6 +551,10 @@ class Keeper:
             self.log.add(
                 "continuity", what=kind, **kw
             )  # (EventLog.add's first parameter is the kind: `what` is this keeper's own)
+
+
+def is_rotation_alarm(held: str | None) -> bool:
+    return held is not None and held.split(":", 1)[0] == ROTATION_ALARM
 
 
 def _left_why(legs: Sequence[int]) -> str:

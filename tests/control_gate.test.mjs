@@ -127,20 +127,20 @@ test('P pauses or resumes only where the Pause button is shown (a sim) and the l
   assert.deepEqual(sent, [true]);
 });
 
-test('Enable waits with its reason while gated; Release stays (the host takes it while paused)', () => {
+test('Resume (Enable while the motors still hold) waits with its reason while gated; Release stays (the host takes it while paused)', () => {
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
   c.frame({ host: { power: POWER('stopped') }, power_can: { enable: null, release: null, stop: null, clear: 'not_clearable' } });
   c.gate(WHY.paused);
-  assert.equal(locked(byLabel(c.root, 'Enable')), true);
-  assert.equal(byLabel(c.root, 'Enable').title, WHY.paused);
+  assert.equal(locked(byLabel(c.root, 'Resume')), true);
+  assert.equal(byLabel(c.root, 'Resume').title, WHY.paused);
   assert.equal(locked(byLabel(c.root, 'Release')), false);
   byLabel(c.root, 'Release').dispatchEvent(new Event('click'));
   byLabel(c.root, 'Sure?').dispatchEvent(new Event('click')); // two presses (power.js ARM_MS): the second one is labelled Sure?
   assert.deepEqual(sent.map(noAsk), [{ type: 'power', action: 'release' }]);
   c.gate(null);
-  assert.equal(locked(byLabel(c.root, 'Enable')), false);
-  assert.notEqual(byLabel(c.root, 'Enable').title, WHY.paused);
+  assert.equal(locked(byLabel(c.root, 'Resume')), false);
+  assert.notEqual(byLabel(c.root, 'Resume').title, WHY.paused);
 });
 
 test('Go waits with its reason while gated; Escape drops a pending Go, which is then never sent', () => {

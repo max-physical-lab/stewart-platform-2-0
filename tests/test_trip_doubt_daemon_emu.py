@@ -22,7 +22,9 @@ from tests.waiting import wait_until
 
 
 @contextmanager
-def _tripped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Session, RtRunner, list[str]]]:
+def _tripped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[Session, RtRunner, list[tuple[str, bool]]]]:
     """A session on a real sp2-daemon and the emulated G474, driving, then tripped by the daemon's own jump guard; `calls` is what reached the
     runner's doubt seam."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
@@ -32,8 +34,10 @@ def _tripped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[
     try:
         runner = s.runner
         assert isinstance(s.machine, RtMachine) and isinstance(runner, RtRunner)
-        calls: list[str] = []
-        runner.doubt = calls.append  # (the seam the session wires to its keeper: keep_state)
+        calls: list[tuple[str, bool]] = []
+        runner.doubt = lambda why, rotation: calls.append(
+            (why, rotation)
+        )  # (the seam the session wires to its keeper: keep_state)
         s.clock.sleep(3.0)
         s.drive_power("enable")
         assert s.wait_driving()
@@ -56,6 +60,7 @@ def test_a_daemon_guard_trip_calls_the_doubt_seam_once(tmp_path: Path, monkeypat
         assert isinstance(s.machine, RtMachine)  # (the daemon's machine: the trip is the daemon's)
         s.clock.sleep(1.0)  # (the trip stays latched in the telemetry: no second call)
         assert len(calls) == 1 and runner.tripped is not None, (calls, runner.tripped)
+        assert calls[0][1] is False, "a jump guard's trip is no rotation alarm"
 
 
 def test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it(

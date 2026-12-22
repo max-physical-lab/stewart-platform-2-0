@@ -25,6 +25,7 @@ FLAG_UNREACHABLE = 2
 FLAG_LOST_POSE = 4
 FLAG_TRIPPED = 32
 FLAG_CLEARABLE = 64
+FLAG_ROTATION = 128  # the latched trip is the plate IMU's rotation guard (GuardTrip::GyroResidual)
 # the telemetry's link counters in their order (then max_gap, f64), as rtcore/crates/sp2-daemon/src/link_stats.rs names them (#1325)
 LINK_COUNTS = ("sent", "dropped", "status", "missed", "bad", "losses", "reconnects", "enables_acked")
 # the engine's counts after them, in their order: the pose filter's crank checks (#1515), the motions `invalidate_motion` abandoned (#1325)
@@ -105,6 +106,10 @@ class Telemetry(NamedTuple):
     @property
     def clearable(self) -> bool:
         return bool(self.flags & FLAG_CLEARABLE)
+
+    @property
+    def rotation_trip(self) -> bool:
+        return self.tripped and bool(self.flags & FLAG_ROTATION)
 
 
 class TapeSample(NamedTuple):

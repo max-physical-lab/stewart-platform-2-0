@@ -82,7 +82,7 @@ class RtRunner:
         self.rate = float(rate)
         self.log = log
         self.sensor = sensor
-        self.doubt: Callable[[str], None] = lambda why: (
+        self.doubt: Callable[[str, bool], None] = lambda why, rotation: (
             None
         )  # the rising edge of a daemon guard trip (#1282): the keeper doubts the pose
         self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), _RtLoopStats(self.rate)
@@ -165,7 +165,9 @@ class RtRunner:
             self.failed = why
 
     def on_telemetry(self, snap: Telemetry) -> None:
-        rising = snap.tripped and self.tripped is None
+        # A frame can be replaced before it is read, so the edge is the count as well as the flag; the kind is known only when this is the one new trip.
+        rising = snap.tripped and (self.tripped is None or snap.trips != self.trips)
+        rotation = snap.rotation_trip and snap.trips == self.trips + 1
         self.ticks = snap.ticks
         self.overruns = snap.overruns
         self.trips = snap.trips
@@ -180,7 +182,7 @@ class RtRunner:
         )
         if rising:
             self.doubt(
-                self.tripped or "sp2-daemon guard trip"
+                self.tripped or "sp2-daemon guard trip", rotation
             )  # (once per trip: the trip stays latched in the telemetry)
         if (tap := self.motion_pose_tap) is not None:
             tap(snap)

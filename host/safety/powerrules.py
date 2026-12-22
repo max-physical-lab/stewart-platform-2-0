@@ -101,6 +101,7 @@ WORDS = {  # code -> the few plain words the pages show for a refusal drawn from
     "tripped": "Clear first",
     "pose_unknown": "Calibrate first",
     "turn_doubt": "Calibrate first",
+    "rotation_alarm": "Clear the warning first",
     "cal_pending": "Controller needs a restart",
     "no_motor_power": "Motors not responding",
     "supply_off": "Turn the motors on first",
@@ -117,6 +118,7 @@ WORDS = {  # code -> the few plain words the pages show for a refusal drawn from
 # (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
 HELD_HINTS = {
     "turn_doubt": "fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera. `cal recalibrate` does both and goes home.",
+    "rotation_alarm": "`cal dismiss` if the machine itself was turned or bumped (nothing moves, no zero is written); otherwise a crank slipped: `cal recalibrate`.",
     "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
 }
 
@@ -257,6 +259,7 @@ def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[
     until they are released.) An enabled emulator with a turn_doubt hold needs Release to reach its off-state recovery. Otherwise an enabled
     platform needs no power step. Off or stopped with every leg read but a whole turn not to be trusted (a `turn_doubt` hold, or cranks that fit no pose) no power
     verb mends it: the one step is `cal vision-apply`, the camera re-zero, when a re-zero can be named (View.recal).
+    The rotation alarm takes `cal recalibrate`, right in every case, or `cal dismiss` for who knows the machine was turned; on or not.
     An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
     refused until then marked `once at rest` (#714: read as none, an agent had no way back). While a turn wait holds (`waiting`, `back`: its
@@ -311,6 +314,14 @@ def _only_step(v: View, c: Ctx, waiting: WaitingLike | None = None) -> list[str]
             )
             else ["power motor on"]
         )
+    if (
+        v.held
+        and held_code(v.held) == "rotation_alarm"
+        and v.state in ("off", "stopped", "on")
+        and v.reads_all
+        and v.qok == QOK_ALL
+    ):
+        return [*(["cal recalibrate"] if v.recal is not None else []), "cal dismiss"]
     if _turns_doubted(v, c):
         if v.recal is not None:
             return ["cal vision-apply"]

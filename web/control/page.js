@@ -53,9 +53,9 @@ import { attachPick } from './pick.js';
 import { makeRouter } from './pointer.js';
 import { posePanel } from './pose.js';
 import { show } from 'hwc/ui/format.js';
-import { setWords, words } from './hostwords.js';
+import { heldWords, setWords, words } from './hostwords.js';
 import { errorWords, log } from './plain.js';
-import { calibrating } from './power/recovery.js';
+import { calibrating, holdOf } from './power/recovery.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { askRanges } from './sync.js';
@@ -98,7 +98,7 @@ export function build(app, link, first) {
   // the one gate (gate/gate.js; facts read at each ask: the lease and the pause made above it; lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
   const gate = createGate(() => {
     const s = store.get();
-    return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, playback: s.playback, calibrating: s.calibrating, row: rowOf };
+    return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, playback: s.playback, calibrating: s.calibrating, held: s.held, row: rowOf };
   });
   const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
@@ -205,7 +205,7 @@ export function build(app, link, first) {
       bar.say(t);
     }, clear: () => {} }, gate: () => {
       lockModes(sw, gate.why);
-      bar.lock(gate.why('mode'));
+      bar.lock(gate.why('mode') ?? store.get().held);
       poseCtl.readiness(store.get().ready);
     }, refused: consoleRefusal({ say: (t) => bar.say(t), alert: (t) => power.alert(t), pauseFailed: () => pause.failed() }) }, // a mode refusal: the Machine window only; a rate (timescale) refusal: the bar only (refusals.js consoleRefusal)
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.alert(t) },
@@ -278,6 +278,7 @@ export function build(app, link, first) {
     power: { hello: () => power.hello(), frame: (f) => {
       power.frame(f);
       store.setCalibrating(calibrating(f));
+      store.setHeld(heldWords(holdOf(f)));
     } }, // host/safety/powerrules.py, host/served/recalibrate.py
     inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them
     pitcher: { hello: () => catcher.card.win.show(!!has('sim', 'drop')) }, // the Pitcher only where the hub has a simulated world

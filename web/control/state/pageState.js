@@ -5,13 +5,13 @@
 // frame's host.power), lease (who else drives: lease.js view().lead, null when this page may), paused (the simulation as the page
 // shows it: pause.js), link (the line is up: web/control/link.js), ready (hello.readiness, then the readiness pushes), hello (the last hello),
 // session (the count of hellos: a subscriber on it hears every session, equal or not), playback (the run being played back in place, or null: the gate
-// locks everything but a stop and the data verbs while it is set), calibrating (the host's calibration job runs).
+// locks everything but a stop and the data verbs while it is set), calibrating (the host's calibration job runs), held (why the host refuses every motion, in the page's words, or null).
 //
 // Writers are the named setters below, one field each; subscribe(select, cb) calls cb(value, previous) when select(state)
 // changes (Object.is per field for an object value; no call on a set that leaves the value as it was). No DOM, no timers.
 // The gate (web/control/main.js) is the first subscriber: its locks are re-applied when a fact it reads changes, not on every frame.
 
-export const FIELDS = Object.freeze(['mode', 'power', 'lease', 'paused', 'link', 'ready', 'hello', 'session', 'playback', 'calibrating']);
+export const FIELDS = Object.freeze(['mode', 'power', 'lease', 'paused', 'link', 'ready', 'hello', 'session', 'playback', 'calibrating', 'held']);
 
 // two selected values are the same when they are the same value, or objects with the same fields (Object.is each)
 const same = (a, b) => {
@@ -25,7 +25,7 @@ const same = (a, b) => {
 
 /** @param {Partial<Record<(typeof FIELDS)[number], any>>} init */
 export function createPageState(init = {}) {
-  let state = { mode: null, power: 'unknown', lease: null, paused: false, link: false, ready: null, hello: null, session: 0, playback: null, calibrating: false, ...init };
+  let state = { mode: null, power: 'unknown', lease: null, paused: false, link: false, ready: null, hello: null, session: 0, playback: null, calibrating: false, held: null, ...init };
   const subs = [];
   // set(patch): the fields that change; the subscribers whose selected value changed are called after the write
   const set = (patch) => {
@@ -63,6 +63,7 @@ export function createPageState(init = {}) {
     setLink: (link) => set({ link }),
     setPlayback: (playback) => set({ playback }), // the run being played back in place (its name), or null
     setCalibrating: (calibrating) => set({ calibrating }),
+    setHeld: (held) => set({ held }),
     setReady: (ready) => set({ ready }),
     // a session's hello: its message, and the count of sessions (a session is a change even when its message equals the last)
     setHello: (hello) => set({ hello, session: state.session + 1 }),

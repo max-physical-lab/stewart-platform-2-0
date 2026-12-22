@@ -75,10 +75,11 @@ class DiagRefused(ValueError):
         self.code = code
 
 
-# Holds that refuse MOTION and never Enable (#1559): a whole-turn doubt by continuity or a guard trip (lastpose `turn_doubt`). Enable commands no
+# Holds that refuse MOTION and never Enable (#1559): a whole-turn doubt by continuity or a guard trip (lastpose `turn_doubt`), and the plate IMU's
+# rotation alarm (lastpose ROTATION_ALARM). Enable commands no
 # motion and holds where the encoders read; the motion gate (host/cal/zerogate.py drive_gate) refuses every move while the hold stands. Other
 # holds (a calibration write in doubt) still refuse Enable.
-MOTION_ONLY_HOLDS = ("turn_doubt",)
+MOTION_ONLY_HOLDS = ("turn_doubt", "rotation_alarm")
 
 
 def enable_held_by_motion_only(held: str) -> bool:
