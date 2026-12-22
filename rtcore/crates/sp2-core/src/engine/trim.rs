@@ -165,10 +165,6 @@ impl super::tick::ControlEngine {
         self.trim.freeze();
         true
     }
-
-    pub fn is_trim_frozen(&self) -> bool {
-        self.trim.frozen
-    }
 }
 
 #[cfg(test)]
