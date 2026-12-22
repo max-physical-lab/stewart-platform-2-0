@@ -1,4 +1,4 @@
-"""The estimate's key: which runs are "the same command" (tools/estimate.py reads it). A command is keyed by its signature: wrappers
+"""The estimate's key: which runs are "the same command" (estimates/estimate.py reads it). A command is keyed by its signature: wrappers
 (uv run, nice, env), worker counts (-n), output flags (-q), redirections and repo paths (made relative) are not part of it; its family is
 the fallback pool (every pytest file together, every `sh <script>` together)."""
 
@@ -9,10 +9,7 @@ import re
 import shlex
 from pathlib import Path
 
-try:
-    from . import estimate_history as hist
-except ImportError:  # run as a script (tools/ is sys.path[0]); imported as tools.estimate_key the relative import works
-    import estimate_history as hist
+from . import estimate_history as hist
 
 ROOT = Path(__file__).resolve().parent.parent
 WRAPPERS = frozenset({"uv", "run", "--frozen", "--no-sync", "--no-project", "nice", "env", "exec"})

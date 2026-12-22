@@ -1,6 +1,6 @@
 """A stage's status file: the record of one pipeline run or one `exec` job and each of its stages, rewritten atomically every tick by
 tools/stages.py (design/out/stages/<pipeline>/status.json, design/out/stages/jobs/<job>/status.json). Read by tools/jobreg.py's jobs table,
-tools/jobrec.py (resume) and tools/estimate_history.py (backfill).
+tools/jobrec.py (resume) and estimates/estimate_history.py (backfill).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from core import durable
 from jobreg import _now  # beside this file: tools/ is not a package (tools/stages.py puts it on the path)
-import estimate_history
+from estimates import estimate_history
 
 ROOT = Path(__file__).resolve().parent.parent
 

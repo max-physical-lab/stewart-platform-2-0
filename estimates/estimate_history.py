@@ -1,4 +1,4 @@
-"""The run history behind the time estimates (tools/estimate.py): one JSON record per finished command.
+"""The run history behind the time estimates (estimates/estimate.py): one JSON record per finished command.
 
 Where: `<main checkout>/design/out/estimates/` (SP2_ESTIMATE_DIR overrides). The main checkout is the parent of the git common
 dir, so a run in a `.claude/worktrees/*` tree or in felix's `/tmp/sp2-run-*` worktree (tools/felix-run.sh) writes to the same
@@ -25,7 +25,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parent
+TOOLS = Path(__file__).resolve().parent.parent / "tools"  # the tools dir beside this package (plat.sh, the CLI)
 sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths reads the endpoint table (deploy/ops.json)
 from core import durable, paths  # (after the path above, as tools/stages.py does)
 

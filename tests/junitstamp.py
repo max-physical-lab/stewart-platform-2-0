@@ -3,7 +3,7 @@
 felix's code map (codemap/deploy/felix) shows each test file's newest verdict from the JUnit XML in <main checkout>/design/out/estimates/junit,
 and a report stamps the commit it ran (<property commit>) and when it finished (<property finished>, unix seconds). That folder was filled by
 hand, so the page showed the last drop as if it were the last run. Now each run writes one report there, next to its estimate record
-(tools/estimate_history.py hist_dir: the main checkout's, from any worktree or /tmp/sp2-run-* checkout of it), named `<finish stamp>-<pid>.xml`.
+(estimates/estimate_history.py hist_dir: the main checkout's, from any worktree or /tmp/sp2-run-* checkout of it), named `<finish stamp>-<pid>.xml`.
 
 Not written: a run that was given --junitxml (its own file), an xdist worker, a pytest inside a test (estimate_history.in_test_run), a run with
 SP2_NO_JUNIT=1. SP2_JUNIT_DIR names another folder (tests). Each file's verdict is the newest report that ran it (codemap's reader), so a report
@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from tools import estimate_history as hist
+from estimates import estimate_history as hist
 
 OURS = pytest.StashKey[
     bool

@@ -30,7 +30,7 @@ if os.environ.get("SP2_ASSETS_DIR"):  # tools/lint.sh: before any module below d
 
 from tests import allowance
 from tests.built import _built, missing_note, model_path
-from tools import estimate  # the time estimates (tools/estimate.py): a line per pytest run, the run recorded
+from estimates import estimate  # the time estimates (estimates/estimate.py): a line per pytest run, the run recorded
 
 ROOT = Path(__file__).resolve().parent.parent
 _EST: dict[str, float] = {}

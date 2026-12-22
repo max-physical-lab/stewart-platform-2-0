@@ -217,7 +217,7 @@ def _shown(label: str, got: object, opts: dict) -> object:
 
 
 def ask(c: Client, msg: dict, timeout: float, opts: dict | None = None) -> object:
-    from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
+    from estimates.estimate import timed  # the verb's estimate before it runs, and its run recorded (estimates/estimate.py)
 
     label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
     wait = timeout

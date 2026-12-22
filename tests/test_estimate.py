@@ -1,4 +1,4 @@
-"""The time estimates (tools/estimate.py, tools/estimate_history.py): the signature, the fallbacks, the statistics, and that the
+"""The time estimates (estimates/estimate.py, estimates/estimate_history.py): the signature, the fallbacks, the statistics, and that the
 history neither double-counts a run nor lets an estimate break the command it describes. No network, no subprocess but git/plat."""
 
 import json
@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from tools import estimate as est
-from tools import estimate_key as ek
-from tools import estimate_history as hist
+from estimates import estimate as est
+from estimates import estimate_key as ek
+from estimates import estimate_history as hist
 
 ROOT = Path(__file__).resolve().parent.parent
 

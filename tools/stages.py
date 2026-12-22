@@ -57,7 +57,7 @@ from stage_pump import (
 )  # the process side (tools/stage_pump.py)
 import jobrec
 import estimate
-import estimate_history
+from estimates import estimate_history
 
 PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is dead; a pump still reading after it is held open by a detached process
 
