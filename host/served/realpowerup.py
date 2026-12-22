@@ -59,7 +59,9 @@ class Powerup:
         s = self.live.snapshot()[0]
         try:
             powerverb.restore_supply(s)
-            powerverb.restore_lamp(s)
+            if (lamp := powerverb.restore_lamp(s)) is not None:
+                # (to every page: one that asked before the restore shows the level the reset left)
+                self.live._out({"type": "light", "action": "get", "ok": True, "data": lamp})
             vc = self.live.vision
             if vc is not None:
                 realturn.consume_apply(s, s.turns, vc)

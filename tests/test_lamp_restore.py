@@ -78,6 +78,18 @@ def test_a_reset_lamp_is_resent_at_the_asked_level_by_the_companions_look(tmp_pa
     assert s.machine.sent == [500]  # (the board reads what was asked: nothing is resent)
 
 
+def test_a_restored_lamp_is_told_to_every_page(tmp_path):
+    """A page that read the lamp between the reset and the restore showed it off while it was lit."""
+    s = _session(tmp_path)
+    _set(s, 0.5)
+    s.machine.reset()
+    live, out = _live(s)
+    Powerup(live).look()
+    assert out == [{"type": "light", "action": "get", "ok": True, "data": {"level": 0.5}}]
+    Powerup(live).look()
+    assert len(out) == 1  # (nothing restored, nothing said)
+
+
 def test_asked_zero_stays_zero_across_a_reset(tmp_path):
     s = _session(tmp_path)
     _set(s, 0.0)
