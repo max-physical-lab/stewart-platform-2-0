@@ -18,7 +18,6 @@
  "tests/test_rezero.py": 402,
  "tests/test_rtclient_e2e.py": 1043,
  "tests/test_rtcore_contract.py": 501,
- "tests/test_stopnote.py": 418,
  "tests/test_visioncal.py": 402,
  "tools/dailyreport.py": 402
 }

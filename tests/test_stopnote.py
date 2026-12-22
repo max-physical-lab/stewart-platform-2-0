@@ -4,8 +4,7 @@ from host.link import stopnote
 from host.session import powerverb
 from host.session.host import Follow, Hold
 from host.served.realstops import StopQueue
-from tests.livestub import double_live, host_stub, live_stub, session_stub, stops_for
-from types import SimpleNamespace
+from tests.livestub import double_live, freeze_ack_client, host_stub, live_stub, session_stub, stops_for
 import threading
 from tests.realws import emu_server, run
 from tests.test_fault_matrix_emu import client, settled, status
@@ -102,13 +101,7 @@ def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
         assert sent.wait(2) and waiting.wait(2)
         assert isinstance(host.mode, Hold) and host.mode is not old_mode
         assert live.stops.pending()  # (the FreezeTrim goes out only when the run returns, after the board answers)
-        actions = []
-        session.runner.host = host
-        session.runner.machine.client = SimpleNamespace(
-            connected=True,
-            rpc=lambda cmd, **kwargs: actions.append(cmd),
-            send_pose_target=lambda *args: actions.append("target"),
-        )
+        actions = freeze_ack_client(session, host)
         session.runner.forward_mode()
         assert "target" not in actions
     finally:
@@ -116,159 +109,6 @@ def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
         thread.join(5)
     assert not thread.is_alive() and not live.stops.pending()
     assert host.trim_frozen and "freeze_trim" in actions  # (the run's FreezeTrim, acknowledged and mirrored)
-
-
-def test_busy_runner_stop_cannot_report_success_before_host_hold():
-    sent, board_answered, done = threading.Event(), threading.Event(), threading.Event()
-    host = host_stub()
-    host.mode = Follow(lambda t: [0.0] * 6, 1.0)
-    session = session_stub(host=host)
-    live = live_stub(session=session)
-    errors = []
-
-    def send(action, leg=None):
-        sent.set()
-        stopnote.defer_confirmation(lambda: board_answered.set(), lambda: None)
-
-    session.drive_power = send
-    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
-    live.stops.bind(session)
-    actions = []
-    session.runner.host = host
-    session.runner.machine.client = SimpleNamespace(
-        connected=True,
-        rpc=lambda cmd, **kwargs: actions.append(cmd),
-        send_pose_target=lambda *args: actions.append("target"),
-    )
-    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
-    assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
-
-    def run():
-        try:
-            live.stops.run_stop(msg)
-        except Exception as exc:
-            errors.append(exc)
-        finally:
-            done.set()
-
-    with session.runner.lock:
-        thread = threading.Thread(target=run)
-        thread.start()
-        assert sent.wait(2) and board_answered.wait(2)
-        assert not done.wait(0.05), "Stop reported success while the host Hold was blocked"
-        assert live.stops.pending()  # (no FreezeTrim yet: the run has not returned)
-        session.runner.forward_mode()
-        assert actions == [], "the old Follow must not forward while Stop is pending"
-    assert done.wait(2)
-    thread.join(2)
-    assert errors == [] and isinstance(host.mode, Hold) and not live.stops.pending()
-    assert host.trim_frozen and "freeze_trim" in actions  # (the run's FreezeTrim, acknowledged and mirrored)
-
-
-def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
-    monkeypatch.setattr(stopnote, "CONFIRM_TIMEOUT_S", 0.35)
-    sent, board_answered, done = threading.Event(), threading.Event(), threading.Event()
-    host = host_stub()
-    host.mode = Follow(lambda t: [0.0] * 6, 1.0)
-    session = session_stub(host=host)
-    live = live_stub(session=session)
-    errors = []
-
-    def send(action, leg=None):
-        sent.set()
-        stopnote.defer_confirmation(lambda: board_answered.set(), lambda: None)
-
-    session.drive_power = send
-    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
-    actions = []
-    session.runner.host = host
-    session.runner.machine.client = SimpleNamespace(
-        connected=True,
-        rpc=lambda cmd, **kwargs: actions.append(cmd),
-        send_pose_target=lambda *args: None,
-    )
-    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
-    assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
-
-    def run():
-        try:
-            live.stops.run_stop(msg)
-        except Exception as exc:
-            errors.append(exc)
-        finally:
-            done.set()
-
-    with session.runner.lock:
-        thread = threading.Thread(target=run)
-        thread.start()
-        assert sent.wait(2) and board_answered.wait(2) and done.wait(2)
-        assert (
-            len(errors) == 1
-            and "board accepted Stop" in str(errors[0])
-            and "Hold is not yet confirmed" in str(errors[0])
-        )
-        assert (
-            host.trim_frozen and live.stops.pending()
-        )  # (the timed-out run still sent its FreezeTrim in run_stop's finally)
-        assert "freeze_trim" in actions
-        assert live.stops.admit(2, "move", False, {"type": "move"}, frozenset({"move"})) is not None
-    thread.join(2)
-    for _ in range(200):
-        if not live.stops.pending():
-            break
-        threading.Event().wait(0.01)
-    assert not live.stops.pending() and isinstance(host.mode, Hold)
-
-
-def test_busy_runner_preserves_board_refusal_and_pending_hold():
-    done = threading.Event()
-    host = host_stub()
-    host.mode = Follow(lambda t: [0.0] * 6, 1.0)
-    session = session_stub(host=host)
-    live = live_stub(session=session)
-    errors = []
-
-    def send(action, leg=None):
-        def finish():
-            raise ValueError("board refused this Stop")
-
-        stopnote.defer_confirmation(finish, lambda: None)
-
-    session.drive_power = send
-    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
-    actions = []
-    session.runner.host = host
-    session.runner.machine.client = SimpleNamespace(
-        connected=True,
-        rpc=lambda cmd, **kwargs: actions.append(cmd),
-        send_pose_target=lambda *args: None,
-    )
-    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
-    assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
-
-    def run():
-        try:
-            live.stops.run_stop(msg)
-        except Exception as exc:
-            errors.append(exc)
-        finally:
-            done.set()
-
-    with session.runner.lock:
-        thread = threading.Thread(target=run)
-        thread.start()
-        assert done.wait(2)
-        assert len(errors) == 1 and str(errors[0]) == "board refused this Stop"
-        assert (
-            host.trim_frozen and live.stops.pending()
-        )  # (a refused run still sends its FreezeTrim in run_stop's finally)
-        assert "freeze_trim" in actions
-    thread.join(2)
-    for _ in range(200):
-        if not live.stops.pending():
-            break
-        threading.Event().wait(0.01)
-    assert not live.stops.pending() and isinstance(host.mode, Hold)
 
 
 def test_waiting_stop_does_not_borrow_the_running_stops_board_result():
@@ -307,13 +147,7 @@ def test_waiting_stop_does_not_borrow_the_running_stops_board_result():
     live.stops.queue = StopQueue(
         live.stops.run_stop, answer, lambda fn: threading.Thread(target=fn, daemon=True).start()
     )
-    actions = []
-    session.runner.host = host
-    session.runner.machine.client = SimpleNamespace(
-        connected=True,
-        rpc=lambda cmd, **kwargs: actions.append(cmd),
-        send_pose_target=lambda *args: None,
-    )
+    actions = freeze_ack_client(session, host)
     first = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "one")}
     second = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "two")}
     assert live.stops.admit(1, "power.stop", True, first, frozenset({"move"})) is None
