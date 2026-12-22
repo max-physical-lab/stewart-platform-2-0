@@ -8,7 +8,7 @@ import numpy as np
 
 from host.link.calmodel import Calib
 from host.base.linkvocab import Status
-from host.rtclient.protocol import FLAG_LINK_UP, FLAG_TRIPPED, Telemetry
+from host.rtclient.protocol import FLAG_LINK_UP, FLAG_ROTATION, FLAG_TRIPPED, Telemetry
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
 from host.served import realsession
@@ -29,8 +29,8 @@ class _Crank(MachineStub):
         return Status(np.zeros(6), np.zeros(6), state="on")
 
 
-def _snap(tripped: bool, trips: int = 0) -> Telemetry:
-    flags = FLAG_LINK_UP | (FLAG_TRIPPED if tripped else 0)
+def _snap(tripped: bool, trips: int = 0, rotation: bool = False) -> Telemetry:
+    flags = FLAG_LINK_UP | (FLAG_TRIPPED if tripped else 0) | (FLAG_ROTATION if rotation else 0)
     return Telemetry(
         t_s=0.0,
         state="fault" if tripped else "on",
@@ -67,7 +67,7 @@ def _runner(clock: ManualClock) -> RtRunner:
 def test_a_daemon_trip_calls_the_seam_once_on_its_rising_edge():
     runner = _runner(ManualClock())
     calls: list[str] = []
-    runner.doubt = calls.append
+    runner.doubt = lambda why, rotation: calls.append(why)
     runner.on_telemetry(_snap(tripped=False))
     assert calls == []  # no trip, no call
     runner.on_telemetry(_snap(tripped=True, trips=1))
@@ -77,6 +77,27 @@ def test_a_daemon_trip_calls_the_seam_once_on_its_rising_edge():
     runner.on_telemetry(_snap(tripped=False))
     runner.on_telemetry(_snap(tripped=True, trips=2))  # a second trip after a clear is a new edge
     assert len(calls) == 2
+
+
+def _kinds(*snaps: Telemetry) -> list[bool]:
+    runner, kinds = _runner(ManualClock()), []
+    runner.doubt = lambda why, rotation: kinds.append(rotation)
+    for s in snaps:
+        runner.on_telemetry(s)
+    return kinds
+
+
+def test_the_kind_of_a_trip_is_the_frames_own_never_an_older_reasons():
+    """The reason's text comes by another way and can be the last trip's; the kind decides whether the hold can be dismissed."""
+    turned, other = (lambda n: _snap(True, n, rotation=True)), (lambda n: _snap(True, n))
+    on = _snap(False)._replace(trips=1)
+    assert _kinds(turned(1)) == [True]
+    assert _kinds(other(1)) == [False]
+    assert _kinds(turned(1), on, other(2)) == [True, False]
+    assert _kinds(turned(1), other(2)) == [True, False], "no frame between the two trips was read"
+    assert _kinds(other(1), turned(2)) == [False, True]
+    assert _kinds(turned(2)) == [False], "a trip of an unknown kind came before it, unread"
+    assert _kinds(_snap(False, rotation=True)) == []
 
 
 def _keeper(tmp_path, clock: ManualClock) -> tuple[Keeper, str]:

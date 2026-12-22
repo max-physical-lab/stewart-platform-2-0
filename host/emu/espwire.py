@@ -91,6 +91,9 @@ class EspWire:
         self.r = (
             IM.lever() if lever is None else np.asarray(lever, float)
         )  # mm: the IMU's place on the plate (the rig's imu section)
+        self.spin = np.zeros(
+            3
+        )  # rad/s, world axes: the whole machine turned by hand (the emulator's `spin`), which no encoder sees
         self.cfg, self.rate, self.seq = IM.Range(), 0, 0
         self.avg, self.adlpf = AVG_DEFAULT, None  # imu avg <n>, imu cfg's accelerometer filter (None: not set)
         self.rx = bytearray()
@@ -229,7 +232,9 @@ class EspWire:
         p = pose[:3] + R.apply(self.r)  # mm: the IMU's place in the world
         f = self.axes.T @ (R.inv().apply(self._accel(t, p) / G0 + EZ)) + self.bias_g + self.rng.normal(0, NOISE_G, 3)
         w = (
-            self.gain_w * (self.axes.T @ self._body_rate(t, R)) + self.bias_w + self.rng.normal(0, NOISE_RAD, 3)
+            self.gain_w * (self.axes.T @ (self._body_rate(t, R) + R.inv().apply(self.spin)))
+            + self.bias_w
+            + self.rng.normal(0, NOISE_RAD, 3)
         )  # (the body rate, plate axes -> the sensor's; then the sensor's gain and bias: the fit's model, design/imu/2026-12-21-gyro-residual/result.json)
         if not self.track or t > self.track[-1][0]:
             self.track = (self.track + [(t, p, R)])[-4:]

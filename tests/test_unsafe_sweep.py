@@ -47,6 +47,10 @@ def hold_enable(live) -> None:
     live.session.machine.hold_enable = f"turn_doubt: {MARK}"
 
 
+def rotation_alarm(live) -> None:
+    live.session.machine.hold_enable = f"rotation_alarm: {MARK}"
+
+
 def make_safe(live) -> None:
     live.session.machine.zeros_injected = live.session.machine.hold_enable = None
 
@@ -70,7 +74,9 @@ async def answer(ws, cmd: dict) -> str:
         return f"ACCEPTED ({e})"
 
 
-@pytest.mark.parametrize("make_unsafe", [doubt, hold_enable], ids=["zeros doubted", "enable held"])
+@pytest.mark.parametrize(
+    "make_unsafe", [doubt, hold_enable, rotation_alarm], ids=["zeros doubted", "enable held", "rotation alarm"]
+)
 def test_no_verb_moves_the_plate_in_an_unsafe_state(make_unsafe):
     async def go():
         async with emu_server(booted=True) as (c, hub, live):

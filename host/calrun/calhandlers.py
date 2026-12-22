@@ -233,6 +233,15 @@ def zeros_clear(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, zerostate.clear(live.session))
 
 
+def dismiss(live, page, msg: dict) -> None:
+    """calrun.dismiss: the rotation alarm lifted on the operator's word (host/safety/lastpose.py Keeper.dismiss); the answer names what was lifted."""
+    keeper = live.session.keeper
+    if keeper is None:
+        raise ValueError("no warning to dismiss")
+    who, client = issuer(live, page)
+    calreads.answer(live, page, msg, {"dismissed": keeper.dismiss(who or client)})
+
+
 # the registry's rows (name -> handler) for the calibration verbs, read by host/served/realcmd.py REAL_HANDLERS
 REAL = {
     "cal": read,
@@ -244,6 +253,7 @@ REAL = {
     "calrun.recalibrate": recalibrate,
     "calrun.zeros.inject": zeros_inject,
     "calrun.zeros.clear": zeros_clear,
+    "calrun.dismiss": dismiss,
     "calrun.vision.follow": vision_follow,
     "calrun.lens.record": lens_record,
     "calrun.fit": fit,

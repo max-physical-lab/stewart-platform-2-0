@@ -15,7 +15,7 @@ const BY_COMMAND = Object.freeze({
   'sim.preview': 'No throw reaches the plate', 'sim.flick': 'Couldn\'t flick the ball', 'sim.push': 'Couldn\'t push the ball',
   'sim.disturb': 'Couldn\'t push there', 'sim.stream': 'Couldn\'t push there',
   power: 'Not possible now', 'power.enable': 'Motors didn\'t turn on', 'power.release': 'Couldn\'t release', 'power.clear': 'Couldn\'t clear',
-  'power.motor': 'Couldn\'t switch the motors', calrun: 'Couldn\'t calibrate',
+  'power.motor': 'Couldn\'t switch the motors', 'calrun.dismiss': 'Calibrate instead', calrun: 'Couldn\'t calibrate',
 });
 const OTHER = 'Couldn\'t do that';
 
@@ -25,7 +25,7 @@ function refusalWords({ re, action = null, code = null }) {
 }
 
 // what a mode still needs (hello.readiness missing[].code: host/session/modegate.py CODES)
-const NEEDS = Object.freeze({ power: 'Enable first', zeros: 'Calibrate first', pose: 'Calibrate first', step: 'Calibrate first', lease: 'Someone else has control',
+const NEEDS = Object.freeze({ power: 'Enable or resume first', zeros: 'Calibrate first', pose: 'Calibrate first', step: 'Calibrate first', lease: 'Someone else has control',
   busy: 'Still moving', camera: 'Camera offline', ball: 'Wrong ball', planner: 'Starting up', tilt_cap: 'Not set up for this ball', lag: 'Not set up for this ball',
   delivery: 'Needs a rebuild', stage_max: 'Not allowed yet', kind: 'Unknown machine', unreadable: 'Something went wrong' });
 /** The words of the first thing a mode misses. */
@@ -37,10 +37,12 @@ export function plainRefusal(r) {
   return { ...r, message: refusalWords(r) };
 }
 
-/** The words of an error of the session's ({record?, fatal?}): what the operator loses by it. */
-export function errorWords({ record, fatal = false }) {
+/** The words of an error of the session's ({record?, fatal?, hold?}): what the operator loses by it. `hold`: the motion ended; whether the motors hold. */
+export function errorWords({ record, fatal = false, hold }) {
   if (fatal)
     return 'Controller stopped';
+  if (hold !== undefined)
+    return hold ? 'Stopped, motors on' : 'Stopped';
   return record ? 'Recording wasn\'t saved' : 'Something went wrong';
 }
 

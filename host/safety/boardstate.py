@@ -20,6 +20,7 @@ means and what to do (host/client/digest.py says it to an agent); `classify` is 
                 clearing        a tripped drive re-enables itself
     position    pose_unknown    the encoders' angles fit no platform pose (a folded leg too)
                 position_lost   legs lost their position after a reset (STATUS.qok)
+                rotation_alarm  the plate turned and the cranks did not (host/safety/lastpose.py): motion is refused until it is dismissed or calibrated
                 turn_doubt      a leg may be a whole turn off (host/safety/lastpose.py): motion is refused, Enable is not
                 cal_pending     a calibration write's outcome is unknown: Enable is held
     ready       off             drives off, every check passed: Enable may be pressed
@@ -118,6 +119,11 @@ STATES: dict[str, dict[str, str]] = {
         "layer": "position",
         "means": "a leg may be a whole turn (22.5° of crank) off: motion is refused, Enable is not",
         "next": "calibrate from the camera (cal vision-apply)",
+    },
+    "rotation_alarm": {
+        "layer": "position",
+        "means": "the plate IMU turned and the cranks did not: the whole machine was turned, or a crank slipped: motion is refused, Enable is not",
+        "next": "the machine was turned: cal dismiss; otherwise cal recalibrate",
     },
     "cal_pending": {
         "layer": "position",

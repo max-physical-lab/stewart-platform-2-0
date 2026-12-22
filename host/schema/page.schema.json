@@ -605,6 +605,7 @@
                 "pose_unknown",
                 "position_lost",
                 "turn_doubt",
+                "rotation_alarm",
                 "cal_pending",
                 "off",
                 "tripped",

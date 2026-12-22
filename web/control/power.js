@@ -15,8 +15,9 @@ import { WHY, openGate } from './gate/gate.js';
 import { bindLock } from './gate/bind.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
+import { stillOn } from './power/view.js';
 import { makeMotor } from './power/motor.js';
-import { calibrateButton, calibrating, failureOf, offered, stepOf, trouble } from './power/recovery.js';
+import { calibrateButton, calibrating, dismissButton, failureOf, offered, stepOf, trouble } from './power/recovery.js';
 
 export { ARM_MS };
 const NOT_NOW = 'Not possible now';
@@ -87,7 +88,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     }
   };
 
-  const enable = tag(button('Enable', () => act('enable'), { title: 'Turn the motors on and hold here' }), 'power.enable', 'power.enable');
+  const enable = tag(button('Enable', () => act('enable'), { title: 'Hold here with the motors on' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear'), { title: 'Clear the safety stop' }), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => {
     if (!inflight.asking('power.release'))
@@ -97,19 +98,20 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const park = bindLock(tag(button('Park', () => {
     say('');
     cmd.run(send, 'park', null, {}, refuse);
-  }, { title: 'Lower to rest, then let go' }), 'park', 'power.park'), gate, 'park');
+  }, { title: 'Go to the rest pose, then let go' }), 'park', 'power.park'), gate, 'park');
   const calibrate = calibrateButton({ send, gate, refuse });
+  const dismiss = dismissButton({ send, gate, refuse });
   const motor = makeMotor({ act, twice, live, busy: busyOr });
 
   const w = desk.add({ id: 'power', kind: 'card', title: 'Machine', sizes: ['s', 'm'], widths: { s: 248, m: 284 }, pinned: true,
-    head: [word], body: [line, cells, alarm.root, failure.root,
+    head: [word], body: [line, cells, el('div', { class: 'machine-warn' }, alarm.root, dismiss), failure.root,
       el('div', { class: 'cells three' }, enable, clear, release, stop, park, calibrate.start, calibrate.stop, motor.node),
       lockLine.root, stopCue.root, said.root] });
   w.root.classList.add('machine');
 
   let last = '', why = null, held = null, p0 = null, can = null, switches = false;
   let seen = { status: { text: '–', tone: '' }, progress: null, dist: null, deg: null };
-  let step = null, wasRunning = false, fix = false;
+  let step = null, wasRunning = false, fix = false, warned = false; // warned: the × is the next press, not Enable
 
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : code === 'no_report' ? NO_FRAME : words.power[code] ?? NOT_NOW);
@@ -150,8 +152,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     clear.hidden = !clearing;
     const enBlock = no('enable') !== null || !!why;
     lockNode(enable, enBlock ? why || sayNo(no('enable')) || NOT_NOW : null);
-    enable.classList.toggle('primary', !enBlock && !fix);
-    busyOr(enable, 'power.enable', 'Enabling…', 'Enable', 'Enable');
+    enable.classList.toggle('primary', !enBlock && !fix && !warned);
+    busyOr(enable, 'power.enable', 'Enabling…', stillOn(p0) ? 'Resume' : 'Enable', 'Enable');
     lockNode(clear, why || null);
     const relBlock = no('release') !== null || !!held;
     lockNode(release, relBlock ? held || sayNo(no('release')) || NOT_NOW : null);
@@ -171,6 +173,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     step = stepOf(f);
     fix = wrong !== null && wrong.fix;
     stand(alarm, wrong === null ? '' : wrong.text);
+    warned = wrong?.dismiss === true;
+    dismiss.hidden = !warned;
     stand(failure, fix && failed ? failed : '');
     if (wasRunning && !running && !fix)
       sayEnd(f, failed);
@@ -209,9 +213,10 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       last = '';
       p0 = can = null;
       step = null;
-      fix = wasRunning = false;
+      fix = wasRunning = warned = false;
       say('');
       alarm.clear();
+      dismiss.hidden = true;
       failure.clear();
       showLegs([], []);
       show({ status: { text: '–', tone: '' }, progress: null, dist: null, deg: null });

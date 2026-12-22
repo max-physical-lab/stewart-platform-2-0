@@ -7,6 +7,7 @@
 //   balance says "not judged"). Both come from hello through balanceInputs. What is wrong is power/recovery.js trouble's, not this line's.
 import { num } from 'hwc/ui/format.js';
 import { powerView } from './power/view.js';
+import { holdOf } from './power/recovery.js';
 import { ang, dist } from './units.js';
 import { WHY } from './gate/gate.js';
 import { machineOn, stateOf } from './gate/powerstate.js';
@@ -23,8 +24,8 @@ export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host;
   if (!machineOn(f))
     return powerView({ drives: [], ...h.power, state: stateOf(f) }); // no mode drives it; no state: unknown, never driving
-  if (h.lost)
-    return { text: 'holding', tone: 'alarm' };
+  if (h.lost || holdOf(f) !== null)
+    return { text: 'holding', tone: 'alarm' }; // no motion is taken: never "ready"
   if (h.certifying)
     return { text: 'planning', tone: 'hot' };
   if (mode === 'idle')
