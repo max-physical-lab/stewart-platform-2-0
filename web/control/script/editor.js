@@ -9,7 +9,7 @@ import { makeReadout } from './readout.js';
 
 const NAME = /^[A-Za-z0-9_.-]{1,40}$/; // the host's rule (core/paths.py RECORD_NAME, ≤ 40: host/routines/store.py check_name); the host checks again
 
-// what is on the form, kept by the browser: a page that loads itself again (shared/fresh.js, a deploy) gives it back
+// what is on the form, kept by the browser: a page that loads itself again (web/shared/fresh.js, a deploy) gives it back
 const DRAFT = 'sp2.routine.draft';
 
 /** @param {{generators: any[], plan: any, send: Function, gate: any, say: any}} o */
