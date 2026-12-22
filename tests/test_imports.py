@@ -25,9 +25,11 @@ from tests.helpers import tracked
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any Python change
 PACKAGES = (
+    "assets",
     "bench",
     "control",
     "core",
+    "estimates",
     "evals",
     "hw",
     "plant",
