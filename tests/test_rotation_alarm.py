@@ -214,7 +214,7 @@ def test_a_trip_on_top_of_an_open_doubt_is_a_doubt(tmp_path, before):
     k, m, _ = _keeper(tmp_path)
     before(k)
     k.trip_driven(TURNED, rotation=True)
-    assert powerrules.held_code(k.held) == "turn_doubt"
+    assert k.held is not None and powerrules.held_code(k.held) == "turn_doubt"
 
 
 def test_a_trip_from_angles_not_followed_is_a_doubt(tmp_path):
@@ -228,7 +228,8 @@ def test_a_trip_under_another_writers_hold_is_a_doubt(tmp_path):
     k, m, _ = _keeper(tmp_path)
     m.hold_enable = "cal_pending: rezero 7 outcome unknown"
     k.trip_driven(TURNED, rotation=True)
-    assert powerrules.held_code(k.held) == "turn_doubt" and m.hold_enable.startswith("cal_pending")
+    assert k.held is not None and powerrules.held_code(k.held) == "turn_doubt"
+    assert m.hold_enable.startswith("cal_pending")
 
 
 def test_a_safety_stop_or_old_reads_are_not_dismissed(tmp_path):

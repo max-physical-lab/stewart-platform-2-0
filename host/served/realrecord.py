@@ -371,10 +371,14 @@ class ServedRecording:
         """The machine is the simulated one (its spec `emu`: host/session/machsel.py; its camera frames are the virtual camera's, not camd's)."""
         return str(self.meta.get("machine", "")).split(":")[0] == "emu"
 
+    def run(self) -> RunLog:
+        """All it recorded."""
+        return self.tap.run()
+
     def kept(self) -> tuple[RunLog, SentLog, list[dict]]:
         """What its files hold: the run, the sent samples and the event lines, cut to the motion when it was watched. The recording's own start
         and end lines stay, at the cut's edges."""
-        run = self.tap.run()
+        run = self.run()
         events = [*self.events, *self.arrivals, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in self.aux)]
         span = None if self.motion is None else self.motion.span()
         if span is None:

@@ -225,7 +225,8 @@ def _board(frame: dict) -> dict[str, Any]:
     """The machine's one state (host/safety/boardstate.py STATES: the page words the same names, web/control/gate/boardstate.js), what it means while
     it stands in the way, and the connection's or the drives' own reason. On and running are said although a hold refuses motion: `held` says that."""
     board = frame.get("board") or {}
-    if (row := STATES.get(state := board.get("state"))) is None:
+    state = str(board.get("state"))
+    if (row := STATES.get(state)) is None:
         return {}
     out: dict[str, Any] = {"state": state}
     if row["layer"] != "ready":
