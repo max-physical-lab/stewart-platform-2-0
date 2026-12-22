@@ -218,12 +218,19 @@ def test_a_direct_drive_after_a_stop_is_refused_even_after_an_enable(monkeypatch
 
 def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance(monkeypatch):
     """Round 9 (nit 5), rewritten for round 10: a Stop's admission takes the admission lock alone, so a Stop that comes while the Balance's
-    install holds the runner's lock is admitted at once (its epoch and freeze written then), without waiting for the install. The install's
-    thaw is then skipped (a Stop came since), and the Stop's hold leaves the Balance held: it is never left driving."""
-    from host.session.host import Hold
+    install holds the runner's lock is admitted at once (its epoch written then), without waiting for the install. The Stop's run then holds
+    the Balance it found installed and sends the daemon its FreezeTrim: the freeze is the daemon's (#1678), acknowledged by that send and
+    mirrored into the host's freeze cell, and the Balance left held forwards no pose target to thaw it."""
+    from host.session.host import FreezeCell, Hold
 
     live, _ = make_live(monkeypatch, lambda live_: None)
     balance_fakes(monkeypatch, live)
+    sent: list[str] = []
+    live.session.host.freeze = FreezeCell()  # the mirror the runner writes the daemon's bit into (freeze_trim's ack)
+    live.session.runner.host = live.session.host
+    live.session.runner.machine.client = SimpleNamespace(
+        connected=True, rpc=lambda cmd, timeout_s=None: sent.append(cmd) or "trim frozen"
+    )
     stops: list[threading.Thread] = []
 
     def trial_while_a_stop_comes(page, p, rec, sig, epoch=None):
@@ -241,7 +248,8 @@ def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_
     while time.monotonic() < deadline and live.stops.queue.busy:
         time.sleep(0.005)
     assert isinstance(live.session.host.mode, Hold), "the Balance is left installed after the Stop"
-    assert live.session.host.trim_frozen is True, "the Stop's freeze was thawed by the install that it came during"
+    assert sent == ["freeze_trim"], "the Stop's FreezeTrim never reached the daemon"
+    assert live.session.host.freeze.value is True, "the daemon-acknowledged freeze was not mirrored into the host"
 
 
 def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeypatch):
