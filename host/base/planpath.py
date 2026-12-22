@@ -4,24 +4,23 @@ call/rate, so no planner or dynamics module is loaded to name the composition.""
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
-import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike
 
 
 class Plannable(Protocol):
     """A plan Path composes (host/rules/planning.py Plan): its ends, times and binding constraint, and its call/rate."""
 
-    start: NDArray[np.float64]
-    end: NDArray[np.float64]
+    start: ArrayLike
+    end: ArrayLike
     T: float
     Tmin: float
-    binding: dict | None
+    binding: dict[str, Any] | None
 
-    def __call__(self, t: float) -> NDArray[np.float64]: ...
+    def __call__(self, t: float) -> ArrayLike: ...
 
-    def rate(self, t: float) -> NDArray[np.float64]: ...
+    def rate(self, t: float) -> ArrayLike: ...
 
 
 class Path:
@@ -41,10 +40,10 @@ class Path:
             t -= p.T
         return self.plans[-1], t
 
-    def __call__(self, t: float) -> NDArray[np.float64]:
+    def __call__(self, t: float) -> ArrayLike:
         p, s = self._at(t)
         return p(min(s, p.T))
 
-    def rate(self, t: float) -> NDArray[np.float64]:
+    def rate(self, t: float) -> ArrayLike:
         p, s = self._at(t)
         return p.rate(s)
