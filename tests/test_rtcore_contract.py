@@ -193,9 +193,9 @@ def _fixture_repo(monkeypatch: pytest.MonkeyPatch, tmp: Path) -> Path:
     """A committed checkout with build-rtcore.sh, rtcore/ and rust-toolchain.toml, and a fake cargo on PATH
     that writes the release daemon. HOME is empty, so the script's ~/.cargo/bin cannot shadow the fake."""
     repo = tmp / "repo"
-    (repo / "deploy").mkdir(parents=True)
-    shutil.copy(ROOT / "deploy" / "build-rtcore.sh", repo / "deploy" / "build-rtcore.sh")
-    shutil.copy(ROOT / "deploy" / "rtcore-inputs.txt", repo / "deploy" / "rtcore-inputs.txt")
+    for src in ("deploy/build-rtcore.sh", "deploy/rtcore-inputs.txt", "tools/rust_toolchain_check.sh"):
+        (repo / src).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / src, repo / src)
     (repo / "rtcore").mkdir()
     (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n")
     (repo / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.100.1"\n')
@@ -482,7 +482,7 @@ def test_a_cached_binary_with_no_stamp_is_built_again_and_stamped(
 def _ship_rig(monkeypatch: pytest.MonkeyPatch, tmp: Path) -> tuple[Path, dict[str, str]]:
     """A fixture checkout whose felix is this machine's own HOME: a fake ssh runs the remote command here, so what --ship sends lands in tmp/home."""
     repo = _fixture_repo(monkeypatch, tmp)
-    (repo / "tools").mkdir()
+    (repo / "tools").mkdir(exist_ok=True)
     (repo / "tools" / "plat.sh").write_text(
         "ops_need() { :; }\nops_get() { echo felix-host; }\nplat_machine() { echo oscar; }\n"
     )
@@ -722,14 +722,16 @@ def test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_t
     None
 ):
     """The one list (deploy/rtcore-inputs.txt) is what lint's rs_changed reads; the workflow's paths filter is static YAML, so it is held to the list
-    here; and a file build.rs names to cargo (`rerun-if-changed`) that is not in the list is a build input the key forgets."""
+    here; and a header build.rs reads that is not in the list is a build input the key forgets."""
     inputs = _inputs()
     assert "firmware/g474/core/fw_cfg.h" in inputs
     assert "deploy/rtcore-inputs.txt" in (ROOT / "tools" / "lint.sh").read_text()
     workflow = (ROOT / ".github" / "workflows" / "rtcore.yml").read_text()
     for name in inputs:
-        assert workflow.count(f'"{name}"') == 2, f"{name} is not in both paths filters of rtcore.yml"
+        assert workflow.count(f'"{name}"') == 1, f"{name} is not in the paths filter of rtcore.yml"
     build_rs = (ROOT / "rtcore" / "crates" / "sp2-core" / "build.rs").read_text()
     assert "firmware/g474/core/fw_cfg.h" in build_rs and "../../../" in build_rs
-    for header in re.findall(r'"\.\./\.\./\.\./([^"]+)"', build_rs):
-        assert header in inputs, f"build.rs reads {header}, which deploy/rtcore-inputs.txt does not list"
+    for name in re.findall(
+        r'"([^"]+)"', re.search(r"HEADERS: &\[&str\] = &\[(.*?)\];", build_rs, re.S).group(1)
+    ):
+        assert f"firmware/g474/core/{name}" in inputs, f"build.rs reads {name}, which deploy/rtcore-inputs.txt does not list"
