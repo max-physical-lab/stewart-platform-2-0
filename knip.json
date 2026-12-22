@@ -2,7 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "web/main.js",
-    "web/monitor/main.js",
     "web/control/main.js",
     "web/control/loader.js",
     "web/control/page.js",

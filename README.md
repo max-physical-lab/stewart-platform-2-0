@@ -19,7 +19,7 @@ make -C firmware/g474 test  # G474 韌體 core 的主機單元測試（C99，無
 npm run fw:build       # 建置 DRG ST-10 韌體（PlatformIO 6.1.19 由 uvx 取得，平台與工具鏈版本鎖在 platformio.ini；tools/pio.sh）；燒錄見 firmware/g474/flash.sh（DFU 本身）；有 hub 在跑的燒錄走 `sh tools/fw-flash.sh <bin>`：先（驅動器開著時）`move --target home`，再 `fw settle`（放開、等靜止、寫下靜止姿態；沒有 hub 就報 NOT SETTLED 照燒），再停 hub、燒、起 hub（#938：每次重置都斷驅動器的電，下垂中的腿事後整圈無法判定）；停 hub 到起 hub 這段在自己的 session 跑、忽略 HUP/INT/TERM/PIPE、輸出寫 `$SP2_STATE_DIR/fw-flash/last.log`，呼叫端被殺也會燒完並起 hub（#954）；被 SIGKILL／斷電切斷時留下 `fw-flash/pending`，之後不帶參數跑 `sh tools/fw-flash.sh` 會重燒記下的映像並起 hub
 npm run assets         # 全部生成物：build（STEP → model.glb／collision.npz／stewart.xml…）→ display（model_display.glb）→ servo → space → delivery；重運算一律送 felix：`sh tools/run.sh 6 npm run assets`（[`docs/compute.md`](docs/compute.md)）
 npm run test:changed   # 合併後範圍檢查（不擋合併）：node 全部 + 距離 2 的 pytest（送 felix）；全套 npm test 不跑，除非使用者要求（規則 8）
-npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/script.html（Routine 規劃頁）、/（實機監控頁）、/agent.html（agent 的唯讀頁）
+npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/script.html（Routine 規劃頁）、/（轉到操作頁）、/agent.html（agent 的唯讀頁）
 ```
 
 其他入口（指令全表見 [`docs/workflow.md`](docs/workflow.md)）：
@@ -32,10 +32,9 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 四個頁面，操作分開，各自一份場景：
 
-- **`/control.html`：Playground（使用者操作頁）**。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/ops.json`）。主機 hub（`npm run serve`，Python＋`sp2-daemon`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形、`sp2-daemon` 以 800 Hz 送曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
+- **`/control.html`：Playground（使用者操作頁，`/` 也轉到這裡）**。打開時只觀看，按下命令才取得租約；上方可切換 SIM／REAL。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/ops.json`）。主機 hub（`npm run serve`，Python＋`sp2-daemon`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形、`sp2-daemon` 以 800 Hz 送曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
 - **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`<state>/runs/`，預設 `design/out/runs/`），UI 只加在這頁與另兩個操作頁。
 - **`/script.html`：Routine 規劃頁**。選生成器（`sweep`／`waypoints`／`brown`／`wave`／`excite`）與參數，主機編譯成不可變的動作（取樣表＋雜湊 id），看預覽與曲柄檢查，存檔；此頁只規劃，不下令給機器。動作是不可改的「編譯檔」：另一個幅度就編譯成另一個動作（id 涵蓋編譯時的條件）。要跑：操作頁 Script 卡選已存的動作、Run（沒有參數；主機先帶平台回 home，條件不符就先重判一次）；每次執行都錄製並掛在該動作底下，Recorder 也列出尚未執行的動作。與操作頁同一個 hub 與租約。
-- **`/`：實機監控頁**，完全唯讀：經本 hub 的 `/ws/monitor` 單向轉送 REAL（:8731）的 frame，顯示板子狀態（主機 `host/safety/boardstate.py` 的分層狀態表：哪一層、為什麼、下一步）、六腿驅動與曲柄、連線統計與 3D 姿態；右上開關可關閉（關閉即斷線，REAL 不再為它送 frame）。
 - **`/agent.html`：agent 頁**，純觀看，沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
 
 ## 現況
@@ -74,7 +73,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 |---|---|---|
 | `host/` | 唯一控制器 `host.server`：動詞表、模式、安全閘、校正、錄製、主機端的 `host.client` | [`architecture.md`](docs/architecture.md)（主機、實機與模擬機、停止） |
 | `rtcore/` | Rust 硬即時控制核心工作區（`sp2-core`、`sp2-daemon`）：800 Hz 無鎖控制迴圈與單一實作核心 | [`architecture.md`](docs/architecture.md) |
-| `web/` | 頁面（`index.html` 實機監控、`agent.html` 唯讀、`control.html` 操作、`replay.html` 回放、`script.html` Routine 規劃）與其模組 | [`architecture.md`](docs/architecture.md)（介面、viewer、控制頁） |
+| `web/` | 頁面（`agent.html` 唯讀、`control.html` 操作、`replay.html` 回放、`script.html` Routine 規劃）與其模組 | [`architecture.md`](docs/architecture.md)（介面、viewer、控制頁） |
 | `twin/` | CAD → 資產與 MJCF：STEP 讀取、零件分類、關節量測、GLB、碰撞網格 | [`architecture.md`](docs/architecture.md)（CAD → 資產管線） |
 | `space/` | 動作空間與碰撞：IK 分支追蹤、精確網格碰撞、`motion_space.json` 的生成 | [`architecture.md`](docs/architecture.md)（動作空間的 Python 實作） |
 | `kin/` | 運動學：姿態 ↔ 曲柄角（`CrankIK`、FK）與其 numba 核心 | [`mechanism.md`](docs/mechanism.md) |

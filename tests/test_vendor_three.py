@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "web" / "vendor" / "three"
 # not vendored bytes: the sums file itself, and macOS's Spotlight opt-out marker a machine drops into build/ dirs (.git/info/exclude, never shipped)
 LOCAL = frozenset({"SHA256SUMS", ".metadata_never_index"})
-PAGES = ("index.html", "agent.html", "control.html", "replay.html")
+PAGES = ("agent.html", "control.html", "replay.html")
 # import/export statements start a line (`import {` … `} from 'a'`, `import 'a'`, `export * from 'a'`); dynamic `import('a')`.
 # Anchored to the line start so a URL in a comment ("loaded from 'https://…'") is not an import.
 SPECIFIER = re.compile(

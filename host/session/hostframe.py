@@ -27,7 +27,7 @@ from host.cal import calib
 from host.machine.absent import AbsentMachine
 from host.machine.silence import HEALTH_STALE_S, HostSilence
 from host.contract import verbs
-from host.safety import boardstate, powerrules, powerview
+from host.safety import powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.base.aim import Aim
@@ -202,7 +202,6 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
         "verbs": verbs.hello_verbs(kind),
         "leaseRenewS": LEASE_RENEW_S,
         "powerWords": dict(powerrules.WORDS),
-        "boardStates": {"layers": list(boardstate.LAYERS), "states": boardstate.STATES},
     }
 
 
