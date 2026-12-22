@@ -17,6 +17,7 @@ from tests.realturn_box import (
     PlantCamera,
     Rig,
     boot_machine,
+    brake,
     look_once,
     power_back,
     power_gap,
@@ -100,7 +101,7 @@ def test_stop_without_camera_does_not_confirm_the_reads(tmp_path):
     _still(m)
     power_back(rig)
     assert not any(look_once(rig) for _ in range(5))
-    m.power("stop")
+    brake(m)  # (the reprobe may have released the machine off: off has nothing to brake, fw_power.c stop_from)
     assert not any(look_once(rig) for _ in range(5))
     assert _unconfirmed_named(rig.s.waiting.why, LEG)
     cam.on = True
