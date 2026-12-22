@@ -269,8 +269,12 @@ impl ControlEngine {
         }
     }
 
-    /// Forgets the raw-velocity tracker: the next finite tick re-seeds it instead of averaging a
-    /// velocity across the gap or jump that interrupted the tick stream.
+    /// One deterministic control tick: judge the stall, the turn relabels, the emergency
+    /// stop and the finite clocks first (each may end the tick with nothing driven), then
+    /// fold the status into the trim and encoders, step the active mode (or follow the
+    /// measured cranks while off or lost), and pass the command through the accel guard
+    /// before it is sent. Zero allocation; the output's `power_stop` carries any stop
+    /// this tick decided.
     pub fn step(&mut self, input: TickInput) -> TickOutput {
         let t = input.t;
         let link_t = input.link_t;
