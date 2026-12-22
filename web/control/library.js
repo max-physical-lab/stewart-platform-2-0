@@ -36,11 +36,12 @@ export function library(desk) {
   const listeners = [];
   const td = Object.create(desk);
   td.add = (opts) => {
-    const rec = { inner: null, want: true, why: null, title: opts.title ?? opts.id, pinned: !!opts.pinned };
+    const rec = { inner: null, open: null, want: true, why: null, title: opts.title ?? opts.id, pinned: !!opts.pinned };
     if (rec.pinned)
       on.add(opts.id); // pinned (Power: the page's one E-stop): always on the desk, no ×, not in the menu
     const w = desk.add({ ...opts, onClose: rec.pinned ? null : () => td.tabs.away(opts.id, true) });
     rec.inner = w.show;
+    rec.open = w.open;
     wins.set(opts.id, rec);
     // why: what a window that does not show waits for (the menu says it), e.g. 'Streaming or Move mode'
     w.show = (v, why = null) => {
@@ -68,6 +69,11 @@ export function library(desk) {
       listeners.forEach((fn) => fn(id));
     },
     isAway: (id) => !on.has(id),
+    /** id's content in sight: on the desk, unfolded, over the others */
+    open(id) {
+      td.tabs.away(id, false);
+      wins.get(id)?.open();
+    },
     /** on the desk and its panel wants it: its refusals are seen where they land (refusals.js). A window the desk does not hold (the top
      *  bar, the console) is always shown */
     isShown: (id) => {

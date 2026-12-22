@@ -17,4 +17,12 @@
 /* the highlighted row keeps the accent on hover too: the kit hover tint (.btn:hover, 0,4,0) would win the plain rule (rows are never focused: tabindex -1) */
 .pal-list li.sel > .pal-row, .pal-list li.sel > .pal-row:hover { background: var(--accent); color: var(--accent-ink); }
 .pal-list li.sel small { color: var(--accent-ink); }
-.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ⌘K's light on the control it found (web/control/spotlight.js): the palette's own dim goes on, closes in on the control and fades. Under
+   prefers-reduced-motion it only fades. */
+.spot { position: fixed; z-index: 1300; pointer-events: none; box-sizing: border-box; left: calc(var(--spot-x) - 6px); top: calc(var(--spot-y) - 6px);
+  width: calc(var(--spot-w) + 12px); height: calc(var(--spot-h) + 12px); border-radius: var(--radius-control); opacity: 0;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax color-mix(in srgb, var(--panel) 50%, transparent);
+  animation: spot-fade var(--spot-ms) ease-in-out, spot-close calc(var(--spot-ms) * 0.3) cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes spot-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes spot-close { from { transform: scale(1.35); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .spot { animation-name: spot-fade, none; } }

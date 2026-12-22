@@ -181,3 +181,15 @@ test('a strip tile whose grow has no room is restored (its size and the column w
     assert.ok(alarms().includes('no room: drives'), `the desk says so: ${alarms()}`);
   } finally { done(); }
 });
+
+test('open brings a window\'s content in sight: a folded one unfolds, and it lies over the others', () => {
+  const { wins, done } = deskWith(['target', 'pitcher']);
+  const z = (w) => Number(w.root.style.getPropertyValue('--win-z'));
+  try {
+    wins.pitcher.root.dispatchEvent(new Event('pointerdown'));
+    assert.ok(z(wins.pitcher) > z(wins.target));
+    wins.target.open();
+    assert.ok(z(wins.target) > z(wins.pitcher));
+    assert.notEqual(wins.target.size(), 'c');
+  } finally { done(); }
+});

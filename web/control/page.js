@@ -137,7 +137,7 @@ export function build(app, link, first) {
   const poseCtl = poseControl(desk, { sw, pose, script, ballDash: catcher.panel, slot: targetReason });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
   lib = libraryMenu(desk);
-  const pal = palette(); // Components (library.js); ⌘K (palette.js)
+  const pal = palette({ windows: { item: (id) => desk.tabs.item(id), open: (id) => desk.tabs.open(id) } }); // Components (library.js); ⌘K (palette.js)
   document.body.append(pal.root);
   document.addEventListener('keydown', pal.shortcut);
   const { timeline, drives, camera: camPanel, sample } = instrumentsPanel(desk, app, feed, first, { machine: power, disturbs, catcher }); // panels/instruments.js
