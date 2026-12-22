@@ -102,6 +102,15 @@ test('the hand turns an output on from off, and off at 0; the switch then brings
   assert.equal(Number(t.range.value), 0.5);
 });
 
+test('a drag that ends where it began is let go of like any other: its level is the one kept', () => {
+  const t = build(), lamp = t.root.querySelectorAll('input[type=range]')[1];
+  t.panel.reply(lit(0.5, 'get'));
+  drag(lamp, 0.6, 0.5);
+  release(lamp);
+  frame();
+  assert.deepEqual(t.sent.map(({ level, live }) => [level, live]), [[0.6, true], [0.5, undefined]]);
+});
+
 test('the slider starts where the board is', () => {
   const t = build();
   t.panel.reply(answer('get', board(145, 0.145, false, 0.35)));
