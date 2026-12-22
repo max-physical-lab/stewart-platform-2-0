@@ -43,7 +43,7 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     # uv: ruff format rewrites nothing; source.affected reaches one test. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
     (bin_dir / "uv").write_text('#!/bin/sh\ncase "$*" in *source.affected*) echo tests/test_x.py ;; esac\nexit 0\n')
-    # test_rc -1: the first `test` fails naming tests/test_x.py, the rerun passes (a load-sensitive test)
+    # test_rc -1: the first `test` fails naming the one reached file, the rerun passes (a load-sensitive test)
     first_rc, then_rc = (1, 0) if test_rc == -1 else (test_rc, test_rc)
     (bin_dir / "jobdesk").write_text(
         '#!/bin/sh\n[ "$1" = test ] || exit 0\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
