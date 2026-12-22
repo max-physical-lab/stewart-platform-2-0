@@ -146,19 +146,6 @@ impl JitterStats {
     }
 }
 
-fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
-    if !ok {
-        return "command rejected by control engine";
-    }
-    match cmd {
-        EngineCmd::Stop => "stop",
-        EngineCmd::Hold => "hold",
-        EngineCmd::StartTrajectory { .. } => "started",
-        EngineCmd::SetPoseTarget { .. } => "pose",
-        EngineCmd::SetCalZero(_) => "cal set",
-    }
-}
-
 /// The link as the loop last heard it: up, and whether the board reports its host-silence hold (SC3, #1199).
 #[derive(Debug, Clone, Copy, Default)]
 struct LinkFlags {
@@ -300,15 +287,16 @@ fn intake(
                     }
                     _ => engine.apply_cmd(cmd),
                 };
-                (ok, cmd_reply_code(cmd, ok))
+                (ok, recovery::cmd_reply_code(engine, cmd, ok))
             }
             RtAction::StartRecovery {
                 traj_id,
                 expires_at,
-            } => (
-                driving_allowed && recovery_command(engine, flags, time, traj_id, expires_at, true),
-                "start recovery",
-            ),
+            } => {
+                let ok = driving_allowed
+                    && recovery_command(engine, flags, time, traj_id, expires_at, true);
+                (ok, recovery::recovery_reply_code(engine, ok))
+            }
             RtAction::RenewRecovery {
                 traj_id,
                 expires_at,
@@ -674,9 +662,9 @@ mod tests {
     use crate::protocol::IpcEvent;
     use crate::rig::symmetric_ik;
 
-    const DT: f64 = 1.0 / 800.0;
+    pub(super) const DT: f64 = 1.0 / 800.0;
 
-    fn status(seq: u16, board: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+    pub(super) fn status(seq: u16, board: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
         StatusSnapshot {
             seq,
             board_state: board,
@@ -712,12 +700,12 @@ mod tests {
     }
 
     /// The daemon's channels, with the test holding the near ends it feeds and the far ends it reads.
-    struct Bench {
-        engine: ControlEngine,
+    pub(super) struct Bench {
+        pub(super) engine: ControlEngine,
         ch: RtChannels,
         serial: Producer<SerialToRt>,
         cmds: Producer<RtCommand>,
-        trajs: Producer<StagedTrajectory>,
+        pub(super) trajs: Producer<StagedTrajectory>,
         imu: Producer<ImuFeed>,
         events: Consumer<RtEvent>,
         _far_ends: (
@@ -726,7 +714,7 @@ mod tests {
             Consumer<TelemetrySnapshot>,
             Consumer<TapeSample>,
         ),
-        flags: LinkFlags,
+        pub(super) flags: LinkFlags,
         latest: Option<StatusSnapshot>,
         estop: AtomicU64,
         /// The cause of the stop the last tick decided (`control_step`).
@@ -734,7 +722,7 @@ mod tests {
     }
 
     impl Bench {
-        fn new(engine: ControlEngine) -> Self {
+        pub(super) fn new(engine: ControlEngine) -> Self {
             let (serial, serial_rx) = RingBuffer::new(64);
             let (imu, imu_rx) = RingBuffer::new(64);
             let (serial_tx, serial_out) = RingBuffer::new(64);
@@ -778,12 +766,12 @@ mod tests {
         }
 
         /// One loop tick as `run_rt_thread` runs it: the serial message (if any), then intake, then the step.
-        fn tick(&mut self, now: f64, fresh: Option<StatusSnapshot>) {
+        pub(super) fn tick(&mut self, now: f64, fresh: Option<StatusSnapshot>) {
             self.tick_at(now, now, fresh);
         }
 
         /// The same tick with the link clock at `link_now`, which is not the tag `now` (the plant's clock holds or runs ahead).
-        fn tick_at(
+        pub(super) fn tick_at(
             &mut self,
             now: f64,
             link_now: f64,
@@ -832,7 +820,7 @@ mod tests {
         }
 
         /// Off, Off, On, On: the engine reaches `MachineState::On` at the pose `q`.
-        fn bring_on(&mut self, q: [f64; LEGS], t: &mut f64) {
+        pub(super) fn bring_on(&mut self, q: [f64; LEGS], t: &mut f64) {
             for k in 0..4u16 {
                 *t += DT;
                 let board = if k < 2 {
@@ -850,7 +838,7 @@ mod tests {
             self.load_plan(ipc_id, false);
         }
 
-        fn load_plan(&mut self, ipc_id: u64, recovery: bool) {
+        pub(super) fn load_plan(&mut self, ipc_id: u64, recovery: bool) {
             let poses = (0..=64)
                 .map(|k| {
                     let step = f64::from(k);
@@ -869,11 +857,11 @@ mod tests {
             );
         }
 
-        fn cmd(&mut self, ipc_id: u64, cmd: EngineCmd) {
+        pub(super) fn cmd(&mut self, ipc_id: u64, cmd: EngineCmd) {
             self.action(ipc_id, RtAction::Engine(cmd));
         }
 
-        fn action(&mut self, ipc_id: u64, action: RtAction) {
+        pub(super) fn action(&mut self, ipc_id: u64, action: RtAction) {
             assert!(
                 self.cmds
                     .push(RtCommand {
@@ -884,7 +872,7 @@ mod tests {
             );
         }
 
-        fn replies(&mut self) -> Vec<RtEvent> {
+        pub(super) fn replies(&mut self) -> Vec<RtEvent> {
             let events = &mut self.events;
             std::iter::from_fn(|| events.pop().ok()).collect()
         }
