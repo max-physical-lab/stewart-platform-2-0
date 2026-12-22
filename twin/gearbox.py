@@ -327,7 +327,9 @@ def load(step: Path) -> tuple[list[Part], dict]:
     try:
         cache.parent.mkdir(parents=True, exist_ok=True)
         body = json.dumps(stored).encode()
-        durable.write_file(cache, lambda out: out.write(body), fullsync=False)  # a cache: lost on a crash, it is made again
+        durable.write_file(
+            cache, lambda out: out.write(body), fullsync=False
+        )  # a cache: lost on a crash, it is made again
         for old in sorted(cache.parent.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[_SPEC_KEEP:]:
             old.unlink(missing_ok=True)
     except OSError as e:

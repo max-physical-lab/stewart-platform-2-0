@@ -116,7 +116,9 @@ def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_an
         session=SimpleNamespace(
             machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
             host=SimpleNamespace(mode=None),
-            calib_path=str(tmp_path / "calibration.json"),  # (the guard's pending check reads the store; no file: nothing pending)
+            calib_path=str(
+                tmp_path / "calibration.json"
+            ),  # (the guard's pending check reads the store; no file: nothing pending)
             geom=None,
         ),
         hold=held.append,
