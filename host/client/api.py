@@ -32,7 +32,7 @@ from host.base import tracking  # the one score of a motion (host/base/tracking.
 from host.base.rigdata import PARK_POSE, at_park  # (a park's target and the one at-park rule)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from .powerwait import answered, left_of
+from .powerwait import answered, left_of, stop_answered
 from .digest import RestHold, busy
 from .reasons import outcome_of, saved_as, short_why, stale_reads, written
 
@@ -370,7 +370,7 @@ class Client:
             start = time.monotonic()
             self.ask({"type": "power", "action": "stop", **fields}, timeout=timeout, stir=False)
             if not self.wait_until(
-                lambda: self._frame is not None and answered(self._frame, ("stopped",), None),
+                lambda: self._frame is not None and stop_answered(self._frame),
                 max(0.0, timeout - (time.monotonic() - start)),
                 "stopped after the board accepted Stop",
             ):
