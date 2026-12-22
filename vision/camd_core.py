@@ -23,7 +23,9 @@ import cv2
 import numpy as np
 
 from core import paths
-from hwc.ops.jsonlog import event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
+from hwc.ops.jsonlog import (
+    event,
+)  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from . import camd_age, camd_recorder
 from .camd_age import FrameAgeTracker
