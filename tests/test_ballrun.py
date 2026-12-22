@@ -6,7 +6,18 @@ import numpy as np
 import pytest
 
 from bench.ballvideo import clock_offset
-from bench.ballrun import ball_frames, camera_tau, goal_steps, goals_at, outside_force, placed, pooled, pushes, returns, summary
+from bench.ballrun import (
+    ball_frames,
+    camera_tau,
+    goal_steps,
+    goals_at,
+    outside_force,
+    placed,
+    pooled,
+    pushes,
+    returns,
+    summary,
+)
 
 
 def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
