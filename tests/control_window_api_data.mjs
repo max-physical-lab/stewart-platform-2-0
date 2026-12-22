@@ -14,7 +14,7 @@ export const SNAPSHOT = {
   'camPanel': ['hello:function', 'overlay:function'],
   'camera': ['aim:function', 'controls:object', 'focus:function', 'home:function', 'look:function', 'now:function', 'stop:function', 'turning:function'],
   'catcher': ['ball:function', 'card:object', 'failed:function', 'frame:function', 'hello:function', 'preview:function', 'show:function', 'status:function', 'thrown:function', 'panel:object'],
-  'desk': ['add:function', 'dispose:function', 'ready:function', 'reset:function', 'tabs:object'],
+  'desk': ['add:function', 'dispose:function', 'only:function', 'ready:function', 'reset:function', 'tabs:object'],
   'disturbs': ['status:object', 'failed:function', 'frame:function', 'hello:function', 'sample:function'],
   'drives': ['configure:function', 'update:function'],
   'gate': ['changed:function', 'facts:function', 'on:function', 'subscribers:function', 'why:function'],
@@ -365,6 +365,8 @@ export const UNITS = {
     'store.subscribe',
     'recorder.playing',
     'store.subscribe',
+    'desk.only',
+    'layoutOf',
     'URLSearchParams',
   ],
   'helloOf': [
@@ -443,7 +445,7 @@ export const UNITS = {
 };
 
 // ---- the desk (web/control/win/desk.js through library.js), its tabs, and a desk window ----
-export const DESK = ['add', 'dispose', 'ready', 'reset', 'tabs'];
+export const DESK = ['add', 'dispose', 'only', 'ready', 'reset', 'tabs'];
 export const DESK_TABS = ['away', 'isAway', 'isShown', 'item', 'offer', 'onChange', 'open'];
 export const DESK_WIN = ['body', 'open', 'root', 'show', 'size'];
 

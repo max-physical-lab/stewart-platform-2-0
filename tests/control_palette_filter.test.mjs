@@ -225,3 +225,12 @@ test('picking a control leaves what has the page to itself (a recording playing)
   assert.deepEqual(left, [0]);
   window.dispatchEvent(new Event('pointerdown'));
 });
+
+test('what is typed is a control\'s own name before its window\'s', () => {
+  const p = mount({ controls: () => [control('Fan', 'Fan & lamp', ''), control('Lamp', 'Fan & lamp', '')] });
+  p.open(true);
+  const input = p.root.querySelector('input');
+  input.value = 'lamp';
+  input.dispatchEvent(new Event('input'));
+  assert.deepEqual(rows(p).map((b) => b.querySelector('b').textContent), ['Lamp', 'Fan']);
+});

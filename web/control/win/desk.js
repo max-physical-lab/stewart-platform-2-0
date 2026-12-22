@@ -40,6 +40,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   const wins = new Map(); // id -> window
   const observers = []; // every window's ResizeObserver (dispose)
   let saved = loadPlan(key); // {id: {a: anchor, s: size}} | null: the plan's (web/control/win/saved.js)
+  let only = /** @type {((id: string) => boolean) | null} */ (null), before = /** @type {Map<string, string> | null} */ (null); // `keep`: which windows have the desk to themselves, and every window's size before
   let z = 1, queued = 0, missed = false; // missed: a layout skipped while dragging
   const phone = window.matchMedia(PHONE);
   const narrow = window.matchMedia(`(max-width: ${STRIP_MAX - 1}px)`);
@@ -156,6 +157,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       place(w, p.x, p.y);
     }
   }
+  // on the page: shown by its panel, and not standing aside for those that have the desk to themselves
+  const paint = (w) => {
+    w.root.hidden = w.off || (only !== null && !only(w.id));
+  };
   function arrange(resize = false) {
     queued = 0;
     if (dragger.busy()) {
@@ -258,6 +263,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     const w = windowNodes({ id, kind, title, nameWhenOpen, sizes, widths, head, end, body, sized, onClose }, { step });
     const { root: r, head: hd, grip } = w;
     wins.set(id, w);
+    w.off = r.hidden; // its panel, or the person, has it off the desk
+    paint(w);
     grip.addEventListener('pointerdown', (e) => dragger.grab(w, grip, e));
     // the head's blank room drags too; a drag's moves reach the window (pointer capture), so it hears them all
     hd.addEventListener('pointerdown', (e) => {
@@ -270,7 +277,6 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     r.addEventListener('pointerdown', () => lift(w), true);
     if (layoutOf(id)?.safety)
       setVar(r, '--win-z', 1000);
-    r.toggleAttribute('data-recorded', !!layoutOf(id)?.recorded);
     setSize(w, layoutOf(id)?.size ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again; a user's window keeps its corner, and what it then covers gives way (a strip tile: the strip does)
@@ -290,9 +296,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       root: r, body: w.body,
       size: () => w.size,
       show(on) {
-        if (r.hidden === !on)
+        if (w.off === !on)
           return;
-        r.hidden = !on;
+        w.off = !on;
+        paint(w);
         if (on)
           lift(w);
         arrange(true); // placed now: a window shown is never seen where it was not yet laid out (a queued layout can wait)
@@ -338,6 +345,25 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       persist(key, null);
       arrange(true);
     }, // what is shown, packed to the edges (the user's places forgotten)
+    /** The desk is only for the windows `keep` names, laid out as if there were no others (each as the person sized it, else at its plan's size);
+     *  null: every window is back at the size it had. */
+    only(keep) {
+      if (keep === null && only === null)
+        return;
+      const first = keep !== null && before === null;
+      only = keep;
+      if (first)
+        before = new Map([...wins.values()].map((w) => [w.id, w.size]));
+      for (const w of wins.values()) {
+        paint(w);
+        const s = keep === null ? before?.get(w.id) : first && !w.root.hidden && !saved?.[w.id] ? layoutOf(w.id)?.size : null;
+        if (s)
+          setSize(w, s);
+      }
+      if (keep === null)
+        before = null;
+      arrange(true);
+    },
     // the observers and listeners go, and the desk's elements with them (the page is torn down)
     dispose() {
       for (const o of [...observers, bandRO])

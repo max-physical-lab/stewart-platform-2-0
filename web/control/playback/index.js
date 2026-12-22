@@ -71,11 +71,11 @@ export function makePlayback({ bus, store, feed, origin, say, hooks, load = load
       exit();
     doc = got;
     last = -1;
+    bar.open(got.title ?? name, got.kind, got.T); // (first: the desk is laid out under it as the state says a recording plays)
     store.setPlayback(name);
     bus.play(true);
     feed.clear();
     hooks.enter();
-    bar.open(got.title ?? name, got.kind, got.T);
     player.load(runOf(got));
     player.play(); // (a press of Play plays)
     bar.playing(player.playing());
