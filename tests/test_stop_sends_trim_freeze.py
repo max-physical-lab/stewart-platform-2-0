@@ -6,11 +6,13 @@ never refuses the Stop: the Stop still stops, and the failure is recorded on the
 logged (rule 13), never silent."""
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
 import numpy as np
 
+from host.base.clock import Clock
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.rtrun import RtRunner
 from host.served.stopadmission import StopAdmission, TrimFreeze
@@ -90,7 +92,7 @@ def _runner(rpc, rows):
     machine = resting_machine()
     machine.client = SimpleNamespace(connected=True, rpc=rpc)
     log = SimpleNamespace(add=lambda kind, **kw: rows.append((kind, kw)))
-    return RtRunner(None, machine, SimpleNamespace(now=lambda: 0.0), 400.0, log)
+    return RtRunner(None, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0, log)
 
 
 def test_the_runner_sends_freeze_trim_to_the_daemon():
@@ -121,29 +123,33 @@ def test_a_frozen_holds_tail_sends_no_pose_target_that_would_thaw_the_daemon():
     class _Host:
         def __init__(self):
             self.power, self.setpoint, self.freeze = "on", np.zeros(6), FreezeCell()
+            self.mode = Hold(np.zeros(6), "stop")
 
         @property
         def trim_frozen(self) -> bool:
             return self.freeze.value
 
     host = _Host()
-    runner = RtRunner(host, SimpleNamespace(client=None), SimpleNamespace(now=lambda: 0.0), 400.0)
-    mode = Hold(np.zeros(6), None)
-    send_hold, pose_vec = runner._step_hold(mode)
-    assert pose_vec is not None, "control: an unfrozen tail sends its settle target"
+    sent: list = []
+    machine = resting_machine()
+    machine.client = SimpleNamespace(
+        connected=True,
+        rpc=lambda cmd, timeout_s=None: "trim frozen",
+        send_pose_target=lambda vec, ttl: sent.append(vec),
+    )
+    runner = RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0)
+    runner.forward_mode()
+    assert len(sent) == 1, "control: an unfrozen tail sends its settle target"
     host.freeze.value = True
-    send_hold, pose_vec = runner._step_hold(mode)
-    assert (send_hold, pose_vec) == (False, None), "a frozen hold's tail sent pose traffic"
+    runner.forward_mode()
+    assert len(sent) == 1, "a frozen hold's tail sent pose traffic"
     # The latch: once a freeze is on its way the tail stays silent even while the mirror still
     # reads unfrozen, or a pose target lands after the freeze and thaws it again in the daemon.
     host.freeze.value = False
-    machine = resting_machine()
-    machine.client = SimpleNamespace(connected=True, rpc=lambda cmd, timeout_s=None: "trim frozen")
-    runner.machine = machine
     runner.freeze_trim()
     host.freeze.value = False  # the mirror has not caught up yet
-    send_hold, pose_vec = runner._step_hold(mode)
-    assert (send_hold, pose_vec) == (False, None), "the tail sent pose traffic during an unmirrored freeze"
+    runner.forward_mode()
+    assert len(sent) == 1, "the tail sent pose traffic during an unmirrored freeze"
 
 
 def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_stops():
@@ -162,7 +168,7 @@ def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_s
     assert stops.run_stop({"type": "stopScript"}) == "stopped"
     assert runner.trim_freeze_failed is None
 
-    runner.machine.client = None
+    cast(Any, runner.machine).client = None
     stops.tokens = 1
     assert stops.run_stop({"type": "stopScript"}) == "stopped", "a dead daemon refused the Stop"
     assert runner.trim_freeze_failed is not None and "trim_freeze_failed" in [k for k, _ in rows]
