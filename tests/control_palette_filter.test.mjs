@@ -5,7 +5,11 @@ import { test } from 'node:test';
 import { install, listeners } from './dom.mjs';
 
 install();
+globalThis.requestAnimationFrame ??= () => 0;
+globalThis.cancelAnimationFrame ??= () => {};
 const { pageControls, palette } = await import('../web/control/palette.js');
+const { policy } = await import('../web/control/policy.js');
+const lights = () => document.querySelectorAll('.spot').length;
 // the palette is on the page (a browser focuses only a node in the document): mounted in the body, as the console mounts it
 const mount = (o = undefined) => { const p = palette(o); document.body.append(p.root); return p; };
 
@@ -157,4 +161,55 @@ test('a group is its controls, not one row of their words run together; an icon 
     + '<label data-verb="sim.kind"><select aria-label="Ball"><option>golf</option><option>tennis</option></select></label>';
   document.body.append(win);
   assert.deepEqual(pageControls().map((c) => c.name), ['Take the ball away', 'Drag', 'Hit', 'Ball']);
+});
+
+// ---- the light on the control it found (spotlight.js), and the window it is in ----
+const closedWindow = (want) => {
+  document.body.replaceChildren();
+  const win = document.createElement('div');
+  win.className = 'win';
+  win.id = 'win-recorder';
+  win.hidden = true;
+  win.innerHTML = '<span class="name">Recorder</span><button data-verb="rec.start">Record</button><button data-verb="rec.end" hidden>End</button>';
+  document.body.append(win);
+  const opened = [];
+  return { win, opened, windows: { item: (id) => (id === 'recorder' ? { want } : null), open: (id) => { opened.push(id); win.hidden = false; } } };
+};
+
+test('a control in a window that is off the desk is found, and picking it opens the window; what the window itself hides, or a window that waits for its mode, is not', () => {
+  const { win, opened, windows } = closedWindow(true);
+  const p = mount({ windows });
+  p.open(true);
+  assert.deepEqual(rows(p).map((b) => b.querySelector('b').textContent), ['Record']);
+  rows(p)[0].click();
+  assert.deepEqual([opened, win.hidden, document.activeElement.textContent], [['recorder'], false, 'Record']);
+  assert.deepEqual(pageControls(closedWindow(false).windows), []);
+});
+
+test('the light goes by itself, at once at a press or a key, and there is one at a time', async () => {
+  const pickOne = () => { const p = mount({ controls: () => [ROWS[0]] }); p.open(true); rows(p)[0].click(); };
+  document.body.replaceChildren(ROWS[0].node);
+  pickOne();
+  pickOne();
+  assert.equal(lights(), 1);
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true }));
+  assert.equal(lights(), 1, 'the Enter that picked it, still held, does not end it');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(lights(), 0);
+  pickOne();
+  window.dispatchEvent(new Event('pointerdown'));
+  assert.equal(lights(), 0);
+  pickOne();
+  await new Promise((r) => { setTimeout(r, policy.spotlight.ms + 100); });
+  assert.equal(lights(), 0, 'nothing is left on the page');
+  assert.equal(ROWS[0].node.className, '', 'nor on the control');
+});
+
+test('the Enter that picks, held or not, never reaches the control it moved to; the next press does', () => {
+  const p = mount({ controls: () => [ROWS[0]] });
+  p.open(true);
+  const press = (target, repeat) => { const e = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }); target.dispatchEvent(e); return e.defaultPrevented; };
+  assert.equal(press(p.root.querySelector('input'), false), true);
+  assert.equal(document.activeElement, ROWS[0].node);
+  assert.deepEqual([press(ROWS[0].node, true), press(ROWS[0].node, true), press(ROWS[0].node, false), press(ROWS[0].node, true)], [true, true, false, false]);
 });

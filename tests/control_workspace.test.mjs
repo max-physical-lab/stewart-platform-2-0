@@ -40,7 +40,9 @@ test('a window shows while it is on the desk and its panel wants it; any group m
 });
 
 // a control of the page as the palette picks it: the palette scrolls it into view and focuses it
-const controlNode = () => ({ scrolled: 0, focused: 0, scrollIntoView() { this.scrolled++; }, focus() { this.focused++; }, classList: { add() {} } });
+const controlNode = () => Object.assign(document.createElement('button'), { scrolled: 0, focused: 0, scrollIntoView() { this.scrolled++; }, focus() { this.focused++; } });
+globalThis.requestAnimationFrame ??= () => 0;
+globalThis.cancelAnimationFrame ??= () => {};
 
 test('the palette lists the page\'s controls by their words and window, filters them, and moves to one (it has no sender)', () => {
   const pause = controlNode(), drag = controlNode();
