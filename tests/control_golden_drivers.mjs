@@ -252,8 +252,7 @@ export const drivers = {
 
   'move.go': () => {
     const { link, wire } = line();
-    const m = movePanel({ reason: laneFor(),  running: link.up, go: (target, speed) => cmd.run(link.send, 'move', null, { target, speed }), getTarget: () => POSE, check: () => {}, decided: () => true });
-    m.verdict('clear');
+    const m = movePanel({ reason: laneFor(),  running: link.up, go: (target, speed) => cmd.run(link.send, 'move', null, { target, speed }), getTarget: () => POSE, decided: () => true });
     m.tail[1].dispatchEvent(new Event('click'));
     return wire();
   },

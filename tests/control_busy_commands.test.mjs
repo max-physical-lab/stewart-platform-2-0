@@ -199,9 +199,8 @@ test('Run: the running script ends the busy (started); a refusal ends it and sho
 test('Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it', () => {
   const sent = [];
   const p = movePanel({ reason: laneFor(),  running: () => true, go: (target, speed) => cmd.run((m) => sent.push(noAsk(m)), 'move', null, { target, speed }),
-    getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
+    getTarget: () => [1, 2, 3, 0, 0, 0] });
   const [job] = p.notes;
-  p.verdict('clear');
   p.tail[1].dispatchEvent(new Event('click'));
   assert.equal(sent.length, 1);
   assert.match(job.textContent, /^Planning/, 'the same frame as the press');

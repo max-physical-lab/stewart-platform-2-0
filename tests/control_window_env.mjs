@@ -70,8 +70,8 @@ export function makeApp(rig) {
     later() {}, moved() {}, stage }, ['THREE', 'scene', 'camera', 'renderer', 'target', 'view', 'render', 'flush', 'addPass', 'later', 'moved', 'stage']);
   const parts = new Map([...rig.platform.ids, ...rig.legs.flatMap((g) => Object.values(g.bodies).map((ids) => ids[0]))]
     .map((id) => [id, { geometry: new THREE.BoxGeometry(1, 1, 1) }]));
-  return declared('app', { v, rig, parts: { byId: parts }, catalog: { parts: [] }, collision: { report: () => new Promise(() => {}) },
-    kin: { place() {} } }, ['v', 'rig', 'parts', 'catalog', 'collision', 'kin']);
+  return declared('app', { v, rig, parts: { byId: parts }, catalog: { parts: [] },
+    kin: { place() {} } }, ['v', 'rig', 'parts', 'catalog', 'kin']);
 }
 
 // the six-leg synthetic rig of tests/control_ghost.test.mjs (its bodies, joints and mounts)

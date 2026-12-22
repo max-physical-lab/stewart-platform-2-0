@@ -33,12 +33,14 @@ const { STRIP_MAX } = await import('../web/control/win/strip.js');
 const { PLAN } = await import('../web/control/plan.js');
 const { layoutOf } = await import('../web/control/window/registry.js');
 
+// the page's plan with one more window in the left column (no such window in the registry): enough to overfill it at 800 px
+const CROWDED = { ...PLAN, left: PLAN.left.toSpliced(2, 0, 'spare') };
 const WIDTH = { s: 260, m: 340, l: 420 };
 let seq = 0;
 // a desk with the registry's plan, the given windows added (their registry sizes and kinds), and laid out once
 function deskWith(ids, narrow = false, sizes = {}) {
   narrowView = narrow;
-  const desk = makeDesk({ plan: PLAN, key: `test.desk.${seq++}` });
+  const desk = makeDesk({ plan: CROWDED, key: `test.desk.${seq++}` });
   const wins = {};
   for (const id of ids) {
     const l = layoutOf(id);
@@ -48,12 +50,12 @@ function deskWith(ids, narrow = false, sizes = {}) {
   desk.ready();
   return { desk, wins, done: () => { desk.dispose(); narrowView = false; } };
 }
-const LEFT = ['power', 'target', 'collision', 'pitcher', 'disturb'];
+const LEFT = ['power', 'target', 'spare', 'pitcher', 'disturb'];
 
 test('the desk floor is the layout\'s min: a window with a min is never fitted below it, one without steps down to its first size', () => {
   const { wins, done } = deskWith([...LEFT, 'fan']);
   try {
-    // six windows of the registry\'s size (m) in a column of an 800 px view: the fit steps the shrink list down, then the columns from the bottom up
+    // six windows at m in a column of an 800 px view: the fit steps the shrink list down, then the columns from the bottom up
     assert.equal(wins.pitcher.size(), 's', 'pitcher (no min, shrink rank 1) steps down to its first size');
     assert.equal(wins.target.size(), 'm', 'target (min m) keeps its min');
     assert.equal(wins.power.size(), 'm', 'power (min m) keeps its min');
@@ -88,7 +90,7 @@ test('a squeezed window (disturb, squeeze 160) gets a max height and a scrolling
 });
 
 test('the safety window (power) is above every other window: its z-index is the safety band, the others are below it', () => {
-  const { wins, done } = deskWith(['power', 'target', 'collision']);
+  const { wins, done } = deskWith(['power', 'target', 'pitcher']);
   try {
     assert.equal(wins.power.root.style.getPropertyValue('--win-z'), '1000');
     assert.ok(Number(wins.target.root.style.getPropertyValue('--win-z')) < 1000, `target z ${wins.target.root.style.getPropertyValue('--win-z')}`);
@@ -142,13 +144,13 @@ test('a strip tile grows in place: its press changes its size and saves nothing 
 });
 
 test('the safety window stays above the others after they are lifted (the z of a lifted window is 1000 + its own only for power)', () => {
-  const { wins, done } = deskWith(['power', 'target', 'collision']);
+  const { wins, done } = deskWith(['power', 'target', 'pitcher']);
   const press = (w) => w.root.dispatchEvent(new Event('pointerdown'));
   try {
-    press(wins.power); press(wins.target); press(wins.collision);
+    press(wins.power); press(wins.target); press(wins.pitcher);
     const z = (w) => Number(w.root.style.getPropertyValue('--win-z'));
     assert.ok(z(wins.power) >= 1000, `power ${z(wins.power)}`);
-    assert.ok(z(wins.power) > z(wins.target) && z(wins.power) > z(wins.collision), 'power is above every lifted window');
+    assert.ok(z(wins.power) > z(wins.target) && z(wins.power) > z(wins.pitcher), 'power is above every lifted window');
   } finally { done(); }
 });
 

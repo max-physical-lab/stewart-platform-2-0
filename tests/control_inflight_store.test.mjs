@@ -98,9 +98,8 @@ test('a Go the link refuses at once leaves no planning row: the refusal ends the
   let p = null;
   p = movePanel({ reason: laneFor(),  running: () => true,
     go: (target, speed) => cmd.run((m) => { inflight.refuse('move', null, m.ask); p.failed('the target is out of reach'); }, 'move', null, { target, speed }),
-    getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
+    getTarget: () => [1, 2, 3, 0, 0, 0] });
   const [job] = p.notes;
-  p.verdict('clear');
   click(p.tail[1]);
   assert.equal(job.hidden, true, 'refused at once: no planning row');
   assert.equal(inflight.get('move').state, 'refused');
@@ -109,9 +108,8 @@ test('a Go the link refuses at once leaves no planning row: the refusal ends the
 test('the planned reply ends the Go wait (shown), and the row says it was planned in', () => {
   const sent = [];
   const p = movePanel({ reason: laneFor(),  running: () => true, go: (target, speed) => cmd.run((m) => sent.push(m), 'move', null, { target, speed }),
-    getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
+    getTarget: () => [1, 2, 3, 0, 0, 0] });
   const [, , info] = p.notes;
-  p.verdict('clear');
   click(p.tail[1]);
   assert.equal(inflight.asking('move'), true);
   p.planned({ T: 1.25, Tmin: 0.5, binding: { kind: 'speed', leg: 2 } });

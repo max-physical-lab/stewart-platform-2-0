@@ -27,7 +27,7 @@ test('every registry window is bound on the page, in registry order, with gate, 
 });
 
 test('the desk\'s windows are the ones the page puts on the desk: each has its desk window (the registry names no other)', () => {
-  for (const id of ['power', 'target', 'collision', 'pitcher', 'disturb', 'fan', 'drives', 'tracking', 'camera', 'recorder', 'time']) {
+  for (const id of ['power', 'target', 'pitcher', 'disturb', 'fan', 'drives', 'tracking', 'camera', 'recorder', 'time']) {
     assert.ok(WINDOW_IDS.includes(id), `${id} is a registry window`);
   }
   assert.ok(!WINDOW_IDS.includes('legs'), 'the crank bench has no platform window');
@@ -177,7 +177,7 @@ const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows 
 import { PLAN } from '../web/control/plan.js';
 
 test('the desk\'s columns, bottom fill and narrow view are the plan (derived from the registry\'s columns)', () => {
-  assert.deepEqual(PLAN.left, ['power', 'target', 'collision', 'pitcher', 'disturb', 'fan']);
+  assert.deepEqual(PLAN.left, ['power', 'target', 'pitcher', 'disturb', 'fan']);
   assert.deepEqual(PLAN.right, ['drives', 'tracking', 'camera', 'recorder']);
   assert.deepEqual(PLAN.bottom, ['time']);
   assert.equal(PLAN.fill, 'time');
@@ -185,8 +185,8 @@ test('the desk\'s columns, bottom fill and narrow view are the plan (derived fro
 });
 
 test('the shrink list, the instrument strip, the squeeze and the safety windows are the layouts\' ranks (the desk\'s order)', () => {
-  assert.deepEqual(shrinkIds(false), ['pitcher', 'collision', 'time', 'tracking', 'drives', 'camera', 'recorder']);
-  assert.deepEqual(shrinkIds(true), ['pitcher', 'collision']);
+  assert.deepEqual(shrinkIds(false), ['pitcher', 'time', 'tracking', 'drives', 'camera', 'recorder']);
+  assert.deepEqual(shrinkIds(true), ['pitcher']);
   assert.deepEqual(stripIds(), ['drives', 'tracking', 'time', 'camera']);
   assert.deepEqual(squeezeIds(), ['disturb']);
   assert.deepEqual(WINDOW_IDS.filter((id) => layoutOf(id)?.safety), ['power']);
@@ -201,7 +201,7 @@ test('the mins: the desk\'s and the narrow view\'s, per window (a window with no
 });
 
 test('the page\'s desk windows take a size from their layout (the fit may step one down: never a size they lack)', () => {
-  for (const w of [win.collision, win.catcher.card.win]) assert.ok(['s', 'm', 'l'].includes(w.size()), `size ${w.size()}`);
+  for (const w of [win.catcher.card.win]) assert.ok(['s', 'm', 'l'].includes(w.size()), `size ${w.size()}`);
 });
 
 test('a change of the gate\'s facts calls every window\'s gate, in the registry order (each gate spied: W\'s entries are replaced by wrapped copies, then restored)', () => {
@@ -218,9 +218,9 @@ test('a change of the gate\'s facts calls every window\'s gate, in the registry 
 // The platform component menu and first-visit selection, independent of the registry.
 const PINNED_GROUPS = {
   Control: ['power', 'target', 'pitcher', 'disturb', 'fan'],
-  Monitor: ['time', 'drives', 'tracking', 'camera', 'collision', 'recorder'],
+  Monitor: ['time', 'drives', 'tracking', 'camera', 'recorder'],
 };
-const PINNED_DEFAULT = ['power', 'target', 'collision', 'pitcher', 'disturb', 'time'];
+const PINNED_DEFAULT = ['power', 'target', 'pitcher', 'disturb', 'time'];
 
 test('the component menu is the registry\'s: library.js GROUPS and DEFAULT are derived, and equal the pinned menu', async () => {
   assert.deepEqual(groupsOf(), PINNED_GROUPS);

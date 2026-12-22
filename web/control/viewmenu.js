@@ -1,5 +1,5 @@
 // The console's View ▾ (console.js): what the 3D view draws and how the page looks, the things set once and left —
-// Show (inspect.js's part controls), Dark, the charts' window (chart/timeaxis.js), Reset layout, and the help (mouse,
+// Show (showparts.js's part controls), Dark, the charts' window (chart/timeaxis.js), Reset layout, and the help (mouse,
 // keys, Disturb). One popover under its button, right-aligned with it; a press outside or Escape shuts it. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and remembered in this browser (a convenience).
 import { setVar } from './style.js';

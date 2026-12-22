@@ -144,22 +144,22 @@ test('Resume (Enable while the motors still hold) waits with its reason while ga
 });
 
 test('Go waits with its reason while gated; Escape drops a pending Go, which is then never sent', () => {
-  const sent = [], checks = [];
+  const sent = [];
+  let decided = false;
   const p = movePanel({ reason: laneFor(),  running: () => true, go: (t, s) => sent.push([t, s]), getTarget: () => [0, 0, 0, 0, 0, 0],
-    check: () => checks.push(1) });
+    decided: () => decided });
   const go = p.tail[1];
   p.gate(WHY.paused);
   assert.equal(locked(go), true);
   assert.equal(go.title, WHY.paused);
   go.dispatchEvent(new Event('click'));
   assert.equal(sent.length, 0);
-  assert.equal(checks.length, 0);
   p.gate(null);
   assert.equal(locked(go), false);
-  go.dispatchEvent(new Event('click')); // no verdict: the check first
-  assert.equal(checks.length, 1);
+  go.dispatchEvent(new Event('click')); // the sliders' pose is not decided yet: Go waits for it
   p.escape();
-  p.verdict('clear');
+  decided = true;
+  p.decision();
   assert.equal(sent.length, 0, 'the Go Escape dropped is never sent');
 });
 

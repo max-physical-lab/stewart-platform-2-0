@@ -2,7 +2,7 @@
 // one menu at the top left; a press puts a window on the desk or takes it off (its × does too). Any mix may be on the desk at once
 // (the tabs this replaces showed one group at a time). What this machine cannot use is not in the menu at all (offer: a real
 // machine has no Pitcher or Disturb, a platform rig no Legs). A window shows when it is on the desk AND its panel wants it
-// (Collision in Streaming or Move…): the menu marks one that waits, with what it waits for (show(v, why)), in amber. What is on the desk is remembered in this browser.
+// (Pitcher in Balance…): the menu marks one that waits, with what it waits for (show(v, why)), in amber. What is on the desk is remembered in this browser.
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
 import { setVar } from './style.js';
 import { stateWord } from './notice/index.js';

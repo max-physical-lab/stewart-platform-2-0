@@ -1,5 +1,5 @@
 // The pointer's ray into the 3D view: one place turns a client point into a ray through the camera (drag.js, pick.js,
-// disturb/gpick.js), and one visibility test (a part hidden, or under a hidden parent, is not hit or heated).
+// disturb/gpick.js), and one visibility test (a part hidden, or under a hidden parent, is not hit).
 import { BATCHED } from 'hwc/shared/batch.js';
 
 // v: the viewer; returns {aim(x, y) -> the Raycaster aimed through the client point (px), ray}. Batched parts are hit.

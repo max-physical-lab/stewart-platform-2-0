@@ -13,7 +13,6 @@ const { spanText } = await import('../web/control/chart/timeaxis.js');
 const { tickLabel } = await import('../web/control/chart/timechart.js');
 const { calibrateButton } = await import('../web/control/power/recovery.js');
 const { fmt } = await import('../web/control/catch/range.js');
-const { clearText } = await import('../web/control/inspect.js');
 const { liveSay } = await import('../web/control/disturb/gesture.js');
 
 test('sigValue is the number the old toPrecision text read back to, for every finite value', () => {
@@ -60,15 +59,6 @@ test('the pitcher readout: a non-finite distance is the dash; a tie rounds towar
   assert.equal(fmt(-2.5), '-2 mm', 'a negative tie rounds toward +infinity too');
   assert.equal(fmt(1500), '1.50 m');
   assert.equal(fmt(10000), '10.0 m');
-});
-
-test('the inspect clearance: a tiny penetration keeps its sign (it must not look like contact); a clearance prints as it is', () => {
-  assert.equal(clearText(-0.004), '-0.00 mm', 'penetration, rounded to zero, is not 0.00');
-  assert.equal(clearText(0.004), '0.00 mm');
-  assert.equal(clearText(0), '0.00 mm');
-  assert.equal(clearText(-0.2), '-0.20 mm');
-  assert.equal(clearText(1.5), '1.50 mm');
-  assert.equal(clearText(NaN), '– mm');
 });
 
 test('the Calibrate and Stop buttons carry their titles', () => {
