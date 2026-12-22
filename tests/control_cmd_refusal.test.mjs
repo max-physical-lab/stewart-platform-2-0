@@ -1,4 +1,4 @@
-// A command this page refuses before it is sent (web/control/proto/cmd.js run): the refusal has the host's shape ({re, action, widget, message}),
+// A command this page refuses before it is sent (web/control/proto/cmd.js run): the refusal has the host's shape ({re, action, code, message}; widget when its row has one),
 // so refusals.js routes it to the card of the command's verb row, as it routes the host's own refusal (review: NIT b).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -16,8 +16,8 @@ test('a bounded value refused on the page reaches onRefused with the host-shaped
   assert.equal(refused.length, 1);
   assert.equal(refused[0].re, 'calrun');
   assert.equal(refused[0].action, 'lens.record');
-  assert.equal(refused[0].widget, 'cal-lens-record');
-  assert.match(refused[0].message, /seconds/);
+  assert.equal('widget' in refused[0], false, 'the row names no widget');
+  assert.equal(refused[0].message, 'Value out of range');
   // a value inside the bound is sent
   assert.equal(cmd.run((m) => sent.push(m), 'calrun', 'lens.record', { name: 'a', seconds: 60 }, (r) => refused.push(r)), true);
   assert.equal(sent.length, 1);
@@ -26,17 +26,17 @@ test('a bounded value refused on the page reaches onRefused with the host-shaped
 test('a command with no row on this machine is refused with its type, and its action when it has one', () => {
   const refused = [];
   cmd.run(() => assert.fail('must not send'), 'nosuch', 'act', {}, (r) => refused.push(r));
-  assert.deepEqual(Object.keys(refused[0]).sort(), ['action', 'message', 're']);
+  assert.deepEqual(Object.keys(refused[0]).sort(), ['action', 'code', 'message', 're']);
   assert.equal(refused[0].re, 'nosuch');
   assert.equal(refused[0].action, 'act');
 });
 
-test('after makeRefusals, a refused command with no onRefused reaches the page path and shows on the Now panel', () => {
+test('after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown', () => {
   const alerts = [];
   makeRefusals({ windows: new Map(), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   assert.equal(cmd.run(() => assert.fail('must not send'), 'nosuch', 'act', {}), false);
   assert.equal(alerts.length, 1, 'the refusal is shown, not dropped');
-  assert.match(alerts[0], /not on this machine/);
+  assert.equal(alerts[0], 'Not available');
 });
 
 test('with no sink installed, a refused command with no onRefused throws (no silent drop)', () => {

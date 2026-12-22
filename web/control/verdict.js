@@ -2,7 +2,7 @@
 // leaves. No state and no clock here: target.js holds what the answers mean. A verdict is {ok, joints} | {refused, failed, why} |
 // {noAnswer, error}; no answer is never a refusal.
 import { policy } from './policy.js';
-import { outOfReach } from './status.js';
+import { log } from './plain.js';
 
 export const SURE = { ok: true }; // a sure input's standing until its answer
 export const same = (a, b) => a.length === b.length && a.every((x, k) => Math.abs(x - b[k]) < 1e-9);
@@ -33,14 +33,18 @@ export async function question(place, pose, from, signal) {
   }
 }
 
-// The note a verdict of the latest input leaves ('' none); held: the target is not that input. A refusal is the one
-// out-of-reach format (status.js outOfReach), as the motion space's own refusal is.
-export function noteOf(v, held = true) {
-  const tail = held ? ' · the target stays at the last reachable pose' : '';
-  if (v?.refused)
-    return `${outOfReach(v.why ?? `leg ${v.failed.join(', ')}`)}${tail}`;
-  if (v?.noAnswer)
-    return `the host did not answer: ${v.error}${held ? tail : ' · its legs are not drawn'}`;
+/** The words of a target the machine cannot reach. */
+export const OUT_OF_REACH = 'Out of reach';
+/** The note a verdict of the latest input leaves ('' none). */
+export function noteOf(v) {
+  if (v?.refused) {
+    log('out of reach', v.why ?? `leg ${v.failed.join(', ')}`);
+    return OUT_OF_REACH;
+  }
+  if (v?.noAnswer) {
+    log('place', v.error);
+    return 'Couldn\'t check the target';
+  }
   return '';
 }
 

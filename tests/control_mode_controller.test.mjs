@@ -11,7 +11,7 @@ function rig(start, { leads = false } = {}) {
   const calls = [];
   const rec = (name) => (...a) => { calls.push(a.length ? `${name}(${a.map(String).join(',')})` : name); return undefined; };
   const fx = {
-    pick: rec('pick'), collision: rec('collision'), moveShow: rec('moveShow'), catcherShow: rec('catcherShow'), nowReset: rec('nowReset'),
+    pick: rec('pick'), collision: rec('collision'), moveShow: rec('moveShow'), catcherShow: rec('catcherShow'), machineReset: rec('machineReset'),
     moveCancel: rec('moveCancel'), scriptCancel: rec('scriptCancel'), inspectClear: rec('inspectClear'), sendMode: rec('sendMode'),
     hint: rec('hint'), redraw: rec('redraw'), streaming: rec('streaming'), adoptEnter: rec('adoptEnter'), idle: rec('idle'), adoptDrop: rec('adoptDrop'),
     leads: () => leads, retell: rec('retell'), knows: (m) => m !== 'zz', // zz: a mode the host does not have
@@ -20,13 +20,13 @@ function rig(start, { leads = false } = {}) {
 }
 
 // the calls a set of `to` from `from` makes (send: whether the host is told)
-const SET_TO_STREAM = ['pick(stream)', 'collision(true)', 'moveShow(false)', 'catcherShow(false)', 'nowReset', 'moveCancel', 'scriptCancel',
+const SET_TO_STREAM = ['pick(stream)', 'collision(true)', 'moveShow(false)', 'catcherShow(false)', 'machineReset', 'moveCancel', 'scriptCancel',
   'sendMode(stream)', 'hint(stream)', 'redraw', 'streaming(true)', 'adoptEnter(stream)'];
-const SET_TO_MOVE = ['pick(move)', 'collision(true)', 'moveShow(true)', 'catcherShow(false)', 'nowReset', 'moveCancel', 'scriptCancel',
+const SET_TO_MOVE = ['pick(move)', 'collision(true)', 'moveShow(true)', 'catcherShow(false)', 'machineReset', 'moveCancel', 'scriptCancel',
   'sendMode(move)', 'hint(move)', 'redraw', 'streaming(false)', 'adoptEnter(move)'];
-const SET_TO_BALANCE = ['pick(balance)', 'collision(false)', 'moveShow(false)', 'catcherShow(true)', 'nowReset', 'moveCancel', 'scriptCancel',
+const SET_TO_BALANCE = ['pick(balance)', 'collision(false)', 'moveShow(false)', 'catcherShow(true)', 'machineReset', 'moveCancel', 'scriptCancel',
   'inspectClear', 'sendMode(balance)', 'idle', 'streaming(false)', 'adoptDrop'];
-const HELLO_TO_IDLE = ['pick(idle)', 'collision(false)', 'moveShow(false)', 'catcherShow(false)', 'nowReset', 'moveCancel', 'scriptCancel',
+const HELLO_TO_IDLE = ['pick(idle)', 'collision(false)', 'moveShow(false)', 'catcherShow(false)', 'machineReset', 'moveCancel', 'scriptCancel',
   'inspectClear', 'idle', 'streaming(false)', 'adoptDrop']; // send false: no sendMode
 
 // [name, start mode, event (a function of the controller), expected calls, expected mode after]

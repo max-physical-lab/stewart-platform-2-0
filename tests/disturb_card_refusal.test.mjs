@@ -24,7 +24,7 @@ test('a hand\'s message that its row refuses goes to refused, and nothing is sen
   assert.equal(ok, false);
   assert.equal(sent.length, 0);
   assert.equal(refused.length, 1);
-  assert.match(refused[0], /not a finite number/);
+  assert.equal(refused[0], 'Value out of range');
   assert.equal(sendBuilt(() => hitMsg(TARGETS.plate, [0, 0], 2, [0, 0, -1]), (m) => sent.push(m), () => assert.fail('no refusal')), true);
   assert.equal(sent.length, 1);
 });
@@ -33,7 +33,7 @@ test('sendBuilt: a refusal is handed on and the message is not sent; a built mes
   const sent = [], refusedWith = [];
   assert.equal(sendBuilt(() => { throw new RangeError('x: size is NaN, not a finite number'); }, (m) => sent.push(m), (t) => refusedWith.push(t)), false);
   assert.deepEqual(sent, []);
-  assert.deepEqual(refusedWith, ['x: size is NaN, not a finite number']);
+  assert.deepEqual(refusedWith, ['Value out of range']);
   assert.equal(sendBuilt(() => ({ type: 'sim' }), (m) => sent.push(m), () => assert.fail('no refusal')), true);
   assert.deepEqual(sent, [{ type: 'sim' }]);
   const down = [];
@@ -48,7 +48,7 @@ test('a refused hand counts the failure and reports it to the card without sendi
   assert.equal(refused(), 0);
   assert.equal(hand(() => { throw new RangeError('invalid size'); }), false);
   assert.equal(refused(), 1);
-  assert.deepEqual(errors, ['invalid size']);
+  assert.deepEqual(errors, ['Value out of range']);
 });
 
 // the static guard: a hand never sends a builder's message bare (outside sendBuilt, which catches its refusal), and the hands'

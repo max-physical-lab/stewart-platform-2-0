@@ -12,7 +12,7 @@ body.phone .console .msub { display: none; }
 body.phone .console .endloads[aria-disabled="true"] { display: none; }
 body.phone .modesw button, body.phone .console .tools button { min-height: 36px; }
 body.phone .modesw button { font-size: var(--text-ui); }
-body.phone .console:not(.open) > :is(.driver, .link, .time, .world) { display: none; }
+body.phone .console:not(.open) > :is(.driver, .time, .world) { display: none; }
 body.phone .console:not(.open) .foot > :not(.status) { display: none; } /* closed: the status line stays */
 body.phone .console.open { box-shadow: inset 3px 0 0 var(--kind), var(--shadow-raised); }
 body.phone .console .opt { min-height: 36px; }

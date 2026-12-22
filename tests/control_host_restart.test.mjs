@@ -16,6 +16,7 @@ globalThis.location = { protocol: 'http:', host: 'twin' };
 const { makeLink } = await import('../web/control/link.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { powerCard } = await import('../web/control/power.js');
+const { powerView } = await import('../web/control/power/view.js');
 const { createGate } = await import('../web/control/gate/gate.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { reasonSlot } = await import('../web/control/notice/index.js');
@@ -64,16 +65,21 @@ test('the power card: a host restart clears the state the old session showed unt
   const card = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0, gate });
   const word = () => card.root.querySelector('.pword').textContent;
   const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
+  // a live frame, then the frame on show (the page samples each frame after its frame: its status words come from update)
+  const show = (state) => {
+    card.frame({ host: { power: P(state) }, power_can: null });
+    card.update({ status: powerView(P(state)), progress: null, dist: null, deg: null });
+  };
   card.hello({ powerWords: {} });
-  card.frame(P('on'), null);
+  show('on');
   assert.equal(word(), 'on');
   card.forget(); // the line went away
   assert.equal(word(), '–', 'the old session\'s on is not shown');
   assert.equal(card.root.querySelectorAll('.legcell').length, 0, 'nor its drives');
-  card.frame(P('on'), null); // the same state again, from the new host: shown (the card does not skip it as unchanged)
+  show('on'); // the same state again, from the new host: shown (the card does not skip it as unchanged)
   assert.equal(word(), 'on');
   card.forget();
-  card.frame(P('off'), null);
+  show('off');
   assert.equal(word(), 'off');
 });
 

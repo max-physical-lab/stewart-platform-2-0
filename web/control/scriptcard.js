@@ -4,7 +4,7 @@
 // this machine, else the host refuses in words. Run / Stop are host commands; loop runs it again once it has ended. The readout is the panels' (the dash module).
 import { policy } from './policy.js';
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
-import { conditionsWord, routineSub } from './routinefacts.js';
+import { routineSub } from './routinefacts.js';
 import { bindReason, inlineNote, stateWord } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
@@ -13,33 +13,32 @@ import { openGate } from './gate/gate.js';
 
 const LOOP_REST = policy.script.loopRestS; // s held at the end before a loop runs again
 
-// Small: the routine, what it was compiled for and Run / Stop; medium, what it is and loop. Its mini (the card's head): whether it runs.
+// Small: the routine and Run / Stop; medium, what it is and loop. Its mini (the card's head): whether it runs.
 // send(msg): to the host (link.js).
 export function scriptCard(send, gate = openGate(), reason) {
   if (typeof reason !== 'function')
     throw new TypeError('scriptCard: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
   // mine: the run this page asked and has not stopped, `{routine}` (only that one loops); Run's wait is the store's (inflight 'script')
   let held = [], mine = null;
-  const describe = inlineNote(), compiled = inlineNote(3), status = inlineNote(); // (the stamp is long: three lines)
+  const describe = inlineNote(), status = inlineNote();
   bindReason({ set: reason }, gate, ['script']); // Run's gate reason: the window's reason slot (a refusal of the loop is status's)
   const sayRoutine = (n) => {
     const r = held.find((x) => x.name === n);
-    describe.set(r ? routineSub(r) : 'nothing saved: plan one on the Routines page');
-    compiled.set(r ? `compiled for ${conditionsWord(r)}` : ''); // (the stamp the host checks at Run: why a routine is refused on another machine)
+    describe.set(r ? routineSub(r) : 'No routines yet');
   };
   const pick = select('routine', [], null, sayRoutine);
   const plan = el('a', { class: 'muted', href: '/script.html', target: '_blank', rel: 'noopener' }, 'Plan routines →'); // (plans, compiles and saves: the page runs nothing)
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
-  describe.root.dataset.min = compiled.root.dataset.min = loop.root.dataset.min = plan.dataset.min = 'm';
-  // this page's Run or Stop, refused: the host's words on the card
+  describe.root.dataset.min = loop.root.dataset.min = plan.dataset.min = 'm';
+  // this page's Run or Stop, refused
   const failed = (msg) => {
     mine = null;
     status.set(msg, 'bad');
   };
   // Run's busy label: only while the press waits for the host's word (nothing is certified at a press: the host answers at once)
   const runBtn = tag(button('Run', () => run(), { variant: 'primary' }), 'script', 'script.run');
-  const paintRun = () => (inflight.asking('script') ? busyAnnounce(runBtn, 'starting…', 'Run') : busyAnnounce(runBtn, null, 'Run', endWord('script')));
+  const paintRun = () => (inflight.asking('script') ? busyAnnounce(runBtn, 'Starting…', 'Run') : busyAnnounce(runBtn, null, 'Run', endWord('script')));
   inflight.on((key) => {
     if (key === 'script')
     paintRun();
@@ -54,7 +53,7 @@ export function scriptCard(send, gate = openGate(), reason) {
     status.set('');
     const routine = pick.get();
     if (!routine) {
-      status.set('no routine saved: plan one on the Routines page', 'bad');
+      status.set('No routines yet', 'bad');
       return;
     }
     ask(routine);
@@ -65,10 +64,10 @@ export function scriptCard(send, gate = openGate(), reason) {
   }
 
   const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop is never locked (DV8)
-  // an unanswered Stop is said in the Power window's cue area (stopcue.js): a mode switch hides this card, not the cue
+  // an unanswered Stop is said on the Machine window's cue line (stopcue.js): a mode switch hides this card, not the cue
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
-    root: el('section', { class: 'menu' }, pick.root, describe.root, compiled.root, loop.root,
+    root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
       el('div', { class: 'cells two' }, runBtn, stopBtn), plan, status.root),
     mini,
     // the saved routines (a `runs` message's `routines`: host/served/routinebook.py), the one picked kept while it is still there

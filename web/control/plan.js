@@ -6,8 +6,8 @@ import { columnOf } from './window/registry.js';
 export const modeNames = (hello) => hello.modes.map((m) => m.name);
 export const PLAN = { left: columnOf('left'), right: columnOf('right'), bottom: columnOf('bottom'),
   fill: 'time', // the bottom row's window that takes the room left
-  // a narrow view (win/strip.js): the instruments are collapsed tiles along the bottom edge; the columns and Now take the rest
-  narrow: { right: [], bottom: ['now'], fill: 'now' } };
+  // a narrow view (win/strip.js): the instruments are collapsed tiles along the bottom edge; the columns take the rest
+  narrow: { right: [], bottom: [], fill: null } };
 // the phone's sheet (win/phone.js): Control holds the desk's left column, Monitor its bottom row then its right column
 /** @param {{ left: string[], bottom: string[], right: string[] }} plan @returns {{ Control: string[], Monitor: string[] }} */
 export const phoneGroups = (plan) => ({ Control: plan.left, Monitor: [...plan.bottom, ...plan.right] });

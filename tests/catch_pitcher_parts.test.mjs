@@ -22,11 +22,11 @@ test('read-outs: a landing off the plate says so; no landing says it never comes
   assert.deepEqual([none.time, none.impact, none.where], ['–', '–', 'never comes down']);
 });
 
-test('badge: a verified throw is good and says verified; an unverified one is warn and says beyond the drops', () => {
+test('badge: a verified throw is good and says Balance can catch it; an unverified one is warn and says Balance may miss it', () => {
   const good = readoutWords({ speed: 0, verified: true, landing: null });
-  assert.deepEqual([good.tone, good.badge], ['good', 'verified for Balance']);
+  assert.deepEqual([good.tone, good.badge], ['good', 'Balance can catch this']);
   const warn = readoutWords({ speed: 0, verified: false, landing: null });
-  assert.deepEqual([warn.tone, warn.badge], ['warn', "beyond Balance's verified drops"]);
+  assert.deepEqual([warn.tone, warn.badge], ['warn', 'Balance may miss this']);
 });
 
 test('launch: only the shot\'s own mode shows and takes its value', () => {

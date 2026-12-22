@@ -73,7 +73,7 @@ test('leaving puts the page back: the live frames draw again, the lock lifts, th
   assert.deepEqual(r.shown.at(-1), 7, 'a live frame draws the plate again');
   const refused = rig(async () => { throw new Error('run "x" was recorded on the real machine: this hub is emu'); });
   assert.equal(await refused.pb.enter('x'), false);
-  assert.match(refused.said[0], /recorded on the real machine/);
+  assert.equal(refused.said[0], "Couldn't open the recording", 'the host\'s reason stays off the page');
   assert.equal(refused.store.get().playback, null);
 });
 

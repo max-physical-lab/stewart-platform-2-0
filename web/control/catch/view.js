@@ -12,7 +12,7 @@ import { makeAim } from './aim.js';
 import { makeBallDash } from './balldash.js';
 import { pitcherCard } from './pitcher.js';
 import { catchStatus } from './status.js';
-import { dropHeight, judgeOf, makeTracker, onPlate } from './track.js';
+import { judgeOf, makeTracker, onPlate } from './track.js';
 import { makeTrail } from './trail.js';
 import { plateToWorld } from '../../shared/kin/plate.js';
 
@@ -43,7 +43,7 @@ export function makeCatch(app, { sim, desk, feed }) {
   const center = app.rig.platform.center;
   const aim = makeAim(app), trail = makeTrail(app.v), panel = makeBallDash(feed, app.rig.platform.radius);
   let on = false, world = null, judge = null, tiltMax = null, tracker = null, seen = null; // judge: what counts as caught (hello), or none
-  let preview = null, flight = null, dropH = null, radius = null, kind = null, simT = 0, pose = null, state = { phase: 'ready' };
+  let preview = null, flight = null, radius = null, kind = null, simT = 0, pose = null, state = { phase: 'ready' };
   let realPlateTop = 0, realRadius = 20;
   const flightEnd = (t) => t.t + (t.landing?.onPlate ? t.landing.t + 1 : t.arc.at(-1)[0]); // sim s it is drawn until
 
@@ -144,9 +144,8 @@ export function makeCatch(app, { sim, desk, feed }) {
       if (!world)
         return base;
       if (!judge)
-        return { text: 'not judged', tone: 'cool', say: 'hello gives no catch thresholds', detail: base.detail };
-      const c = catchStatus(state, { settle_mm: judge.settle_mm, height: dropH });
-      return c ? { ...c, detail: base.detail } : base;
+        return { text: 'not judged', tone: 'cool' };
+      return catchStatus(state) ?? base;
     },
     preview: (t) => card.preview(t), // the host's answer to this page's aim
     // a throw let go (any page's): drawn until it is down; followed (Balance's words) if it comes down on the plate
@@ -154,7 +153,6 @@ export function makeCatch(app, { sim, desk, feed }) {
       if (t.kind !== kind && kind !== null)
         return; // another plant's
       flight = t;
-      dropH = radius == null ? null : dropHeight(t.p, pose, center, world?.plateTop ?? 0, radius); // not from the plate at pose 0: Balance runs about home (space.scene.home_pose)
       if (t.landing?.onPlate && judge) {
         tracker.thrown();
         state = { phase: 'falling' };

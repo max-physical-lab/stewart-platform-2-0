@@ -12,18 +12,18 @@ install();
 const { ARM_MS, WHO, leaseView, makeLease, takeMsg } = await import('../web/control/lease.js');
 const F = (holder, ttl = 5, who = null) => ({ lease: { holder, who, ttl } });
 
-test('the chip: free, mine, another page live (its who, its seconds), another page lapsed', () => {
+test('the chip: nobody, you, an agent live (its lead names it), a lapsed holder reads nobody', () => {
   const free = leaseView(F(null, null), 3);
   assert.deepEqual([free.free, free.mine, free.lead, takeMsg(free)], [true, false, null, null]);
-  assert.match(free.text, /your first command takes control/);
+  assert.equal(free.text, 'nobody');
   const mine = leaseView(F(3), 3);
-  assert.deepEqual([mine.text, mine.mine, mine.lead, takeMsg(mine)], ['you drive', true, null, null]);
+  assert.deepEqual([mine.text, mine.mine, mine.lead, takeMsg(mine)], ['you', true, null, null]);
   const live = leaseView(F(7, 2.4, 'bench'), 3);
-  assert.equal(live.text, '#7 bench drives · 2.4 s');
+  assert.equal(live.text, 'an agent');
   assert.equal(live.lead, '#7 bench');
   assert.deepEqual(takeMsg(live), { type: 'claim', action: 'take', who: WHO });
   const lapsed = leaseView(F(7, 0), 3);
-  assert.equal(lapsed.text, '#7 agent: lapsed');
+  assert.equal(lapsed.text, 'nobody');
   assert.deepEqual(takeMsg(lapsed), { type: 'claim', who: WHO });
   assert.equal(leaseView(null, 3).free, true, 'no frame yet: nobody');
 });
@@ -38,7 +38,7 @@ test('Take control: two presses within ARM_MS hand it over; one press claims a l
   assert.equal(take.hidden, false);
   take.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.map(noAsk), []);
-  assert.equal(take.textContent, 'Confirm take');
+  assert.equal(take.textContent, 'Sure?');
   t += ARM_MS + 1;
   take.dispatchEvent(new Event('click')); // too late: armed anew
   assert.deepEqual(sent.map(noAsk), []);

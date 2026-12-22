@@ -67,14 +67,14 @@ test("a refused target: the host's own rest is outside the space (its way out), 
   assert.deepEqual(p.pose(), held);
   p.ask();
   p.ranges({ pose: held, refused: why });
-  assert.match(p.root.textContent, /outside the motion space: the platform rests here \(L1 R1 limit/);
+  assert.doesNotMatch(p.root.textContent, /Out of reach/, 'where the machine itself stands is no mistake of the operator');
   assert.doesNotMatch(p.root.textContent, /past the wall/);
   ranges[5].value = '33';
   ranges[5].dispatchEvent(new Event('input')); // no walls: the host's answer decides
   ranges[5].dispatchEvent(new Event('change'));
   await tick(); // closed: the user's target now, settled and asked anew
   p.ranges({ pose: p.pose(), refused: why });
-  assert.match(p.root.textContent, /past the wall: L1 R1 limit/);
+  assert.match(p.root.textContent, /Out of reach/);
 });
 
 test("a slider's band holds only while the other five axes are where it was computed", async () => {
@@ -129,7 +129,7 @@ test('a pose the host refuses leaves the target at the last it closed, and says 
   drag(ranges, 0, 8);
   await tick();
   assert.deepEqual(p.pose(), [3, 0, Z, 0, 0, 0]);
-  assert.match(p.root.textContent, /out of reach: leg 2 out of reach on the way/);
+  assert.match(p.root.textContent, /Out of reach/);
   assert.deepEqual(calls.pose.at(-1)[0], [3, 0, Z, 0, 0, 0]); // nothing unreachable was sent
   assert.deepEqual(calls.shown.at(-1).plate, [3, 0, Z, 0, 0, 0]); // the ghost on the target
 });
@@ -152,7 +152,7 @@ test('a sure target the host refuses after all goes back to the last it closed, 
   assert.deepEqual(calls.pose.at(-1)[0], [0, 0, Z + 5.25, 0, 0, 0]); // sent back
   assert.deepEqual(calls.settle.at(-1), [0, 0, Z + 5.25, 0, 0, 0]); // checked anew where it went back to
   assert.deepEqual(calls.ask.at(-1), [0, 0, Z + 5.25, 0, 0, 0]); // and its walls
-  assert.match(p.root.textContent, /out of reach: leg 1/);
+  assert.match(p.root.textContent, /Out of reach/);
 });
 
 test('a reconnect (hello: home, then the mode set again) forgets the host\'s answers', async () => {
@@ -164,7 +164,7 @@ test('a reconnect (hello: home, then the mode set again) forgets the host\'s ans
   drag(ranges, 0, 3); // sure: the target at once; its legs get no answer
   await tick();
   assert.deepEqual(p.pose(), [3, 0, Z, 0, 0, 0]);
-  assert.match(p.root.textContent, /did not answer: Failed to fetch · its legs are not drawn/);
+  assert.match(p.root.textContent, /Couldn't check the target/);
   const n = calls.asked.length;
   down = false;
   const asks = calls.ask.length;
@@ -179,7 +179,7 @@ test('a reconnect (hello: home, then the mode set again) forgets the host\'s ans
   assert.equal(calls.ask.length, asks + 1); // its walls, once
   assert.deepEqual(p.pose(), [3, 0, Z, 0, 0, 0]);
   assert.ok(calls.shown.at(-1).legs);
-  assert.doesNotMatch(p.root.textContent, /did not answer/);
+  assert.doesNotMatch(p.root.textContent, /Couldn't check the target/);
 });
 
 test('a slider released before its answer settles, and asks for walls, at the target it lands on', async () => {

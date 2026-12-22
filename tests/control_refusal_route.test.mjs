@@ -17,7 +17,7 @@ const recorder = () => {
 test('a refused mode is announced once: on Now, not on the bar', () => {
   const { calls, handler } = recorder();
   handler('not connected', null, 'mode');
-  assert.deepEqual(calls, [['alert', 'mode refused: not connected']], 'one announcement, on Now only');
+  assert.deepEqual(calls, [['alert', 'not connected']], 'one announcement, on Now only');
 });
 
 test('a rate (timescale) refusal is said on the bar only', () => {
@@ -41,5 +41,5 @@ test('through the router: a refused mode reaches the console owner and is announ
     shown: () => true,
   });
   refusals.refused({ re: 'mode', widget: 'bar.modes', message: 'out of reach', action: undefined, ask: null });
-  assert.deepEqual(calls, [['alert', 'mode refused: out of reach']], 'exactly one announcement');
+  assert.deepEqual(calls, [['alert', 'out of reach']], 'exactly one announcement');
 });

@@ -47,17 +47,18 @@ test('a script run by another page is not looped by this one', () => {
 });
 
 const POWER = (state, extra = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...extra });
+const live = (power, can = null) => ({ host: { power }, power_can: can });
 const said = (root) => root.querySelectorAll('p').filter((p) => p.className.startsWith('note')).pop(); // the card's last line: its status (the gate's line comes before it)
 
 test('the Power card\'s refusal stays while the state stays, and goes when the state moves on', () => {
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(m));
-  c.frame(POWER('stopped'));
+  c.frame(live(POWER('stopped')));
   c.failed('not while the pose is unknown: no encoder reads yet');
   assert.match(said(c.root).textContent, /not while the pose is unknown/);
-  c.frame(POWER('stopped')); // the same state again
+  c.frame(live(POWER('stopped'))); // the same state again
   assert.match(said(c.root).textContent, /not while the pose is unknown/);
-  c.frame(POWER('enabling'));
+  c.frame(live(POWER('enabling')));
   assert.equal(said(c.root).textContent, '');
   button(c.root, 'E-stop').dispatchEvent(new Event('click'));
   assert.deepEqual(sent.map(noAsk), [{ type: 'power', action: 'stop' }]);
@@ -65,9 +66,9 @@ test('the Power card\'s refusal stays while the state stays, and goes when the s
 
 test('a refusal on the Power card is not overwritten when the gate\'s reason changes: the lock has its own line', () => {
   const c = powerCard(desk, (m) => m);
-  c.frame(POWER('stopped'));
+  c.frame(live(POWER('stopped')));
   c.failed('not while the pose is unknown: no encoder reads yet');
-  c.gate('Power is stopped: Release first');
+  c.gate(null, 'Power is stopped: Release first'); // the line shows the Release reason (held)
   assert.match(said(c.root).textContent, /not while the pose is unknown/, 'the refusal stays on the status line');
   const lines = c.root.querySelectorAll('p').filter((p) => p.className.startsWith('note')).map((p) => p.textContent);
   assert.ok(lines.includes('Power is stopped: Release first'), 'the gate reason is on its own line');

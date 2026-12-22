@@ -1,25 +1,24 @@
 // The unanswered Stop cues: one store, keyed by the stop kind (a key is a stop kind when its CONFIRM entry says `stop`: power.stop,
-// stopScript). Every outcome of a Stop that is not shown sets a sticky cue in the kind's words: its wait lapsed ("no answer from the
-// host"), the host refused it (its reason), or it was never sent (its reason, the link down). Only a shown answer clears the cue: E-stop
-// needs its own board reply, while a Script Stop can be shown by a frame. A re-press leaves it: the stop is still unconfirmed. No
-// mode switch touches it: no card owns it. It is rendered in one place, the Power window's cue area (power.js).
+// stopScript). Every outcome of a Stop that is not shown sets a sticky cue in the kind's words: its wait lapsed ("no
+// answer"), the host refused it, or it was never sent (the link down). Only a shown answer clears the cue: E-stop
+// needs its own board reply, while the other Stops can be shown by a frame. A re-press leaves it: the stop is still unconfirmed. No
+// mode switch touches it: no card owns it. It is rendered in one place, the Machine window's cue line (power.js).
 import { inflight } from './proto/inflight.js';
 import { confirmOf, STOP_UNANSWERED } from './proto/confirm.js';
 
 // the words a cue names its kind by; a kind with no word yet (a Stop a page starts later) is named by its key
-const KIND = Object.freeze({ 'power.stop': 'E-stop', stopScript: 'Script Stop', 'calrun.job.stop': 'Calibration Stop' });
+const KIND = Object.freeze({ 'power.stop': 'E-stop', stopScript: 'Stop', 'calrun.job.stop': 'Stop' });
 
 /** The cue text of a Stop's entry e ({key, state, why}), or null while it asks or is shown. */
 function stopCueText(key, e) {
   const kind = KIND[key] ?? key;
-  const why = e.why ? String(e.why) : 'no reason given';
   switch (e.state) {
     case 'timeout':
-      return e.answered != null ? `${kind}: answered, not stopped yet (machine: ${e.answered})` : `${kind}: ${STOP_UNANSWERED}`;
+      return e.answered != null ? `${kind}: not stopped yet` : `${kind}: ${STOP_UNANSWERED}`;
     case 'refused':
-      return `${kind} refused: ${why}`;
+      return `${kind} refused`;
     case 'dropped':
-      return `${kind} not sent: ${why}`;
+      return `${kind} not sent`;
     default:
       return null;
   }

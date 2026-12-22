@@ -13,7 +13,6 @@ import { SPAN_MAX, SPAN_MIN, first, history, nice, scaler, sliderOf, spanOf, spr
   from '../web/control/chart/timeaxis.js';
 import { policy } from '../web/control/policy.js';
 import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';
-import { kindOf } from '../web/control/status.js';
 
 const view = { w: 1400, h: 900 };
 
@@ -140,17 +139,6 @@ test('time scale: the ceiling (min of kMax and the measured rtMax) only marks th
   assert.equal(settle(-1.5, top), -1.5);
   assert.equal(settle(LO, top), LO);
   assert.deepEqual([0.0156, 0.25, 1, 12].map(rateText), ['0.016×', '0.25×', '1.0×', '12×']);
-});
-
-test('state colors: moving, holding, stopped, off, fault', () => {
-  const cases = [[{ text: 'moving 40 %', tone: 'hot' }, 'moving'], [{ text: 'holding', tone: 'cool' }, 'holding'],
-    [{ text: 'at target', tone: 'fine' }, 'holding'], [{ text: 'stopped', tone: 'hot' }, 'stopped'],
-    [{ text: 'waiting for Go', tone: 'cool' }, 'stopped'], [{ text: 'off', tone: 'cool' }, 'off'],
-    [{ text: 'fault', tone: 'alarm' }, 'fault'], [{ text: 'holding', tone: 'alarm' }, 'fault'],
-    [{ text: 'tracking', tone: 'cool' }, 'moving'], [{ text: 'booting', tone: 'cool' }, 'off'],
-    [{ text: '–', tone: '' }, 'off'], [{ text: 'at the limit', tone: 'hot' }, 'stopped'],
-    [{ text: 'a line no kind names', tone: 'cool' }, 'unknown']]; // not drawn as stopped: the default says nothing it does not know
-  for (const [s, want] of cases) assert.equal(kindOf(s), want, s.text);
 });
 
 test('keep: a window that fits keeps its bottom M px above the view; one taller keeps its title in view', () => {

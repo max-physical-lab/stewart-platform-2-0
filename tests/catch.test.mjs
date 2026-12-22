@@ -13,7 +13,7 @@ import { arcPoints, makeAim } from '../web/control/catch/aim.js';
 import { clampDisc } from '../web/control/catch/pad.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { rotationOf } from 'hwc/shared/kin/math.js';
-import { dropHeight, judgeOf, makeTracker, onPlate } from '../web/control/catch/track.js';
+import { judgeOf, makeTracker, onPlate } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from '../web/control/catch/throwspec.js';
 
@@ -140,18 +140,15 @@ test('tracker: lost when the ball goes or rolls off the edge; a new ball or rese
   assert.equal(edge.feed(0.3, { pos: [0, 0], gap: 0 }).phase, 'ready');
 });
 
-test('catchStatus: words and tones for every phase, nothing when nothing is followed', () => {
-  const st = { r: 3.2, gap: 4, settledAt: 0.61 };
-  const tones = { falling: 'hot', bouncing: 'hot', catching: 'hot', settling: 'cool', caught: 'fine', lost: 'alarm' };
-  for (const [phase, tone] of Object.entries(tones)) {
-    const s = catchStatus({ ...st, phase }, { settle_mm: 5, height: 25 });
-    assert.equal(s.text, phase);
+test('catchStatus: text and tone for every phase, nothing when nothing is followed', () => {
+  const words = { falling: ['falling', 'hot'], bouncing: ['bouncing', 'hot'], catching: ['catching', 'hot'],
+    settling: ['settling', 'cool'], caught: ['caught', 'fine'], lost: ['ball lost', 'alarm'] };
+  for (const [phase, [text, tone]] of Object.entries(words)) {
+    const s = catchStatus({ r: 3.2, gap: 4, settledAt: 0.61, phase });
+    assert.equal(s.text, text);
     assert.equal(s.tone, tone);
-    assert.ok(s.say.length > 0);
   }
-  assert.match(catchStatus({ phase: 'falling' }, { settle_mm: 5, height: 25 }).say, /25 mm/);
-  assert.match(catchStatus({ ...st, phase: 'caught' }, { settle_mm: 5 }).say, /0\.61 s/);
-  assert.equal(catchStatus({ phase: 'ready' }, { settle_mm: 5 }), null);
+  assert.equal(catchStatus({ phase: 'ready' }), null);
 });
 
 test('clampDisc: inside unchanged; the moved axis gives way', () => {
@@ -278,16 +275,6 @@ test('tracker: a bounce between frames at impact speed lands it; caught, then mo
   run(tr, [[0.2, { pos: [1, 0], gap: 0 }], [0.75, { pos: [1, 0], gap: 0 }]]);
   assert.equal(tr.feed(0.8, { pos: [1, 0], gap: 0 }).phase, 'caught');
   assert.equal(tr.feed(1.0, { pos: [20, 0], gap: 0 }).phase, 'ready'); // flicked away: no longer this drop's
-});
-
-test("dropHeight: the host's release height from the plate as it stands, not from pose 0 (Balance runs about home z 30)", () => {
-  for (const pose of [[0, 0, 30, 0, 0, 0], [0, 0, 30, 10, -6, 0], [3, -4, 6, 8, -6, 15]]) {
-    const h = dropHeight(world(pose, [15, -25, 1000]), pose, C, TOP, R);
-    close(h, 1000, 1e-6); // 'dropped from 1000 mm' for a 1000 mm drop; the old formula read 1030 at z 30
-  }
-  close(dropHeight(world([0, 0, 30, 0, 0, 0], [0, 0, 1000]), [0, 0, 0, 0, 0, 0], C, TOP, R), 1030, 1e-6); // the stale pose it replaced
-  assert.equal(dropHeight([0, 0, 300], null, C, TOP, R), null); // no frame has shown the plate yet: no number rather than a wrong one
-  assert.equal(dropHeight(world([0, 0, 30, 0, 0, 0], [0, 0, -5]), [0, 0, 30, 0, 0, 0], C, TOP, R), 0); // under the plate's top: 0, not negative
 });
 
 test('every catch module loads (the DOM ones too: no DOM is touched at import)', async () => {

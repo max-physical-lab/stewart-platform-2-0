@@ -23,10 +23,10 @@ export function state(paused, asked) {
 
 // what the button and the badge show in each state
 export const VIEW = {
-  running: { label: 'Pause', on: false, badge: false, title: 'pause the simulation: nothing computed, nothing drawn; Resume continues where it stood' },
-  pausing: { label: 'Pausing…', on: true, badge: false, title: 'asked the host to pause' },
-  paused: { label: 'Resume', on: true, badge: true, title: 'continue the simulation from where it stood' },
-  resuming: { label: 'Resuming…', on: false, badge: true, title: 'asked the host to resume' },
+  running: { label: 'Pause', on: false, badge: false, title: 'Pause the simulation' },
+  pausing: { label: 'Pausing…', on: true, badge: false, title: 'Pausing…' },
+  paused: { label: 'Resume', on: true, badge: true, title: 'Resume the simulation' },
+  resuming: { label: 'Resuming…', on: false, badge: true, title: 'Resuming…' },
 };
 
 // send(on): to the host ({type: sim, action: pause, on}); busy(): a press on the view is under way (pointer.js),

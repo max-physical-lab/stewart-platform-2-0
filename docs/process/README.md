@@ -411,7 +411,7 @@
 
 | 指標（計畫 §4 或 §3 的目標） | 之前 | 之後 | 量測命令／方法 | 結果 |
 |---|---|---|---|---|
-| 手寫 `{type:…}` 送出 | 25 | 0 | ad hoc：`Property` 鍵為 `type` 的物件，`web/control/**/*.js`；之後的 2 處是 `verbmsg.js` 建構子與 `web/control/calibrate/vision.js` 的 Blob MIME 參數（非訊息） | 達成 |
+| 手寫 `{type:…}` 送出 | 25 | 0 | ad hoc：`Property` 鍵為 `type` 的物件，`web/control/**/*.js`；之後的 2 處是 `verbmsg.js` 建構子與校準卡（#1814 移除）的 Blob MIME 參數（非訊息） | 達成 |
 | 進行中實作 | 4 | 1 | `grep -rn 'pending(' web/control \| wc -l`（只量到 `pending()` 一套；其餘三套未單獨計數） | 達成（以 `web/control/proto/inflight.js` 為唯一 store） |
 | 回饋機制 | 17 | 5 | 之前：計畫盤點，未重量；之後：`grep -n 'FORMS = ' web/control/notice/index.js` | 達成（形式數） |
 | 拒絕路由表 | 2 | 0 | `grep -rnE '^const (ROUTE\|WIDGET)' web/control \| wc -l` | 達成 |
@@ -429,7 +429,7 @@
 | 色碼字面量（js） | 7 | 0 | `grep -rhoE '#[0-9a-fA-F]{6}\b\|#[0-9a-fA-F]{3}\b' web/control --include='*.js' \| wc -l` | 達成（Phase 7） |
 
 **未達與未量測的說明**
-- ≥ 150 行檔（2026-12-03 重量，`wc -l`）：12 個（js 11、css 1），目標 ≤ 4；12 個皆有 Size 說明，皆為「經檢查、保留完整」。原表漏列 `web/control/disturb/draw.js`（164）、`web/control/calibrate/vision.js`（160）、`web/control/chart/timechart.js`（158）三個無說明的檔，已補真實說明（各為單一閉包或單一畫圖器，拆開需跨模組傳狀態）；其餘說明的行數多處過期（page、inflight、desk、arrange、panes.css、console.css），已改為實際行數。`web/control/disturb/gesture.js` 的說明移到檔首第一行（守門只看前三行）；行數 240（原記 228）。
+- ≥ 150 行檔（2026-12-03 重量，`wc -l`）：12 個（js 11、css 1），目標 ≤ 4；12 個皆有 Size 說明，皆為「經檢查、保留完整」。原表漏列 `web/control/disturb/draw.js`（164）、校準卡的 vision.js（160，#1814 移除）、`web/control/chart/timechart.js`（158）三個無說明的檔，已補真實說明（各為單一閉包或單一畫圖器，拆開需跨模組傳狀態）；其餘說明的行數多處過期（page、inflight、desk、arrange、panes.css、console.css），已改為實際行數。`web/control/disturb/gesture.js` 的說明移到檔首第一行（守門只看前三行）；行數 240（原記 228）。
 - 修正（2026-12-02 拆分批次）：原表 10 個含 `console.css`（180 行），拆為 `console.css` 140／`viewmenu.css` 14／`console-phone.css` 30 後降為 9；`web/control/catch/pitcher.js` 171→165 行，仍 ＞150，保留完整（單一閉包）。本段之後 `web/control` 與 `tests/control_*` 已有變更，表內數字是 b6eb0cbe 的量測，以本修正為準。
 - 「可按但被拒」控件：沒有靜態量法，未量測，只能靠 `tests/control_gate_table.test.mjs` 的表格式測試保證 gate 規則。
 - 「之前」欄標註「計畫盤點」的三列（回饋 17、視窗 API ≥ 8、螢幕閱讀器 2）是 2026-12-02 計畫的盤點數字，當時未重新量測。
@@ -478,3 +478,5 @@
 | 493 | ![](493-ball-replay-rolling-error.png) | `bench.ballreplay`（2026-12-12 六卷 REAL 錄影：dist-1212-a、s2-1212-a/d/g/h/i；板面走實錄姿態、球開環 0.5 s，31 窗）：位置誤差中位／p90 舊模型（MuJoCo 滾阻）23.1／39.7 mm，新模型板面水平 23.1／42.1 mm，新模型加該校正下的水平偏差 (+1.82, +0.31)° 9.0／21.2 mm。 |
 | 494 | ![](494-ball-replay-rests.png) | 同批：實機球靜止 ≥ 0.5 s 的 22 段，模擬球也全程靜止的段數舊模型 0、新模型加水平偏差 21（圖為仍靜止的比例）。 |
 | 495 | ![](495-ball-replay-rests-current-calibration.png) | bal-1213a（2026-12-13 的校正）：11 段靜止，舊模型 0 段、新模型板面水平（不加任何偏差）10 段。 |
+| 496 | ![](496-machine-window-position-lost.jpg) | `/control.html`（emu＋替身相機，1211×908）：原 NOW 與 POWER 兩個視窗合併為 Machine；滑齒警報就在受影響的 L2 與「Leg 2 position lost」，Calibrate 為主要按鈕（#1814）。 |
+| 497 | ![](497-machine-window-calibrated.jpg) | 同頁按一次 Calibrate 之後 21 s：拍照 → 回 home → 再拍 → 保持在 home，「Calibrated」，六腿恢復綠色，模式解鎖。 |

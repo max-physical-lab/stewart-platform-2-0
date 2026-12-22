@@ -30,12 +30,12 @@ const click = (b) => b.dispatchEvent(new Event('click'));
 test('Go checks the target first when it has no verdict, and goes when the verdict is clear', () => {
   const c = card();
   click(c.go);
-  assert.equal(c.status(), 'checking the target…');
+  assert.equal(c.status(), 'Checking…');
   assert.equal(c.checks.length, 1);
   assert.equal(c.sent.length, 0);
   c.p.verdict('clear'); // the check came back
   assert.equal(c.status(), '');
-  assert.match(c.job(), /^planning · \d+\.\d s$/); // sent: planning until the host answers, its time
+  assert.match(c.job(), /^Planning$/); // sent: planning until the host answers
   assert.deepEqual(c.sent, [[[1, 2, 3, 0, 0, 0], 0.6]]); // the speed slider's 60 %
   click(c.go); // a verdict stands: no new check
   assert.equal(c.checks.length, 1);
@@ -49,51 +49,51 @@ test('a collision or an unreachable target is no Go; not connected is said, not 
   assert.match(c.status(), /collides/);
   c.p.verdict('unreachable');
   click(c.go);
-  assert.match(c.status(), /unreachable/);
+  assert.match(c.status(), /Out of reach/);
   assert.equal(c.sent.length, 0);
   const off = card({ up: false });
   off.p.verdict('clear');
   click(off.go);
-  assert.equal(off.status(), 'not connected to the host');
+  assert.equal(off.status(), 'Not connected');
   assert.equal(off.sent.length, 0);
 });
 
 test('verdict(null) while Go waits for it: that Go is gone and the line stops saying it waits', () => {
   const c = card();
   click(c.go);
-  assert.equal(c.status(), 'checking the target…');
+  assert.equal(c.status(), 'Checking…');
   c.p.verdict(null); // the target moved under the check
   assert.equal(c.status(), '');
   c.p.verdict('clear'); // a verdict arriving later is not the Go that was dropped
   assert.equal(c.sent.length, 0);
   c.p.progress({ progress: 0.5 }, null); // another page's move: shown, and a null verdict does not wipe it
   c.p.verdict(null);
-  assert.equal(c.job(), 'moving 50 %');
+  assert.equal(c.job(), 'Moving 50 %');
 });
 
-test('this page\'s Go: planned, moving N %, then arrived (a move shorter than a frame is arrived too)', () => {
+test('this page\'s Go: planned, moving N %, then Arrived (a move shorter than a frame is arrived too)', () => {
   const c = card();
   c.p.planned(PLAN);
-  assert.equal(c.job(), 'moving 0 %');
-  assert.match(c.info(), /T 1250 ms \(fastest 500 ms, speed limit, leg 2\)/);
+  assert.equal(c.job(), 'Moving 0 %');
+  assert.equal(c.info(), 'Takes 1.3 s');
   c.p.progress({ progress: 0.25 }, null);
-  assert.equal(c.job(), 'moving 25 %');
+  assert.equal(c.job(), 'Moving 25 %');
   c.p.progress(null, null);
-  assert.equal(c.status(), 'arrived');
+  assert.equal(c.status(), 'Arrived');
   assert.equal(c.job(), ''); // the row is the job's while it runs only
   assert.match(c.tone(), /ok/);
   c.p.progress(null, null); // frames after: nothing more to say
-  assert.equal(c.status(), 'arrived');
+  assert.equal(c.status(), 'Arrived');
   c.p.planned({ ...PLAN, binding: null }); // a move already there
-  assert.match(c.info(), /already there/);
+  assert.match(c.info(), /Already there/);
   c.p.progress(null, null);
-  assert.equal(c.status(), 'arrived');
+  assert.equal(c.status(), 'Arrived');
 });
 
-test('another page\'s move is shown while it moves and leaves the line empty when it ends, never "arrived"', () => {
+test('another page\'s move is shown while it moves and leaves the line empty when it ends, never "Arrived"', () => {
   const c = card();
   c.p.progress({ progress: 0.1 }, null);
-  assert.equal(c.job(), 'moving 10 %');
+  assert.equal(c.job(), 'Moving 10 %');
   c.p.progress({ progress: 0.9 }, null);
   c.p.progress(null, null);
   assert.equal(c.status(), '');
@@ -103,7 +103,7 @@ test('another page\'s move is shown while it moves and leaves the line empty whe
   // after this page's own arrival a later move is another page's again
   c.p.planned(PLAN);
   c.p.progress(null, null);
-  assert.equal(c.status(), 'arrived');
+  assert.equal(c.status(), 'Arrived');
   c.p.progress({ progress: 0.5 }, null);
   c.p.progress(null, null);
   assert.equal(c.status(), '');
@@ -114,11 +114,11 @@ test('a move being certified and planned is shown by stage, and its end does not
   click(c.go);
   c.p.verdict('clear');
   c.p.progress(null, { percent: 40, stage: 'walking' });
-  assert.match(c.job(), /^planning · walking · 40 % · \d+\.\d s$/);
+  assert.match(c.job(), /^Planning 40 %$/);
   c.p.progress(null, { stage: 'the worker is building' }); // not started: why, the bar with no measure
-  assert.match(c.job(), /^planning · the worker is building · \d+\.\d s$/);
+  assert.match(c.job(), /^Planning$/);
   c.p.progress(null, null); // certified: the plan has not come yet, still this Go's planning
-  assert.match(c.job(), /^planning · \d+\.\d s$/);
+  assert.match(c.job(), /^Planning$/);
   c.p.failed('the move leaves the motion space'); // refused: the row goes, the line says why
   assert.equal(c.job(), '');
   assert.equal(c.status(), 'the move leaves the motion space');
@@ -126,7 +126,7 @@ test('a move being certified and planned is shown by stage, and its end does not
   assert.equal(c.status(), 'the move leaves the motion space'); // not an arrival
   const other = card(); // another page's Go being planned: shown, with no time of this page's
   other.p.progress(null, { percent: 10, stage: 'certifying the way' });
-  assert.equal(other.job(), 'planning · certifying the way · 10 %');
+  assert.equal(other.job(), 'Planning 10 %');
   other.p.progress(null, null);
   assert.equal(other.job(), '');
 });
@@ -153,7 +153,7 @@ test('Go before the sliders\' latest pose is decided waits for it and goes to it
   p.verdict('clear'); // the old target's verdict
   click(p.tail[1]); // the sliders were just set: the host has not answered yet
   assert.equal(sent.length, 0);
-  assert.equal(p.notes[1].textContent, 'checking the target…');
+  assert.equal(p.notes[1].textContent, 'Checking…');
   p.decision(); // a decision on an older input: still not the latest
   assert.equal(sent.length, 0);
   target = [1, 2, 3, 0, 0, 0];
@@ -183,7 +183,7 @@ test('Escape drops a Go waiting for the sliders\' decision', () => {
 test('the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag', () => {
   const p = movePanel({ reason: laneFor(),  running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
   const range = p.tail[0].querySelector('input'), out = p.tail[0].querySelector('output');
-  const tip = 'speed: the share of the fastest move the drives allow';
+  const tip = 'Speed: 100 % is the fastest the motors allow';
   assert.equal(range.getAttribute('title'), tip);
   range.value = '30';
   range.dispatchEvent(new Event('input'));

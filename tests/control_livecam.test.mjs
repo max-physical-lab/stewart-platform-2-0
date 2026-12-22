@@ -81,7 +81,7 @@ test('no picture is shown before a frame has come, nor after the panel was shut 
   cam.show(true);
   await tick();
   assert.ok(off(cam));
-  assert.match(note(cam), /connecting/);
+  assert.equal(note(cam), 'Connecting…');
   h.push(part([1]));
   await tick();
   assert.ok(!off(cam));
@@ -152,7 +152,7 @@ test('a refused stream says why, asks again after policy.camera.retry, and recov
   const cam = liveCam({ decode });
   cam.show(true);
   await tick();
-  assert.match(note(cam), /camd is not running/);
+  assert.equal(note(cam), 'Camera offline');
   assert.ok(off(cam));
   assert.equal(h.timers.at(-1).ms, policy.camera.retry);
   const before = h.asked.filter((u) => u === '/api/camera/stream').length;
@@ -161,13 +161,13 @@ test('a refused stream says why, asks again after policy.camera.retry, and recov
   assert.equal(h.asked.filter((u) => u === '/api/camera/stream').length, before + 1, 'asked for again');
 });
 
-test('each status word has its own line; an unreachable hub says so', async () => {
-  for (const [camera, re] of [['dead', /cannot read the device/], ['ok', /every stream slot/], ['throw', /hub did not answer/]]) {
+test('the words: offline when camd is down or the hub does not answer, busy when another tab holds the stream', async () => {
+  for (const [camera, words] of [['dead', 'Camera offline'], ['ok', 'Camera open in another tab'], ['throw', 'Camera offline']]) {
     hub({ stream: 503, camera });
     const cam = liveCam({ decode });
     cam.show(true);
     await tick();
-    assert.match(note(cam), re, camera);
+    assert.equal(note(cam), words, camera);
   }
 });
 
@@ -183,7 +183,7 @@ test('a stream that ends, or sends no frame for policy.camera.stall, leaves the 
     if (how === 'end') h.end(); else h.fire(policy.camera.stall);
     await tick();
     assert.ok(off(cam), `${how}: the picture is hidden`);
-    assert.match(note(cam), /stopped: no frame could be shown/, how);
+    assert.equal(note(cam), 'Camera offline', how);
     assert.equal(h.timers.at(-1).ms, policy.camera.retry, how);
   }
 });
@@ -214,7 +214,7 @@ test('a status that never answers does not end the retries', async () => {
   const cam = liveCam({ decode });
   cam.show(true);
   await tick();
-  assert.match(note(cam), /asking the hub/);
+  assert.equal(note(cam), 'Connecting…');
   const before = h.asked.filter((u) => u === '/api/camera/stream').length;
   h.fire(policy.camera.retry);
   await tick();
@@ -256,7 +256,7 @@ test('the frame is drawn at the canvas size, and the connecting note is gone onc
   const cam = liveCam({ decode });
   cam.show(true);
   await tick();
-  assert.match(note(cam), /connecting/);
+  assert.equal(note(cam), 'Connecting…');
   drawn.length = 0;
   h.push(part([1]));
   await tick();

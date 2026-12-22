@@ -31,7 +31,7 @@ test('silence while the session runs drops the line and dials anew; before the h
     assert.equal(downs.length, 0); // frames coming: alive
     t += 5000;
     mock.timers.tick(5000); // silent past SILENT_MS, never closed (the network is gone)
-    assert.deepEqual(downs, ['the host went away — reconnecting…']);
+    assert.deepEqual(downs, ['Reconnecting…']);
     assert.ok(a.closed);
     mock.timers.tick(1000); // RETRY_MS: a new line
     const b = sockets.at(-1);
@@ -63,18 +63,18 @@ test('a line that never was up says there is no host; one that was says it is re
     makeLink({ onDown: (m) => downs.push(m), now: () => t });
     const a = sockets.at(-1);
     a.onclose(); // refused before it opened
-    assert.match(downs.at(-1), /^no host at this address/);
+    assert.equal(downs.at(-1), 'Not connected');
     mock.timers.tick(1000);
     const b = sockets.at(-1);
     b.open();
     b.onclose();
-    assert.match(downs.at(-1), /reconnecting/);
+    assert.equal(downs.at(-1), 'Reconnecting…');
     mock.timers.tick(1000);
     sockets.at(-1).onclose(); // the redial fails: it was up once, so the host is not "not running"
-    assert.match(downs.at(-1), /reconnecting/);
+    assert.equal(downs.at(-1), 'Reconnecting…');
     mock.timers.tick(1000);
     sockets.at(-1).onclose();
-    assert.match(downs.at(-1), /reconnecting/);
+    assert.equal(downs.at(-1), 'Reconnecting…');
     assert.equal(downs.length, 4);
   } finally {
     mock.timers.reset();
@@ -116,12 +116,12 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
     const got = [], sent = [];
     const push = (k) => (m) => got.push([k, m.type ?? m]);
     const link = makeLink({ onHello: push('hello'), onFrame: push('frame'), onPlan: push('plan'), onRanges: push('ranges'),
-      onRefused: (m) => { inflight.refuse(m.re, m.action, {}, m.ask); got.push(['refused', m.message ?? m.type]); }, // the page wires a refusal to the store (refusals.js)
+      onRefused: (m) => { inflight.refuse(m.re, m.action, m.ask); got.push(['refused', m.message ?? m.type]); }, // the page wires a refusal to the store (refusals.js)
       onError: push('error'), onWarming: push('warming'),
       onThrow: (t) => got.push(['throw', t]), onPreview: (t) => got.push(['preview', t]), now: () => t });
     const a = sockets.at(-1);
     cmd.run(link.send, 'sim', 'pause', { on: true });
-    assert.match(got.at(-1)[1], /not connected to the host/); // down: not sent
+    assert.equal(got.at(-1)[1], 'Not connected'); // down: not sent
     a.open();
     a.send = (s) => sent.push(JSON.parse(s));
     cmd.run(link.send, 'sim', 'pause', { on: true });
@@ -138,16 +138,15 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
   }
 });
 
-test('a trial\'s end and a recording\'s write reach their handlers, each message once, in its own order', () => {
+test('a recording\'s write reaches its handler, once', () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // makeLink's watchdog interval would keep the process alive
   try {
     const got = [];
-    makeLink({ onTrial: (t) => got.push(`trial ${t.stage} ${t.ok}`), onRecorded: (r) => got.push(`recorded ${r.name}`), now: () => t });
+    makeLink({ onRecorded: (r) => got.push(`recorded ${r.name}`), now: () => t });
     const a = sockets.at(-1);
     a.open();
-    a.say({ type: 'trial', stage: 'S1', mode: 'balance', ended: 'done', ok: true, run: 'r1' });
     a.say({ type: 'recorded', name: 'rec1', path: '/x', samples: 3, ended: 'done' });
-    assert.deepEqual(got, ['trial S1 true', 'recorded rec1']);
+    assert.deepEqual(got, ['recorded rec1']);
   } finally {
     mock.timers.reset();
   }

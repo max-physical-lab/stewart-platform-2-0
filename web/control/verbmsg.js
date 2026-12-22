@@ -12,10 +12,6 @@ export function setVerbs(list) {
 export function rowOf(type, action = null) {
   return verbs.rows.find((v) => v.type === type && (v.action ?? null) === action) ?? null;
 }
-/** Whether the page has its verb rows yet (the first hello has come): before it, nothing can be built. */
-export function haveRows() {
-  return verbs.rows.length > 0;
-}
 /** A row's bound for one arg (hello.verbs[].bounds), or undefined (no row, or the arg is unbounded). */
 export function rowBounds(row, key) {
   return row?.bounds?.[key];

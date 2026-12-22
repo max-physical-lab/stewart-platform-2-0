@@ -17,14 +17,11 @@ const rows = sources.flatMap(({ file, text }) => labelsOf(text, file));
 const VERB_LABELS_OK = {
 };
 const LABEL_VERBS_OK = {
-  Reload: 'the Legs card\'s status re-read (cal.status) and the History card\'s re-read (cal.history): each under its card\'s title',
+  Stop: 'two stops, each under its own card\'s title: the Machine window\'s Calibrate Stop (calrun.job.stop, power/recovery.js) and the Script card\'s Stop (stopScript)',
 };
 
 // the tags with no literal label: their node is a variable a caller or a kit builds (its words are that builder's), by file and verb
 const NULL_OK = {
-  'calibrate/job.js calrun.fit': 'the four fit buttons (lens, selfcal, baseline, geom): tag(b, …) on the button b the caller built',
-  'calibrate/vision.js cal.vision.live': 'the Vision switch: tag(sw.root, …), its words are the kit switch\'s',
-  'calibrate/vision.js calrun.vision.follow': 'the Follow switch: tag(follow.root, …), its words are the kit switch\'s',
   'catch/pitcher.js sim.kind': 'the kind selector: tag(kind.root, …), its options are the kit segs\'',
   'catch/pad.js sim.preview': 'the aim pad: an svg (aria-label \'aim the throw\'), not a button',
   'console/rate.js sim.timescale': 'the TIME slider: tag(sl.range, …), its name is the kit slider\'s label',
@@ -36,10 +33,9 @@ const NULL_OK = {
   'panels/fan.js light.set': 'the lamp switch: tags.set(sw.root), its word is the kit toggle\'s (Lamp)',
   'panels/fan.js light.get': 'the lamp Read button: tags.get(button(…)) in outputRow, its word is that row\'s',
   'pause.js sim.pause': 'the Pause button: tag(pauseT.root, …), its word is the pause kit\'s',
-  'power.js power.reboot': 'the reboot cells: tag(el(…), …), its words are the cells\' own',
 };
 // a floor: the labelled tags the page has (a scanner that reads fewer than these has lost its reach, and the test would pass empty)
-const LABELLED_FLOOR = 28;
+const LABELLED_FLOOR = 22;
 
 const labelsByVerb = new Map(), verbsByLabel = new Map();
 const add = (m, k, v) => (m.get(k) ?? m.set(k, new Set()).get(k)).add(v);

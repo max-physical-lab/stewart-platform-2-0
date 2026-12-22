@@ -170,7 +170,7 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
       if (!shown || v.plate !== shown.plate || v.legs !== shown.legs)
         onShow(shown = v);
     }
-    const text = noteOf(vP ?? P.held, !same(good, P.pose));
+    const text = noteOf(vP ?? P.held);
     if (text !== note)
       onNote(note = text);
     if (decided())

@@ -33,7 +33,7 @@ test('each hub is read at its own origin and carries its kind; one that does not
   assert.deepEqual(got.map((h) => [h.kind, h.runs.map((r) => r.name), h.error]), [['emu', ['a', 'c'], null], ['real', ['b'], null]]);
   const old = await readHubs({ get: async (u) => { if (u.endsWith('8731/api/runs')) throw new Error('HTTP 404'); return get(u); } });
   assert.equal(old[1].runs.length, 0);
-  assert.match(old[1].error, /no list from real: HTTP 404/);
+  assert.equal(old[1].error, 'No runs from real');
   assert.equal(old[0].runs.length, 2);
   assert.equal(await readRun({ origin: 'http://h:8731' }, 'a b', { get: async (u) => u }), 'http://h:8731/runs/a%20b.json');
 });
@@ -42,7 +42,7 @@ test('when /api/hubs does not answer, this hub is still read and the failure is 
   const got = await readHubs({ get: async (u) => { if (u === '/api/hubs') throw new Error('HTTP 500'); return get(u); } });
   const failed = got.filter((h) => h.error);
   assert.equal(failed.length, 1);
-  assert.match(failed[0].error, /^no list of hubs: HTTP 500$/);
+  assert.equal(failed[0].error, 'Couldn\'t list the machines');
   assert.deepEqual(failed[0].runs, []);
   assert.deepEqual(got.filter((h) => !h.error).map((h) => h.runs.map((r) => r.name)), [['a', 'c']]);
 });
@@ -78,7 +78,7 @@ test('Delete of this hub\'s run is two presses then the runs.delete verb (no lea
   const del = [...rows[0].querySelectorAll('button')].find((b) => b.textContent === 'Delete');
   del.dispatchEvent(new Event('click'));
   assert.equal(sent.length, 0);
-  assert.match(said.at(-1)[0], /press Delete again to move a \(emu\)/);
+  assert.equal(said.at(-1)[0], 'Press Delete again');
   del.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.map(({ type, action, name }) => ({ type, action, name })), [{ type: 'runs', action: 'delete', name: 'a' }]);
   assert.equal([...rows[1].querySelectorAll('button')].some((b) => b.textContent === 'Delete'), false);

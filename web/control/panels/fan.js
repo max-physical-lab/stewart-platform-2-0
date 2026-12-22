@@ -10,30 +10,31 @@ import { cmd } from '../proto/cmd.js';
 import { inflight } from '../proto/inflight.js';
 import { inlineNote, stateWord } from '../notice/index.js';
 
-const pct = (share) => `${num(share * 100, 1)} %`;
+const pct = (share) => `${num(share * 100)} %`;
 const DEFAULT_LEVEL = 0.5;
 
 // the readout's words for the board's state: {pm, duty, applied, kick, level} (host/machine/fan.py state; duty and applied are shares 0-1)
 export function words(s) {
   if (!s)
-    return 'not read yet';
+    return '–';
   if (s.pm === 0)
     return 'off';
-  const at = s.level == null ? `duty ${pct(s.duty)}` : `level ${num(s.level, 2)} · duty ${pct(s.duty)}`;
-  return s.kick ? `starting · pin ${pct(s.applied)} for a second, then ${at}` : at;
+  if (s.kick)
+    return 'starting';
+  return s.level == null ? 'on' : `on · ${pct(s.level)}`;
 }
 
 // the lamp's: {level} (host/machine/light.py state: the duty on its pin, a share 0-1)
 function lampWords(s) {
   if (!s)
-    return 'not read yet';
-  return s.level > 0 ? `duty ${pct(s.level)}` : 'off';
+    return '–';
+  return s.level > 0 ? `on · ${pct(s.level)}` : 'off';
 }
 
 /** One output's row: `kind` (named `type` inside) its verbs' and messages', `tags` its two controls' tags (each verb's tag is a literal at fanPanel, where the parity scan
  *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `say` the card's one line. */
 function outputRow(send, gate, say, { kind: type, tags, title, levelName, text, on }) {
-  const state = el('p', { class: 'fan-state' }, 'not read yet');
+  const state = el('p', { class: 'fan-state' }, '–');
   let board = null; // the board's last answer (null: none yet, or it did not answer)
   // the switch: pressed means the board says on; a press asks, and the answer repaints it (set() in `reply`), so it reverts here first
   const sw = toggle({ label: title, onChange: (want) => {

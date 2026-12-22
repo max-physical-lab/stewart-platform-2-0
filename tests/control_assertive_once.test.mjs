@@ -1,5 +1,5 @@
 // One assertive announcement per outcome (the page's safety rule): an E-stop or Script Stop that is not sent, refused, lapsed or dropped
-// is said once, by its sticky cue (stopcue.js); a Run, Enable, Release, Clear, Reboot, Move or mode refusal is said once, by its owner's
+// is said once, by its sticky cue (stopcue.js); a Run, Enable, Release, Clear, Calibrate, Move or mode refusal is said once, by its owner's
 // line. The count is over the windows a page shows (the card, the Power window's cue area, Now, the console), via tests/control_assertive.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +20,7 @@ const { stopCues } = await import('../web/control/stopcue.js');
 const { makeRefusals, consoleRefusal } = await import('../web/control/refusals.js');
 const { policy } = await import('../web/control/policy.js');
 const { route } = await import('../web/control/window/defineWindow.js');
+const { plainRefusal } = await import('../web/control/plain.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root, show() {}, body: root }; } };
 const HELLO = { powerWords: { already_on: 'the drives are on' }, verbs: [{ type: 'power', action: 'reboot' }] };
@@ -49,7 +50,7 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
   const send = (m) => { sent.push(m); return sendOk; };
   const gate = createGate(() => ({ up, paused: false, off: state !== 'on', state, lead: null, readiness: null, row: rowOf }));
   const power = powerCard(desk, send, { clock: () => clk.now(), later: () => 0, gate });
-  power.hello(HELLO); power.frame({ ...P, state }, CAN);
+  power.hello(HELLO); power.frame({ host: { power: { ...P, state } }, power_can: CAN });
   const script = scriptCard(send, gate, reasonSlot().lane(2, { visible: () => true }));
   script.routines([{ name: 'sway', duration_us: 5e6 }]); // the saved routines: Run has one to run
   const now = document.createElement('section');
@@ -67,10 +68,10 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
     mode: () => 'idle',
   });
   const roots = [power.root, script.root, now, consoleRoot];
-  // the host's refusal of the last message sent: as the link delivers it (its type, action, widget, ask)
+  // the host's refusal of the last message sent: as the link delivers it (its type, action, widget, ask), in the page's plain words (web/control/link.js)
   const hostRefuses = (message, extra = {}) => {
     const m = sent[sent.length - 1];
-    refusals.refused({ re: m.type, ...(m.action != null ? { action: m.action } : {}), widget: rowOf(m.type, m.action ?? null)?.widget, message, ask: m.ask, ...extra });
+    refusals.refused(plainRefusal({ re: m.type, ...(m.action != null ? { action: m.action } : {}), widget: rowOf(m.type, m.action ?? null)?.widget, message, ask: m.ask, ...extra }));
   };
   return { clk, sent, send, power, script, roots, refusals, hostRefuses, done: () => restore() };
 }
@@ -78,7 +79,7 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
 // the stop kinds: the card that presses it, its button, its in-flight key, and its announced name
 const STOPS = [
   { key: 'power.stop', kind: 'E-stop', press: (r) => byLabel(r.power.root, 'E-stop') },
-  { key: 'stopScript', kind: 'Script Stop', press: (r) => byLabel(r.script.root, 'Stop') },
+  { key: 'stopScript', kind: 'Stop', press: (r) => byLabel(r.script.root, 'Stop') },
 ];
 const OUTCOMES = {
   'not sent': { sendOk: false, want: (k) => `${k}: not sent`, }, // handled by the rig's down send
@@ -87,29 +88,29 @@ const OUTCOMES = {
 for (const s of STOPS) {
   test(`${s.kind}: not sent (link down) is said once, by its cue`, () => {
     const r = rig({ sendOk: false });
-    try { s.press(r).dispatchEvent(new Event('click')); mustSayOnce(`${s.kind} not sent`, r.roots, `${s.kind} not sent: link down`); } finally { r.done(); }
+    try { s.press(r).dispatchEvent(new Event('click')); mustSayOnce(`${s.kind} not sent`, r.roots, `${s.kind} not sent`); } finally { r.done(); }
   });
   test(`${s.kind}: a host refusal is said once, by its cue`, () => {
     const r = rig();
-    try { s.press(r).dispatchEvent(new Event('click')); r.hostRefuses('the host is busy'); mustSayOnce(`${s.kind} refused`, r.roots, `${s.kind} refused: the host is busy`); } finally { r.done(); }
+    try { s.press(r).dispatchEvent(new Event('click')); r.hostRefuses('the host is busy'); mustSayOnce(`${s.kind} refused`, r.roots, `${s.kind} refused`); } finally { r.done(); }
   });
   test(`${s.kind}: a lapsed wait is said once, by its cue`, () => {
     const r = rig();
-    try { s.press(r).dispatchEvent(new Event('click')); r.clk.advance(policy.inflight.ask + 1); mustSayOnce(`${s.kind} timeout`, r.roots, `${s.kind}: sent — no answer from the host`); } finally { r.done(); }
+    try { s.press(r).dispatchEvent(new Event('click')); r.clk.advance(policy.inflight.ask + 1); mustSayOnce(`${s.kind} timeout`, r.roots, `${s.kind}: no answer`); } finally { r.done(); }
   });
   test(`${s.kind}: a dropped ask is said once, by its cue`, () => {
     const r = rig();
-    try { s.press(r).dispatchEvent(new Event('click')); inflight.drop(s.key, 'the page dropped it'); mustSayOnce(`${s.kind} dropped`, r.roots, `${s.kind} not sent: the page dropped it`); } finally { r.done(); }
+    try { s.press(r).dispatchEvent(new Event('click')); inflight.drop(s.key, 'the page dropped it'); mustSayOnce(`${s.kind} dropped`, r.roots, `${s.kind} not sent`); } finally { r.done(); }
   });
 }
 
 // the other verb classes: a refusal (the link down, or the host's) is said once, by its owner's line
 const OTHERS = [
-  { name: 'Enable', state: 'off', press: (r) => byLabel(r.power.root, 'Enable') },
-  { name: 'Clear', press: (r) => byLabel(r.power.root, 'Clear') },
-  { name: 'Release', state: 'on', press: (r) => { const b = byLabel(r.power.root, 'Release'); b.dispatchEvent(new Event('click')); r.clk.advance(ARM_MS / 2); return b; } },
-  { name: 'Reboot L2', press: (r) => byLabel(r.power.root, 'Reboot L2') },
-  { name: 'Run', state: 'on', press: (r) => byLabel(r.script.root, 'Run') },
+  { name: 'Enable', state: 'off', said: 'Motors didn\'t turn on', press: (r) => byLabel(r.power.root, 'Enable') },
+  { name: 'Clear', said: 'Couldn\'t clear', press: (r) => byLabel(r.power.root, 'Clear') },
+  { name: 'Release', state: 'on', said: 'Couldn\'t release', press: (r) => { const b = byLabel(r.power.root, 'Release'); b.dispatchEvent(new Event('click')); r.clk.advance(ARM_MS / 2); return b; } },
+  { name: 'Calibrate', said: 'Couldn\'t calibrate', press: (r) => byLabel(r.power.root, 'Calibrate') },
+  { name: 'Run', state: 'on', said: 'Couldn\'t run it', press: (r) => byLabel(r.script.root, 'Run') },
 ];
 for (const o of OTHERS) {
   test(`${o.name}: not sent (link down) is said once`, () => {
@@ -118,7 +119,7 @@ for (const o of OTHERS) {
   });
   test(`${o.name}: a host refusal is said once`, () => {
     const r = rig({ state: o.state });
-    try { o.press(r).dispatchEvent(new Event('click')); r.hostRefuses('refused by the host'); mustSayOnce(`${o.name} refused`, r.roots, 'refused by the host'); } finally { r.done(); }
+    try { o.press(r).dispatchEvent(new Event('click')); r.hostRefuses('refused by the host'); mustSayOnce(`${o.name} refused`, r.roots, o.said); } finally { r.done(); }
   });
 }
 
@@ -127,7 +128,7 @@ test('Move and mode: a refusal is said once (a move and a mode are sent by the p
   try {
     cmd.run(r.send, 'move', null, { target: [0, 0, 0, 0, 0, 0] }, (x) => r.refusals.refused(x));
     r.hostRefuses('the target is out of reach');
-    mustSayOnce('Move refused', r.roots, 'the target is out of reach');
+    mustSayOnce('Move refused', r.roots, 'Couldn\'t move');
     const r2 = rig({ sendOk: false });
     cmd.run(r2.send, 'mode', null, { mode: 'move' }, (x) => r2.refusals.refused(x));
     mustSayOnce('mode not sent', r2.roots);

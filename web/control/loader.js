@@ -53,8 +53,8 @@ function render() {
   root.dataset.state = v.error ? 'failed' : v.stalled ? 'stalled' : 'loading';
   const c = v.current;
   // the failure words go to the loader's own line: web/control.html marks it role="status" (polite), so a failure is said politely, never assertive
-  line.textContent = v.error ? `${v.error.label} failed: ${v.error.message}`
-    : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}`
+  line.textContent = v.error ? 'Couldn\'t load the page'
+    : v.stalled ? `Still loading ${c.label}…`
       : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : '';
   for (const s of v.stages) {
     const r = rows.get(s.id);

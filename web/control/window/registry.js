@@ -1,7 +1,7 @@
 // The page's windows, declared once (the contract: web/control/window/defineWindow.js). Each entry names a window, the commands a refusal of which it
 // answers (`owns`), and its desk layout (`layout`; none: not a desk window, the top bar). `owns`: a key is a command type ('calrun'), a
-// type and action ('sim.pause'), or a prefix of the verb row's widget (a key ending in `.` or `-`: 'power.' owns widget 'power.reboot').
-// A refusal's owner: its widget's prefix first, then type.action, then type (route). No owner: the Now panel (the page's fallback).
+// type and action ('sim.pause'), or a prefix of the verb row's widget (a key ending in `.` or `-`: 'power.' owns widget 'power.stop').
+// A refusal's owner: its widget's prefix first, then type.action, then type (route). No owner: the Machine window (the page's fallback).
 //
 // layout (web/control/win/desk.js lays the desk out from it; web/control/plan.js keeps the columns):
 //   column   'left' | 'right' | 'bottom': the plan's column the window starts in (its order in the column: this list's order)
@@ -11,14 +11,15 @@
 //   strip    the rank of a window in the narrow view's instrument strip (web/control/win/strip.js): a collapsed tile along the bottom edge
 //   safety   true: stays above every other window (its controls are never covered)
 //   squeeze  px: the least a column may give a window whose body scrolls (web/control/win/geometry.js stack)
-//   library  the component menu: group ('Control' | 'Calibration' | 'Monitor'), rank in the group, default (on a first visit's desk)
+//   library  the component menu: group ('Control' | 'Monitor'), rank in the group, default (on a first visit's desk)
 //   narrow   the narrow view's overrides (web/control/win/strip.js): min (its smallest size there), shrink (its rank there); absent: not listed there
 const SOURCE = {
-  power: { owns: ['power', 'power.'],
-    library: { group: 'Control', rank: 0, default: true }, layout: { column: 'left', size: 'm', min: 'm', safety: true, narrow: { min: 's' } } }, // the page's one E-stop: never off the desk
+  // the Machine window: its state, what is wrong with it, the page's one E-stop: never off the desk
+  power: { owns: ['power', 'power.', 'park', 'cal', 'cal-', 'calrun', 'recalibrate'],
+    library: { group: 'Control', rank: 0, default: true }, layout: { column: 'left', size: 'm', min: 'm', safety: true, narrow: { min: 's' } } },
   target: { owns: ['stream', 'ranges', 'move', 'move.', 'script', 'stopScript', 'target.'], // Pose control: Stream, Move's draft, Script (its widgets script.run / script.stop route by their type)
     library: { group: 'Control', rank: 1, default: true }, layout: { column: 'left', size: 'm', min: 'm', narrow: { min: 's' } } },
-  collision: { owns: [], library: { group: 'Calibration', rank: 1, default: true }, layout: { column: 'left', size: 'm', shrink: 2, narrow: { shrink: 2 } } },
+  collision: { owns: [], library: { group: 'Monitor', rank: 5, default: true }, layout: { column: 'left', size: 'm', shrink: 2, narrow: { shrink: 2 } } },
   pitcher: { owns: ['sim', 'pitcher.'], // a sim action no other window owns (web/control/catch/view.js: its own actions)
     library: { group: 'Control', rank: 2, default: true }, layout: { column: 'left', size: 'm', shrink: 1, narrow: { shrink: 1 } } },
   disturb: { owns: ['sim.disturb', 'sim.stream', 'disturb.'],
@@ -27,9 +28,6 @@ const SOURCE = {
   drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },
   camera: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 's', shrink: 8, strip: 4 } },
-  // calibrate: job_stopped is the host's Stop report (an event routed by its type: the window's event member, defineWindow.js)
-  calibrate: { owns: ['cal', 'calrun', 'cal-', 'job_stopped'], library: { group: 'Calibration', rank: 0 }, layout: { column: 'right', size: 'm', shrink: 10 } },
-  now: { owns: [], library: { group: 'Monitor', rank: 0, default: true }, layout: { column: 'bottom', size: 'm', shrink: 3, narrow: { shrink: 3 } } }, // the Now panel: the page's fallback
   time: { owns: [], library: { group: 'Monitor', rank: 1, default: true }, layout: { column: 'bottom', size: 'm', min: 's', shrink: 4, strip: 3 } }, // the bottom row's fill (plan.js); a chart
   recorder: { owns: ['rec', 'rec.', 'runs', 'runs.'], library: { group: 'Monitor', rank: 7 }, layout: { column: 'right', size: 'm', shrink: 11 } }, // record the session, the catalogue of runs, a run played in place (web/control/panels/recorder.js)
   console: { owns: ['mode', 'claim', 'lease.', 'bar.', 'sim.timescale', 'sim.pause', 'pause.'] }, // the top bar: modes, who drives, rate, Pause
@@ -45,7 +43,7 @@ export const WINDOWS = deepFreeze(SOURCE);
 export const WINDOW_IDS = Object.freeze(Object.keys(WINDOWS));
 
 /** the component menu's groups, in their order: each a list of the ids its windows (library: { group, rank }) hold, by rank */
-const GROUP_ORDER = Object.freeze(['Control', 'Calibration', 'Monitor']);
+const GROUP_ORDER = Object.freeze(['Control', 'Monitor']);
 export const groupsOf = (windows = WINDOWS) => {
   const out = Object.fromEntries(GROUP_ORDER.map((g) => [g, []]));
   for (const id of Object.keys(windows)) {

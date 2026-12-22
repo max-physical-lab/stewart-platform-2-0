@@ -24,7 +24,7 @@ function dial() {
   const on = (name) => (m) => got.push([name, m]);
   const link = makeLink({ onHello: on('hello'), onFrame: on('frame'), onPlan: on('plan'), onRanges: on('ranges'),
     onRefused: on('refused'), onError: on('error'), onDown: on('down'), onOpen: on('open'), onWarming: on('warming'),
-    onJobStopped: on('stopped'), onThrow: on('throw'), onPreview: on('preview') });
+    onThrow: on('throw'), onPreview: on('preview') });
   return { link, sock: sockets.at(-1), got };
 }
 
@@ -62,12 +62,9 @@ test('each message of the host reaches its handler; a throw and a preview hand o
     assert.deepEqual(got.map((g) => g[0]),
       ['open', 'hello', 'warming', 'frame', 'plan', 'ranges', 'refused', 'error', 'throw', 'preview']);
     const n = got.length;
-    const stopped = { type: 'job_stopped', stage: 'measure' };
-    sock.say(stopped);
-    assert.deepEqual(got.splice(n), [['stopped', stopped]]);
     sock.say({ type: 'power', action: 'motor', ok: true, data: { on: false } });
     sock.say({ type: 'power', action: 'motor', ok: true, data: { on: false, unsaved: 'motor off was not saved' } });
-    assert.deepEqual(got.splice(n), [['error', { message: 'motor off was not saved' }]]); // the saved one says nothing
+    assert.deepEqual(got.splice(n), [['error', { message: 'motor off was not saved', record: true }]]); // the saved one says nothing
     assert.deepEqual(got.at(-2)[1], { id: 1 });
     assert.deepEqual(got.at(-1)[1], { id: 2 });
     assert.deepEqual(got.find((g) => g[0] === 'plan')[1], { type: 'planned', T: 1 });
@@ -81,7 +78,7 @@ test('send goes out on a line that is up; down, it is refused to the page that s
     const { link, sock, got } = dial();
     assert.equal(link.up(), false);
     link.send({ type: 'mode', mode: 'move' }); // dialled, not open yet
-    assert.deepEqual(got, [['refused', { re: 'mode', widget: 'bar.modes', message: 'not connected to the host: not sent' }]]);
+    assert.deepEqual(got, [['refused', { re: 'mode', widget: 'bar.modes', code: 'not_connected', message: 'Not connected' }]]);
     sock.open();
     assert.equal(link.up(), true);
     link.send({ type: 'mode', mode: 'move' });
@@ -91,7 +88,7 @@ test('send goes out on a line that is up; down, it is refused to the page that s
     assert.equal(link.up(), false);
     link.send({ type: 'stream', target: [0, 0, 0, 0, 0, 0] });
     assert.equal(sock.sent.length, 2);
-    assert.deepEqual(got.at(-1), ['refused', { re: 'stream', widget: 'target.sliders', message: 'not connected to the host: not sent' }]);
+    assert.deepEqual(got.at(-1), ['refused', { re: 'stream', widget: 'target.sliders', code: 'not_connected', message: 'Not connected' }]);
   } finally {
     mock.timers.reset();
   }

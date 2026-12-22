@@ -13,7 +13,7 @@ export function reloadPrompt(reload = () => location.reload()) {
   let seen = null;
   const go = button('Reload', () => reload(), { variant: 'primary' });
   const root = liveNode(el('div', { class: 'sys paused-badge rebuilt-badge', hidden: '' },
-    el('b', {}, 'Host rebuilt'), el('span', { class: 'when' }, 'this page may be out of date'), go), 'assertive');
+    el('b', {}, 'New version'), go), 'assertive');
   return {
     root,
     hello(build) {

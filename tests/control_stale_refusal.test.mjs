@@ -76,22 +76,6 @@ test('a refusal with no ask, or an ask the page never sent, ends nothing (the wa
   } finally { restore(); }
 });
 
-test('a reboot\'s stale refusal ends no leg: leg 4\'s ask is ended only by leg 4\'s own refusal', () => {
-  const fk = fakeClock(), restore = inflight.useClock(fk);
-  try {
-    const sent = [];
-    const send = (m) => { sent.push(m); return true; };
-    cmd.run(send, 'power', 'reboot', { leg: 2 }, () => {});
-    cmd.run(send, 'power', 'reboot', { leg: 4 }, () => {});
-    const leg2 = sent[0].ask, leg4 = sent[1].ask;
-    refuseByHost({ type: 'power', action: 'reboot', leg: 4 }, { ask: leg2 }); // leg 2's seq names leg 4's key: nothing
-    assert.equal(inflight.get('power.reboot.4').state, 'asking');
-    refuseByHost({ type: 'power', action: 'reboot', leg: 4 }, { ask: leg4 });
-    assert.equal(inflight.get('power.reboot.4').state, 'refused');
-    assert.equal(inflight.get('power.reboot.2').state, 'asking', 'leg 2 is untouched');
-  } finally { restore(); }
-});
-
 test('the host fixture carries the ask it echoes (one for each refused command)', () => {
   assert.ok(Number.isInteger(hostRefusal(ENABLE).ask) && hostRefusal(ENABLE).ask >= 1);
 });

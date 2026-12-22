@@ -16,7 +16,6 @@ globalThis.PerformanceObserver ??= class { observe() {} disconnect() {} };
 const { policy } = await import('../web/control/policy.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { hubSwitch } = await import('../web/control/hubswitch.js');
-const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
 
 // the fake clock: node's mock timers, with each fire of a repeating (setInterval) or one-shot (setTimeout) wait logged by its period, so a
@@ -82,18 +81,6 @@ test('the lease renewal tick: one per quarter of the renewal interval (2 s / 4 =
   l.hello({ you: 3, leaseRenewS: 2 });
   c.tick(2000);
   assert.equal(c.count(2000 / policy.lease.ticksPerRenewal), 4, 'four ticks over 2000 ms');
-});
-
-test('the calibration poll: one read per policy.calibrate.poll (1500 ms) while the panel is shown', (t) => {
-  const c = clock(t);
-  const sent = [];
-  const panel = calibratePanel({ add: () => ({ root: document.createElement('section') }) }, { send: (m) => sent.push(m) });
-  t.after(() => panel.active(false));
-  panel.active(true);
-  const before = c.fires.every.length;
-  c.tick(4500);
-  assert.equal(c.fires.every.length - before, 3, 'three polls over 4500 ms');
-  assert.equal(c.count(policy.calibrate.poll), 3);
 });
 
 test('the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)', (t) => {

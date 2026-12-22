@@ -6,6 +6,7 @@
 // `shown` is the compiled routine the page may save: the answer of the newest ask, and only while no later edit has been made.
 import { cmd } from '../proto/cmd.js';
 import { inflight } from '../proto/inflight.js';
+import { log } from '../plain.js';
 import { policy } from '../policy.js';
 
 // the verb each reply action answers (its ask ends, web/control/proto/inflight.js reply); `superseded` answers an ask that has been replaced: it ends nothing
@@ -14,15 +15,20 @@ const VERB = { compiled: 'compile', interrupted: 'compile', got: 'get', saved: '
 /** @param {{send: Function, refused: (r: any) => void, changed: () => void, after?: Function, clear?: Function}} o */
 export function makePlan({ send, refused, changed, after = policy.after, clear = policy.clear }) {
   let seq = 0, timer = 0, want = null, asked = null, retried = false; // want: the form's now; asked: what the newest ask was sent with
-  const state = { phase: 'idle', stage: '', fraction: null, error: '', shown: null };
+  const state = { phase: 'idle', fraction: null, error: '', shown: null };
   const set = (patch) => {
     Object.assign(state, patch);
     changed();
   };
+  // the host's own reason names its fields and its errors: the console keeps it
+  const failed = (m, text = 'Not possible: change a value') => {
+    log(`routines ${m.action}`, m.error);
+    set({ phase: 'failed', error: text, shown: null });
+  };
   // the ask's wait lapsed with no word (policy.inflight.compile; each word of progress restarts it: inflight.stir): the form says so (a wait that ends in a reply is `compiled` or `superseded` above)
   inflight.on(() => {
     if (state.phase === 'compiling' && inflight.get('routines.compile')?.state === 'timeout')
-    set({ phase: 'failed', error: 'the host did not answer the compile in time', shown: null });
+    set({ phase: 'failed', error: 'No answer: compile again', shown: null });
   });
 
   function fire() {
@@ -37,7 +43,7 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
       set({ phase: 'failed', error: r.message, shown: null });
     }))
       return;
-    set({ phase: 'compiling', stage: 'asking the host', fraction: null, error: '' });
+    set({ phase: 'compiling', fraction: null, error: '' });
   }
 
   return {
@@ -59,7 +65,7 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
       if (m.action === 'progress') {
         inflight.stir('routines.compile');
         if (state.phase === 'compiling')
-        set({ stage: m.stage, fraction: m.fraction });
+        set({ fraction: m.fraction });
         return;
       }
       if (m.action === 'superseded')
@@ -69,14 +75,14 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
         return; // an edit came after this ask was sent: its answer is no longer the form's (the edit's own ask follows)
       if (m.action === 'interrupted') { // a Stop passed it while it waited: ask again, once (a Stop that keeps coming is the operator's)
         if (retried)
-          set({ phase: 'failed', error: m.error }); else {
+          failed(m, 'Stopped'); else {
           retried = true;
           fire();
         }
         return;
       }
       if (m.action === 'compiled')
-        set(m.ok ? { phase: 'ready', error: '', shown: { ...asked, data: m.data } } : { phase: 'failed', error: m.error, shown: null });
+        m.ok ? set({ phase: 'ready', error: '', shown: { ...asked, data: m.data } }) : failed(m);
     },
     /** the host refused the compile command itself (the page's refusal sink: a lease, a paused hub): the form's answer is that. @param {string} text */
     refusal(text) {
@@ -89,7 +95,7 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
       timer = 0;
       want = null;
       seq++;
-      set({ phase: 'idle', stage: '', fraction: null, error: '', shown: null });
+      set({ phase: 'idle', fraction: null, error: '', shown: null });
     },
   };
 }

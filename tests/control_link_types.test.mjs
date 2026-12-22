@@ -40,6 +40,8 @@ const CLIENT_ONLY = {
   esp: 'the answer to a host client\'s `esp` command (send, flash, lines): host/client/api.py takes it by its cli- id; no page sends `esp` (host/served/realcmd.py esp)',
   ladder: 'the answer to a host client\'s `ladder` command: host/client/api.py takes it by its cli- id; no page sends `ladder` (realcmd.py:89)',
   fatal: 'the hub\'s own signal: hwc.serve.app closes every page\'s socket at it, so no page reads it; the error with fatal: true that follows is the page\'s word (reallive.py:232)',
+  trial: 'the end of a trial a client started with `mode … --secs`: host/client/trial.py reads it; no page starts one',
+  job_stopped: 'what a Stop ended of a calibration job a client started (fit, lens.record, record): the client reads it, no page starts one',
   sense: 'host/served/realsense.py replies to the requesting client; host/client/asks.py handles the snapshot and no page requests it',
 };
 // taken by the line itself, not by a page branch: hwc's link (hwc/web/operator/link.js) takes every frame and hands it to the pacer (makeHandOn)

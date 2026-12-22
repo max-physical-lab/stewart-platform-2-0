@@ -56,7 +56,7 @@ export function makeEditor({ generators, plan, send, gate, say }) {
     load(r) {
       const { gen, params } = r.recipe;
       if (!forms.has(gen)) {
-        say.set(`this host has no generator ${gen}`, 'bad');
+        say.set('This motion isn\'t available here', 'bad');
         return;
       }
       pick.set(gen);

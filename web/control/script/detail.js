@@ -4,14 +4,13 @@
 import { bindLock } from '../gate/bind.js';
 import { arming, button, el, lockNode, num, put } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
-import { conditionsWord } from '../routinefacts.js';
 
 const two = (n) => String(n).padStart(2, '0');
 const when = (s) => {
   const d = new Date(s * 1000);
   return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
-const facts = (r) => `${num(r.duration_us / 1e6, 2)} s · ${r.n} rows × ${num(r.dt_us / 1000, 2)} ms · peak ${r.peak.map((p) => num(p, 1)).join(' ')} · id ${r.id.slice(0, 10)} · saved ${when(r.created)}`;
+const facts = (r) => `${num(r.duration_us / 1e6, 2)} s · saved ${when(r.created)}`;
 
 /** @param {{send: Function, gate: any, load: (doc: any) => void, say: any}} o @returns {{root: HTMLElement, show: (routine: any) => void}} */
 export function makeDetail({ send, gate, load, say }) {
@@ -28,7 +27,7 @@ export function makeDetail({ send, gate, load, say }) {
     if (!r)
       return;
     if (!arm.press(r.name)) {
-      say.set(`press Delete again to move ${r.name} to the routines trash`, 'warn');
+      say.set('Press Delete again', 'warn');
       return;
     }
     cmd.run(send, 'routines', 'delete', { name: r.name }, refuse);
@@ -46,8 +45,8 @@ export function makeDetail({ send, gate, load, say }) {
       if (root.hidden)
         return;
       put(title, routine.name);
-      info.replaceChildren(el('div', {}, facts(routine)), el('div', {}, `compiled for ${conditionsWord(routine)}`));
-      lockNode(editBtn, routine.recipe ? null : 'this routine has no recipe to load');
+      put(info, facts(routine));
+      lockNode(editBtn, routine.recipe ? null : 'Can\'t be edited');
     },
   };
 }

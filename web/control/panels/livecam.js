@@ -9,6 +9,7 @@
 // camd 3) and its connection is let go on every way out.
 import { num } from 'hwc/ui/format.js';
 import { token } from 'hwc/shared/tokens.js';
+import { log } from '../plain.js';
 import { policy } from '../policy.js';
 import { el } from '../ui.js';
 import { stateWord } from '../notice/index.js';
@@ -17,10 +18,7 @@ import { getJsonAny } from '../../shared/fetch.js';
 
 const STREAM = '/api/camera/stream', STATUS = '/api/camera/status'; // this tab's machine's (hubtarget.js origin)
 const SIZE = [640, 480]; // camd's grey frame (vision/camd_http.py), 4:3 as the sensor
-const WORDS = {
-  down: 'camera offline: camd is not running (felix: deploy/camd.command, in Terminal)',
-  dead: 'camera lost: camd cannot read the device',
-};
+const OFFLINE = 'Camera offline', BUSY = 'Camera open in another tab';
 const CRLF2 = [13, 10, 13, 10];
 const MAX_HEAD = 1024; // bytes: a part's header is ~70; none found within this is not a multipart stream
 const MAX_PART = 4 * 1024 * 1024; // bytes: a 640x480 grey JPEG is tens of kB; a length beyond this is a broken stream, not a frame to wait for
@@ -63,18 +61,17 @@ async function* parts(body) {
   }
 }
 
-// the words for a stream that did not run, from the hub's status (asked once per failure, never polled): `refused` is the hub's answer
-// to the request itself, otherwise a stream that began and then ended or stalled. The status is read whatever its HTTP status:
+// the words for a stream that did not run, from the hub's status (asked once per failure, never polled; the console gets the status as it is):
+// `refused` is the hub's answer to the request itself, otherwise a stream that began and then ended or stalled. The status is read whatever its HTTP status:
 // camd down/dead answer 503 with the diagnosis in the body (camproxy.py, camd_http.py), so a throwing read would lose it.
 async function why(refused) {
   try {
     const s = await getJsonAny(hubTarget.origin() + STATUS, { cache: 'no-store', signal: AbortSignal.timeout(policy.camera.stall) });
-    if (s?.camera !== 'ok')
-      return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
-    return refused ? 'camera busy: every stream slot is taken (another control page tab)'
-      : 'camera stream stopped: no frame could be shown';
-  } catch {
-    return 'camera unreachable: the hub did not answer';
+    log('camera', s?.camera ?? 'no status');
+    return s?.camera === 'ok' && refused ? BUSY : OFFLINE;
+  } catch (e) {
+    log('camera', e.message);
+    return OFFLINE;
   }
 }
 
@@ -138,7 +135,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
   async function open() {
     const ctl = new AbortController();
     run = ctl;
-    say('camera: connecting');
+    say('Connecting…');
     let stall = null, refused = false;
     const watch = () => {
       policy.clear(stall);
@@ -172,7 +169,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
     }
     if (run !== ctl)
       return;
-    say('camera: asking the hub'); // the stale picture is gone while the status is asked
+    say('Connecting…'); // the stale picture is gone while the status is asked
     // the next ask is timed before the status is asked: a status that never answers (a hub with its loop blocked) must not end the retries
     retry = policy.after(() => {
       if (run === ctl) {

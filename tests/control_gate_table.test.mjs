@@ -19,19 +19,19 @@ const gateIn = (rows, s, readiness = null) => createGate(() => ({ ...s, off: s.s
 
 // the host's refusal order, from the published fields: a stop (the row's stop field) is never refused by the page (DV8: a press
 // with no link is refused where it is shown); else no link; another page's lease (lease not free); the pause (not pausedOk); the machine's
-// state (power: any | on | off | off-or-stopped)
+// state (power: any | on | off | off-or-stopped). The words are the page's (gate.js reasons): a need the page does not know locks as busy.
 const KNOWN_POWER = HOST_POWER;
 function hostSays(row, s) {
   if (row.stop === true) return null; // the row's own field: a stop is never locked (gate.js isStop)
   if (!s.up) return WHY.down;
-  if (row.lease !== 'free' && s.lead) return LEASED(s.lead);
+  if (row.lease !== 'free' && s.lead) return LEASED;
   if (!row.pausedOk && s.paused) return WHY.paused;
   const power = row.power; // no default: a row with no power is undeclared, and an undeclared need locks
-  if (!KNOWN_POWER.includes(power)) return `Power state need unknown: ${power}`; // fail closed
-  if (power === 'on' && s.state !== 'on') return s.state === 'off' ? WHY.off : `Power is ${s.state}`;
-  if (power === 'off' && s.state !== 'off') return `Power is ${s.state}: Release first`;
-  if (power === 'off-or-stopped' && s.state !== 'off' && s.state !== 'stopped') return `Power is ${s.state}: Stop first`;
-  if (power === 'on-or-stopped' && s.state !== 'on' && s.state !== 'stopped') return s.state === 'off' ? WHY.off : `Power is ${s.state}`;
+  if (!KNOWN_POWER.includes(power)) return WHY.busy; // fail closed
+  if (power === 'on' && s.state !== 'on') return s.state === 'off' ? WHY.off : 'Stopped';
+  if (power === 'off' && s.state !== 'off') return 'Release first';
+  if (power === 'off-or-stopped' && s.state !== 'off' && s.state !== 'stopped') return 'Stop first';
+  if (power === 'on-or-stopped' && s.state !== 'on' && s.state !== 'stopped') return s.state === 'off' ? WHY.off : 'Stopped';
   return null;
 }
 
@@ -60,25 +60,25 @@ test('a stop is never locked (DV8: E-stop never disabled): not by the link, a st
 
 test('the platform stream and script require power on', () => {
   const stopped = { up: true, paused: false, lead: null, state: 'stopped' };
-  assert.equal(gateIn(VERB_ROWS, stopped).why('stream'), 'Power is stopped', 'the platform: on only');
-  assert.equal(gateIn(VERB_ROWS, stopped).why('script'), 'Power is stopped');
+  assert.equal(gateIn(VERB_ROWS, stopped).why('stream'), 'Stopped', 'the platform: on only');
+  assert.equal(gateIn(VERB_ROWS, stopped).why('script'), 'Stopped');
 });
 
 test('an unknown state need is locked, never open (fail closed), and the oracle says the same', () => {
   const rows = [{ type: 'bogus', action: null, lease: 'free', urgent: false, power: 'bogus', pausedOk: true, drives: false, stop: false }];
   const up = { up: true, paused: false, lead: null, state: 'on' };
-  assert.equal(gateIn(rows, up).why('bogus'), 'Power state need unknown: bogus');
-  assert.equal(hostSays(rows[0], up), 'Power state need unknown: bogus');
+  assert.equal(gateIn(rows, up).why('bogus'), WHY.busy);
+  assert.equal(hostSays(rows[0], up), WHY.busy);
 });
 
 test('the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)', () => {
   const off = { up: true, paused: false, lead: null, state: 'off' };
   const on = { ...off, state: 'on' };
   // calrun.current and restore need the drives off; camera calibration needs off or stopped
-  assert.equal(gateIn(VERB_ROWS, on).why('calrun.current'), `Power is on: Release first`);
+  assert.equal(gateIn(VERB_ROWS, on).why('calrun.current'), 'Release first');
   assert.equal(gateIn(VERB_ROWS, off).why('calrun.restore'), null);
-  assert.equal(gateIn(VERB_ROWS, on).why('calrun.restore'), `Power is on: Release first`);
-  assert.equal(gateIn(VERB_ROWS, on).why('calrun.vision.apply'), `Power is on: Stop first`);
+  assert.equal(gateIn(VERB_ROWS, on).why('calrun.restore'), 'Release first');
+  assert.equal(gateIn(VERB_ROWS, on).why('calrun.vision.apply'), 'Stop first');
   assert.equal(gateIn(VERB_ROWS, { ...on, state: 'stopped' }).why('calrun.vision.apply'), null);
   assert.equal(gateIn(VERB_ROWS, off).why('calrun.vision.apply'), null, 'camera calibration is allowed off');
   assert.equal(gateIn(VERB_ROWS, { ...off, paused: true }).why('calrun.vision.apply'), WHY.paused, 'and waits for the pause');
@@ -90,7 +90,7 @@ test('Script: Run waits for the power and the pause; Stop never does; bench move
   const led = { up: true, paused: false, lead: '#7 agent', state: 'on' };
   assert.equal(gateIn(VERB_ROWS, off).why('script'), WHY.off);
   assert.equal(gateIn(VERB_ROWS, paused).why('script'), WHY.paused);
-  assert.equal(gateIn(VERB_ROWS, led).why('script'), LEASED('#7 agent'));
+  assert.equal(gateIn(VERB_ROWS, led).why('script'), LEASED);
   assert.equal(gateIn(VERB_ROWS, off).why('stopScript'), null, 'Stop stays available while a script runs');
   assert.equal(gateIn(VERB_ROWS, off).why('move'), WHY.off);
   assert.equal(gateIn(VERB_ROWS, paused).why('move'), WHY.paused);
@@ -101,7 +101,7 @@ test('A hand (sim.disturb) waits for the pause; the timescale is taken while pau
   const led = { up: true, paused: false, lead: '#7 agent', state: 'on' };
   assert.equal(gateIn(VERB_ROWS, paused).why('sim.disturb'), WHY.paused);
   assert.equal(gateIn(VERB_ROWS, paused).why('sim.timescale'), null);
-  assert.equal(gateIn(VERB_ROWS, led).why('sim.timescale'), LEASED('#7 agent'));
+  assert.equal(gateIn(VERB_ROWS, led).why('sim.timescale'), LEASED);
   assert.equal(gateIn(VERB_ROWS, led).why('sim.preview'), null);
 });
 
@@ -116,17 +116,17 @@ test('the vision Follow is locked by the pause and the lease, not by the power (
   const on = { up: true, paused: false, lead: null, state: 'on' };
   assert.equal(gateIn(VERB_ROWS, { ...on, state: 'off' }).why('calrun.vision.follow'), null);
   assert.equal(gateIn(VERB_ROWS, { ...on, paused: true }).why('calrun.vision.follow'), WHY.paused);
-  assert.equal(gateIn(VERB_ROWS, { ...on, lead: '#2 agent' }).why('calrun.vision.follow'), LEASED('#2 agent'));
+  assert.equal(gateIn(VERB_ROWS, { ...on, lead: '#2 agent' }).why('calrun.vision.follow'), LEASED);
 });
 
 test('mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses', () => {
-  const readiness = { rev: 3, modes: { balance: { ok: false, missing: [{ code: 'calib', why: 'no calibration' }] }, idle: { ok: true, missing: [] } } };
+  const readiness = { rev: 3, modes: { balance: { ok: false, missing: [{ code: 'zeros', why: 'the zeros are doubted' }] }, idle: { ok: true, missing: [] } } };
   const ok = { up: true, paused: false, lead: null, state: 'on' };
-  assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:balance'), 'no calibration');
+  assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:balance'), 'Calibrate first');
   assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:idle'), null);
   assert.equal(gateIn(VERB_ROWS, { ...ok, state: 'stopped' }, readiness).why('mode:idle'), null, 'Idle is taken in any state (realcmd.mode): not locked after an E-stop');
-  assert.equal(gateIn(VERB_ROWS, { ...ok, state: 'stopped' }, readiness).why('mode:balance'), 'Power is stopped', 'a run mode needs on');
-  assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:nowhere'), 'nowhere: not on this machine');
+  assert.equal(gateIn(VERB_ROWS, { ...ok, state: 'stopped' }, readiness).why('mode:balance'), 'Stopped', 'a run mode needs on');
+  assert.equal(gateIn(VERB_ROWS, ok, readiness).why('mode:nowhere'), WHY.busy, 'a mode the host does not name is not ready');
   assert.equal(gateIn(VERB_ROWS, { ...ok, paused: true }, readiness).why('mode:balance'), WHY.paused, 'the row\'s reason first');
 });
 
@@ -173,5 +173,5 @@ test('every row declares a power need the host publishes; a row with none locks,
   }
   const undeclared = { type: 'x', action: null, lease: 'free', pausedOk: true, stop: false };
   const gate = createGate(() => ({ up: true, paused: false, lead: null, state: 'on', off: false, readiness: null, row: () => undeclared }));
-  assert.equal(gate.why('x'), 'Power state need unknown: (undeclared)');
+  assert.equal(gate.why('x'), WHY.busy);
 });

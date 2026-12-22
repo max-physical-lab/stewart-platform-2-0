@@ -47,10 +47,8 @@ export const policy = Object.freeze({
     // a click burst: not sent twice). Otherwise it is sent: the host answered (a Stop with no script is shown by the next frame, so an idle
     // page sends at frame rate), or the age has passed (the host brakes again). 250 ms: a deliberate second press is never this quick
     stopRepeat: 250,
-    // Reboot stays pending while the frame still shows the leg’s angle as unknown.
-    reboot: 27000,
   }),
-  // the notice timings (notice/index.js): how long a transient message holds. A refusal's words say for SAY, a Now alarm for ALARM (a sticky one's
+  // the notice timings (notice/index.js): how long a transient message holds. A refusal's words say for SAY, the Machine window's for ALARM (a sticky one's
   // until the next), the desk's toast for TOAST. Each is the length the operator needs to read one line. ARM: the two-press window (= hwc ui's ARM_MS, pinned equal by tests/control_timing_ast.test.mjs).
   notice: Object.freeze({ say: 4000, alarm: 8000, toast: 2600, arm: 3000 }),
   // the desk's relayout: a queued arrangement waits this long when the last one left a clash (a late relayout), else runs as a task (0)
@@ -67,9 +65,6 @@ export const policy = Object.freeze({
   // the page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request compresses ~1 s), the host's cold build
   // 3.0 s (after a deploy or restart; a reload finds it built: 0.04 s); the rest as measured
   startup: Object.freeze({ stall: 15000, stage: Object.freeze({ code: 450, download: 2800, parse: 50, scene: 130, host: 3000, ui: 60, frame: 100 }) }),
-  // the calibration panel's poll of the vision reads; the reads while the host is busy (its progress) at their faster pace; the revoke of a
-  // download's object URL (0: after the download started); the live measure's gap in s (Live measures every ~1 s; rows further apart are separate)
-  calibrate: Object.freeze({ poll: 1500, fast: 250, revoke: 0, liveGapS: 5, minSpanS: 60 }),
   // the aim preview: asked at most this often while a slider moves (the host solves it: ~10–300 ms)
   pitcher: Object.freeze({ preview: 120 }),
   // an adopted target asks for its walls once it has rested this long

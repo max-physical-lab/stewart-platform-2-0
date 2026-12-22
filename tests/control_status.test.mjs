@@ -16,33 +16,33 @@ const frame = (host = {}, sim = { rt: 1, behind: false, ball: null }) => ({
 
 test('a refused setpoint outranks everything', () => {
   assert.equal(status(frame({ unreachable: true, move: { progress: 0.5, T: 1 } }), { mode: 'move' }).tone, 'alarm');
-  assert.equal(status(frame({ unreachable: true }), { mode: 'balance' }).text, 'holding');
+  assert.equal(status(frame({ unreachable: true }), { mode: 'balance' }).text, 'out of reach');
 });
 
-test('a machine still booting has no reads yet: booting, not a pose lost', () => {
+test('a machine still booting has no reads yet: starting, not a pose lost', () => {
   const booting = { lost: 'no encoder reads yet', power: { state: 'booting', drives: [], fault: null } };
-  assert.equal(status(frame(booting), { mode: 'idle' }).text, 'booting');
+  assert.equal(status(frame(booting), { mode: 'idle' }).text, 'starting');
   assert.equal(status(frame({ ...booting, power: { state: 'off', drives: [], fault: null } }), { mode: 'idle' }).text,
-    'pose unknown');
+    'off');
 });
 
-test('stream and move: moving, at target, waiting, tracking', () => {
-  assert.equal(status(frame({ move: { progress: 0.42, T: 1 } }), { mode: 'move' }).text, 'moving 42 %');
+test('stream and move: moving, at target, ready, following', () => {
+  assert.equal(status(frame({ move: { progress: 0.42, T: 1 } }), { mode: 'move' }).text, 'moving');
   assert.equal(status(frame(), { mode: 'stream', goal: [0, 0, 0.01, 0, 0, 0] }).text, 'at target');
-  assert.equal(status(frame(), { mode: 'move', goal: [5, 0, 0, 0, 0, 0] }).text, 'waiting for Go');
-  assert.equal(status(frame(), { mode: 'stream', goal: [5, 0, 0, 0, 0, 0] }).text, 'tracking');
+  assert.equal(status(frame(), { mode: 'move', goal: [5, 0, 0, 0, 0, 0] }).text, 'ready');
+  assert.equal(status(frame(), { mode: 'stream', goal: [5, 0, 0, 0, 0, 0] }).text, 'following');
 });
 
 test('script: ready, going home, running, done', () => {
   const s = (elapsed) => status(frame({ script: elapsed === null ? null : { name: 'sway', elapsed, T: 3 } }), { mode: 'script' }).text;
-  assert.deepEqual([s(null), s(-0.2), s(1), s(3.1)], ['ready', 'going home', 'running sway', 'done']);
+  assert.deepEqual([s(null), s(-0.2), s(1), s(3.1)], ['ready', 'going home', 'running', 'done']);
 });
 
-test('balance: no ball, looking, balancing, balanced; a real machine has no world to ask', () => {
+test('balance: no ball, looking for the ball, balancing, balanced; a real machine has no world to ask', () => {
   const b = (host, sim) => status(frame(host, sim), { mode: 'balance', target: [0, 0], settle: HELLO.judge.settle }).text;
   assert.equal(b({}), 'no ball');
-  assert.equal(b({}, { rt: 1, ball: { pos: [0, 0, 0] } }), 'looking');
-  assert.equal(b({}, null), 'looking'); // no sim part: the host cannot know there is no ball
+  assert.equal(b({}, { rt: 1, ball: { pos: [0, 0, 0] } }), 'looking for the ball');
+  assert.equal(b({}, null), 'looking for the ball'); // no sim part: the host cannot know there is no ball
   assert.equal(b({ est: { pos: [6, 0], vel: [0, 0] } }), 'balancing');
   assert.equal(b({ est: { pos: [1, 1], vel: [0, 0] } }), 'balanced');
 });
@@ -58,15 +58,10 @@ test('balance from a real hello: instruments maps it through balanceInputs, so r
   assert.equal(unjudged.text, 'not judged');
 });
 
-test('the detail says how fast the simulation runs, or nothing simulated', () => {
-  assert.match(status(frame({}, { rt: 0.8, behind: true, ball: null }), { mode: 'stream' }).detail, /×0\.80 \(this computer is behind\)/);
-  assert.equal(status(frame({}, null), { mode: 'stream' }).detail, 'host stream');
-});
-
 test('progress: a move, a script past its move home, else none', () => {
-  assert.deepEqual(progress(frame({ move: { progress: 0.5, T: 2 } })), { f: 0.5, label: '1.00/2.00 s' });
+  assert.deepEqual(progress(frame({ move: { progress: 0.5, T: 2 } })), { f: 0.5, label: '1.0 / 2.0 s' });
   assert.equal(progress(frame({ script: { name: 'x', elapsed: -0.1, T: 2 } })), null);
-  assert.deepEqual(progress(frame({ script: { name: 'x', elapsed: 3, T: 2 } })), { f: 1, label: '2.00/2.00 s' });
+  assert.deepEqual(progress(frame({ script: { name: 'x', elapsed: 3, T: 2 } })), { f: 1, label: '2.0 / 2.0 s' });
   assert.equal(progress(frame()), null);
 });
 
@@ -104,29 +99,10 @@ test('a page draws its own sliders while the host says the target is its', async
   assert.ok(!l.leads(3));
 });
 
-test('a move or a way in being planned, and a leg folded past its toggle, are said as such', () => {
+test('a move or a way in being planned is said as such', () => {
   assert.equal(status(frame({ mode: 'move', certifying: { move: [0, 0, 30, 0, 0, 0] } }), { mode: 'move', goal: [0, 0, 30, 0, 0, 0] }).text,
-    'planning…');
-  const c = status(frame({ mode: 'hold', certifying: { mode: 'balance', stage: 'the straight line', percent: 40 } }), { mode: 'balance' });
-  assert.equal(c.text, 'planning… 40 %'); // a mode's way in: not "no ball" while it is planned
-  assert.match(c.say, /^the straight line:/);
-  const folded = { lost: 'leg 4 is folded through the line of the rod', folded: [4], power: { state: 'off', drives: [], fault: null } };
-  const s = status(frame(folded), { mode: 'idle' });
-  assert.equal(s.text, 'leg folded');
-  assert.match(s.say, /leg 4 is folded/);
+    'planning');
+  assert.equal(status(frame({ mode: 'hold', certifying: { mode: 'balance', stage: 'the straight line', percent: 40 } }), { mode: 'balance' }).text,
+    'planning'); // a mode's way in: not "no ball" while it is planned
 });
 
-// the balance sentence's ball figures are the kit's num: an unknown position or velocity is the dash, never NaN
-test('balance: a non-finite ball position or velocity shows the dash in its sentence', () => {
-  const say = (est) => status(frame({ est }), { mode: 'balance', target: [0, 0], settle: HELLO.judge.settle }).say;
-  assert.equal(say({ pos: [NaN, 0], vel: [0, 0] }), 'ball – mm from the target, 0 mm/s');
-  assert.equal(say({ pos: [3, 4], vel: [NaN, 0] }), 'ball 5.0 mm from the target, – mm/s');
-});
-
-test('confirmed tilt doubt prefixes the status with the next step supplied by the host', () => {
-  const tilt = { status: 'doubt', next: 'host-provided next step' };
-  const s = status({ ...frame(), cal: { tilt } }, { mode: 'idle' });
-  assert.equal(s.tone, 'alarm');
-  assert.match(s.say, /^zeros doubted: .*host-provided next step.*pick a mode$/);
-  assert.equal(status({ ...frame(), cal: { tilt: { status: 'suspect' } } }, { mode: 'idle' }).tone, 'cool');
-});

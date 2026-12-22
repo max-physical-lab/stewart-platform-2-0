@@ -12,9 +12,9 @@ useVerbRows(); // the page's rows: its commands are built from them
 
 install();
 const { createGate, LEASED, WHY } = await import('../web/control/gate/gate.js');
-const { PAUSED_DRAFT, has, outOfReach, status, targetHint } = await import('../web/control/status.js');
+const { PAUSED_DRAFT, has, targetHint } = await import('../web/control/status.js');
 const { rowOf, setVerbs } = await import('../web/control/verbmsg.js');
-const { noteOf } = await import('../web/control/verdict.js');
+const { noteOf, OUT_OF_REACH } = await import('../web/control/verdict.js');
 const { pauseControl } = await import('../web/control/pause.js');
 const { makeRefusals, route } = await import('../web/control/refusals.js');
 const { powerCard } = await import('../web/control/power.js');
@@ -35,8 +35,8 @@ test('the gate: a move is open when linked, running, powered and nobody else dri
   assert.equal(gateOf({ ...up, paused: true }).why('power.release'), null, 'Release: taken while paused');
   assert.equal(gateOf({ ...up, off: true, state: 'off' }).why('move'), WHY.off);
   assert.equal(gateOf({ ...up, off: true, state: 'off' }).why('sim.drop'), null, 'the Pitcher: its world runs without the drives');
-  assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), LEASED('#7 agent'));
-  assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), 'Another page drives (#7 agent): Take control');
+  assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), LEASED);
+  assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), 'Someone else has control');
   assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('stopScript'), null, 'a free verb (a script\'s Stop) is every page\'s');
   assert.equal(gateOf({ ...up, up: false, paused: true }).why('move'), WHY.down, 'no link is the first reason');
   assert.equal(gateOf({ ...up, up: false, paused: true }).why('stopScript'), null, 'a stop is never locked (DV8): with no link it is refused where it is pressed');
@@ -61,18 +61,18 @@ test('refusals: one route per type, and per sim action; a pause or a rate never 
   assert.equal(route('sim', 'preview'), 'pitcher');
   for (const a of ['disturb', 'stream']) assert.equal(route('sim', a), 'disturb');
   assert.equal(route('stopScript'), 'target');
-  assert.equal(route('cal', 'status'), 'calibrate');
-  assert.equal(route('calrun', 'vision.apply'), 'calibrate');
-  assert.equal(route('calrun', undefined, 'cal-vision-apply'), 'calibrate');
+  assert.equal(route('cal', 'status'), 'power');
+  assert.equal(route('calrun', 'vision.apply'), 'power');
+  assert.equal(route('calrun', undefined, 'cal-job-stop'), 'power');
   assert.equal(route('nowhere'), null);
   // a verb row's widget prefix routes first (the host answers the widget with the refusal); the type's table is the fallback
-  assert.equal(route('power', 'reboot', 'power.reboot'), 'power');
+  assert.equal(route('power', 'reboot', 'power.stop'), 'power');
   assert.equal(route('claim', undefined, 'lease.chip'), 'console');
   assert.equal(route('script', null, 'script.run'), 'target'); // a Run's widget: its type's owner
   for (const action of ['pause', 'resume']) assert.equal(route('script', action, null), 'target');
   assert.equal(route('nowhere', undefined, 'move.go'), 'target');
   assert.equal(route('mode', undefined, 'bar.modes'), 'console');
-  assert.equal(route('nowhere', undefined, 'cal-history'), 'calibrate'); // a widget prefix with no dot (the Calibrate controls)
+  assert.equal(route('nowhere', undefined, 'cal-job-stop'), 'power'); // a widget prefix with no dot (the Calibrate controls)
 });
 
 test('a refusal goes to the window that owns it: the top bar for a pause or a rate or a mode, the Pitcher only for its own actions', () => {
@@ -94,18 +94,18 @@ test('a refusal goes to the window that owns it: the top bar for a pause or a ra
 });
 
 test('out of reach is one format; the Target says what its sliders do now', () => {
-  assert.equal(outOfReach('leg 2'), 'out of reach: leg 2');
-  assert.equal(targetHint('stream', null), 'Stream: live');
-  assert.equal(targetHint('move', null), 'draft: Go to send');
+  assert.equal(OUT_OF_REACH, 'Out of reach');
+  assert.equal(targetHint('stream', null), 'Live');
+  assert.equal(targetHint('move', null), 'Press Go to move');
   assert.equal(targetHint('stream', WHY.paused), WHY.paused);
   assert.equal(targetHint('move', WHY.paused), PAUSED_DRAFT, 'a Move draft applies on Resume');
-  assert.equal(targetHint('move', WHY.off), 'draft: Go to send', 'a draft is editable whatever the gate says');
+  assert.equal(targetHint('move', WHY.off), 'Press Go to move', 'a draft is editable whatever the gate says');
   assert.equal(targetHint('stream', WHY.down), WHY.down);
 });
 
-test('a refused target says it in the one out-of-reach format, the held target after it', () => {
-  assert.equal(noteOf({ refused: true, failed: [2], why: null }), 'out of reach: leg 2 · the target stays at the last reachable pose');
-  assert.equal(noteOf({ refused: true, failed: [1], why: 'leg 1 out of reach' }, false), 'out of reach: leg 1 out of reach');
+test('a refused target says it in the one out-of-reach format, whatever leg the host names', () => {
+  assert.equal(noteOf({ refused: true, failed: [2], why: null }), 'Out of reach');
+  assert.equal(noteOf({ refused: true, failed: [1], why: 'leg 1 out of reach' }), 'Out of reach');
   assert.equal(noteOf({ ok: true }), '');
 });
 
@@ -127,24 +127,16 @@ test('P pauses or resumes only where the Pause button is shown (a sim) and the l
   assert.deepEqual(sent, [true]);
 });
 
-test('the no-ball line names the Pitcher\'s Place, not a Drop', () => {
-  const f = { host: { mode: 'balance', power: { state: 'on', drives: [] } }, rt: 1, sim: { ball: null, behind: false } };
-  const s = status(f, { mode: 'balance', target: [0, 0], settle: 5 });
-  assert.equal(s.text, 'no ball');
-  assert.match(s.say, /Place/);
-  assert.doesNotMatch(s.say, /Drop/);
-});
-
 test('Enable waits with its reason while gated; Release stays (the host takes it while paused)', () => {
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
-  c.frame(POWER('stopped'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' });
+  c.frame({ host: { power: POWER('stopped') }, power_can: { enable: null, release: null, stop: null, clear: 'not_clearable' } });
   c.gate(WHY.paused);
   assert.equal(locked(byLabel(c.root, 'Enable')), true);
   assert.equal(byLabel(c.root, 'Enable').title, WHY.paused);
   assert.equal(locked(byLabel(c.root, 'Release')), false);
   byLabel(c.root, 'Release').dispatchEvent(new Event('click'));
-  byLabel(c.root, 'Confirm release').dispatchEvent(new Event('click')); // two presses (power.js ARM_MS)
+  byLabel(c.root, 'Sure?').dispatchEvent(new Event('click')); // two presses (power.js ARM_MS): the second one is labelled Sure?
   assert.deepEqual(sent.map(noAsk), [{ type: 'power', action: 'release' }]);
   c.gate(null);
   assert.equal(locked(byLabel(c.root, 'Enable')), false);
@@ -171,43 +163,22 @@ test('Go waits with its reason while gated; Escape drops a pending Go, which is 
   assert.equal(sent.length, 0, 'the Go Escape dropped is never sent');
 });
 
-// the Reboot row (web/control/power/reboot.js): each leg's button is the gate's to lock, and keeps its node while the host's legs stay the same
-// (its focus and its busy wait)
-test('Reboot: each leg is locked by the gate and keeps its button while the legs stay', () => {
-  const c = powerCard(desk, () => {}, { clock: () => 0, later: () => 0 });
-  c.hello({ verbs: [{ type: 'power', action: 'reboot' }] });
-  c.frame(POWER('off'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: { legs: [1, 2] } });
-  const b1 = byLabel(c.root, 'Reboot L1');
-  assert.ok(b1, 'the leg button is there');
-  assert.equal(locked(b1), false, 'open: no reason');
-  c.gate(WHY.paused);
-  assert.equal(locked(byLabel(c.root, 'Reboot L1')), true, 'the gate locks the leg button');
-  c.gate(null);
-  c.frame(POWER('stopped'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: { legs: [1, 2] } });
-  assert.equal(byLabel(c.root, 'Reboot L1'), b1, 'the same legs: the same button node');
-});
-
-test('camera recovery follows the frame: shown on turn doubt and hidden when the hold lifts', () => {
+// the Machine's recovery: a doubt about the legs' trusted angles is the alarm, and Calibrate is then the way out (web/control/power/recovery.js trouble);
+// the page prints the legs it names, never the host's text. The alarm and the primary face go when the frame clears.
+test('a turn in doubt: the lost leg is the alarm and Calibrate is the way out, until the frame clears', () => {
   const sent = [];
-  const body = [];
-  const d = { add: (o) => { body.push(...(o.body ?? [])); const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
-  const c = powerCard(d, (m) => sent.push(m), { later: () => 0 });
-  c.frame(POWER('off'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' });
-  const row = body.find((n) => n.classList?.contains('power-recovery'));
-  assert.equal(row.hidden, true, 'hidden until the host asks');
-  c.failed('enable: turn_doubt: no last_q — calibrate with camera');
-  assert.equal(row.hidden, true, 'a refusal is not the frame: still hidden');
-  const HELD = 'turn_doubt: continuity leg 3 k=+1 Δ=22.4°';
-  const can = { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' }; // #1559: a turn doubt is motion-only, Enable is unlocked
-  c.frame({ ...POWER('off'), held: 'cal_pending: rezero 7 outcome unknown' }, { ...can, enable: 'cal_pending' });
-  assert.equal(row.hidden, true, 'a journal hold requires its own recovery');
-  c.frame({ ...POWER('off'), held: HELD }, can);
-  assert.equal(row.hidden, false, 'shown while a whole turn is in doubt');
-  assert.ok(row.textContent.includes('continuity leg 3 k=+1'), 'with the host\'s words: which leg, how far');
-  assert.ok(!row.textContent.includes('turn_doubt'), 'without the code prefix');
-  byLabel(row, 'Calibrate with camera').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.map(noAsk), [{ type: 'calrun', action: 'vision.apply' }]);
-  assert.equal(row.hidden, false, 'sent: the row waits for the frame');
-  c.frame(POWER('off'), { ...can, enable: null });
-  assert.equal(row.hidden, true, 'the hold lifted: hidden');
+  const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
+  // held by reference: after the click the label reads Starting… until the host answers, so a label lookup would miss it
+  const start = byLabel(c.root, 'Calibrate');
+  const can = { enable: null, release: null, stop: null, clear: 'not_clearable' };
+  c.frame({ host: { power: POWER('off') }, power_can: can });
+  assert.equal(start.classList.contains('primary'), false, 'no doubt: Calibrate is not the way out');
+  c.frame({ host: { power: POWER('off'), zeros: { unverified: true, legs: [3] } }, power_can: can });
+  assert.ok(c.root.textContent.includes('Leg 3 position lost'), 'the alarm names the leg');
+  assert.equal(start.classList.contains('primary'), true, 'the doubt makes Calibrate the way out');
+  start.dispatchEvent(new Event('click'));
+  assert.deepEqual(sent.map(noAsk), [{ type: 'calrun', action: 'recalibrate' }]);
+  c.frame({ host: { power: POWER('off') }, power_can: can });
+  assert.ok(!c.root.textContent.includes('position lost'), 'the frame cleared: no alarm');
+  assert.equal(start.classList.contains('primary'), false, 'the frame cleared: Calibrate is not the way out');
 });

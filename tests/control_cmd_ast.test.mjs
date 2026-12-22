@@ -32,6 +32,26 @@ const TYPE_ALLOW = {
 const REASON_MIN = 40; // a reason says why, in a sentence: shorter is refused (the allowances' check below)
 const reasonOk = (r) => typeof r === 'string' && r.length >= REASON_MIN;
 const DYNAMIC_ALLOW = {
+  'gate/gate.js': {
+    '[OFF]': 'a state constant as a key of the frozen STATE_WHY table: the reason a control says for each machine state, never a message',
+    '[BOOTING]': 'a state constant as a key of the frozen STATE_WHY table: the reason a control says for each machine state, never a message',
+    '[ENABLING]': 'a state constant as a key of the frozen STATE_WHY table: the reason a control says for each machine state, never a message',
+    '[CLEARING]': 'a state constant as a key of the frozen STATE_WHY table: the reason a control says for each machine state, never a message',
+    '[STOPPED_STATE]': 'a state constant as a key of the frozen STATE_WHY table: the reason a control says for each machine state, never a message',
+    '[FAULT]': 'a state constant as a key of the frozen STATE_WHY table: the reason a control says for each machine state, never a message',
+  },
+  'lease.js': {
+    '[WHO]': 'the one holder name the page knows (PLAIN): a frozen table of the words shown for a holder, never a message to the host',
+  },
+  'power/view.js': {
+    '[BOOTING]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
+    '[OFF]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
+    '[ENABLING]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
+    '[ON]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
+    '[STOPPED_STATE]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
+    '[CLEARING]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
+    '[FAULT]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
+  },
   'catch/pad.js': {
     'out[moved]': 'a local vector by axis index (0 or 1); the pitcher\'s geometry, never a message',
   },

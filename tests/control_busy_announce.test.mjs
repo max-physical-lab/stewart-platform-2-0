@@ -46,7 +46,7 @@ test('the lease take announces its wait through the page region: the start once,
   take.dispatchEvent(new Event('click'));
   t += 100;
   take.dispatchEvent(new Event('click'));
-  said('Take control: taking…');
+  said('Take control: Taking…');
   const before = region().textContent;
   take.dispatchEvent(new Event('click')); // swallowed while busy: nothing said
   mock.timers.tick(200);

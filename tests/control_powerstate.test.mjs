@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createGate } from '../web/control/gate/gate.js';
 import { STATES, STOPPED, UNKNOWN, machineOn, needKnown, needMet, stateOf, stateValue } from '../web/control/gate/powerstate.js';
-import { kindOf, status } from '../web/control/status.js';
+import { status } from '../web/control/status.js';
 import { CONFIRM } from '../web/control/proto/confirm.js';
 import { makeInflight } from '../web/control/proto/inflight.js';
 import { fakeClock } from './control_fakes.mjs';
@@ -81,11 +81,6 @@ test('no power state, garbage or missing frame can confirm a power.stop', () => 
   }
   assert.equal(CONFIRM['power.stop'].by, 'reply');
   assert.equal(I.reply('power.stop', 1), true, 'the matching board reply confirms it');
-});
-
-test('the status line\'s kind: an unnamed line is unknown, never stopped (no power state is read from display text)', () => {
-  assert.equal(kindOf({ text: 'a line no kind names', tone: 'cool' }), 'unknown');
-  assert.equal(kindOf({ text: 'waiting for Go', tone: 'cool' }), 'stopped', 'waiting is the stopped kind (sky)');
 });
 
 test('the page reads the power state from the frame and the hello, never a default of on (wiring pin)', () => {

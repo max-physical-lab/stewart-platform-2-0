@@ -37,7 +37,7 @@ test('gate property: a non-stop row with no link waits for the link, first, what
 test('gate property: with the link up, another page\'s lease (not free) is the reason before the pause', () => {
   const cases = GATE_CASES.filter((c) => !isStop(c.row) && c.f.up && c.row.lease !== 'free' && c.f.lead);
   assert.ok(cases.length > 0);
-  for (const c of cases) assert.equal(reasonOf(c.f, c.row), LEASED(c.f.lead), c.name);
+  for (const c of cases) assert.equal(reasonOf(c.f, c.row), LEASED, c.name);
 });
 
 test('gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it', () => {

@@ -29,11 +29,6 @@
       "count": 1
     }
   },
-  "web/control/proto/cmd.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "web/control/target.js": {
     "complexity": {
       "count": 2

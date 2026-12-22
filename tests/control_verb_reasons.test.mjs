@@ -26,6 +26,6 @@ test('every calibration verb has a page sender or a summary that says none is se
 });
 
 test('the derivation finds the senders it should (a sanity check on the source reading)', () => {
-  for (const a of ['lens.record', 'fit', 'vision.apply']) assert.equal(sends(a), true, `${a} has a page sender`);
+  for (const a of ['recalibrate', 'job.stop']) assert.equal(sends(a), true, `${a} has a page sender`);
   for (const a of ['record', 'step.run']) assert.equal(sends(a), false, `${a} has none`);
 });

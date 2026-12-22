@@ -10,6 +10,7 @@ import { unbindLock } from '../gate/bind.js';
 import { createGate, openFacts } from '../gate/gate.js';
 import { createPageState } from '../state/pageState.js';
 import { inlineNote } from '../notice/index.js';
+import { errorWords, log } from '../plain.js';
 import { cmd } from '../proto/cmd.js';
 import { inflight } from '../proto/inflight.js';
 import { rowOf, setVerbs } from '../verbmsg.js';
@@ -42,7 +43,7 @@ store.subscribe((s) => s.link, lock);
 // the page's refusal path (web/control/proto/cmd.js: a command with no handler of its own): the ask it names ends, and the words are said on the page's line
 // (a refusal the host sent, or one this page shaped before sending: both come here)
 function refused(r) {
-  const ended = inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask, String(r.message ?? ''));
+  const ended = inflight.refuse(r.re, r.action, r.ask, String(r.message ?? ''));
   if (ended && r.re === 'routines' && r.action === 'compile')
     plan.refusal(String(r.message ?? '')); // (only the live ask's: an older ask's late refusal must not fail the newer compile)
   say.set(String(r.message ?? ''), 'bad');
@@ -58,7 +59,7 @@ function onHello(m) {
   const ok = rowOf('routines', 'compile') && (m.generators ?? []).length > 0;
   if (ok)
     intro.clear(); else
-    intro.set('this hub has no routines (an older build): there is nothing to plan here', 'warn');
+    intro.set('Routines aren\'t available here', 'warn');
   main.hidden = !ok;
   if (!ok)
     return;
@@ -75,16 +76,22 @@ function onHello(m) {
   data.refresh();
 }
 
+const FAILED = Object.freeze({ got: 'Couldn\'t open it', saved: 'Couldn\'t save it', deleted: 'Couldn\'t delete it' });
+function fail(m) {
+  log(`routines ${m.action}`, m.error);
+  say.set(FAILED[m.action] ?? 'Couldn\'t do that', 'bad');
+}
+
 function onRoutines(m) {
   plan.message(m);
   if (m.action === 'saved' && m.ok) {
-    say.set(`saved ${m.data.name}`, 'ok');
+    say.set('Saved', 'ok');
     shelf.choose(m.data.name);
   }
   else if (m.action === 'deleted' && m.ok)
-    say.set(`${m.data.name} moved to the routines trash`, 'ok');
+    say.set('Moved to the trash', 'ok');
   else if (m.ok === false && !['compiled', 'superseded', 'interrupted'].includes(m.action))
-    say.set(m.error ?? 'refused', 'bad');
+    fail(m);
 }
 
 function down(text) {
@@ -103,15 +110,18 @@ app.link = makeLink({
   onRuns: (m) => {
     shelf.runs(m);
     if (m.deleted) {
-    say.set(`${m.deleted} moved to the trash`, 'ok');
+    say.set('Moved to the trash', 'ok');
     data.refresh();
   }
   }, // a run deleted on this hub (any page): the data again
   onRecorded: () => data.refresh(), // a run's files are written: it is data now
   onRefused: refused,
-  onError: (e) => say.set(e.message, e.fatal ? 'bad' : 'warn'),
+  onError: (e) => {
+    log('host', e.message);
+    say.set(errorWords(e), e.fatal ? 'bad' : 'warn');
+  },
   onDown: down,
-  onWarming: (m) => intro.set(`the host is building its session: ${m.name ?? ''}`),
+  onWarming: (m) => intro.set('Starting'),
 });
 globalThis.addEventListener?.('focus', () => {
   if (store.get().link) {

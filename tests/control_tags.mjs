@@ -3,7 +3,7 @@
 // call. A template literal's ${…} reads as a digit (norm). A widget's placeholders read as its row's arguments (pattern): <name> is the
 // row's argument `name`, its enum's values or its integer bounds, from tests/fixtures/verbs.json (the table, generated); ± is a sign.
 // A tag the scanner cannot read is verb '?' (unreadable), never skipped, except a file DYNAMIC names with its reason.
-// No tests here: the importers (control_verbs.test.mjs, control_calibrate.test.mjs) run them.
+// No tests here: the importers (control_verbs.test.mjs) run them.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 

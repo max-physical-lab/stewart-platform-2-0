@@ -46,7 +46,7 @@ test('the switch asks for the level on, and for 0 off; it is repainted from the 
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false', 'nothing is shown on until the board says so');
   t.panel.reply(answer('set', board(145, 0.16, true, 0.5)));
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'true');
-  assert.match(t.text(), /starting · pin 16\.0 % for a second, then level 0\.50 · duty 14\.5 %/);
+  assert.match(t.text(), /starting/);
   t.press('Fan');
   assert.deepEqual(t.sent.splice(0).map((m) => m.level), [0]);
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'true', 'still on until the board says off');
@@ -87,7 +87,7 @@ test('a refusal (the G474 did not answer, an old firmware) is said on the card a
   t.panel.reply(answer('set', board(145, 0.145, false, 0.5)));
   t.panel.refused('fan: the G474 did not answer (no answer within 0.5 s)');
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
-  assert.match(t.text(), /not read yet/);
+  assert.doesNotMatch(t.text(), /on ·/, "the old answer's level is not shown");
   assert.match(t.text(), /did not answer/);
   t.panel.forget();
   assert.doesNotMatch(t.text(), /did not answer/);
@@ -102,15 +102,15 @@ test('the lamp row: its switch and brightness ask light.set, and it shows the bo
   t.panel.reply(lit(0.5));
   assert.equal(t.button('Lamp').getAttribute('aria-pressed'), 'true');
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
-  assert.match(t.text(), /duty 50\.0 %/);
+  assert.match(t.text(), /on · 50 %/);
   range.value = '0.2'; range.dispatchEvent(new Event('input')); range.dispatchEvent(new Event('change'));
   assert.deepEqual(t.sent.splice(0).map(({ type, level }) => ({ type, level })), [{ type: 'light', level: 0.2 }]);
 });
 
-test('the words: off, a level on the window, a duty off it, the start-up', () => {
-  assert.equal(words(null), 'not read yet');
+test('the words: – before a read, off, on with its level, on without one, starting', () => {
+  assert.equal(words(null), '–');
   assert.equal(words(board(0)), 'off');
-  assert.equal(words(board(180, 0.18, false, 1)), 'level 1.00 · duty 18.0 %');
-  assert.equal(words(board(300)), 'duty 30.0 %');
+  assert.equal(words(board(180, 0.18, false, 1)), 'on · 100 %');
+  assert.equal(words(board(300)), 'on');
   assert.match(words(board(120, 0.16, true, 0.14)), /^starting/);
 });

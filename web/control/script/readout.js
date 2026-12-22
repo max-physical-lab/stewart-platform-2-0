@@ -13,9 +13,9 @@ export function makeReadout() {
     if (s.phase === 'failed')
       return status.set(s.error, 'bad');
     if (s.phase === 'waiting')
-      return status.set('edited…');
+      return status.set('Edited…');
     if (s.phase === 'compiling')
-      return status.set(`${s.stage}${s.fraction != null ? ` ${num(s.fraction * 100, 0)} %` : '…'}`);
+      return status.set(s.fraction != null ? `Checking ${num(s.fraction * 100, 0)} %` : 'Checking…');
     return status.clear();
   };
   return {

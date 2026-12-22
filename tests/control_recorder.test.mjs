@@ -62,7 +62,7 @@ test('Delete takes two presses; a redraw of the catalogue leaves no gate subscri
   const del = () => [...t.root.querySelectorAll('button')].filter((b) => b.textContent === 'Delete')[0];
   del().dispatchEvent(new Event('click'));
   assert.equal(t.sent.length, 0, 'the first press only says what it will do');
-  assert.match(t.root.textContent, /press Delete again to move b? ?a? ?to the trash|press Delete again to move a to the trash/);
+  assert.match(t.root.textContent, /Press Delete again/);
   del().dispatchEvent(new Event('click'));
   assert.deepEqual(t.sent.map(({ type, action, name }) => ({ type, action, name })), [{ type: 'runs', action: 'delete', name: 'a' }]);
   // play b (the page's playback is asked, and says back which run plays), then the catalogue says b is gone: the playback is asked to leave it
@@ -72,7 +72,7 @@ test('Delete takes two presses; a redraw of the catalogue leaves no gate subscri
   assert.equal([...t.root.querySelectorAll('button')].filter((b) => b.textContent === 'Playing').length, 1, 'the row of the run that plays says so');
   t.panel.runs({ runs: [run('a')], deleted: 'b' });
   assert.equal(t.left.length, 1, 'the run is gone: the playback is asked to leave it');
-  assert.match(t.root.textContent, /b moved to the trash/);
+  assert.match(t.root.textContent, /Moved to the trash/);
 });
 
 test('a saved routine no run has played is listed first with no Play; a run of a routine says which; a `runs` message without routines leaves only the runs', () => {
@@ -85,7 +85,7 @@ test('a saved routine no run has played is listed first with no Play; a run of a
   assert.equal([...lis[0].querySelectorAll('button')].length, 0, 'no Play, no Delete: it has no run');
   assert.match(lis[1].textContent, /routine wobble · amp 0\.50/);
   t.panel.runs({ runs: [] });
-  assert.match(t.root.querySelector('.rec-list').textContent, /no recorded runs yet/);
+  assert.match(t.root.querySelector('.rec-list').textContent, /No recordings yet/);
 });
 
 test('the line going down or moving to another machine forgets the catalogue and an armed Delete; Plan opens the new machine\'s routines page', async () => {
@@ -101,7 +101,7 @@ test('the line going down or moving to another machine forgets the catalogue and
     del(); // armed on this machine's 'x' (a name no other test asks to delete: inflight.js holds a repeat)
     hubTarget.set(8731); // the line moves (link.retarget), and its down (web/control/page.js forgetHost) comes before the new machine's hello
     t.panel.forget();
-    assert.doesNotMatch(t.root.textContent, /press Delete again/, 'the old machine\'s arming note goes too');
+    assert.doesNotMatch(t.root.textContent, /Press Delete again/, 'the old machine\'s arming note goes too');
     assert.equal([...t.root.querySelectorAll('button')].filter((b) => ['Play', 'Delete'].includes(b.textContent)).length, 0, 'no old row to press');
     t.panel.runs({ runs: [run('x')], routines: [{ name: 'fresh', id: 'id-fresh', state: 'unrun', runs: 0, duration_us: 12e6, recipe: { gen: 'sweep' } }] });
     const plan = [...t.root.querySelectorAll('a')].find((a) => a.textContent === 'Plan');

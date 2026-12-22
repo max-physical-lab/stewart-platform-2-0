@@ -16,6 +16,7 @@ import { makeHandOn } from './playout.js';
 import { cmd } from './proto/cmd.js';
 import { inflight } from './proto/inflight.js';
 import { hubTarget } from './hubtarget.js';
+import { plainRefusal } from './plain.js';
 
 // a frame is stamped when it arrives (inflight.arrive), before playout holds it: a frame received before a command was sent is not
 // taken as its answer when playout hands it on after the press
@@ -28,7 +29,7 @@ export function arrivalStamped(handOn) {
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
-  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onJobStopped = (..._a) => {}, onFan = (..._a) => {}, onRoutines = (..._a) => {},
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onFan = (..._a) => {}, onRoutines = (..._a) => {},
   now = () => performance.now() } = {}) {
   // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const query = '?progress=1&role=gui';
@@ -42,7 +43,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
     else if (m.type === 'power' && m.action === 'stop' && m.ok === true)
       inflight.reply('power.stop', m.ask);
     else if (m.type === 'power' && m.data?.unsaved)
-      onError({ message: m.data.unsaved });
+      onError({ message: m.data.unsaved, record: true });
   }; // Motor on/off was done, its record was not written
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   let pacer = null; // the line's playout (hwc makes it through `playout` below): retarget drops what it holds
@@ -59,7 +60,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       else if (m.type === 'ranges')
         onRanges(m);
       else if (m.type === 'refused')
-        onRefused(m);
+        onRefused(plainRefusal(m));
       else if (m.type === 'error')
         onError(m);
       else if (m.type === 'throw')
@@ -69,15 +70,11 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       else if (m.type === 'readiness')
         onReadiness(m); // which modes may run now, anew
       else if (m.type === 'cal' || m.type === 'calrun')
-        onCal(m); // the Calibrate tab's reads and writes' replies (calibrate/panel.js)
-      else if (m.type === 'trial')
-        onTrial(m); // a real trial's end: its stage, mode, how it ended and whether its evidence passed
+        onCal(m); // a calibration verb's reply
       else if (m.type === 'runs')
         onRuns(m); // the recorded runs' catalogue (a reply to this page's list, or any page's delete)
       else if (m.type === 'recorded')
         onRecorded(m); // a script's recording is written (name, samples, how its run ended)
-      else if (m.type === 'job_stopped')
-        onJobStopped(m); // a Stop's cancel report: which job, its stage, what the calibration file took (the Calibrate card)
     },
     // ever: a line has been up (a failed redial is not "no host")
     onState: (s, ever) => {
@@ -85,7 +82,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
         onOpen(); // until the hello: the session may be building
       else {
         inflight.down('link down'); // nothing more will answer: the asks end now (proto/inflight.js down)
-        onDown(s === 'moving' ? 'switching machine…' : ever ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
+        onDown(s === 'moving' ? 'Switching…' : ever ? 'Reconnecting…' : 'Not connected');
       }
     },
   });

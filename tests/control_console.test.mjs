@@ -58,15 +58,16 @@ test('a refusal says its words in the status line (role=alert) and a lock does n
   assert.equal(lockLine.getAttribute('role'), 'status', 'the lock line never takes the alert role');
 });
 
-test('a sim has TIME and TOOL and no LINK; a real machine has LINK and neither', () => {
+// the real machine's link is the machine pill's line (control_machinepill.test.mjs), not a console row
+test('a sim has TIME and TOOL; a real machine has neither', () => {
   appended.length = 0;
   const machine = machinePill();
   const b = makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button'), machine });
   const rowOf = (c) => find(appended.find((n) => cls(n, 'console')), (n) => cls(n, 'row') && cls(n, c));
   b.configure({ kMax: 4, disturb: {} }, 'sim');
-  assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [false, false, true]);
+  assert.deepEqual(['time', 'world'].map((c) => rowOf(c).hidden), [false, false]);
   b.configure(null, 'real');
-  assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [true, true, false]);
+  assert.deepEqual(['time', 'world'].map((c) => rowOf(c).hidden), [true, true]);
 });
 
 test('the help in View ▾: a heading and a list per group, the page words kept', () => {

@@ -6,7 +6,7 @@
 // every site resolves and that every message-building line of web/control has a row or a reasoned exclusion there. One row may list
 // several sites. `driven`: page (the control runs through its module and the link wire) or main (web/control/main.js is one closure that needs
 // the 3D app: the call is replayed here, and `pin` must appear in web/control/main.js code). Rows keyed by `id` are run by
-// control_golden_drivers.mjs. Not asserted: widget tags (tag(node, verb, widget)), e.g. cal-vision-measure. They are DOM, not wire, so
+// control_golden_drivers.mjs. Not asserted: widget tags (tag(node, verb, widget)), e.g. power.enable. They are DOM, not wire, so
 // no row carries one; control_tags.mjs guards the tag literals' form, not their values.
 // Not wire sends of the link, so no rows: the HTTP requests (target.js place, heat POST, hubswitch, inspect, boot) are fetches, not the
 // socket. Not run: web/control/main.js `ranges`, its paused branch (`if (pause.paused()) wanted.mark()`) needs the 3D app until Phase 1 moves it.
@@ -32,8 +32,7 @@ export const GOLDEN = [
   { id: 'power.motor-on', control: 'Motor on', trigger: 'one press (the supply off)', messages: [{ type: 'power', action: 'motor', state: 'on' }], viaVerbMsg: true, site: ["power/motor.js > const press = () => (at === 'off'", "power.js > cmd.run(send, 'power', action, extra"], driven: 'page' },
   { id: 'power.motor-off-arm', control: 'Motor off', trigger: 'first press only: arms, sends nothing', messages: [], viaVerbMsg: true, site: ["power/motor.js > const press = () => (at === 'off'", "power.js > cmd.run(send, 'power', action, extra"], driven: 'page' },
   { id: 'power.motor-off', control: 'Motor off', trigger: 'second press within ARM_MS', messages: [{ type: 'power', action: 'motor', state: 'off' }], viaVerbMsg: true, site: ["power/motor.js > const press = () => (at === 'off'", "power.js > cmd.run(send, 'power', action, extra"], driven: 'page' },
-  { id: 'power.reboot', control: 'Reboot L4', trigger: 'one press (the host says leg 4 may reboot)', messages: [{ type: 'power', action: 'reboot', leg: 4 }], viaVerbMsg: true, site: ["power/reboot.js > const next = new Map(r.legs.map((i) => [i, legBtns.get(i) ?? button(`Reboot L${i}`, () => act('reboot', { leg: i })", "power.js > cmd.run(send, 'power', action, extra"], driven: 'page' },
-  { id: 'power.recover', control: 'Calibrate with camera', trigger: 'press during turn doubt', messages: [{ type: 'calrun', action: 'vision.apply' }], viaVerbMsg: true, site: "power/recovery.js > cmd.run(send, 'calrun', 'vision.apply'", driven: 'page' },
+  { id: 'calrun.recalibrate', control: 'Calibrate', trigger: 'one press (a doubt about the legs is the alarm, and Calibrate is the way out)', messages: [{ type: 'calrun', action: 'recalibrate' }], viaVerbMsg: true, site: "power/recovery.js > cmd.run(send, 'calrun', 'recalibrate'", driven: 'page' },
 
   // ---- script card (scriptcard.js) ----
   { id: 'script.run', control: 'Script Run', trigger: 'Run with the picked script', messages: [{ type: 'script', name: SWAY, routine: ROUTINE }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine }", driven: 'page' },
@@ -64,25 +63,8 @@ export const GOLDEN = [
 
 
 
-  // ---- calibrate (calibrate/*.js: every write and read is sendVerb) ----
-  { id: 'cal.fit', control: 'Fit', trigger: 'Fit with the first step and empty recordings', messages: [{ type: 'calrun', action: 'fit', step: 'lens', recs: '' }], viaVerbMsg: true, site: "calibrate/job.js > cmd.run(send, 'calrun', 'fit'", driven: 'page' },
-  { id: 'calrun.job-stop', control: 'Stop job', trigger: 'Stop job pressed while a job or a lens record runs', messages: [{ type: 'calrun', action: 'job.stop' }], viaVerbMsg: true, site: "calibrate/job.js > cmd.run(send, 'calrun', 'job.stop'", driven: 'page' },
-  { id: 'cal.lens-record', control: 'Record lens', trigger: 'Record lens named bench', messages: [{ type: 'calrun', action: 'lens.record', name: 'bench', seconds: 120 }], viaVerbMsg: true, site: "calibrate/job.js > cmd.run(send, 'calrun', 'lens.record'", driven: 'page' },
-  { id: 'cal.status', control: 'Legs: Reload', trigger: 'Reload', messages: [{ type: 'cal', action: 'status' }], viaVerbMsg: true, site: "calibrate/legs.js > out('cal', 'status')", driven: 'page' },
-  { id: 'cal.current', control: 'Legs: Set (run current)', trigger: 'Set with the box at 1000 mA', messages: [{ type: 'calrun', action: 'current', ma: 1000 }], viaVerbMsg: true, site: ["calibrate/legs.js > cmd.run(send, type, action, values", "calibrate/legs.js > { ma: blank ? NaN : ma.get() }"], driven: 'page' },
-  { id: 'cal.wiring', control: 'Wiring: Check wiring', trigger: 'Check wiring', messages: [{ type: 'cal', action: 'wiring' }], viaVerbMsg: true, site: "calibrate/wiring.js > cmd.run(send, 'cal', 'wiring'", driven: 'page' },
-  { id: 'cal.history', control: 'History: Reload', trigger: 'Reload', messages: [{ type: 'cal', action: 'history', limit: 50 }], viaVerbMsg: true, site: "calibrate/history.js > cmd.run(send, 'cal', 'history'", driven: 'page' },
-  { id: 'cal.diff', control: 'History: rev N', trigger: 'the rev 5 button', messages: [{ type: 'cal', action: 'diff', a: 4, b: 5 }], viaVerbMsg: true, site: "calibrate/history.js > cmd.run(send, 'cal', 'diff'", driven: 'page' },
-  { id: 'cal.restore', control: 'History: Restore', trigger: 'Restore rev 5 (two presses)', messages: [{ type: 'calrun', action: 'restore', rev: 5, expect_rev: 7 }], viaVerbMsg: true, site: "calibrate/history.js > cmd.run(send, 'calrun', 'restore'", driven: 'page' },
-  { id: 'cal.vision-live', control: 'Vision: live', trigger: 'switch on', messages: [{ type: 'cal', action: 'vision.live', on: true }], viaVerbMsg: true, site: "calibrate/vision.js > cmd.run(send, 'cal', 'vision.live'", driven: 'page' },
-  { id: 'cal.vision-follow', control: 'Vision: Follow', trigger: 'switch on', messages: [{ type: 'calrun', action: 'vision.follow', on: true }], viaVerbMsg: true, site: "calibrate/vision.js > cmd.run(send, 'calrun', 'vision.follow'", driven: 'page' },
-  { id: 'cal.vision-measure', control: 'Vision: Measure', trigger: 'Measure', messages: [{ type: 'cal', action: 'vision.measure' }], viaVerbMsg: true, site: "calibrate/vision.js > cmd.run(send, 'cal', 'vision.measure'", driven: 'page' },
-  { id: 'cal.vision-apply', control: 'Vision: Calibrate', trigger: 'Calibrate', messages: [{ type: 'calrun', action: 'vision.apply' }], viaVerbMsg: true, site: "calibrate/vision.js > cmd.run(send, 'calrun', 'vision.apply'", driven: 'page' },
-  { id: 'cal.current-blank', control: 'Legs: Set with an emptied run-current box', trigger: 'Set while the box is blank: the bounds message, nothing sent', messages: [], viaVerbMsg: true, site: "calibrate/legs.js > { ma: blank ? NaN : ma.get() }", driven: 'page' },
-  { id: 'cal.panel-poll', control: 'Calibrate window (poll)', trigger: 'the window goes on the desk: status, job and, in manual, the history (limit 50)', messages: [{ type: 'cal', action: 'status' }, { type: 'cal', action: 'job' }, { type: 'cal', action: 'history', limit: 50 }], viaVerbMsg: true, site: ["calibrate/panel.js > cmd.run(send, 'cal', action", "calibrate/panel.js > read('job')"], driven: 'page' },
-  { id: 'cal.current-change', control: 'Legs: Set box, left blank', trigger: 'the run-current box is changed while blank: the bounds message, nothing sent', messages: [], viaVerbMsg: true, site: ["calibrate/legs.js > cmd.run(send, type, action, values", "calibrate/legs.js > out('calrun', 'current', { ma: NaN })"], driven: 'page' },
-  { id: 'cal.vision-read', control: 'Vision: poll', trigger: 'read() with nothing seen yet', messages: [{ type: 'cal', action: 'vision' }], viaVerbMsg: true, site: "calibrate/vision.js > cmd.run(send, 'cal', 'vision'", driven: 'page' },
-  { id: 'cal.vision-read-since', control: 'Vision: poll after rows', trigger: 'read() once a row was seen: asks the rows after its at', messages: [{ type: 'cal', action: 'vision', since: 1000.5 }], viaVerbMsg: true, site: "calibrate/vision.js > cmd.run(send, 'cal', 'vision'", driven: 'page' },
+  // ---- calibrate (the Machine's Stop: the one calibration control on the page) ----
+  { id: 'calrun.job-stop', control: 'Stop (Calibrate)', trigger: 'Stop pressed while a calibration runs', messages: [{ type: 'calrun', action: 'job.stop' }], viaVerbMsg: true, site: "power/recovery.js > cmd.run(send, 'calrun', 'job.stop'", driven: 'page' },
   { id: 'pitcher.kind', control: 'ball kind select', trigger: 'pick ping-pong', messages: [ { type: 'sim', action: 'kind', kind: 'pingpong' } ], viaVerbMsg: true, site: "catch/pitcher.js > sim('kind', { kind: k })", driven: 'page' },
   { id: 'pitcher.remove', control: '× (take the ball away)', trigger: 'press', messages: [ { type: 'sim', action: 'remove' } ], viaVerbMsg: true, site: "catch/pitcher.js > sim('remove')", driven: 'page' },
   { id: 'pitcher.flick', control: 'Flick', trigger: 'press', messages: [ { type: 'sim', action: 'flick' } ], viaVerbMsg: true, site: ["catch/pitcher.js > const flickBtn = tag(act(", "catch/pitcher.js > sim(action);","page.js > const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values"], driven: 'page' },

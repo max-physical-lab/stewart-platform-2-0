@@ -36,11 +36,6 @@ const ALLOW_TIMERS = {
     { fn: 'after', why: 'the page\'s one timeout wrapper (the only raw setTimeout): every caller passes a policy delay, not a message' },
     { fn: 'every', why: 'the page\'s one interval wrapper (the only raw setInterval): every caller passes a policy delay, not a message' },
   ],
-  'calibrate/panel.js': [{ fn: 'poll', why: 'the calibration poll (policy.calibrate.poll): a read interval, not a message' }],
-  'calibrate/vision.js': [
-    { fn: 'save', why: 'the revoke of a saved frame\'s blob URL (memory, 0 ms): not a message' },
-    { fn: 'update', why: 'the vision read\'s fast repeat while the host is busy (policy.calibrate.fast): a read, the progress is redrawn by the row' },
-  ],
   'panels/livecam.js': [
     { fn: 'watch', why: 'the real camera stream\'s stall watchdog (policy.camera.stall): aborts a stream that sent no frame, a command on the stream, not a message' },
     { fn: 'open', why: 'the real camera stream\'s reconnect delay (policy.camera.retry): asks for the stream again, not a message' },
@@ -72,21 +67,8 @@ const ALLOW_TEXT = {
     { fn: 'playing', lhs: 'put(toggle)', rhs: "on ? 'Pause' : 'Play'", why: 'the transport button\'s own label: what pressing it does (a control label, not a message)' },
   ],
   'panels/recorder.js': [
+    { fn: 'update', lhs: 'put(clock)', rhs: "r ? `Recording · ${num(r.t, 0)} s` : ''", why: 'the Recorder window\'s clock line: a data readout of the recording\'s elapsed seconds, blank when it is not recording' },
     { fn: 'update', lhs: 'put(mini)', rhs: "r ? `● ${num(r.t, 0)} s` : 'idle'", why: 'the Recorder window\'s head readout: a data cell of the recording (its elapsed seconds, or idle)' },
-  ],
-  'calibrate/history.js': [
-    { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore button\'s label (Restore / Confirm / back): a control label, its arming is the kit\'s arming()' },
-    { fn: 'set', lhs: 'restore.textContent', rhs: "'Confirm'", why: 'the Restore button\'s label (Confirm while armed): a control label, not a message' },
-    { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore button\'s label (back to Restore after the confirm): a control label' },
-  ],
-  'calibrate/legs.js': [
-    { fn: 'update', lhs: 'imu.textContent', rhs: 'imuWords(st?.imu)', why: 'the Legs card\'s IMU readout: how crooked the stored IMU sits (cal.status imu), a data line of the calibration file, not a message' },
-  ],
-  'calibrate/vision-paint.js': [
-    { fn: 'paintLast', lhs: 'c.e.textContent', rhs: "r?.ok ? num(r.e_deg[c.i], 3) : '–'", why: 'the last row\'s e-deg cell: a data cell of the table' },
-  ],
-  'calibrate/vision.js': [
-    { fn: 'calibHint', lhs: 'put(calib)', rhs: "`Calibrate legs ${over.join(', ')}`", why: 'the Calibrate button\'s label (Calibrate legs …): a control label, the words name the legs' },
   ],
   'catch/balldash.js': [
     { fn: 'reset', lhs: 'c.textContent', rhs: "'–'", why: 'the ball dashboard\'s value cells reset to the dash: data cells' },
@@ -96,24 +78,19 @@ const ALLOW_TEXT = {
   'disturb/card.js': [
     { fn: 'frame', lhs: 'put(mini)', rhs: "live ? `${live} acting` : ''", why: 'the disturb card\'s mini readout (how many loads act): a state word of the card' },
   ],
-  'lease.js': [{ fn: 'paint', lhs: 'take.textContent', rhs: "confirming ? 'Confirm take' : 'Take control'", why: 'the take control button\'s label (Take control / Confirm take): a control label' }],
+  'lease.js': [{ fn: 'paint', lhs: 'take.textContent', rhs: "confirming ? 'Sure?' : 'Take control'", why: 'the take control button\'s label (Take control / Sure?): a control label' }],
   'library.js': [{ fn: 'update', lhs: 'r.name.textContent', rhs: "it.title", why: 'a window\'s name in the Components menu: data (the window\'s title)' }],
   // the loader draws before the page's code (it imports the kit's plumbing only, never notice/ or ui.js): its own lines, by design. Its
   // polite status is declared in web/control.html (the markup's role="status"), not written here
   'loader.js': [
-    { fn: 'render', lhs: 'line.textContent', rhs: "v.error ? `${v.error.label} failed: ${v.error.message}` : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}` : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : ''", why: 'the loader\'s current-step line (before the page code): it draws before notice/ exists' },
+    { fn: 'render', lhs: 'line.textContent', rhs: "v.error ? 'Couldn\\'t load the page' : v.stalled ? `Still loading ${c.label}…` : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : ''", why: 'the loader\'s own line (before the page code): the start-up progress and its failure words; web/control.html marks it role="status"' },
     { fn: 'render', lhs: 'r.detail.textContent', rhs: "s.detail", why: 'a stage\'s detail (before the page code): the loader draws before notice/ exists' },
     { fn: 'render', lhs: 'r.time.textContent', rhs: "s.ms === null ? '' : `${num(s.ms / 1000, 2)} s`", why: 'a stage\'s time (before the page code): the loader draws before notice/ exists' },
-  ],
-  'machinepill.js': [
-    { fn: 'hello', lhs: 'put(sub)', rhs: "kind === 'sim' ? 'simulated machine' : kind === 'emu' ? 'emulated G474 firmware' : m.machineInfo?.device ?? 'real machine'", why: 'the machine pill\'s sub line (the device name): a readout of the link, not a message' },
-    { fn: 'frame', lhs: 'put(lwhere)', rhs: "v.where || (h?.kind === 'emu' ? 'the emulator, in this process' : '–')", why: 'the link\'s where word (the emulator, this process): a state word of the link' },
   ],
   'panels/drives.js': [
     { fn: 'configure', lhs: 'omega.lastChild.textContent', rhs: "`ω of ${rpmMax}`", why: 'the omega axis label (ω of rpm): a data label' },
     { fn: 'update', lhs: 'put(mini)', rhs: "`${num(dist, 2)} mm ${num(distDeg, 1)}°`", why: 'the drives card\'s mini readout (the peak load per leg): a data readout' },
   ],
-  'panels/now.js': [{ fn: 'update', lhs: 'put(dist)', rhs: "s.dist == null ? '–' : `${num(s.dist, 2)} mm ${num(s.deg, 1)}°`", why: 'the Now panel\'s distance readout (mm and degrees to target): a data readout' }],
   'panels/timeline.js': [
     { fn: 'labels', lhs: 'c.name.lastChild.textContent', rhs: "view === 'pose' ? AXES[k] : `L${k}`", why: 'a timeline row\'s label: a data label' },
     { fn: 'update', lhs: 'put(mini)', rhs: "lag == null ? '' : `lag ${num(lag, 3)} mm`", why: 'the timeline\'s mini readout (the lag in mm): a data readout' },
@@ -126,11 +103,12 @@ const ALLOW_TEXT = {
   ],
   'panels/fan.js': [{ fn: 'paintMini', lhs: 'put(mini)', rhs: "onNames.length ? onNames.join(' + ') : lit.every(([, v]) => v === false) ? 'off' : '—'", why: 'the Fan & lamp card\'s head readout: which outputs the board says are on (fan, lamp), off, or none yet: a data cell of the board\'s last answers' }],
   'pose.js': [{ fn: 'readout', lhs: 'put(mini)', rhs: "off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home'", why: 'the Pose control\'s mini readout (the offset from home): a state word of the card' }],
-  'power.js': [
-    { fn: 'busyOr', lhs: 'node.textContent', rhs: "label", why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
+  'power/recovery.js': [
+    { fn: 'paint', lhs: 'start.textContent', rhs: 'label', why: 'the Calibrate button\'s label (Calibrate, or Try again after a failed run): a control label; its busy is busyAnnounce' },
   ],
-  'power/reboot.js': [
-    { fn: 'paint', lhs: 'b.textContent', rhs: "`Reboot L${i}`", why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },
+  'power.js': [
+    { fn: 'paintLine', lhs: 'put(off)', rhs: "step || p || !away ? '' : `${num(seen.dist, 2)} mm · ${num(seen.deg, 1)}° off target`", why: 'the off-target readout beside the move bar (mm and degrees, while the plate is away from home or its target): a data readout of the pose error' },
+    { fn: 'busyOr', lhs: 'node.textContent', rhs: "label", why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
   ],
   'win/desk.js': [{ fn: 'setSize', lhs: 'w.grow@aria-label', rhs: "big ? 'smaller' : 'larger'", why: "the grow button's accessible name (smaller / larger): a control label of its window, not a message" }, { fn: 'setSize', lhs: 'w.grow.textContent', rhs: "big ? '⤡' : '⤢'", why: 'a window\'s grow glyph (⤡ / ⤢): a fixed symbol of its button' }],
 };

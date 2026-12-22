@@ -39,7 +39,6 @@ export const PINNED = [
   [".chart", "--chart-h", "auto"],
   [".vpose, .vcranks", "--stack-h", "auto"],
   [".dot", "--dot-ink", "transparent"],
-  [".now .ring .word", "--word-size", "var(--text-data)"],
   [".eyeview", "--aspect", "auto"],
   [".ramp", "--ramp", "transparent"],
   [".heat-legend .ticks span", "--tick-x", "auto"],

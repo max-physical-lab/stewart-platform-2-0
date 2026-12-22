@@ -34,7 +34,7 @@ test('the popover is no menu: groups are labelled groups, rows are toggles (aria
     const h = m.pop.querySelectorAll('h3').find((x) => x.getAttribute('id') === g.getAttribute('aria-labelledby'));
     assert.ok(h, 'aria-labelledby names a heading of its own group');
   }
-  const row = rowOf(m, 'Now');
+  const row = rowOf(m, 'Time');
   assert.equal(row.getAttribute('aria-pressed'), 'true');
   assert.equal(row.getAttribute('role'), null, 'no menuitemcheckbox');
 });
@@ -42,10 +42,10 @@ test('the popover is no menu: groups are labelled groups, rows are toggles (aria
 test('an activated row keeps its node and the focus; its pressed state follows in place', () => {
   const { m } = menu();
   m.fab.dispatchEvent(new Event('click'));
-  const row = rowOf(m, 'Now');
+  const row = rowOf(m, 'Time');
   row.focus();
   row.dispatchEvent(new Event('click'));
-  assert.equal(rowOf(m, 'Now'), row, 'the same node after a change');
+  assert.equal(rowOf(m, 'Time'), row, 'the same node after a change');
   assert.equal(document.activeElement, row, 'focus stays on the row');
   assert.equal(row.getAttribute('aria-pressed'), 'false');
   row.dispatchEvent(new Event('click'));

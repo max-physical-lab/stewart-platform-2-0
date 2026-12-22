@@ -56,19 +56,19 @@ test('a superseded ask is no answer; a progress word of an older ask is dropped;
   plan.edit('sweep', {});
   fire();
   plan.message({ type: 'routines', action: 'progress', req: 1, stage: 'walking', fraction: 0.5 });
-  assert.deepEqual([plan.state.stage, plan.state.fraction], ['walking', 0.5]);
+  assert.equal(plan.state.fraction, 0.5);
   plan.message({ type: 'routines', action: 'progress', req: 7, stage: 'old', fraction: 0.1 });
-  assert.equal(plan.state.stage, 'walking');
+  assert.equal(plan.state.fraction, 0.5);
   plan.message({ type: 'routines', action: 'superseded', req: 1, ok: false, error: 'a newer compile took its place' });
   assert.equal(plan.state.phase, 'compiling');
 });
 
-test('a refused compile is a failed form with the host\'s reason and nothing to save', () => {
+test('a refused compile is a failed form in the page\'s words, never the host\'s, and nothing to save', () => {
   const { plan, fire } = rig();
   plan.edit('sweep', {});
   fire();
   plan.message(answer(1, { ok: false, data: undefined, error: 'sweep: components: want at least 1 row' }));
-  assert.deepEqual([plan.state.phase, plan.state.error, plan.state.shown], ['failed', 'sweep: components: want at least 1 row', null]);
+  assert.deepEqual([plan.state.phase, plan.state.error, plan.state.shown], ['failed', 'Not possible: change a value', null]);
 });
 
 test('an interrupted compile is asked again once; the second interruption is shown', () => {
@@ -79,7 +79,7 @@ test('an interrupted compile is asked again once; the second interruption is sho
   assert.equal(sent.length, 2);
   assert.equal(sent[1].req, 2);
   plan.message({ type: 'routines', action: 'interrupted', req: 2, ok: false, error: 'a Stop passed it again' });
-  assert.deepEqual([plan.state.phase, plan.state.error], ['failed', 'a Stop passed it again']);
+  assert.deepEqual([plan.state.phase, plan.state.error], ['failed', 'Stopped']);
 });
 
 test('a reply of save or delete ends its ask whatever the form says', () => {

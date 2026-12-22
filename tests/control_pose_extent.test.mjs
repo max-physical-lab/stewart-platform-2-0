@@ -86,7 +86,7 @@ test('a home that moves before any usable reach rebuilds the zero-width track: n
 test('boot without a usable reach says so on the panel, and a usable reach clears it', () => {
   const text = (p) => [...p.root.querySelectorAll("*")].map((n) => String(n.textContent ?? '')).join('|');
   const p = posePanel({ reason: laneFor(),  home: ZERO, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: () => {} });
-  assert.match(text(p), /the machine reports no usable reach: the sliders wait for it/);
+  assert.match(text(p), /Waiting for the machine/);
   p.home(ZERO, FULL);
-  assert.doesNotMatch(text(p), /no usable reach/, 'a usable reach clears the message');
+  assert.doesNotMatch(text(p), /Waiting for the machine/, 'a usable reach clears the message');
 });

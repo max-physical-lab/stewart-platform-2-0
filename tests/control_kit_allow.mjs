@@ -6,15 +6,7 @@
 export const ALLOW = {
   "web/control/notice/notice.js": [
     { kind: "title write", text: "node.title = text",
-      why: "a transient message's node (the console status line, the Now alarm, the desk toast): a text node, not a kit control; its title is the full message, which the line may cut (the kit's note writes its own title the same way)" },
-  ],
-   "web/control/calibrate/history.js": [
-    { kind: "attr key", text: "title: r.reason ?? ''",
-      why: "the reason span of a history row: text, not a control; its title is the full reason when the row cuts it short" },
-  ],
-  "web/control/calibrate/legs.js": [
-    { kind: "attr key", text: "title: 'the drives\\' run current (calrun.current: drives off)'",
-      why: "the Run current label: a text wrapper around the kit's field, not a control; its title is the drives' current" },
+      why: "a transient message's node (the console status line, a window's alarm line, the desk toast): a text node, not a kit control; its title is the full message, which the line may cut (the kit's note writes its own title the same way)" },
   ],
   "web/control/console/rate.js": [
     { kind: "clickable", text: "rate.addEventListener('dblclick', () => {\n    const v = Math.min(0, logMax);\n    sl.set(v);\n    show_(2 ** v);\n    ask(v);\n  })",
@@ -28,10 +20,6 @@ export const ALLOW = {
     { kind: "clickable", text: "a.addEventListener('click', (e) => { // a plain press on a hub this tab can move to: the line moves, the page stays\n        const h = last?.hubs?.find((r) => r.name === a.dataset.hub);\n        if (!onSwitch || !h || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !a.hasAttribute('href') || !inPage(h, page))\n          return;\n        e.preventDefault();\n        onSwitch(h);\n        paint(last);\n      })",
       why: "the hub picker's <a>: a real link (Enter and click follow it; ⌘/Ctrl/Shift-click keep the browser's new tab or window), not a kit control; a plain press on a hub of the page's build moves this tab's line instead of loading its page (hubswitch.inPage), and every other press falls through to the link" },
   ],
-  "web/control/inspect.js": [
-    { kind: "title write", text: "legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`",
-      why: "the heat legend: a div, not a kit control; its title is the heat facets summary" },
-  ],
   "web/control/lease.js": [
     { kind: "attr key", text: "title: 'who drives the machine'",
       why: "the lease word: a span, not a kit control; its title says who may drive the machine (the lease chip's own text)" },
@@ -42,19 +30,11 @@ export const ALLOW = {
     { kind: "title write", text: "document.title = `[${kind.toUpperCase()}] Stewart`",
       why: "the page's document title (the browser tab's name): not a control, so no kit element takes it; document.title is the one title written here" },
   ],
-  "web/control/panels/now.js": [
-    { kind: "title write", text: "node.title = text",
-      why: "told() writes a text node's title equal to its text: the Now panel's word, say, detail and alarm are text, not kit controls" },
-  ],
   "web/control/power.js": [
-    { kind: "title write", text: "word.title = say.title = v.say",
-      why: "the power word and say line: text nodes, not kit controls; their titles are the card's sentence" },
-    { kind: "title write", text: "say.title = v.say",
-      why: "the power word and say line: text nodes, not kit controls; their titles are the card's sentence" },
-    { kind: "attr key", text: "title: d",
-      why: "the per-leg drive cells: spans, not kit controls; each title names its leg's drive state" },
-    { kind: "attr key", text: "title: `L${i} ${d}`",
-      why: "the per-leg drive dots: <i> marks, not kit controls; each title names its leg's drive state" },
+    { kind: "attr key", text: "title: legWord(d, i, lost)",
+      why: "the per-leg drive cells: spans, not kit controls; each title names its leg's drive state, or that its position is lost" },
+    { kind: "attr key", text: "title: `L${i} ${legWord(d, i, lost)}`",
+      why: "the per-leg drive dots: <i> marks, not kit controls; each title names its leg's drive state, or that its position is lost" },
   ],
   "web/control/ui.js": [
     { kind: "lock-bypass", text: "region.inert = closed",

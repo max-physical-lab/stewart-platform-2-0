@@ -16,7 +16,7 @@ import { OPTS } from './control_golden_code.mjs';
 import { useVerbRows } from './control_rows.mjs'; // the page's rows (a platform page: the mode row is on it)
 useVerbRows();
 
-const OFF = 'the machine is off: Enable it first';
+const OFF = 'Enable first';
 const helloOff = { readiness: { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } } };
 const pushedOn = { rev: 2, modes: { balance: { ok: true, missing: [] } } };
 const src = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -64,7 +64,7 @@ test('the newest of several boot-window pushes is the one applied; an older one 
   r.push(pushedOn); // rev 2 after rev 3: older
   ui.hello(helloOff);
   r.built(ui);
-  assert.equal(ui.lockOf(), 'lease');
+  assert.equal(ui.lockOf(), 'Someone else has control');
 });
 
 test('a new session\'s hello drops the old session\'s kept push (a stale page never replays it)', () => {

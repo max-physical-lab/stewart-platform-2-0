@@ -21,7 +21,7 @@ test('a sure pose that gets no answer leaves no legs up and says so; the next in
   reply(w.open()[0], 'timeout');
   await flush();
   assert.equal(w.shown.legs, null);
-  assert.match(w.note, /did not answer: none in 5 s/);
+  assert.match(w.note, /Couldn't check the target/);
   w.T.input([21, 0, 0, 0, 0, 0], { sure: true });
   w.advance(40);
   await flush();
@@ -77,7 +77,7 @@ test('back on the target that closed: its legs at once, nothing asked; the next 
   await flush();
   reply(w.open()[0]); // and from pose 0
   await flush();
-  assert.match(w.note, /out of reach/);
+  assert.match(w.note, /Out of reach/);
   w.advance(40);
   w.T.input([0, 0, 0, 0, 0, 0]); // back on the target
   await flush();
