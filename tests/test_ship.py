@@ -27,7 +27,7 @@ def _env(tmp_path: Path) -> dict[str, str]:
     return env
 
 
-def _stubs(tmp_path: Path) -> None:
+def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     gh = bin_dir / "gh"
@@ -40,19 +40,23 @@ def _stubs(tmp_path: Path) -> None:
         "*) exit 0 ;;\n"
         "esac\n"
     )
-    for tool in ("jobdesk", "uv"):  # lint passes; ruff format rewrites nothing
-        (bin_dir / tool).write_text("#!/bin/sh\nexit 0\n")
+    # uv: ruff format rewrites nothing; source.affected reaches one test. jobdesk: lint passes; `test` logs its
+    # arguments and ends with test_rc.
+    (bin_dir / "uv").write_text('#!/bin/sh\ncase "$*" in *source.affected*) echo tests/test_x.py ;; esac\nexit 0\n')
+    (bin_dir / "jobdesk").write_text(
+        f'#!/bin/sh\n[ "$1" = test ] || exit 0\nprintf "%s\\n" "$*" >> "$(dirname "$0")/test.log"\nexit {test_rc}\n'
+    )
     for f in bin_dir.iterdir():
         f.chmod(0o755)
 
 
 def _ship_scenario(
-    tmp_path: Path, *, feature_text: str, main_text: str, feature_msg: str = "feature"
+    tmp_path: Path, *, feature_text: str, main_text: str, feature_msg: str = "feature", test_rc: int = 0
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
     {feature tip before ship, main tip}, the work repo)."""
-    _stubs(tmp_path)
+    _stubs(tmp_path, test_rc)
     env = _env(tmp_path)
     origin, repo = tmp_path / "origin.git", tmp_path / "repo"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
@@ -185,3 +189,22 @@ def test_ship_leaves_the_pr_body_alone_without_closing_keywords(tmp_path: Path):
     r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
     assert r.returncode == 0, r.stderr
     assert not (tmp_path / "bin" / "edit.log").exists()
+
+
+def test_ship_runs_the_reached_tests_before_pushing(tmp_path: Path):
+    r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
+    assert r.returncode == 0, r.stderr
+    assert "tests/test_x.py" in (tmp_path / "bin/test.log").read_text()
+
+
+def test_ship_refuses_a_red_reached_test_with_nothing_pushed(tmp_path: Path):
+    """The queue checks lint only: a red test the branch reaches must stop here. Mutant: the test step removed or its rc ignored."""
+    r, _, repo = _ship_scenario(
+        tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=1
+    )
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "red" in r.stderr and "nothing was pushed" in r.stderr, r.stderr
+    remote = subprocess.run(
+        ["git", "ls-remote", "--heads", "origin", "feature"], cwd=repo, env=_env(tmp_path), capture_output=True, text=True
+    )
+    assert remote.stdout == "", "a refused ship pushed the branch"
