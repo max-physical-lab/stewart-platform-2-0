@@ -26,7 +26,7 @@ const SOURCE = {
   disturb: { owns: ['sim.disturb', 'sim.stream', 'disturb.'],
     library: { group: 'Control', rank: 3, default: true }, layout: { column: 'left', size: 'm', min: 'm', squeeze: 160, narrow: { min: 'm' } } }, // Disturb: the dock's three actions
   fan: { owns: ['fan', 'fan.', 'light', 'light.'], library: { group: 'Control', rank: 5 }, layout: { column: 'left', size: 'm' } }, // the G474's two PWM outputs: the fan (PC7) and the lamp (PE3) (web/control/panels/fan.js)
-  drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1, recorded: true } },
+  drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2, recorded: true } },
   camera: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 's', shrink: 8, strip: 4 } },
   time: { owns: [], library: { group: 'Monitor', rank: 1, default: true }, layout: { column: 'bottom', size: 'm', min: 's', shrink: 4, strip: 3, recorded: true } }, // the bottom row's fill (plan.js); a chart

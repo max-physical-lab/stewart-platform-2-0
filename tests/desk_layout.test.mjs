@@ -218,19 +218,19 @@ test('a window the user placed that grows moves what it covers aside, and it is 
 });
 
 test('the desk to a few windows alone: they take the room at their own size, the others stand aside whatever their panels say, and all come back as they were', () => {
-  const { desk, wins } = deskWith(['power', 'target', 'spare', 'pitcher', 'disturb', 'drives', 'time', 'camera']);
+  const { desk, wins } = deskWith(['power', 'target', 'spare', 'pitcher', 'disturb', 'tracking', 'time', 'camera']);
   const at = () => Object.fromEntries(Object.entries(wins).map(([id, w]) => [id, [w.root.hidden, w.root.dataset.size]]));
   wins.camera.show(false);
   const was = at();
   const recorded = (id) => !!layoutOf(id)?.recorded;
   desk.only(recorded);
-  assert.deepEqual(Object.keys(wins).filter((id) => !wins[id].root.hidden), ['drives', 'time']);
-  for (const id of ['drives', 'time']) assert.equal(wins[id].root.dataset.size, layoutOf(id).size, `${id}: its own size, not the one the crowd folded it to`);
+  assert.deepEqual(Object.keys(wins).filter((id) => !wins[id].root.hidden), ['tracking', 'time']);
+  for (const id of ['tracking', 'time']) assert.equal(wins[id].root.dataset.size, layoutOf(id).size, `${id}: its own size, not the one the crowd folded it to`);
   wins.camera.show(true);
   wins.target.show(false);
   assert.deepEqual([wins.camera.root.hidden, wins.target.root.hidden], [true, true]);
   desk.only((id) => recorded(id) || id === 'power');
-  assert.deepEqual(Object.keys(wins).filter((id) => !wins[id].root.hidden), ['power', 'drives', 'time']);
+  assert.deepEqual(Object.keys(wins).filter((id) => !wins[id].root.hidden), ['power', 'tracking', 'time']);
   wins.camera.show(false);
   wins.target.show(true);
   desk.only(null);
