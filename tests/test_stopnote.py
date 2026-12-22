@@ -95,13 +95,13 @@ def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
     live.stops.bind(session)
     msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
     assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
-    assert host.trim_frozen and live.stops.pending()
+    assert live.stops.pending() and not host.trim_frozen  # (admission never writes the freeze: the daemon's, #1678)
     thread = threading.Thread(target=live.stops.run_stop, args=(msg,))
     thread.start()
     try:
         assert sent.wait(2) and waiting.wait(2)
         assert isinstance(host.mode, Hold) and host.mode is not old_mode
-        assert host.trim_frozen and live.stops.pending()
+        assert live.stops.pending()  # (the FreezeTrim goes out only when the run returns, after the board answers)
         actions = []
         session.runner.host = host
         session.runner.machine.client = SimpleNamespace(
@@ -115,6 +115,7 @@ def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
         release.set()
         thread.join(5)
     assert not thread.is_alive() and not live.stops.pending()
+    assert host.trim_frozen and "freeze_trim" in actions  # (the run's FreezeTrim, acknowledged and mirrored)
 
 
 def test_busy_runner_stop_cannot_report_success_before_host_hold():
@@ -155,12 +156,13 @@ def test_busy_runner_stop_cannot_report_success_before_host_hold():
         thread.start()
         assert sent.wait(2) and board_answered.wait(2)
         assert not done.wait(0.05), "Stop reported success while the host Hold was blocked"
-        assert host.trim_frozen and live.stops.pending()
+        assert live.stops.pending()  # (no FreezeTrim yet: the run has not returned)
         session.runner.forward_mode()
         assert actions == [], "the old Follow must not forward while Stop is pending"
     assert done.wait(2)
     thread.join(2)
     assert errors == [] and isinstance(host.mode, Hold) and not live.stops.pending()
+    assert host.trim_frozen and "freeze_trim" in actions  # (the run's FreezeTrim, acknowledged and mirrored)
 
 
 def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
@@ -178,6 +180,13 @@ def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
 
     session.drive_power = send
     live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    actions = []
+    session.runner.host = host
+    session.runner.machine.client = SimpleNamespace(
+        connected=True,
+        rpc=lambda cmd, **kwargs: actions.append(cmd),
+        send_pose_target=lambda *args: None,
+    )
     msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
     assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
 
@@ -198,7 +207,8 @@ def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
             and "board accepted Stop" in str(errors[0])
             and "Hold is not yet confirmed" in str(errors[0])
         )
-        assert host.trim_frozen and live.stops.pending()
+        assert host.trim_frozen and live.stops.pending()  # (the timed-out run still sent its FreezeTrim in run_stop's finally)
+        assert "freeze_trim" in actions
         assert live.stops.admit(2, "move", False, {"type": "move"}, frozenset({"move"})) is not None
     thread.join(2)
     for _ in range(200):
@@ -224,6 +234,13 @@ def test_busy_runner_preserves_board_refusal_and_pending_hold():
 
     session.drive_power = send
     live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    actions = []
+    session.runner.host = host
+    session.runner.machine.client = SimpleNamespace(
+        connected=True,
+        rpc=lambda cmd, **kwargs: actions.append(cmd),
+        send_pose_target=lambda *args: None,
+    )
     msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
     assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
 
@@ -240,7 +257,8 @@ def test_busy_runner_preserves_board_refusal_and_pending_hold():
         thread.start()
         assert done.wait(2)
         assert len(errors) == 1 and str(errors[0]) == "board refused this Stop"
-        assert host.trim_frozen and live.stops.pending()
+        assert host.trim_frozen and live.stops.pending()  # (a refused run still sends its FreezeTrim in run_stop's finally)
+        assert "freeze_trim" in actions
     thread.join(2)
     for _ in range(200):
         if not live.stops.pending():
@@ -285,13 +303,20 @@ def test_waiting_stop_does_not_borrow_the_running_stops_board_result():
     live.stops.queue = StopQueue(
         live.stops.run_stop, answer, lambda fn: threading.Thread(target=fn, daemon=True).start()
     )
+    actions = []
+    session.runner.host = host
+    session.runner.machine.client = SimpleNamespace(
+        connected=True,
+        rpc=lambda cmd, **kwargs: actions.append(cmd),
+        send_pose_target=lambda *args: None,
+    )
     first = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "one")}
     second = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "two")}
     assert live.stops.admit(1, "power.stop", True, first, frozenset({"move"})) is None
     live.stops.submit_stop("power.stop", 1, first)
     try:
         assert waiting.wait(2)
-        assert isinstance(host.mode, Hold) and host.trim_frozen and live.stops.pending()
+        assert isinstance(host.mode, Hold) and live.stops.pending()  # (the FreezeTrim goes out when each run returns)
         assert live.stops.admit(3, "move", False, {"type": "move"}, frozenset({"move"})) is not None
         assert live.stops.admit(2, "power.stop", True, second, frozenset({"move"})) is None
         live.stops.submit_stop("power.stop", 2, second)
@@ -301,6 +326,7 @@ def test_waiting_stop_does_not_borrow_the_running_stops_board_result():
     assert answered.wait(5)
     assert calls == ["stop", "stop"]
     assert answers == [(2, "second stop refused")]
+    assert actions.count("freeze_trim") == 2 and host.trim_frozen  # (each Stop sent its own FreezeTrim, acked and mirrored)
 
 
 def test_joined_waiting_stops_keep_each_callers_reply_id():
