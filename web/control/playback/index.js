@@ -48,16 +48,21 @@ export function makePlayback({ bus, store, feed, origin, say, hooks, load = load
     last = -1;
     player.seek(t);
   }
+  let asked = 0; // the last press of Play
   /** play run `name` (of the hub this page's line is on): false, and said, when it cannot be */
   async function enter(name) {
+    const ask = ++asked;
     let got;
     try {
       got = await load(origin(), name);
     } catch (e) {
       log(`playback ${name}`, e.message);
-      say('Couldn\'t open the recording');
+      if (ask === asked)
+        say('Couldn\'t open the recording');
       return false;
     }
+    if (ask !== asked)
+      return false; // (another recording was asked for while this one was read: the last press plays)
     if (doc)
       exit();
     doc = got;
@@ -73,6 +78,7 @@ export function makePlayback({ bus, store, feed, origin, say, hooks, load = load
     return true;
   }
   function exit() {
+    asked += 1; // (one still being read does not open after this)
     if (!doc)
       return;
     player.pause();

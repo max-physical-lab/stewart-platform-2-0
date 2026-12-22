@@ -19,13 +19,17 @@ export const runTitle = (r) => r.title ?? r.label ?? r.name;
 
 /** @type {Readonly<Record<string, string>>} */
 const ENDED = Object.freeze({ done: 'Finished', stopped: 'Stopped', fault: 'Fault' });
-const PLAIN = Object.freeze(['ended', 'off', 'yielded']); // a recording that simply ended: nothing to say
+const PLAIN = Object.freeze(['ended', 'off', 'yielded', 'limit']); // a recording that simply ended (limit: its full length): nothing to say
+// the host's sentences for a motion cut short (host/served/realhold.py broken, rejected): the machine stopped by a person, or a fault
+const CUT = /^because the machine left `on`: (stopped|off)$/, BROKE = /^(because the machine left `on`|guard trip|the G474 holds|the daemon dropped)/;
 /** how a run ended, in a word or two; null when there is nothing to say @param {string | null | undefined} ended the host's */
 export function endedWord(ended) {
   if (!ended || PLAIN.includes(ended))
     return null;
   const off = /^off its path by [\d.]+ mm/.exec(ended);
-  return ENDED[ended] ?? (off ? off[0].replace('off', 'Off') : 'Stopped early');
+  if (off)
+    return off[0].replace('off', 'Off');
+  return ENDED[ended] ?? (CUT.test(ended) ? 'Stopped' : BROKE.test(ended) ? 'Fault' : 'Stopped early');
 }
 
 /** a run in one line: when, how long, how it ended @param {any} r */

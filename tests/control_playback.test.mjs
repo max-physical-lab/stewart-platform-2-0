@@ -81,6 +81,22 @@ test('leaving puts the page back: the live frames draw again, the lock lifts, th
   assert.equal(refused.store.get().playback, null);
 });
 
+test('of two recordings asked for quickly the last one plays, whichever is read first; one still being read does not open after Exit', async () => {
+  const open = {};
+  const r = rig((_o, name) => new Promise((ok) => { open[name] = () => ok({ ...doc(), name }); }));
+  const a = r.pb.enter('a'), b = r.pb.enter('b');
+  open.b();
+  assert.equal(await b, true);
+  open.a();
+  assert.equal(await a, false);
+  assert.equal(r.pb.playing(), 'b');
+  const c = r.pb.enter('c');
+  r.pb.exit();
+  open.c();
+  assert.equal(await c, false);
+  assert.equal(r.pb.playing(), null);
+});
+
 test('the frames: the history is the span before a sample thinned to a few, the clock reads m:ss.s, the player\'s run is one sample per frame', async () => {
   const d = doc(200);
   const h = history(d, 150, 5, 20);

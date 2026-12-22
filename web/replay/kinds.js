@@ -11,6 +11,9 @@ import { num } from 'hwc/ui/format.js';
 import { put } from 'hwc/ui/dom.js';
 // the facts line: what is known, in the words the other pages use, joined
 const facts = (...parts) => parts.filter(Boolean).join(' · ');
+// a run and its machine as a person calls them: the board's serial ("real:sn:…") stays in the file
+const called = (run) => run.meta.routine?.name ?? String(run.label ?? '').split(' machine: ').at(-1);
+const machineOf = (m) => (m == null ? null : String(m).split(':')[0]);
 const LEG_SCALE = 0.5; // deg: a leg's error that fills its bar
 
 const simBall = {
@@ -47,8 +50,8 @@ const script = {
     p.state.ball?.dispose();
     p.state.ball = null;
     p.plot.root.hidden = true; // no ball, no camera, no plot: a script of the served machine (host/served/realrecord.py)
-    put(p.say, run.meta.routine?.name ?? run.label);
-    put(p.facts, facts(run.meta.machine, run.meta.routine ? null : run.meta.script, endedWord(run.meta.ended)));
+    put(p.say, called(run));
+    put(p.facts, facts(machineOf(run.meta.machine), run.meta.routine ? null : run.meta.script, endedWord(run.meta.ended)));
     return undefined; // (hwc's status line already says how many samples)
   },
   frame(s, run, p) {
@@ -82,7 +85,7 @@ const session = {
     p.plot.root.hidden = true; // no ball, no camera, no plot: the machine's ticks and its event log
     const events = eventsPanel(p, run.meta.events ?? []);
     put(p.say, run.label);
-    put(p.facts, facts(run.meta.machine, endedWord(run.meta.ended), `${events.rows.length} events${run.meta.events_dropped ? ` (${run.meta.events_dropped} dropped)` : ''}`));
+    put(p.facts, facts(machineOf(run.meta.machine), endedWord(run.meta.ended), `${events.rows.length} events${run.meta.events_dropped ? ` (${run.meta.events_dropped} dropped)` : ''}`));
     return undefined;
   },
   frame(s, run, p) {
@@ -130,7 +133,7 @@ const tapeLegs = {
     const check = m.crank_check_deg == null ? 'no encoder reads' : `max ${num(m.crank_check_deg, 4, 0)}° off the reads`;
     const drops = m.lossy === null ? 'unknown (tape/0)' : m.lossy ? 'lost lines' : 'none';
     put(p.say, run.label);
-    put(p.facts, `${m.machine ?? '?'} · ${m.drawn ?? 'unverified crank mapping'} (${check}) · ${statLine(m.stat)} · drops: ${drops}`);
+    put(p.facts, `${machineOf(m.machine) ?? '?'} · ${m.drawn ?? 'unverified crank mapping'} (${check}) · ${statLine(m.stat)} · drops: ${drops}`);
     return `${run.t.length} samples`;
   },
   frame(s, run, p) {

@@ -102,6 +102,21 @@ test('a Run this page stopped while the host still judged it says Stopped; one t
   assert.match(c.root.textContent, /Couldn't run it/);
 });
 
+test('a line lost during a looped run: how it ended is still told, and nothing runs again by itself', () => {
+  const sent = [];
+  const c = scriptCard((m) => sent.push(m), undefined, laneFor());
+  c.routines([{ name: 'sway', duration_us: 5e6 }]);
+  loopOn(c);
+  button(c.root, 'Run').dispatchEvent(new Event('click'));
+  c.frame(taped(running('routine', 1)));
+  c.forget(); // the line went down
+  c.forget(); // the hello after it
+  c.recorded({ type: 'recorded', name: 'sway-1', ended: 'done' });
+  assert.match(c.root.textContent, /Finished/);
+  assert.equal(shown(c, 'Watch'), true);
+  assert.equal(sent.length, 1);
+});
+
 test('a script run by another page is not looped by this one', () => {
   const sent = [];
   const c = scriptCard((m) => sent.push(m), undefined, laneFor());

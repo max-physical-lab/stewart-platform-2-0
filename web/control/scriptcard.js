@@ -125,9 +125,13 @@ export function scriptCard(send, gate = openGate(), reason, watch = (_name) => {
         ask(routine);
     },
     failed, // this page's Run, refused
-    // a host went away or a new session said hello: the Run this page started is the old session's, and its refusal is stale (#241)
+    // a host went away or a new session said hello: the Run this page started is the old session's, and its refusal is stale (#241). A run whose
+    // recording is known is still told when it is written (its name is its own); a loop does not go on over a lost line
     forget: () => {
-      mine = null;
+      if (mine?.record == null)
+        mine = null;
+      else
+        mine.again = false;
       result(null);
       status.set('');
     },
