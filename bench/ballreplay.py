@@ -23,11 +23,10 @@ from scipy.signal import savgol_filter
 from scipy.spatial.transform import Rotation
 
 from bench import inputs
-from bench.ballrun import ball_frames
+from bench.ballrun import ball_frames, camera_tau
 from core.rig import physics
 from core.units import G_M, MM
 from host.session.host import Host
-from host.tapes import tape
 from host.tapes.runlog import RunLog
 from hw.ball import BALLS, Ball
 from hw.camera import Camera
@@ -51,7 +50,7 @@ def load(path: Path, cam: Camera, rig: dict, radius_mm: float) -> dict:
     pt = run.tick_t[::4]
     q = np.column_stack([np.interp(pt, *run.reads(leg)) for leg in range(6)]) + trim
     pose = savgol_filter(np.array([host.fk(x) for x in q]), 9, 3, axis=0)  # the encoders' quantum, 45 ms
-    keep = ball_frames(run, float(tape.run_meta(rec.header)["camera"]["tau_s"]))
+    keep = ball_frames(run, camera_tau(rec.header))
     t = np.asarray(run.frame_truth_t, float)[keep]
     at = CubicSpline(pt, pose)(np.clip(t, pt[0], pt[-1]))
     xy = np.full((len(t), 2), np.nan)
