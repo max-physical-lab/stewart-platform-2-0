@@ -31,7 +31,7 @@ use crate::stop_owed::{StopCause, StopSignal};
 
 mod recovery;
 
-use recovery::{recovery_command, running_trajectory, valid_recovery_lease};
+use recovery::{recovery_command, running_trajectory};
 
 const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
@@ -658,7 +658,7 @@ mod tests {
     use sp2_core::safety::turnjump::TURN_RAD;
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
-    use super::*;
+    use super::{*, recovery::valid_recovery_lease};
     use crate::protocol::IpcEvent;
     use crate::rig::symmetric_ik;
 
