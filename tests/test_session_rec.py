@@ -5,6 +5,7 @@ import sys
 from typing import Any, cast
 
 import json
+import re
 
 import numpy as np
 import pytest
@@ -140,6 +141,25 @@ def test_the_catalogue_lists_a_bundle_and_a_legacy_run_and_a_delete_moves_to_the
     for bad in ("new", "../x", "a/b"):
         with pytest.raises(FileNotFoundError):
             runbundle.trash(bad)
+
+
+@pytest.mark.parametrize(
+    ("entry", "title", "auto"),
+    [
+        ({"name": "real-3-abc-1222-090500", "label": "x", "routine": {"name": "wobble", "id": "i"}}, "wobble", False),
+        ({"name": "real-3-auto-1222-090500", "label": "real machine: powered"}, "Automatic", True),
+        (
+            {"name": "real-3-auto-1222-090500"},
+            "Automatic",
+            True,
+        ),  # a run recorded before the manifest: its name is all it has
+        ({"name": "real-3-session-1222-090500", "label": "real machine: session"}, "Recording", False),
+        ({"name": "drop-test", "label": "real machine: session"}, "drop-test", False),  # the name a person typed
+        ({"name": "real-3-abc-1222-090500", "label": "first ball drop"}, "first ball drop", False),
+    ],
+)
+def test_a_recording_is_called_what_a_person_calls_it_never_its_file_or_its_board(entry, title, auto):
+    assert runbundle.titled(entry) == {"title": title, "auto": auto}
 
 
 def test_a_trash_that_cannot_finish_puts_the_bundle_back_and_a_tape_under_another_stem_goes_with_its_run(
@@ -348,6 +368,10 @@ def test_retention_splits_a_bundle_and_trash_preserves_the_archive(tmp_path, mon
     doc.write_text("{}")
     manifest = runbundle.write_manifest(tape, doc, {"name": "r", "label": "split"}, None, into=state / "tapes")
     (row,) = runbundle.listing()
+    (shown,) = runbundle.replay_index(state / "runs")
+    assert re.fullmatch(
+        r"split · \d\d/\d\d \d\d:\d\d", shown["label"]
+    )  # the replay page's list: the same title, and when
     assert row["label"] == "split" and row["tape_present"]
     with pytest.raises(ValueError, match="choose another"):
         realrecord.ServedRecording("r", "new", {})

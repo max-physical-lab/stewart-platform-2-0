@@ -1,13 +1,18 @@
-/* The playback bar (web/control/playback/bar.js): a card at the top center, under the machine switcher, while a recording plays. Its head says what plays and
+/* The playback bar (web/control/playback/bar.js): a card at the top, under the machine switcher and clear of the console at the top right, while a recording plays. Its head says what plays and
    which machine recorded it; the row under it moves through the run like a video. Built from the kit's controls and tokens; nothing here restyles one. */
 .playbar { position: fixed; top: calc(var(--space-5) + 54px); left: 50%; transform: translateX(-50%); z-index: 1090; display: grid; gap: var(--space-2);
   width: min(720px, calc(100vw - 2 * var(--space-5))); padding: var(--space-3) var(--space-4); box-sizing: border-box;
   background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-card); box-shadow: var(--card-shadow); }
 .playbar[hidden] { display: none; }
+/* centered it would reach under the console (384px at the right): it takes the room left of it. A phone: under the console, across */
+@media (max-width: 1540px) { body:not(.phone) .playbar { left: var(--space-5); right: calc(384px + 2 * var(--space-5)); width: auto; max-width: 720px; margin-inline: auto; transform: none; } }
+@media (max-width: 980px) { body:not(.phone) .playbar { top: calc(var(--hubs-bottom, 100px) + var(--space-3)); } }
+body.phone .playbar { top: calc(var(--bar-bottom, 120px) + var(--space-2)); left: var(--space-3); right: var(--space-3); width: auto; transform: none; }
 .pb-head { display: flex; align-items: center; gap: var(--space-3); }
 .pb-tag { font: var(--weight-strong) var(--text-label) var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
 .pb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-kind { font: var(--text-label) var(--font-mono); text-transform: uppercase; color: var(--ink-muted); }
-.pb-move { display: flex; align-items: center; gap: var(--space-2); }
-.pb-move .slider { flex: 1; min-width: 0; }
+.pb-move { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.pb-move .btn { white-space: nowrap; }
+.pb-move .row { display: flex; flex: 1 1 100px; min-width: 0; } .pb-move .row > [aria-hidden] { display: none; } .pb-move .row > input { flex: 1; min-width: 0; }
 .pb-time { font: var(--text-ui) var(--font-mono); color: var(--ink-muted); white-space: nowrap; min-width: 9ch; text-align: right; }

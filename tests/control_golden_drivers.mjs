@@ -142,7 +142,8 @@ function renewals(hello, times) {
 }
 
 // ---- script loop (scriptcard.js): the run, then the frames: the host's elapsed of the run ----
-function loopAt(elapsed) {
+/** a looped run that ended as `ended` says (the host's `recorded`) */
+function loopAfter(ended) {
   const { link, wire } = line();
   const c = scriptCard(link.send, undefined, laneFor());
   c.routines([{ name: 'sway', duration_us: 5e6 }]);
@@ -150,16 +151,16 @@ function loopAt(elapsed) {
   box.checked = true;
   box.dispatchEvent(new Event('change'));
   click(c.root, 'Run');
-  c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 } } })); // running
-  c.frame(confirmed({ host: { script: { name: 'routine', elapsed, T: 10 } } }));
+  c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 }, recording: { name: 'sway-1', kind: 'script', t: 3 } } })); // running
+  c.recorded({ name: 'sway-1', ended });
   return wire();
 }
 
 export const drivers = {
   'lease.renew-cadence': () => renewals({}, [0, 999, 1000, 1999, 2000]),
   'lease.renew-set': () => renewals({ leaseRenewS: 2 }, [0, 1999, 2000, 3999, 4000]),
-  'script.loop-boundary': () => loopAt(10.5),
-  'script.loop-early': () => loopAt(10.45),
+  'script.loop-off-path': () => loopAfter('off its path by 3.2 mm, first 1.1 s in'),
+  'script.loop-stopped': () => loopAfter('stopped'),
   'disturb.drag': () => hand('drag', [[1010, ev(30, 0)]], ev(30, 0)),
   'disturb.drag-beat': () => hand('drag', [[1010, ev(30, 0)]], ev(30, 0), { at: 1, ms: 600 }), // three beats of 200 ms
   'disturb.throttle': () => hand('drag', [[1010, ev(10, 0)], [1040, ev(20, 0), 5], [1045, ev(30, 0)], [1100, ev(40, 0)]], ev(40, 0)),
@@ -243,8 +244,8 @@ export const drivers = {
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     click(c.root, 'Run');
-    c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 } } })); // running
-    c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 10.6, T: 10 } } })); // ended past T + LOOP_REST: the re-run
+    c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 }, recording: { name: 'sway-1', kind: 'script', t: 3 } } })); // running
+    c.recorded({ name: 'sway-1', ended: 'done' }); // it finished: the re-run
     return wire();
   },
 

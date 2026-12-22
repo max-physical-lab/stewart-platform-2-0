@@ -120,6 +120,12 @@ test('Auto lane: its words are cleared on select(), so a stale Auto reason does 
   pc.select('hover');
   pc.readiness({ modes: { hover: { ok: false, missing: [{ code: 'camera', why: 'no fit' }] } } });
   assert.equal(slot.root.textContent, 'Camera offline', 'the Auto mode says its missing words');
+  for (const m of ['stream', 'move', 'script']) {
+    pc.select(m);
+    assert.equal(slot.root.textContent, '', `${m}: why another mode is locked is not said`);
+  }
+  pc.select('idle');
+  assert.equal(slot.root.textContent, 'Camera offline', 'Hold: a mode is being picked');
   pc.select('stream');
   pc.select('hover');
   // the pill is still locked by readiness: its words show on the lowest lane (rank 4), the Auto lane's stale words do not come back

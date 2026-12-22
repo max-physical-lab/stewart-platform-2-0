@@ -14,7 +14,7 @@ export function playbar(on) {
   const tag = el('span', { class: 'pb-tag' }, 'Playing a recording');
   const name = el('strong', { class: 'pb-name' }), kind = el('span', { class: 'pb-kind' });
   const toggle = button('Play', () => (playing ? on.pause() : on.play()), { size: 'sm', variant: 'primary' });
-  const line = slider({ label: 'time', min: 0, max: 1, step: STEP, value: 0, onInput: (s) => on.seek(s) });
+  const line = slider({ label: { text: 'time', hidden: true }, min: 0, max: 1, step: STEP, value: 0, readout: 'none', valuetext: clock, onInput: (s) => on.seek(s) });
   const time = el('span', { class: 'pb-time' }, '0:00.0');
   const speed = select('speed', SPEEDS.map((k) => [k, `${k}×`]), '1', (k) => on.speed(Number(k)));
   const root = el('section', { class: 'playbar', 'aria-label': 'Recording playback', hidden: true },
@@ -27,7 +27,7 @@ export function playbar(on) {
   let playing = false, span = 0;
   return {
     root,
-    /** a run is open: its name, its machine, its length (s) */
+    /** a run is open: its title, its machine, its length (s) */
     open(n, k, T) {
       span = T;
       put(name, n);

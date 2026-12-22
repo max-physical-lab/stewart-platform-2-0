@@ -75,20 +75,27 @@ test('Delete takes two presses; a redraw of the catalogue leaves no gate subscri
   assert.match(t.root.textContent, /Moved to the trash/);
 });
 
-test('a saved routine no run has played is listed first with no Play; a run of a routine says which; a `runs` message without routines leaves only the runs', () => {
+test('the list is the recordings, newest first, by title, time, length and how each ended; the automatic ones are folded at the end; no file name, no size', () => {
   const t = build(PLATFORM);
-  const rt = (name, state, extra = {}) => ({ name, id: `id-${name}`, state, runs: state === 'ran' ? 1 : 0, duration_us: 12e6, recipe: { gen: 'sweep' }, ...extra });
-  t.panel.runs({ runs: [{ ...run('wobble-0101'), routine: { name: 'wobble', id: 'id-wobble' }, amp: 0.5 }], routines: [rt('wobble', 'ran'), rt('fresh', 'unrun'), rt('torn', 'unrun', { error: 'damaged' })] });
-  const lis = [...t.root.querySelectorAll('.rec-list li')];
-  assert.equal(lis.length, 2, 'one unrun routine and one run (a ran routine and an unreadable one have no row of their own)');
-  assert.match(lis[0].textContent, /fresh.*not run yet.*12\.0 s · sweep/);
-  assert.equal([...lis[0].querySelectorAll('button')].length, 0, 'no Play, no Delete: it has no run');
-  assert.match(lis[1].textContent, /routine wobble · amp 0\.50/);
+  const at = new Date(2026, 11, 22, 9, 5).getTime() / 1000;
+  t.panel.runs({ runs: [{ ...run('real-sn-1-auto-1222-090500'), title: 'Automatic', auto: true, at }, { ...run('wobble-1222'), title: 'wobble', auto: false, at, ended: 'done', routine: { name: 'wobble', id: 'x' } }],
+    routines: [{ name: 'fresh', id: 'f', state: 'unrun', runs: 0, duration_us: 12e6, recipe: { gen: 'sweep' } }] });
+  const [asked, auto] = t.root.querySelectorAll('.rec-list');
+  assert.equal(asked.querySelectorAll('li').length, 1);
+  assert.equal(asked.querySelector('strong').textContent, 'wobble');
+  assert.equal(asked.querySelector('.muted').textContent, '12/22 09:05 · 4.2 s · Finished');
+  assert.equal(auto.querySelectorAll('li').length, 1);
+  const group = t.root.querySelector('details');
+  assert.equal(group.hidden, false);
+  assert.equal(group.getAttribute('open'), null, 'folded until opened');
+  assert.match(group.textContent, /Automatic \(1\)/);
+  assert.doesNotMatch(t.root.textContent, /sn-1|\bMB\b|events|fresh\b|not run yet/);
   t.panel.runs({ runs: [] });
   assert.match(t.root.querySelector('.rec-list').textContent, /No recordings yet/);
+  assert.equal(group.hidden, true);
 });
 
-test('the line going down or moving to another machine forgets the catalogue and an armed Delete; Plan opens the new machine\'s routines page', async () => {
+test('the line going down or moving to another machine forgets the catalogue and an armed Delete', async () => {
   const { hubTarget } = await import('../web/control/hubtarget.js');
   let url = new URL('http://h:8730/control.html'); // the page's address and its history (hubtarget.js keeps the line's hub in ?hub=)
   globalThis.location = new Proxy({}, { get: (_, k) => url[k] });
@@ -103,9 +110,7 @@ test('the line going down or moving to another machine forgets the catalogue and
     t.panel.forget();
     assert.doesNotMatch(t.root.textContent, /Press Delete again/, 'the old machine\'s arming note goes too');
     assert.equal([...t.root.querySelectorAll('button')].filter((b) => ['Play', 'Delete'].includes(b.textContent)).length, 0, 'no old row to press');
-    t.panel.runs({ runs: [run('x')], routines: [{ name: 'fresh', id: 'id-fresh', state: 'unrun', runs: 0, duration_us: 12e6, recipe: { gen: 'sweep' } }] });
-    const plan = [...t.root.querySelectorAll('a')].find((a) => a.textContent === 'Plan');
-    assert.equal(plan?.getAttribute('href'), 'http://h:8731/script.html');
+    t.panel.runs({ runs: [run('x')] });
     t.sent.length = 0;
     del(); // the new machine's 'x': one press only arms it
     assert.equal(t.sent.filter((m) => m.action === 'delete').length, 0, 'an arming from the old machine does not carry over');

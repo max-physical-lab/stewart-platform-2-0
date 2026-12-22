@@ -5,13 +5,15 @@ import test from 'node:test';
 import { install } from './dom.mjs';
 
 install();
+globalThis.requestAnimationFrame = () => 1; // (the player's clock: no tick comes here, a test seeks)
+globalThis.cancelAnimationFrame = () => {};
 const { makePlayback } = await import('../web/control/playback/index.js');
 const { history, clock, runOf, loadFrames } = await import('../web/control/playback/frames.js');
 const { makeBus } = await import('../web/control/bus.js');
 const { createPageState } = await import('../web/control/state/pageState.js');
 const { createGate, WHY } = await import('../web/control/gate/gate.js');
 
-const doc = (n = 61) => ({ schema: 'sp2.playframes/1', name: 'r1', kind: 'emu', T: (n - 1) / 30, hz: 30,
+const doc = (n = 61) => ({ schema: 'sp2.playframes/1', name: 'r1', title: 'wobble', kind: 'emu', T: (n - 1) / 30, hz: 30,
   frames: Array.from({ length: n }, (_, i) => ({ t: i / 30, q: [i], base: { pose: [0, 0, i, 0, 0, 0] } })) });
 
 function rig(load = async () => doc()) {
@@ -34,6 +36,8 @@ test('entering plays the run through the view steps only: the gate locks, the li
   assert.deepEqual(r.shown, [0], 'and does not draw the plate while a recording plays');
   assert.equal(r.pb.bar.root.hidden, false);
   assert.equal(r.pb.playing(), 'r1');
+  assert.ok([...r.pb.bar.root.querySelectorAll('button')].some((b) => b.textContent === 'Pause'), 'a press of Play plays');
+  assert.equal(r.pb.bar.root.querySelector('.pb-name').textContent, 'wobble', 'by its title, not its file');
 });
 
 test('a seek refills the history before it and draws the frame there; speeds and jumps stay inside the run', async () => {

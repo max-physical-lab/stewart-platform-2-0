@@ -6,8 +6,11 @@
 // parts (main.js): ghost, plot, showEst, word, say, now, facts, right (the column), makeBall, and `state`: the kinds' memory
 // between runs (the ball, the legs panel). Nothing here imports three: the page passes its builders in.
 import * as ui from '../control/ui.js';
+import { endedWord } from '../control/routinefacts.js';
 import { num } from 'hwc/ui/format.js';
 import { put } from 'hwc/ui/dom.js';
+// the facts line: what is known, in the words the other pages use, joined
+const facts = (...parts) => parts.filter(Boolean).join(' · ');
 const LEG_SCALE = 0.5; // deg: a leg's error that fills its bar
 
 const simBall = {
@@ -44,8 +47,8 @@ const script = {
     p.state.ball?.dispose();
     p.state.ball = null;
     p.plot.root.hidden = true; // no ball, no camera, no plot: a script of the served machine (host/served/realrecord.py)
-    put(p.say, run.label);
-    put(p.facts, `${run.meta.script ?? run.meta.kind ?? 'run'}${run.meta.params == null ? '' : ` ${JSON.stringify(run.meta.params)}`} · ended: ${run.meta.ended}`);
+    put(p.say, run.meta.routine?.name ?? run.label);
+    put(p.facts, facts(run.meta.machine, run.meta.routine ? null : run.meta.script, endedWord(run.meta.ended)));
     return undefined; // (hwc's status line already says how many samples)
   },
   frame(s, run, p) {
@@ -63,8 +66,8 @@ function eventsPanel(p, events) {
     p.state.events.box.remove();
   const rows = events.map((e) => {
     const { t, kind, ...rest } = e;
-    const more = JSON.stringify(rest);
-    return { t, row: ui.el('li', {}, `${num(t, 2, 7)} s  ${kind}${more === '{}' ? '' : `  ${more.length > 70 ? `${more.slice(0, 67)}…` : more}`}`) };
+    const more = Object.entries(rest).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k} ${v}`).join(' · ');
+    return { t, row: ui.el('li', {}, `${num(t, 2, 7)} s  ${kind}${more === '' ? '' : `  ${more.length > 70 ? `${more.slice(0, 67)}…` : more}`}`) };
   });
   const box = ui.el('section', { class: 'panel' }, ui.el('h2', {}, `Events (${events.length})`), ui.el('ul', { class: 'muted' }, ...rows.map((r) => r.row)));
   p.right.append(box);
@@ -79,7 +82,7 @@ const session = {
     p.plot.root.hidden = true; // no ball, no camera, no plot: the machine's ticks and its event log
     const events = eventsPanel(p, run.meta.events ?? []);
     put(p.say, run.label);
-    put(p.facts, `${run.meta.machine ?? '?'} · ended: ${run.meta.ended} · ${events.rows.length} events${run.meta.events_dropped ? ` (${run.meta.events_dropped} dropped)` : ''}`);
+    put(p.facts, facts(run.meta.machine, endedWord(run.meta.ended), `${events.rows.length} events${run.meta.events_dropped ? ` (${run.meta.events_dropped} dropped)` : ''}`));
     return undefined;
   },
   frame(s, run, p) {
@@ -154,7 +157,7 @@ const tapeLegs = {
 const generic = {
   load(run, ctx, p) {
     put(p.say, String(run.label ?? ''));
-    put(p.facts, `${run.meta?.kind ?? 'run'} · ended: ${run.meta?.ended ?? '?'}`);
+    put(p.facts, facts(run.meta?.kind ?? 'run', endedWord(run.meta?.ended)));
     return undefined;
   },
   frame(s, run, p) {

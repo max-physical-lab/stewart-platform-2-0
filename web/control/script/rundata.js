@@ -7,7 +7,7 @@ import { bindLock, unbindLock } from '../gate/bind.js';
 import { arming, button, el, put } from '../ui.js';
 import { log } from '../plain.js';
 import { cmd } from '../proto/cmd.js';
-import { runFacts } from '../routinefacts.js';
+import { autoGroup, runFacts, runTitle } from '../routinefacts.js';
 import { readHubs, readRun } from './hubdata.js';
 import { makePlot } from './plot.js';
 
@@ -27,8 +27,8 @@ export function poseSeries(doc) {
 /** @param {{send: Function, gate: any, say: any, readHubs?: Function, readRun?: Function}} o */
 export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRun: doc = readRun }) {
   const arm = arming();
-  const list = el('ul', { class: 'rlist rruns' });
-  const plot = makePlot('the run', 'inspect a run');
+  const list = el('ul', { class: 'rlist rruns' }), auto = autoGroup('rlist rruns');
+  const plot = makePlot('the run', '');
   const title = el('div', { class: 'big' }), info = el('div', { class: 'muted rinfo' });
   const detail = el('section', { class: 'rdetail', hidden: '' }, title, info, plot.root);
   const note = el('div', { class: 'muted' });
@@ -40,8 +40,8 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
     const mine = ++seq;
     shown = mark(hub, run);
     detail.hidden = false;
-    put(title, run.label && run.label !== run.name ? run.label : run.name);
-    put(info, `${hub.kind ?? hub.name} · ${runFacts(run)} · ${run.name}`);
+    put(title, runTitle(run));
+    put(info, `${hub.kind ?? hub.name} · ${runFacts(run)}`);
     plot.draw(null);
     try {
       const d = await doc(hub, run.name);
@@ -70,7 +70,7 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
 
   const row = (hub, run) => el('li', { class: 'rrow rrun', ...(mark(hub, run) === shown ? { 'aria-current': 'true' } : {}) },
     el('span', { class: 'rkind', 'data-kind': hub.kind ?? 'unknown' }, hub.kind ?? '?'),
-    el('span', { class: 'rlabel' }, el('strong', {}, run.label && run.label !== run.name ? run.label : run.name), el('span', { class: 'muted' }, `${run.name} · ${runFacts(run)}`)),
+    el('span', { class: 'rlabel' }, el('strong', {}, runTitle(run)), el('span', { class: 'muted' }, runFacts(run))),
     el('span', { class: 'ract' },
       button('Inspect', () => inspect(hub, run), { size: 'sm', variant: 'quiet' }),
       el('a', { class: 'rdl', href: `${hub.origin}/control.html?play=${encodeURIComponent(run.name)}`, target: '_blank', rel: 'noopener' }, 'Play ↗'), // (opens that hub's Playground playing it: the Recorder's playback)
@@ -78,10 +78,12 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
       del(hub, run)));
 
   function draw() {
-    for (const b of list.querySelectorAll('button'))
+    for (const b of [...list.querySelectorAll('button'), ...auto.root.querySelectorAll('button')])
       unbindLock(b); // (the rows about to go: their gate subscriptions go with them)
     const rows = hubs.flatMap((h) => h.runs.map((r) => ({ h, r }))).sort((a, b) => (b.r.at ?? 0) - (a.r.at ?? 0));
-    list.replaceChildren(...(rows.length ? rows.map(({ h, r }) => row(h, r)) : [el('li', { class: 'muted' }, 'no recorded runs yet: run a saved routine on the Playground')]));
+    const asked = rows.filter(({ r }) => !r.auto);
+    list.replaceChildren(...(asked.length ? asked.map(({ h, r }) => row(h, r)) : [el('li', { class: 'muted' }, 'No recordings yet')]));
+    auto.show(rows.filter(({ r }) => r.auto).map(({ h, r }) => row(h, r)));
     put(note, hubs.filter((h) => h.error).map((h) => h.error).join(' · '));
     if (shown && !rows.some(({ h, r }) => mark(h, r) === shown)) {
       shown = null;
@@ -100,7 +102,7 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
     draw();
   }
 
-  const root = el('div', { class: 'rdata' }, list, note, detail);
+  const root = el('div', { class: 'rdata' }, list, auto.root, note, say.root, detail);
   return { root, refresh, forget() {
     arm.disarm();
     hubs = [];

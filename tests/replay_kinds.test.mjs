@@ -31,24 +31,24 @@ test('an unknown kind falls back to generic: it shows the label and how it ended
   const run = { label: 'a future kind', t: [0, 1], meta: { kind: 'mystery', ended: 'done' } };
   assert.equal(loadRun(run, ctx, p), undefined);
   assert.equal(text(p.say), 'a future kind');
-  assert.equal(text(p.facts), 'mystery · ended: done');
+  assert.equal(text(p.facts), 'mystery · Finished');
   assert.doesNotThrow(() => frameRun({ t: 0, extra: {} }, run, p));  // no setpoint: nothing drawn, no error
   assert.doesNotThrow(() => frameRun({ t: 0, extra: { setpoint: sixOf(0), setpoint_joints: [] } }, run, p));
 });
 
-test('a script kind needs no metrics: its facts are the script, its params and how it ended', () => {
+test('a script kind needs no metrics: its facts are the script and how it ended, in words, not its parameters', () => {
   const p = parts();
   const run = { label: 'excite', t: [0, 1], meta: { kind: 'script', script: 'excite', params: { secs: 1.5 }, ended: 'done' } };
   loadRun(run, ctx, p);
-  assert.equal(text(p.facts), 'excite {"secs":1.5} · ended: done');
+  assert.equal(text(p.facts), 'excite · Finished');
   assert.equal(p.plot.root.hidden, true);
 });
 
-test('a script-kind run whose meta has no script/params names its kind, never undefined (#1704)', () => {
+test('a script-kind run whose meta has no script/params says how it ended, never undefined (#1704)', () => {
   const p = parts();
   const run = { label: 'imu992-1214-100125-s8-slip', t: [0, 1], meta: { kind: 'script', ended: 'fault' } };
   loadRun(run, ctx, p);
-  assert.equal(text(p.facts), 'script · ended: fault');
+  assert.equal(text(p.facts), 'Fault');
   assert.equal(text(p.facts).includes('undefined'), false);
 });
 
@@ -58,7 +58,7 @@ test('a session kind lists its event log beside the playhead: the last event the
   const run = { label: 'a session', t: [0, 3], meta: { kind: 'session', machine: 'emu', ended: 'ended', events, events_dropped: 0 } };
   assert.equal(kindOf(run), 'session');
   loadRun(run, ctx, p);
-  assert.equal(text(p.facts), 'emu · ended: ended · 3 events');
+  assert.equal(text(p.facts), 'emu · 3 events');
   assert.equal(p.plot.root.hidden, true);
   const items = () => [...p.right.querySelectorAll('li')];
   assert.equal(items().length, 3);

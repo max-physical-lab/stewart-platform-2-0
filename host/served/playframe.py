@@ -166,7 +166,7 @@ def indices(t: list[float], t0: float, t1: float, hz: int) -> list[int]:
 def frames(
     doc: dict, kind: str, *, t0: float | None = None, t1: float | None = None, t: float | None = None, hz: int = HZ
 ) -> dict:
-    """{schema, name, kind, T, hz, script, frames}: the run's frames in [t0, t1] s (default: the whole run), or the one at `t`."""
+    """{schema, name, title, kind, T, hz, script, frames}: the run's frames in [t0, t1] s (default: the whole run), or the one at `t`."""
     times = doc["t"]
     if not times:
         raise PlayError(422, "empty", f"run {doc.get('name')!r}: no samples")
@@ -186,6 +186,7 @@ def frames(
     return {
         "schema": SCHEMA,
         "name": doc["name"],
+        "title": runbundle.doc_title(doc),
         "kind": kind,
         "T": T,
         "hz": hz,

@@ -6,7 +6,7 @@ import { routineSub } from '../routinefacts.js';
 import { button, el } from '../ui.js';
 import { makeDetail } from './detail.js';
 
-/** @param {{send: Function, gate: any, load: (doc: any) => void, say: any}} o `load(doc)`: put a routine's recipe in the editor; `say`: the page's status line */
+/** @param {{send: Function, gate: any, load: (doc: any) => void, say: any}} o `load(doc)`: put a routine's recipe in the editor; `say`: this card's status line, under the detail */
 export function makeShelf({ send, gate, load, say }) {
   const held = { routines: [], name: null }; // the last catalogue, the routine chosen (by name)
   const list = el('ul', { class: 'rlist' });
@@ -23,12 +23,12 @@ export function makeShelf({ send, gate, load, say }) {
   function draw() {
     for (const b of list.querySelectorAll('button'))
       unbindLock(b);
-    list.replaceChildren(...(held.routines.length ? held.routines.map(row) : [el('li', { class: 'muted' }, 'nothing saved yet: compile one and save it')]));
+    list.replaceChildren(...(held.routines.length ? held.routines.map(row) : [el('li', { class: 'muted' }, 'No routines yet')]));
     detail.show(chosen());
   }
 
   return {
-    root: el('div', { class: 'shelf' }, list, detail.root),
+    root: el('div', { class: 'shelf' }, list, detail.root, say.root),
     /** a `runs` message: the catalogue (this page's list, or any page's delete, save or routine delete) @param {any} m */
     runs(m) {
       held.routines = m.routines ?? [];

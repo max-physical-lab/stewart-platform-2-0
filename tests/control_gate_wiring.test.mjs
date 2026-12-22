@@ -251,11 +251,11 @@ test('the script loop stops with the gate\'s reason, and sends no Run, while the
   c.routines([{ name: 'sway', duration_us: 5e6 }]);
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
   c.root.querySelectorAll('button').find((b) => b.getAttribute('data-verb') === 'script').dispatchEvent(new Event('click'));
-  const running = { host: { script: { name: 'routine', elapsed: 1, T: 5 } } };
+  const running = { host: { script: { name: 'routine', elapsed: 1, T: 5 }, recording: { name: 'sway-1', kind: 'script', t: 1 } } };
   confirmed(running);
   c.frame(running);
   facts.paused = true;
-  c.frame({ host: { script: { name: 'routine', elapsed: 5.6, T: 5 } } }); // ended, past T + LOOP_REST: the loop would run it again
+  c.recorded({ name: 'sway-1', ended: 'done' }); // finished: the loop would run it again
   assert.equal(sent.length, 1, 'the loop sends nothing while paused');
   assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === WHY.paused), 'the reason is shown');
 });

@@ -66,8 +66,10 @@ export function makePlayback({ bus, store, feed, origin, say, hooks, load = load
     bus.play(true);
     feed.clear();
     hooks.enter();
-    bar.open(name, got.kind, got.T);
+    bar.open(got.title ?? name, got.kind, got.T);
     player.load(runOf(got));
+    player.play(); // (a press of Play plays)
+    bar.playing(player.playing());
     return true;
   }
   function exit() {
