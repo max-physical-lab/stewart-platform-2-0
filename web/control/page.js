@@ -68,7 +68,7 @@ import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { fanPanel } from './panels/fan.js';
 import { recorderPanel } from './panels/recorder.js';
-import { makePlayback } from './playback/index.js';
+import { makePlayback, replaying } from './playback/index.js';
 import { hubTarget } from './hubtarget.js';
 import { busFrom } from './bus.js';
 import { createPageState } from './state/pageState.js';
@@ -136,7 +136,7 @@ export function build(app, link, first) {
   const poseCtl = poseControl(desk, { sw, pose, script, ballDash: catcher.panel, slot: targetReason });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
   lib = libraryMenu(desk);
-  const pal = palette({ windows: { item: (id) => desk.tabs.item(id), open: (id) => desk.tabs.open(id) } }); // Components (library.js); ⌘K (palette.js)
+  const pal = palette({ windows: { item: (id) => desk.tabs.item(id), open: (id) => desk.tabs.open(id) }, leave: () => playback?.exit() }); // Components (library.js); ⌘K (palette.js)
   document.body.append(pal.root);
   document.addEventListener('keydown', pal.shortcut);
   const { timeline, drives, camera: camPanel, sample } = instrumentsPanel(desk, app, feed, first, { machine: power, disturbs, catcher }); // panels/instruments.js
@@ -386,6 +386,12 @@ export function build(app, link, first) {
     } } });
   document.body.append(playback.bar.root);
   store.subscribe((s) => s.playback, (n) => recorder.playing(n)); // the Recorder's row says which run plays
+  // while a recording plays only it is on the page (playback.css): what shows the machine now steps aside. A machine under power keeps its window, and its E-stop
+  store.subscribe(replaying, (v) => {
+    if (v)
+      document.body.dataset.replaying = v; else
+      delete document.body.dataset.replaying;
+  });
   let deep = new URLSearchParams(globalThis.location?.search ?? '').get('play'); // web/control.html?play=NAME: opens playing it (the data view's Play)
 
   return {

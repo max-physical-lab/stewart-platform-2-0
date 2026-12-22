@@ -1,14 +1,16 @@
 // The Recorder's playback (web/control/playback/): the host's frames play through the page's own bus (its view steps) with only the source swapped, the gate
 // locks everything but a stop and the data verbs while one plays (the one place: gate.js), a seek refills the charts' history, and leaving puts the page back.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { install } from './dom.mjs';
 
 install();
 globalThis.requestAnimationFrame = () => 1; // (the player's clock: no tick comes here, a test seeks)
 globalThis.cancelAnimationFrame = () => {};
-const { makePlayback } = await import('../web/control/playback/index.js');
+const { makePlayback, replaying } = await import('../web/control/playback/index.js');
 const { history, clock, runOf, loadFrames } = await import('../web/control/playback/frames.js');
+const { WINDOWS, WINDOW_IDS } = await import('../web/control/window/registry.js');
 const { makeBus } = await import('../web/control/bus.js');
 const { createPageState } = await import('../web/control/state/pageState.js');
 const { createGate, WHY } = await import('../web/control/gate/gate.js');
@@ -107,4 +109,14 @@ test('the frames: the history is the span before a sample thinned to a few, the 
   await assert.rejects(loadFrames('', 'x'), /wrong kind/);
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ schema: 'sp2.playframes/1', frames: [] }) });
   await assert.rejects(loadFrames('', 'x'), /not a recording/);
+});
+
+test('while a recording plays the page is its own: only the windows that draw it stay, and the Machine window of a machine that may hold power', () => {
+  assert.deepEqual(WINDOW_IDS.filter((id) => WINDOWS[id].layout?.recorded), ['drives', 'tracking', 'time']);
+  const at = (playback, power) => replaying({ playback, power });
+  assert.deepEqual([at(null, 'on'), at('run', 'off')], [null, 'alone']);
+  for (const p of ['on', 'fault', 'stopped', 'enabling', 'unknown', 'clearing']) assert.equal(at('run', p), 'powered', p);
+  const css = readFileSync(new URL('../web/look/playback.css', import.meta.url), 'utf8');
+  assert.match(css, /body\[data-replaying\] :is\([^{]*\.win:not\(\[data-recorded\], #win-power\)\)/, 'the Machine window is not among what always steps aside');
+  assert.match(css, /body\[data-replaying="alone"\] #win-power \{/);
 });

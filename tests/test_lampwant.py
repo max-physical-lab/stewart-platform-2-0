@@ -77,3 +77,15 @@ def test_an_ask_that_could_not_be_saved_says_what_the_next_start_does(tmp_path, 
         path.write_text("half a file")
     said = LampWant(path).unsaved(0.0, OSError("disk full"))
     assert "light 0 was not saved (disk full)" in said and then in said
+
+
+def test_a_level_on_the_way_is_wanted_now_and_not_written(tmp_path):
+    """A slider passes tens of levels a second: the restore must not pull the lamp back to the one before the drag, and the file waits for where it stops."""
+    path = tmp_path / "lamp.json"
+    want = LampWant(path)
+    want.ask(0.5)
+    want.ask(0.7, keep=False)
+    assert not want.due(0.7) and want.due(0.5)
+    assert LampWant(path).want == 0.5
+    want.ask(0.8)
+    assert LampWant(path).want == 0.8

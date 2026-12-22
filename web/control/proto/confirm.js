@@ -46,7 +46,7 @@ export const CONFIRM = Object.freeze({
   'routines.get': { by: 'reply', timeout: 'ask' },
   'routines.save': { by: 'reply', timeout: 'ask' },
   'routines.delete': { by: 'reply', timeout: 'ask' },
-  // the fan and the lamp (host/machine/fan.py, light.py): the G474's answer, to this page ({type: fan|light, action}); each slider release is a request, the newer replaces the older
+  // the fan and the lamp (host/machine/fan.py, light.py): the G474's answer, to this page ({type: fan|light, action}); a slider sends its next level when this one is answered (hand.js)
   'fan.set': { by: 'reply', timeout: 'ask', rearm: true },
   'fan.get': { by: 'reply', timeout: 'ask', rearm: true },
   'light.set': { by: 'reply', timeout: 'ask', rearm: true },

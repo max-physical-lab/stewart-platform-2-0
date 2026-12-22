@@ -138,12 +138,12 @@ def _asked(s, state: str) -> str | None:
     return None
 
 
-def asked_lamp(s, level: float) -> str | None:
+def asked_lamp(s, level: float, keep: bool = True) -> str | None:
     """The level the board answered a `light set` with, into the session's lamp record (host/safety/lampwant.py), recorded after the
     send as an ON is; a record that cannot be written never holds back the lamp: -> the words that say so (None: saved)."""
     if (want := s.lamp) is not None:
         try:
-            want.ask(level)
+            want.ask(level, keep)
         except OSError as e:
             why = want.unsaved(level, e)
             jsonlog.event(_LOG, logging.ERROR, "lamp_want_not_saved", why)
