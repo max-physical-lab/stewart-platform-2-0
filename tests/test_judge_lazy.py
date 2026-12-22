@@ -1,6 +1,6 @@
 """The vision judge is a lazy worker (host/camera/visionwork.py judge_worker) and the slip guard (#374) still sees a slipped crank through it:
 the stream runs from the start without a child, the first detection starts one, a quiet spell ends it, and the next detection starts another whose
-rows trip the guard as the first one's did. The child here is a stand-in judge that reports leg 0 twenty degrees off its read; the stream, the
+rows trip the guard as the first one's did. The child here is a stand-in judge that reports leg 0 forty degrees off its read, a slip at any pose; the stream, the
 worker and the guard are the real ones."""
 
 from __future__ import annotations
@@ -16,19 +16,19 @@ from host.calrun.slipguard import SlipGuard
 from host.camera import visionwork
 from host.camera.visionstream import VisionStream
 from tests.waiting import holds_within
-from tests.livestub import live_stub
+from tests.livestub import live_stub, session_stub
 
 IDLE = 0.5  # s: the test's idle bound (the child's build is the stand-in's: ~1 s of imports)
 N_IDS = 12  # corners per detection (host/cal/stills.py MIN_IDS: fewer are not judged)
 
 
 class SlippedJudge:
-    """The child's state: what VisionWork.judge answers for a still whose leg 0 is 20° off its read."""
+    """The child's state: what VisionWork.judge answers for a still whose leg 0 is 40° off its read."""
 
     def judge(self, call, still, geom=None):
         q = np.asarray(still["q"], float)
         return {
-            "e_deg": [20.0, 0, 0, 0, 0, 0],
+            "e_deg": [40.0, 0, 0, 0, 0, 0],
             "rms_px": 0.3,
             "corners": len(still["ids"]),
             "bad": [0],
@@ -106,14 +106,14 @@ def _burst(burst, w, camd, rows, held, guard, stream, live) -> None:
     live.session.machine.zeros_unverified = None  # (the zero check that clears a trip: host/calrun/zerocheck.py)
 
 
-def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_and_ends_when_they_stop(monkeypatch):
+def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_and_ends_when_they_stop(
+    monkeypatch, tmp_path
+):
     monkeypatch.setattr(visionwork, "IDLE_S", IDLE)
     w = Worker("test_judge_lazy:SlippedJudge", idle=IDLE)
     camd, rows, held = _Camd(), [], []
     live = live_stub(
-        session=SimpleNamespace(
-            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), host=SimpleNamespace(mode=None)
-        ),
+        session=session_stub(host=SimpleNamespace(mode=None), calib_path=tmp_path / "cal.json", geom=None),
         hold=held.append,
     )
     guard = SlipGuard(cast(Any, live))
