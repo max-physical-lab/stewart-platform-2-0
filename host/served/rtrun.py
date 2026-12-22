@@ -268,7 +268,7 @@ class RtRunner:
         daemon after the freeze applied would thaw it again, and the mirror of the daemon's bit cannot be trusted to win that race."""
         self._freeze_latch = True
         try:
-            client = self.machine.client if self.machine is not None else None
+            client = self.machine.client
             if client is None or not client.connected:
                 raise RtError("sp2-daemon client is not connected: no trim freeze was sent")
             client.rpc(CMD_FREEZE_TRIM, timeout_s=1.0)
@@ -280,9 +280,8 @@ class RtRunner:
                 self.log.add("trim_freeze_failed", why=why)
             raise
         self.trim_freeze_failed = None
-        freeze = getattr(self.host, "freeze", None)
-        if freeze is not None:
-            freeze.value = True  # the daemon confirmed: mirror it now, ahead of the telemetry bit's next tick
+        if self.host is not None:
+            self.host.freeze.value = True  # the daemon confirmed: mirror it now, ahead of the telemetry bit's next tick
 
     def _sync_cal_if_changed(self) -> None:
         if (client := self.machine.client) is None or not client.connected:
