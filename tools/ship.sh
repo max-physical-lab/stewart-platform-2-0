@@ -13,7 +13,8 @@
 # rebase conflict surfaces here, where it is cheap, instead of after a GitHub-hosted run.
 #
 # Then it runs the tests the branch reaches (source.affected --depth 2) through `jobdesk test`:
-# the queue checks lint only, so this is where a branch's red test is stopped before main.
+# the queue checks lint only, so this is where a branch's red test is stopped before main. A reached file
+# whose every test is a timing test goes through `jobdesk timing` (`jobdesk test` runs none of them: rc 5).
 #
 # Prints the PR URL and exits 0 once queued. Exit 1: refused locally (a red local lint or
 # a red reached test included), the message names the fix. Exit 75: GitHub or machinery failed (fetch, push,
@@ -89,11 +90,15 @@ fi
 cu=0
 uv run python -m source.affected --c-units origin/main..HEAD || cu=$?
 [ "$cu" -le 1 ] || machinery "source.affected --c-units failed (exit $cu)" "fix the selector error above, then ship again"
+timed='' plain=''
+for t in $tests; do
+  if grep -qsE '^pytestmark = pytest\.mark\.timing' "$t"; then timed="$timed $t"; else plain="$plain $t"; fi
+done
 # A file that failed is run once more, alone: on a loaded node a timing test can miss its deadline once (12-22: two
 # such in one afternoon, each costing a whole gate). Twice red refuses; once red is named, for the record and a fix.
 log=$(mktemp "${TMPDIR:-/tmp}/ship-test.XXXXXX") || machinery "mktemp failed" "ship again"
 # shellcheck disable=SC2086 # one path per line, no spaces: each is its own argument
-{ jobdesk test --why "ship gate: tests reached by $branch" $tests tests/*.test.mjs; echo $? >"$log.rc"; } 2>&1 | tee "$log"
+{ jobdesk test --why "ship gate: tests reached by $branch" $plain tests/*.test.mjs; echo $? >"$log.rc"; } 2>&1 | tee "$log"
 rc=$(cat "$log.rc")
 failed=$(sed -n 's/^--- \(tests\/[^:]*\): FAILED.*/\1/p' "$log" | sort -u)
 rm -f "$log" "$log.rc"
@@ -102,6 +107,8 @@ if [ "$rc" -ne 0 ] && [ -n "$failed" ]; then
   jobdesk test --why "ship gate: one rerun of what failed on $branch" $failed; rc=$?
   [ "$rc" -ne 0 ] || printf 'ship: red once, green on its rerun (a load-sensitive test: fix it):\n%s\n' "$failed" >&2
 fi
+# shellcheck disable=SC2086
+[ "$rc" -ne 0 ] || [ -z "$timed" ] || { jobdesk timing $timed; rc=$?; }
 [ "$rc" -ne 0 ] || [ "$cu" -ne 0 ] || { jobdesk fw-test; rc=$?; }
 [ "$rc" -eq 0 ] || refuse "a test this branch reaches is red (rc $rc)" "fix the red test(s) above, commit, then ship again (nothing was pushed); a test already red on origin/main is fixed first, on its own branch"
 
