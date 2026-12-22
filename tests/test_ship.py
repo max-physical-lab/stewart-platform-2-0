@@ -199,12 +199,14 @@ def test_ship_runs_the_reached_tests_before_pushing(tmp_path: Path):
 
 def test_ship_refuses_a_red_reached_test_with_nothing_pushed(tmp_path: Path):
     """The queue checks lint only: a red test the branch reaches must stop here. Mutant: the test step removed or its rc ignored."""
-    r, _, repo = _ship_scenario(
-        tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=1
-    )
+    r, _, repo = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=1)
     assert r.returncode == 1, (r.stdout, r.stderr)
     assert "red" in r.stderr and "nothing was pushed" in r.stderr, r.stderr
     remote = subprocess.run(
-        ["git", "ls-remote", "--heads", "origin", "feature"], cwd=repo, env=_env(tmp_path), capture_output=True, text=True
+        ["git", "ls-remote", "--heads", "origin", "feature"],
+        cwd=repo,
+        env=_env(tmp_path),
+        capture_output=True,
+        text=True,
     )
     assert remote.stdout == "", "a refused ship pushed the branch"
