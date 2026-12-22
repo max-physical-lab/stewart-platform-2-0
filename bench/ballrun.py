@@ -42,10 +42,11 @@ KICK, KICK_S, RIM_S = (
 ROLL = 5 / 7 * G_M  # m/s2 per sin(tilt): the most a rolling ball gets (a solid one; a tennis ball gets 3/5 g)
 
 
-def camera_tau(header: dict) -> float | None:
+def camera_tau(header: dict[str, Any]) -> float | None:
     """The camera latency τ a tape's run meta records (s); None for a simulated run, whose camera meta (source `simulated`,
     host/served/realrecord.py virtual_frames) has none: camd's τ is recorded on REAL only."""
-    tau = (tape.run_meta(header).get("camera") or {}).get("tau_s")
+    camera: dict[str, Any] = tape.run_meta(header).get("camera") or {}
+    tau: float | None = camera.get("tau_s")
     return None if tau is None else float(tau)
 
 
