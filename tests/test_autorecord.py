@@ -4,7 +4,6 @@ stop without motion is lost, the switch ends a recording someone asked for, a cu
 
 import json
 import math
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -12,7 +11,8 @@ import pytest
 from host.base.linkvocab import Status
 from host.served import autorecord, realrecord, realsessionrec
 from host.served.autorecord import LEAD_S, STILL_S, TAIL_S, Motion, Switch
-from tests.livestub import host_stub, resting_machine, session_stub
+from host.session import machsel
+from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 DEG = math.radians(1.0)
 
@@ -98,12 +98,7 @@ class _Bench:
             "save_soon",
             lambda live, rec, ended: self.saved.append((rec.meta.get("auto", False), ended)),
         )
-        recs = SimpleNamespace(
-            session_rec=None, recording=None, auto_retry_t=0.0, auto=Switch("real", True), saving=set()
-        )
-        self.live = SimpleNamespace(
-            absent=False, spec="real:/dev/x", recs=recs, session=session, swap=session.runner.lock, _out=self._told
-        )
+        self.live = live_stub(session=session, spec=machsel.parse("real:/dev/x"), _out=self._told)
 
     def _told(self, m):
         raise AssertionError(m)
@@ -203,11 +198,11 @@ def test_end_does_not_end_the_automatic_one_and_says_how_to(bench):
 def test_the_files_hold_the_stretch_and_its_start_and_end(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     rec = realrecord.ServedRecording("a", "a", {"auto": True})
-    rec._tap.machine = SimpleNamespace(has_firmware=False)
+    rec.tap.machine = resting_machine()
     for k in range(1000):
         t = k / 10
-        rec._tap.record_tick(t, 0.0, np.full(6, k), np.zeros(6), np.zeros(6), np.zeros(6))
-        rec._tap.frame_seen(t, None if k % 2 else np.full((3, 2), float(k)), t, None)
+        rec.tap.record_tick(t, 0.0, np.full(6, k), np.zeros(6), np.zeros(6), np.zeros(6))
+        rec.tap.frame_seen(t, None if k % 2 else np.full((3, 2), float(k)), t, None)
         rec.sent.append((t, np.full(6, k)))
     rec.events = [{"t": t, "kind": n} for t, n in ((0.0, "rec_start"), (1.0, "esp"), (51.0, "move"), (99.0, "rec_end"))]
     whole, sent, events = rec.kept()

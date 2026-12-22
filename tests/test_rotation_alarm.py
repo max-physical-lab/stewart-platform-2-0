@@ -7,10 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import numpy as np
 import pytest
 
 from host.base.fwcfg import QOK_ALL
-from host.base.linkvocab import LinkError
+from host.base.linkvocab import LinkError, Status
 from host.cal import zerogate
 from host.safety import boardstate, lastpose, powerrules
 from host.safety import continuity as c
@@ -20,9 +21,10 @@ from host.served import realhold
 from host.served.realsession import Session
 from host.session import machsel
 from tests.emufix import SCALE, powered
+from tests.livestub import resting_machine
 from tests.manualclock import ManualClock
 from tests.rtstub import sp2_daemon_binary
-from tests.test_lastpose_keeper import _stub
+from tests.test_lastpose_keeper import crank_stub
 
 ROOT = Path(__file__).resolve().parents[1]
 TURNED = "the plate IMU's rotation disagrees with the encoders' by 5.02 deg over 0.5 s (> 5 deg): a crank slipped"
@@ -30,7 +32,7 @@ OTHER = "leg 3 read jumped a turn under drive"
 
 
 def _keeper(tmp_path) -> tuple[Keeper, Any, str]:
-    m = _stub(ManualClock())
+    m = crank_stub(ManualClock())
     path = str(tmp_path / "last_pose.json")
     k = Keeper(m, path)
     c.seed_last_pose(path, m.q, k.frame(), 1, 0.0, qok=QOK_ALL)
@@ -200,7 +202,7 @@ def _held_before(k):
 
 
 def _mark_unwritten(k):
-    k._mark = (2,)
+    k.mark = (2,)
 
 
 def _turn_wait(k):
@@ -326,22 +328,22 @@ def test_a_machine_turned_by_hand_stops_warns_and_drives_again_after_the_dismiss
 @pytest.mark.parametrize("drives, holds", [(("on",) * 6, True), (("off",) * 6, False), (("on",) * 5 + ("off",), False)])
 def test_a_watchdogs_hold_says_whether_the_motors_hold(drives, holds):
     """A machine that lost its power in a run is told by the same message: the page must not say its motors are on."""
-    s = SimpleNamespace(machine=SimpleNamespace(status=lambda: SimpleNamespace(drives=drives)))
-    assert realhold._drives_on(s) is holds
+    machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), drives=drives))
+    assert realhold.drives_on(SimpleNamespace(machine=machine)) is holds
 
 
 def test_a_watchdogs_hold_with_no_link_claims_no_motors():
     def status():
         raise LinkError("no telemetry")
 
-    assert realhold._drives_on(SimpleNamespace(machine=SimpleNamespace(status=status))) is False
+    assert realhold.drives_on(SimpleNamespace(machine=resting_machine(status=status))) is False
 
 
 def test_the_page_words_every_hold_that_refuses_only_motion():
-    """The page's alarm table (web/control/power/recovery.js HOLDS) and the host's codes are one list."""
+    """Every such hold has its alarm in the page's table (web/control/gate/boardstate.js BOARD), and this one alone can be dismissed there."""
     from host.machine.machine import MOTION_ONLY_HOLDS
 
-    text = (ROOT / "web/control/power/recovery.js").read_text()
-    table = text[text.index("const HOLDS") : text.index("export const holdOf")]
-    assert set(re.findall(r"(\w+): \{", table)) == set(MOTION_ONLY_HOLDS)
-    assert re.findall(r"(\w+): \{[^}]*dismiss: true", table) == [ROTATION_ALARM]
+    table = (ROOT / "web/control/gate/boardstate.js").read_text()
+    rows = dict(re.findall(r"^  (\w+): row\((.*)\),$", table, re.M))
+    assert all(rows[h].startswith("null, null, '") for h in MOTION_ONLY_HOLDS)
+    assert [name for name, row in rows.items() if row.endswith("'dismiss'")] == [ROTATION_ALARM]

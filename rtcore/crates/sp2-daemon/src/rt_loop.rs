@@ -17,7 +17,6 @@ use sp2_core::engine::{
     TickInput, TickOutput, TrajectoryStore,
 };
 use sp2_core::kin::CrankIK;
-use sp2_core::safety::GuardTrip;
 use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
 use crate::diag::warn;
@@ -531,9 +530,8 @@ pub fn run_rt_thread(
                 | (u8::from(out.lost_pose) << 2)
                 | (u8::from(out.stream_expired) << 3)
                 | (u8::from(engine.is_trim_frozen()) << 4)
-                | (u8::from(out.tripped.is_some()) << 5)
-                | (u8::from(latest_status.is_some_and(|s| s.clearable)) << 6)
-                | (u8::from(matches!(out.tripped, Some(GuardTrip::GyroResidual { .. }))) << 7);
+                | TelemetrySnapshot::trip_flags(out.tripped)
+                | (u8::from(latest_status.is_some_and(|s| s.clearable)) << 6);
             let drives_packed = latest_status.map_or(0x0555, |s| pack_drives(s.drives));
             let back_byte = latest_status
                 .and_then(|s| s.back_mask)
@@ -656,6 +654,7 @@ mod tests {
     use rtrb::RingBuffer;
     use sp2_core::engine::ModeKind;
     use sp2_core::kin::ZERO_POSE;
+    use sp2_core::safety::GuardTrip;
     use sp2_core::safety::turnjump::TURN_RAD;
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
