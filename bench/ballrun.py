@@ -42,10 +42,19 @@ KICK, KICK_S, RIM_S = (
 ROLL = 5 / 7 * G_M  # m/s2 per sin(tilt): the most a rolling ball gets (a solid one; a tennis ball gets 3/5 g)
 
 
-def ball_frames(run: RunLog, tau: float) -> np.ndarray:
+def camera_tau(header: dict) -> float | None:
+    """The camera latency τ a tape's run meta records (s); None for a simulated run, whose camera meta (source `simulated`,
+    host/served/realrecord.py virtual_frames) has none: camd's τ is recorded on REAL only."""
+    tau = (tape.run_meta(header).get("camera") or {}).get("tau_s")
+    return None if tau is None else float(tau)
+
+
+def ball_frames(run: RunLog, tau: float | None) -> np.ndarray:
     """The indices of the ball head's frames. The tape also holds the board stream's empty detections (REAL, nothing to see while the
     camera runs its ball profile) in tapes made before #608 (since then cam_tap keeps none once the ball head is on): exactly those arrive `tau` after
-    their exposure (host/served/realrecord.py cam_tap)."""
+    their exposure (host/served/realrecord.py cam_tap). `tau` None (a simulated run: no board stream): every frame is the ball head's."""
+    if tau is None:
+        return np.arange(len(run.frame_px))
     late = run.frame_t - np.asarray(run.frame_truth_t, float)
     return np.array([i for i, px in enumerate(run.frame_px) if px is not None or abs(late[i] - tau) > 1e-5], int)
 
@@ -329,7 +338,7 @@ def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> B
     """The one reader of a tape's ball (a file or a record name of this state dir): what `analyse` and the scorecard (bench/card) both read."""
     file = inputs.file_of(name)
     run, document = RunLog.read_tape(file)
-    keep = ball_frames(run, float(tape.run_meta(document.header)["camera"]["tau_s"]))
+    keep = ball_frames(run, camera_tau(document.header))
     t, xy, pose = ball_path(run, cam, center, radius_mm, keep)
     marks = [(e["t"], e["fields"]["x"], e["fields"]["y"]) for e in targets(document.events)]
     return BallTape(file, run, document, keep, t, xy, pose, marks)

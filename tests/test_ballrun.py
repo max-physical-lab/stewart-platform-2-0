@@ -1,10 +1,12 @@
 """bench/ballrun.py: the pushes and target returns of a run, and the video's clock."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from bench.ballvideo import clock_offset
-from bench.ballrun import goal_steps, goals_at, outside_force, placed, pooled, pushes, returns, summary
+from bench.ballrun import ball_frames, camera_tau, goal_steps, goals_at, outside_force, placed, pooled, pushes, returns, summary
 
 
 def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
@@ -97,3 +99,14 @@ def test_a_step_starts_at_the_moves_own_time_so_no_frame_of_the_next_target_fall
     ts, goal = t - t[0], goals_at(t, marks)
     first = (ts >= steps[0]["t_s"]) & (ts < steps[1]["t_s"])
     assert (goal[first] == marks[0][1:]).all()
+
+
+def test_a_simulated_tape_without_camd_meta_keeps_every_frame_and_a_real_one_drops_the_board_streams_empties():
+    assert camera_tau({"meta": {"camera": {"source": "simulated", "model": "cad", "frames": 1734}}}) is None
+    assert camera_tau({"meta": {"rate": 200.0}}) is None
+    assert camera_tau({"meta": {"camera": {"source": "camd", "tau_s": 0.05, "tau_sd_s": None}}}) == 0.05
+    run = SimpleNamespace(
+        frame_t=np.array([1.05, 2.05, 3.01]), frame_truth_t=[1.0, 2.0, 3.0], frame_px=[(1.0, 2.0), None, None]
+    )
+    assert ball_frames(run, None).tolist() == [0, 1, 2]
+    assert ball_frames(run, 0.05).tolist() == [0, 2]  # frame 1: an empty detection exactly τ late, the board stream's
