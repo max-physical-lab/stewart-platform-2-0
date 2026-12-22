@@ -33,13 +33,22 @@ const alarmOf = (name, legs) => {
 /** The code of the hold (host/safety/powerrules.py held_code: a board state's name; the text after it is the CLI's) that refuses every motion, null while none stands. */
 export const holdOf = (f) => f.host.power?.held?.split(':', 1)[0] ?? null;
 
+// the leg angles are not to be trusted: the alarm that says so, null while they are
+function doubtOf({ host: { zeros }, cal }) {
+  if (!zeros?.unverified && cal?.tilt?.status !== 'doubt')
+    return null;
+  const legs = zeros?.legs;
+  return alarmOf(legs?.length ? 'position_lost' : 'turn_doubt', legs);
+}
+
 /** The alarm of a frame: {text, fix, dismiss} (fix: Calibrate is the way out; dismiss: the operator may wave it off), null when nothing is wrong. */
 export function trouble(f) {
-  const { folded, zeros } = f.host, state = f.board?.state;
-  if (folded)
+  const state = f.board?.state;
+  if (f.host.folded)
     return { text: 'Leg folded', fix: true };
-  if (zeros?.unverified || f.cal?.tilt?.status === 'doubt')
-    return alarmOf(zeros?.legs?.length ? 'position_lost' : 'turn_doubt', zeros?.legs);
+  const doubt = doubtOf(f);
+  if (doubt)
+    return doubt;
   if (state === 'no_motor_power' && f.host.power?.motor === 'off')
     return null; // switched off: the state's word says it, nothing is wrong
   return alarmOf(state, f.board?.legs) ?? alarmOf(holdOf(f));
