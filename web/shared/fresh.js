@@ -9,7 +9,7 @@ import { getJson } from './fetch.js';
 const EVERY = 2000; // ms: between two asks, and the longest wait for an answer; a host restart takes longer
 
 const line = { origin: () => '' }; // the host this page's machine is on: its own ('')
-/** `origin()`: the origin of the hub the page's line is on (control/hubtarget.js), '' for the page's own */
+/** `origin()`: the origin of the hub the page's line is on (web/control/hubtarget.js), '' for the page's own */
 export const freshAt = (origin) => {
   line.origin = origin;
 };
