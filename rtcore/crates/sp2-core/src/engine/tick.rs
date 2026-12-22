@@ -15,7 +15,7 @@ use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
-    StatusSnapshot,
+    StatusSnapshot, solve_fk_seeded,
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
