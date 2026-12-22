@@ -54,8 +54,14 @@ export const ALLOW = {
     { kind: "clickable", text: "document.addEventListener('keydown', pal.shortcut)",
       why: "the ⌘K / Ctrl-K shortcut to the command palette: a keyboard alias of the palette's own kit button, a document key listener, not a clickable node" },
   ],
+  "web/control/spotlight.js": [
+    { kind: "clickable", text: "window.addEventListener('keydown', key, true)",
+      why: "any key ends the light on the control \u2318K found: a dismissal of a picture, it takes no key from anything and no node is made clickable" },
+  ],
   "web/control/palette.js": [
-    { kind: "clickable", text: "input.addEventListener('keydown', (e) => {\n    if (e.isComposing || e.keyCode === 229)\n      return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's; Safari ends the composition before that Enter keydown, which then carries keyCode 229 and isComposing false\n    const hits = shown();\n    if (e.key === 'ArrowDown') {\n      sel = Math.min(sel + 1, hits.length - 1);\n      render();\n    }\n    else if (e.key === 'ArrowUp') {\n      sel = Math.max(sel - 1, 0);\n      render();\n    }\n    else if (e.key === 'Enter' && hits[sel])\n      pick(hits[sel]);\n    else if (e.key === 'Tab')\n      e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)\n  })",
+    { kind: "clickable", text: "window.addEventListener('keydown', held, true)",
+      why: "the Enter that picked a row, still held, is kept from the control that now has the focus (its repeats would press it); gone at the next key" },
+    { kind: "clickable", text: "input.addEventListener('keydown', (e) => {\n    if (e.isComposing || e.keyCode === 229)\n      return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's; Safari ends the composition before that Enter keydown, which then carries keyCode 229 and isComposing false\n    const hits = shown();\n    if (e.key === 'ArrowDown') {\n      sel = Math.min(sel + 1, hits.length - 1);\n      render();\n    }\n    else if (e.key === 'ArrowUp') {\n      sel = Math.max(sel - 1, 0);\n      render();\n    }\n    else if (e.key === 'Enter' && hits[sel])\n      pickByEnter(e, hits[sel]);\n    else if (e.key === 'Tab')\n      e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)\n  })",
       why: "the palette's keyboard path: the input (a kit text field) takes ↑/↓ to move the highlight and Enter to pick it; Tab is held in the input (a modal, focus does not leave for the page behind); an IME composition (isComposing, or Safari's keyCode 229 on the committing Enter) is left to the IME; Escape closes it (onEscape). The rows are kit buttons; no combobox pattern is claimed" },
     { kind: "clickable", text: "root.addEventListener('click', (e) => {\n    if (e.target === root)\n    close();\n  })",
       why: "the palette's backdrop: a click on the dim area outside the box closes it (a pointer dismiss); Escape closes it too, the keyboard path; no kit element is an overlay" },

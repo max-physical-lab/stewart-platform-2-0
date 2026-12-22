@@ -46,7 +46,7 @@ export const SNAPSHOT = {
   'timeline': ['home:function', 'limits:function', 'update:function'],
   'wanted': ['mark:function', 'take:function'],
   'catcher.card': ['configure:function', 'status:object', 'failed:function', 'frame:function', 'lock:function', 'preview:function', 'win:object'],
-  'catcher.card.win': ['body:object', 'root:object', 'show:function', 'size:function'],
+  'catcher.card.win': ['body:object', 'open:function', 'root:object', 'show:function', 'size:function'],
 };
 
 // ---- the object build() returns (web/control/main.js:271-288), in order: start.js calls each ----
@@ -148,6 +148,8 @@ export const UNITS = {
     'makeDisturb',
     'libraryMenu',
     'palette',
+    'desk.tabs.item',
+    'desk.tabs.open',
     'document.body.append',
     'document.addEventListener',
     'instrumentsPanel',
@@ -439,8 +441,8 @@ export const UNITS = {
 
 // ---- the desk (web/control/win/desk.js through library.js), its tabs, and a desk window ----
 export const DESK = ['add', 'dispose', 'ready', 'reset', 'tabs'];
-export const DESK_TABS = ['away', 'isAway', 'isShown', 'item', 'offer', 'onChange'];
-export const DESK_WIN = ['body', 'root', 'show', 'size'];
+export const DESK_TABS = ['away', 'isAway', 'isShown', 'item', 'offer', 'onChange', 'open'];
+export const DESK_WIN = ['body', 'open', 'root', 'show', 'size'];
 
 // ---- the event types the page's listeners are registered for (document, elements and window), sorted: a misspelt type is a new one ----
 export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'keyup', 'lostpointercapture', 'mousedown', 'pointercancel', 'pointerdown', 'pointerleave', 'pointermove', 'pointerup', 'resize', 'visibilitychange', 'wheel'];

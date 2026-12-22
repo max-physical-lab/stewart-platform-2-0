@@ -288,6 +288,12 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
           lift(w);
         arrange(true); // placed now: a window shown is never seen where it was not yet laid out (a queued layout can wait)
       },
+      /** its content in sight: unfolded, and over the others */
+      open() {
+        if (w.size === 'c')
+          step(w, 1);
+        lift(w);
+      },
     };
   }
 
