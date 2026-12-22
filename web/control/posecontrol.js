@@ -14,17 +14,17 @@ const TEMPLATE = { idle: 'hold', stream: 'joystick', move: 'joystick', script: '
 // desk: the library's; sw: modeSwitch (modeswitch.js); pose: posePanel; script: scriptCard
 // slot: the Target window's one reason line (notice/index.js reasonSlot; main.js hands each card its lane). Priority, top to bottom: the
 // joystick's (pose, rank 0), Go's (move, rank 1), the script menu's (script, rank 2), the Auto mode's (auto, rank 3), the mode pills'
-// readiness (modes, rank 4: the first pill in the host's order that readiness locks, on show while any pill is). The top-most lock's
-// words show; the others keep their disabled state and titles only. A locked pill always has words on this window.
+// readiness (modes, rank 4: the first pill in the host's order that readiness locks, on show in Hold and Auto). The top-most lock's
+// words show; the others keep their disabled state and titles only.
 export function poseControl(desk, { sw, pose, script, ballDash = null, slot }) {
   const hold = el('p', { class: 'hint tmpl-hold' }, 'Pick a mode to move');
   // the Auto mode's missing words: the window's reason slot (rank 3), on show only in an Auto mode (no template of its own)
   let mode = null, summary = {};
   const autoOn = () => mode != null && (TEMPLATE[mode] ?? 'auto') === 'auto';
   const autoReason = slot.lane(3, { visible: autoOn });
-  // the mode pills locked by readiness (rank 4, the lowest lane): the first in the host's order, its words; on show while any pill is locked
+  // the mode pills locked by readiness (rank 4, the lowest lane): the first in the host's order, its words; on show in Hold and Auto (in Script or Move, why Balance is locked is not the question: the pill's title says it)
   let order = [], lockedMode = null;
-  const modesReason = slot.lane(4, { visible: () => lockedMode != null });
+  const modesReason = slot.lane(4, { visible: () => lockedMode != null && (mode == null || mode === 'idle' || autoOn()) });
   const autoWhat = el('p', { class: 'hint' }, '');
   const auto = el('section', { class: 'tmpl-auto' }, autoWhat, ...(ballDash ? [ballDash.root] : []));
   const status = inlineNote(1); // the Target window's one status line (its refusals keep their own lines: move, script, pose)

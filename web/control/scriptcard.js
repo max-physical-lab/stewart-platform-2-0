@@ -1,24 +1,23 @@
 // Pose control's menu template (posecontrol.js; Position · Script): the host runs a saved routine (planned, compiled and saved on /script.html, which
 // only plans: the runs catalogue lists them). A saved routine is a compiled executable, immutable: it is run as it is, with no parameter (a
-// different amplitude is a different routine); the host takes the plate home first. A routine last judged under another setup is judged again first. Run / Stop are host commands; loop runs it again once it has ended. The readout is the panels' (the dash module).
-import { policy } from './policy.js';
+// different amplitude is a different routine); the host takes the plate home first. A routine last judged under another setup is judged again first. Run / Stop are host commands. How this page's run ended is said here, with Watch (the page's playback), once its recording is written
+// (`recorded`: the host's word on how it ended); loop runs it again then, if it finished. The readout is the panels' (the dash module).
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
-import { routineSub } from './routinefacts.js';
+import { endedWord, routineSub } from './routinefacts.js';
 import { bindReason, inlineNote, stateWord } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
 
-const LOOP_REST = policy.script.loopRestS; // s held at the end before a loop runs again
-
 // Small: the routine and Run / Stop; medium, what it is and loop. Its mini (the card's head): whether it runs.
-// send(msg): to the host (link.js).
-export function scriptCard(send, gate = openGate(), reason) {
+// send(msg): to the host (link.js); watch(name): play a recording (page.js: the playback).
+export function scriptCard(send, gate = openGate(), reason, watch = (_name) => {}) {
   if (typeof reason !== 'function')
     throw new TypeError('scriptCard: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
-  // mine: the run this page asked and has not stopped, `{routine}` (only that one loops); Run's wait is the store's (inflight 'script')
-  let held = [], mine = null;
+  // mine: the run this page asked, `{routine, record, again}`: the recording it makes (the frames name it) and whether a loop may follow (not after a
+  // Stop); kept until its recording is written. Run's wait is the store's (inflight 'script')
+  let held = [], mine = null, seen = null; // seen: the recording Watch plays
   const describe = inlineNote(), status = inlineNote();
   bindReason({ set: reason }, gate, ['script']); // Run's gate reason: the window's reason slot (a refusal of the loop is status's)
   const sayRoutine = (n) => {
@@ -30,10 +29,22 @@ export function scriptCard(send, gate = openGate(), reason) {
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   describe.root.dataset.min = loop.root.dataset.min = plan.dataset.min = 'm';
-  // this page's Run or Stop, refused
-  const failed = (msg) => {
+  const watchBtn = button('Watch', () => watch(seen), { size: 'sm', variant: 'quiet' }); // (a view of data: no verb, no lock)
+  const result = (name) => {
+    seen = name;
+    watchBtn.hidden = name === null;
+  };
+  result(null);
+  const over = (msg, tone) => {
     mine = null;
-    status.set(msg, 'bad');
+    status.set(msg, tone);
+  };
+  // this page's Run, refused; one its own Stop cancelled while the host still judged it was stopped, as asked. (The host's refusal of a Stop is its cue's)
+  const failed = (msg) => {
+    if (mine?.again === false)
+      over('Stopped', 'warn');
+    else
+      over(msg, 'bad');
   };
   // Run's busy label: only while the press waits for the host's word (seconds when the way home is planned first)
   const runBtn = tag(button('Run', () => run(), { variant: 'primary' }), 'script', 'script.run');
@@ -45,11 +56,12 @@ export function scriptCard(send, gate = openGate(), reason) {
 
   // one Run: the saved routine named, nothing else (the host loads it, checks it against this machine and records it: host/served/routinerun.py)
   function ask(routine) {
-    mine = { routine };
+    mine = { routine, record: null, again: true };
+    result(null);
+    status.set(''); // (the last run's word: a loop's next pass is not "Finished")
     cmd.run(send, 'script', null, { name: 'routine', routine }, (r) => failed(r.message));
   }
   function run() {
-    status.set('');
     const routine = pick.get();
     if (!routine) {
       status.set('No routines yet', 'bad');
@@ -58,8 +70,9 @@ export function scriptCard(send, gate = openGate(), reason) {
     ask(routine);
   }
   function stop() {
-    mine = null; // nothing loops after a Stop, whoever started the script
-    cmd.run(send, 'stopScript', null, {}, (r) => failed(r.message)); // whoever started it: Stop stops the host's script
+    if (mine)
+      mine.again = false; // nothing loops after a Stop, whoever started the script
+    cmd.run(send, 'stopScript', null, {}, (r) => over(r.message, 'bad')); // whoever started it: Stop stops the host's script
   }
 
   const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop is never locked (DV8)
@@ -67,7 +80,7 @@ export function scriptCard(send, gate = openGate(), reason) {
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, runBtn, stopBtn), plan, status.root),
+      el('div', { class: 'cells two' }, runBtn, stopBtn), el('div', { class: 'cells pick' }, status.root, watchBtn), plan),
     mini,
     // the saved routines (a `runs` message's `routines`: host/served/routinebook.py), the one picked kept while it is still there
     routines(list) {
@@ -76,7 +89,7 @@ export function scriptCard(send, gate = openGate(), reason) {
       pick.options(held.map((r) => [r.name, r.name]), held.some((r) => r.name === was) ? was : held[0]?.name ?? null);
       sayRoutine(pick.get());
     },
-    // every frame: loop a finished script; a script stopped elsewhere is not ours to loop
+    // every frame: what runs, and the recording this page's run makes
     frame(f) {
       const s = f.host.script;
       const m = s ? `${mine?.routine ?? s.name} ${s.elapsed < s.T ? 'running' : 'done'}` : String(pick.get() ?? '');
@@ -85,29 +98,43 @@ export function scriptCard(send, gate = openGate(), reason) {
         paintRun();
         return;
       } // Run sent, the host has not shown it yet (the frame that shows it confirmed it first)
-      if (!s) {
+      if (!mine || mine.record !== null)
+        return; // (a run another page asked is not in `mine`)
+      if (s && f.host.recording?.kind === 'script')
+        mine.record = f.host.recording.name;
+      else if (!s) { // over with no recording of its own (a session recording holds it): there is no word on how it ended, so nothing follows it
+        if (mine.again && loop.get())
+          status.set('Not repeated: a recording is on', 'warn');
         mine = null;
-        return;
-      } // not running (a run another page asked is not in `mine`: only this page's loops)
-      if (mine && loop.get() && inflight.get('script')?.state === 'shown' && s.elapsed >= s.T + LOOP_REST) {
-        const why = gate.why('script'); // the loop waits for what Run waits for (the power, the pause, another page's lease): it stops here, said
-        if (why) {
-          mine = null;
-          status.set(why, 'bad');
-          return;
-        }
-        ask(mine.routine);
       }
     },
-    failed, // this page's Run or Stop, refused
+    /** a `recorded` message: the recording of this page's run is written: how it ended, Watch, and the next pass of a loop @param {{name: string, ended?: string}} m */
+    recorded(m) {
+      if (!mine || mine.record !== m.name)
+        return;
+      const { routine, again } = mine;
+      mine = null;
+      result(m.name);
+      status.set(endedWord(m.ended) ?? 'Stopped', m.ended === 'done' ? 'ok' : 'warn');
+      if (!again || !loop.get() || m.ended !== 'done')
+        return;
+      const why = gate.why('script'); // the loop waits for what Run waits for (the power, the pause, another page's lease): it stops here, said
+      if (why)
+        status.set(why, 'bad');
+      else
+        ask(routine);
+    },
+    failed, // this page's Run, refused
     // a host went away or a new session said hello: the Run this page started is the old session's, and its refusal is stale (#241)
     forget: () => {
       mine = null;
+      result(null);
       status.set('');
     },
-    // a mode change: nothing runs
+    // a mode change: nothing follows the run (how it ended is still told when its recording is written)
     cancel: () => {
-      mine = null;
+      if (mine)
+        mine.again = false;
       inflight.drop('script');
       status.set('');
     },

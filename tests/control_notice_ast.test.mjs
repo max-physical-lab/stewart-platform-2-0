@@ -66,6 +66,9 @@ const ALLOW_TEXT = {
   'playback/bar.js': [
     { fn: 'playing', lhs: 'put(toggle)', rhs: "on ? 'Pause' : 'Play'", why: 'the transport button\'s own label: what pressing it does (a control label, not a message)' },
   ],
+  'routinefacts.js': [
+    { fn: 'show', lhs: 'put(label)', rhs: '`Automatic (${rows.length})`', why: 'the folded group\'s own label: which recordings it holds and how many (a control label, not a message)' },
+  ],
   'panels/recorder.js': [
     { fn: 'update', lhs: 'put(clock)', rhs: "r ? `Recording · ${num(r.t, 0)} s` : ''", why: 'the Recorder window\'s clock line: a data readout of the recording\'s elapsed seconds, blank when it is not recording' },
     { fn: 'update', lhs: 'put(mini)', rhs: "r ? `● ${num(r.t, 0)} s` : 'idle'", why: 'the Recorder window\'s head readout: a data cell of the recording (its elapsed seconds, or idle)' },

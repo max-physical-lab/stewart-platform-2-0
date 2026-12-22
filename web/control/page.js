@@ -136,7 +136,7 @@ export function build(app, link, first) {
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
   let pick = null; // build()'s own, late-bound: attachPick needs inspect.show (inspect.js), and inspect's callbacks read pick only after it is attached
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
-  const script = scriptCard(link.send, gate, targetReason.lane(2, { visible: () => modeOf() === 'script' }));
+  const script = scriptCard(link.send, gate, targetReason.lane(2, { visible: () => modeOf() === 'script' }), (n) => playback.enter(n));
   const sw = modeSwitch({ modes: has('mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
@@ -418,7 +418,10 @@ export function build(app, link, first) {
       store.setReady(newer(store.get().ready, r));
     }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
     cal: (m) => inflight.reply(`${m.type}.${m.action}`), // a calibration verb's reply: how the job goes is in the frames
-    recorded: () => recorder.recorded(), // every page: the file is written, its row is in the Recorder's list
+    recorded: (m) => {
+      recorder.recorded();
+      script.recorded(m);
+    }, // every page: the file is written, its row is in the Recorder's list; the run this page asked says how it ended
     runs: (m) => {
       recorder.runs(m);
       script.routines(m.routines);

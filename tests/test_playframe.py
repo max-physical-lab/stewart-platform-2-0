@@ -114,6 +114,13 @@ def test_the_frames_are_the_live_rate_in_the_runs_own_time_and_a_slice_is_a_slic
     assert playframe.frames(doc(), "emu", t=0.7)["frames"][0]["t"] == 0.7
 
 
+def test_the_playback_is_named_as_the_lists_name_the_recording():
+    d = doc(name="real-3-abc-1222-090500")
+    assert playframe.frames(d, "emu")["title"] == "wob"
+    del d["meta"]["routine"]
+    assert playframe.frames(d, "emu")["title"] == "Recording"
+
+
 def test_the_script_clock_is_on_the_way_home_in_the_routine_and_at_its_end():
     by = {f["t"]: f["host"] for f in playframe.frames(doc(), "emu")["frames"]}
     assert by[0.2]["script"] == {"name": "wob", "elapsed": 0.0, "T": 1.0}  # (the way home: the host's elapsed is 0)

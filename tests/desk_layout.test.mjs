@@ -36,13 +36,13 @@ const { layoutOf } = await import('../web/control/window/registry.js');
 const WIDTH = { s: 260, m: 340, l: 420 };
 let seq = 0;
 // a desk with the registry's plan, the given windows added (their registry sizes and kinds), and laid out once
-function deskWith(ids, narrow = false) {
+function deskWith(ids, narrow = false, sizes = {}) {
   narrowView = narrow;
   const desk = makeDesk({ plan: PLAN, key: `test.desk.${seq++}` });
   const wins = {};
   for (const id of ids) {
     const l = layoutOf(id);
-    wins[id] = desk.add({ id, kind: 'card', title: id, sizes: ['s', 'm', 'l'], widths: WIDTH, body: [] });
+    wins[id] = desk.add({ id, kind: 'card', title: id, sizes: sizes[id] ?? ['s', 'm', 'l'], widths: WIDTH, body: [] });
     if (l?.size === 's') wins[id].root.dataset.size = 's';
   }
   desk.ready();
@@ -60,6 +60,19 @@ test('the desk floor is the layout\'s min: a window with a min is never fitted b
     assert.equal(wins.disturb.size(), 'm', 'disturb (min m) keeps its min');
     // the column is still too tall with the shrink list spent: the last listed unsaved window is minimised to its title (arrange.js fit), the others clear
     assert.equal(wins.fan.size(), 'c', 'fan (no min) is minimised once the shrink list is spent and the column is still too tall');
+  } finally { done(); }
+});
+
+test('a window with one open size has nothing to pick, but once the desk folded it to its title it can be opened again', () => {
+  const alone = deskWith(['fan'], false, { fan: ['m'] });
+  try {
+    assert.equal(alone.wins.fan.size(), 'm');
+    assert.equal(alone.wins.fan.root.querySelector('.grow').hidden, true, 'open: no other size');
+  } finally { alone.done(); }
+  const { wins, done } = deskWith([...LEFT, 'fan'], false, { fan: ['m'] });
+  try {
+    assert.equal(wins.fan.size(), 'c', 'the full column folds it');
+    assert.equal(wins.fan.root.querySelector('.grow').hidden, false, 'folded: it can be opened');
   } finally { done(); }
 });
 

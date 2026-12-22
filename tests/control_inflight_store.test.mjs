@@ -32,11 +32,11 @@ test('the loop goes on across a hello: a shown run stays shown when the new sess
   c.routines([{ name: 'sway', duration_us: 5e6 }]);
   checkbox(c.root).checked = true; // loop
   click(verb(c.root, 'script'));
-  const running = { host: { script: { name: 'routine', elapsed: 1, T: 5 } } };
+  const running = { host: { script: { name: 'routine', elapsed: 1, T: 5 }, recording: { name: 'sway-1', kind: 'script', t: 1 } } };
   confirmed(running);
   c.frame(running);
   inflight.clear(); // the hello (web/control/main.js forget)
-  c.frame({ host: { script: { name: 'routine', elapsed: 5.6, T: 5 } } }); // ended, past T + LOOP_REST: looped
+  c.recorded({ name: 'sway-1', ended: 'done' }); // finished: looped
   assert.equal(sent.length, 2, 'the loop re-runs after the hello');
 });
 

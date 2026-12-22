@@ -104,5 +104,5 @@ test('inspecting a run says what it is and reads its document from the hub that 
   await new Promise((r) => setTimeout(r, 0));
   const detail = d.root.querySelector('.rdetail');
   assert.equal(detail.hidden, false);
-  assert.match(detail.textContent, /real · 6\.5 s · done · routine r · amp 0\.50/);
+  assert.match(detail.textContent, /real · .*6\.5 s · Finished/);
 });

@@ -10,7 +10,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import time
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from core import durable, paths
 from host.base import tracking
@@ -127,6 +131,26 @@ def manifest_fields(doc: Path, files: RunLocations | None = None) -> dict | None
     return {**m, "ball": tracking.kept_ball(m["ball"])} if "ball" in m else m
 
 
+STAMPED = re.compile(r"real-.+-\w+-\d{4}-\d{6}")  # a name the host made (realrecord.stamp_name), not one a person typed
+
+
+def titled(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """What a person calls the recording, and whether the hub made it unasked: {title, auto}. The one reading of a label for every list
+    (the pages', the CLI's): the routine it played, the name or label a person gave, else what kind it is; never the board's serial."""
+    name, label = str(entry["name"]), str(entry.get("label") or entry["name"])
+    said = label.rpartition(" machine: ")[2]
+    auto = said == "powered" or (label == name and STAMPED.fullmatch(name) is not None and "-auto-" in name)
+    routine = (entry.get("routine") or {}).get("name")
+    unnamed = STAMPED.fullmatch(name) is not None and said in ("session", name)
+    title = routine or ("Automatic" if auto else "Recording" if unnamed else name if said == "session" else said)
+    return {"title": title, "auto": auto}
+
+
+def doc_title(doc: Mapping[str, Any]) -> str:
+    """The title of a run read from its file (the routine is in its meta there)."""
+    return titled({**doc, "routine": (doc.get("meta") or {}).get("routine")})["title"]
+
+
 def _entry(doc: Path, files: RunLocations) -> dict | None:
     """One bundle's catalogue line: the manifest's, or (a run recorded before it) what its files say. None: the run left while it was read."""
     name = doc.stem
@@ -136,10 +160,11 @@ def _entry(doc: Path, files: RunLocations) -> dict | None:
         return None
     m = manifest_fields(doc, files)
     if m is not None:
-        return {**m, "at": at, "tape_present": _record(files, name, m).is_file()}
+        return {**m, **titled(m), "at": at, "tape_present": _record(files, name, m).is_file()}
     return {
         "name": name,
         "label": name,
+        **titled({"name": name}),
         "kind": None,
         "machine": None,
         "ended": None,
@@ -159,6 +184,13 @@ def listing() -> list[dict]:
     return sorted(rows, key=lambda e: e["at"], reverse=True)
 
 
+def _replay_fields(doc: Path, files: RunLocations, at: float) -> dict | None:
+    """A run's fields for the replay page's list: called what every list calls it, and when (its rows have the one line)."""
+    m = manifest_fields(doc, files)
+    when = time.strftime("%m/%d %H:%M", time.localtime(at))
+    return None if m is None else {**m, "label": f"{titled(m)['title']} · {when}"}
+
+
 def replay_index(runs: Path) -> list[dict]:
     """The replay page sees the same union as Recorder, even after a drive reconnect or a local reindex."""
     from hwc import run as hwcrun
@@ -172,7 +204,7 @@ def replay_index(runs: Path) -> list[dict]:
         except FileNotFoundError:
             continue
     return [
-        hwcrun.index_entry(doc, lambda _name, path=doc: manifest_fields(path, files))
+        hwcrun.index_entry(doc, lambda _name, path=doc: _replay_fields(path, files, stamps[path] / 1e9))
         for doc in sorted(stamps, key=stamps.__getitem__, reverse=True)
     ]
 

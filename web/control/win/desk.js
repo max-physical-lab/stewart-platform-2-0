@@ -87,7 +87,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     setVar(w.root, '--win-w', s === 'c' ? '' : `${w.widths[s]}px`); // collapsed: as wide as its title (CSS)
     w.sized?.(s);
     const big = s === w.sizes[w.sizes.length - 1]; // two sizes a person picks: the smallest open one and the largest (the desk may fold to 'c')
-    w.grow.hidden = w.sizes.length <= 2;
+    w.grow.hidden = s !== 'c' && w.sizes.length <= 2; // one open size: nothing to pick, but a folded window can always be opened
     w.grow.textContent = big ? '⤡' : '⤢';
     retitle(w.grow, big ? 'smaller' : 'larger');
     w.grow.setAttribute('aria-label', big ? 'smaller' : 'larger');

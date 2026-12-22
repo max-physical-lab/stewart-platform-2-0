@@ -51,7 +51,7 @@ export async function start(build) {
     onPreview: (t) => ui?.preview(t),
     onReadiness: (r) => readiness.push(r),
     onCal: (m) => ui?.cal(m),
-    onRecorded: () => ui?.recorded(),
+    onRecorded: (m) => ui?.recorded(m),
     onRuns: (m) => ui?.runs(m),
     onFan: (m) => ui?.fan(m),
     onRefused: (r) => ui?.refused(r),

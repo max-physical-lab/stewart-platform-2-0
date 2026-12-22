@@ -65,6 +65,7 @@ body.phone .win button.x.x { min-height: 0; }
 /* Pitcher: the plate from above (the aim, the hand on the rim), the throw's sliders */
 /* the Pitcher's pick row: the preset (the die beside it) on the first row, the drops select across the second, so a 250 px window holds every control (issue 225) */
 .cells.pick { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.menu > a.muted { display: inline-block; margin-top: var(--space-3); font-size: var(--text-ui-s); color: var(--ink-muted); }
 .cells.pick > .field:nth-child(1) { grid-column: 1; grid-row: 1; }
 .cells.pick > .field:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 .cells.pick > .btn { grid-column: 2; grid-row: 1; }
@@ -162,6 +163,7 @@ canvas[data-cur=hands] { cursor: grab; }
 .rec-name { min-width: 8em; flex: 1 1 8em; }
 .rec-clock { font: var(--text-ui-s) var(--font-mono); }
 .rec-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); max-height: 14em; overflow: auto; }
+.auto-runs[hidden] { display: none; } .auto-runs summary { margin-top: var(--space-3); cursor: pointer; color: var(--ink-muted); }
 .rec-run { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); }
 .rec-run[aria-current] { background: var(--field-line); }
 .rec-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

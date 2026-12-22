@@ -4,13 +4,9 @@
 import { bindLock } from '../gate/bind.js';
 import { arming, button, el, lockNode, num, put } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
+import { when } from '../routinefacts.js';
 
-const two = (n) => String(n).padStart(2, '0');
-const when = (s) => {
-  const d = new Date(s * 1000);
-  return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`;
-};
-const facts = (r) => `${num(r.duration_us / 1e6, 2)} s · saved ${when(r.created)}`;
+const facts = (r) => `${num(r.duration_us / 1e6, 1)} s · saved ${when(r.created)}`;
 
 /** @param {{send: Function, gate: any, load: (doc: any) => void, say: any}} o @returns {{root: HTMLElement, show: (routine: any) => void}} */
 export function makeDetail({ send, gate, load, say }) {
