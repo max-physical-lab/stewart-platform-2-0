@@ -43,8 +43,12 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     # uv: ruff format rewrites nothing; source.affected reaches one test. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
     (bin_dir / "uv").write_text('#!/bin/sh\ncase "$*" in *source.affected*) echo tests/test_x.py ;; esac\nexit 0\n')
+    # test_rc -1: the first `test` fails naming tests/test_x.py, the rerun passes (a load-sensitive test)
+    first_rc, then_rc = (1, 0) if test_rc == -1 else (test_rc, test_rc)
     (bin_dir / "jobdesk").write_text(
-        f'#!/bin/sh\n[ "$1" = test ] || exit 0\nprintf "%s\\n" "$*" >> "$(dirname "$0")/test.log"\nexit {test_rc}\n'
+        '#!/bin/sh\n[ "$1" = test ] || exit 0\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
+        f'if [ -f "$d/ran" ]; then exit {then_rc}; fi\ntouch "$d/ran"\n'
+        f'[ {first_rc} -eq 0 ] || echo "--- tests/test_x.py: FAILED rc={first_rc} (1 s)"\nexit {first_rc}\n'
     )
     for f in bin_dir.iterdir():
         f.chmod(0o755)
@@ -210,3 +214,14 @@ def test_ship_refuses_a_red_reached_test_with_nothing_pushed(tmp_path: Path):
         text=True,
     )
     assert remote.stdout == "", "a refused ship pushed the branch"
+
+
+def test_ship_reruns_a_failed_test_once_and_names_it(tmp_path: Path):
+    """A test red once and green on its rerun ships, named on stderr. Mutant: no rerun (the ship refuses)."""
+    r, _, _ = _ship_scenario(
+        tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=-1
+    )
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert "green on its rerun" in r.stderr and "tests/test_x.py" in r.stderr, r.stderr
+    runs = (tmp_path / "bin/test.log").read_text().splitlines()
+    assert len(runs) == 2 and runs[1].endswith("tests/test_x.py"), runs
