@@ -24,6 +24,7 @@ from core import paths
 from core.rig import rig_of
 from host import jsonlog
 from host.base.stallwatch import LoopWatch
+from host.base.buildid import BUILD
 from host.base.rigdata import PLATFORM
 from host.rtclient import env as rtenv
 from host.cal import zerogate
@@ -234,6 +235,7 @@ def handler(
         resp = await inner(request)
         t1 = time.perf_counter()
         out = json.loads(resp.text or "{}")
+        out["build"] = BUILD  # what the pages this process serves are stamped with (web/shared/fresh.js)
         out["hold"] = (
             holding.shown()
         )  # the bench's hold changes while the hub runs: read now, never from hwc's once-built facts (#1088)

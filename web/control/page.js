@@ -37,7 +37,6 @@ import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
 import { followPanel } from './follow.js';
 import { pauseControl } from './pause.js';
-import { reloadPrompt } from './rebuilt.js';
 import { consoleRefusal, makeRefusals } from './refusals.js';
 import { reasonSlot } from './notice/index.js';
 import { bindAll } from './window/defineWindow.js';
@@ -215,8 +214,7 @@ export function build(app, link, first) {
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
   store.subscribe((s) => s.power, (p) => ghost.visible(p === ON && bar.ghost())); // the ghost follows the store's power: the one power the gate reads too
   ghost.visible(powered() && bar.ghost()); // subscribers fire on a change only: the seeded power is applied once here, or the ghost's default-visible root shows on a page opened unpowered
-  const reload = reloadPrompt();
-  document.body.append(pause.badge, reload.root);
+  document.body.append(pause.badge);
   viewCube(app.v, camera);
   desk.ready(); // bottom right
   // build()'s own, late-bound: phoneShell's onCover needs refit before frameIn returns it; read by that callback only
@@ -244,7 +242,6 @@ export function build(app, link, first) {
 
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
   const steps = {
-    reload: { hello: (m) => reload.hello(m.build) },
     words: { hello: (m) => {
       setWords(m);
       sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`);

@@ -44,3 +44,23 @@ def test_pages_files_are_gzipped_and_decode_to_the_file_itself():
             assert (await c.get("/%2e%2e/pyproject.toml")).status == 404
 
     asyncio.run(go())
+
+
+def test_every_page_is_stamped_with_the_build_the_host_answers_and_is_never_taken_from_a_cache():
+    """A page loads itself again when its stamp and /api/deploy's `build` differ (web/shared/fresh.js): in one server they are the same constant,
+    or a page would load itself without end. The page's answer has no validator, so a browser's copy of an older build's page is never reused."""
+    from host.base.buildid import BUILD
+    from host.server import WEB
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            assert BUILD and (await (await c.get("/api/deploy")).json())["build"] == BUILD
+            for f in sorted(WEB.glob("*.html")):
+                r = await c.get(f"/{f.name}", headers={"If-None-Match": '"x"'})
+                text = await r.text()
+                assert r.status == 200 and r.headers["Cache-Control"] == "no-cache"
+                assert "ETag" not in r.headers and "Last-Modified" not in r.headers
+                assert text.count(f'<meta name="build" content="{BUILD}">') == 1
+            assert (await c.get("/nope.html")).status == 404
+
+    asyncio.run(go())
