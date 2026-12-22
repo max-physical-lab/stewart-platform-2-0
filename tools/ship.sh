@@ -100,11 +100,21 @@ log=$(mktemp "${TMPDIR:-/tmp}/ship-test.XXXXXX") || machinery "mktemp failed" "s
 # shellcheck disable=SC2086 # one path per line, no spaces: each is its own argument
 { jobdesk test --why "ship gate: tests reached by $branch" $plain tests/*.test.mjs; echo $? >"$log.rc"; } 2>&1 | tee "$log"
 rc=$(cat "$log.rc")
-failed=$(sed -n '/: FAILED rc=5 /!s/^--- \(tests\/[^:]*\): FAILED.*/\1/p' "$log" | sort -u)
-# rc 5 = the file ran nothing in the default tiers: its tests are marked timing one by one, which the pytestmark
-# scan above cannot see, so the timing task runs it
-empty=$(sed -n 's/^--- \(tests\/[^:]*\): FAILED rc=5 .*/\1/p' "$log" | sort -u)
+# One "red|empty|unnamed <what>" line per failure. A task of several files names each on a `--- <file>:` line; a task of
+# one file does not, so pytest's own summary names it. A red task that names no file must refuse: skipped here, it would
+# ship red behind another file's green rerun. rc 5 = the file ran nothing in the default tiers: its tests are marked
+# timing one by one, which the pytestmark scan above cannot see, so the timing task runs it.
+reds=$(awk '
+  /^--- did not run: / { for (i = 5; i <= NF; i++) print "red", $i; named = 1; next }
+  /^--- tests\/[^:]*: / { f = $2; sub(/:$/, "", f); print (/: FAILED rc=5 / ? "empty" : "red"), f; named = 1; next }
+  /^(FAILED|ERROR) tests\// { f = $2; sub(/::.*/, "", f); print "red", f; named = 1; next }
+  /^task [0-9]+ rc=/ { if ($3 != "rc=0" && !named) print "unnamed", $2; named = 0 }
+' "$log" | sort -u)
 rm -f "$log" "$log.rc"
+failed=$(printf '%s\n' "$reds" | sed -n 's/^red //p')
+empty=$(printf '%s\n' "$reds" | sed -n 's/^empty //p')
+unnamed=$(printf '%s\n' "$reds" | sed -n 's/^unnamed //p' | tr '\n' ' ')
+[ -z "$unnamed" ] || refuse "failed task(s) that name no test file: $unnamed" "read each with jobdesk wait --full <task>, fix it, commit, then ship again (nothing was pushed)"
 if [ -n "$empty" ]; then
   timed="$timed $empty"
   [ -n "$failed" ] || rc=0

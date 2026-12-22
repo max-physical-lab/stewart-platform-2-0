@@ -50,6 +50,7 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     (bin_dir / "jobdesk").write_text(
         '#!/bin/sh\ncase $1 in test|timing) ;; *) exit 0 ;; esac\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
         f'if [ -f "$d/ran" ]; then exit {then_rc}; fi\ntouch "$d/ran"\n'
+        f'if [ -f "$d/first_run" ]; then cat "$d/first_run"; exit {first_rc}; fi\n'
         f'[ {first_rc} -eq 0 ] || echo "--- tests/test_x.py: FAILED rc={first_rc} (1 s)"\nexit {first_rc}\n'
     )
     for f in bin_dir.iterdir():
@@ -64,11 +65,14 @@ def _ship_scenario(
     feature_msg: str = "feature",
     test_rc: int = 0,
     reached: str = "",
+    first_run: str = "",
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
     {feature tip before ship, main tip}, the work repo)."""
     _stubs(tmp_path, test_rc)
+    if first_run:
+        (tmp_path / "bin/first_run").write_text(first_run)
     env = _env(tmp_path)
     origin, repo = tmp_path / "origin.git", tmp_path / "repo"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
@@ -233,6 +237,36 @@ def test_ship_reruns_a_failed_test_once_and_names_it(tmp_path: Path):
     assert "green on its rerun" in r.stderr and "tests/test_x.py" in r.stderr, r.stderr
     runs = (tmp_path / "bin/test.log").read_text().splitlines()
     assert len(runs) == 2 and runs[1].endswith("tests/test_x.py"), runs
+
+
+def test_ship_reruns_every_file_that_failed_however_its_task_names_it(tmp_path: Path):
+    """A task of several files names a red one on a `---` line, a task of one file only in pytest's summary (12-22: one of
+    ten red files was rerun, and its green shipped the other nine). Mutant: only the `---` lines read."""
+    r, _, _ = _ship_scenario(
+        tmp_path,
+        feature_text="one\n2\n3\n4\nfive\n",
+        main_text="ONE\n2\n3\n4\n5\n",
+        test_rc=-1,
+        first_run="--- tests/test_a.py: FAILED rc=1 (183 s)\nFAILED tests/test_a.py::test_1\ntask 1 rc=1 on felix: ran 4m\n"
+        "task 2 rc=0 on felix: ran 1s\nFAILED tests/test_b.py::test_2[x y] - AssertionError\ntask 3 rc=1 on oscar: ran 9s\n"
+        "ERROR tests/test_c.py::test_3\ntask 4 rc=1 on oscar: ran 9s\n",
+    )
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    runs = (tmp_path / "bin/test.log").read_text().splitlines()
+    assert len(runs) == 2 and runs[1].endswith("tests/test_a.py tests/test_b.py tests/test_c.py"), runs
+
+
+def test_ship_refuses_a_failed_task_that_names_no_file(tmp_path: Path):
+    """What cannot be named cannot be rerun, so another file's green rerun must not ship it. Mutant: the unnamed task skipped."""
+    r, _, _ = _ship_scenario(
+        tmp_path,
+        feature_text="one\n2\n3\n4\nfive\n",
+        main_text="ONE\n2\n3\n4\n5\n",
+        test_rc=-1,
+        first_run="FAILED tests/test_a.py::test_1\ntask 1 rc=1 on felix: ran 4m\nkilled\ntask 2 rc=137 on felix: ran 9s\n",
+    )
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "name no test file: 2" in r.stderr and "nothing was pushed" in r.stderr, r.stderr
 
 
 def test_ship_sends_a_reached_file_of_timing_tests_to_the_timing_task(tmp_path: Path):
