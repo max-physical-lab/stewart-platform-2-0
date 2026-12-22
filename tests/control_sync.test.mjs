@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { adopter, machine } from '../web/control/sync.js';
+import { adopter, goalOf, machine } from '../web/control/sync.js';
 import { HOME } from './home_pose.mjs';
 
 const host = (mode, target, targetBy = null) => ({ mode, target, targetBy });
@@ -93,4 +93,14 @@ test('machine: a new one is another kind of ball or a clock gone back (or a rest
   assert.equal(m.see(sim('pingpong', 0.06)), false);
   m.forget(); // a hello: a new session, or the same one again
   assert.equal(m.see(sim('golf', 0.01)), false);
+});
+
+test('the goal is where the machine was sent, by whoever: the sliders only in Stream, a move\'s end while one runs, else where it holds', () => {
+  const HOLD = [0, 0, -30, 0, 0, 0], REST = [0, 0, -80, 0, 0, 0], DRAFT = [5, 0, 0, 0, 0, 0];
+  const at = (mode, h = {}) => goalOf({ ...host(mode, HOLD), move: null, ...h }, mode, DRAFT);
+  assert.deepEqual(at('move'), HOLD, 'a draft not sent is not a goal');
+  assert.deepEqual(at('move', { move: { progress: 0.1, T: 2, to: REST } }), REST, 'a Park or a calibration while the page is in Move');
+  assert.deepEqual(at('idle', { move: { progress: 0.1, T: 2, to: REST } }), REST);
+  assert.deepEqual([at('stream'), at('idle'), at('balance')], [DRAFT, HOLD, HOLD]);
+  assert.deepEqual(at('stream', { playback: true }), HOLD, 'a recording says its own');
 });

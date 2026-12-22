@@ -21,6 +21,14 @@ export function leader(ms = policy.sync.leader, now = () => performance.now()) {
   };
 }
 
+// goalOf(): the pose the machine is on its way to, whoever sent it there (a Go of this page, a Park, a calibration's own move). In Stream the
+// sliders are it; in Move they are a draft until Go, and the machine is on its way nowhere. A recording says its own.
+export function goalOf(host, mode, sliders) {
+  if (host.playback)
+    return host.target;
+  return host.move?.to ?? (mode === 'stream' ? sliders : host.target);
+}
+
 // adopter(): when the host's target becomes the sliders' (Stream and Move),
 // so that changing mode moves nothing. Entering a slider mode sends no
 // target: the sliders take the host's own, as the first frame in that mode
