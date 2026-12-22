@@ -455,7 +455,8 @@ class RtRunner:
             self._renew_recovery(client, mode)
         elif send_hold:
             client.rpc("hold", timeout_s=1.0)
-        elif pose_vec is not None:
+        elif pose_vec is not None and not self._freeze_latch:
+            # re-checked here, not only at decide time: a freeze that landed after the decision must not be thawed by this send
             client.send_pose_target(pose_vec, POSE_TTL_S)
 
     def mark(self) -> tuple[int, int, int | None, dict[str, int]]:
