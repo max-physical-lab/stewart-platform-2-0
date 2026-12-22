@@ -15,7 +15,7 @@ import { button, el, num } from './ui.js';
 const PICKABLE = 0.5; // opacity below which a part is clicked through, unless it is its own
 const GLOW = 0.35; // emissive intensity of the picked part
 
-// show(pattern, label): what Show displays (inspect.js); shown(): its pattern.
+// show(pattern, label): what Show displays (showparts.js); shown(): its pattern.
 export function attachPick(app, router, { show, shown }) {
   const { v, parts } = app;
   const picker = pointRay(v); // batched parts are hit too (batch.js)

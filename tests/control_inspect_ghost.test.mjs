@@ -13,6 +13,6 @@ test('the ghost opacity is GHOST in the shared inspection', () => {
 
 test('no page copy of the ghost opacity: the literal is written once, in web/shared/inspect.js', () => {
   assert.equal(src('../web/shared/inspect.js').match(/0\.12/g)?.length ?? 0, 1);
-  assert.doesNotMatch(src('../web/control/inspect.js'), /0\.12/);
-  assert.match(src('../web/control/inspect.js'), /import \{ GHOST \} from '\.\.\/shared\/inspect\.js';/);
+  assert.doesNotMatch(src('../web/control/showparts.js'), /0\.12/);
+  assert.match(src('../web/control/showparts.js'), /import \{ GHOST \} from '\.\.\/shared\/inspect\.js';/);
 });

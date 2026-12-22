@@ -40,8 +40,6 @@ export const PINNED = [
   [".vpose, .vcranks", "--stack-h", "auto"],
   [".dot", "--dot-ink", "transparent"],
   [".eyeview", "--aspect", "auto"],
-  [".ramp", "--ramp", "transparent"],
-  [".heat-legend .ticks span", "--tick-x", "auto"],
 ];
 
 // every var(--name, …) in the rules, in order, with the selector of its rule (balanced parentheses: a nested var is one row, its fallback whole)

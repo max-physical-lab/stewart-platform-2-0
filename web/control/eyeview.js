@@ -4,7 +4,7 @@
 // ball: userData.inShot) are shot.
 // One WebGL context: the view is rendered into the corner of the main canvas just before the main view (viewer.addPass),
 // copied out with drawImage while the drawing buffer is still valid, then the main view clears over it. The pass may be the
-// draw that refreshes the shadow map, without what it hides: fine while nothing outside the model casts a shadow (ghost, heat: none).
+// draw that refreshes the shadow map, without what it hides: fine while nothing outside the model casts a shadow (the ghost: none).
 import { setVar } from './style.js';
 import { policy } from './policy.js';
 import { el } from './ui.js';

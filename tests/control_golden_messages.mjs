@@ -41,7 +41,7 @@ export const GOLDEN = [
   { id: 'script.loop', control: 'Script Run with loop', trigger: 'Run, then its recording is written and it finished: the re-run', messages: [{ type: 'script', name: SWAY, routine: ROUTINE }, { type: 'script', name: SWAY, routine: ROUTINE }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine }", driven: 'page' },
 
   // ---- Move Go (move.js; web/control/main.js wiring) ----
-  { id: 'move.go', control: 'Go (Move)', trigger: 'Go with a clear verdict, speed 60 %', messages: [{ type: 'move', target: POSE, speed: 0.6 }], viaVerbMsg: true, site: ["move.js > send(getTarget(), speed.get() / 100);", "page.js > cmd.run(link.send, 'move', null, { target: at, speed }"], driven: 'main',
+  { id: 'move.go', control: 'Go (Move)', trigger: 'Go, speed 60 %', messages: [{ type: 'move', target: POSE, speed: 0.6 }], viaVerbMsg: true, site: ["move.js > send(getTarget(), speed.get() / 100);", "page.js > cmd.run(link.send, 'move', null, { target: at, speed }"], driven: 'main',
     pin: "cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r))" },
 
   // ---- Target, mode, ranges, timescale, pause (web/control/main.js wiring; web/control/link.js sim helper) ----

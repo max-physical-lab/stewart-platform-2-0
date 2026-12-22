@@ -14,7 +14,7 @@
 // target as it is (sync.js adopter) and sends none until a slider moves;
 // Balance and Script go home on the host. Modes, which may run, which controls exist and who drives are the host's
 // (hello.modes, readiness, verbs; frame.lease): every page sees the same machine. The page is a desk of windows (win/desk.js) and one
-// console fixed at the top right (console.js: the machine, who drives, E-stop, modes, a sim's time and world): controls (light cards: Machine, Target, Script, Collision, Pitcher, Disturb),
+// console fixed at the top right (console.js: the machine, who drives, E-stop, modes, a sim's time and world): controls (light cards: Machine, Target, Script, Pitcher, Disturb),
 // instruments (dark panels: Pose · Cranks, Drives, Tracking, Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { makeBall } from '../shared/ball.js';
 import { makeConsole } from './console.js';
@@ -26,7 +26,7 @@ import { attachDrag } from './drag.js';
 import { makeGhost } from './ghost.js';
 import { hubSwitch } from './hubswitch.js';
 import { ask } from '../shared/inspect.js';
-import { inspectPanel } from './inspect.js';
+import { showParts } from './showparts.js';
 import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from './modebar.js';
@@ -105,24 +105,18 @@ export function build(app, link, first) {
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
   const power = powerCard(desk, link.send, { gate }), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
   const fan = fanPanel(desk, link.send, gate); // the cooling fan (panels/fan.js): in the Components menu, off the first desk
-  // build()'s own, late-bound: pose and inspect are built below, and the wiring above reads them only inside its callbacks
-  let pose = null, inspect = null;
+  let pose = null; // build()'s own, late-bound: built below, and the wiring above reads it only inside its callbacks
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
   const move = movePanel({ running: link.up, reason: targetReason.lane(1, { visible: () => modeOf() === 'move' }), go: (at, speed) => {
     target.sentOwn();
     cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r));
   },
-    getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
+    getTarget: () => pose.pose(), decided: () => pose.decided() });
   pose = posePanel({
     reason: targetReason.lane(0, { visible: () => modeOf() === 'stream' }),
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
-    onPose: () => inspect.onPose(),
     stream: (p) => stream(p), onDecided: () => move.decision(), // target.js decides when (Stream, the page leading); false: not sent (paused)
-    onSettle: () => {
-      if (slider(modeOf()))
-      inspect.onSettle();
-    }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
       askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has('ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
     },
@@ -134,22 +128,20 @@ export function build(app, link, first) {
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(modeOf()) && !sendWhy(),
     why: () => (slider(modeOf()) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
-  let pick = null; // build()'s own, late-bound: attachPick needs inspect.show (inspect.js), and inspect's callbacks read pick only after it is attached
-  inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
+  let pick = null; // build()'s own, late-bound: attachPick needs partView.show (showparts.js), whose callback reads pick only after it is attached
+  const partView = showParts(app, { onShow: () => pick?.sync() });
   const script = scriptCard(link.send, gate, targetReason.lane(2, { visible: () => modeOf() === 'script' }), (n) => playback.enter(n));
   const sw = modeSwitch({ modes: has('mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
   const poseCtl = poseControl(desk, { sw, pose, script, ballDash: catcher.panel, slot: targetReason });
-  const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
-    body: inspect.collide }); // inspect.js's card body, on the desk (Live | Off)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
   lib = libraryMenu(desk);
   const pal = palette(); // Components (library.js); ⌘K (palette.js)
   document.body.append(pal.root);
   document.addEventListener('keydown', pal.shortcut);
   const { timeline, drives, camera: camPanel, sample } = instrumentsPanel(desk, app, feed, first, { machine: power, disturbs, catcher }); // panels/instruments.js
-  pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
+  pick = attachPick(app, router, { show: partView.show, shown: partView.shown });
   attachDrag(app, camera, router, { active: () => slider(modeOf()) && !sendWhy(), streaming: () => modeOf() === 'stream', pose: () => pose.pose(),
     // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
     // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
@@ -180,8 +172,8 @@ export function build(app, link, first) {
   // the page's mode and its side effects on the windows (state/modeController.js; its table: tests/control_mode_controller.test.mjs)
   const modeCtl = createModeController({ store, fx: {
     knows: (m) => modesOf().includes(m) || m === 'idle', // the host's modes (hello); idle is the page's own fallback when the host lists none
-    pick: (m) => poseCtl.select(m), collision: (on) => collision.show(on, 'Streaming or Move'), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
-    machineReset: () => power.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(), inspectClear: () => inspect.clear(),
+    pick: (m) => poseCtl.select(m), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
+    machineReset: () => power.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(),
     sendMode: (m) => cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)), // the send begins its wait (inflight.js)
     hint: (m) => pose.hint(targetHint(m, sendWhy(m))), redraw: () => pose.redraw(), streaming: (on) => {
       pose.streaming(on);
@@ -196,7 +188,7 @@ export function build(app, link, first) {
   bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
     onGhost: (on) => ghost.visible(on && powered()),
     onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
-    feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
+    feed, onReset: () => desk.reset(), show: partView.controls, pause: pause.button,
   });
   bar.tools(router); // ✥ Drag | ✋ Disturb: the tool of a press on the view
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Machine window)
@@ -217,7 +209,7 @@ export function build(app, link, first) {
     }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) },
     fan: { status: fan.status, gate: () => {}, refused: (t) => fan.refused(t) },
-    recorder: { status: power.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'drives', 'tracking', 'camera', 'time'].map((id) => [id, { status: power.status, gate: () => {}, refused: (t) => power.alert(t) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on the Machine window, the one path
+    recorder: { status: power.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['drives', 'tracking', 'camera', 'time'].map((id) => [id, { status: power.status, gate: () => {}, refused: (t) => power.alert(t) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on the Machine window, the one path
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => power.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on the Machine window too
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)

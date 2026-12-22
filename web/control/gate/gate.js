@@ -21,7 +21,7 @@
 //   refused locally when the page knows the link is down (cmd.run: "Not connected", nothing queued); otherwise sent, and flagged "no answer" when nothing answers within the ask wait (policy.inflight.ask, 2 s).
 //   The page cannot see a dead socket: a send that answers true with no frame is that case, and is flagged by the stop's cue, not refused.
 // - an unknown `power` need locks (fail closed).
-// - not verb rows, so not gated here: the Collision check (web/control/inspect.js: an /api geometry query, app.collision.report), the playground's
+// - not verb rows, so not gated here: the playground's
 //   loads (the world's own controls); a card's own switches (a toggle, its state is the host's frame) bind only where they send a verb.
 // - calrun.vision.follow is locked by the pause and the lease (the emulator's admit refuses it while paused), not by the power: the host
 //   stops an on machine itself (visionzero), so its row says power any.
