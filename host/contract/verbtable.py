@@ -425,10 +425,10 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "light",
         "set",
-        args=args("level:num[0,1]@"),
+        args=args("level:num[0,1]@ live?:bool"),
         widget="light.set",
-        cli="light set LEVEL",
-        summary="the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send",
+        cli="light set LEVEL [--live|--no-live]",
+        summary="the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send. live: a level on the way of a slider still moving, not kept as the one to come back to after a restart",
     ),
     Verb(
         "light",

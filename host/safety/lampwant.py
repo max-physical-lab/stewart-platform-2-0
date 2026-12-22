@@ -39,10 +39,12 @@ class LampWant:
             None  # why the last restore said no (None: nothing is owed, or the board reads what was asked)
         )
 
-    def ask(self, level: float) -> None:
-        """What `light set` asked (the level the board answered): kept across the hub's restarts."""
+    def ask(self, level: float, keep: bool = True) -> None:
+        """What `light set` asked (the level the board answered): kept across the hub's restarts. keep False: a level a slider passes on its
+        way (tens a second): the restore follows it, the file waits for where it stops."""
         self.want = level
-        save_value(self.path, "level", level)
+        if keep:
+            save_value(self.path, "level", level)
 
     def unsaved(self, level: float, why: OSError) -> str:
         """The words of an `ask` whose record was not written: what the hub's next start does instead."""

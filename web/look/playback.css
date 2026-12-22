@@ -1,11 +1,15 @@
-/* The playback bar (web/control/playback/bar.js): a card at the top, under the machine switcher and clear of the console at the top right, while a recording plays. Its head says what plays and
+/* The playback bar (web/control/playback/bar.js): a card at the top, while a recording plays. Its head says what plays and
    which machine recorded it; the row under it moves through the run like a video. Built from the kit's controls and tokens; nothing here restyles one. */
 .playbar { position: fixed; top: calc(var(--space-5) + 54px); left: 50%; transform: translateX(-50%); z-index: 1090; display: grid; gap: var(--space-2);
   width: min(720px, calc(100vw - 2 * var(--space-5))); padding: var(--space-3) var(--space-4); box-sizing: border-box;
   background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-card); box-shadow: var(--card-shadow); }
 .playbar[hidden] { display: none; }
-/* centered it would reach under the console (384px at the right): it takes the room left of it. A phone: under the console, across */
-@media (max-width: 1540px) { body:not(.phone) .playbar { left: var(--space-5); right: calc(384px + 2 * var(--space-5)); width: auto; max-width: 720px; margin-inline: auto; transform: none; } }
+/* While a recording plays the page is its own: the machine, the windows that draw the recording (desk.js data-recorded) and this bar. Everything about the machine
+   now fades out where it stands (visibility: nothing is laid out again, and it is all back in place at the end), but for the Machine window of a machine under power: its E-stop. */
+.console, .hubs, .lib-fab, .win { transition: opacity 180ms, visibility 180ms; }
+body[data-replaying] :is(.console, .hubs, .lib-fab, .libpop, .showpop, .paused-badge, .win:not([data-recorded], #win-power)),
+body[data-replaying="alone"] #win-power { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .console, .hubs, .lib-fab, .win { transition: none; } }
 @media (max-width: 980px) { body:not(.phone) .playbar { top: calc(var(--hubs-bottom, 100px) + var(--space-3)); } }
 body.phone .playbar { top: calc(var(--bar-bottom, 120px) + var(--space-2)); left: var(--space-3); right: var(--space-3); width: auto; transform: none; }
 .pb-head { display: flex; align-items: center; gap: var(--space-3); }

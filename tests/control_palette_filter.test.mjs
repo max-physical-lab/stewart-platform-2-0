@@ -213,3 +213,15 @@ test('the Enter that picks, held or not, never reaches the control it moved to; 
   assert.equal(document.activeElement, ROWS[0].node);
   assert.deepEqual([press(ROWS[0].node, true), press(ROWS[0].node, true), press(ROWS[0].node, false), press(ROWS[0].node, true)], [true, true, false, false]);
 });
+
+test('picking a control leaves what has the page to itself (a recording playing) before it lights the control; opening and closing the palette does not', () => {
+  const left = [];
+  const p = mount({ controls: () => [ROWS[0]], leave: () => left.push(lights()) });
+  p.open(true);
+  p.open(false);
+  assert.deepEqual(left, []);
+  p.open(true);
+  rows(p)[0].click();
+  assert.deepEqual(left, [0]);
+  window.dispatchEvent(new Event('pointerdown'));
+});

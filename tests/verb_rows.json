@@ -930,16 +930,17 @@
     "lease": "lease",
     "urgent": false,
     "widget": "light.set",
-    "cli": "light set LEVEL",
+    "cli": "light set LEVEL [--live|--no-live]",
     "drives": false,
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
     "power": "any",
     "args": {
-      "level": "num"
+      "level": "num",
+      "live?": "bool"
     },
-    "summary": "the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send",
+    "summary": "the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send. live: a level on the way of a slider still moving, not kept as the one to come back to after a restart",
     "bounds": {
       "level": [
         0.0,
