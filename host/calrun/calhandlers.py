@@ -122,6 +122,12 @@ def vision_apply(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
 
 
+def recalibrate(live, page, msg: dict) -> None:
+    """calrun.recalibrate: starts the zeros' whole recovery (host/served/recalibrate.py); the answer is the job's view, its end is in the frames."""
+    live.recal.start(page, issuer(live, page), live.admitted_epoch())
+    calreads.answer(live, page, msg, live.recal.view())
+
+
 def vision_follow(live, page, msg: dict) -> None:
     """calrun.vision.follow {on}: Live's rows corrected into the legs' zeros as they come (host/camera/visiontrim.py); the answer is the snapshot."""
     from host.camera import visioncal  # lazy: defers aiohttp/numba
@@ -166,9 +172,11 @@ def adopt(live, page, msg: dict) -> None:
 
 
 def job_stop(live, page, msg: dict) -> None:
-    """calrun.job.stop: the calibration job (its session) or the lens record under way (camd's /stop): what was stopped, as it is now."""
+    """calrun.job.stop: the calibration job (its session), the recalibration (held where it stands) or the lens record under way (camd's
+    /stop): what was stopped, as it is now."""
     from host.calrun import caljobs  # lazy: defers aiohttp/numba
 
+    live.recal.cancel("job stop")
     view, report = caljobs.stop()
     calreads.answer(live, page, msg, view)
     if (
@@ -233,6 +241,7 @@ REAL = {
     "calrun.adopt": adopt,
     "calrun.vision.check": vision_check,
     "calrun.vision.apply": vision_apply,
+    "calrun.recalibrate": recalibrate,
     "calrun.zeros.inject": zeros_inject,
     "calrun.zeros.clear": zeros_clear,
     "calrun.vision.follow": vision_follow,

@@ -34,7 +34,7 @@ def test_each_kind_of_doubt_names_its_own_remedy_and_only_the_injected_one_names
         and "cal zeros-clear" in INJECTED
         and "vision" not in INJECTED
     )
-    assert zeros.REMEDIES[zeros.DOUBT][1] == "uv run python -m host.client cal vision-check"
+    assert zeros.REMEDIES[zeros.DOUBT][1] == "uv run python -m host.client cal recalibrate"
     assert zeros.REMEDIES[zeros.INJECTED][1] == "uv run python -m host.client cal zeros-clear"
 
 
@@ -99,13 +99,14 @@ def test_the_real_doubt_is_the_refusal_when_both_are_set_and_the_injection_when_
 def test_frames_show_an_injection_as_injected():
     s = _session()
     zerostate.inject(s)
-    block = zerocheck.frame_block(SimpleNamespace(session=s))
+    block = zerocheck.frame_block(SimpleNamespace(session=s, vision=None))
     assert block == {
         "stage": "unconfirmed",
         "next": "cal zeros-clear",
         "unverified": True,
         "reason": INJECTED,
         "injected": True,
+        "legs": [],
     }
 
 

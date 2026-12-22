@@ -39,4 +39,4 @@ def test_a_refusal_names_the_action_the_state_and_the_next_step(action):
     assert msg.startswith(f"{action} refused:")
     assert "turns are proven" in msg and "still doubted" in msg
     assert "enable and move_home" in msg and "speed cap" in msg
-    assert "a camera still then writes and trusts the zeros" in msg
+    assert "a camera still near home then writes and trusts the zeros" in msg

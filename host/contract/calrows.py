@@ -20,7 +20,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="free",
         observe=True,
         paused_ok=True,
-        widget="cal-header",
         cli="cal status",
         summary="the calibration file now: rev, zero (the encoder zeros), zeros (whether they are trusted), turns, trims, current_ma (the file's; "
         "current_live_ma is what the drives run, applied_rev the rev the hub loaded)",
@@ -32,7 +31,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         observe=True,
         paused_ok=True,
         args=args("limit?:int key?:str"),
-        widget="cal-history",
         cli="cal history [--limit N] [--key K]",
         summary="the file's revs, newest last (`--limit N`: the newest N, 50 unless said, at most 200): actor, reason, keys written, and `changed` ({key: {from, to}} against the rev before, where the values are short; `long` names the other changed keys). `--key K` (e.g. zero): the newest N revs that wrote K, with its value before and after however long; K's first write says `initial: true`, not a change",
     ),
@@ -43,7 +41,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         observe=True,
         paused_ok=True,
         args=args("a:int@ b:int@"),
-        widget="cal-history",
         cli="cal diff A B",
         summary="what changed from rev A to rev B: {from, to, changed: {key: {from, to}}}; `cal history` already tells the short values, and `cal history --key K` one key's",
     ),
@@ -60,7 +57,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         "wiring",
         lease="free",
         cli="cal wiring",
-        widget="cal-wiring",
         summary="the wiring check, no motion: link, firmware, CONFIG, each drive (ID, leg, bus), each bus's TEC/REC, encoders still (host/calrun/wiring.py)",
     ),
     Verb(
@@ -87,7 +83,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         "vision.live",
         lease="free",
         args=args("on:bool"),
-        widget="cal-vision-live",
         cli="cal vision-live --on|--no-on",
         summary="vision calibration Live (measure back to back, a timeline) or Off",
     ),
@@ -95,7 +90,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         "cal",
         "vision.measure",
         lease="free",
-        widget="cal-vision-measure",
         cli="cal vision-measure",
         summary="one vision measurement now (its row comes in cal.vision)",
     ),
@@ -125,11 +119,21 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         lease="lease",
         power="off-or-stopped",
-        widget="cal-vision-apply",
         cli="cal vision-apply",
         summary="calibrate from two agreeing camera stills with the machine off or stopped (refused while on). Nothing moves, nothing is stopped "
         "for it. Near home every leg takes the camera's whole turn and fraction, trusted by the same write; away from home whole turns only (the "
-        "fraction pending near home: zeros stay doubted). For a single still at rest use cal vision-check. Progress in cal vision",
+        "fraction pending near home: zeros stay doubted). For a single still at rest use cal vision-check. Progress in cal vision. No page control sends it: `recalibrate` does all of it",
+    ),
+    Verb(
+        "calrun",
+        "recalibrate",
+        drives=True,
+        lease="lease",
+        widget="recalibrate",
+        cli="cal recalibrate",
+        summary="recover the zeros from any pose, on or off: look with the camera, move home slowly, look again there, write the camera's zeros, "
+        "then hold at home on trusted zeros. Turns the drives on and moves. Waits for the end and says it (`code`, `why`); any Stop ends it where "
+        "it stands. Other driving verbs are refused while it runs; Release and Motor off end it",
     ),
     Verb(
         "calrun",
@@ -137,10 +141,9 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         lease="lease",
         args=args("on:bool"),
-        widget="cal-vision-follow",
         cli="cal vision-follow --on|--no-on",
         summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "
-        "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow",
+        "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow. No page control sends it",
     ),
     Verb(
         "calrun",
@@ -169,7 +172,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         stop=True,
         widget="cal-job-stop",
         cli="cal job-stop",
-        summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Calibrate card's Stop, shown while a job or a lens record runs (the CLI cal job-stop too)",
+        summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Machine window's Stop while a recalibration runs",
     ),
     Verb(
         "calrun",
@@ -184,18 +187,16 @@ CAL_ROWS: tuple[Verb, ...] = (
         "fit",
         drives=True,
         args=args("step:enum(host.calrun.caljobs:FIT_STEPS)@ recs:str@"),
-        widget="cal-fit-<step>",
         cli="cal fit STEP RECS",
-        summary="a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job",
+        summary="a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job. No page control sends it",
     ),
     Verb(
         "calrun",
         "lens.record",
         drives=True,
         args=args(f"name:slug@ seconds?:int[{LENS_SECONDS[0]},{LENS_SECONDS[1]}]={LENS_SECONDS_DEFAULT}"),
-        widget="cal-lens-record",
         cli="cal lens-record NAME [--seconds S]",
-        summary="camd records a lens run for the hand-held board (no machine moves)",
+        summary="camd records a lens run for the hand-held board (no machine moves). No page control sends it",
     ),
     Verb(
         "calrun",
@@ -203,9 +204,8 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         power="off",
         args=args("rev:int@ expect_rev:int"),
-        widget="cal-restore",
         cli="cal restore REV --expect-rev N",
-        summary="the file as it was at a rev, as a new rev (off only)",
+        summary="the file as it was at a rev, as a new rev (off only). No page control sends it",
     ),
     Verb(
         "calrun",
@@ -222,9 +222,8 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         power="off",
         args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@ trial?:bool end?:bool"),
-        widget="cal-current",
         cli="cal current MA [--trial|--no-trial] [--end|--no-end]",
-        summary="the drives' working current (off only; host/calrun/calcurrent.py)",
+        summary="the drives' working current (off only; host/calrun/calcurrent.py). No page control sends it",
     ),
     Verb(
         "calrun",

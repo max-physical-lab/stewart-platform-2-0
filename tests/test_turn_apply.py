@@ -17,6 +17,7 @@ from host.link.calmodel import TURN
 from host.served import realturn
 from host.served.realpowerup import Powerup
 from host.served.realreprobe import Waiting
+from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 LEGS = list(range(6))
@@ -76,7 +77,7 @@ def _rig(state: str = "off", busy: bool = False, finish=FINISH):
     host = host_stub(
         t=0.0,
         enc=SimpleNamespace(qd=np.zeros(6)),
-        camera=SimpleNamespace(fresh=lambda t: object(), age=lambda t: 0.0),
+        camera=SimpleNamespace(fresh=lambda t: home_pose(), age=lambda t: 0.0),
         ik=SimpleNamespace(reach=lambda p: (np.zeros(6), np.ones(6, bool))),
     )
     turns = realturn.Turns()

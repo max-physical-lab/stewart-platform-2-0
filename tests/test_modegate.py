@@ -1,7 +1,8 @@
 """host/session/modegate.py: the readiness document and its one table of codes (CODES is the source; nothing else is read)."""
 
+import re
+from pathlib import Path
 from types import SimpleNamespace
-
 from typing import Any
 
 import pytest
@@ -201,3 +202,10 @@ def test_doubted_zeros_are_named_before_power_with_the_one_next_step():
     assert [x["code"] for x in miss] == ["zeros", "power"]
     assert miss[0]["why"] == doubted and miss[0]["hint"] == zeros.REMEDIES[zeros.DOUBT][1]
     assert _codes(_ready(zeros=None), "balance") == []
+
+
+def test_the_page_has_words_for_every_code():
+    """A code the page does not know would lock a mode with no reason that helps (web/control/plain.js NEEDS)."""
+    src = (Path(__file__).resolve().parent.parent / "web/control/plain.js").read_text()
+    needs = src.split("const NEEDS = Object.freeze({", 1)[1].split("});", 1)[0]
+    assert set(re.findall(r"(\w+): '", needs)) == set(modegate.CODES)

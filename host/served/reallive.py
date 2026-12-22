@@ -45,7 +45,18 @@ from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 
 from ..safety import certify
-from . import idlepark, readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
+from . import (
+    idlepark,
+    readypush,
+    realcmd,
+    realframe,
+    realhold,
+    realmodes,
+    realrecord,
+    realroutines,
+    realsessionrec,
+    recalibrate,
+)
 from .inboxage import Waiting
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
@@ -126,6 +137,7 @@ class RealLive:
             None if session is None else session.log
         )  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
         self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
+        self.recal = recalibrate.Recalibrate(self)  # the zeros' whole recovery, one job (host/served/recalibrate.py)
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
         self.planning = (
             None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
@@ -528,7 +540,8 @@ class RealLive:
                 self.stops.epoch
             )  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
             page, msg = self.inbox.get()
-            epoch, late = self.stops.take_admitted(id(msg)), self.waiting.refusal(msg, self.policy)
+            epoch = self.stops.take_admitted(id(msg))
+            late = self.waiting.refusal(msg, self.policy) or self.recal.refusal(msg, self.policy, realcmd.is_stop(msg))
             if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
                 self._stopped_here.discard(id(msg))
                 continue

@@ -89,6 +89,23 @@ def test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one():
     assert len(refused) == 1 and "not run" in refused[0]["message"], said
 
 
+def test_a_drive_queued_before_a_recalibration_does_not_run_in_the_middle_of_it():
+    ran: list[dict] = []
+    said: list = []
+    live = double_live(said.append, body={"run_command": lambda self, page, msg, epoch=None: ran.append(msg)})
+    live.policy = POLICY
+    live.waiting = Waiting(ManualClock(100.0))
+    msg = dict(DRIVE)
+    live.waiting.queued(msg)
+    live.inbox.put(7, msg)
+    live.recal.running = True
+    live.run_queued()
+    assert ran == []
+    assert [m["code"] for m in said if isinstance(m, dict) and m.get("type") == "refused"] == ["under_calibration"], (
+        said
+    )
+
+
 def test_a_mode_idle_makes_the_starts_before_it_moot_and_not_a_power_action():
     clock = ManualClock(100.0)
     w = Waiting(clock)

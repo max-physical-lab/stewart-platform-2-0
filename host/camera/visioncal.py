@@ -220,10 +220,12 @@ class VisionCal:
         source = row.pop("_source", None)
         with self._coverage_lock:
             self._sync_coverage_session()
-            if source is not None and source is not self._coverage_session:
+            if source is not None and (
+                source is not self._coverage_session or float(row["t_exp"]) <= self._session_after
+            ):
                 return
-            if source is not None and float(row["t_exp"]) <= self._session_after:
-                return
+        if not self.slip.current(row):
+            return
         if self.on:
             self.record(row, source)
         elif self.guard(row):
@@ -290,7 +292,7 @@ class VisionCal:
                 if self._coverage_seen == at:
                     self._coverage_reason = str(row.get("why") or "camera frame is untrusted or invalid")
             return
-        if any(abs(e) >= zerocheck.SAFE_DEG for e in errors):
+        if max(map(abs, errors)) >= zerocheck.row_limit(row):
             # One adverse observation ends the temporary proof immediately; K rows
             # are only needed to latch and persist a slip alarm.
             zeros.end_turns_proven(source.machine)

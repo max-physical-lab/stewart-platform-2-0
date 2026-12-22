@@ -159,6 +159,7 @@ class FakeStream:
                     {
                         "at": time.time(),
                         "mono": time.monotonic(),
+                        "t_exp": time.monotonic(),
                         "ok": True,
                         "e_deg": list(FakeStream.E),
                         "trusted": True,
@@ -432,7 +433,7 @@ def test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused(tmp_path,
         "calibrate",
         lambda vc, issuer=None, epoch=None: {"ok": False, "msg": "the two stills disagree by 3.10°", "by": "stickers"},
     )
-    live, held = _tripping(monkeypatch, store, calib=SimpleNamespace(rev=-1))
+    live, held = _tripping(monkeypatch, store, calib=SimpleNamespace(rev=-1, turns=(0,) * 6, zero=(0.0,) * 6))
     vc, machine = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge()), live.session.machine
     vc.start()
     try:

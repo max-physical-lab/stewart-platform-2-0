@@ -9,7 +9,7 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
     send(...)         CONFIG with the accepted q_refs (drives off: the G474 takes it only then), recording each attempt.
     settle(...)       after the reads: a leg that was silent in this wait (or relabelled) and reads again is checked against the camera's whole turn
                       (the G474's structured angle, not its text; a relabelled leg against the angle it was given). Only the whole turn is judged:
-                      a half turn or more off is refused and said; a smaller gap is the same turn. A silent G474 can take a wrong whole turn
+                      a read past the camera's limit is refused and said; a smaller gap is the same turn. A silent G474 can take a wrong whole turn
                       without naming it (k turns of displacement with a residue inside the window reads as a small move), so with a camera a read
                       leg's whole turn is checked. With no fresh camera angle the leg is unconfirmed (Turns.unconfirmed): the wait keeps the session
                       and says the leg and what would confirm it: a fresh camera pose verifies or refuses it. A camera apply can confirm the reads
@@ -35,6 +35,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from host import jsonlog
+from host.calrun.zerocheck import limit_deg
 from host.link.calmodel import TURN
 from host.base.linkvocab import LinkError
 from host.safety import continuity as c
@@ -271,9 +272,9 @@ def prune(turns: Turns, silent: list[int]) -> None:
 
 def settle(s, turns: Turns, st) -> None:
     """The reads after a look. A leg that was silent in this wait (`gone`) or relabelled (`applied`) and reads again is checked against its whole
-    turn: a relabelled leg against the angle it was given (`expect`), any other against the fresh camera pose now. Within half a turn of the
-    camera it is the same whole turn and verified (the fraction is not judged here); past that it is another whole turn, refused and said (`bad`,
-    kept for the wait until a camera apply reads back within half a turn). With no camera angle for the leg it stays unconfirmed (`unconfirmed`, said)
+    turn: a relabelled leg against the angle it was given (`expect`), any other against the fresh camera pose now. Within the
+    camera's limit there (zerocheck.limit_deg) it is the same whole turn and verified (the fraction is not judged here); past that it is another whole turn, refused and said (`bad`,
+    kept for the wait until a camera apply settles it). With no camera angle for the leg it stays unconfirmed (`unconfirmed`, said)
     on a bench session: the G474 takes a silent leg's wrong whole turn without a name, and the keeper's flip test (0.75 turn) cannot see an alias
     inside its window. An emulator keeps the keeper's judgment (see gated)."""
     if not turns.bad:
@@ -289,13 +290,14 @@ def settle(s, turns: Turns, st) -> None:
     need = _to_check(turns, st)
     cam = camera_crank(s) if any(leg not in turns.applied for leg in need) else None
     for leg in need:
+        relabelled = leg in turns.applied
         ref = _reference(turns, leg, cam)
         if ref is None:
             if gated(s):
                 turns.unconfirmed[leg] = _unconfirmed_why(s, leg, cam)
             continue
         turns.unconfirmed.pop(leg, None)
-        _judge(turns, leg, float(st.q[leg]), ref)
+        _judge(turns, leg, float(st.q[leg]), ref, TURN / 2 if relabelled else _camera_limit(s))
 
 
 def consume_apply(s, turns: Turns, vc) -> bool:
@@ -410,6 +412,11 @@ def _camera_gap(s, leg: int, cam: np.ndarray | None) -> str:
     )
 
 
+def _camera_limit(s) -> float:
+    """How far (rad) a read may be from the camera's crank at the camera's pose now and still be the same whole turn."""
+    return math.radians(limit_deg(s.host.camera.fresh(s.host.t)))
+
+
 def _to_check(turns: Turns, st) -> list[int]:
     """The read legs whose turn is not verified yet and that were relabelled or silent in this wait."""
     return [
@@ -434,12 +441,11 @@ def _reference(turns: Turns, leg: int, cam: np.ndarray | None) -> float | None:
     return float(cam[leg])
 
 
-def _judge(turns: Turns, leg: int, read: float, ref: float) -> None:
-    """The whole turn only: a read within half a turn of its reference is the same whole turn and verified (the fraction is the encoder's and
-    is not judged against the camera: a sub-degree gap is the camera's own error, not a wrong turn). A read a half turn or more away is another
-    whole turn: `bad` and said until a camera apply reads back within half a turn."""
+def _judge(turns: Turns, leg: int, read: float, ref: float, limit: float) -> None:
+    """The whole turn only: a read within `limit` (rad) of its reference is the same whole turn and verified (the fraction is the encoder's and
+    is not judged against the camera). A read further away is another whole turn: `bad` and said until a camera apply settles it."""
     gap = read - ref
-    if abs(gap) < TURN / 2:
+    if abs(gap) < limit:
         turns.verified.add(leg)
         turns.refused.pop(leg, None)
         turns.bad.pop(leg, None)

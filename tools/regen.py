@@ -25,7 +25,6 @@ GENERATORS = (  # (module, what it is)
         "the control page's hello rows",
     ),
     ("tests.test_verbs_parity", "the verb table as the page reads it"),
-    ("tests.test_power_can_fixture", "the reboot rows the page's tests pin"),
     ("tests.test_power_states", "the power-state vocabulary and its guards"),
     ("tests.refusal_fixture", "the host's refusals as the page receives them"),
     ("tests.g474c.vectors", "the firmware unit tests' header made from the golden frames"),

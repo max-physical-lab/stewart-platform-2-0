@@ -81,12 +81,11 @@ def _keeper(tmp_path: Path, m: RtMachine) -> Keeper:
 
 
 def test_the_whole_turn_bounds_hold_with_the_camera_precision():
-    """SAFE_DEG (the safety bound, and the rounding edge of every whole-turn write) lies above a correct zero's residual (the tooth slip, the model
-    error and the camera's precision p99 at rest) and below a whole-turn error's (a turn less the model error and the precision). Mutant: a camera
-    precision of 2.4 breaks the first bound; a SAFE_DEG of 11.5 breaks the equality."""
+    """Near home SAFE_DEG lies above a correct zero's residual (the tooth slip and the camera's precision p99 at rest) and below a whole-turn error's.
+    Mutant: a camera precision of 7 breaks the first bound; a SAFE_DEG of 11.5 breaks the equality."""
     assert zerocheck.SAFE_DEG == TURN_DEG / 2
-    assert zeros.TOOTH_CRANK_DEG + zerocheck.MODEL_ERR_OFF_HOME_DEG + zeros.CAMERA_PRECISION_DEG < zerocheck.SAFE_DEG
-    assert TURN_DEG - zerocheck.MODEL_ERR_OFF_HOME_DEG - zeros.CAMERA_PRECISION_DEG > zerocheck.SAFE_DEG
+    assert zeros.TOOTH_CRANK_DEG + zeros.CAMERA_PRECISION_DEG < zerocheck.SAFE_DEG
+    assert TURN_DEG - zeros.CAMERA_PRECISION_DEG > zerocheck.SAFE_DEG
 
 
 def test_observed_power_loss_is_a_supply_drop_or_a_leg_read_drop_and_a_stop_is_not_one():

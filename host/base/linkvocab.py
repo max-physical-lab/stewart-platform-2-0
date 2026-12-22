@@ -12,6 +12,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from host.base.fwcfg import CORE, QOK_ALL, const, enum
+from host.base.refused import Refused
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,14 @@ DRIVES = (
 # The machine's power states in the firmware's own order (fw_state: firmware/g474/core/fw_core.h): the one vocabulary the page reads
 # (web/control/gate/powerstate.js); tests/test_power_states.py pins them to the firmware and to tests/power_states.json.
 POWER_STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
+# Why a power action is refused while the cranks turn, in the firmware's words (fw_power.c at_rest): the host's own rule says the same, and the
+# board's refusal is known by it (its reply carries no code).
+MOVING = "the platform is moving (stop, let it come to rest)"
+
+
+def board_refusal(words: str) -> ValueError:
+    """The refusal the G474 answered in `words`: with the host rule's own code where the two say the same (`moving`)."""
+    return Refused(words, code="moving") if words.endswith(MOVING) else ValueError(words)
 
 
 @dataclass(frozen=True)

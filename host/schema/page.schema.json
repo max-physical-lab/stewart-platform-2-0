@@ -1364,6 +1364,25 @@
         "late_frames": {
           "type": "integer"
         },
+        "recalibrate": {
+          "description": "the zeros' whole recovery (host/served/recalibrate.py): step while it runs (look, home, settle), and how the last one ended (null: none since the hub started). code: done, stopped, no_camera, no_view, no_power, no_leg, taken, disconnected, not_settled, failed; why: the detail, for the CLI and logs.",
+          "type": "object",
+          "required": ["running", "step", "result"],
+          "properties": {
+            "running": {"type": "boolean"},
+            "step": {"enum": ["look", "home", "settle", null]},
+            "result": {
+              "type": ["object", "null"],
+              "required": ["ok", "code", "at", "why"],
+              "properties": {
+                "ok": {"type": "boolean"},
+                "code": {"type": "string"},
+                "at": {"type": "number"},
+                "why": {"type": "string"}
+              }
+            }
+          }
+        },
         "zeros": {
           "description": "the zeros check (host/calrun/zerocheck.py): unverified after a re-zero until a still taken after it reads the legs within the threshold; reason says why it refuses Enable and driving (null when verified or no calibration).",
           "type": "object",
@@ -1380,6 +1399,11 @@
                 "string",
                 "null"
               ]
+            },
+            "legs": {
+              "description": "the legs the doubt names (host/calrun/zerocheck.py doubted_legs); empty: none named, or trusted",
+              "type": "array",
+              "items": {"type": "integer"}
             }
           }
         }
@@ -1593,7 +1617,7 @@
       }
     },
     "job_stopped": {
-      "description": "{type: job_stopped} the host's report of a Stop that cancelled calibration work (host/calrun/caljobs.py stop_report, sent by host/served/realend.py _cancel_jobs). message: the same words the host logs. job: the job's id (lens-<name> for a lens record). stage: the stage it was in (null before the first). written: whether the calibration file took a new rev (rev_before -> rev_after); false: nothing was written. The Calibrate card's line is built from stage, written and the revs (web/control/calibrate/job.js).",
+      "description": "{type: job_stopped} the host's report of a Stop that cancelled calibration work (host/calrun/caljobs.py stop_report, sent by host/served/realend.py _cancel_jobs). message: the same words the host logs. job: the job's id (lens-<name> for a lens record). stage: the stage it was in (null before the first). written: whether the calibration file took a new rev (rev_before -> rev_after); false: nothing was written.",
       "type": "object",
       "required": [
         "type",

@@ -122,13 +122,19 @@ def _limit_recovery(plan, speed, plan_at_speed, rig):
     return plan, speed, rate
 
 
-def start(live, page, msg: dict, park: bool = False) -> None:
-    """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
-    certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
-    the move is planned and told only."""
-    speed = msg.get("speed", MOVE_SPEED[PLATFORM])  # the one share of the budget (host/base/rigdata.py MOVE_SPEED)
+def _speed(msg: dict) -> float:
+    """The share of the fastest move that is asked (host/base/rigdata.py MOVE_SPEED: when none is); ValueError outside (0, 1]."""
+    speed = msg.get("speed", MOVE_SPEED[PLATFORM])
     if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not 0 < speed <= 1:
         raise ValueError(f"speed {speed!r}: want 0 < speed <= 1 (of the fastest move)")
+    return speed
+
+
+def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -> None:
+    """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
+    certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
+    the move is planned and told only. `epoch`: the Stop count a job that runs no command was admitted under (None: this thread's command's)."""
+    speed = _speed(msg)
     target = as_pose(msg.get("target"))
     dry = (
         msg.get("dry") is True
@@ -147,7 +153,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
     ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
         raise ValueError(f"move: {why}")
     epoch = (
-        live.admitted_epoch()
+        live.admitted_epoch() if epoch is None else epoch
     )  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again

@@ -23,7 +23,7 @@ from host.link import stopnote, wire
 from host.link.calmodel import Calib
 from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
-from host.base.linkvocab import AUX_KEEP, LinkError, Unanswered
+from host.base.linkvocab import AUX_KEEP, LinkError, Unanswered, board_refusal
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
@@ -581,7 +581,7 @@ class RtMachine:
         try:
             return self._require_client().rpc(cmd, params, timeout_s=2.0)
         except RtRpcRefused as e:
-            raise ValueError(str(e)) from e
+            raise board_refusal(str(e)) from e
         except RtError as e:
             raise LinkError(str(e)) from e
 
