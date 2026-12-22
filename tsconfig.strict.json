@@ -11,6 +11,7 @@
     "web/control/notice/progress.js",
     "web/control/notice/state.js",
     "web/control/plan.js",
+    "web/control/proto/hand.js",
     "web/control/routinefacts.js",
     "web/control/window/card.js",
     "web/shared/numfmt.js",
