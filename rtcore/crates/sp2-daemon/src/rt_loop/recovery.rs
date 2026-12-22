@@ -18,6 +18,64 @@ pub(super) fn running_trajectory(engine: &ControlEngine, id: u64) -> bool {
     matches!(engine.mode, ControlMode::Trajectory { id: active, .. } if active == id)
 }
 
+/// Why a trajectory start was refused, in the order `apply_cmd` judges it (`tick.rs`): the
+/// reply names the refusal (rule 13) instead of one generic rejection for every cause.
+fn trajectory_refusal_code(engine: &ControlEngine) -> &'static str {
+    if engine.traj.is_empty() {
+        "empty trajectory"
+    } else if engine.lost_pose() {
+        "lost pose"
+    } else if matches!(engine.mode, ControlMode::CrankBrake { .. }) {
+        "braking"
+    } else if !engine.commanded_at_rest() {
+        "not at rest"
+    } else if !engine.trajectory_starts_at_command() {
+        "discontinuous start"
+    } else {
+        "command rejected by control engine"
+    }
+}
+
+/// Why a pose stream was refused, in the order `apply_cmd` judges it (`tick.rs`).
+fn pose_refusal_code(engine: &ControlEngine) -> &'static str {
+    if engine.lost_pose() {
+        "lost pose"
+    } else if matches!(engine.mode, ControlMode::CrankBrake { .. }) {
+        "braking"
+    } else if matches!(engine.mode, ControlMode::Trajectory { .. }) {
+        "trajectory running"
+    } else if engine.held_without_pose() {
+        "held without a pose"
+    } else {
+        "command rejected by control engine"
+    }
+}
+
+pub(super) fn cmd_reply_code(engine: &ControlEngine, cmd: EngineCmd, ok: bool) -> &'static str {
+    if !ok {
+        return match cmd {
+            EngineCmd::StartTrajectory { .. } => trajectory_refusal_code(engine),
+            EngineCmd::SetPoseTarget { .. } => pose_refusal_code(engine),
+            _ => "command rejected by control engine",
+        };
+    }
+    match cmd {
+        EngineCmd::Stop => "stop",
+        EngineCmd::Hold => "hold",
+        EngineCmd::StartTrajectory { .. } => "started",
+        EngineCmd::SetPoseTarget { .. } => "pose",
+        EngineCmd::SetCalZero(_) => "cal set",
+    }
+}
+
+pub(super) fn recovery_reply_code(engine: &ControlEngine, ok: bool) -> &'static str {
+    if ok {
+        "start recovery"
+    } else {
+        trajectory_refusal_code(engine)
+    }
+}
+
 pub(super) fn recovery_command(
     engine: &mut ControlEngine,
     flags: &mut LinkFlags,
@@ -38,7 +96,10 @@ pub(super) fn recovery_command(
     if start {
         if plan.expires_at.is_some()
             || engine.traj.id() != traj_id
-            || !matches!(engine.mode, ControlMode::Hold { .. })
+            || !matches!(
+                engine.mode,
+                ControlMode::Hold { .. } | ControlMode::CrankHold { .. }
+            )
             || !engine.apply_cmd(EngineCmd::StartTrajectory { start_t: time.tag })
         {
             return false;
@@ -52,3 +113,6 @@ pub(super) fn recovery_command(
     plan.expires_at = Some(expires_at);
     true
 }
+
+#[cfg(test)]
+mod tests;

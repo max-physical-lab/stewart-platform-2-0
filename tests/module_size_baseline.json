@@ -11,7 +11,7 @@
  "rtcore/crates/sp2-daemon/src/link_clock.rs": 566,
  "rtcore/crates/sp2-daemon/src/link_watch.rs": 536,
  "rtcore/crates/sp2-daemon/src/rawlog.rs": 905,
- "rtcore/crates/sp2-daemon/src/rt_loop.rs": 1902,
+ "rtcore/crates/sp2-daemon/src/rt_loop.rs": 1891,
  "rtcore/crates/sp2-daemon/src/serial_handshake.rs": 796,
  "rtcore/crates/sp2-daemon/src/serial_io.rs": 1396,
  "tests/test_imu_stream_share.py": 596,
