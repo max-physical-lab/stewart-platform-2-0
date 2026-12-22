@@ -264,25 +264,33 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
             )
 
 
-# One derivation per process, shared by the three tests that call writers_by_unit(): the per-file facts do not depend on the fixpoint
-# variable (only closed() does), and the scanned files do not change while one pytest process runs, so re-deriving can only repeat it.
-_FACTS: dict[str, dict[str, tuple[bool, bool, set[str]]]] | None = None
-_WRITERS: dict[tuple[str, str], bool] | None = None
+# One derivation per scan, shared by the tests that call writers_by_unit(): the per-file facts do not depend on the fixpoint
+# variable (only closed() does), so re-deriving from the same files can only repeat it. Keyed to the scan (ROOT, SCANNED): a test
+# that repoints them at a mutated tree must not read another scan's cached verdicts.
+_FACTS: tuple[tuple[str, tuple[str, ...]], dict[str, dict[str, tuple[bool, bool, set[str]]]]] | None = None
+_WRITERS: tuple[tuple[str, tuple[str, ...]], dict[tuple[str, str], bool]] | None = None
+
+
+def _scan_key() -> tuple[str, tuple[str, ...]]:
+    return (str(ROOT), tuple(SCANNED))
 
 
 def _facts_by_file() -> dict[str, dict[str, tuple[bool, bool, set[str]]]]:
     global _FACTS
-    if _FACTS is None:
-        _FACTS = {rel: {n.name: direct(n) for n in unit_defs(ast.parse((ROOT / rel).read_text()))} for rel in SCANNED}
-    return _FACTS
+    if _FACTS is None or _FACTS[0] != _scan_key():
+        _FACTS = (
+            _scan_key(),
+            {rel: {n.name: direct(n) for n in unit_defs(ast.parse((ROOT / rel).read_text()))} for rel in SCANNED},
+        )
+    return _FACTS[1]
 
 
 def writers_by_unit() -> dict[tuple[str, str], bool]:
     """{(file, function): guarded} for every unit (top-level function or method) that writes, closed over its same-module helpers. An
     `epoch=` hand-off to a callee in another module guards only when that callee is itself guarded somewhere (a fixpoint over the names)."""
     global _WRITERS
-    if _WRITERS is not None:
-        return _WRITERS
+    if _WRITERS is not None and _WRITERS[0] == _scan_key():
+        return _WRITERS[1]
     guarded_names: frozenset[str] = frozenset()
     found: dict[tuple[str, str], bool] = {}
     for _ in range(4):
@@ -298,7 +306,7 @@ def writers_by_unit() -> dict[tuple[str, str], bool]:
         if names == guarded_names:
             break
         guarded_names = names
-    _WRITERS = found
+    _WRITERS = (_scan_key(), found)
     return found
 
 
