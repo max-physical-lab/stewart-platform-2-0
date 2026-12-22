@@ -8,7 +8,6 @@ import logging
 import math
 import threading
 import time
-from typing import Any
 
 import numpy as np
 
@@ -74,7 +73,12 @@ class SlipGuard:
                 self.streak = {}
                 return False
             machine = s.machine
-            if self._doubted_before(machine, hit):
+            # A doubt already standing says nothing new once every hit leg has tripped before; otherwise a slip takes back whole turns proven earlier.
+            doubted = machine.zeros_unverified is not None and zeros.trust_of(machine) is not zeros.ZeroTrust.WHOLE_TURNS
+            if doubted and all(self.streak[i] > self.k for i in hit):
+                return False
+            zeros.end_turns_proven(machine)
+            if doubted:
                 return False
             e = [round(float(x), 2) for x in row["e_deg"]]
             why = f"legs {hit} slipped: the camera reads them {zerocheck.row_limit(row):g}° or more off their encoders ({e}); the zeros are doubted until a camera still writes them"
@@ -92,10 +96,3 @@ class SlipGuard:
                 f"slip guard: the file's zeros marker not written ({type(err).__name__}: {err})",
             )
         return True
-
-    def _doubted_before(self, machine: Any, hit: list[int]) -> bool:
-        """Whether the zeros were doubted already, so this trip says nothing new. A slip takes back whole turns proven earlier."""
-        doubted = machine.zeros_unverified is not None and zeros.trust_of(machine) is not zeros.ZeroTrust.WHOLE_TURNS
-        if not (doubted and all(self.streak[i] > self.k for i in hit)):
-            zeros.end_turns_proven(machine)
-        return doubted
