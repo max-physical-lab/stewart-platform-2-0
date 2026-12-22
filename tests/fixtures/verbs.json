@@ -270,6 +270,15 @@
   "args": {}
  },
  {
+  "verb": "rec.auto",
+  "widget": "rec.auto",
+  "args": {
+   "on": {
+    "type": "bool"
+   }
+  }
+ },
+ {
   "verb": "camd.record",
   "widget": null,
   "args": {

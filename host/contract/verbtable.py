@@ -288,6 +288,16 @@ _ROWS: tuple[Verb, ...] = (
         summary="end the session recording: its tape and its replay document are written (the pages are told: recorded)",
     ),
     Verb(
+        "rec",
+        "auto",
+        lease="free",
+        paused_ok=True,
+        args=args("on:bool"),
+        widget="rec.auto",
+        cli="rec auto --on|--no-on",
+        summary="the automatic recording on or off (kept over a restart; a frame's host.auto_record): it writes each stretch in which the machine moves, 2 s before to 2 s after, and gives way to `rec start`, a routine or a trial",
+    ),
+    Verb(
         "camd",
         "record",
         drives=True,

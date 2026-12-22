@@ -13,7 +13,7 @@ from hwc import run as hwcrun
 
 from host import client as hc
 from host.rules import robotjson
-from host.served import realrecord, realsessionrec, runbundle, runfiles
+from host.served import autorecord, realrecord, realsessionrec, runbundle, runfiles
 from tests.livestub import live_stub
 from host.tapes import tape
 
@@ -252,17 +252,44 @@ def _auto_name(live) -> str | None:
     return rec.name if realsessionrec.auto(rec) else None
 
 
-async def _auto_rolls(cl, live) -> tuple[str, str]:
-    """The drives on start the automatic recording, `rec end` does not end it, and at MAX_S it rolls on: (the first, the second)."""
-    assert live.recs.session_rec is None  # (drives off: nothing records)
+def _shown(live) -> str | None:
+    return (realsessionrec.state(live, live.session.host.t) or {}).get("kind")
+
+
+async def _at_rest(live) -> None:
+    """The Go is over and its last setpoint is out: a move certified from here starts where it was certified."""
+    import asyncio
+
+    await until(lambda: type(live.session.host.mode).__name__ != "Go", 240)
+    was = None
+    while was is None or not np.allclose(was, live.session.host.setpoint):
+        was = np.array(live.session.host.setpoint)
+        await asyncio.sleep(0.3)
+
+
+async def _auto_rolls(cl, live, monkeypatch) -> tuple[str, str, str]:
+    """The drives on: it waits, and nothing is said to record; a move is recorded, `rec end` does not end it, stillness does; a move under
+    way at MAX_S rolls on: (the still one, the one at the limit, the one after it)."""
     await enable_when_allowed(cl)
     await until(lambda: _auto_name(live) is not None, 30)
-    first = live.recs.session_rec.name
-    assert (realsessionrec.state(live, live.session.host.t) or {})["kind"] == "auto"
-    with pytest.raises(hc.Refused, match="automatic one"):
+    assert _shown(live) is None
+    home = list(live.session.ready()[0].home)
+    await off_loop(cl.move, home, 1.0)
+    await until(lambda: _shown(live) == "auto", 60)
+    still = live.recs.session_rec.name
+    with pytest.raises(hc.Refused, match="rec auto --no-on"):
         await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
+    await until(lambda: _auto_name(live) not in (None, still) and _shown(live) is None, 240)
+    await off_loop(cl.move, [home[0], home[1], home[2] + 20.0, *home[3:]], 0.1)
+    await until(lambda: _shown(live) == "auto", 60)
+    first = live.recs.session_rec.name
+    monkeypatch.setattr(realsessionrec, "MAX_S", 0.0)
     await until(lambda: _auto_name(live) not in (None, first), 60)
-    return first, live.recs.session_rec.name
+    monkeypatch.setattr(realsessionrec, "MAX_S", 120.0)
+    await until(lambda: _shown(live) == "auto", 60)
+    second = live.recs.session_rec.name
+    await _at_rest(live)
+    return still, first, second
 
 
 def test_an_immediate_auto_handover_has_no_file_or_error(tmp_path, monkeypatch):
@@ -279,13 +306,18 @@ def test_an_immediate_auto_handover_has_no_file_or_error(tmp_path, monkeypatch):
 
 async def _auto_yields(cl, live) -> tuple[str, str]:
     """A Go records nothing of its own (the automatic recording holds it); a routine run and a session recording each take the tap, and the
-    automatic one starts again after each: (the one after the run, the one after the session recording `s1`)."""
+    automatic one waits for motion again after each: (the one a move after the run made, the one after the session recording `s1`)."""
     second = live.recs.session_rec.name
     await move_home(cl, live)
-    assert live.recs.session_rec.name == second
+    assert _shown(live) == "auto" and live.recs.session_rec.name == second
     await off_loop(lambda: cl.command(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
     await until(lambda: live.started_by is None and live.session.mode == "script", 120)
     await until(lambda: _auto_name(live) is not None and live.recs.session_rec.writable(), 30)
+    assert _shown(live) is None  # (it waits again)
+    await off_loop(cl.mode, "idle")
+    p = live.session.ready()[0]
+    await off_loop(cl.move, [p.home[0], p.home[1], p.home[2] + 20.0, *p.home[3:]], 0.1)
+    await until(lambda: _shown(live) == "auto", 60)
     third = live.recs.session_rec.name
     await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s1"}))
     assert live.recs.session_rec.name == "s1" and live.recs.session_rec.meta.get("auto") is None
@@ -316,33 +348,33 @@ def _no_tick_between(tmp_path, live, pairs) -> None:
 @pytest.mark.usefixtures("patient_emulator")
 def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recording_asked_for(tmp_path, monkeypatch):
     """#1004 on the emulated served machine (AUTO_MACHINES widened to it): the drives on start the automatic recording; `rec end` does not
-    end it; it rolls on at MAX_S with no tick lost or held twice between its segments; a routine run without `record` gets its own recording
+    end it; it ends once the machine is still, and rolls on at MAX_S with no tick lost or held twice between its segments; a routine run without `record` gets its own recording
     (the automatic one gives it the tap, again with no tick between, and starts again after it), and so does a session recording; the drives
     off end it."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realsessionrec, "AUTO_MACHINES", ("emu",))
-    monkeypatch.setattr(realsessionrec, "MAX_S", 2.0)
+    monkeypatch.setattr(autorecord, "LEAD_S", 1e6)  # (all of a stretch's ticks: the hand-over is compared tick by tick)
+    monkeypatch.setattr(autorecord, "TAIL_S", 1e6)
 
     async def go():
         async with emu_server(booted=True) as (c, _hub, live):
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)
-                first, second = await _auto_rolls(cl, live)
-                monkeypatch.setattr(realsessionrec, "MAX_S", 120.0)  # (no more rolls while the rest runs)
+                still, first, second = await _auto_rolls(cl, live, monkeypatch)
                 third, fourth = await _auto_yields(cl, live)
                 await off_loop(cl.power, "release", 30.0)
                 await until(lambda: live.recs.session_rec is None, 30)
-                got = {n: await off_loop(cl.wait_recorded, n, 240.0) for n in (first, second, third, "s1", fourth)}
+                got = {n: await off_loop(cl.wait_recorded, n, 240.0) for n in (still, first, second, third, "s1")}
                 assert {n: g["ended"] for n, g in got.items()} == {
+                    still: "still",
                     first: "limit",
                     second: "yielded",
                     third: "yielded",
                     "s1": "ended",
-                    fourth: "off",
                 }
                 (script,) = [
-                    m["name"] for m in cl.recorded if m.get("type") == "recorded" and m["name"] not in got
+                    m["name"] for m in cl.recorded if m.get("type") == "recorded" and m["name"] not in (*got, fourth)
                 ]  # the routine run's own
             finally:
                 await off_loop(cl.close)
@@ -422,7 +454,10 @@ def _watch_live(state: str, host_t: float):
     machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state))
     session = session_stub(machine=machine, host=host_stub(t=host_t))
     recs = SimpleNamespace(
-        session_rec=SimpleNamespace(name="a", t0=0.0, meta={"auto": True}), recording=None, auto_retry_t=0.0
+        session_rec=SimpleNamespace(name="a", t0=0.0, meta={"auto": True}, motion=autorecord.Motion()),
+        recording=None,
+        auto_retry_t=0.0,
+        auto=SimpleNamespace(on=True),
     )
     return SimpleNamespace(absent=False, spec="real:/dev/x", recs=recs, session=session, _out=lambda m: None)
 
@@ -474,7 +509,7 @@ def _fault_rows(events: list) -> list:
 async def _faults_mid_move_then_parks(cl, live, auto_name: str, hold_link_s: float) -> dict:
     """#1696: a follow fault (`frozen_f5`: leg 1 stops following F5, the firmware faults the board) mid-move, the
     powered hold at the fault pose, then the fault taken away, Enable again and a park to `off`. The automatic
-    recording keeps the tap through it all (the same segment, ended `off` at park's end, not at the fault)."""
+    recording of the move goes on past the fault, until the hold has been still for STILL_S."""
     import asyncio
 
     moving = asyncio.create_task(off_loop(cl.move, [0.0, 0.0, 135.0, 0.0, 0.0, 0.0], 0.1))
@@ -487,9 +522,7 @@ async def _faults_mid_move_then_parks(cl, live, auto_name: str, hold_link_s: flo
         pass
     fault_at = live.session.clock.now()
     await until(lambda: live.session.clock.now() >= fault_at + hold_link_s, 180)
-    assert live.recs.session_rec is not None and live.recs.session_rec.name == auto_name, (
-        "the automatic recording ended at the fault"
-    )
+    assert live.recs.session_rec is not None, "the automatic recording ended at the fault"
     live.session.emulator.command("fault 1 frozen_f5 off")
     await enable_when_allowed(cl)
     await until(lambda: (st := live.session.machine.status()).state == "on" and not st.fault, 120)
@@ -501,12 +534,11 @@ async def _faults_mid_move_then_parks(cl, live, auto_name: str, hold_link_s: flo
 @pytest.mark.usefixtures("patient_emulator")
 def test_the_automatic_recording_holds_through_a_fault_until_park(tmp_path, monkeypatch):
     """#1696 on the emulated served machine (AUTO_MACHINES widened to it): a follow fault mid-move leaves the
-    machine powered at the fault pose. The automatic recording keeps the tap through the fault and the held
-    period, the fault's diagnosis rows land in its events, and it ends `off` only when park releases the drives
-    at the park pose."""
+    machine powered at the fault pose. The automatic recording of the move holds the fault, its diagnosis rows and TAIL_S after the last
+    motion, and ends `still`, not at the fault; the park that follows is a stretch of its own."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realsessionrec, "AUTO_MACHINES", ("emu",))
-    hold_link_s = 4.0  # link s held at the fault pose before the fault is taken away
+    hold_link_s = autorecord.STILL_S + 2.0  # link s held at the fault pose before the fault is taken away
 
     async def go():
         async with emu_server(booted=True) as (c, _hub, live):
@@ -514,20 +546,21 @@ def test_the_automatic_recording_holds_through_a_fault_until_park(tmp_path, monk
             try:
                 await off_loop(cl.claim)
                 await enable_when_allowed(cl)
-                await until(lambda: _auto_name(live) is not None, 30)
-                auto_name = live.recs.session_rec.name
                 await move_home(cl, live)
-                assert live.recs.session_rec.name == auto_name
+                await until(lambda: _auto_name(live) is not None and _shown(live) is None, 60)
+                auto_name = live.recs.session_rec.name
                 got = await _faults_mid_move_then_parks(cl, live, auto_name, hold_link_s)
-                assert got["ended"] == "off"  # (at park's end, not at the fault)
+                assert got["ended"] == "still"
+                await until(lambda: any(m.get("ended") == "off" for m in cl.recorded), 240)
             finally:
                 await off_loop(cl.close)
         doc = hwcrun.read(tmp_path / "runs" / f"{auto_name}.json", robotjson.robot_of(realrecord_rig()))
         events = doc["meta"]["events"]
         fault_rows = _fault_rows(events)
         assert fault_rows, [e["kind"] for e in events]  # (the diagnosis rows are in the tape)
-        assert doc["t"][-1] - fault_rows[0]["t"] >= hold_link_s - 1.0  # (the held period's ticks are recorded)
+        after = doc["t"][-1] - fault_rows[0]["t"]
+        assert 0.8 * autorecord.TAIL_S <= after < hold_link_s  # (the hold's first seconds, not all of it)
         assert events[0]["kind"] == "rec_start" and events[-1]["kind"] == "rec_end"
-        assert events[-1].get("ended") == "off" and events[-1]["t"] >= fault_rows[0]["t"] + hold_link_s - 1.0
+        assert events[-1].get("ended") == "still"
 
     run(go(), 900)

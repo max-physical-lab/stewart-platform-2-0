@@ -56,6 +56,7 @@ JOB_STOP = (
 REC = (
     ("rec", "start"),
     ("rec", "end"),
+    ("rec", "auto"),
     ("runs", "list"),
 )  # 12-02: the session recording and the runs' list, every page's (passive: they tap or read, move nothing: host/served/realsessionrec.py, host/served/realruns.py)
 ROUTINES_FREE = (
@@ -161,6 +162,7 @@ def test_derived_policy_equals_previous_except_listed():
             ("cal", "history"),
             ("cal", "diff"),
             ("cal", "vision"),
+            ("rec", "auto"),
             ("rec", "end"),
             ("runs", "list"),
             ("runs", "delete"),
