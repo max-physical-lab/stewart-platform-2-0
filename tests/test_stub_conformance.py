@@ -28,6 +28,7 @@ STUBS = {  # builder in tests/livestub.py -> the product file and class it stand
 OTHERS = {
     "snapshot_of",
     "stops_for",
+    "freeze_ack_client",
     "CommandEpoch",
     "LeaseStub",
 }  # no product class of this repo behind them (LeaseStub: hwc's Lease)
