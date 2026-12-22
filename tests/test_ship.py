@@ -218,9 +218,7 @@ def test_ship_refuses_a_red_reached_test_with_nothing_pushed(tmp_path: Path):
 
 def test_ship_reruns_a_failed_test_once_and_names_it(tmp_path: Path):
     """A test red once and green on its rerun ships, named on stderr. Mutant: no rerun (the ship refuses)."""
-    r, _, _ = _ship_scenario(
-        tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=-1
-    )
+    r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=-1)
     assert r.returncode == 0, (r.stdout, r.stderr)
     assert "green on its rerun" in r.stderr and "tests/test_x.py" in r.stderr, r.stderr
     runs = (tmp_path / "bin/test.log").read_text().splitlines()
