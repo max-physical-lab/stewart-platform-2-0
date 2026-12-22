@@ -16,7 +16,7 @@ import { bindLock } from './gate/bind.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
 import { makeMotor } from './power/motor.js';
-import { calibrateButton, calibrating, failureOf, stepOf, trouble } from './power/recovery.js';
+import { calibrateButton, calibrating, failureOf, offered, stepOf, trouble } from './power/recovery.js';
 
 export { ARM_MS };
 const NOT_NOW = 'Not possible now';
@@ -175,7 +175,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     if (wasRunning && !running && !fix)
       sayEnd(f, failed);
     wasRunning = running;
-    calibrate.show({ running, failed: fix && failed !== null, primary: fix });
+    calibrate.show({ running, failed: fix && failed !== null, primary: fix, here: offered(f) });
   }
   function sayEnd(f, failed) {
     if (failed)

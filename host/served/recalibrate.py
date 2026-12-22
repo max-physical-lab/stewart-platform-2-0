@@ -76,8 +76,13 @@ class Recalibrate:
         self._near = False
         self._held_back = ""  # why the last move home did not start
 
-    def view(self) -> dict:
-        """The frame's `recalibrate`."""
+    def _seen(self) -> bool:
+        return self.live.vision is not None and not self.live.vision.emulated
+
+    def view(self) -> dict | None:
+        """The frame's `recalibrate`; None: no camera sees this machine, so there is nothing to offer."""
+        if not self._seen():
+            return None
         return {"running": self.running, "step": self.step, "result": self.result}
 
     def refusal(self, msg: dict, policy, stop: bool) -> str | None:
@@ -100,7 +105,7 @@ class Recalibrate:
 
     def start(self, page, issuer: tuple, epoch: int) -> None:
         live = self.live
-        if live.vision is None or live.vision.emulated:
+        if not self._seen():
             raise ValueError("calrun.recalibrate: this machine has no camera that sees it")
         with self._lock:
             if self.running:

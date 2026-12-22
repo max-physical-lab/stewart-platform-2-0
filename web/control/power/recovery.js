@@ -11,7 +11,9 @@ const ENDED = Object.freeze({ stopped: null, no_camera: 'Camera offline', no_vie
   no_leg: 'A leg isn\'t responding', taken: 'Someone else took control', disconnected: 'Machine disconnected', not_settled: 'Couldn\'t confirm the position' });
 const FAILED = 'Calibration failed';
 
-const job = (f) => f.host.recalibrate ?? null; // none on a simulated machine: its angles need no camera
+const job = (f) => f.host.recalibrate ?? null;
+/** Whether Calibrate is offered: the host says null where no camera sees the machine (a simulated one). */
+export const offered = (f) => f.host.recalibrate !== null;
 /** Whether the calibration runs. */
 export const calibrating = (f) => job(f)?.running === true;
 /** The running step in words, null while none runs. */
@@ -67,12 +69,12 @@ export function calibrateButton({ send, gate, refuse }) {
   };
   return {
     start, stop, paint,
-    show({ running, failed, primary }) {
+    show({ running, failed, primary, here = true }) {
       again = failed;
       start.classList.toggle('primary', primary);
       if (start.dataset.absent === undefined) {
         const from = running ? start : stop, focused = !from.hidden && document.activeElement === from;
-        start.hidden = running;
+        start.hidden = running || !here;
         stop.hidden = !running;
         if (focused)
           (running ? stop : start).focus(); // the button under the keyboard went: its other face takes the focus
