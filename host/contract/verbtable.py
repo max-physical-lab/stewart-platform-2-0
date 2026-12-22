@@ -409,6 +409,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "fan",
         "set",
+        coalesced=True,
         args=args("level:num[0,1]@"),
         widget="fan.set",
         cli="fan set LEVEL",
@@ -417,6 +418,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "fan",
         "get",
+        coalesced=True,
         lease="free",
         cli="fan get",
         summary="the cooling fan's state as the G474 reports it (target and pin duty, per mille; kick while the start-up runs)",
@@ -425,6 +427,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "light",
         "set",
+        coalesced=True,
         args=args("level:num[0,1]@ live?:bool"),
         widget="light.set",
         cli="light set LEVEL [--live|--no-live]",
@@ -433,6 +436,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "light",
         "get",
+        coalesced=True,
         lease="free",
         cli="light get",
         summary="the lamp's level as the G474 reports it",

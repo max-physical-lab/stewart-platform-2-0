@@ -1,29 +1,22 @@
-// A hand on a control that the machine follows as it moves (a slider dragged): the newest value goes at once, the next as soon as the one before it is
-// answered, and those in between are never sent. So the line sets the pace by itself, nothing queues up behind the hand, and the last value always arrives.
-import { inflight } from './inflight.js';
+// A hand on a control that the machine follows as it moves (a slider dragged), told the way Stream tells a pose: the newest value once an animation frame,
+// none waiting for the answer to the one before. The answers come behind the frames the page plays out (web/control/playout.js), so a pace set by them is
+// a slow one. A host that falls behind takes only the latest (the rows' `coalesced`), so nothing queues up behind the hand and the last value always arrives.
 
-/** @template T @param {string} key the command's key (`light.set`) @param {(v: T) => boolean} tell sends one value: false, it was not sent
- *  @returns {(v: T) => void} the hand's next value */
-export function followHand(key, tell) {
-  let next = /** @type {{ v: T } | null} */ (null), asking = false;
-  const go = () => {
-    if (asking || !next)
+/** @template T @param {(v: T) => void} tell sends one value @returns {(v: T) => void} the hand's next value: the first at once, then one a frame */
+export function followHand(tell) {
+  let next = /** @type {{ v: T } | null} */ (null), frame = 0;
+  const step = () => {
+    frame = 0;
+    if (!next)
       return;
     const { v } = next;
     next = null;
-    asking = true;
-    asking = tell(v);
+    frame = requestAnimationFrame(step);
+    tell(v);
   };
-  inflight.on((k, e) => {
-    if (k !== key || e?.state === 'asking')
-      return;
-    asking = false;
-    if (e?.state !== 'shown')
-      next = null; // refused, or nothing answered: what the hand asked meanwhile would meet the same
-    go();
-  });
   return (v) => {
     next = { v };
-    go();
+    if (!frame)
+      step();
   };
 }

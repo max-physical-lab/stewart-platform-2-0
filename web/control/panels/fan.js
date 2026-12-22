@@ -20,8 +20,8 @@ const LEVEL_STEP = 0.005; // finer than the slider's pixels: the level moves as 
  *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `whileMoving` what a level sent mid-drag carries, `say` the card's one line. */
 function outputRow(send, gate, say, { kind: type, mark, title, levelName, on, whileMoving = {} }) {
   let board = null; // the board's last answer (null: none yet, or it did not answer)
-  // every level goes one way, the newest as soon as the last is answered (proto/hand.js); `moving`: the hand is still on the slider
-  const follow = followHand(`${type}.set`, ({ v, moving }) => ask('set', { level: v, ...(moving ? whileMoving : {}) }));
+  // every level goes one way, the newest each animation frame (proto/hand.js); `moving`: the hand is still on the slider
+  const follow = followHand(({ v, moving }) => ask('set', { level: v, ...(moving ? whileMoving : {}) }));
   // the switch: pressed means the board says on; a press asks, and the answer repaints it (set() in `reply`), so it reverts here first
   const sw = toggle({ label: title, onChange: (want) => {
     sw.set(!want);
