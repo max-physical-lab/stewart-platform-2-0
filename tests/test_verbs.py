@@ -112,6 +112,10 @@ DELIBERATE = {
         {"calrun", "target", "park", "camd"},
         {"record"},
     ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12); camd: control under the lease (#1212)
+    ("coalesced", "real"): (
+        {"fan", "light"},
+        set(),
+    ),  # 12-22: a slider dragged sends a level each animation frame, as stream does; a busy host takes the latest
     ("with_action", "real"): (
         {
             "claim",
