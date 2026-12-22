@@ -256,7 +256,7 @@ test('the script loop stops with the gate\'s reason, and sends no Run, while the
   confirmed(running);
   c.frame(running);
   facts.paused = true;
-  c.recorded({ name: 'sway-1', ended: 'done' }); // finished: the loop would run it again
+  c.ended({ name: 'sway-1', ended: 'done' }); // finished: the loop would run it again
   assert.equal(sent.length, 1, 'the loop sends nothing while paused');
   assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === WHY.paused), 'the reason is shown');
 });

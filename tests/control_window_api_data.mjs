@@ -41,7 +41,7 @@ export const SNAPSHOT = {
   'refusals': ['forget:function', 'frame:function', 'refused:function'],
   'reload': ['hello:function', 'root:object'],
   'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'remove:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
-  'script': ['cancel:function', 'failed:function', 'forget:function', 'frame:function', 'mini:object', 'recorded:function', 'root:object', 'routines:function'],
+  'script': ['cancel:function', 'ended:function', 'failed:function', 'forget:function', 'frame:function', 'mini:object', 'recorded:function', 'root:object', 'routines:function', 'unwritten:function'],
   'sw': ['lock:function', 'retitle:function', 'root:object', 'show:function'],
   'timeline': ['home:function', 'limits:function', 'update:function'],
   'wanted': ['mark:function', 'take:function'],
@@ -55,7 +55,7 @@ export const SNAPSHOT = {
 // the test reads its object through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
 export const NOT_WINDOWS = ['deep', 'F', 'P', 'sample', 'ball', 'mode', 'plateTop', 'shown', 'store', 'target', 'modeCtl', 'modeOf', 'modesOf', 'powered', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
-export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'recorded', 'runs', 'refused', 'fan', 'error', 'down', 'linkUp'];
+export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'ended', 'recorded', 'runs', 'refused', 'fan', 'error', 'down', 'linkUp'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {
@@ -422,6 +422,7 @@ export const UNITS = {
     'newer',
     'store.get',
     'inflight.reply',
+    'script.ended',
     'recorder.recorded',
     'script.recorded',
     'recorder.runs',
@@ -431,6 +432,7 @@ export const UNITS = {
     'log',
     'power.alert',
     'errorWords',
+    'script.unwritten',
     'built.restarted',
     'forgetHost',
     'power.reset',

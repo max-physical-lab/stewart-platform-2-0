@@ -36,7 +36,7 @@ test('the loop goes on across a hello: a shown run stays shown when the new sess
   confirmed(running);
   c.frame(running);
   inflight.clear(); // the hello (web/control/main.js forget)
-  c.recorded({ name: 'sway-1', ended: 'done' }); // finished: looped
+  c.ended({ name: 'sway-1', ended: 'done' }); // finished: looped
   assert.equal(sent.length, 2, 'the loop re-runs after the hello');
 });
 

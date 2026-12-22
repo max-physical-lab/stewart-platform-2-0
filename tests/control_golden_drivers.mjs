@@ -142,7 +142,7 @@ function renewals(hello, times) {
 }
 
 // ---- script loop (scriptcard.js): the run, then the frames: the host's elapsed of the run ----
-/** a looped run that ended as `ended` says (the host's `recorded`) */
+/** a looped run that ended as `ended` says (the host's `ended`) */
 function loopAfter(ended) {
   const { link, wire } = line();
   const c = scriptCard(link.send, undefined, laneFor());
@@ -152,7 +152,7 @@ function loopAfter(ended) {
   box.dispatchEvent(new Event('change'));
   click(c.root, 'Run');
   c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 }, recording: { name: 'sway-1', kind: 'script', t: 3 } } })); // running
-  c.recorded({ name: 'sway-1', ended });
+  c.ended({ name: 'sway-1', ended });
   return wire();
 }
 
@@ -246,7 +246,7 @@ export const drivers = {
     box.dispatchEvent(new Event('change'));
     click(c.root, 'Run');
     c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 }, recording: { name: 'sway-1', kind: 'script', t: 3 } } })); // running
-    c.recorded({ name: 'sway-1', ended: 'done' }); // it finished: the re-run
+    c.ended({ name: 'sway-1', ended: 'done' }); // it finished: the re-run
     return wire();
   },
 
