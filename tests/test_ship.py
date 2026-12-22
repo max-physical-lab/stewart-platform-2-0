@@ -224,4 +224,3 @@ def test_ship_reruns_a_failed_test_once_and_names_it(tmp_path: Path):
     assert "green on its rerun" in r.stderr and "tests/test_x.py" in r.stderr, r.stderr
     runs = (tmp_path / "bin/test.log").read_text().splitlines()
     assert len(runs) == 2 and runs[1].endswith("tests/test_x.py"), runs
-
