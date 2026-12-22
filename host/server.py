@@ -35,6 +35,7 @@ from pathlib import Path
 
 from host import jsonlog
 from host.base import heap, threadqos
+from host.base.buildid import BUILD
 from aiohttp import web
 from hwc.serve import gzipped
 from hwc.serve.access import LOCAL, Allow
@@ -83,6 +84,16 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
 async def index(_request: web.Request) -> web.Response:
     """The machine's address opens its one page for a person: it watches until a command is pressed (the lease), and switches machine."""
     raise web.HTTPFound("/control.html")
+
+
+async def page(request: web.Request) -> web.Response:
+    """One of the pages, stamped with the build this host runs: the page loads itself again once its host runs another (web/shared/fresh.js).
+    It carries no validator, so a browser asks for all of it every time and never shows a page an older host stamped."""
+    f = WEB / f"{request.match_info['page']}.html"
+    if not f.is_file():
+        raise web.HTTPNotFound()
+    stamp = f'<head>\n<meta name="build" content="{BUILD}">' if BUILD else "<head>"
+    return web.Response(text=f.read_text(encoding="utf-8").replace("<head>", stamp, 1), content_type="text/html")
 
 
 async def robot(_request: web.Request) -> web.Response:
@@ -238,6 +249,7 @@ def make_app(
         else:
             _register(app, routetable.rows(machine.kind, name), MOUNTS[name](ctx))
     app.router.add_get("/", index)
+    app.router.add_get(r"/{page:[\w-]+}.html", page)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
     app.router.add_get(
         "/{name:.+}", gzipped.handler(WEB, min_size=1024, keep=16)
