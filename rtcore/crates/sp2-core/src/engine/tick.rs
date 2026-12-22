@@ -531,9 +531,7 @@ impl ControlEngine {
         self.last_sent = None;
         self.accel.reset();
         self.switch.reset();
-        self.mode = ControlMode::Hold {
-            pose: self.setpoint,
-        };
+        self.mode = ControlMode::Hold { pose: self.setpoint };
     }
 
     fn output(
