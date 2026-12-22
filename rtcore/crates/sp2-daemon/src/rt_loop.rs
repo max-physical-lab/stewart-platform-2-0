@@ -29,9 +29,12 @@ use crate::protocol::{
 use crate::serial_io::{RtToSerial, SerialToRt};
 use crate::stop_owed::{StopCause, StopSignal};
 
+mod recovery;
+
+use recovery::{recovery_command, running_trajectory, valid_recovery_lease};
+
 const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
-const MAX_RECOVERY_LEASE_S: f64 = 0.30;
 
 /// Staged trajectory sent from `ipc-bridge` to `rt-tick` before `StartTrajectory`.
 /// Returned via `traj_recycle_tx` so `rt-tick` NEVER deallocates the `Vec`.
@@ -187,15 +190,6 @@ struct StepTimes {
     mono: f64,
 }
 
-fn valid_recovery_lease(mono: f64, expires_at: f64) -> bool {
-    let remaining = expires_at - mono;
-    remaining > 0.0 && remaining <= MAX_RECOVERY_LEASE_S
-}
-
-fn running_trajectory(engine: &ControlEngine, id: u64) -> bool {
-    matches!(engine.mode, ControlMode::Trajectory { id: active, .. } if active == id)
-}
-
 fn expire_recovery(engine: &mut ControlEngine, flags: &LinkFlags, mono: f64) -> bool {
     let Some(plan) = flags.recovery else {
         return false;
@@ -208,41 +202,6 @@ fn expire_recovery(engine: &mut ControlEngine, flags: &LinkFlags, mono: f64) -> 
         return true;
     }
     false
-}
-
-fn recovery_command(
-    engine: &mut ControlEngine,
-    flags: &mut LinkFlags,
-    time: StepTimes,
-    traj_id: u64,
-    expires_at: f64,
-    start: bool,
-) -> bool {
-    let Some(plan) = flags.recovery.as_mut().filter(|plan| plan.id == traj_id) else {
-        return false;
-    };
-    if plan.completed {
-        return !start; // the host still monitors until the platform settles at Home
-    }
-    if !valid_recovery_lease(time.mono, expires_at) {
-        return false;
-    }
-    if start {
-        if plan.expires_at.is_some()
-            || engine.traj.id() != traj_id
-            || !matches!(engine.mode, ControlMode::Hold { .. })
-            || !engine.apply_cmd(EngineCmd::StartTrajectory { start_t: time.tag })
-        {
-            return false;
-        }
-        engine.trim.frozen = true;
-    } else if !running_trajectory(engine, traj_id)
-        || !plan.expires_at.is_some_and(|prior| expires_at > prior)
-    {
-        return false;
-    }
-    plan.expires_at = Some(expires_at);
-    true
 }
 
 /// Steps 1–3 of one tick: fold in the serial status (every STATUS frame judged, the freshest kept), stage uploaded
