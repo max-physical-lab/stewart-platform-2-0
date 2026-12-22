@@ -3,6 +3,7 @@
 # after the merge or rebase (jobdesk land runs it).
 tests/verb_rows.json merge=regen linguist-generated=true
 tests/fixtures/verbs.json merge=regen linguist-generated=true
+tests/board_states.json merge=regen linguist-generated=true
 tests/power_states.json merge=regen linguist-generated=true
 tests/fixtures/refusals.json merge=regen linguist-generated=true
 firmware/g474/test/vectors.h merge=regen linguist-generated=true

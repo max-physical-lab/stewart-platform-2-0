@@ -156,7 +156,7 @@ class Keeper:
             None  # the last sample that did not jump a turn; None until a pass has judged the file
         )
         self._jumps = 0  # the link's relabel count at that sample (host/rtclient/machine.py `jumps`)
-        self._mark: tuple[
+        self.mark: tuple[
             int, ...
         ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
@@ -194,12 +194,12 @@ class Keeper:
         with self._lk:
             clean = is_rotation_alarm(self.held) or (
                 self.held is None
-                and not self._mark
+                and not self.mark
                 and self.machine.hold_enable is None
                 and not self.paused
                 and self._followed(self.machine.jumps)
             )
-            self._mark = tuple(sorted({*self._mark, *legs}))
+            self.mark = tuple(sorted({*self.mark, *legs}))
             if clean and rotation:
                 self._hold(f"{ROTATION_ALARM}: {why}, or the whole machine was turned", legs)
             else:
@@ -241,12 +241,12 @@ class Keeper:
                 self.seq += 1
                 changed = self.held is not held or m.jumps != jumps
                 if changed:
-                    self._mark = tuple(range(wire.N))
+                    self.mark = tuple(range(wire.N))
             if changed:
                 self._write_mark()  # (the file just written says no doubt)
                 raise ValueError("the machine's state changed meanwhile: read the warning again")
             with self._lk:
-                self._trail, self._jumps, self._mark = tuple(q), jumps, ()
+                self._trail, self._jumps, self.mark = tuple(q), jumps, ()
                 self.pacer.wrote(self.clock.now(), q)
                 self._marked = False
                 self._lift()
@@ -397,7 +397,7 @@ class Keeper:
 
     def _write_mark(self) -> None:
         """Under `_wlk`: the reference keeps its pose and names the legs in doubt, so a session after this one holds them too."""
-        if not (legs := self._mark) or (last := c.read_last_pose(self.path, self.frame())) is None:
+        if not (legs := self.mark) or (last := c.read_last_pose(self.path, self.frame())) is None:
             return
         try:
             c.write_last_pose(
@@ -408,7 +408,7 @@ class Keeper:
             return
         with self._lk:
             self.seq += 1
-            self._mark = tuple(i for i in self._mark if i not in legs)
+            self.mark = tuple(i for i in self.mark if i not in legs)
         self._note("write", seq=self.seq, why="doubt")
 
     def _sample(self, flush: bool = False) -> tuple[list[float], float, str | None, c.Frame, bool] | None:
@@ -485,7 +485,7 @@ class Keeper:
     def _unproved(self, proved: Sequence[int]) -> tuple[int, ...]:
         """The legs in doubt (held, or marked in the file, whatever its frame) that a commit proving `proved` leaves in doubt."""
         last = c.read_last_pose(self.path)
-        return tuple(sorted({*self.doubted, *self._mark, *(() if last is None else last.doubt)} - set(proved)))
+        return tuple(sorted({*self.doubted, *self.mark, *(() if last is None else last.doubt)} - set(proved)))
 
     def seed(
         self, calib: Calib, rev: int | None, angles: Sequence[float] | None = None, proved: Sequence[int] = ()
@@ -515,7 +515,7 @@ class Keeper:
                     (tuple(q) if angles is None else None),
                     m.jumps,
                 )  # (given angles are not reads that were followed)
-                self._mark = ()
+                self.mark = ()
                 self.pacer.wrote(self.clock.now(), q)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
                 self._lift()
