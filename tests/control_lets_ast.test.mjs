@@ -23,8 +23,7 @@ const ALLOW_BUILD = new Map([
   ['plateTop', 'the plant\'s plate height at the last hello; compared at the next one'],
   ['shown', 'the last drawn pose and joints (the redraw check); written and read by the frame handler only'],
   ['pose', 'the pose panel, late-bound: built below; the wiring above reads it only inside callbacks'],
-  ['inspect', 'the inspect panel, late-bound: built below; the pick and move wiring read it inside callbacks'],
-  ['pick', 'the pick panel, late-bound: attachPick needs inspect.show; inspect\'s callbacks read it after attach'],
+  ['pick', 'the pick panel, late-bound: attachPick needs partView.show; its callback reads it after attach'],
   ['refit', 'the phone\'s refit, late-bound: phoneShell\'s onCover needs it before frameIn returns it'],
 ]);
 

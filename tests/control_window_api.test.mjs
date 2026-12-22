@@ -85,7 +85,7 @@ if (process.env.UPDATE_WINDOW_API) {
     SNAPSHOT: `{\n${snapshot}}`,
     API: row(kept(API, Object.keys(page.api))),
     UNITS: tree(Object.fromEntries([...units].map(([k, u]) => [k, u.stages ? { calls: u.calls } : u.calls]))),
-    DESK: row(namesOf(win.desk)), DESK_TABS: row(namesOf(win.desk.tabs)), DESK_WIN: row(namesOf(win.collision)),
+    DESK: row(namesOf(win.desk)), DESK_TABS: row(namesOf(win.desk.tabs)), DESK_WIN: row(namesOf(win.catcher.card.win)),
     EVENTS: row([...new Set(LISTENED)].sort()),
   };
   const url = new URL('./control_window_api_data.mjs', import.meta.url);
@@ -175,7 +175,7 @@ test('desk.add takes its body as an array (desk.add spreads it); a single node i
 });
 
 test('desk windows (the desk\'s add): the members the window has', () => {
-  for (const w of [win.collision, win.catcher.card.win]) sameSet('a desk window', DESK_WIN, namesOf(w));
+  for (const w of [win.catcher.card.win]) sameSet('a desk window', DESK_WIN, namesOf(w));
 });
 
 test('event listeners: the page registers exactly these event types (a misspelt type is a new one)', () => {

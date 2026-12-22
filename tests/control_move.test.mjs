@@ -15,60 +15,35 @@ beforeEach(() => inflight.clear()); // each test is a fresh page
 const { movePanel } = await import('../web/control/move.js');
 
 function card({ up = true } = {}) {
-  const sent = [], checks = [];
+  const sent = [];
   const p = movePanel({ reason: laneFor(),  running: () => up, go: (target, speed) => cmd.run((m) => sent.push([m.target, m.speed]), 'move', null, { target, speed }),
-    getTarget: () => [1, 2, 3, 0, 0, 0],
-    check: () => checks.push(1) });
+    getTarget: () => [1, 2, 3, 0, 0, 0] });
   const [job, status, info] = p.notes;
   const go = p.tail[1];
-  return { p, sent, checks, go, status: () => status.textContent, info: () => info.textContent, tone: () => status.className,
+  return { p, sent, go, status: () => status.textContent, info: () => info.textContent, tone: () => status.className,
     job: () => (job.hidden ? '' : job.textContent) };
 }
 const PLAN = { T: 1.25, Tmin: 0.5, binding: { kind: 'speed', leg: 2 } };
 const click = (b) => b.dispatchEvent(new Event('click'));
 
-test('Go checks the target first when it has no verdict, and goes when the verdict is clear', () => {
+test('Go sends the target at once: whether the way is clear is the host\'s to say, and its refusal is on the line', () => {
   const c = card();
   click(c.go);
-  assert.equal(c.status(), 'Checking…');
-  assert.equal(c.checks.length, 1);
-  assert.equal(c.sent.length, 0);
-  c.p.verdict('clear'); // the check came back
   assert.equal(c.status(), '');
   assert.match(c.job(), /^Planning$/); // sent: planning until the host answers
   assert.deepEqual(c.sent, [[[1, 2, 3, 0, 0, 0], 0.6]]); // the speed slider's 60 %
-  click(c.go); // a verdict stands: no new check
-  assert.equal(c.checks.length, 1);
+  click(c.go);
   assert.equal(c.sent.length, 1, 'a second Go while this one plans is not sent again (proto/inflight.js)');
+  c.p.failed('Out of reach');
+  assert.equal(c.status(), 'Out of reach');
+  assert.equal(c.job(), '');
 });
 
-test('a collision or an unreachable target is no Go; not connected is said, not sent', () => {
-  const c = card();
-  c.p.verdict('collides');
-  click(c.go);
-  assert.match(c.status(), /collides/);
-  c.p.verdict('unreachable');
-  click(c.go);
-  assert.match(c.status(), /Out of reach/);
-  assert.equal(c.sent.length, 0);
+test('not connected is said, not sent', () => {
   const off = card({ up: false });
-  off.p.verdict('clear');
   click(off.go);
   assert.equal(off.status(), 'Not connected');
   assert.equal(off.sent.length, 0);
-});
-
-test('verdict(null) while Go waits for it: that Go is gone and the line stops saying it waits', () => {
-  const c = card();
-  click(c.go);
-  assert.equal(c.status(), 'Checking…');
-  c.p.verdict(null); // the target moved under the check
-  assert.equal(c.status(), '');
-  c.p.verdict('clear'); // a verdict arriving later is not the Go that was dropped
-  assert.equal(c.sent.length, 0);
-  c.p.progress({ progress: 0.5 }, null); // another page's move: shown, and a null verdict does not wipe it
-  c.p.verdict(null);
-  assert.equal(c.job(), 'Moving 50 %');
 });
 
 test('this page\'s Go: planned, moving N %, then Arrived (a move shorter than a frame is arrived too)', () => {
@@ -112,7 +87,6 @@ test('another page\'s move is shown while it moves and leaves the line empty whe
 test('a move being certified and planned is shown by stage, and its end does not read as an arrival', () => {
   const c = card();
   click(c.go);
-  c.p.verdict('clear');
   c.p.progress(null, { percent: 40, stage: 'walking' });
   assert.match(c.job(), /^Planning 40 %$/);
   c.p.progress(null, { stage: 'the worker is building' }); // not started: why, the bar with no measure
@@ -147,29 +121,24 @@ test('a Go refused, a mode change: the line and the plan are cleared', () => {
 
 test('Go before the sliders\' latest pose is decided waits for it and goes to it, not to the target before it', () => {
   let ready = false, target = [0, 0, 0, 0, 0, 0];
-  const sent = [], checks = [];
+  const sent = [];
   const p = movePanel({ reason: laneFor(),  running: () => true, go: (t, speed) => sent.push([t, speed]), getTarget: () => target,
-    check: () => checks.push(1), decided: () => ready });
-  p.verdict('clear'); // the old target's verdict
+    decided: () => ready });
   click(p.tail[1]); // the sliders were just set: the host has not answered yet
   assert.equal(sent.length, 0);
   assert.equal(p.notes[1].textContent, 'Checking…');
   p.decision(); // a decision on an older input: still not the latest
   assert.equal(sent.length, 0);
   target = [1, 2, 3, 0, 0, 0];
-  p.verdict(null); // the target changed (web/control/inspect.js onPose: clear)
   ready = true;
   p.decision();
-  assert.equal(checks.length, 1); // the new target is checked first
-  p.verdict('clear');
   assert.deepEqual(sent, [[[1, 2, 3, 0, 0, 0], 0.6]]);
 });
 
 test('Escape drops a Go waiting for the sliders\' decision', () => {
   let ready = false;
   const sent = [];
-  const p = movePanel({ reason: laneFor(),  running: () => true, go: (t) => sent.push(t), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, decided: () => ready });
-  p.verdict('clear');
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: (t) => sent.push(t), getTarget: () => [0, 0, 0, 0, 0, 0], decided: () => ready });
   click(p.tail[1]);
   p.escape();
   ready = true;
@@ -181,7 +150,7 @@ test('Escape drops a Go waiting for the sliders\' decision', () => {
 // the speed's tooltip is the retitle the panel sets on the kit slider: present on the range at build, and it stays (with the readout
 // following) through a drag, so the drag does not clear the tooltip the page gives it
 test('the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag', () => {
-  const p = movePanel({ reason: laneFor(),  running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0] });
   const range = p.tail[0].querySelector('input'), out = p.tail[0].querySelector('output');
   const tip = 'Speed: 100 % is the fastest the motors allow';
   assert.equal(range.getAttribute('title'), tip);

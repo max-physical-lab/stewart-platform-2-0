@@ -18,8 +18,8 @@ export const isSlider = (m) => m === 'stream' || m === 'move'; // the target is 
 
 /**
  * @param {{ store: { get: () => any, setMode: (m: any) => void }, fx: Record<string, (...a: any[]) => any> }} o
- * fx: knows(m) whether the host has mode m; pick(m) its template; collision(on); moveShow(on); catcherShow(on); machineReset();
- * moveCancel(); scriptCancel(); inspectClear(); sendMode(m); hint(m); redraw(); streaming(on); adoptEnter(m); idle(); adoptDrop();
+ * fx: knows(m) whether the host has mode m; pick(m) its template; moveShow(on); catcherShow(on); machineReset();
+ * moveCancel(); scriptCancel(); sendMode(m); hint(m); redraw(); streaming(on); adoptEnter(m); idle(); adoptDrop();
  * leads(); retell()
  */
 export function createModeController({ store, fx }) {
@@ -33,14 +33,11 @@ export function createModeController({ store, fx }) {
     store.setMode(m);
     const slider = isSlider(m);
     fx.pick(m); // its template: six axes (Stream, Move), the menu (Script), Auto's words, Hold's
-    fx.collision(slider);
     fx.moveShow(m === 'move');
     fx.catcherShow(m === 'balance');
     fx.machineReset();
     fx.moveCancel();
     fx.scriptCancel();
-    if (!slider)
-      fx.inspectClear(); // no target of the user's to check: the heat map goes
     if (send)
       fx.sendMode(m);
     if (slider) {

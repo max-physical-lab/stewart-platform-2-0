@@ -2,8 +2,7 @@
 // target with the sliders (the ghost moves, the machine does not), then Go — the host plans a minimum-jerk move from
 // its current setpoint, at rest (host/rules/plan.py), and runs it. One knob, speed: the
 // fraction of the fastest move the drives allow (100 % = the plan's T_min).
-// Go needs a target that was checked collision-free (the straight path between
-// is not checked); it checks first when the verdict is missing. Go while the sliders' latest pose is still the
+// Whether the target and the way to it are clear is the host's to say (it certifies the whole way, host/served/realmove.py): a Go it refuses is said here. Go while the sliders' latest pose is still the
 // host's to decide (target.js: answered, not yet sure) waits for that decision and goes to it, never to the
 // target before it (Go right after the sliders were set sent the old target).
 // The job's row (ui.js progressRow) is this Go's live progress: its planning (the host's stages as the frames say them, `certifying`:
@@ -17,10 +16,10 @@ import { endWord, inflight } from './proto/inflight.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
-export function movePanel({ running, go: send, getTarget, check, decided = () => true, reason }) {
+export function movePanel({ running, go: send, getTarget, decided = () => true, reason }) {
   if (typeof reason !== 'function')
     throw new TypeError('movePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
-  let verdict = null, pendingGo = false, plan = null;
+  let plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
   const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its progress (visual: its words change per frame)
@@ -53,23 +52,8 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
       awaiting = true;
       status.set('Checking…');
       return;
-    } // (the verdict is the old target's)
+    }
     awaiting = false;
-    if (verdict === 'collides') {
-      status.set('Target collides', 'bad');
-      return;
-    }
-    if (verdict === 'unreachable') {
-      status.set('Out of reach', 'bad');
-      return;
-    }
-    if (verdict !== 'clear') {
-      pendingGo = true;
-      status.set('Checking…');
-      check();
-      return;
-    }
-    pendingGo = false;
     if (!running()) {
       status.set('Not connected', 'bad');
       return;
@@ -101,27 +85,17 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
       lockNode(goBtn, why || null); // locked: its title is the reason; unlocked: goTitle again
       reason(why || null); // the window's reason slot (the Target window's one line)
     },
-    // Escape: a Go waiting for its check is dropped (never sent)
+    // Escape: a Go waiting for the sliders' decision is dropped (never sent)
     escape: () => {
-      if (!pendingGo && !awaiting)
+      if (!awaiting)
       return;
-      pendingGo = awaiting = false;
+      awaiting = false;
       status.set('');
     },
     // the sliders' latest pose is decided (pose.js onDecided): a Go waiting for it goes now
     decision: () => {
       if (awaiting && decided())
       go();
-    },
-    // collision verdict on the current target (inspect.js onResult)
-    verdict: (v) => {
-      verdict = v;
-      if (v === null) { // the target changed under a check: that Go is gone, and the line no longer says it waits
-        if (pendingGo)
-          status.set('');
-        pendingGo = false;
-      } else if (pendingGo)
-        go();
     },
     // this page's Go answered (main.js hands it on in the frames' order: after the frames sent before it)
     planned: (p) => {
@@ -155,7 +129,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
       }
     },
     failed: (msg) => {
-      pendingGo = awaiting = false;
+      awaiting = false;
       line = null;
       inflight.resolve('move', 'refused');
       busyEnd();
@@ -164,7 +138,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
     cancel: () => {
-      pendingGo = awaiting = false;
+      awaiting = false;
       plan = line = null;
       inflight.drop('move');
       busyEnd('refused');

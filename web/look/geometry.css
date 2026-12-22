@@ -22,6 +22,4 @@
 .vpose, .vcranks { height: var(--stack-h, auto); }
 .dot { background: var(--dot-ink, transparent); }
 .eyeview { aspect-ratio: var(--aspect, auto); }
-.ramp { background: var(--ramp, transparent); }
-.heat-legend.off { visibility: hidden; }
-.heat-legend .ticks span { left: var(--tick-x, auto); }
+

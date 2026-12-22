@@ -19,7 +19,6 @@ const SOURCE = {
     library: { group: 'Control', rank: 0, default: true }, layout: { column: 'left', size: 'm', min: 'm', safety: true, narrow: { min: 's' } } },
   target: { owns: ['stream', 'ranges', 'move', 'move.', 'script', 'stopScript', 'target.'], // Pose control: Stream, Move's draft, Script (its widgets script.run / script.stop route by their type)
     library: { group: 'Control', rank: 1, default: true }, layout: { column: 'left', size: 'm', min: 'm', narrow: { min: 's' } } },
-  collision: { owns: [], library: { group: 'Monitor', rank: 5, default: true }, layout: { column: 'left', size: 'm', shrink: 2, narrow: { shrink: 2 } } },
   pitcher: { owns: ['sim', 'pitcher.'], // a sim action no other window owns (web/control/catch/view.js: its own actions)
     library: { group: 'Control', rank: 2, default: true }, layout: { column: 'left', size: 'm', shrink: 1, narrow: { shrink: 1 } } },
   disturb: { owns: ['sim.disturb', 'sim.stream', 'disturb.'],
