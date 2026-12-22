@@ -111,9 +111,11 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
 
   let last = '', why = null, held = null, p0 = null, can = null, switches = false;
   let seen = { status: { text: '–', tone: '' }, progress: null, dist: null, deg: null };
+  let movedAt = -Infinity; // the last frame that refused a release because a crank moved
   let step = null, wasRunning = false, fix = false, warned = false; // warned: the × is the next press, not Enable
 
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
+  const noRelease = () => no('release') ?? (clock() - movedAt < policy.release.rest ? 'moving' : null);
   const sayNo = (code) => (code == null ? null : code === 'no_report' ? NO_FRAME : words.power[code] ?? NOT_NOW);
 
   function paintLine() {
@@ -155,8 +157,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     enable.classList.toggle('primary', !enBlock && !fix && !warned);
     busyOr(enable, 'power.enable', 'Enabling…', stillOn(p0) ? 'Resume' : 'Enable', 'Enable');
     lockNode(clear, why || null);
-    const relBlock = no('release') !== null || !!held;
-    lockNode(release, relBlock ? held || sayNo(no('release')) || NOT_NOW : null);
+    const relNo = noRelease();
+    lockNode(release, relNo !== null || held ? held || sayNo(relNo) || NOT_NOW : null);
     busyOr(release, 'power.release', 'Releasing…', live('release') ? CONFIRM : 'Release', 'Release');
     busyOr(park, 'park', 'Parking…', 'Park', 'Park');
     calibrate.paint();
@@ -212,6 +214,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     forget() {
       last = '';
       p0 = can = null;
+      movedAt = -Infinity;
       step = null;
       fix = wasRunning = warned = false;
       say('');
@@ -228,6 +231,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       const p = f.host.power ?? null;
       p0 = p;
       can = f.power_can ?? null;
+      if (no('release') === 'moving')
+        movedAt = clock();
       const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${p.motor}|${JSON.stringify(can)}` : '';
       if (key !== last && !stuck && last !== '')
         say(''); // the state moved on: why it would not take a command is old news

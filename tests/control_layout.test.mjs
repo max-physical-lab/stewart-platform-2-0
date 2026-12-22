@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
-import { clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
+import { aside, clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
 import { stripLayout } from '../web/control/win/strip.js';
 import { crankSense } from '../web/shared/crank.js';
 import { SPAN_MAX, SPAN_MIN, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
@@ -206,4 +206,37 @@ test('one nice(): the replay plot draws its ticks with the chart module\'s, and 
   const plot = readFileSync(new URL('../web/replay/plot.js', import.meta.url), 'utf8');
   assert.match(plot, /import \{[^}]*\bnice\b[^}]*\} from '\.\.\/control\/chart\/timeaxis\.js';/);
   assert.doesNotMatch(plot, /\bnice\s*=|function nice\b/);
+});
+
+// two windows the user stacked, G apart; `a` grown by `more` px
+const stacked = (more, over = {}) => [
+  { id: 'a', x: M, y: TOP, w: 200, h: 100 + more, pinned: false, ...over.a },
+  { id: 'b', x: M, y: TOP + 100 + G, w: 200, h: 120, pinned: false, ...over.b }];
+
+test('aside: what a grown window covers moves to a free place, the grown one stays; apart, nothing moves', () => {
+  assert.deepEqual(aside(stacked(0), [], view), []);
+  const list = stacked(60), [m, ...more] = aside(list, [], view);
+  assert.deepEqual([m.id, more], ['b', []]);
+  assert.equal(hit(list[0], { ...list[1], ...m }), false);
+  assert.deepEqual(aside(list.toReversed(), [], view), [m], 'whichever is listed first');
+});
+
+test('aside: an overlap the user made stays; a pinned window never moves; a place another window holds is not free', () => {
+  assert.deepEqual(aside(stacked(60, { a: { over: new Set(['b']) } }), [], view), []);
+  assert.deepEqual(aside(stacked(60, { b: { over: new Set(['a']) } }), [], view), []);
+  assert.deepEqual(aside(stacked(60, { b: { pinned: true } }), [], view).map((m) => m.id), ['a']);
+  const [free] = aside(stacked(60), [], view), box = { x: free.x, y: free.y, w: 200, h: 120 };
+  const [other] = aside(stacked(60), [box], view);
+  assert.equal(hit({ ...box, x: other.x, y: other.y }, box), false);
+  assert.deepEqual(aside(stacked(60), [{ x: 0, y: 0, w: view.w, h: view.h }], view), [], 'no free place: it stays');
+});
+
+test('aside: the larger window takes the nearest place under the pinned one, and the smaller one in that place gives way', () => {
+  const top = { id: 'top', x: M, y: TOP, w: 200, h: 208, pinned: true };
+  const big = { id: 'big', x: M, y: TOP + 150, w: 200, h: 300 }, small = { id: 'small', x: M, y: TOP + 230, w: 180, h: 40 };
+  const at = Object.fromEntries(aside([top, small, big], [], view).map(({ id, x, y }) => [id, { x, y }]));
+  assert.equal(at.big.x, M);
+  assert.ok(at.big.y >= TOP + 208 && at.big.y <= TOP + 208 + G, `right under it: ${at.big.y}`);
+  assert.equal(hit({ ...big, ...at.big }, { ...small, ...at.small }), false);
+  assert.equal(at.top, undefined);
 });

@@ -13,6 +13,7 @@
 .win .cells:first-child { margin-top: 0; }
 .win select { font: var(--text-ui-s) var(--font-mono); padding: 2px var(--space-1); }
 .win .field { margin: 0; }
+.win .field > select { min-width: 0; }
 .win .hint { margin: var(--space-2) 0 0; font-size: var(--text-ui-s); color: var(--ink-muted); }
 .win .x { width: 18px; height: 18px; border: 0; background: none; color: var(--ink-muted); cursor: pointer;
   font-size: var(--text-ui); line-height: 1; padding: 0; border-radius: var(--radius-chip); }

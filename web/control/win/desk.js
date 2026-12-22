@@ -13,11 +13,11 @@ import { setVar } from '../style.js';
 import { el, retitle } from '../ui.js';
 import { store } from 'hwc/ui/dom.js';
 import { G, M, anchorOf, fromAnchor, keep, stepped } from './geometry.js';
-import { clashes } from './layout.js';
+import { clashes, hit } from './layout.js';
 import { dragging } from './drag.js';
 import { STRIP_MAX, stripLayout } from './strip.js';
 import { PHONE } from './phone.js';
-import { box, fit, lay, placeTiles, resolve as resolveIn } from './arrange.js';
+import { box, fit, giveWay, lay, placeTiles, resolve as resolveIn } from './arrange.js';
 import { windowNodes } from './addopts.js';
 import { loadPlan, persist, savePlan } from './saved.js';
 import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../window/registry.js';
@@ -181,6 +181,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     placeShown(list, at);
     if (strip())
       placeTiles(ctx, v);
+    giveWay(ctx);
     resolveIn(ctx);
     return !clashes([...shown().map((w) => ({ id: w.id, ...box(w.root) })), ...fixed()], view());
   }
@@ -201,6 +202,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
 
   // the user's windows (web/control/win/saved.js savePlan): the one just moved or sized (id) and those already theirs keep their anchor and size
   function save(id = null) {
+    if (id !== null) {
+      const w = wins.get(id), at = box(w.root);
+      w.over = new Set(shown().filter((o) => o !== w && hit(at, box(o.root))).map((o) => o.id)); // laid over them by hand: that stands
+    }
     saved = savePlan(key, saved, wins, shown(), id);
   }
 
@@ -267,12 +272,15 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       setVar(r, '--win-z', 1000);
     setSize(w, layoutOf(id)?.size ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
-    // a window that changes height: the plan lays out again, a user's window keeps its corner (a strip tile: the strip does)
+    // a window that changes height: the plan lays out again; a user's window keeps its corner, and what it then covers gives way (a strip tile: the strip does)
     const ro = new ResizeObserver(() => {
       if (phone.matches || dragger.busy() || r.hidden)
         return;
-      if (saved?.[id] && w.anchor && !(strip() && isTile(w)))
-        reanchor(w); else
+      if (saved?.[id] && w.anchor && !(strip() && isTile(w))) {
+        reanchor(w);
+        giveWay(ctx);
+        resolveIn(ctx);
+      } else
         later();
     });
     ro.observe(r);
