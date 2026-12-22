@@ -43,6 +43,29 @@ from .camd_modes import CALIBRATION_EXPOSURE_MS, CALIBRATION_PROFILE, PROFILES
 from .camopen import open_camera_quiet, wait_for_camera
 from .plate import SQUARE, plate_target
 
+__all__ = [
+    "BIND",
+    "DET_KEEP",
+    "EXIT_DEAD",
+    "GRAB_IDLE_S",
+    "IDLE_S",
+    "MAX_FPS",
+    "OUT",
+    "PNG_QUEUE",
+    "PORT",
+    "PROBE_S",
+    "WAIT_MAX",
+    "BadRequest",
+    "Busy",
+    "Camd",
+    "Unavailable",
+    "frame_age_bound",
+    "frame_age_summary",
+    "gray",
+    "main",
+    "profile_uvc",
+]
+
 _LOG = logging.getLogger("vision.camd")
 
 

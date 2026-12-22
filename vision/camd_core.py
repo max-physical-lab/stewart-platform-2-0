@@ -23,20 +23,15 @@ import cv2
 import numpy as np
 
 from core import paths
-from hwc.ops.jsonlog import (
-    configure,
-    event,
-)  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
+from hwc.ops.jsonlog import event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
-from . import camd_age, camd_recorder, camowner, uvc
-from .camopen import open_camera_quiet, wait_for_camera
+from . import camd_age, camd_recorder
 from .camd_age import FrameAgeTracker
 from .camd_recorder import BoardRecorder
-from .camd_modes import CALIBRATION_EXPOSURE_MS, CALIBRATION_PROFILE, PROFILES, RECORD_MODES
+from .camd_modes import CALIBRATION_PROFILE, PROFILES, RECORD_MODES
 from .camd_video import Video
 from .source import Grab, Source
 from .tap import TapSource
-from .plate import SQUARE, plate_target
 from .stickers import STICKERS
 from .target import Target, detect, detector
 

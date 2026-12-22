@@ -43,7 +43,7 @@ from host.rules.planning import (
     plan_move,
 )  # (the one planner: host/rules/planning.py, pure; re-exported here for the platform's callers)
 from host.rules.dynamics import Dynamics
-from host.base.planpath import Path  # noqa: F401 — the waypoint composition (re-exported; defined in base so the zeros gate names it without this module's dynamics)
+from host.base.planpath import Path  # the waypoint composition (defined in base so the zeros gate names it without this module's dynamics)
 from host.base.rigdata import TORQUE_SHARE
 from host.machine.timing import check_rate, spread
 

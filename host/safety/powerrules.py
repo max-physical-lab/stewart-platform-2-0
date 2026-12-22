@@ -19,7 +19,7 @@ from host.base.fwcfg import const
 from host.base.linkvocab import ACTIONS, MOVING, N
 from host.base.fwcfg import QOK_ALL
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from host.base.heldhint import HELD_HINTS, held_code  # noqa: F401 — the hold's codes and hints (re-exported)
+from host.base.heldhint import HELD_HINTS, held_code  # the hold's codes and hints (defined in base)
 from host.machine.machine import enable_held_by_motion_only  # the one classification of motion-only holds (#1559)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)

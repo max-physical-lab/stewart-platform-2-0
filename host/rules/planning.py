@@ -9,7 +9,7 @@ import numpy as np
 
 from core.profile import min_jerk
 
-from host.base.rigdata import NULL_MOVE  # noqa: F401 — the null-move tolerance (re-exported; defined beside the other safety numbers)
+from host.base.rigdata import NULL_MOVE  # the null-move tolerance (defined beside the other safety numbers)
 
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²
