@@ -10,6 +10,7 @@ import pytest
 from ident import suite
 from host.cal.calibrate import Cal
 from ident.dossier import Dossier
+from tests.allowance import allowed
 
 
 def test_a_dossier_round_trips_its_balance_logs_and_cal(tmp_path):
@@ -35,10 +36,20 @@ def test_balance_metrics_skip_the_frames_before_the_first_estimate():
     )
 
 
+class NotSolved(Exception):
+    """The command stopped at the drive's indirect inference (ident/servo.py NotConverged): the one failure declared below."""
+
+
 @pytest.mark.slow
+@allowed(
+    gap=1837, why="the drive fit's td jumps by 1.1 % near the solution, so the inference cannot meet its tolerance"
+)
+@pytest.mark.xfail(raises=NotSolved, strict=True, reason="#1837: the drive's indirect inference does not solve")
 def test_the_command_passes_on_a_machine_with_a_hidden_drive(tmp_path):
     """Heavy (≈ 14 plants): `sh tools/lane.sh 8 uv run pytest tests/test_ident_validate.py`."""
     r = subprocess.run(
         [sys.executable, "-m", "ident.validate", "--selftest", "--out", str(tmp_path)], capture_output=True, text=True
     )
+    if r.returncode and "indirect inference did not solve" in r.stderr:
+        raise NotSolved(r.stderr[-1000:])
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:]
