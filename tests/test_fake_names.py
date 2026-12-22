@@ -80,7 +80,7 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_imu_stream.py": 1,
     "test_imu_stream_share.py": 5,
     "test_imutape.py": 1,
-    "test_judge_lazy.py": 3,
+    "test_judge_lazy.py": 1,
     "test_landed_guard.py": 1,
     "test_lastpose_keeper.py": 2,
     "test_lastpose_rest.py": 3,
