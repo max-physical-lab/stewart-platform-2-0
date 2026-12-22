@@ -124,7 +124,7 @@ const verbOfBound = (first) => {
 
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
-  'console/rate.js': 1, 'panels/fan.js': 2, 'panels/recorder.js': 5, 'power/recovery.js': 3, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
+  'console/rate.js': 1, 'panels/fan.js': 2, 'panels/recorder.js': 5, 'power/recovery.js': 4, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
@@ -175,7 +175,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 17);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 18);
 });
 
 test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {

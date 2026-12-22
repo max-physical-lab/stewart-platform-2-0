@@ -1,7 +1,7 @@
 // What stands between the machine and trusted leg angles, and the one button that fixes it: Calibrate (`calrun.recalibrate`,
 // host/served/recalibrate.py) photographs, corrects, goes home and confirms; Stop ends it where it is. `trouble` and `stepOf` are pure.
 import { bindLock } from '../gate/bind.js';
-import { BOOTING, FAULT, OFF, stateOf } from '../gate/powerstate.js';
+import { rowOf, withLegs } from '../gate/boardstate.js';
 import { busy, busyAnnounce, button, tag } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 import { endWord, inflight } from '../proto/inflight.js';
@@ -26,33 +26,23 @@ export function failureOf(f) {
   return Object.hasOwn(ENDED, result.code) ? ENDED[result.code] : FAILED;
 }
 
-function lostLegs(legs) {
-  if (!legs?.length)
-    return 'Position not confirmed';
-  return legs.length === 1 ? `Leg ${legs[0]} position lost` : `Legs ${legs.join(', ')} position lost`;
-}
-
-// a standing hold's code: the prefix of host.power.held (host/safety/powerrules.py held_code); the text after it is the CLI's
-const HOLDS = Object.freeze({ rotation_alarm: { text: 'Machine turned, or a leg slipped', fix: false, dismiss: true },
-  turn_doubt: { text: 'Position not confirmed', fix: true } });
-/** The code of the hold that refuses every motion, null while none stands. */
+const alarmOf = (name, legs) => {
+  const row = rowOf(name);
+  return row?.alarm ? { text: withLegs(row.alarm, legs), fix: row.out === 'calibrate', dismiss: row.out === 'dismiss' } : null;
+};
+/** The code of the hold (host/safety/powerrules.py held_code: a board state's name; the text after it is the CLI's) that refuses every motion, null while none stands. */
 export const holdOf = (f) => f.host.power?.held?.split(':', 1)[0] ?? null;
 
 /** The alarm of a frame: {text, fix, dismiss} (fix: Calibrate is the way out; dismiss: the operator may wave it off), null when nothing is wrong. */
 export function trouble(f) {
-  const { folded, lost, zeros } = f.host;
+  const { folded, zeros } = f.host, state = f.board?.state;
   if (folded)
     return { text: 'Leg folded', fix: true };
   if (zeros?.unverified || f.cal?.tilt?.status === 'doubt')
-    return { text: lostLegs(zeros?.legs), fix: true };
-  if (lost && f.host.power?.motor !== 'off' && ![OFF, BOOTING].includes(stateOf(f))) // motors with no power give no angles: nothing is wrong
-    return { text: 'Position unknown', fix: true };
-  if (stateOf(f) === FAULT)
-    return { text: 'Safety stop', fix: false };
-  const hold = holdOf(f);
-  if (hold !== null && Object.hasOwn(HOLDS, hold))
-    return HOLDS[hold];
-  return null;
+    return alarmOf(zeros?.legs?.length ? 'position_lost' : 'turn_doubt', zeros?.legs);
+  if (state === 'no_motor_power' && f.host.power?.motor === 'off')
+    return null; // switched off: the state's word says it, nothing is wrong
+  return alarmOf(state, f.board?.legs) ?? alarmOf(holdOf(f));
 }
 
 /** The × of an alarm the operator can explain: the machine was turned by hand, no leg slipped. */
@@ -64,6 +54,19 @@ export function dismissButton({ send, gate, refuse }) {
   node.setAttribute('aria-label', 'Clear this warning');
   node.hidden = true;
   return node;
+}
+
+/** The way out of a doubted position where no camera sees the machine (a simulated one): the simulated machine starts again. */
+export function restartButton({ send, gate, refuse }) {
+  const node = bindLock(tag(button('Restart', () => {
+    cmd.run(send, 'sim', 'reset', {}, refuse);
+  }, { title: 'Start the simulated machine again' }), 'sim.reset', 'power.restart'), gate, 'sim.reset');
+  node.classList.add('primary');
+  node.hidden = true;
+  return { node, show(on) {
+    if (node.dataset.absent === undefined)
+      node.hidden = !on;
+  } };
 }
 
 /** The two faces of the one button: `start` and `stop`. */

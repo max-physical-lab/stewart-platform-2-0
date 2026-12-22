@@ -43,15 +43,6 @@ const DYNAMIC_ALLOW = {
   'lease.js': {
     '[WHO]': 'the one holder name the page knows (PLAIN): a frozen table of the words shown for a holder, never a message to the host',
   },
-  'power/view.js': {
-    '[BOOTING]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
-    '[OFF]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
-    '[ENABLING]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
-    '[ON]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
-    '[STOPPED_STATE]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
-    '[CLEARING]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
-    '[FAULT]': 'a state constant as a key of the frozen VIEW table: the text and tone the chip shows for each machine state, never a message',
-  },
   'catch/pad.js': {
     'out[moved]': 'a local vector by axis index (0 or 1); the pitcher\'s geometry, never a message',
   },

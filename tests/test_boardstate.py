@@ -1,6 +1,9 @@
 """host/safety/boardstate.py: every state is reached by its own facts, the layers' order decides when several hold, and every state has its
 words; host/machine/absent.py: an open's failure is sorted into its cause (what the board state reads while no session is open)."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from core import owner
@@ -8,6 +11,8 @@ from host.cal.calstore import Conflict
 from host.base.linkvocab import LinkError, PortOpenError
 from host.machine.absent import CAUSES, AbsentMachine
 from host.served.relink import cause_of
+from host.client.digest import digest
+from host.safety.powerrules import HELD_HINTS
 from host.safety.boardstate import LAYERS, STATES, Facts, classify
 from host.session import machsel
 from host.session.ready import NotReady
@@ -98,3 +103,32 @@ def test_an_open_failure_is_sorted_into_its_cause():
     assert (m.cause, m.why) == ("no_answer", "the G474 sent nothing")
     assert m.reason() == ("no_answer", "the G474 sent nothing")
     assert set(CAUSES) == {"no_board", "port_held", "refused", "no_answer", "restarting"}
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / "tests" / "board_states.json"
+
+
+def generated() -> dict[str, str]:
+    """The page's copy (tools/regen.py writes it and judges it stale; tests/control_boardstate.test.mjs reads it)."""
+    return {str(FIXTURE.relative_to(ROOT)): json.dumps({k: v["layer"] for k, v in STATES.items()}, indent=2) + "\n"}
+
+
+def test_an_agent_reads_every_state_by_the_host_s_own_name():
+    """The CLI's `state` is frame.board.state itself; what stands in the way of the machine also says what it means."""
+    frame = {
+        "t": 1.0,
+        "driver": None,
+        "lease": {},
+        "host": {"mode": "idle", "pose": [0.0] * 6, "power": {"state": "off", "drives": ["off"] * 6, "fault": None}},
+    }
+    for state, row in STATES.items():
+        d = digest({**frame, "board": {"state": state, "why": "the host's reason", "legs": []}})
+        assert d["state"] == state
+        assert d.get("means") == (None if row["layer"] == "ready" else row["means"])
+        assert ("state_why" in d) == (row["layer"] in ("host", "connection", "drives"))
+
+
+def test_every_hold_is_a_state_by_the_same_name():
+    """A hold on a machine that is on is said beside the state (`held`): its code is a state's name, so page and CLI word it from one row."""
+    assert set(HELD_HINTS) <= set(STATES)

@@ -112,7 +112,7 @@ export function createGate(facts) {
         const name = key.slice(5);
         // the mode row is the strictest of its values; its power is the mode's readiness; Idle has no state check on the host (realcmd.mode)
         const row = facts().row('mode', null);
-        return reasonOf(f, row && name === 'idle' ? { ...row, power: 'any' } : row) ?? (name === 'balance' ? f.held : null) ?? modeReadiness(f.readiness, name).why;
+        return reasonOf(f, row && name === 'idle' ? { ...row, power: 'any' } : row) ?? (name === 'balance' ? f.held : null) ?? modeReadiness(f.readiness, name, f.state).why;
       }
       const [type, action] = keyOf(key), name = nameOf([type, action]);
       const row = f.row(type, action) ?? (stopKey(name) ? STOP_ROW : null);

@@ -221,6 +221,7 @@ export const drivers = {
   'power.motor-off-arm': () => powerDriver('on', ON, (r) => click(r, 'Motor off'), { motor: 'on' }),
   'power.motor-off': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Motor off'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { motor: 'on' }),
   'calrun.dismiss': () => powerDriver('stopped', ON, (r) => click(r, '×'), { held: 'rotation_alarm: x' }),
+  'sim.reset': () => powerDriver('stopped', ON, (r) => click(r, 'Restart'), { held: 'turn_doubt: x' }, { recalibrate: null }),
   'calrun.recalibrate': () => powerDriver('off', { ...ON, enable: null }, (r) => click(r, 'Calibrate'), {}, { zeros: { unverified: true, legs: [3] } }),
 
   'script.run': () => {

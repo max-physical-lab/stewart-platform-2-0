@@ -221,6 +221,20 @@ def _around(frame: dict) -> dict[str, Any]:
     return out
 
 
+def _board(frame: dict) -> dict[str, Any]:
+    """The machine's one state (host/safety/boardstate.py STATES: the page words the same names, web/control/gate/boardstate.js), what it means while
+    it stands in the way, and the connection's or the drives' own reason. On and running are said although a hold refuses motion: `held` says that."""
+    board = frame.get("board") or {}
+    if (row := STATES.get(state := board.get("state"))) is None:
+        return {}
+    out: dict[str, Any] = {"state": state}
+    if row["layer"] != "ready":
+        out["means"] = row["means"]
+    if row["layer"] in ("host", "connection", "drives") and board.get("why"):
+        out["state_why"] = board["why"]
+    return out
+
+
 def _tilt(frame: dict) -> dict | None:
     """The IMU tilt watch's finding while it is not ok: the plate IMU's tilt against the encoders' FK (host/calrun/tiltwatch.py)."""
     w = (frame.get("cal") or {}).get("tilt") or {}
@@ -257,13 +271,14 @@ def _reference(hello: dict) -> dict[str, Any]:
 
 
 def digest(frame: dict, hello: dict | None = None, me: int | None = None, mine: str | None = None) -> dict:
-    """The agent's view of `frame`: t, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way.
+    """The agent's view of `frame`: t, the machine's state, power (state, drives only when they are not all alike, fault, next), mode, pose, driver; and what is under way.
 
     `hello`: the hub's, for what the pose is read against (_reference)."""
     h, p = frame["host"], frame["host"]["power"]
     drives = list(p["drives"])
     out: dict[str, Any] = {
         "t": round(float(frame["t"]), 3),
+        **_board(frame),
         "power": p["state"],
         "mode": h["mode"],
         "busy": busy(h),

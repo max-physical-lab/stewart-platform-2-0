@@ -6,11 +6,11 @@
 //   balancer keeps the ball (plate frame mm); settle: the judge's settle (mm: this close is balanced), NaN when hello gives none (then
 //   balance says "not judged"). Both come from hello through balanceInputs. What is wrong is power/recovery.js trouble's, not this line's.
 import { num } from 'hwc/ui/format.js';
-import { powerView } from './power/view.js';
+import { machineView, outOfReach } from './power/view.js';
 import { holdOf } from './power/recovery.js';
 import { ang, dist } from './units.js';
 import { WHY } from './gate/gate.js';
-import { machineOn, stateOf } from './gate/powerstate.js';
+import { machineOn } from './gate/powerstate.js';
 
 // hello → status's balance inputs (the page passes them where it passes the mode and goal)
 export function balanceInputs(h) {
@@ -22,8 +22,8 @@ const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop
 
 export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host;
-  if (!machineOn(f))
-    return powerView({ drives: [], ...h.power, state: stateOf(f) }); // no mode drives it; no state: unknown, never driving
+  if (!machineOn(f) || outOfReach(f))
+    return machineView(f); // no mode drives it; no state: unknown, never driving
   if (h.lost || holdOf(f) !== null)
     return { text: 'holding', tone: 'alarm' }; // no motion is taken: never "ready"
   if (h.certifying)

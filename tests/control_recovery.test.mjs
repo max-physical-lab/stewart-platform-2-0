@@ -21,9 +21,9 @@ test('an unverified zero says the leg it lost in the alarm line and marks that l
 
 test('a lost position is no alarm while the motor supply is off: motors with no power give no angles', () => {
   const { c } = card();
-  c.frame(liveFrame({ ...P('off'), motor: 'off' }, ON, { lost: true }));
+  c.frame({ ...liveFrame({ ...P('off'), motor: 'off', drives: Array(6).fill('off') }, ON, { lost: true }), board: { state: 'no_motor_power', why: null, legs: [0, 1, 2, 3, 4, 5] } });
   assert.equal(c.root.querySelector('.machine-alarm').textContent, '', 'no alarm with the supply off');
-  c.frame(liveFrame({ ...P('on'), motor: 'on' }, ON, { lost: true }));
+  c.frame({ ...liveFrame({ ...P('on'), motor: 'on' }, ON, { lost: true }), board: { state: 'pose_unknown', why: null, legs: [] } });
   assert.equal(c.root.querySelector('.machine-alarm').textContent, 'Position unknown', 'the same loss with the supply on is said');
 });
 
