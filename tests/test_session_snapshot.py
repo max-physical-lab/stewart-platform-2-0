@@ -54,9 +54,10 @@ def test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold(m
     live.hold(why="test-swap", stopped=True)
 
     assert swapped.is_set()
-    # old_s was held, frozen, labeled idle, and logged; new_s was completely untouched without its lock.
+    # old_s was held, labeled idle, and logged; new_s was completely untouched without its lock. Neither was frozen:
+    # a hold never writes the freeze (#1678: the daemon's, pinned through a Stop's run in test_stop_sends_trim_freeze).
     assert old_s.host.mode.label == "idle"
-    assert old_s.host.trim_frozen is True
+    assert old_s.host.trim_frozen is False, "a hold wrote the trim freeze, which is the daemon's to write"
     assert any(k == "watchdog_hold" for k, _ in old_events)
     assert new_s.host.mode.label == "move"
     assert new_s.host.trim_frozen is False
