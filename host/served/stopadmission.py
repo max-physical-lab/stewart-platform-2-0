@@ -73,7 +73,9 @@ class StopAdmission:
         self.freeze = (
             FreezeCell()
         )  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)
-        self.trim_freeze_error: str | None = None  # the last Stop whose trim freeze the daemon did not confirm (run_stop)
+        self.trim_freeze_error: str | None = (
+            None  # the last Stop whose trim freeze the daemon did not confirm (run_stop)
+        )
         self.epoch = 0
         self.tokens = 0
         self.admitted: dict[int, int] = {}

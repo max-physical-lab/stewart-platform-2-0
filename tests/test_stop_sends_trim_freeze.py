@@ -117,6 +117,7 @@ def test_a_freeze_the_daemon_refuses_is_recorded_and_logged_not_silent():
 def test_a_frozen_holds_tail_sends_no_pose_target_that_would_thaw_the_daemon():
     """A stopped hold's tail settles by sending the target as pose targets; the daemon thaws its
     trim on an accepted pose target, so while the freeze stands the tail sends nothing."""
+
     class _Host:
         def __init__(self):
             self.power, self.setpoint, self.freeze = "on", np.zeros(6), FreezeCell()
