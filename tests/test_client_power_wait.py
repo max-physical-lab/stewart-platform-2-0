@@ -143,3 +143,16 @@ def test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done()
         )
     finally:
         live.stop()
+
+
+def test_a_stop_is_answered_by_stopped_or_by_nothing_left_to_stop():
+    """A Stop the hub took on a machine with nothing driven (released, or the motor supply off) is over at once: the board refuses it there and
+    the state never becomes `stopped`; it used to wait out its whole timeout (30 s) and say the board did not stop. A driven or faulted machine
+    still waits for `stopped`. Mutant: only `stopped` answers (the supply-off frame waits)."""
+    from host.client.powerwait import stop_answered
+
+    assert stop_answered(frame("stopped", None))
+    assert stop_answered(frame("off", None))
+    assert stop_answered({**frame("fault", "motor power off (the host)"), "motor_supply": "off"})
+    assert not stop_answered({**frame("on", None), "motor_supply": "on"})
+    assert not stop_answered({**frame("fault", FAULT), "motor_supply": "on"})

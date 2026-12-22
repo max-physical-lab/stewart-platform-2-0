@@ -27,3 +27,9 @@ def answered(frame: dict, want: tuple[str | None, ...], left: Left | None) -> bo
         return True
     n = (frame["host"].get("link") or {}).get("enables_acked")
     return n is not None and left[1] is not None and n > left[1]
+
+
+def stop_answered(frame: dict) -> bool:
+    """True when `frame` ends the wait of a `power stop` the hub took: the machine is stopped, or no drive is driven to stop (released `off`, or
+    the motor supply switched off): the board refuses a Stop there ("not while off") and the state never becomes `stopped`."""
+    return frame["host"]["power"]["state"] in ("stopped", "off") or frame.get("motor_supply") == "off"
