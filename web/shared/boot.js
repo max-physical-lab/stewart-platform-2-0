@@ -10,6 +10,7 @@
 // hello and its runs carry); hwc's own robotHash reads provenance JSON, which twin/build.py does not stamp one into.
 import { boot as hwcBoot } from 'hwc/shared/boot.js';
 import { attachRig } from './rig.js';
+import { unveilOnFirstPose } from './unveil.js';
 import { attachInspect } from './inspect.js';
 import { attachSim } from './simview.js';
 import { getJson } from './fetch.js';
@@ -28,7 +29,7 @@ export async function boot(container, status, { coalesce = false, display = fals
   const robot = await getJson('./api/robot'); // {id, robot_hash}
   const files = { robot: 'rig.json', ...(display ? { model: DISPLAY_MODEL } : {}) };
   const ctx = await hwcBoot(container, status, { coalesce, progress, files, ground: 'pedestal', robotId: robot.id,
-    attach: (drawn) => attachRig(drawn),
+    attach: (drawn, { v }) => attachRig(unveilOnFirstPose(drawn, v.renderer.domElement)),
     extend: ({ v, parts, kin }) => {
       const collision = attachInspect(v, parts, kin);
       const sim = attachSim(v, kin, status); // runs on the host (host/session/simulate.py)

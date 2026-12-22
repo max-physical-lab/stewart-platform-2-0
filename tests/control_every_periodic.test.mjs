@@ -60,10 +60,10 @@ test('the hub poll: one poll at once, then one per policy.hub.poll (3000 ms)', (
 
 test('the loader redraw: one per policy.loader.poll (500 ms), started when the module loads', async (t) => {
   const c = clock(t);
-  // the loader's stage rows and bar: as tests/control_loader.test.mjs builds them (the module reads them at setup)
-  const fill = document.createElement('i'), line = document.createElement('span'), list = document.createElement('ol');
+  // the loader's line and bar: as tests/control_loader.test.mjs builds them (the module reads them at setup)
+  const fill = document.createElement('i'), line = document.createElement('span');
   const bar = document.createElement('div');
-  bar.querySelector = (sel) => ({ '.ld-bar i': fill, '.ld-now': line, '.ld-stages': list })[sel] ?? null;
+  bar.querySelector = (sel) => ({ '.ld-bar i': fill, '.ld-now': line })[sel] ?? null;
   document.getElementById = () => bar;
   const { startup, finish } = await import('../web/control/loader.js');
   t.after(() => finish());

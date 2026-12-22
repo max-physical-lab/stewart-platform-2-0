@@ -86,9 +86,7 @@ const ALLOW_TEXT = {
   // the loader draws before the page's code (it imports the kit's plumbing only, never notice/ or ui.js): its own lines, by design. Its
   // polite status is declared in web/control.html (the markup's role="status"), not written here
   'loader.js': [
-    { fn: 'render', lhs: 'line.textContent', rhs: "v.error ? 'Couldn\\'t load the page' : v.stalled ? `Still loading ${c.label}…` : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : ''", why: 'the loader\'s own line (before the page code): the start-up progress and its failure words; web/control.html marks it role="status"' },
-    { fn: 'render', lhs: 'r.detail.textContent', rhs: "s.detail", why: 'a stage\'s detail (before the page code): the loader draws before notice/ exists' },
-    { fn: 'render', lhs: 'r.time.textContent', rhs: "s.ms === null ? '' : `${num(s.ms / 1000, 2)} s`", why: 'a stage\'s time (before the page code): the loader draws before notice/ exists' },
+    { fn: 'render', lhs: 'line.textContent', rhs: "v.error ? 'Couldn\\'t load the page' : c ? c.why ?? `${c.label}${v.stalled ? ', slower than usual' : ''}` : ''", why: 'the loader\'s own line (before the page code): the start-up progress and its failure words; web/control.html marks it role="status"' },
   ],
   'panels/drives.js': [
     { fn: 'configure', lhs: 'omega.lastChild.textContent', rhs: "`ω of ${rpmMax}`", why: 'the omega axis label (ω of rpm): a data label' },

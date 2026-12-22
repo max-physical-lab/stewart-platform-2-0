@@ -11,7 +11,7 @@ import { ARM_MS, arming, busyAnnounce, button, el, lockNode, num, put, tag } fro
 import { notice, progress, reasonLine, stateWord } from './notice/index.js';
 import { has } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
-import { openGate } from './gate/gate.js';
+import { WHY, openGate } from './gate/gate.js';
 import { bindLock } from './gate/bind.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
@@ -134,8 +134,10 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     dots.replaceChildren(...drives.map((d, i) => el('i', { class: cls(d, i), title: `L${i} ${legWord(d, i, lost)}` })));
   }
   // the one visible reason a command waits (a locked button's own is its title, which touch and most eyes never meet): what holds every
-  // command, else what holds Enable, unless the alarm above already names the way out
+  // command, else what holds Enable, unless the alarm above already names the way out or the state's word says it (offline)
   function whyLocked() {
+    if (held === WHY.down)
+      return null;
     const code = no('enable');
     if (held || fix || why || code === null || SAID.includes(code))
       return held;
