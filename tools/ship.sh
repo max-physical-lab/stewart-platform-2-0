@@ -12,8 +12,11 @@
 # the same BASE ranges) the queue will: a local pass predicts the queue verdict, and a
 # rebase conflict surfaces here, where it is cheap, instead of after a GitHub-hosted run.
 #
-# Prints the PR URL and exits 0 once queued. Exit 1: refused locally (a red local lint
-# included), the message names the fix. Exit 75: GitHub or machinery failed (fetch, push,
+# Then it runs the tests the branch reaches (source.affected --depth 2) through `jobdesk test`:
+# the queue checks lint only, so this is where a branch's red test is stopped before main.
+#
+# Prints the PR URL and exits 0 once queued. Exit 1: refused locally (a red local lint or
+# a red reached test included), the message names the fix. Exit 75: GitHub or machinery failed (fetch, push,
 # gh, jobdesk, commit), send it again.
 set -u
 cd "${SHIP_ROOT:-$(dirname "$0")/..}" || exit 75
@@ -74,6 +77,19 @@ case $rc in
   2) refuse "jobdesk lint could not judge this tree (rc 2)" "see the lint output above (usually: git fetch origin), then ship again (nothing was pushed)" ;;
   *) machinery "jobdesk lint ended rc=$rc" "check jobdesk (jobdesk board), then ship again" ;;
 esac
+
+# the tests this branch reaches, on local compute (test:changed's selection, one jobdesk task per file): the
+# queue's required check is lint only, so a red test the branch causes would otherwise land on main
+if ! tests=$(uv run python -m source.affected origin/main..HEAD --depth 2); then
+  machinery "source.affected could not list the tests this branch reaches" "run it by hand (uv run python -m source.affected origin/main..HEAD), then ship again"
+fi
+cu=0
+uv run python -m source.affected --c-units origin/main..HEAD || cu=$?
+[ "$cu" -le 1 ] || machinery "source.affected --c-units failed (exit $cu)" "fix the selector error above, then ship again"
+# shellcheck disable=SC2086 # one path per line, no spaces: each is its own argument
+jobdesk test --why "ship gate: tests reached by $branch" $tests tests/*.test.mjs; rc=$?
+[ "$rc" -ne 0 ] || [ "$cu" -ne 0 ] || { jobdesk fw-test; rc=$?; }
+[ "$rc" -eq 0 ] || refuse "a test this branch reaches is red (rc $rc)" "fix the red test(s) above, commit, then ship again (nothing was pushed); a test already red on origin/main is fixed first, on its own branch"
 
 # --force-with-lease: the rebase above rewrites commits this branch may already have pushed
 # (a re-ship); the lease still refuses if the remote branch moved since the fetch above.
