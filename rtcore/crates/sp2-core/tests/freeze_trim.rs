@@ -6,6 +6,8 @@
 mod common;
 
 use common::symmetric_ik;
+use sp2_core::LEGS;
+use sp2_core::engine::trim::TrimState;
 use sp2_core::engine::{ControlEngine, EngineCmd};
 
 fn engine() -> ControlEngine {
@@ -26,6 +28,36 @@ fn freeze_trim_freezes_the_trim_and_answers_true() {
         "a second FreezeTrim must still apply"
     );
     assert!(eng.is_trim_frozen());
+}
+
+/// One `frozen` flag, two setters (#1843 interaction): `TrimState::apply` drops the trim
+/// only unfrozen, so a Stop's `FreezeTrim` standing first suppresses a trim drop (and its
+/// reseat) entirely; unfrozen, the same cal target drops. The trim-drop freeze
+/// (`freeze_trim_at`, rawward q restored) therefore never stacks on a Stop freeze, and a
+/// Stop freeze over it changes nothing: the dropped `cur` already stands.
+#[test]
+fn a_stop_freeze_suppresses_a_trim_drop() {
+    let ik = symmetric_ik();
+    let mut trim = TrimState::new(800.0);
+    trim.cal = Some([10.0; LEGS]); // FK(sent + target) cannot close at this target
+    trim.update(0.0, false, false, &[0.0; LEGS], None);
+    assert!(trim.cur.is_some(), "premise: the trim is live");
+    trim.freeze();
+    let (sent, dropped_now) = trim.apply(&ik, [10.0; LEGS], &[0.0; LEGS], true, false);
+    assert!(!dropped_now, "a frozen trim dropped");
+    assert_eq!(sent, [0.0; LEGS], "the frozen trim's cur changed");
+    assert!(
+        trim.cur.is_some() && trim.cal.is_some() && trim.dropped == 0,
+        "the unsolvable target disturbed a frozen trim: cur={:?} cal={:?} dropped={}",
+        trim.cur,
+        trim.cal,
+        trim.dropped
+    );
+    let mut unfrozen = TrimState::new(800.0);
+    unfrozen.cal = Some([10.0; LEGS]);
+    unfrozen.update(0.0, false, false, &[0.0; LEGS], None);
+    let (_, dropped_now) = unfrozen.apply(&ik, [10.0; LEGS], &[0.0; LEGS], true, false);
+    assert!(dropped_now, "premise: this cal target must drop unfrozen");
 }
 
 #[test]
