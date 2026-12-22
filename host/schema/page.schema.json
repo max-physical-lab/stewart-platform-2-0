@@ -1315,8 +1315,8 @@
           "type": "integer"
         },
         "recalibrate": {
-          "description": "the zeros' whole recovery (host/served/recalibrate.py): step while it runs (look, home, settle), and how the last one ended (null: none since the hub started). code: done, stopped, no_camera, no_view, no_power, no_leg, taken, disconnected, not_settled, failed; why: the detail, for the CLI and logs.",
-          "type": "object",
+          "description": "the zeros' whole recovery (host/served/recalibrate.py): step while it runs (look, home, settle), and how the last one ended (null: none since the hub started). The whole block is null where no camera sees the machine (a simulated one): Calibrate is not offered there. code: done, stopped, no_camera, no_view, no_power, no_leg, taken, disconnected, not_settled, failed; why: the detail, for the CLI and logs.",
+          "type": ["object", "null"],
           "required": ["running", "step", "result"],
           "properties": {
             "running": {"type": "boolean"},

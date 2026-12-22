@@ -236,7 +236,9 @@ def test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves(monk
 
 def test_an_emulated_camera_is_refused_at_the_start(monkeypatch):
     w = World(monkeypatch)
+    assert w.job.view() == {"running": False, "step": None, "result": None}
     w.live.vision.emulated = True
+    assert w.job.view() is None  # the pages offer no Calibrate
     with pytest.raises(ValueError, match="no camera"):
         w.job.start(PAGE, ("me", "page"), 3)
     assert not w.job.running

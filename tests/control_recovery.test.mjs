@@ -166,3 +166,12 @@ test('with the line down the window says it once: the word is offline, no reason
   assert.ok(![...c.root.querySelectorAll('.note')].some((n) => n.textContent.includes(WHY.down)), 'no line repeats Not connected');
   assert.ok(byLabel(c.root, 'Enable').getAttribute('aria-disabled') === 'true', 'Enable stays locked');
 });
+
+test('Calibrate is not offered where no camera sees the machine (a simulated one): the host says null', () => {
+  const { c } = card();
+  c.frame(liveFrame(P('on'), ON, { recalibrate: null }));
+  assert.equal(byLabel(c.root, 'Calibrate').hidden, true);
+  assert.equal(byLabel(c.root, 'Stop').hidden, true);
+  c.frame(liveFrame(P('on'), ON, { recalibrate: { running: false, step: null, result: null } }));
+  assert.equal(byLabel(c.root, 'Calibrate').hidden, false, 'the next machine has a camera');
+});
