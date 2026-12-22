@@ -100,8 +100,15 @@ log=$(mktemp "${TMPDIR:-/tmp}/ship-test.XXXXXX") || machinery "mktemp failed" "s
 # shellcheck disable=SC2086 # one path per line, no spaces: each is its own argument
 { jobdesk test --why "ship gate: tests reached by $branch" $plain tests/*.test.mjs; echo $? >"$log.rc"; } 2>&1 | tee "$log"
 rc=$(cat "$log.rc")
-failed=$(sed -n 's/^--- \(tests\/[^:]*\): FAILED.*/\1/p' "$log" | sort -u)
+failed=$(sed -n '/: FAILED rc=5 /!s/^--- \(tests\/[^:]*\): FAILED.*/\1/p' "$log" | sort -u)
+# rc 5 = the file ran nothing in the default tiers: its tests are marked timing one by one, which the pytestmark
+# scan above cannot see, so the timing task runs it
+empty=$(sed -n 's/^--- \(tests\/[^:]*\): FAILED rc=5 .*/\1/p' "$log" | sort -u)
 rm -f "$log" "$log.rc"
+if [ -n "$empty" ]; then
+  timed="$timed $empty"
+  [ -n "$failed" ] || rc=0
+fi
 if [ "$rc" -ne 0 ] && [ -n "$failed" ]; then
   # shellcheck disable=SC2086
   jobdesk test --why "ship gate: one rerun of what failed on $branch" $failed; rc=$?
