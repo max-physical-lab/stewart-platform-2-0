@@ -68,9 +68,9 @@ def _recording(ticks: list[float]) -> realrecord.ServedRecording:
 
 
 def _wait_for_output(live: _Live, timeout: float = 120.0) -> None:
-    """Until the page has been told something: a refusal is said at once; a save that goes on is said when its child answers."""
+    """Until the page has been told the outcome: a refusal at once, a save when its child answers (`ended` comes before it)."""
     deadline = time.monotonic() + timeout
-    while not live.out and time.monotonic() < deadline:
+    while not any(m["type"] != "ended" for m in live.out) and time.monotonic() < deadline:
         time.sleep(0.05)
 
 
@@ -112,6 +112,7 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
         worker.meta["rig"] == "platform"
     )  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
     assert live.out == [
+        {"type": "ended", "name": "short554", "ended": "stopped"},  # told before the file is made
         {"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}
     ], live.out
     assert _heard(live).wait_recorded("short554", 1.0)["path"] == "made.json"
@@ -129,8 +130,9 @@ def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
         runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
         time.sleep(0.2)
         assert worker.calls == [] and live.recs.saving == {"short554"}
+        assert [m["type"] for m in live.out] == ["ended"]
     _wait_for_output(live)
-    assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], live.out
+    assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["ended", "recorded"], live.out
 
 
 def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch):
@@ -143,7 +145,7 @@ def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch)
     with flock(tmp_path / "export.lock", 1.0, "a stuck export"):
         runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
         _wait_for_output(live)
-        assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], (
+        assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["ended", "recorded"], (
             live.out
         )  # (held by the stuck one)
 

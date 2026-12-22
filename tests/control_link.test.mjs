@@ -138,15 +138,16 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
   }
 });
 
-test('a recording\'s write reaches its handler, once', () => {
+test('a recording\'s end and its write reach their handlers, once each', () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // makeLink's watchdog interval would keep the process alive
   try {
     const got = [];
-    makeLink({ onRecorded: (r) => got.push(`recorded ${r.name}`), now: () => t });
+    makeLink({ onEnded: (r) => got.push(`ended ${r.name}`), onRecorded: (r) => got.push(`recorded ${r.name}`), now: () => t });
     const a = sockets.at(-1);
     a.open();
+    a.say({ type: 'ended', name: 'rec1', ended: 'done' });
     a.say({ type: 'recorded', name: 'rec1', path: '/x', samples: 3, ended: 'done' });
-    assert.deepEqual(got, ['recorded rec1']);
+    assert.deepEqual(got, ['ended rec1', 'recorded rec1']);
   } finally {
     mock.timers.reset();
   }

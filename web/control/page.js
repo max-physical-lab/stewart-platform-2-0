@@ -411,10 +411,11 @@ export function build(app, link, first) {
       store.setReady(newer(store.get().ready, r));
     }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
     cal: (m) => inflight.reply(`${m.type}.${m.action}`), // a calibration verb's reply: how the job goes is in the frames
+    ended: (m) => script.ended(m), // the run this page asked says how it ended
     recorded: (m) => {
       recorder.recorded();
-      script.recorded(m);
-    }, // every page: the file is written, its row is in the Recorder's list; the run this page asked says how it ended
+      script.recorded(m.name);
+    }, // every page: the file is written, its row is in the Recorder's list; the run this page asked can be watched
     runs: (m) => {
       recorder.runs(m);
       script.routines(m.routines);
@@ -424,6 +425,8 @@ export function build(app, link, first) {
     error(e) { // the session's or the world's: every page
       log('host', e.message);
       power.alert(errorWords(e), !!e.fatal);
+      if (typeof e.record === 'string')
+        script.unwritten(e.record);
       if (e.restarted)
         built.restarted(); // its first frame is the new machine's: rebuilt()
     },

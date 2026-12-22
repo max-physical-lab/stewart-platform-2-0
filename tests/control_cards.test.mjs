@@ -25,7 +25,7 @@ const taped = (script, name = 'sway-1') => confirmed({ host: { script, recording
 const loopOn = (c) => { c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; };
 const shown = (c, label) => { const b = button(c.root, label); return !!b && !b.hidden; };
 
-test('a run this page asked says how it ended, with Watch, once its recording is written; a loop runs it again then, and only if it finished', () => {
+test('a run this page asked says how it ended, as it ends, and Watch comes once its recording is written; a loop runs it again at its end, and only if it finished', () => {
   const sent = [], watched = [];
   const c = scriptCard((m) => sent.push(m), undefined, laneFor(), (n) => watched.push(n));
   c.routines([{ name: 'sway', duration_us: 5e6 }, { name: 'fast', duration_us: 2e6 }]);
@@ -37,16 +37,19 @@ test('a run this page asked says how it ended, with Watch, once its recording is
   c.frame(taped(running('routine', 5))); // at its end: the host still judges it
   c.frame(taped(null));
   assert.equal(sent.length, 1, 'over, but not known how it ended: not run again yet');
-  c.recorded({ type: 'recorded', name: 'someone-else', ended: 'done' });
+  c.ended({ type: 'ended', name: 'someone-else', ended: 'done' });
   assert.equal(sent.length, 1, 'another recording is not this run\'s');
-  c.recorded({ type: 'recorded', name: 'sway-1', ended: 'done' });
+  c.ended({ type: 'ended', name: 'sway-1', ended: 'done' });
   assert.equal(sent.length, 2, 'finished: again');
   assert.doesNotMatch(c.root.textContent, /Finished/, 'the next pass runs: the last one\'s word goes');
   c.frame(taped(running('routine', 2), 'sway-2'));
   c.frame(taped(null));
-  c.recorded({ type: 'recorded', name: 'sway-2', ended: 'off its path by 3.2 mm, first 1.1 s in' });
+  c.ended({ type: 'ended', name: 'sway-2', ended: 'off its path by 3.2 mm, first 1.1 s in' });
   assert.equal(sent.length, 2, 'off its path: the loop ends');
   assert.match(c.root.textContent, /Off its path by 3\.2 mm/);
+  c.recorded('sway-1');
+  assert.equal(shown(c, 'Watch'), false, 'its own recording is still being written');
+  c.recorded('sway-2');
   button(c.root, 'Watch').dispatchEvent(new Event('click'));
   assert.deepEqual(watched, ['sway-2']);
 });
@@ -61,8 +64,9 @@ test('a run that is stopped is not looped, and still says so with Watch; one wit
   button(c.root, 'Stop').dispatchEvent(new Event('click'));
   c.frame(taped(null));
   c.cancel(); // the host's mode moved on
-  c.recorded({ type: 'recorded', name: 'sway-1', ended: 'done' }); // (it ended as the Stop was pressed)
+  c.ended({ type: 'ended', name: 'sway-1', ended: 'done' }); // (it ended as the Stop was pressed)
   assert.equal(sent.map(noAsk).filter((m) => m.type === 'script').length, 1, 'nothing follows a Stop');
+  c.recorded('sway-1');
   assert.equal(shown(c, 'Watch'), true);
   inflight.clear();
   button(c.root, 'Run').dispatchEvent(new Event('click'));
@@ -79,11 +83,12 @@ test('a Stop between two passes of a loop ends the loop, and the pass that ended
   loopOn(c);
   button(c.root, 'Run').dispatchEvent(new Event('click'));
   c.frame(taped(running('routine', 1)));
-  c.frame(taped(null)); // over, its recording still being written
+  c.frame(taped(null)); // over, how it ended not told yet
   button(c.root, 'Stop').dispatchEvent(new Event('click'));
   assert.equal(sent.at(-1).type, 'stopScript', 'a Stop always goes to the host');
-  c.recorded({ type: 'recorded', name: 'sway-1', ended: 'done' });
+  c.ended({ type: 'ended', name: 'sway-1', ended: 'done' });
   assert.match(c.root.textContent, /Finished/);
+  c.recorded('sway-1');
   assert.equal(shown(c, 'Watch'), true);
   assert.equal(sent.filter((m) => m.type === 'script').length, 1, 'no further pass');
 });
@@ -111,10 +116,54 @@ test('a line lost during a looped run: how it ended is still told, and nothing r
   c.frame(taped(running('routine', 1)));
   c.forget(); // the line went down
   c.forget(); // the hello after it
-  c.recorded({ type: 'recorded', name: 'sway-1', ended: 'done' });
+  c.ended({ type: 'ended', name: 'sway-1', ended: 'done' });
   assert.match(c.root.textContent, /Finished/);
+  c.recorded('sway-1');
   assert.equal(shown(c, 'Watch'), true);
   assert.equal(sent.length, 1);
+});
+
+/** a looping card, and `pass(name)`: the pass just asked runs, recorded as `name`, and finishes */
+function looping() {
+  const sent = [];
+  const c = scriptCard((m) => sent.push(m), undefined, laneFor());
+  c.routines([{ name: 'sway', duration_us: 5e6 }]);
+  loopOn(c);
+  c.frame(taped(null)); // nothing runs: a run left by an earlier test is not taken for this one's
+  button(c.root, 'Run').dispatchEvent(new Event('click'));
+  const pass = (name) => {
+    c.frame(taped(running('routine', 1), name));
+    c.frame(taped(null));
+    c.ended({ type: 'ended', name, ended: 'done' });
+  };
+  return { c, pass, runs: () => sent.filter((m) => m.type === 'script').length };
+}
+
+test('a loop waits when its recordings are written more slowly than it runs, and goes on as one is written, or cannot be', () => {
+  for (const settle of ['recorded', 'unwritten']) {
+    const { c, pass, runs } = looping();
+    pass('sway-1');
+    pass('sway-2');
+    assert.equal(runs(), 3, 'two being written: the next pass runs');
+    pass('sway-3');
+    assert.equal(runs(), 3, 'three being written: it waits');
+    c[settle]('someone-else');
+    assert.equal(runs(), 3);
+    c[settle]('sway-1');
+    assert.equal(runs(), 4);
+    inflight.clear();
+  }
+});
+
+test('a Stop, a mode change or a lost line ends a loop that waits for a recording', () => {
+  for (const end of [(c) => button(c.root, 'Stop').dispatchEvent(new Event('click')), (c) => c.cancel(), (c) => c.forget()]) {
+    const { c, pass, runs } = looping();
+    ['sway-1', 'sway-2', 'sway-3'].forEach(pass);
+    end(c);
+    c.recorded('sway-1');
+    assert.equal(runs(), 3);
+    inflight.clear();
+  }
 });
 
 test('a script run by another page is not looped by this one', () => {
