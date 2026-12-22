@@ -27,6 +27,7 @@ REFUSED = {
     "calrun.vision.check",
     "calrun.vision.apply",
     "calrun.recalibrate",
+    "calrun.dismiss",
     "calrun.vision.follow",
     "calrun.step.run",
     "calrun.fit",
