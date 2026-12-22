@@ -27,8 +27,7 @@ fn braking_engine() -> (ControlEngine, f64, u16, [f64; LEGS], [f64; LEGS]) {
     );
     let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
-    let v0: [f64; LEGS] =
-        core::array::from_fn(|i| 0.05 * (q_edge[i] - q_m5[i]).signum());
+    let v0: [f64; LEGS] = core::array::from_fn(|i| 0.05 * (q_edge[i] - q_m5[i]).signum());
     eng.mode = ControlMode::CrankBrake {
         q0: q_zero,
         v0,
@@ -45,7 +44,11 @@ fn braking_engine() -> (ControlEngine, f64, u16, [f64; LEGS], [f64; LEGS]) {
     eng.switch.reset();
     for _ in 0..2 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-        assert!(out.tripped.is_none(), "setup tick tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "setup tick tripped: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
     }
     assert!(
@@ -249,7 +252,11 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
     // The drop tick: the check fails; the Hold arm's FK of the sent cranks fails too.
     eng.trim.cal = Some(cal_bad);
     let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-    assert!(out.tripped.is_none(), "drop tick tripped: {:?}", out.tripped);
+    assert!(
+        out.tripped.is_none(),
+        "drop tick tripped: {:?}",
+        out.tripped
+    );
     q_sim = out.send_q.unwrap();
     let dropped_sent = q_sim;
     assert!(
@@ -344,7 +351,11 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
     let mut hist = Vec::new();
     for _ in 0..2 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-        assert!(out.tripped.is_none(), "setup tick tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "setup tick tripped: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
         hist.push(q_sim);
     }
@@ -355,7 +366,11 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
     // The drop tick: the check fails; FK of the sent cranks (near the zero pose) succeeds.
     eng.trim.cal = Some(cal_bad);
     let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-    assert!(out.tripped.is_none(), "drop tick tripped: {:?}", out.tripped);
+    assert!(
+        out.tripped.is_none(),
+        "drop tick tripped: {:?}",
+        out.tripped
+    );
     q_sim = out.send_q.unwrap();
     hist.push(q_sim);
     assert!(

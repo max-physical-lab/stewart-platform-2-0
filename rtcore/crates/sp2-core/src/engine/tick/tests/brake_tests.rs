@@ -231,7 +231,10 @@ fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
     };
     let (least, greatest) = filter_spacing_window(800.0);
     let rho = greatest / least;
-    assert!(rho > 2.0, "premise: the 800 Hz window ratio must exceed 2: {rho}");
+    assert!(
+        rho > 2.0,
+        "premise: the 800 Hz window ratio must exceed 2: {rho}"
+    );
     let cap = a_cap_at(rho).min(A_G);
     let expected = v_deg / cap;
     assert!(
@@ -264,7 +267,10 @@ fn an_emergency_stop_resets_the_raw_velocity_tracker() {
         status: Some(status(seq + 1, BoardState::On, t, q_zero)),
         emergency_stop: true,
     });
-    assert!(out.power_stop, "premise: the emergency tick stops the board");
+    assert!(
+        out.power_stop,
+        "premise: the emergency tick stops the board"
+    );
     assert!(
         eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
         "the emergency-stop tick left a stale raw-velocity tracker behind"
@@ -295,7 +301,10 @@ fn a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning() {
         status: Some(status(seq + 1, BoardState::On, t, q_zero)),
         emergency_stop: false,
     });
-    assert!(out.send_q.is_none(), "premise: a link-clock tick drives nothing");
+    assert!(
+        out.send_q.is_none(),
+        "premise: a link-clock tick drives nothing"
+    );
     assert!(
         eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
         "the link-clock tick left a stale raw-velocity tracker behind"

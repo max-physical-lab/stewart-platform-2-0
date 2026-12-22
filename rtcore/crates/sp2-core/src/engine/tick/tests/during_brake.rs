@@ -41,18 +41,17 @@ fn braking_from_trajectory() -> (ControlEngine, f64, u16, [f64; LEGS]) {
 }
 
 /// Runs the brake to its `CrankHold` end, asserting no tick trips.
-fn run_brake_to_hold(
-    eng: &mut ControlEngine,
-    t: &mut f64,
-    seq: &mut u16,
-    q_sim: &mut [f64; LEGS],
-) {
+fn run_brake_to_hold(eng: &mut ControlEngine, t: &mut f64, seq: &mut u16, q_sim: &mut [f64; LEGS]) {
     for _ in 0..600 {
         if matches!(eng.mode, ControlMode::CrankHold { .. }) {
             return;
         }
         let out = tick(eng, t, seq, BoardState::On, *q_sim);
-        assert!(out.tripped.is_none(), "the brake tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "the brake tripped: {:?}",
+            out.tripped
+        );
         *q_sim = out.send_q.unwrap();
     }
     panic!("premise: the brake must end in CrankHold");
@@ -105,7 +104,11 @@ fn a_second_hold_during_crank_brake_reenters_the_brake() {
     let (mut eng, mut t, mut seq, mut q_sim) = braking_from_trajectory();
     for _ in 0..5 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-        assert!(out.tripped.is_none(), "the brake tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "the brake tripped: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
     }
     assert!(
@@ -133,7 +136,11 @@ fn a_trajectory_start_during_the_brake_tail_is_refused() {
             break;
         }
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-        assert!(out.tripped.is_none(), "the brake tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "the brake tripped: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
     }
     assert!(
