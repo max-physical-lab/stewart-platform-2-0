@@ -9,12 +9,12 @@ export const modeList = (hello) => (hello?.modes ?? []).map((m) => [m.name, m.la
 
 // readiness ({rev, kind, rig, modes: {name: {ok, missing: [{code, why, hint}]}}}), name -> {ok, missing, why}
 // (why: the first missing thing in words; null when ok). A mode the document does not name may not run.
-export function gate(readiness, name) {
+export function gate(readiness, name, state) {
   const m = readiness?.modes?.[name];
   if (!m)
     return { ok: false, missing: [], why: needWords() };
   const missing = m.missing ?? [];
-  return { ok: !!m.ok, missing, why: m.ok ? null : needWords(missing) };
+  return { ok: !!m.ok, missing, why: m.ok ? null : needWords(missing, state) };
 }
 
 // the bar's pills locked: each mode's reason from the page's one gate (gate/gate.js), which reads its readiness last

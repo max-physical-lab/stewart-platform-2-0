@@ -16,7 +16,7 @@ import { OPTS } from './control_golden_code.mjs';
 import { useVerbRows } from './control_rows.mjs'; // the page's rows (a platform page: the mode row is on it)
 useVerbRows();
 
-const OFF = 'Enable or resume first';
+const OFF = 'Enable first';
 const helloOff = { readiness: { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } } };
 const pushedOn = { rev: 2, modes: { balance: { ok: true, missing: [] } } };
 const src = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');

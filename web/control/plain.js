@@ -1,5 +1,6 @@
 // The page's words for why something did not happen: a few plain words per code, else per command. The host's own text is written for the
 // CLI and the logs (a leg's degrees, a revision, a file): the page never prints it, `log` keeps it in the browser's console.
+import { FAULT, STOPPED_STATE } from './gate/powerstate.js';
 import { words } from './hostwords.js';
 
 const BY_CODE = Object.freeze({
@@ -25,11 +26,16 @@ function refusalWords({ re, action = null, code = null }) {
 }
 
 // what a mode still needs (hello.readiness missing[].code: host/session/modegate.py CODES)
-const NEEDS = Object.freeze({ power: 'Enable or resume first', zeros: 'Calibrate first', pose: 'Calibrate first', step: 'Calibrate first', lease: 'Someone else has control',
+const NEEDS = Object.freeze({ zeros: 'Calibrate first', pose: 'Calibrate first', step: 'Calibrate first', lease: 'Someone else has control',
   busy: 'Still moving', camera: 'Camera offline', ball: 'Wrong ball', planner: 'Starting up', tilt_cap: 'Not set up for this ball', lag: 'Not set up for this ball',
-  delivery: 'Needs a rebuild', stage_max: 'Not allowed yet', kind: 'Unknown machine', unreadable: 'Something went wrong' });
-/** The words of the first thing a mode misses. */
-export const needWords = (missing) => NEEDS[missing?.[0]?.code] ?? 'Not possible now';
+  delivery: 'Needs a rebuild', stage_max: 'Turned off on this machine', kind: 'Unknown machine', unreadable: 'Something went wrong' });
+/** The words of the first thing a mode misses; `state` is the machine's power state (gate/powerstate.js): a stopped one is resumed, not enabled. */
+export function needWords(missing, state) {
+  const code = missing?.[0]?.code;
+  if (code === 'power')
+    return [STOPPED_STATE, FAULT].includes(state) ? 'Resume first' : 'Enable first';
+  return NEEDS[code] ?? 'Not possible now';
+}
 
 /** A refusal as the page shows it: its `message` in plain words. The original goes to the console: every reader of a refusal gets this one. */
 export function plainRefusal(r) {

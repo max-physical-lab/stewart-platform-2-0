@@ -1601,7 +1601,7 @@
     "action": "reset",
     "lease": "lease",
     "urgent": false,
-    "widget": null,
+    "widget": "power.restart",
     "cli": "sim reset",
     "drives": false,
     "pausedOk": false,

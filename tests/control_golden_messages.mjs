@@ -33,6 +33,7 @@ export const GOLDEN = [
   { id: 'power.motor-off-arm', control: 'Motor off', trigger: 'first press only: arms, sends nothing', messages: [], viaVerbMsg: true, site: ["power/motor.js > const press = () => (at === 'off'", "power.js > cmd.run(send, 'power', action, extra"], driven: 'page' },
   { id: 'power.motor-off', control: 'Motor off', trigger: 'second press within ARM_MS', messages: [{ type: 'power', action: 'motor', state: 'off' }], viaVerbMsg: true, site: ["power/motor.js > const press = () => (at === 'off'", "power.js > cmd.run(send, 'power', action, extra"], driven: 'page' },
   { id: 'calrun.dismiss', control: '×', trigger: 'one press (the machine was turned by hand: the rotation warning stands)', messages: [{ type: 'calrun', action: 'dismiss' }], viaVerbMsg: true, site: "power/recovery.js > cmd.run(send, 'calrun', 'dismiss'", driven: 'page' },
+  { id: 'sim.reset', control: 'Restart', trigger: 'one press (a doubted position on a machine no camera sees)', messages: [{ type: 'sim', action: 'reset' }], viaVerbMsg: true, site: "power/recovery.js > cmd.run(send, 'sim', 'reset'", driven: 'page' },
   { id: 'calrun.recalibrate', control: 'Calibrate', trigger: 'one press (a doubt about the legs is the alarm, and Calibrate is the way out)', messages: [{ type: 'calrun', action: 'recalibrate' }], viaVerbMsg: true, site: "power/recovery.js > cmd.run(send, 'calrun', 'recalibrate'", driven: 'page' },
 
   // ---- script card (scriptcard.js) ----

@@ -198,7 +198,7 @@ export function build(app, link, first) {
     }, clear: () => {} }, gate: () => {
       lockModes(sw, gate.why);
       bar.lock(gate.why('mode') ?? store.get().held);
-      poseCtl.readiness(store.get().ready);
+      poseCtl.readiness(store.get().ready, store.get().power);
     }, refused: consoleRefusal({ say: (t) => bar.say(t), alert: (t) => power.alert(t), pauseFailed: () => pause.failed() }) }, // a mode refusal: the Machine window only; a rate (timescale) refusal: the bar only (refusals.js consoleRefusal)
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.alert(t) },
     target: { status: poseCtl.status, gate: () => {
