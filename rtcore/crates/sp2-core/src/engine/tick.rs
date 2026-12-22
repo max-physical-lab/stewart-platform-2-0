@@ -674,7 +674,6 @@ impl ControlEngine {
             }
         }
     }
-
 }
 
 #[cfg(test)]
