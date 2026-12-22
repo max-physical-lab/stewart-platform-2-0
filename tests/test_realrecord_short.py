@@ -113,7 +113,7 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
     )  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
     assert live.out == [
         {"type": "ended", "name": "short554", "ended": "stopped"},  # told before the file is made
-        {"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}
+        {"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"},
     ], live.out
     assert _heard(live).wait_recorded("short554", 1.0)["path"] == "made.json"
     assert not live.recs.saving
@@ -132,7 +132,9 @@ def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
         assert worker.calls == [] and live.recs.saving == {"short554"}
         assert [m["type"] for m in live.out] == ["ended"]
     _wait_for_output(live)
-    assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["ended", "recorded"], live.out
+    assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["ended", "recorded"], (
+        live.out
+    )
 
 
 def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch):
@@ -145,9 +147,10 @@ def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch)
     with flock(tmp_path / "export.lock", 1.0, "a stuck export"):
         runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
         _wait_for_output(live)
-        assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["ended", "recorded"], (
-            live.out
-        )  # (held by the stuck one)
+        assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == [
+            "ended",
+            "recorded",
+        ], live.out  # (held by the stuck one)
 
 
 def test_the_shutdown_waits_for_a_run_export_in_flight():
