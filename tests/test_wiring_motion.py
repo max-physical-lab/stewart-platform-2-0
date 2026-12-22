@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.base.linkvocab import MOVING
 from host.base.refused import Refused
 from host.cal import legmap_pose
 from host.cal.calfile import Outcome
@@ -200,7 +201,7 @@ class FakeHub(Client):
         if self.state not in ("on", "stopped", "fault"):  # (fw_power.c release_from)
             raise Refused(f"release: not while {self.state}", re="power")
         if self.now or (self.moving and self.moving[0]):
-            raise Refused("release: the platform is moving (stop, let it come to rest)", re="power")
+            raise Refused(f"release: {MOVING}", re="power", code="moving")
         if self.release_raises:
             err = self.release_raises.pop(0)
             if isinstance(err, Refused):
