@@ -1,54 +1,35 @@
 // The Fan and lamp window (Control group; a card): the two PWM outputs the G474 drives, the cooling fan on PC7 (host/machine/fan.py; 0-1 is the fan's
 // measured 11-18 % PWM window, so the slider never sits where the fan does nothing) and the lamp beside the camera on PE3 (host/machine/light.py; 0-1 is its
-// duty). Each row is a switch, a level and a Read. What it shows is the board's answer to the last `<type>.set` / `<type>.get` (a message of that type to this
-// page), never what was pressed: the switch is repainted from the answer, and is as it was until one comes. Neither is a safety device: their verbs need no
+// duty). Each row is a switch and its level. What it shows is the board's answer to the last `<type>.set` / `<type>.get` (a message of that type to this
+// page), never what was pressed: the switch is repainted from the answer, and is as it was until one comes. Each hello asks both. Neither is a safety device: their verbs need no
 // power state. Every message is built on the host's verb rows (cmd.run); this file is the DOM only. On the simulated machine both are a state only.
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
-import { button, el, num, put, slider, tag, toggle } from '../ui.js';
+import { el, num, put, tag, toggle } from '../ui.js';
+import { slider } from 'hwc/ui/index.js';
 import { cmd } from '../proto/cmd.js';
 import { inflight } from '../proto/inflight.js';
-import { inlineNote, stateWord } from '../notice/index.js';
+import { inlineNote } from '../notice/index.js';
 
 const pct = (share) => `${num(share * 100)} %`;
 const DEFAULT_LEVEL = 0.5;
 
-// the readout's words for the board's state: {pm, duty, applied, kick, level} (host/machine/fan.py state; duty and applied are shares 0-1)
-export function words(s) {
-  if (!s)
-    return '–';
-  if (s.pm === 0)
-    return 'off';
-  if (s.kick)
-    return 'starting';
-  return s.level == null ? 'on' : `on · ${pct(s.level)}`;
-}
-
-// the lamp's: {level} (host/machine/light.py state: the duty on its pin, a share 0-1)
-function lampWords(s) {
-  if (!s)
-    return '–';
-  return s.level > 0 ? `on · ${pct(s.level)}` : 'off';
-}
-
-/** One output's row: `kind` (named `type` inside) its verbs' and messages', `tags` its two controls' tags (each verb's tag is a literal at fanPanel, where the parity scan
+/** One output's row: `kind` (named `type` inside) its verbs' and messages', `mark` its switch's tag (the verb is a literal at fanPanel, where the parity scan
  *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `say` the card's one line. */
-function outputRow(send, gate, say, { kind: type, tags, title, levelName, text, on }) {
-  const state = el('p', { class: 'fan-state' }, '–');
+function outputRow(send, gate, say, { kind: type, mark, title, levelName, on }) {
   let board = null; // the board's last answer (null: none yet, or it did not answer)
   // the switch: pressed means the board says on; a press asks, and the answer repaints it (set() in `reply`), so it reverts here first
   const sw = toggle({ label: title, onChange: (want) => {
     sw.set(!want);
     ask('set', want ? level.get() || DEFAULT_LEVEL : 0);
   } });
-  bindLock(tags.set(sw.root), gate, `${type}.set`);
+  bindLock(mark(sw.root), gate, `${type}.set`);
   // the level: sent when released, and only while the output is on (a level set while it is off is the next start's)
-  const level = slider({ label: levelName, min: 0, max: 1, step: 0.05, value: DEFAULT_LEVEL, unit: undefined, onInput: null, onChange: (v) => {
+  const level = slider({ label: { text: levelName, hidden: true }, min: 0, max: 1, step: 0.05, value: DEFAULT_LEVEL, readout: 'output', format: pct, onChange: (v) => {
     if (board && on(board))
     ask('set', v);
   } });
   bindLock(level.range, gate, `${type}.set`);
-  const read = bindLock(tags.get(button('Read', () => ask('get'), { size: 'sm', variant: 'quiet' })), gate, `${type}.get`);
 
   function ask(action, v) {
     if (cmd.run(send, type, action, action === 'set' ? { level: v } : {}, (r) => say.set(r.message, 'bad')))
@@ -57,11 +38,10 @@ function outputRow(send, gate, say, { kind: type, tags, title, levelName, text, 
   function show(s) {
     board = s;
     sw.set(board != null && on(board));
-    stateWord(state, text(board));
   }
 
   return {
-    nodes: [el('div', { class: 'fan-row' }, sw.root, level.root, read), state],
+    node: el('div', { class: 'fan-row' }, sw.root, level.root),
     lit: () => (board == null ? null : on(board)),
     show,
     reply(m) {
@@ -87,12 +67,10 @@ export function fanPanel(desk, send, gate = openGate()) {
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '—');
   const rows = {
     fan: outputRow(send, gate, say, {
-      kind: 'fan', tags: { set: (n) => tag(n, 'fan.set', 'fan.set'), get: (n) => tag(n, 'fan.get', 'fan.get') },
-      title: 'Fan', levelName: 'Level', text: words, on: (s) => s.pm > 0,
+      kind: 'fan', mark: (n) => tag(n, 'fan.set', 'fan.set'), title: 'Fan', levelName: 'Fan level', on: (s) => s.pm > 0,
     }),
     light: outputRow(send, gate, say, {
-      kind: 'light', tags: { set: (n) => tag(n, 'light.set', 'light.set'), get: (n) => tag(n, 'light.get', 'light.get') },
-      title: 'Lamp', levelName: 'Brightness', text: lampWords, on: (s) => s.level > 0,
+      kind: 'light', mark: (n) => tag(n, 'light.set', 'light.set'), title: 'Lamp', levelName: 'Lamp brightness', on: (s) => s.level > 0,
     }),
   };
   const names = { fan: 'fan', light: 'lamp' };
@@ -107,7 +85,7 @@ export function fanPanel(desk, send, gate = openGate()) {
     paintMini();
   };
   const win = desk.add({ id: 'fan', kind: 'card', title: 'Fan & lamp', sizes: ['m'], widths: { m: 300 }, end: [mini],
-    body: [...rows.fan.nodes, ...rows.light.nodes, say.root] });
+    body: [rows.fan.node, rows.light.node, say.root] });
   win.root.classList.add('fan');
 
   return {

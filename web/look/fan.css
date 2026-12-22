@@ -1,6 +1,8 @@
-/* The Fan & lamp card (web/control/panels/fan.js): per output a switch, a level slider and a Read button in one row, the board's state under it.
+/* The Fan & lamp card (web/control/panels/fan.js): per output one line, its switch, its level and the level's value; the two lines share their columns.
    Tokens only: the card follows the page's light and dark. */
-.fan-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.fan-row .slider { flex: 1 1 10em; min-width: 8em; }
-.fan-state { margin: var(--space-2) 0 0; font: var(--text-ui-s) var(--font-mono); color: var(--ink-muted); }
-.fan-state + .fan-row { margin-top: var(--space-3); }
+.fan-row { display: grid; grid-template-columns: 9ch minmax(0, 1fr); align-items: center; gap: var(--space-4); font: var(--text-ui) var(--font-mono); }
+.fan-row + .fan-row { margin-top: var(--space-2); }
+.fan-row .btn { width: 100%; }
+.fan-row .row { grid-template-columns: minmax(0, 1fr) 6ch; margin: 0; }
+.fan-row .row > span[aria-hidden="true"]:empty { display: none; }
+.fan-row .row > output { text-align: right; }
