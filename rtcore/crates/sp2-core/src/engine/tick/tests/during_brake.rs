@@ -142,7 +142,8 @@ fn a_trajectory_start_during_the_brake_tail_is_refused() {
         eng.mode.kind(),
         eng.raw_vel
     );
-    stage_still_trajectory(&mut eng, 2, eng.setpoint);
+    let at_rest_pose = eng.setpoint;
+    stage_still_trajectory(&mut eng, 2, at_rest_pose);
     assert!(
         eng.trajectory_starts_at_command(),
         "premise: the first point must be position-continuous, so only the brake refuses"
@@ -156,7 +157,8 @@ fn a_trajectory_start_during_the_brake_tail_is_refused() {
         "premise: the refusal leaves the brake owning the command"
     );
     run_brake_to_hold(&mut eng, &mut t, &mut seq, &mut q_sim);
-    stage_still_trajectory(&mut eng, 3, eng.setpoint);
+    let braked_pose = eng.setpoint;
+    stage_still_trajectory(&mut eng, 3, braked_pose);
     assert!(
         eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
         "from the braked rest the same-shaped start must be accepted"
