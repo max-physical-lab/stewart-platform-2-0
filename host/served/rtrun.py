@@ -79,7 +79,9 @@ class RtRunner:
         # Replaced by StopAdmission.bind when served; an unattached runner has no pending Stop.
         self.stop_pending: Callable[[], bool] = lambda: False
         self.trim_freeze_failed: str | None = None  # the last trim freeze the daemon did not confirm (freeze_trim)
-        self._freeze_latch = False  # a freeze_trim is in flight or stands: a hold's tail sends no pose target (it would thaw the daemon)
+        self._freeze_latch = (
+            False  # a freeze_trim is in flight or stands: a hold's tail sends no pose target (it would thaw the daemon)
+        )
         self.clock = clock
         self.rate = float(rate)
         self.log = log
@@ -391,7 +393,9 @@ class RtRunner:
         )
         if tail and self._settle_ok < 12:
             self._held = None
-            if self.host.trim_frozen or self._freeze_latch:  # a Stop froze the trim: the tail's pose targets would thaw it (#1678)
+            if (
+                self.host.trim_frozen or self._freeze_latch
+            ):  # a Stop froze the trim: the tail's pose targets would thaw it (#1678)
                 return False, None
             return False, [float(x) for x in mode.target]
         if mode is self._held:
