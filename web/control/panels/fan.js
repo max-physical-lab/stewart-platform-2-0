@@ -32,7 +32,9 @@ function outputRow(send, gate, say, { kind: type, mark, title, levelName, on, wh
   bindLock(mark(sw.root), gate, `${type}.set`);
   // the level: the output follows the hand, on from off and off at 0; where it is let go is the level asked
   const level = slider({ label: { text: levelName, hidden: true }, min: 0, max: 1, step: LEVEL_STEP, value: DEFAULT_LEVEL, readout: 'output', format: pct,
-    onInput: (v) => follow({ v, moving: true }), onChange: (v) => follow({ v, moving: false }) });
+    onInput: (v) => follow({ v, moving: true }) });
+  // (the event, not the slider's onChange: that one is silent when the hand is back where it began, and this level is the one kept)
+  level.range.addEventListener('change', () => follow({ v: level.get(), moving: false }));
   bindLock(level.range, gate, `${type}.set`);
 
   function ask(action, values = {}) {
