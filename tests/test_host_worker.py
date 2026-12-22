@@ -3,6 +3,7 @@ and anything else a RuntimeError, a call cancelled by its id only, a call held a
 samples, a dead child replaced."""
 
 import os
+import queue
 import subprocess
 import sys
 import threading
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from host.base.worker import CallFuture, Worker
+from host.base.worker import CallFuture, Worker, hang_up
 from tests.waiting import holds_within
 
 
@@ -465,6 +466,31 @@ def test_no_caller_waits_for_a_building_childs_pipe():
         assert f.result(30) == len(BIG) and g.result(30) == 1  # in order, both
     finally:
         w.close()
+
+
+class _Pipe:
+    """A pipe's end that says whether two closed it at once."""
+
+    def __init__(self) -> None:
+        self.closing = self.overlapped = False
+
+    def close(self) -> None:
+        self.overlapped |= self.closing
+        self.closing = True
+        time.sleep(0.2)  # (the other one arrives meanwhile)
+        self.closing = False
+
+
+def test_two_that_hang_up_at_once_close_the_pipe_one_after_the_other():
+    """The reader and `close` hang up together: overlapped, the second would close a handle by then given to another file."""
+    pipe, writer = _Pipe(), threading.Thread(target=lambda: None)
+    writer.start()
+    both = [threading.Thread(target=hang_up, args=(pipe, queue.Queue(), writer)) for _ in range(2)]
+    for th in both:
+        th.start()
+    for th in both:
+        th.join(10)
+    assert not pipe.overlapped
 
 
 def test_close_does_not_wait_for_a_building_childs_pipe():

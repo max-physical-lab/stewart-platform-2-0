@@ -295,7 +295,7 @@ class Worker:
             self.cv.notify_all()
         for f in pending:
             f.set_exception(RuntimeError("the worker stopped"))
-        _hang_up(conn, outbox, writer)  # (this reader's: the child is gone, or ended by close() or the idle thread)
+        hang_up(conn, outbox, writer)  # (this reader's: the child is gone, or ended by close() or the idle thread)
 
     def _heard(self, conn) -> None:
         """A word from `conn`'s child: the calls pending on it heard it (CallFuture.answer), and the idle clock restarts. Under the lock."""
@@ -374,14 +374,19 @@ class Worker:
         if proc is None:
             return
         self._end(proc, self.outbox)  # (closed: no call or restart starts another child now)
-        _hang_up(conn, self.outbox, self.writer)
+        hang_up(conn, self.outbox, self.writer)
 
 
-def _hang_up(conn, outbox, writer) -> None:
-    """Close `conn` once its writer has left: closed under a write, the rest of it would go to a closed or reused handle."""
+_CLOSING = threading.Lock()  # one closer at a time (hang_up)
+
+
+def hang_up(conn, outbox, writer) -> None:
+    """Close `conn` once its writer has left: closed under a write, the rest of it would go to a closed or reused handle. The reader and `close`
+    both hang up: Connection.close is safe to repeat but not to overlap, where the second would close a handle already given to another file."""
     outbox.put(None)
     writer.join(5)  # its child is gone, so a write in progress fails at once
-    conn.close()
+    with _CLOSING:
+        conn.close()
 
 
 NOT_STARTED = "cancelled before it started"  # the refusal of a call the cancel mark (an id high-water mark: Worker.cancel) passed while it queued
