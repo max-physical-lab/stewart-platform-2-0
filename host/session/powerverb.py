@@ -178,28 +178,29 @@ def restore_supply(s) -> None:
     )
 
 
-def restore_lamp(s) -> None:
+def restore_lamp(s) -> dict | None:
     """A lamp asked at a level last and found at another (every G474 reset leaves it at 0, #1781) is sent that level again. The power-up
     companion calls it each look (host/served/realpowerup.py) beside restore_supply; the lamp moves nothing, so no runner's lock and no
-    refusal rules order it, and a lost link or an unreadable record sends nothing."""
+    refusal rules order it, and a lost link or an unreadable record sends nothing. -> the board's state after a level was sent, else None."""
     want = s.lamp
     if want is None or want.want is None:
-        return  # (no record to restore by: open did not finish, or the record cannot be read -- the supply's rule)
+        return None  # (no record to restore by: open did not finish, or the record cannot be read -- the supply's rule)
     if s.machine.lost is not None:
         want.why = f"the link is lost, so the lamp is not read: {s.machine.lost}"
-        return
+        return None
     board = lightmod.get(s.machine)["level"]
     if not want.due(board):
         want.why = None
-        return
+        return None
     want.why = None
-    lightmod.set_level(s.machine, want.want)
+    got = lightmod.set_level(s.machine, want.want)
     jsonlog.event(
         _LOG,
         logging.WARNING,
         "lamp_restored",
         f"the lamp read {board:g} with {want.want:g} asked last: sent again",
     )
+    return got
 
 
 def motor(live, msg: dict) -> dict:
