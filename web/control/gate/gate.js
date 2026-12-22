@@ -72,6 +72,15 @@ const endsCalibration = (row) => row.type === 'power' && ['release', 'motor'].in
 
 const movesPlate = (row) => row.drives === true && row.power === 'on' && row.type !== 'mode';
 
+// who has the machine instead of this press, in the host's order: another page, the calibration, the pause; else null
+function takenReason(f, row) {
+  if (row.lease !== 'free' && f.lead)
+    return LEASED; // another page leads (admit_common, before the pause)
+  if (f.calibrating && row.drives && !endsCalibration(row))
+    return WHY.calibrating; // the job has the machine (host/served/recalibrate.py refusal)
+  return !row.pausedOk && f.paused ? WHY.paused : null; // the simulation is paused: only what a paused one takes (emuadmit)
+}
+
 // the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
 export function reasonOf(f, row) {
   if (!row)
@@ -82,13 +91,7 @@ export function reasonOf(f, row) {
     return WHY.playback; // a recording is playing (the Recorder): nothing commands the machine, only data verbs (the row's `data`) stay open: the one place this is decided
   if (!f.up)
     return WHY.down; // the link: nothing reaches the host
-  if (row.lease !== 'free' && f.lead)
-    return LEASED; // another page leads (admit_common, before the pause)
-  if (f.calibrating && row.drives && !endsCalibration(row))
-    return WHY.calibrating; // the job has the machine (host/served/recalibrate.py refusal)
-  if (!row.pausedOk && f.paused)
-    return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)
-  return stateReason(f, row) ?? (f.held && movesPlate(row) ? f.held : null); // the machine's state, by the row's own field; then the hold
+  return takenReason(f, row) ?? stateReason(f, row) ?? (f.held && movesPlate(row) ? f.held : null); // the machine's state, by the row's own field; then the hold
 }
 
 /** @typedef {{ why: (key: any) => string | null, facts: () => any, on: (fn: () => void) => () => void, changed: () => void, subscribers: () => number }} Gate */
