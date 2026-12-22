@@ -224,13 +224,13 @@ def test_a_pose_target_decided_before_a_freeze_never_lands_after_it():
         send_pose_target=lambda vec, ttl: sent.append(vec),
     )
     runner = RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0)
-    decide = runner._decide_forward_mode
+    decide = runner.decide_forward_mode
 
     def racing():
         decided = decide()
         runner.freeze_trim()  # the Stop's freeze lands after the decision, before the send
         return decided
 
-    runner._decide_forward_mode = racing
+    runner.decide_forward_mode = racing
     runner.forward_mode()
     assert sent == [], "a pose target decided before the freeze landed after it"

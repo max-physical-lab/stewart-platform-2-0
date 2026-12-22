@@ -419,7 +419,7 @@ class RtRunner:
             except RtError as e:
                 self._abandon(mode, "recovery_refresh_failed", e)
 
-    def _decide_forward_mode(self) -> tuple[Any, bool, list[float] | None, Any, Any, bool]:
+    def decide_forward_mode(self) -> tuple[Any, bool, list[float] | None, Any, Any, bool]:
         """Select the next action and update forwarding state under the host lock."""
         send_hold, pose_vec, start_mode, new_stream = False, None, None, False
         with self.lock:
@@ -446,7 +446,7 @@ class RtRunner:
     def forward_mode(self) -> None:
         if (client := self.machine.client) is None or not client.connected:
             return
-        mode, send_hold, pose_vec, start_mode, stream, new_stream = self._decide_forward_mode()
+        mode, send_hold, pose_vec, start_mode, stream, new_stream = self.decide_forward_mode()
         if new_stream and not self._resume(stream):  # a new stream mode is a new motion (SC3, #1199)
             return
         if start_mode is not None:
