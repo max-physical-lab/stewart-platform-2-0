@@ -593,7 +593,7 @@
  },
  {
   "verb": "fan.get",
-  "widget": "fan.get",
+  "widget": null,
   "args": {}
  },
  {
@@ -609,7 +609,7 @@
  },
  {
   "verb": "light.get",
-  "widget": "light.get",
+  "widget": null,
   "args": {}
  },
  {
@@ -731,6 +731,11 @@
  {
   "verb": "calrun.zeros.clear",
   "widget": null,
+  "args": {}
+ },
+ {
+  "verb": "calrun.dismiss",
+  "widget": "cal-dismiss",
   "args": {}
  },
  {

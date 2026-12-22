@@ -7,7 +7,7 @@ import test from 'node:test';
 import { install } from './dom.mjs';
 
 install();
-const { fanPanel, words } = await import('../web/control/panels/fan.js');
+const { fanPanel } = await import('../web/control/panels/fan.js');
 const { createGate } = await import('../web/control/gate/gate.js');
 const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
@@ -46,13 +46,11 @@ test('the switch asks for the level on, and for 0 off; it is repainted from the 
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false', 'nothing is shown on until the board says so');
   t.panel.reply(answer('set', board(145, 0.16, true, 0.5)));
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'true');
-  assert.match(t.text(), /starting/);
   t.press('Fan');
   assert.deepEqual(t.sent.splice(0).map((m) => m.level), [0]);
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'true', 'still on until the board says off');
   t.panel.reply(answer('set', board(0)));
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
-  assert.match(t.text(), /off/);
 });
 
 const release = (t, v) => { t.range.value = v; t.range.dispatchEvent(new Event('input')); t.range.dispatchEvent(new Event('change')); };
@@ -67,11 +65,12 @@ test('the level is sent on release only while the fan is on, and the slider foll
   assert.deepEqual(t.sent.splice(0).map(({ type, action, level }) => ({ type, action, level })), [{ type: 'fan', action: 'set', level: 0.8 }]);
 });
 
-test('Read asks fan.get; a hello asks it once, and not while the gate says the fan waits', () => {
+test('each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits', () => {
   const t = build();
-  t.press('Read');
-  assert.deepEqual(t.sent.splice(0).map(({ type, action }) => ({ type, action })), [{ type: 'fan', action: 'get' }]);
-  t.panel.reply(answer('get', board(0)));
+  const lines = [...t.root.querySelectorAll('.fan-row')];
+  assert.deepEqual(lines.map((l) => [...l.querySelectorAll('button')].map((b) => b.textContent)), [['Fan'], ['Lamp']]);
+  assert.deepEqual(lines.map((l) => l.querySelector('output').textContent), ['50 %', '50 %']);
+  assert.deepEqual(lines.map((l) => l.querySelector('input[type=range]').getAttribute('aria-label')), ['Fan level', 'Lamp brightness']);
   t.panel.hello();
   assert.deepEqual(t.sent.splice(0).map(({ type, action }) => `${type}.${action}`), ['fan.get', 'light.get']);
   t.panel.reply(answer('get', board(0)));
@@ -79,7 +78,6 @@ test('Read asks fan.get; a hello asks it once, and not while the gate says the f
   paused.panel.hello();
   assert.equal(paused.sent.length, 0, 'a paused simulation takes no fan command (the row is not paused-ok)');
   assert.equal(paused.button('Fan').getAttribute('aria-disabled'), 'true');
-  assert.equal(paused.button('Read').getAttribute('aria-disabled'), 'true');
 });
 
 test('a refusal (the G474 did not answer, an old firmware) is said on the card and the board\'s state is unknown again', () => {
@@ -87,7 +85,6 @@ test('a refusal (the G474 did not answer, an old firmware) is said on the card a
   t.panel.reply(answer('set', board(145, 0.145, false, 0.5)));
   t.panel.refused('fan: the G474 did not answer (no answer within 0.5 s)');
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
-  assert.doesNotMatch(t.text(), /on ·/, "the old answer's level is not shown");
   assert.match(t.text(), /did not answer/);
   t.panel.forget();
   assert.doesNotMatch(t.text(), /did not answer/);
@@ -102,15 +99,7 @@ test('the lamp row: its switch and brightness ask light.set, and it shows the bo
   t.panel.reply(lit(0.5));
   assert.equal(t.button('Lamp').getAttribute('aria-pressed'), 'true');
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
-  assert.match(t.text(), /on · 50 %/);
+  assert.equal(t.root.querySelectorAll('output')[1].textContent, '50 %');
   range.value = '0.2'; range.dispatchEvent(new Event('input')); range.dispatchEvent(new Event('change'));
   assert.deepEqual(t.sent.splice(0).map(({ type, level }) => ({ type, level })), [{ type: 'light', level: 0.2 }]);
-});
-
-test('the words: – before a read, off, on with its level, on without one, starting', () => {
-  assert.equal(words(null), '–');
-  assert.equal(words(board(0)), 'off');
-  assert.equal(words(board(180, 0.18, false, 1)), 'on · 100 %');
-  assert.equal(words(board(300)), 'on');
-  assert.match(words(board(120, 0.16, true, 0.14)), /^starting/);
 });
