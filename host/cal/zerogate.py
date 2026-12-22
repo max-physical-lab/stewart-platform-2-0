@@ -17,9 +17,9 @@ import weakref
 import numpy as np
 
 from host.base.fwcfg import const
-from host.machine.machine import zeros_refusal
-from host.rules.planning import NULL_MOVE
-from host.rules.zeros import (
+from host.base.planpath import Path
+from host.base.rigdata import NULL_MOVE
+from host.cal.zeros import (
     RECOVERY_EVIDENCE_MAX_S,
     ZeroTrust,
     end_turns_proven,
@@ -31,6 +31,7 @@ from host.rules.zeros import (
     trust_of,
     turns_epoch,
 )
+from host.machine.machine import zeros_refusal
 from host.base.crankpath import crank_path
 from host.base.heldhint import HELD_HINTS, held_code
 
@@ -99,7 +100,6 @@ def planned_rate_deg_s(plan, rig: dict) -> float | None:
     (bounded third derivative). It holds because q is the IK of a min-jerk pose path (a polynomial in t), smooth wherever every leg closes, and a
     plan's path stays where they close (plan_move refuses a path that leaves the workspace). It is weakest in the steep band at the reach edge,
     where the IK's gain grows: checked there against a ground truth 10 times denser (tests/test_home_rate_bound.py)."""
-    from host.rules.plan import Path  # lazy: defers mujoco (host/rules/plan.py imports the dynamics model)
     from kin.crank import CrankIK  # lazy: defers numba
 
     moves = plan.plans if isinstance(plan, Path) else [plan]  # (a Path is moves one after another, at rest at each)
@@ -108,7 +108,7 @@ def planned_rate_deg_s(plan, rig: dict) -> float | None:
         T = float(move.T)
         if not (math.isfinite(T) and T >= 0):  # (NaN, inf, negative: no time the move can be run on)
             return None
-        # the planner's null move (planning.py NULL_MOVE) is no motion; any other 0 s move is a jump, at no finite rate
+        # the planner's null move (NULL_MOVE, host/base/rigdata.py) is no motion; any other 0 s move is a jump, at no finite rate
         if T == 0:
             if np.abs(np.asarray(move.end, float) - np.asarray(move.start, float)).max() < NULL_MOVE:
                 continue

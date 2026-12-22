@@ -43,6 +43,7 @@ from host.rules.planning import (
     plan_move,
 )  # (the one planner: host/rules/planning.py, pure; re-exported here for the platform's callers)
 from host.rules.dynamics import Dynamics
+from host.base.planpath import Path  # noqa: F401 — the waypoint composition (re-exported; defined in base so the zeros gate names it without this module's dynamics)
 from host.base.rigdata import TORQUE_SHARE
 from host.machine.timing import check_rate, spread
 
@@ -92,32 +93,6 @@ def _power(servo: dict, w_max: float) -> float:
     w = dw * np.arange(len(alpha))
     m = (w > 0) & (w <= w_max * (1 + 1e-9)) & (alpha < servo["amax"] * (1 - 1e-12))
     return float(np.min(alpha[m] * w[m])) if m.any() else servo["amax"] * w_max
-
-
-class Path:
-    """Plans through waypoints, one after another, at rest at each (a way out from a rest
-    outside the motion space: host/safety/guard.py, host/safety/escape.py): a Plan's interface."""
-
-    def __init__(self, plans: list[Plan]):
-        self.plans = plans
-        self.start, self.end = plans[0].start, plans[-1].end
-        self.T, self.Tmin = sum(p.T for p in plans), sum(p.Tmin for p in plans)
-        self.binding = max(plans, key=lambda p: p.Tmin).binding
-
-    def _at(self, t: float) -> tuple[Plan, float]:
-        for p in self.plans[:-1]:
-            if t < p.T:
-                return p, t
-            t -= p.T
-        return self.plans[-1], t
-
-    def __call__(self, t: float) -> np.ndarray:
-        p, s = self._at(t)
-        return p(min(s, p.T))
-
-    def rate(self, t: float) -> np.ndarray:
-        p, s = self._at(t)
-        return p.rate(s)
 
 
 def plan_path(dyn: Dynamics, rate: float, points, speed: float = 1.0) -> Plan | Path:

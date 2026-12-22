@@ -130,7 +130,7 @@ def test_a_move_with_no_finite_time_to_run_on_has_no_rate(twin, T, end_offset):
 
 
 def test_the_planners_null_move_is_no_motion(twin):
-    """The planner plans a move shorter than NULL_MOVE at T = 0 (planning.py plan_move): no motion, rate 0, alone or in a Path."""
+    """The planner plans a move shorter than NULL_MOVE at T = 0 (planning.py plan_move, the tolerance in host/base/rigdata.py): no motion, rate 0, alone or in a Path."""
     _, rig, _ = twin
     home = np.asarray(HOME, float)
     null = Plan(home, home + [0, 0, 1e-10, 0, 0, 0], 0.0, 0.0, None)

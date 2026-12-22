@@ -18,7 +18,7 @@ IMU 靜止警報的結果在 `cal.tilt` 與 `tiltwatch.jsonl`。相機另有滑�
 
 **已知限制（接受，不改）**：致盲視窗內的滑動不會被加總（937k 筆樣本中有 8 次間隙超過 25 ms）；編碼器讀值內插最多跨 0.1 s；高速下的餘裕較小（速度大於 40°/s 時餘裕 11%）；第 1、2、4、5 腿沒有單獨注入測試（單腿只注入第 0、3 腿，三腿同號另測）。
 
-判定與門檻由 `host/calrun/tiltwatch.py`、`host/calrun/slipguard.py`、`host/rules/zeros.py` 和 `host/calrun/zerocheck.py` 維護。相機的靜止校正在 `host/camera/visionzero.py`。
+判定與門檻由 `host/calrun/tiltwatch.py`、`host/calrun/slipguard.py`、`host/cal/zeros.py` 和 `host/calrun/zerocheck.py` 維護。相機的靜止校正在 `host/camera/visionzero.py`。
 
 ## 陷阱
 

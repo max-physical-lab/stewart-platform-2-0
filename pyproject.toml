@@ -505,7 +505,7 @@ allow_indirect_imports = false
 # The floors, from the top: the command table and the real machine's served session (served) > the shadow beside the machine (shadow)
 # > calibration writers and the camera's calibration (calrun : camera, which import each other) > the routine planner (routines: it samples the session's scripts into saved routines)
 # > the session's modes and scripts (session) > tapes > contract > rules > safety > cal (the measured majority direction of the old
-# cal : contract : rules : safety : tapes floor, whose nine back-edges are the ignore_imports below, #1751)
+# cal : contract : rules : safety : tapes floor; eight of its nine back-edges are gone, admission's scriptmath edge is the remainder, #1751)
 # > the emulated and real machine's wiring and the world (emu : machine : sense : world) > link > base.
 # The command-line tools, clients, analysis and server sit above served (analysis : client : server : tools).
 # One runtime edge runs the other way and no contract can see it: host/safety/certify.py names host/served/certjobs.Walks by string for
@@ -532,8 +532,5 @@ layers = [
 ]
 exhaustive = true
 ignore_imports = [
-    "host.cal.zerogate -> host.rules.plan",
-    "host.cal.zerogate -> host.rules.planning",
-    "host.cal.zerogate -> host.rules.zeros",
     "host.safety.admission -> host.rules.scriptmath",
 ]

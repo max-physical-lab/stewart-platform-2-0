@@ -9,6 +9,8 @@ import numpy as np
 
 from core.profile import min_jerk
 
+from host.base.rigdata import NULL_MOVE  # noqa: F401 — the null-move tolerance (re-exported; defined beside the other safety numbers)
+
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²
 TAU_TOL = (
@@ -83,9 +85,6 @@ class Plan:
         if self.T <= 0 or not 0 <= t <= self.T:
             return np.zeros(6)
         return min_jerk(t / self.T)[1] / self.T * (self.end - self.start)
-
-
-NULL_MOVE = 1e-9  # pose units: a move shorter than this in every axis is none, planned at T = 0 (plan_move)
 
 
 def plan_move(rig: PlanRig, budget: Budget, start, end, speed: float = 1.0) -> Plan:
