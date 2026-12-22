@@ -1,5 +1,5 @@
 """The interactive pages draw the display model (web/shared/boot.js DISPLAY_MODEL: display GLB, baked by twin/display.py at the bound of
-twin/displayterms.py; #474, #488): control, monitor and replay pass `display: true` to boot (replay through startReplay's boot options);
+twin/displayterms.py; #474, #488): control and replay pass `display: true` to boot (replay through startReplay's boot options);
 the agent page passes none, so its captures are the model as built. One name for the file, in one place; no page simplifies at load."""
 
 import re
@@ -9,7 +9,7 @@ from tests.test_repo_rules import ROOT
 DEFINED = re.compile(r"const DISPLAY_MODEL = 'model_display\.glb';")
 PASSED = re.compile(r"\bdisplay: true\b")
 SIMPLIFY_OPTION = re.compile(r"\bsimplify\b|\bSIMPLIFY\b")
-INTERACTIVE = ("web/control/start.js", "web/monitor/main.js", "web/replay/main.js")
+INTERACTIVE = ("web/control/start.js", "web/replay/main.js")
 
 
 def test_the_display_model_is_named_once() -> None:
@@ -24,7 +24,7 @@ def test_the_display_model_is_named_once() -> None:
 
 
 def test_interactive_pages_draw_the_display_model() -> None:
-    """control, monitor and replay pass display: true to boot."""
+    """control and replay pass display: true to boot."""
     for rel in INTERACTIVE:
         assert PASSED.search((ROOT / rel).read_text()), f"{rel} does not draw the display model"
 

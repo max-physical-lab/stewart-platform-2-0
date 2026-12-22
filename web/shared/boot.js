@@ -14,7 +14,7 @@ import { attachInspect } from './inspect.js';
 import { attachSim } from './simview.js';
 import { getJson } from './fetch.js';
 
-// The interactive pages (control, monitor, replay) draw the display model (display GLB: the render model with each part simplified
+// The interactive pages (control, replay) draw the display model (display GLB: the render model with each part simplified
 // within the bound of twin/displayterms.py, 0.3 % of its extent, baked once at `npm run assets` (twin/display.py); #488). Before, each page
 // simplified the whole model at load (1.0–1.3 s on the main thread, a CDN fetch of the simplifier). The agent page loads the model as
 // built: its captures stay exact.

@@ -5,7 +5,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
     uv run python -m host.server --check [--machine …]   # would it serve? (host/tools/preflight.py: no port opened, no session built); exit 1 if not
     SP2_ALLOW=<oscar ip> …                       # (deploy/ops.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 
-- web/ as static files (index.html: the real machine's read-only monitor; agent.html: the agent's page; web/control.html: the operator's; replay.html: recorded
+- web/ as static files (web/control.html: the operator's page, where / leads; agent.html: the agent's page; replay.html: recorded
   runs; script.html: the routine planner) and hw-console's browser modules at /hwc/ (the pages' importmap entry "hwc/"), with
   `Cache-Control: no-cache`: the browser revalidates every file (unchanged ones come back as 304), so an
   edited ES module or a rebuilt asset is picked up on reload; large build products under /assets/ gzipped
@@ -45,7 +45,7 @@ from hwc.serve.app import HUB, Config, make_app as hwc_app
 from .camera import camproxy
 from host.served import playframe, runbundle
 from host.served.runlocations import RunLocations
-from host.tools import deployinfo, hubs, inspect, latencyinfo, monitorfeed, routetable, runsinfo
+from host.tools import deployinfo, hubs, inspect, latencyinfo, routetable, runsinfo
 from host.routines import predict
 from host.rtclient import env as rtenv
 from host.session import leasing, machsel, simulate
@@ -80,8 +80,9 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
     return cfg
 
 
-async def index(_request: web.Request) -> web.FileResponse:
-    return web.FileResponse(WEB / "index.html")
+async def index(_request: web.Request) -> web.Response:
+    """The machine's address opens its one page for a person: it watches until a command is pressed (the lease), and switches machine."""
+    raise web.HTTPFound("/control.html")
 
 
 async def robot(_request: web.Request) -> web.Response:
@@ -153,9 +154,6 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "hubs": lambda c: {
         ("/api/hubs", "GET"): hubs.handler()
     },  # the machines' hubs as they answer now (the page's switcher)
-    "monitor": lambda c: {
-        ("/ws/monitor", "GET"): monitorfeed.handler()
-    },  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
     "runsframes": lambda c: {
         ("/api/runs/{name}/frames", "GET"): playframe.handler(c.machine.kind)
     },  # a run as the frames the Recorder's playback feeds the page (host/served/playframe.py)

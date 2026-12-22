@@ -12,7 +12,6 @@
         "verbs",
         "leaseRenewS",
         "powerWords",
-        "boardStates",
         "readiness",
         "rpmMax",
         "torqueShare",
@@ -259,55 +258,6 @@
         "you": {},
         "sim": {
           "$ref": "#/$defs/hello_sim"
-        },
-        "boardStates": {
-          "type": "object",
-          "required": [
-            "layers",
-            "states"
-          ],
-          "properties": {
-            "layers": {
-              "type": "array",
-              "items": {
-                "enum": [
-                  "host",
-                  "connection",
-                  "drives",
-                  "board",
-                  "position",
-                  "ready"
-                ]
-              }
-            },
-            "states": {
-              "type": "object",
-              "required": [
-                "host_dead",
-                "no_board",
-                "port_held",
-                "refused",
-                "restarting",
-                "no_answer",
-                "link_down",
-                "no_motor_power",
-                "legs_unread",
-                "booting",
-                "fault",
-                "enabling",
-                "clearing",
-                "pose_unknown",
-                "position_lost",
-                "turn_doubt",
-                "cal_pending",
-                "off",
-                "tripped",
-                "stopped",
-                "on",
-                "running"
-              ]
-            }
-          }
         }
       }
     },

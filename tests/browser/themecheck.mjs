@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PORT = Number(process.env.THEMECHECK_PORT ?? 8798);
 const BASE = process.env.THEMECHECK_BASE ?? `http://127.0.0.1:${PORT}`;
 const SHOTS = process.env.THEMECHECK_SHOTS ?? null;
-const PAGES = ['/control.html', '/script.html', '/index.html', '/replay.html'];
+const PAGES = ['/control.html', '/script.html', '/replay.html'];
 const PRESSABLE = 'button, a[href], summary, [role="tab"], [role="switch"], select, input';
 
 const browser = await systemChrome('test:theme');

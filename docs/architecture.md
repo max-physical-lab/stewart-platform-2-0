@@ -20,7 +20,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
    │ --machine（host/session/machsel.py）
    ├─ emu    RealLive + RtMachine ─── sp2-daemon ─── host/emu/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RtMachine ─── sp2-daemon ─── serial/CDC ─── 實機 G474（firmware/g474/）
-介面：web/control.html（playground）· web/index.html（實機監控，唯讀）· web/agent.html（agent 唯讀）· web/replay.html（回放）· web/script.html（Routine 規劃）· host.client（腳本、代理）
+介面：web/control.html（playground）· web/agent.html（agent 唯讀）· web/replay.html（回放）· web/script.html（Routine 規劃）· host.client（腳本、代理）
 相機：camd（vision/camd.py，felix 常駐）─ host/camera/camproxy.py ─ /api/camera/*
 ```
 
@@ -436,4 +436,4 @@ host 回應
 - 指令全表與旗標見 [`workflow.md`](workflow.md)；`npm run build` 約 70 s，一律背景跑。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需先 build）+ `sh tools/node-test.sh tests/*.test.mjs`（node --test 加 hwc 的 resolver hook）。kin 測試需要先 build 出 `rig.json`。推送閘規則見 `workflow.md`。
 - 驅動模擬 live session 的測試共用 `tests/simworld.py` 的 `World`（`advance(s)`）；控制頁與回放頁的 JS 測試用 `tests/dom.mjs`（happy-dom）。
-- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。監控頁 `/`，agent 頁 `/agent.html`，使用者頁 `/control.html`，回放頁 `/replay.html`，Routine 規劃頁 `/script.html`。
+- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。`/` 轉到使用者頁，agent 頁 `/agent.html`，使用者頁 `/control.html`，回放頁 `/replay.html`，Routine 規劃頁 `/script.html`。

@@ -4,9 +4,11 @@ every mount factory is named by the table (no orphan) and every name the table g
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 
 from host.session import machsel
 from host.tools import routetable
@@ -74,3 +76,15 @@ def test_a_method_the_table_drops_is_not_served(monkeypatch):
 def test_mounts_are_each_named_once_in_table_order():
     m = routetable.mounts("emu")
     assert len(m) == len(set(m)) and m[0] == "robot"
+
+
+def test_the_address_alone_opens_the_control_page():
+    """One page for a person: a second front page would say the same machine in other words (the monitor page did)."""
+
+    async def go():
+        async with TestClient(TestServer(server.make_app())) as c:
+            r = await c.get("/", allow_redirects=False)
+            assert r.status == 302 and r.headers["Location"] == "/control.html"
+            assert (await c.get("/")).status == 200
+
+    asyncio.run(go())

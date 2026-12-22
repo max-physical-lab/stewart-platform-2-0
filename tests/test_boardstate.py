@@ -61,22 +61,16 @@ def test_the_schema_names_every_state_and_only_them():
 
     schema = json.loads((Path(__file__).resolve().parents[1] / "host/schema/page.schema.json").read_text())["$defs"]
     assert schema["frame_ext"]["properties"]["board"]["properties"]["state"]["enum"] == list(STATES)
-    assert schema["hello_ext"]["properties"]["boardStates"]["properties"]["states"]["required"] == list(STATES)
 
 
 def test_every_state_is_reached_and_has_its_words_in_a_known_layer():
     assert {c[0] for c in CASES} == set(STATES)
     for s in STATES.values():
-        assert (
-            s["layer"] in LAYERS
-            and s["title"]
-            and s["means"]
-            and s["tone"] in ("alarm", "warn", "down", "cool", "hot", "fine", "live")
-        )
+        assert s["layer"] in LAYERS and s["means"]
 
 
 def test_the_states_are_in_layer_order():
-    """STATES is listed top layer first (the order classify checks): a page lists them as they are judged."""
+    """STATES is listed top layer first (the order classify checks)."""
     order = [LAYERS.index(s["layer"]) for s in STATES.values()]
     assert order == sorted(order)
 

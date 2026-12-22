@@ -1,6 +1,6 @@
 // The cranks as the pages show them: θ = restDeg − sign·q (0° horizontal out, 90° up; hello.restDeg, host/session/hostframe.py), each
 // leg in its own sense (crankSense: odd legs mirrored, from hello.crank's limits). One rule for every page that shows a crank angle
-// (the playground's timeline, web/control/panels/timeline.js; the monitor, web/monitor/view.js).
+// (the playground's timeline, web/control/panels/timeline.js).
 import { DEG_PER_RAD } from './units.js';
 
 // Crank limits for one chart of all six legs: a leg whose limits are leg 0's
@@ -16,6 +16,5 @@ export function crankSense(limits, eps = 1e-3) {
   return { sign, lo: Math.max(...own.map((o) => o[0])), hi: Math.min(...own.map((o) => o[1])) };
 }
 
-// A leg's crank in the pages' θ (deg) and its rate (deg/s), from the host's q (rad) and qd (rad/s); null where the host has none.
+// A leg's crank in the pages' θ (deg), from the host's q (rad); null where the host has none.
 export const crankDeg = (q, i, sense, rest) => (Number.isFinite(q?.[i]) ? rest - sense.sign[i] * q[i] * DEG_PER_RAD : null);
-export const crankRate = (qd, i, sense) => (Number.isFinite(qd?.[i]) ? -sense.sign[i] * qd[i] * DEG_PER_RAD : null);

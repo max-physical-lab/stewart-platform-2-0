@@ -6,7 +6,7 @@
 
 | 我想 | 開 | 備註 |
 |---|---|---|
-| 看孿生、拖姿態、跑模式（emu） | `npm run serve -- --camera emu`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/agent.html`（唯讀）；`/` 是實機監控頁（唯讀，經 `/ws/monitor` 看 REAL）；頁面先 `claim` 租約才能下指令 |
+| 看孿生、拖姿態、跑模式（emu） | `npm run serve -- --camera emu`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/agent.html`（唯讀）；`/` 轉到操作頁；頁面先 `claim` 租約才能下指令 |
 | 同一頁但接實機 | `host.server --machine real:<dev>` | 同上 |
 | 規劃、存動作（Routine） | `/script.html`（只規劃、編譯、存動作，並管理兩台 hub 錄下的 run 資料（標 emu／real：列表、看、下載、刪）；不下令給任何機器，不用租約、不看電源狀態；兩個 hub 共用一份動作目錄）；`host.client routines compile\|get\|save\|delete`。跑它：control.html 的 Script 卡（選已存的動作、Run／Stop；沒有任何參數）或 `host.client` 的 `script` 動詞（`name=routine`、`routine`；不在 home 時主機先回 home） | 一個動作＝一份**已編譯的可執行檔**：生成器＋參數編譯出的取樣表，加上編譯時的條件戳記（動作空間簽章、rig／驅動擬合、tick 率、home、速度與加速度上限、judge）與走過一遍的判定；id 涵蓋表與戳記，存下後不可改（另一個幅度、另一台機器＝重新編譯成另一個動作），存於 `SP2_ROUTINES_DIR`（預設 `<state>/routines`）；每個動作列出它的條件（頁面與 `host.client routines list`）；跑它一律錄製，run 的 manifest 帶 `routine` |
 | 錄製、管理、回放 | `/control.html` 的 Recorder 視窗（Components → Monitor；Play＝頁內回放，3D 場景與開著的 Monitor 面板顯示該時刻的錄製狀態，唯讀；`?play=NAME` 直接開啟）；`/replay.html`（只剩獨有用途：`?vs=` 比較、evals 試驗、legs-run、離線檔）；`host.client rec start\|end`、`runs list\|delete\|frames NAME [--t T]`、`routines list`、`run --routine NAME` | 一個 run 是一包：`<state>/tapes/<name>.tape.mcap`（舊 `.tape.jsonl.gz` 只讀、永不寫入）＋`<state>/runs/<name>.json`（`/runs/*.json`）＋manifest；細節見 architecture〈Session 錄製與錄製目錄〉 |
