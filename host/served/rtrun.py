@@ -275,7 +275,7 @@ class RtRunner:
             if client is None or not client.connected:
                 raise RtError("sp2-daemon client is not connected: no trim freeze was sent")
             client.rpc(CMD_FREEZE_TRIM, timeout_s=1.0)
-        except Exception as e:  # noqa: BLE001 — one settle path: refused, unanswered and non-RtError all record, log and raise
+        except Exception as e:  # one settle path: refused, unanswered and non-RtError all record, log and raise
             if isinstance(e, RtRpcRefused):
                 self._freeze_latch = False  # the daemon definitively refused: no freeze applied, so no latch to hold
             why = f"{type(e).__name__}: {e}"
