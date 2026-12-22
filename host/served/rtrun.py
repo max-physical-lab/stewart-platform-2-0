@@ -262,18 +262,22 @@ class RtRunner:
     def freeze_trim(self) -> None:
         """Tell the daemon to freeze its trim where it is (a Stop's freeze, #1678): the daemon is the freeze's one owner, and a Stop that
         held the machine in the host (a stopScript) is not one the daemon saw, so its run sends this before it returns (its confirming reply
-        is the daemon's apply). Raises RtError when the daemon does not confirm (no client, unanswered, refused); the failure is recorded
+        is the daemon's apply). Raises when the daemon does not confirm (no client, unanswered, refused; the failure itself); the failure is recorded
         (`trim_freeze_failed`, the log's `trim_freeze_failed` row) before it raises, so the Stop riding on it still stops with the failure on
         record (rule 13). A confirmed freeze clears the record. The latch goes up before the send: a hold tail pose target that reached the
-        daemon after the freeze applied would thaw it again, and the mirror of the daemon's bit cannot be trusted to win that race."""
+        daemon after the freeze applied would thaw it again, and the mirror of the daemon's bit cannot be trusted to win that race. Only a
+        refusal the daemon itself answered (`RtRpcRefused`) proves the freeze did not apply, so only it puts the latch down: a timeout after
+        the send is ambiguous (the FreezeTrim may be applied), and any other failure settles the same way, recorded and raised with the latch
+        still up."""
         self._freeze_latch = True
         try:
             client = self.machine.client
             if client is None or not client.connected:
                 raise RtError("sp2-daemon client is not connected: no trim freeze was sent")
             client.rpc(CMD_FREEZE_TRIM, timeout_s=1.0)
-        except RtError as e:
-            self._freeze_latch = False
+        except Exception as e:  # noqa: BLE001 — one settle path: refused, unanswered and non-RtError all record, log and raise
+            if isinstance(e, RtRpcRefused):
+                self._freeze_latch = False  # the daemon definitively refused: no freeze applied, so no latch to hold
             why = f"{type(e).__name__}: {e}"
             self.trim_freeze_failed = why
             if self.log is not None:

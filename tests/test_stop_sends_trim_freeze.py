@@ -172,3 +172,33 @@ def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_s
     stops.tokens = 1
     assert stops.run_stop({"type": "stopScript"}) == "stopped", "a dead daemon refused the Stop"
     assert runner.trim_freeze_failed is not None and "trim_freeze_failed" in [k for k, _ in rows]
+
+
+def test_a_freeze_that_times_out_after_the_send_keeps_the_latch_so_no_pose_target_follows():
+    """A timeout after the FreezeTrim went out is ambiguous: the daemon may have applied it, so the latch stays up and the stopped
+    hold's tail sends no pose target that would thaw it. Only an answered refusal (`RtRpcRefused`) puts the latch down."""
+
+    class _Host:
+        def __init__(self):
+            self.power, self.setpoint, self.freeze = "on", np.zeros(6), FreezeCell()
+            self.mode = Hold(np.zeros(6), "stop")
+
+        @property
+        def trim_frozen(self) -> bool:
+            return self.freeze.value
+
+    host = _Host()
+    sent: list = []
+
+    def rpc(cmd, timeout_s=None):
+        raise RtError("IPC RPC 'freeze_trim' (id=1) timed out after 1.00 s")
+
+    machine = resting_machine()
+    machine.client = SimpleNamespace(
+        connected=True, rpc=rpc, send_pose_target=lambda vec, ttl: sent.append(vec)
+    )
+    runner = RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0)
+    with pytest.raises(RtError, match="timed out"):
+        runner.freeze_trim()
+    runner.forward_mode()
+    assert sent == [], "a pose target followed an ambiguous freeze, and would thaw a freeze the daemon applied"
