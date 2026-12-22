@@ -201,3 +201,107 @@ fn brake_velocity_from_a_jumped_reading_is_clamped() {
         "brake duration {dur} s past the clamped bound {dur_max} s"
     );
 }
+
+/// The brake is planned at the spacing-ratio cap `a_cap_at(rho_max)`, not at `A_G`: at the
+/// declared window's ratio (about 40 at 800 Hz) the board reads a planned acceleration at
+/// `a * 2rho/(1+rho)`, so planning at `A_G` would read past the guard. All-uniform-spacing
+/// brake tests cannot tell the two apart (`rho = 1` makes them equal).
+#[test]
+fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
+    use crate::tag_grid::{a_cap_at, filter_spacing_window};
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let q_at_rest = eng.q;
+    let (t, _seq, _) = bring_on(&mut eng, q_at_rest);
+    eng.mode = ControlMode::Trajectory {
+        start_t: t,
+        dt: 0.005,
+        len: 1,
+        id: 7,
+    };
+    let v_deg = 200.0;
+    eng.raw_vel = [v_deg.to_radians(); LEGS];
+    eng.last_raw_q = eng.q;
+    eng.last_raw_t = t;
+    assert!(eng.apply_cmd(EngineCmd::Hold));
+    let ControlMode::CrankBrake { dur, .. } = eng.mode else {
+        panic!(
+            "premise: the moving trajectory must brake, got {:?}",
+            eng.mode.kind()
+        );
+    };
+    let (least, greatest) = filter_spacing_window(800.0);
+    let rho = greatest / least;
+    assert!(rho > 2.0, "premise: the 800 Hz window ratio must exceed 2: {rho}");
+    let cap = a_cap_at(rho).min(A_G);
+    let expected = v_deg / cap;
+    assert!(
+        (dur - expected).abs() < 1e-9,
+        "brake planned over {dur} s, want vmax/a_cap_at(rho_max) = {expected} s (rho {rho:.1})"
+    );
+    assert!(
+        v_deg / A_G < expected - 1e-9,
+        "premise: at this ratio the spacing cap must sit under A_G"
+    );
+}
+
+/// An emergency stop ends the tick before the raw-velocity update, like a relabel: the
+/// tracker must be reset there, or the next measured velocity averages across the stop.
+#[test]
+fn an_emergency_stop_resets_the_raw_velocity_tracker() {
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let q_zero = eng.q;
+    let (mut t, mut seq, _) = bring_on(&mut eng, q_zero);
+    for _ in 0..3 {
+        tick(&mut eng, &mut t, &mut seq, BoardState::On, q_zero);
+    }
+    assert!(eng.last_raw_t.is_finite(), "premise: tracker was live");
+    eng.raw_vel = [1.0; LEGS];
+    t += DT;
+    let out = eng.step(TickInput {
+        t,
+        link_t: t,
+        link_up: true,
+        status: Some(status(seq + 1, BoardState::On, t, q_zero)),
+        emergency_stop: true,
+    });
+    assert!(out.power_stop, "premise: the emergency tick stops the board");
+    assert!(
+        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+        "the emergency-stop tick left a stale raw-velocity tracker behind"
+    );
+}
+
+/// A non-finite link clock resets the tracker before the motion is abandoned: the
+/// abandonment's Stop must not brake from a velocity measured before the gap.
+#[test]
+fn a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning() {
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let q_zero = eng.q;
+    let (mut t, seq, _) = bring_on(&mut eng, q_zero);
+    eng.mode = ControlMode::Trajectory {
+        start_t: t,
+        dt: 0.005,
+        len: 1,
+        id: 7,
+    };
+    eng.raw_vel = [1.0; LEGS];
+    eng.last_raw_q = eng.q;
+    eng.last_raw_t = t;
+    t += DT;
+    let out = eng.step(TickInput {
+        t,
+        link_t: f64::NAN,
+        link_up: true,
+        status: Some(status(seq + 1, BoardState::On, t, q_zero)),
+        emergency_stop: false,
+    });
+    assert!(out.send_q.is_none(), "premise: a link-clock tick drives nothing");
+    assert!(
+        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+        "the link-clock tick left a stale raw-velocity tracker behind"
+    );
+    assert!(
+        !matches!(eng.mode, ControlMode::CrankBrake { .. }),
+        "the abandonment braked from the pre-gap velocity the reset was meant to forget"
+    );
+}
