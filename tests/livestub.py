@@ -67,6 +67,19 @@ def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
     )
 
 
+def freeze_ack_client(session: Any, host: Any) -> list:
+    """A stub session's runner given a daemon client that acknowledges every rpc and records the commands
+    it was sent (`freeze_trim` and `target` pose traffic): the mirror a Stop's FreezeTrim lands in."""
+    actions: list = []
+    session.runner.host = host
+    session.runner.machine.client = SimpleNamespace(
+        connected=True,
+        rpc=lambda cmd, **kwargs: actions.append(cmd),
+        send_pose_target=lambda *args: actions.append("target"),
+    )
+    return actions
+
+
 def snapshot_of(stub: Any) -> Any:
     """RealLive.snapshot() for a stub: the atomic (session, spec) read, of the stub's own `session` and `spec` (none when a test sets none) at each call."""
     return lambda: (stub.session, getattr(stub, "spec", None))
