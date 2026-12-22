@@ -20,7 +20,9 @@ ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin;
 STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
 
 FAST: Literal["fast"] = "fast"  # meshes=FAST: the bounds alone (space/probe.py); space/space.py re-exports it
-WALK_TOL = np.array([0.01, 0.01, 0.01, 0.005, 0.005, 0.005])  # mm, deg: a walk's boundary resolution per axis (space/space.py TOL)
+WALK_TOL = np.array(
+    [0.01, 0.01, 0.01, 0.005, 0.005, 0.005]
+)  # mm, deg: a walk's boundary resolution per axis (space/space.py TOL)
 
 
 def run[T](g: Generator[object, None, T]) -> T:

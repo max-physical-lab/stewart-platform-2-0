@@ -271,4 +271,3 @@ def pytest_header(args: list[str]) -> str:
 
 def pytest_finished(args: list[str], t0: float, rc: int) -> None:
     _record(shlex.join(["pytest", *args]), t0, rc)
-
