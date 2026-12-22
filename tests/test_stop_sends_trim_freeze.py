@@ -194,9 +194,7 @@ def test_a_freeze_that_times_out_after_the_send_keeps_the_latch_so_no_pose_targe
         raise RtError("IPC RPC 'freeze_trim' (id=1) timed out after 1.00 s")
 
     machine = resting_machine()
-    machine.client = SimpleNamespace(
-        connected=True, rpc=rpc, send_pose_target=lambda vec, ttl: sent.append(vec)
-    )
+    machine.client = SimpleNamespace(connected=True, rpc=rpc, send_pose_target=lambda vec, ttl: sent.append(vec))
     runner = RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0)
     with pytest.raises(RtError, match="timed out"):
         runner.freeze_trim()
