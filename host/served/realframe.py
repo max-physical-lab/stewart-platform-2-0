@@ -206,6 +206,7 @@ def frame(live) -> dict:
             "tripped": tripped,
             "late_frames": live.late_frames,
             "recording": realsessionrec.state(live, t),
+            "auto_record": live.recs.auto.on,
             "zeros": zerocheck.frame_block(live),
             "recalibrate": live.recal.view(),
             "park": live.idle.view(s),

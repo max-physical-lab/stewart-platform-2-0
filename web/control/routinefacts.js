@@ -19,7 +19,7 @@ export const runTitle = (r) => r.title ?? r.label ?? r.name;
 
 /** @type {Readonly<Record<string, string>>} */
 const ENDED = Object.freeze({ done: 'Finished', stopped: 'Stopped', fault: 'Fault' });
-const PLAIN = Object.freeze(['ended', 'off', 'yielded', 'limit']); // a recording that simply ended (limit: its full length): nothing to say
+const PLAIN = Object.freeze(['ended', 'off', 'yielded', 'limit', 'still']); // a recording that simply ended (limit: its full length): nothing to say
 // the host's sentences for a motion cut short (host/served/realhold.py broken, rejected): the machine stopped by a person, or a fault
 const CUT = /^because the machine left `on`: (stopped|off)$/, BROKE = /^(because the machine left `on`|guard trip|the G474 holds|the daemon dropped)/;
 /** how a run ended, in a word or two; null when there is nothing to say @param {string | null | undefined} ended the host's */
@@ -35,7 +35,7 @@ export function endedWord(ended) {
 /** a run in one line: when, how long, how it ended @param {any} r */
 export const runFacts = (r) => [r.at == null ? null : when(r.at), r.duration_s == null ? null : `${num(r.duration_s, 1)} s`, endedWord(r.ended)].filter(Boolean).join(' · ');
 
-/** the list of the recordings nobody asked for (the machine on: a segment every 2 min), closed until opened, for the end of a list of runs:
+/** the list of the recordings nobody asked for (a stretch each time the machine moved), closed until opened, for the end of a list of runs:
  * its node is kept, so a redraw leaves it as the person left it @param {string} cls the list's class */
 export function autoGroup(cls) {
   const label = el('summary', {}), list = el('ul', { class: cls });

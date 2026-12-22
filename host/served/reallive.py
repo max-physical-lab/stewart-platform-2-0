@@ -46,6 +46,7 @@ from host.session.scriptrun import ScriptRun
 
 from ..safety import certify
 from . import (
+    autorecord,
     idlepark,
     readypush,
     realcmd,
@@ -109,8 +110,8 @@ class RealLive:
         self.opening = (
             Opening() if opening is None else opening
         )  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
-        self.recs = (
-            RecordingState()
+        self.recs = RecordingState(
+            auto=autorecord.Switch(spec.kind, realsessionrec.default_on(spec.kind))
         )  # script recording, session_rec (`rec start`/`end`), and `saving` set (host/served/livestate.py)
         self.trials = TrialState()  # active trial, meter, and trial-finish threads (host/served/livestate.py)
         self.port = PortClaimState(

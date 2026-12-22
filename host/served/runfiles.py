@@ -117,16 +117,17 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
     live.recs.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
     try:
         rec.settle_imu()  # (off the tick's lock: save_soon is called after it is released)
+        run, sent, events = rec.kept()
         args = (
-            rec.run().wire(),  # (its frame lists packed: what the child is sent)
+            run.wire(),  # (its frame lists packed: what the child is sent)
             rec.trim,
             rec.name,
             rec.label,
             {**rec.meta, "ended": ended, "rig": PLATFORM},
             str(paths.runs_dir()),
-            rec.sent,
+            sent,
             str(paths.tapes_dir()),
-            [*rec.events, *rec.arrivals, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in rec.aux)],
+            events,
             rec.events_dropped,
         )
         saver = threading.Thread(target=_save, args=(live, rec.name, ended, args), name="run export", daemon=True)

@@ -14,7 +14,8 @@ import { candidateLines, codeFile, controlFiles, hits } from './control_golden_c
 const EXCLUDED = [
   { file: "disturb/gmodel.js", needle: "if (send(msg) === false)", why: "the send sendBuilt hands the built message to: a hand's builder built it (cmd.build of its row); a refused build never reaches it" },
   { file: 'panels/recorder.js', needle: "cmd.run(send, 'rec', 'start'", why: "the Recorder window's Record button (bindLock rec.start): its message is the verb row's, end to end in tests/test_session_rec.py" },
-  { file: 'panels/recorder.js', needle: "cmd.run(send, 'rec', 'end'", why: "the Recorder window's End recording button (bindLock rec.end): its message is the verb row's, end to end in tests/test_session_rec.py" },
+  { file: 'panels/recorder.js', needle: "cmd.run(send, 'rec', 'end'", why: "the Recorder window's End button (bindLock rec.end): its message is the verb row's, end to end in tests/test_session_rec.py" },
+  { file: 'panels/recorder.js', needle: "cmd.run(send, 'rec', 'auto'", why: "the Recorder window's Auto record switch (bindLock rec.auto): the verb row's own message, pressed in tests/control_recorder.test.mjs" },
   { file: 'panels/recorder.js', needle: "cmd.run(send, 'runs', 'list'", why: "the Recorder window's Refresh button (bindLock runs.list; a recorded message and a reconnect press it): the verb row's own message" },
   { file: 'panels/recorder.js', needle: "cmd.run(send, 'runs', 'delete'", why: "the Recorder window's Delete button (bindLock runs.delete, two presses): the verb row's own message, tested through the hub in tests/test_session_rec.py" },
   { file: 'panels/fan.js', needle: "cmd.run(send, type, action,", why: "the Fan & lamp card's one sender (outputRow, for type fan and light): each row's switch and level slider (<type>.set, bindLock'd), and the read each hello asks (<type>.get); the verb row's own message, answered by the emulated G474 end to end in tests/test_fan.py and tests/test_light.py" },

@@ -126,6 +126,22 @@ class RunLog:
         t, q = self.reads(leg)
         return t, q + (0.0 if self.trim is None else float(self.trim[leg]))
 
+    def between(self, t0: float, t1: float) -> RunLog:
+        """The run's ticks, camera frames and HEALTH frames with a host time in [t0, t1]; the rest as it is."""
+        k = (self.tick_t >= t0) & (self.tick_t <= t1)
+        f = np.flatnonzero((self.frame_t >= t0) & (self.frame_t <= t1))
+        h = (self.health.t >= t0) & (self.health.t <= t1)
+        health = dataclasses.replace(
+            self.health,
+            t=self.health.t[h],
+            core={n: a[h] for n, a in self.health.core.items()},
+            leg={n: a[h] for n, a in self.health.leg.items()},
+        )
+        ticks = {n: getattr(self, n)[k] for n in ("tick_t", "sent", "setpoint", "stamp", "theta", "read_q")}
+        per_frame = {n: getattr(self, n)[f] for n in ("frame_t", "frame_truth_t", "frame_det") if len(getattr(self, n))}
+        per_frame |= {n: [getattr(self, n)[i] for i in f] for n in ("frame_px", "frame_pose") if len(getattr(self, n))}
+        return dataclasses.replace(self, health=health, **ticks, **per_frame)
+
     @property
     def read_t(self) -> np.ndarray:
         """(n, 6) host s each drive's last read was taken."""
@@ -329,6 +345,13 @@ class SentLog:
         t, q = item
         self.t.add(t)
         self.q.add(q)
+
+    def between(self, t0: float, t1: float) -> SentLog:
+        out = SentLog()
+        for t, q in self:
+            if t0 <= t <= t1:
+                out.append((t, q))
+        return out
 
     def __len__(self) -> int:
         return len(self.t.a)

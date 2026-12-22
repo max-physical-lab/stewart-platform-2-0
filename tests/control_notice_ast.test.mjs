@@ -36,6 +36,9 @@ const ALLOW_TIMERS = {
     { fn: 'after', why: 'the page\'s one timeout wrapper (the only raw setTimeout): every caller passes a policy delay, not a message' },
     { fn: 'every', why: 'the page\'s one interval wrapper (the only raw setInterval): every caller passes a policy delay, not a message' },
   ],
+  'spotlight.js': [
+    { fn: 'spotlight', why: 'ends the light on the control ⌘K found (policy.spotlight): takes a picture off the page, not a message' },
+  ],
   'panels/livecam.js': [
     { fn: 'watch', why: 'the real camera stream\'s stall watchdog (policy.camera.stall): aborts a stream that sent no frame, a command on the stream, not a message' },
     { fn: 'open', why: 'the real camera stream\'s reconnect delay (policy.camera.retry): asks for the stream again, not a message' },
@@ -68,10 +71,6 @@ const ALLOW_TEXT = {
   ],
   'routinefacts.js': [
     { fn: 'show', lhs: 'put(label)', rhs: '`Automatic (${rows.length})`', why: 'the folded group\'s own label: which recordings it holds and how many (a control label, not a message)' },
-  ],
-  'panels/recorder.js': [
-    { fn: 'update', lhs: 'put(clock)', rhs: "r ? `Recording · ${num(r.t, 0)} s` : ''", why: 'the Recorder window\'s clock line: a data readout of the recording\'s elapsed seconds, blank when it is not recording' },
-    { fn: 'update', lhs: 'put(mini)', rhs: "r ? `● ${num(r.t, 0)} s` : 'idle'", why: 'the Recorder window\'s head readout: a data cell of the recording (its elapsed seconds, or idle)' },
   ],
   'catch/balldash.js': [
     { fn: 'reset', lhs: 'c.textContent', rhs: "'–'", why: 'the ball dashboard\'s value cells reset to the dash: data cells' },
