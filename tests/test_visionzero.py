@@ -14,9 +14,11 @@ import time
 import numpy as np
 import pytest
 
+from core.rig import rig_of
 from host.calrun import trusted
 from host.camera import visionzero
 from host.served import realturn
+from kin.crank import CrankIK
 from space.scene import home_pose
 from tests.livestub import live_stub, session_stub
 
@@ -158,6 +160,26 @@ def test_stills_at_the_park_pose_write_whole_turns_only(monkeypatch, tmp_path, t
     assert keep_fraction is True and camera is False
     assert r["ok"] and r["by"] == target and r["near"] is False
     assert "fraction is pending near home" in r["msg"] and "zeros stay doubted" in r["msg"]
+
+
+def test_encoders_at_home_with_the_camera_elsewhere_take_the_cameras_fraction_and_stay_doubted(monkeypatch, tmp_path):
+    """A plate moved home on wrong fractions stands off home, where whole turns alone would send it back to the same pose for ever."""
+    calls = apply_calls(monkeypatch)
+    at_home = np.degrees(CrankIK(rig_of()).solve(home_pose()))
+    rows = [fake_row((10.0,) * 6, read=at_home, plate=REST)] * 2
+    r = visionzero.calibrate(Fake(rows, tmp_path / "calib.json"))
+    ((_, truth, _, _, keep_fraction, camera, _),) = calls
+    assert not keep_fraction and camera is False and truth == pytest.approx((at_home + 10.0).tolist())
+    assert r["ok"] and r["near"] is False
+
+
+def test_encoders_at_home_and_no_plate_pose_write_whole_turns_only(monkeypatch, tmp_path):
+    """No plate pose says nothing of where the camera stands: its fraction may carry the park pose's error."""
+    calls = apply_calls(monkeypatch)
+    at_home = np.degrees(CrankIK(rig_of()).solve(home_pose()))
+    visionzero.calibrate(Fake([fake_row((10.0,) * 6, read=at_home)] * 2, tmp_path / "calib.json"))
+    ((_, _, _, _, keep_fraction, camera, _),) = calls
+    assert keep_fraction is True and camera is False
 
 
 def test_an_off_home_apply_that_keeps_a_trusted_verdict_says_so(monkeypatch, tmp_path):

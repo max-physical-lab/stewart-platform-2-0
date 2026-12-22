@@ -23,17 +23,17 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
         s.machine.zeros_unverified = "zeros rev 3 unverified: a still is needed"
         unconfirmed = {
             "stage": "unconfirmed",
-            "next": "cal vision-apply",
+            "next": "cal recalibrate",
             "unverified": True,
             "reason": "zeros rev 3 unverified: a still is needed",
             "injected": False,
+            "legs": [],  # this reason names none
         }
         assert realframe.frame(live)["host"]["zeros"] == unconfirmed
         zeros.prove_turns_unless_ended(s.machine, True, zeros.turns_epoch(s.machine))
         assert realframe.frame(live)["host"]["zeros"] == {
             **unconfirmed,
             "stage": "whole_turns",
-            "next": "enable, move --target home, stop, then cal vision-apply",
         }
         s.machine.zeros_unverified = None
         assert realframe.frame(live)["host"]["zeros"] == {
@@ -42,6 +42,7 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
             "unverified": False,
             "reason": None,
             "injected": False,
+            "legs": [],
         }
     finally:
         s.close()

@@ -32,8 +32,8 @@ INJECTED = "injected"
 REMEDIES: dict[str, tuple[str, str]] = {
     DOUBT: (
         "a camera still of the board or the plate's stickers at rest, off or stopped (never while on): near home it writes the zeros from the "
-        "camera and trusts them; away from home it writes/proves the whole turns only and the fraction waits for a still near home",
-        "uv run python -m host.client cal vision-check",
+        "camera and trusts them; away from home it writes/proves the whole turns only and the fraction waits for a still near home; `cal recalibrate` does all of it, the way home included",
+        "uv run python -m host.client cal recalibrate",
     ),
     INJECTED: (
         "run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it",

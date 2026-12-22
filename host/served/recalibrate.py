@@ -1,0 +1,313 @@
+"""`calrun.recalibrate`: the whole recovery of the zeros as one job, from wherever the machine stands to holding at home on camera-verified zeros.
+
+    look      drives stopped where they are (off stays off), the camera's zeros taken there (host/camera/visionzero.py)
+    home      away from home: Enable and the move home, at the recovery's speed while only the whole turns are proven
+    settle    at home on trusted zeros: Enable, and the rest of the way to the exact home pose
+
+`look` and `home` repeat until a look near home trusts the zeros (ROUNDS). It uses the same steps the single verbs do, each under the Stop count
+the job was admitted at, so any Stop ends it where the machine stands. While it runs, `refusal` keeps every other driving verb out; Release and
+Motor off cancel it and go through. Every end is a `result` {ok, code, at, why}: `code` is one of CODES (what a page words), `why` the detail."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Any
+
+import numpy as np
+
+from host import jsonlog
+from host.base import tracking
+from host.base.fwcfg import QOK_ALL
+from host.base.refused import Refused
+from host.link import stopnote
+from host.rules import zeros
+from host.served import realmove
+from host.session import leasing, powerverb
+
+ROUNDS = 4  # looks: the park pose, home on turns alone, home on a coarse fraction, one lost to a dropped move
+TRIES = 3  # calibrations at one pose before the camera is said not to see the plate
+LOOK_S = 90.0  # s: one calibration on the vision thread (two stills, each at most trusted.TRIES tries, and the check's)
+POWER_S = 15.0  # s: a stop or an enable to show in the board's state
+BOOT_S = 15.0  # s for the drives that were booted again to give their angles (a boot takes about 3)
+MOVE_S = 180.0  # s past which a move home has not ended (the recovery speed from the park pose takes about 60)
+POLL_S = 0.05
+
+CODES = {  # code -> what ended the job, in the fewest words (the CLI's; the page has its own)
+    "done": "calibrated, holding at home",
+    "stopped": "stopped",
+    "no_camera": "camera offline",
+    "no_view": "the camera cannot see the plate",
+    "no_power": "the motors did not turn on",
+    "no_leg": "a leg does not answer",
+    "taken": "someone else took control",
+    "disconnected": "the machine disconnected",
+    "not_settled": "home could not be confirmed",
+    "failed": "calibration failed",
+}
+FAULT_OUT = {"tripped": "clear", "drives_off": "release"}  # an Enable a fault refuses -> what lets its drives go first
+
+
+def lets_go(msg: dict) -> bool:
+    """A command that takes the drives' hold away (Release, motors off, the settle before a board reset): never kept waiting, and it ends the job."""
+    key = msg.get("type"), msg.get("action")
+    return key in (("power", "release"), ("fw", "settle")) or (key == ("power", "motor") and msg.get("state") == "off")
+
+
+class _End(Exception):
+    def __init__(self, code: str, why: str):
+        super().__init__(why)
+        self.code = code
+
+
+class Recalibrate:
+    def __init__(self, live):
+        self.live = live
+        self.running = False
+        self.step: str | None = None
+        self.result: dict | None = None
+        self._cancel: str | None = None
+        self._lock = threading.Lock()  # start's check and set
+        self._page = None
+        self._issuer: tuple = (None, None)
+        self._epoch = 0
+        self._session: Any = None  # the session the job was started on (host/served/realsession.py Session)
+        self._near = False
+        self._held_back = ""  # why the last move home did not start
+
+    def view(self) -> dict:
+        """The frame's `recalibrate`."""
+        return {"running": self.running, "step": self.step, "result": self.result}
+
+    def refusal(self, msg: dict, policy, stop: bool) -> str | None:
+        """Why this command waits for the job (None: it goes). One that lets the drives go goes, and ends the job."""
+        if not self.running or stop:
+            return None
+        if lets_go(msg):
+            self.cancel(f"{msg['type']} {msg['action']}")
+            return None
+        if msg.get("type") not in policy.drives or msg.get("state") == "ask":
+            return None
+        return "under_calibration: a recalibration is running: Stop ends it"
+
+    def cancel(self, why: str) -> bool:
+        """Ends the job at its next look at this (the drives hold); False: none runs."""
+        if not self.running:
+            return False
+        self._cancel = why
+        return True
+
+    def start(self, page, issuer: tuple, epoch: int) -> None:
+        live = self.live
+        if live.vision is None or live.vision.emulated:
+            raise ValueError("calrun.recalibrate: this machine has no camera that sees it")
+        with self._lock:
+            if self.running:
+                raise ValueError("calrun.recalibrate: already running")
+            if live.session is None:
+                raise ValueError("calrun.recalibrate: no machine is connected")
+            self.running, self.result, self._cancel, self.step = True, None, None, "look"
+            self._held_back = ""
+            self._page, self._issuer, self._epoch, self._session = page, issuer, epoch, live.session
+        try:
+            threading.Thread(target=live.end.guarded(self._run, "recalibrate"), name="recalibrate", daemon=True).start()
+        except BaseException:
+            self.running = False
+            raise
+
+    def _run(self) -> None:
+        try:
+            self._recover()
+            code, why = "done", CODES["done"]
+        except _End as e:
+            code, why = e.code, str(e)
+        except Exception as e:  # noqa: BLE001 a refusal or a bug on the way: the job's result, never the session's end
+            code, why = self._sorted(e)
+        if code != "done" and isinstance(self._session.host.mode, realmove.Go):
+            self.live.hold()
+        self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}
+        self.step, self.running = None, False
+        jsonlog.event(
+            logging.getLogger(__name__),
+            logging.INFO if code == "done" else logging.WARNING,
+            "recalibrated",
+            f"recalibrate: {code}: {why}",
+        )
+
+    def _sorted(self, e: Exception) -> tuple[str, str]:
+        """The code of a step's own refusal: the Stop, the session or the holder that caused it, else `failed`."""
+        why = str(e) or type(e).__name__
+        try:
+            self._check()
+        except _End as end:
+            return end.code, why
+        if self._holder() is not None:
+            return "taken", why
+        return "failed", why
+
+    # ---- the steps ----
+    def _recover(self) -> None:
+        for _ in range(ROUNDS):
+            self._look()
+            if self._trust() is zeros.ZeroTrust.HOME_VERIFIED and self._near:
+                break
+            self._home()
+        else:
+            why = f"no trusted look near home in {ROUNDS} rounds"
+            raise _End("not_settled", f"{why}; the move home: {self._held_back}" if self._held_back else why)
+        self.step = "settle"
+        self._enable()
+        if not self._at_home():
+            self._move()
+            if not self._at_home():
+                raise _End("not_settled", f"the move home ended {self.live.idle.moved}")
+        self.live.idle.taken(self._epoch)
+
+    def _look(self) -> None:
+        """The drives at rest and the camera's zeros written there; `_near`: whether the stills stood near home."""
+        self.step = "look"
+        self._rest()
+        vc, why = self.live.vision, ""
+        for _ in range(TRIES):
+            self._until(lambda: not vc.busy, LOOK_S, "failed", "the camera's last job did not end")
+            vc.calibrate(*self._issuer, epoch=self._epoch)
+            self._until(lambda: not vc.busy, LOOK_S, "failed", "the calibration did not end")
+            got = vc.result or {}
+            if got.get("ok") and self._trust() is not zeros.ZeroTrust.UNCONFIRMED:
+                self._near = bool(got["near"])
+                return
+            why = str((vc.check or {}).get("msg") if got.get("ok") else got.get("msg"))
+        if self._session.machine.zeros_injected is not None:
+            raise _End("failed", why)
+        stream = vc.snapshot()["stream"]
+        raise _End("no_camera" if stream is None or stream["error"] else "no_view", why)
+
+    def _home(self) -> None:
+        """Enable and the move home. How it ended is the next look's to judge: a move refused, or cut short by the camera or a guard, is looked
+        at again from where the machine stands."""
+        self.step = "home"
+        self._enable()
+        self._held_back = ""
+        try:
+            self._move()
+        except ValueError as e:
+            code, why = self._sorted(e)
+            if code != "failed":
+                raise _End(code, why) from e
+            self._held_back = why
+            self._session.log.add("recalibrate_move_refused", why=why)
+
+    # ---- the machine ----
+    def _rest(self) -> None:
+        s = self._session
+        if s.machine.motor_supply() == "off":
+            powerverb.motor(self.live, {"state": "on"})
+        if s.machine.status().state == "fault":
+            self._out_of_fault()
+        if s.machine.status().state not in ("off", "stopped"):
+            self.live.hold()
+            with stopnote.author(stopnote.HOST):
+                s.machine.power("stop")
+            self._until(
+                lambda: s.machine.status().state in ("off", "stopped"), POWER_S, "failed", "the machine did not stop"
+            )
+        self._boot_silent()
+
+    def _boot_silent(self) -> None:
+        """A leg with no angle (its drive reset, or the supply was off) is let go and booted again: the camera needs all six."""
+        s = self._session
+        if s.machine.qok == QOK_ALL:
+            return
+        self._check()
+        if s.machine.status().state == "stopped":
+            s.drive_power("release")
+        s.reprobe()
+        self._until(
+            lambda: s.machine.qok == QOK_ALL,
+            BOOT_S,
+            "no_leg",
+            f"legs {[i for i in range(6) if not s.machine.qok >> i & 1]} give no angle",
+        )
+
+    def _out_of_fault(self) -> None:
+        """A fault holds power, so it is resumed in place; drives it tripped or dropped are let go instead."""
+        s = self._session
+        try:
+            self._energize("enable")
+        except Refused as e:
+            if (way := FAULT_OUT.get(e.code or "")) is None:
+                raise _End("no_power", str(e)) from e
+            if way == "clear":
+                self._energize("clear")
+            else:
+                s.drive_power("release")
+        self._until(lambda: s.machine.status().state != "fault", POWER_S, "no_power", "the fault did not end")
+
+    def _enable(self) -> None:
+        s = self._session
+        if s.machine.status().state != "on":
+            try:
+                self._energize("enable")
+            except ValueError as e:
+                code, why = self._sorted(e)
+                raise _End("no_power" if code == "failed" else code, why) from e
+        self._until(lambda: s.machine.status().state == "on", POWER_S, "no_power", "the machine did not come on")
+        s.require_on(settle=True)
+
+    def _energize(self, action: str) -> None:
+        """Enable or Clear, asked again while a just-stopped platform still settles (the board takes neither while it moves)."""
+        end = time.monotonic() + POWER_S
+        while True:
+            self._check()
+            try:
+                powerverb.energize_locked(self.live, action, None, self._epoch)
+                return
+            except Refused as e:
+                if e.code != "moving" or time.monotonic() > end:
+                    raise
+            time.sleep(POLL_S)
+
+    def _move(self) -> None:
+        live, s = self.live, self._session
+        self._check()
+        # (the asking page's lease while it holds it; a page that left leaves the job its own, refused once somebody else has the machine)
+        page = self._page if live.lease is not None and live.lease.holder == self._page else None
+        realmove.start(live, page, {"target": s.ready()[0].home.tolist()}, epoch=self._epoch)
+        self._until(lambda: not isinstance(s.host.mode, realmove.Go), MOVE_S, "failed", "the move home did not end")
+
+    def _at_home(self) -> bool:
+        s = self._session
+        with s.runner.lock:
+            pose = s.host.measured()
+        return bool(tracking.arrived(*tracking.residual(pose, np.asarray(s.ready()[0].home))))
+
+    # ---- what ends it ----
+    def _trust(self) -> zeros.ZeroTrust:
+        return zeros.trust_of(self._session.machine)
+
+    def _holder(self) -> str | None:
+        """Who else has the machine; None: nobody, or the page that asked."""
+        lease = self.live.lease
+        if lease is not None and lease.holder == self._page:
+            return None
+        return leasing.holder(self.live)
+
+    def _check(self) -> None:
+        live = self.live
+        if live.session is not self._session or live.closed:
+            raise _End("disconnected", "the session ended")
+        if self._cancel is not None:
+            raise _End("stopped", self._cancel)
+        if live.stops.came_since(self._epoch):
+            raise _End("stopped", "a Stop came")
+
+    def _until(self, done, limit: float, code: str, why: str) -> None:
+        end = time.monotonic() + limit
+        while True:
+            self._check()
+            if done():
+                return
+            if time.monotonic() > end:
+                raise _End(code, why)
+            time.sleep(POLL_S)

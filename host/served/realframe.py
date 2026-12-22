@@ -207,6 +207,7 @@ def frame(live) -> dict:
             "late_frames": live.late_frames,
             "recording": realsessionrec.state(live, t),
             "zeros": zerocheck.frame_block(live),
+            "recalibrate": live.recal.view(),
             "park": live.idle.view(s),
             "moved": live.idle.moved,
         },

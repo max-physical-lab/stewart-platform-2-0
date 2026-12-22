@@ -6,6 +6,7 @@ from host.camera import visioncal
 from host.camera.visionstream import VisionStream
 from host.rules.zeros import RECOVERY_EVIDENCE_MAX_S
 from host.served.realmove import Go
+from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
@@ -113,9 +114,18 @@ def test_adverse_row_revokes_proof_on_first_look(monkeypatch, tmp_path):
     before = session.machine.turns_epoch
     v.coverage_row(row(99.9), v.live.session)
     epoch = v.recovery_epoch()
-    v.coverage_row(row(99.95, e_deg=[visioncal.zerocheck.SAFE_DEG, 0, 0, 0, 0, 0]), v.live.session)
+    v.coverage_row(row(99.95, e_deg=[visioncal.zerocheck.OFF_HOME_DEG, 0, 0, 0, 0, 0]), v.live.session)
     assert not session.machine.turns_proven and session.machine.turns_epoch > before
     assert v.recovery_evidence(epoch, 0.2) is not None
+
+
+def test_the_cameras_own_error_away_from_home_keeps_the_proof_and_near_home_ends_it(monkeypatch, tmp_path):
+    v, _, session = camera(monkeypatch, tmp_path)
+    session.machine.turns_proven = True
+    v.coverage_row(row(99.9, e_deg=[0, 0, -14.5, 0, 0, 0]), v.live.session)
+    assert session.machine.turns_proven and v.recovery_evidence(v.recovery_epoch(), 0.3) is None
+    v.coverage_row(row(99.95, e_deg=[0, 0, -14.5, 0, 0, 0], plate=home_pose().tolist()), v.live.session)
+    assert not session.machine.turns_proven
 
 
 def test_gap_during_recovery_revokes_proof(monkeypatch, tmp_path):

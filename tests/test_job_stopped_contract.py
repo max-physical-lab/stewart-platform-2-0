@@ -1,6 +1,6 @@
 """The Stop's job report as the page reads it: host/served/realend.py sends {type: job_stopped} (its fields are the schema's
-$defs.job_stopped in host/schema/page.schema.json), and the Calibrate card's line is built from those fields (web/control/calibrate/job.js).
-A field the host adds or drops fails here, not as a blank line on the page."""
+$defs.job_stopped in host/schema/page.schema.json), for whoever drives the calibration verbs (host/client).
+A field the host adds or drops fails here, not as a blank line of the client."""
 
 from __future__ import annotations
 

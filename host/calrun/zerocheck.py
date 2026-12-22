@@ -6,13 +6,13 @@ turns are proven, the zeros still doubted. Enable and status read that state and
 thread: visioncal's `zerocheck` job; nothing waits for a person). The camera is the absolute authority for the crank angles, gated by its own
 quality (host/camera/visioncal.py one()) and by where its model is accurate (#1690): a still near home (`near_home`) writes every leg's fraction
 from the camera, trusted by the same commit; a still away from home writes whole turns only (keep_fraction, host/calrun/rezero.py: the encoder
-keeps its fraction, a few degrees of model error cannot pick a wrong 22.5° turn), proves the turns, and leaves the zeros doubted. No encoder
+keeps its fraction, and its turn too unless the camera is OFF_HOME_DEG or more off it), proves the turns, and leaves the zeros doubted. No encoder
 agreement gates either write. No check ever stops a held machine: off or stopped only, refused while `on` at write time as well
 (host/calrun/calwrites.py, host/calrun/rezero.py), and the write verifies the drives still read the still's reads and plans from them
 (rezero WRITE_MATCH). An off-home still whose whole turns are already the file's proves them in memory only: no ORIGIN, no rev bump.
 
-Safety (Enable's whole-turn bound): SAFE_DEG is a half turn. A crank turn is TURN_DEG (the gearbox, host/link/calmodel). Slip detection (slipguard)
-still raises a doubt when a camera row puts a leg a half turn off its encoder; the doubt is cleared by the next camera write, never by a veto on it.
+Safety (the whole-turn bound): `limit_deg`. A crank turn is TURN_DEG (the gearbox, host/link/calmodel). Slip detection (slipguard)
+raises a doubt when camera rows put a leg that far off its encoder; the doubt is cleared by the next camera write, never by a veto on it.
 
 Without a camera still the zeros stay doubted: the plate IMU only detects (host/calrun/tiltwatch.py), the board's vision calibration is the one truth."""
 
@@ -28,6 +28,7 @@ from host.cal import calib as _calib
 from host.cal.calstore import CalStore, origin_of
 from host.cal.zerogate import check_blocker
 from host.calrun import calreads
+from host.cal.visionlimits import BOX_HI, BOX_LO
 from host.calrun.trusted import trusted_still
 from host.link.calmodel import TURN_DEG
 from host.machine.machine import zeros_refusal
@@ -36,10 +37,11 @@ from space.scene import home_pose
 
 ACTOR = "host:zerocheck"
 RESTORED_UNREAD = "restored encoder reference needs camera verification"
-# Slip detection's bound (host/calrun/slipguard.py): a leg a half turn off its encoder is a slipped gear or a wrong camera turn; a correct zero reads
-# at most MODEL_ERR_OFF_HOME_DEG (plus noise) off, so the half turn is the midpoint between a correct zero and a whole-turn error.
-MODEL_ERR_OFF_HOME_DEG = 4.4
+# The camera disagrees with an encoder (a slip, or a wrong whole turn) from SAFE_DEG on near home, where its crank is good to 0.34° (p95), and from
+# OFF_HOME_DEG on elsewhere, where its own error is large: the bench's log of 12-14..12-22 (8653 trusted rows) has correct zeros up to 14.5° off
+# at the park pose, no row between 14.5° and 22.5°, and every row of a real fault from 38° on (docs/pitfalls.md#camera-off-home).
 SAFE_DEG = TURN_DEG / 2  # 11.25°
+OFF_HOME_DEG = 0.75 * TURN_DEG  # 16.875°
 # Accuracy (#1690): the accepted region of the camera model (docs/geometric-identification.md §7, ρ ≤ 0.75: held-out p95 0.34° near home against
 # ~4° per leg at the rest pose). Only stills inside it write a fraction; away from home the camera picks whole turns only.
 NEAR_HOME_RHO = 0.75
@@ -50,10 +52,33 @@ def near_home(plate) -> bool:
     half width (the measure docs/geometric-identification.md §7 uses). No plate: not near home."""
     if plate is None:
         return False
-    from host.cal.geomsolve import BOX_HI, BOX_LO  # lazy: heavy library (scipy.optimize, 7 s cold: the solver's box)
-
     half = (BOX_HI - BOX_LO) / 2
     return bool(np.abs((np.asarray(plate, float) - home_pose()) / half).max() <= NEAR_HOME_RHO)
+
+
+def limit_deg(plate) -> float:
+    """How far (deg) a camera crank must be from its encoder, at this plate pose, before the camera's word counts against the encoder: the one bound
+    of the slip alarm, the turns proof and a whole-turn write."""
+    return SAFE_DEG if near_home(plate) else OFF_HOME_DEG
+
+
+def row_limit(row: dict) -> float:
+    """`limit_deg` at the pose a judged row was taken at: the still's own, else the one its cranks give (`plate_of`)."""
+    if row.get("plate") is None and row.get("read_deg") is None:
+        return limit_deg(None)
+    return limit_deg(plate_of(row, row["e_deg"])[0])
+
+
+def turns_off(gap_deg, limit: float = OFF_HOME_DEG) -> np.ndarray:
+    """The whole turns a camera-minus-encoder gap (deg, per leg) is worth: none below `limit`, where the gap may be the camera's own error."""
+    gap = np.asarray(gap_deg, float)
+    return np.where(np.abs(gap) < limit, 0.0, np.round(gap / TURN_DEG))
+
+
+def reads_near_home(read_deg) -> bool:
+    """Whether the encoders' own reads (deg) put the plate near home."""
+    plate, _ = plate_of({"read_deg": read_deg}, np.zeros(N))
+    return near_home(plate)
 
 
 def plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
@@ -135,21 +160,26 @@ def frame_block(live) -> dict:
     m = live.session.machine
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
     stage = zeros.trust_of(m)
-    if stage is zeros.ZeroTrust.WHOLE_TURNS:
-        next_action = "enable, move --target home, stop, then cal vision-apply"
-    elif m.zeros_injected is not None:
-        next_action = "cal zeros-clear"
-    elif stage is zeros.ZeroTrust.UNCONFIRMED:
-        next_action = "cal vision-apply"
-    else:
+    if stage is zeros.ZeroTrust.HOME_VERIFIED:
         next_action = None
+    else:
+        next_action = "cal recalibrate" if m.zeros_injected is None else "cal zeros-clear"
     return {
         "stage": stage,
         "next": next_action,
         "unverified": why is not None,
         "reason": why,
         "injected": m.zeros_injected is not None,
+        "legs": doubted_legs(live),
     }
+
+
+def doubted_legs(live) -> list[int]:
+    """The legs the slip guard named in the doubt that holds now, for the page's words (none: trusted, or a doubt of another cause). Every leg
+    stays owed whatever this names (`owed`)."""
+    doubt = live.session.machine.zeros_unverified
+    tripped = None if live.vision is None else live.vision.slip.tripped
+    return [] if doubt is None or tripped is None or tripped["why"] not in doubt else list(tripped["legs"])
 
 
 def _camera_turns(s, read_deg, truth_deg) -> dict[int, int]:
@@ -158,7 +188,7 @@ def _camera_turns(s, read_deg, truth_deg) -> dict[int, int]:
     from host.calrun import rezero  # lazy: rezero imports this module
 
     read = np.radians(np.asarray(read_deg, float))
-    want = read + np.round((np.radians(np.asarray(truth_deg, float)) - read) / rezero.TURN) * rezero.TURN
+    want = read + turns_off(np.asarray(truth_deg, float) - np.asarray(read_deg, float)) * rezero.TURN
     k_of, _ = rezero.plan(s.calib, read - s.calib.zero_error, want, list(range(N)))
     return k_of
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 
 from host.base.fwcfg import const
-from host.base.linkvocab import ACTIONS, N
+from host.base.linkvocab import ACTIONS, MOVING, N
 from host.base.fwcfg import QOK_ALL
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from host.machine.machine import enable_held_by_motion_only  # the one classification of motion-only holds (#1559)
@@ -93,30 +93,30 @@ class Verdict:
     hint: str = ""
 
 
-WORDS = {  # code -> the static text the pages show for a refusal drawn from the frame (hello.powerWords)
-    "unknown_action": "not a power action",
-    "host_dead": "the host's tick died: restart the server",
-    "link_down": "the link to the machine is down: the host reconnects by itself",
-    "state_not_allowed": "not in this state",
-    "tripped": "legs are tripped (0x3E): Clear first",
-    "pose_unknown": "the platform's pose is unknown",
-    "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): calibrate from the camera (cal vision-apply)",
-    "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
-    "no_motor_power": "no encoder read from the drives (the motor supply is off, or they do not answer): the host asks them again by itself",
-    "supply_off": "the motor supply is off: Motor on first (the drives boot by themselves in about 3 s)",
-    "drives_off": "legs are disabled: Release, then Enable",
-    "qok_bad": "legs have no valid position (STATUS.qok)",
-    "moving": "the platform is moving (stop, let it come to rest)",
-    "not_clearable": "no drive is tripped",
-    "needs_leg": "power reboot needs a leg 0-5",
-    "nothing_to_reboot": "no leg is disabled with an unknown crank angle",
+WORDS = {  # code -> the few plain words the pages show for a refusal drawn from the frame (hello.powerWords); the message is the CLI's
+    "unknown_action": "Not available",
+    "host_dead": "Controller stopped",
+    "link_down": "Machine disconnected",
+    "state_not_allowed": "Not possible now",
+    "tripped": "Clear first",
+    "pose_unknown": "Calibrate first",
+    "turn_doubt": "Calibrate first",
+    "cal_pending": "Controller needs a restart",
+    "no_motor_power": "Motors not responding",
+    "supply_off": "Turn the motors on first",
+    "drives_off": "Release first",
+    "qok_bad": "Calibrate first",
+    "moving": "Still moving",
+    "not_clearable": "Nothing to clear",
+    "needs_leg": "Not available",
+    "nothing_to_reboot": "Not needed",
 }
 
 
 # an Enable hold's code is its message's prefix: the whole-turn keeper's (host/safety/lastpose.py) or the calibration journal's
 # (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
 HELD_HINTS = {
-    "turn_doubt": "fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera.",
+    "turn_doubt": "fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera. `cal recalibrate` does both and goes home.",
     "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
 }
 
@@ -238,7 +238,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
     if _moving(action, v):
         # the firmware's own refusal (fw_power.c at_rest), drawn before it is pressed: the page
         # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
-        return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
+        return _no("moving", f"{action}: {MOVING}")
     if action == "enable" and (no := _enable_no(v)) is not None:
         return no
     if action == "clear" and not v.clearable:

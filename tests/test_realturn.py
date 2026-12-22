@@ -12,6 +12,7 @@ import pytest
 
 from host.link.calmodel import TURN
 from host.base.linkvocab import LinkError, Status
+from space.scene import home_pose
 from tests.livestub import resting_machine
 from host.safety import continuity as c
 from host.safety.turnres import RETRY_S, Pick
@@ -29,7 +30,7 @@ def _log():
 def _session(q_seen=None, fresh=True, machine=None, keeper=None, age=None):
     """A stand-in with the camera's crank on every leg (`q_seen`, model frame) and the keeper's last-pose file (none unless `keeper`)."""
     log, seen = _log()
-    pose = object() if fresh else None
+    pose = home_pose() if fresh else None
     q_cam = np.zeros(6) if q_seen is None else np.asarray(q_seen, float)
     host = SimpleNamespace(
         t=0.0,

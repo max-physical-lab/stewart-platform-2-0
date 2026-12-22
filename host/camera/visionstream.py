@@ -320,6 +320,7 @@ class VisionStream:
             "why": None,
             "e_deg": e,
             "read_deg": [round(math.degrees(x), 4) for x in meta["q"]],
+            "plate": j.get("plate"),
             "rms_deg": round(float(np.sqrt(np.mean(np.square(e)))), 4),
             "rms_px": round(rms_px, 3),
             "corners": int(j["corners"]),

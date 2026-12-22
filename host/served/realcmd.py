@@ -61,6 +61,9 @@ def _admit(live, msg, page) -> bool | str:
         isinstance(msg, dict) and msg.get("type") == "power" and msg.get("action") == "stop"
     ):  # (a malformed command is admit_common's refusal above) who presses it, for the record of what stopped the machine (#777)
         msg[stopnote.BY] = stopnote.client(leasing.role(live, page), msg.get("who") or leasing.who(live, page))
+    if verdict is None and (why := live.recal.refusal(msg, live.policy, is_stop(msg))) is not None:
+        live._out(refused(msg, why, page))
+        return False
     if verdict is not None or spec.kind != verbs.EMU:
         return True if verdict is None else verdict
     try:
@@ -70,6 +73,11 @@ def _admit(live, msg, page) -> bool | str:
     except ValueError as e:
         live._out(refused(msg, str(e), page))
         return False
+
+
+def is_stop(msg: dict) -> bool:
+    v = verbs.find(msg)
+    return v is not None and v.stop
 
 
 def _device(live, msg, v) -> str | None:

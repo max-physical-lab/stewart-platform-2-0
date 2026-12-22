@@ -39,22 +39,26 @@ OK_NEAR_HOME = [0.05, -0.1, 0.0, 0.02, 0.0, -0.08]
 READ_TOL_DEG = (
     zerocheck.TURN_DEG / 45
 )  # deg: a leg reads the camera's crank within a forty-fifth of a turn after a write
+# 2026-12-22 07:47 REAL: right zeros, trusted at home seconds before, read at the park pose (leg 2 at 14.5°).
+PARK_CORRECT = [-0.4, 2.1, -14.5, 5.2, -1.0, 3.3]
 OFF_HOME = home_pose() + np.array([0, 0, 35.0, 0, 0, 0])  # rho 0.875: a plate pose away from home
 NEAR_HOME = home_pose() + np.array([0, 0, 10.0, 0, 0, 0])  # rho 0.25: a plate pose near home
 
 
-def test_safety_bound_is_the_midpoint_between_a_correct_zero_and_the_smallest_whole_turn():
+def test_the_bound_near_home_is_half_a_turn_and_elsewhere_clears_the_cameras_own_error():
     assert (
         zerocheck.TURN_DEG == 360 / 16 == MODEL_TURN * 180 / np.pi
     )  # the gearbox's ratio (host/base/linkvocab.py), not a typed-in turn
     assert zerocheck.SAFE_DEG == zerocheck.TURN_DEG / 2 == 11.25
-    assert zerocheck.MODEL_ERR_OFF_HOME_DEG == 4.4  # docs/geometric-identification.md §1: 2–4.4° off home
-    assert (
-        zerocheck.MODEL_ERR_OFF_HOME_DEG + 3 * SIGMA_STILL_DEG
-        < zerocheck.SAFE_DEG
-        < zerocheck.TURN_DEG - zerocheck.MODEL_ERR_OFF_HOME_DEG
-    )
-    assert max(map(abs, OFF_HOME_CORRECT)) < zerocheck.SAFE_DEG < zerocheck.TURN_DEG - max(map(abs, OFF_HOME_CORRECT))
+    assert zerocheck.limit_deg(NEAR_HOME) == zerocheck.SAFE_DEG
+    assert zerocheck.limit_deg(OFF_HOME) == zerocheck.limit_deg(None) == zerocheck.OFF_HOME_DEG
+    worst = max(map(abs, OFF_HOME_CORRECT + PARK_CORRECT))
+    assert worst + 3 * SIGMA_STILL_DEG < zerocheck.OFF_HOME_DEG < zerocheck.TURN_DEG - zeros.TOOTH_CRANK_DEG
+
+
+def test_a_gap_the_camera_can_make_by_itself_is_no_turn_and_a_larger_one_is_the_nearest_turn():
+    gaps = [*PARK_CORRECT, 16.8, -16.9, 22.5, -30.0, 38.0]
+    assert zerocheck.turns_off(gaps).tolist() == [0, 0, 0, 0, 0, 0, 0, -1, 1, -1, 2]
 
 
 def test_the_flags_of_a_doubted_and_a_trusted_zero():
@@ -446,9 +450,23 @@ def test_a_write_that_leaves_the_reads_keeps_their_verdict(tmp_path, monkeypatch
         s.close()
 
 
+def test_right_zeros_read_at_the_park_pose_keep_every_turn(tmp_path, monkeypatch):
+    """Leg 2 reads 14.5° off at the park pose with right zeros: rounding to the nearest turn would write that leg a turn wrong."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    carrier(s)
+    try:
+        zerocheck.owe(s, "slip alarm at the park pose")
+        turns, zero = tuple(s.calib.turns), s.calib.zero_error.copy()
+        assert run_check(monkeypatch, s, still_row(s, PARK_CORRECT, OFF_HOME))["ok"] is True
+        assert tuple(s.calib.turns) == turns and np.allclose(s.calib.zero_error, zero, atol=1e-9)
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS and zeros_of(path).state == zeros.DOUBTED
+    finally:
+        s.close()
+
+
 def test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_with_no_board(tmp_path, monkeypatch):
     """#1559 (a)/#1690: a whole-turn doubt (a slip) at the unpowered rest pose, which is never near home. A camera still there writes the whole
-    turns from the camera whatever the residuals (a leg at a half turn is the camera's turn, not a refusal) and proves them, so move home is
+    turns from the camera whatever the residuals (a leg a turn off is the camera's turn, not a refusal) and proves them, so move home is
     allowed; the zeros stay doubted (the fraction pending) until a still near home trusts them."""
     s, path = rezero_once(tmp_path, monkeypatch)
     carrier(s)
@@ -456,7 +474,7 @@ def test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_wi
         zerocheck.owe(s, "legs slipped: a whole turn is in doubt")
         assert zeros_of(path).state == zeros.DOUBTED
         assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is not None
-        whole = [-7.2, 0.5, 1.0, -2.0, zerocheck.SAFE_DEG, -6.0]  # one leg at SAFE_DEG: the camera's turn is the truth
+        whole = [-7.2, 0.5, 1.0, -2.0, zerocheck.TURN_DEG, -6.0]  # one leg a turn off: the camera's turn is the truth
         out = run_check(monkeypatch, s, still_row(s, whole, OFF_HOME))
         assert out["ok"] is True and zeros_of(path).state == zeros.DOUBTED
         assert s.machine.zeros_unverified is not None

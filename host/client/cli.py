@@ -302,6 +302,9 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
 
 CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"
 # answered: the reply's data is the command's output (fw log: its text)
+RECALIBRATE_S = (
+    900.0  # s: `cal recalibrate` waits this long for the job's end (four looks and moves home at the recovery's speed)
+)
 ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "ladder", "routines", "runs", "sense")
 
 
@@ -372,6 +375,18 @@ def _park(x: Ctx) -> object:
     return plan if dry else {**plan, "outcome": "done"}  # (park returns once the drives are off)
 
 
+def _calrun(x: Ctx) -> object:
+    said = ask(x.c, x.msg, x.timeout, x.opts)
+    if x.msg.get("action") != "recalibrate" or not x.wait:
+        return said
+    if not x.c.wait_until(lambda: not x.c.frame()["host"]["recalibrate"]["running"], RECALIBRATE_S, "the recovery"):
+        raise TimeoutError(f"cal recalibrate did not end within {RECALIBRATE_S:g} s: `status` says where it stands")
+    out = x.c.frame()["host"]["recalibrate"]["result"]
+    if not out["ok"]:
+        raise Fail("failed", f"cal recalibrate: {out['code']}: {out['why']}", result=out)
+    return out
+
+
 def _readiness(x: Ctx) -> object:
     doc = x.c.readiness(x.timeout)
     f = x.c.frame()
@@ -425,6 +440,7 @@ HANDLERS: dict[str, Callable[[Ctx], object]] = {
         x.c, routine_named(x), x.timeout, lambda: cast(dict, _verb(x.c, {"type": "move", "target": "home"}, x.timeout))
     ),
     **{k: (lambda x: ask(x.c, x.msg, x.timeout, x.opts)) for k in ANSWERED},
+    "calrun": _calrun,
 }
 
 

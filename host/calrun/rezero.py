@@ -511,9 +511,10 @@ def zero_round(
     if turns_epoch_before is not None and zeros.turns_epoch(m) != turns_epoch_before:
         op.voided = True
     want = truth
-    if keep_fraction:  # the nearest whole turn from the truth, the leg's own calibrated fraction kept (a truth good to a few degrees is no better than the zero)
+    if keep_fraction:
+        # the truth picks the whole turn only, and only where it is past its own error (zerocheck.turns_off)
         have = q + m.calib.zero_error
-        want = have + np.round((truth - have) / TURN) * TURN
+        want = have + zerocheck.turns_off(np.degrees(truth - have)) * TURN
     k_of, new = plan(m.calib, q, want, legs)
     admitted(stops, epoch)  # (a Stop before the journal: nothing is written)
     doc = store.begin(

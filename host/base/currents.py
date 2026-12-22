@@ -5,4 +5,4 @@ CURRENT_DEFAULT is the firmware's flash value (42D max 3000: servo42d/04 0x83); 
 (1000 mA: the bench's working current, docs/hardware/servo42d-model.md; the Calibrate and Legs cards used 800 and 1000 before #3)."""
 
 CURRENT_MIN, CURRENT_MAX, CURRENT_DEFAULT = 100, 3000, 3000  # mA
-CURRENT_PAGE_DEFAULT = 1000  # mA: what the Calibrate card pre-fills (hello.verbs defaults)
+CURRENT_PAGE_DEFAULT = 1000  # mA: the default of the current verb (hello.verbs defaults)

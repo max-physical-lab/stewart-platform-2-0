@@ -36,6 +36,8 @@ def busy_why(h: dict) -> str | None:
             f", {max(script['T'] - script['elapsed'], 0.0):.0f} s left" if "T" in script and "elapsed" in script else ""
         )
         return f"{script.get('label') or script.get('name') or 'a script'} is running{left}"
+    if (h.get("recalibrate") or {}).get("running"):
+        return "a recalibration is under way"
     if h.get("move"):
         return "a move is under way"
     if (h.get("stream") or {}).get("moving"):
@@ -66,10 +68,18 @@ def _facts(h: dict) -> dict[str, Any]:
         del out["park"]
     if (park := out.get("park")) and "why_not" not in park:  # (a number of seconds alone does not say what they end in)
         out["park"] = {**park, "then": PARK_THEN}
+    return {**out, **_zeros(h)}
+
+
+def _zeros(h: dict) -> dict[str, Any]:
+    """The doubt about the zeros with the way out of it, and the step of the recalibration under way."""
+    out: dict[str, Any] = {}
     if (z := h.get("zeros") or {}).get("unverified"):
         out["zeros"] = z["reason"]
         if z.get("stage") and z.get("next"):
             out["recovery"] = {"stage": z["stage"], "next": z["next"]}
+    if (job := h.get("recalibrate") or {}).get("running"):
+        out["recalibrate"] = job["step"]
     return out
 
 

@@ -41,6 +41,7 @@ class Fake:
         self.live = NS(
             spec=NS(kind=kind),
             planning=None,
+            recal=NS(running=False),
             trials=NS(trial=None),
             recs=NS(recording=None),
             stops=NS(epoch=0),
@@ -158,6 +159,14 @@ def test_nothing_parks_while_the_bench_is_held(monkeypatch):
     assert f.after(idlepark.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h1")
     assert len(f.after(1)) == 1
+
+
+def test_nothing_parks_while_a_recalibration_runs_and_the_wait_starts_when_it_ends(monkeypatch):
+    f = Fake(monkeypatch)
+    f.live.recal.running = True
+    assert f.after(idlepark.PARK_AFTER * 2) == []
+    f.live.recal.running = False
+    assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
 
 
 def test_nothing_parks_while_a_page_leads_and_the_wait_starts_when_it_stops(monkeypatch):

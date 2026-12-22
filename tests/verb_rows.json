@@ -227,7 +227,7 @@
     "action": "reboot",
     "lease": "lease",
     "urgent": false,
-    "widget": "power.reboot",
+    "widget": null,
     "cli": "power reboot LEG",
     "drives": true,
     "pausedOk": false,
@@ -950,7 +950,7 @@
     "action": "status",
     "lease": "free",
     "urgent": false,
-    "widget": "cal-header",
+    "widget": null,
     "cli": "cal status",
     "drives": false,
     "pausedOk": true,
@@ -965,7 +965,7 @@
     "action": "history",
     "lease": "free",
     "urgent": false,
-    "widget": "cal-history",
+    "widget": null,
     "cli": "cal history [--limit N] [--key K]",
     "drives": false,
     "pausedOk": true,
@@ -983,7 +983,7 @@
     "action": "diff",
     "lease": "free",
     "urgent": false,
-    "widget": "cal-history",
+    "widget": null,
     "cli": "cal diff A B",
     "drives": false,
     "pausedOk": true,
@@ -1016,7 +1016,7 @@
     "action": "wiring",
     "lease": "free",
     "urgent": false,
-    "widget": "cal-wiring",
+    "widget": null,
     "cli": "cal wiring",
     "drives": false,
     "pausedOk": false,
@@ -1065,7 +1065,7 @@
     "action": "vision.live",
     "lease": "free",
     "urgent": false,
-    "widget": "cal-vision-live",
+    "widget": null,
     "cli": "cal vision-live --on|--no-on",
     "drives": false,
     "pausedOk": false,
@@ -1082,7 +1082,7 @@
     "action": "vision.measure",
     "lease": "free",
     "urgent": false,
-    "widget": "cal-vision-measure",
+    "widget": null,
     "cli": "cal vision-measure",
     "drives": false,
     "pausedOk": false,
@@ -1129,7 +1129,7 @@
     "action": "vision.apply",
     "lease": "lease",
     "urgent": false,
-    "widget": "cal-vision-apply",
+    "widget": null,
     "cli": "cal vision-apply",
     "drives": true,
     "pausedOk": false,
@@ -1137,14 +1137,29 @@
     "stop": false,
     "power": "off-or-stopped",
     "args": {},
-    "summary": "calibrate from two agreeing camera stills with the machine off or stopped (refused while on). Nothing moves, nothing is stopped for it. Near home every leg takes the camera's whole turn and fraction, trusted by the same write; away from home whole turns only (the fraction pending near home: zeros stay doubted). For a single still at rest use cal vision-check. Progress in cal vision"
+    "summary": "calibrate from two agreeing camera stills with the machine off or stopped (refused while on). Nothing moves, nothing is stopped for it. Near home every leg takes the camera's whole turn and fraction, trusted by the same write; away from home whole turns only (the fraction pending near home: zeros stay doubted). For a single still at rest use cal vision-check. Progress in cal vision. No page control sends it: `recalibrate` does all of it"
+  },
+  {
+    "type": "calrun",
+    "action": "recalibrate",
+    "lease": "lease",
+    "urgent": false,
+    "widget": "recalibrate",
+    "cli": "cal recalibrate",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {},
+    "summary": "recover the zeros from any pose, on or off: look with the camera, move home slowly, look again there, write the camera's zeros, then hold at home on trusted zeros. Turns the drives on and moves. Waits for the end and says it (`code`, `why`); any Stop ends it where it stands. Other driving verbs are refused while it runs; Release and Motor off end it"
   },
   {
     "type": "calrun",
     "action": "vision.follow",
     "lease": "lease",
     "urgent": false,
-    "widget": "cal-vision-follow",
+    "widget": null,
     "cli": "cal vision-follow --on|--no-on",
     "drives": true,
     "pausedOk": false,
@@ -1154,7 +1169,7 @@
     "args": {
       "on": "bool"
     },
-    "summary": "Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow"
+    "summary": "Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow. No page control sends it"
   },
   {
     "type": "calrun",
@@ -1202,7 +1217,7 @@
     "stop": true,
     "power": "any",
     "args": {},
-    "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Calibrate card's Stop, shown while a job or a lens record runs (the CLI cal job-stop too)"
+    "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Machine window's Stop while a recalibration runs"
   },
   {
     "type": "calrun",
@@ -1232,7 +1247,7 @@
     "action": "fit",
     "lease": "lease",
     "urgent": false,
-    "widget": "cal-fit-<step>",
+    "widget": null,
     "cli": "cal fit STEP RECS",
     "drives": true,
     "pausedOk": false,
@@ -1243,7 +1258,7 @@
       "step": "enum",
       "recs": "str"
     },
-    "summary": "a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job",
+    "summary": "a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job. No page control sends it",
     "choices": {
       "step": [
         "lens",
@@ -1258,7 +1273,7 @@
     "action": "lens.record",
     "lease": "lease",
     "urgent": false,
-    "widget": "cal-lens-record",
+    "widget": null,
     "cli": "cal lens-record NAME [--seconds S]",
     "drives": true,
     "pausedOk": false,
@@ -1269,7 +1284,7 @@
       "name": "slug",
       "seconds?": "int"
     },
-    "summary": "camd records a lens run for the hand-held board (no machine moves)",
+    "summary": "camd records a lens run for the hand-held board (no machine moves). No page control sends it",
     "bounds": {
       "seconds": [
         1.0,
@@ -1285,7 +1300,7 @@
     "action": "restore",
     "lease": "lease",
     "urgent": false,
-    "widget": "cal-restore",
+    "widget": null,
     "cli": "cal restore REV --expect-rev N",
     "drives": true,
     "pausedOk": false,
@@ -1296,7 +1311,7 @@
       "rev": "int",
       "expect_rev": "int"
     },
-    "summary": "the file as it was at a rev, as a new rev (off only)"
+    "summary": "the file as it was at a rev, as a new rev (off only). No page control sends it"
   },
   {
     "type": "calrun",
@@ -1322,7 +1337,7 @@
     "action": "current",
     "lease": "lease",
     "urgent": false,
-    "widget": "cal-current",
+    "widget": null,
     "cli": "cal current MA [--trial|--no-trial] [--end|--no-end]",
     "drives": true,
     "pausedOk": false,
@@ -1334,7 +1349,7 @@
       "trial?": "bool",
       "end?": "bool"
     },
-    "summary": "the drives' working current (off only; host/calrun/calcurrent.py)",
+    "summary": "the drives' working current (off only; host/calrun/calcurrent.py). No page control sends it",
     "bounds": {
       "ma": [
         100.0,

@@ -123,7 +123,7 @@ _ROWS: tuple[Verb, ...] = (
         summary="brake and hold (every page's, never refused here)",
     ),
     _power("clear", summary="clear stall trips"),
-    Verb(  # an agent's way to rehearse the recovery (#953): no widget, the Power card does not draw it
+    Verb(  # an agent's way to rehearse the recovery (#953): no widget: no page draws it
         "power",
         "inject",
         drives=True,
@@ -135,7 +135,6 @@ _ROWS: tuple[Verb, ...] = (
         "reboot",
         drives=True,
         args=args("leg:leg@"),
-        widget="power.reboot",
         cli="power reboot LEG",
         summary="boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off)",
     ),
@@ -143,7 +142,7 @@ _ROWS: tuple[Verb, ...] = (
         "power",
         "motor",
         drives=True,
-        widget="power.motor",  # the Power card's one switch (web/control/power.js): reads Motor on or Motor off by host.power.motor
+        widget="power.motor",  # the Machine window's one switch (web/control/power.js): reads Motor on or Motor off by host.power.motor
         args=args("state:enum(host.machine.motorsupply:STATES)@"),
         cli="power motor on|off|ask",
         summary="the 24 V to the drives: off (always taken: the drives go silent at once), on (only idle, no drive on, past the off-dwell: the G474 refuses it), or ask; the G474 answers its own state",

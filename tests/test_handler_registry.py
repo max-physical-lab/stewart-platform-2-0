@@ -107,8 +107,8 @@ def test_one_refusal_shape_with_code_widget_and_no_own_prefix():
         "action": "reboot",
         "leg": 2,
         "message": "the drive is on",
-        "widget": "power.reboot",
     }
+    assert verbs.refusal({"type": "power", "action": "motor"}, "x", 7, "real")["widget"] == "power.motor"
     r = verbs.refusal({"type": "sim", "action": "pause"}, "no_device: x", 3, "emu")
     assert r["code"] == "no_device" and r["message"] == "x" and r["action"] == "pause" and r["re"] == "sim"
     assert verbs.refusal({"type": "stream"}, "stream: moot", None, "emu")["message"] == "moot"

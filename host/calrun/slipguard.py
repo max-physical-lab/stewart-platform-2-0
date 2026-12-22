@@ -1,9 +1,14 @@
-"""Camera slip alarms latch doubt and hold the machine."""
+"""Camera slip alarms latch doubt and hold the machine.
+
+A row counts only against the zeros its encoder read was calibrated with (`current`): one exposed before a zero write judges the old zeros."""
 
 from __future__ import annotations
 
 import logging
+import math
 import threading
+import time
+from typing import Any
 
 import numpy as np
 
@@ -13,7 +18,8 @@ from host.calrun import calreads, consistency, zerocheck
 from host.rules import zeros
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
-SIGMAS = 3.0  # a row's error counts past SAFE_DEG only beyond this many of its own σ (the crank's speed times the time's uncertainty)
+REZEROED_DEG = 1.0  # deg: a zero that moved this much is a new zero; Follow's trims are smaller steps of the same one
+SIGMAS = 3.0  # a row's error counts past its limit only beyond this many of its own σ (the crank's speed times the time's uncertainty)
 
 
 def judged(row: dict) -> bool:
@@ -22,11 +28,12 @@ def judged(row: dict) -> bool:
 
 
 def over(row: dict) -> set[int]:
-    """The legs this row puts SAFE_DEG or more off their read, beyond its uncertainty; empty when the row is not judged."""
+    """The legs this row puts off their read by the camera's limit at its pose (zerocheck.row_limit), beyond its uncertainty; empty when the row
+    is not judged."""
     if not judged(row):
         return set()
     e = np.abs(np.asarray(row["e_deg"], float)) - SIGMAS * float(row.get("sigma_deg") or 0.0)
-    return {int(i) for i in np.flatnonzero(e >= zerocheck.SAFE_DEG)}
+    return {int(i) for i in np.flatnonzero(e >= zerocheck.row_limit(row))}
 
 
 class SlipGuard:
@@ -35,8 +42,22 @@ class SlipGuard:
         self.streak: dict[
             int, int
         ] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
-        self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
+        self.tripped: dict | None = None  # the last trip ({legs, e_deg, at, why}), for the page
+        self._zeros: tuple | None = None  # the (turns, zero) in force at the last row
+        self._since = -math.inf  # monotonic: rows exposed before this were read with other zeros
         self.lock = threading.Lock()  # the trip's: a trip sets the flag under it (rows come from the stream's thread and the vision thread's Measure and checks)
+
+    def current(self, row: dict) -> bool:
+        """Whether this streamed row (its `t_exp`) was read with the zeros in force now."""
+        s = self.live.session
+        if s is None or (calib := s.calib) is None:
+            return True  # (nothing to compare with: `consume` judges nothing without a session either)
+        now = (tuple(calib.turns), np.asarray(calib.zero, float))
+        with self.lock:
+            was, self._zeros = self._zeros, now
+            if was is not None and (was[0] != now[0] or np.abs(was[1] - now[1]).max() >= math.radians(REZEROED_DEG)):
+                self._since, self.streak = time.monotonic(), {}
+            return float(row["t_exp"]) > self._since
 
     def consume(self, row: dict) -> bool:
         """True when this row trips the guard (the host held, the zeros refused and marked)."""
@@ -49,18 +70,16 @@ class SlipGuard:
             s = self.live.session
             if not hit or s is None:
                 return False
-            machine = s.machine
-            was_blocked = machine.zeros_unverified is not None
-            was_proven = zeros.trust_of(machine) is zeros.ZeroTrust.WHOLE_TURNS
-            if was_blocked and not was_proven and all(self.streak[i] > self.k for i in hit):
+            if calreads.store(s).read().get("pending"):  # a re-zero is between the board's relabel and its publish
+                self.streak = {}
                 return False
-            zeros.end_turns_proven(machine)
-            if was_blocked and not was_proven:
+            machine = s.machine
+            if self._doubted_before(machine, hit):
                 return False
             e = [round(float(x), 2) for x in row["e_deg"]]
-            why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); the zeros are doubted until a camera still writes them"
+            why = f"legs {hit} slipped: the camera reads them {zerocheck.row_limit(row):g}° or more off their encoders ({e}); the zeros are doubted until a camera still writes them"
             machine.zeros_unverified = why
-            self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
+            self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at"), "why": why}
         self.live.hold(why)
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "slip_trip", f"slip guard: {why}")
         try:
@@ -73,3 +92,10 @@ class SlipGuard:
                 f"slip guard: the file's zeros marker not written ({type(err).__name__}: {err})",
             )
         return True
+
+    def _doubted_before(self, machine: Any, hit: list[int]) -> bool:
+        """Whether the zeros were doubted already, so this trip says nothing new. A slip takes back whole turns proven earlier."""
+        doubted = machine.zeros_unverified is not None and zeros.trust_of(machine) is not zeros.ZeroTrust.WHOLE_TURNS
+        if not (doubted and all(self.streak[i] > self.k for i in hit)):
+            zeros.end_turns_proven(machine)
+        return doubted

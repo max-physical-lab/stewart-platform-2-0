@@ -18,6 +18,7 @@ from host.served.realpowerup import FAST_PERIOD, PERIOD
 from host.served.realreprobe import Waiting
 from host.served.realturn import Turns
 from kin.crank import ZERO, CrankIK
+from space.scene import home_pose
 from space.trajectory import place
 from tests.livestub import session_stub
 
@@ -53,16 +54,19 @@ class PlantClock:
 
 
 class PlantCamera:
-    """A fresh pose at every look: the plant's crank (G474 frame) plus `bias` on each leg and a still's noise. `on` False: no fresh pose."""
+    """A fresh pose at every look, near home (where the camera is judged at half a turn); its cranks (`q`, G474 frame): the plant's plus `bias` on each
+    leg and a still's noise. `on` False: no fresh pose."""
 
     def __init__(self, m: CMachine, seed: int, on: bool = True, bias: np.ndarray | None = None) -> None:
         self.m, self.rng, self.on = m, np.random.default_rng(seed), on
         self.bias = np.zeros(6) if bias is None else bias
+        self.q = np.full(6, np.nan)
 
     def fresh(self, t: float):
         if not self.on:
             return None
-        return SimpleNamespace(q=self.m.truth() + self.bias + self.rng.normal(0.0, NOISE, 6))
+        self.q = self.m.truth() + self.bias + self.rng.normal(0.0, NOISE, 6)
+        return home_pose()
 
     def age(self, t: float):
         return 0.0 if self.on else None
@@ -105,7 +109,7 @@ class Rig:
                 t=0.0,
                 camera=camera,
                 ik=SimpleNamespace(
-                    reach=lambda pose: (pose.q + zero, np.ones(6, bool))
+                    reach=lambda pose: (camera.q + zero, np.ones(6, bool))
                 ),  # model frame: the G474 frame plus the zero error
             ),
             calib=m.calib,

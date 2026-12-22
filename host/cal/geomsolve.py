@@ -33,10 +33,6 @@ from kin import mech as MK
 from kin.crank import CrankIK
 from space.scene import home_pose
 
-BOX_LO = np.array(
-    [-40.0, -40.0, 0.0, -15.0, -15.0, -30.0]
-)  # mm, deg: the pose box sampled (the motion space certifies)
-BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
 
 MECH = "mech"
 SHIFT_SD = 0.2  # rad: an encoder frame's offset prior (a rezero moves each crank's reading by less than half a turn of the motor; wide: the data settles it)
