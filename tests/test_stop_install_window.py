@@ -1,6 +1,7 @@
 """Round 11 #135: a stopScript that lands in a drive's check-to-install window (inside the runner's lock, after drive's epoch check and before
 its install) must hold the installed mode. realscripts.stop reads the host's mode under the runner's lock, so it runs after the install and
-holds it; it never answers ok while a script the Stop did not stop is running."""
+holds it; it never answers ok while a script the Stop did not stop is running. The Stop runs through `run_stop`: its `freeze_trim` is
+acknowledged by the daemon (the runner's rpc double) and mirrored into the host's freeze cell, which is what the last assertion reads."""
 
 from __future__ import annotations
 
@@ -9,8 +10,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.served import realscripts
-from host.session.host import Hold
+from host.session.host import FreezeCell, Hold
 from host.served.realstops import StopQueue
 from tests.livestub import double_live, runner_stub, session_stub
 from tests.machinestub import MachineStub
@@ -23,7 +23,11 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
         realhold.runfiles, "save_soon", lambda *a, **k: None
     )  # the recording's save is not what this test is about
     runner = runner_stub(lock=threading.RLock())
-    host = SimpleNamespace(ticks=(), mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
+    host = SimpleNamespace(
+        ticks=(), mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None, freeze=FreezeCell()
+    )
+    runner.host = host
+    runner.machine.client = SimpleNamespace(connected=True, rpc=lambda cmd, timeout_s=None: "trim frozen")
     session = session_stub(runner=runner, host=host, machine=MachineStub())
     live = double_live(lambda m: None, session=session)
     live.consistency.look("camera", True)
@@ -45,13 +49,8 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
             )  # admitted now (the admission lock only)
 
             def stop_run():
-                try:
-                    realscripts.stop(live)
-                    result["stop"] = "ok"
-                except ValueError as e:
-                    result["stop"] = f"refused: {e}"
-                finally:
-                    live.stops.give_token()
+                out = live.stops.run_stop({"type": "stopScript"})
+                result["stop"] = "ok" if out is None else f"refused: {out}"
 
             t = threading.Thread(target=stop_run)
             stop_thread.append(t)
@@ -67,4 +66,5 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     assert result.get("stop") == "ok"
     assert host.mode is not script_mode, "a Stop answered ok while the script it saw installed still runs"
     assert isinstance(host.mode, Hold)
-    assert host.trim_frozen and live.stops.tokens == 0
+    assert host.freeze.value, "run_stop's freeze_trim was not acknowledged and mirrored by the daemon"
+    assert live.stops.tokens == 0
