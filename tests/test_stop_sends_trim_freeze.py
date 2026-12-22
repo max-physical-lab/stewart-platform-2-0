@@ -202,3 +202,37 @@ def test_a_freeze_that_times_out_after_the_send_keeps_the_latch_so_no_pose_targe
         runner.freeze_trim()
     runner.forward_mode()
     assert sent == [], "a pose target followed an ambiguous freeze, and would thaw a freeze the daemon applied"
+
+
+def test_a_pose_target_decided_before_a_freeze_never_lands_after_it():
+    """The forward pass decides under the lock, then sends after it: a freeze that lands in between (a Stop's run on another
+    thread) must stop that send, or the pose target thaws the trim the Stop just froze."""
+
+    class _Host:
+        def __init__(self):
+            self.power, self.setpoint, self.freeze = "on", np.zeros(6), FreezeCell()
+            self.mode = Hold(np.zeros(6), "stop")
+
+        @property
+        def trim_frozen(self) -> bool:
+            return self.freeze.value
+
+    host = _Host()
+    sent: list = []
+    machine = resting_machine()
+    machine.client = SimpleNamespace(
+        connected=True,
+        rpc=lambda cmd, timeout_s=None: "trim frozen",
+        send_pose_target=lambda vec, ttl: sent.append(vec),
+    )
+    runner = RtRunner(host, machine, cast(Clock, SimpleNamespace(now=lambda: 0.0)), 400.0)
+    decide = runner._decide_forward_mode
+
+    def racing():
+        decided = decide()
+        runner.freeze_trim()  # the Stop's freeze lands after the decision, before the send
+        return decided
+
+    runner._decide_forward_mode = racing
+    runner.forward_mode()
+    assert sent == [], "a pose target decided before the freeze landed after it"
