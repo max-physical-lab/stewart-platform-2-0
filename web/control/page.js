@@ -58,7 +58,7 @@ import { errorWords, log } from './plain.js';
 import { calibrating, holdOf } from './power/recovery.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
-import { askRanges } from './sync.js';
+import { askRanges, goalOf } from './sync.js';
 import { createModeController, isSlider } from './state/modeController.js';
 import { createTargetController } from './state/targetController.js';
 import { inflight } from './proto/inflight.js';
@@ -370,7 +370,7 @@ export function build(app, link, first) {
       }
       camPanel.overlay(f.host.est?.px ? f.host.est : null);
     } },
-    readouts: { frame: (f) => sample(f, f.host, slider(modeOf()) && !f.host.playback ? pose.pose() : f.host.target, modeOf(), helloOf()) }, // the feed, then the instruments' numbers (a recording's frame: its own setpoint is the goal)
+    readouts: { frame: (f) => sample(f, f.host, goalOf(f.host, modeOf(), pose.pose()), modeOf(), helloOf(), pose.pose()) }, // the feed, then the instruments' numbers
     instruments: { frame: (f) => {
       recorder.update(f.host); // what the host records (host.recording)
       move.progress(f.host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)

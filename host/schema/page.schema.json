@@ -888,14 +888,15 @@
           "type": "integer"
         },
         "move": {
-          "description": "a Go's progress (host/served/realmove.py Go.state): 0..1 of its length T s.",
+          "description": "a Go's progress (host/served/realmove.py Go.state): 0..1 of its length T s, and the pose it ends at (mm, deg).",
           "type": [
             "object",
             "null"
           ],
           "required": [
             "progress",
-            "T"
+            "T",
+            "to"
           ],
           "properties": {
             "progress": {
@@ -906,6 +907,14 @@
             "T": {
               "type": "number",
               "minimum": 0
+            },
+            "to": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 6,
+              "maxItems": 6
             }
           }
         },

@@ -2,7 +2,7 @@
 // encoders' pose, its ball estimate), and the simulated world's ball only where there is a simulated world.
 //
 // status(frame, {mode, goal, target, settle}) -> {text, tone}
-//   mode: the page's mode (idle | script | stream | move | balance); goal: the operator's target pose (stream, move); target: where the
+//   mode: the page's mode (idle | script | stream | move | balance); goal: the sliders' pose (stream, move); target: where the
 //   balancer keeps the ball (plate frame mm); settle: the judge's settle (mm: this close is balanced), NaN when hello gives none (then
 //   balance says "not judged"). Both come from hello through balanceInputs. What is wrong is power/recovery.js trouble's, not this line's.
 import { num } from 'hwc/ui/format.js';
