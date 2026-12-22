@@ -111,7 +111,7 @@ test('the frames: the history is the span before a sample thinned to a few, the 
 });
 
 test('while a recording plays the page is its own: only the windows that draw it stay, and the Machine window of a machine that may hold power', () => {
-  assert.deepEqual(WINDOW_IDS.filter((id) => WINDOWS[id].layout?.recorded), ['drives', 'tracking', 'time']);
+  assert.deepEqual(WINDOW_IDS.filter((id) => WINDOWS[id].layout?.recorded), ['tracking', 'time']);
   const at = (playback, power) => replaying({ playback, power });
   assert.deepEqual([at(null, 'on'), at('run', 'off')], [null, 'alone']);
   for (const p of ['on', 'fault', 'stopped', 'enabling', 'unknown', 'clearing']) assert.equal(at('run', p), 'powered', p);
