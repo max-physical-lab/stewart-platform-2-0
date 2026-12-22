@@ -1,4 +1,5 @@
 // The replay page's kinds (web/replay/kinds.js): the kind of a run, the generic fallback that never throws,
+const { endedWord } = await import('../web/control/routinefacts.js');
 // a known kind's own failure said on the facts line, the script kind without metrics, and the tape-legs kind's six legs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -50,6 +51,23 @@ test('a script-kind run whose meta has no script/params says how it ended, never
   loadRun(run, ctx, p);
   assert.equal(text(p.facts), 'Fault');
   assert.equal(text(p.facts).includes('undefined'), false);
+});
+
+test('a real machine is called real: its board\'s serial stays in the file', () => {
+  const p = parts();
+  loadRun({ label: 'real:sn:12AB machine: first drop', t: [0, 1], meta: { kind: 'script', script: 'x', machine: 'real:sn:12AB', ended: 'done' } }, ctx, p);
+  assert.equal(text(p.say), 'first drop');
+  assert.equal(text(p.facts), 'real · x · Finished');
+});
+
+test('how a run ended, from the host\'s own words: a fault is never told as a run that stopped early', () => {
+  const said = {
+    done: 'Finished', stopped: 'Stopped', limit: null, ended: null, off: null,
+    'because the machine left `on`: fault': 'Fault', 'because the machine left `on`: stopped': 'Stopped',
+    'guard trip: leg 2 current': 'Fault', 'the G474 holds after a host silence (hold 3): the motion is abandoned, and a new motion ends the hold': 'Fault',
+    'off its path by 8.4 mm, first 4.1 s in': 'Off its path by 8.4 mm', 'something else': 'Stopped early',
+  };
+  for (const [ended, word] of Object.entries(said)) assert.equal(endedWord(ended), word, ended);
 });
 
 test('a session kind lists its event log beside the playhead: the last event the playhead has passed is marked, one panel per run', () => {
