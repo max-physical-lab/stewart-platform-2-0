@@ -86,8 +86,19 @@ fi
 cu=0
 uv run python -m source.affected --c-units origin/main..HEAD || cu=$?
 [ "$cu" -le 1 ] || machinery "source.affected --c-units failed (exit $cu)" "fix the selector error above, then ship again"
+# A file that failed is run once more, alone: on a loaded node a timing test can miss its deadline once (12-22: two
+# such in one afternoon, each costing a whole gate). Twice red refuses; once red is named, for the record and a fix.
+log=$(mktemp "${TMPDIR:-/tmp}/ship-test.XXXXXX") || machinery "mktemp failed" "ship again"
 # shellcheck disable=SC2086 # one path per line, no spaces: each is its own argument
-jobdesk test --why "ship gate: tests reached by $branch" $tests tests/*.test.mjs; rc=$?
+{ jobdesk test --why "ship gate: tests reached by $branch" $tests tests/*.test.mjs; echo $? >"$log.rc"; } 2>&1 | tee "$log"
+rc=$(cat "$log.rc")
+failed=$(sed -n 's/^--- \(tests\/[^:]*\): FAILED.*/\1/p' "$log" | sort -u)
+rm -f "$log" "$log.rc"
+if [ "$rc" -ne 0 ] && [ -n "$failed" ]; then
+  # shellcheck disable=SC2086
+  jobdesk test --why "ship gate: one rerun of what failed on $branch" $failed; rc=$?
+  [ "$rc" -ne 0 ] || printf 'ship: red once, green on its rerun (a load-sensitive test: fix it):\n%s\n' "$failed" >&2
+fi
 [ "$rc" -ne 0 ] || [ "$cu" -ne 0 ] || { jobdesk fw-test; rc=$?; }
 [ "$rc" -eq 0 ] || refuse "a test this branch reaches is red (rc $rc)" "fix the red test(s) above, commit, then ship again (nothing was pushed); a test already red on origin/main is fixed first, on its own branch"
 
