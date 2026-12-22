@@ -25,7 +25,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-TOOLS = Path(__file__).resolve().parent.parent / "tools"  # the tools dir beside this package (plat.sh, the CLI)
+TOOLS = Path(__file__).resolve().parent.parent / "tools"  # the tools dir beside this package (tools/plat.sh, the CLI)
 sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths reads the endpoint table (deploy/ops.json)
 from core import durable, paths  # (after the path above, as tools/stages.py does)
 

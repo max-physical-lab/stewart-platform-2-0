@@ -195,7 +195,7 @@ def deploy_lines(svc: str, assets: bool, log: Path | None = None) -> list[str]:
         else [f"deploy[{svc}] no history on {hist.machine()} yet; this deploy sets it"]
     )
     if assets:
-        import stages  # tools/stages.py: PIPELINES["assets"] is the build's stage list
+        import stages  # pyright: ignore[reportMissingImports]  # tools/stages.py: PIPELINES["assets"] is the build's stage list (tools/ is sys.path[0] in script mode)
 
         out.append(pipeline_line("assets build", stages.PIPELINES["assets"]))
     return out

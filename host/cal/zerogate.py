@@ -19,7 +19,7 @@ import numpy as np
 from host.base.fwcfg import const
 from host.base.planpath import Path
 from host.base.rigdata import NULL_MOVE
-from host.cal.zeros import (
+from host.cal.zerosstate import (
     RECOVERY_EVIDENCE_MAX_S,
     ZeroTrust,
     end_turns_proven,

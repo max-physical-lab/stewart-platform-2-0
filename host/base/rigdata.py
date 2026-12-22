@@ -15,8 +15,10 @@ defined here.
 
 import json
 from collections.abc import Iterable
+from typing import Protocol
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from core.paths import hardware_json
 
@@ -63,7 +65,19 @@ _SIGN = np.asarray(MAP_SIGN, float)
 _OFFSET = np.asarray(MAP_OFFSET, float)
 
 
-def to_crank(rig: str, target, *, ik=None, q0=None) -> np.ndarray:
+class CrankIk(Protocol):
+    """The IK the crank map asks (kin/crank.py CrankIK): reach a pose on a branch, forward a crank vector to its pose."""
+
+    def reach(
+        self, pose: ArrayLike, prev: ArrayLike | None = None
+    ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
+
+    def forward(self, q: ArrayLike, guess: ArrayLike | None = None) -> ArrayLike: ...
+
+
+def to_crank(
+    rig: str, target: ArrayLike, *, ik: CrankIk | None = None, q0: ArrayLike | None = None
+) -> NDArray[np.float64]:
     """The crank angles (deg, six) that `target` means on `rig`: a theta vector ("crank") or a pose ("platform", through `ik`)."""
     if rig == "crank":
         return _SIGN * np.asarray(target, float) + _OFFSET
@@ -77,7 +91,9 @@ def to_crank(rig: str, target, *, ik=None, q0=None) -> np.ndarray:
     raise ValueError(f"rig {rig!r}: 'crank' or 'platform'")
 
 
-def to_target(rig: str, q, *, ik=None, guess=None) -> np.ndarray:
+def to_target(
+    rig: str, q: ArrayLike, *, ik: CrankIk | None = None, guess: ArrayLike | None = None
+) -> NDArray[np.float64]:
     """The inverse of `to_crank`: the theta (deg) of crank angles q (deg) in bench coordinates, or the pose they close on (platform: `q` rad)."""
     if rig == "crank":
         return _SIGN * (np.asarray(q, float) - _OFFSET)

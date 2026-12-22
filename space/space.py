@@ -132,7 +132,7 @@ class Space:
         if e is not None:
             if err is not None:
                 raise ValueError("Space.clone: give e or err, not both")
-            err = {"e": e, "rho": self.err["rho"]}
+            err = {"e": e, "rho": self.err["rho"]}  # pyright: ignore[reportOptionalSubscript]  # clone(e=) is only asked of a space carrying err (the ladder's twins)
         return Space(
             self.rig,
             self.collider,

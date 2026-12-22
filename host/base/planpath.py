@@ -4,30 +4,47 @@ call/rate, so no planner or dynamics module is loaded to name the composition.""
 
 from __future__ import annotations
 
+from typing import Protocol
+
 import numpy as np
+from numpy.typing import NDArray
+
+
+class Plannable(Protocol):
+    """A plan Path composes (host/rules/planning.py Plan): its ends, times and binding constraint, and its call/rate."""
+
+    start: NDArray[np.float64]
+    end: NDArray[np.float64]
+    T: float
+    Tmin: float
+    binding: dict | None
+
+    def __call__(self, t: float) -> NDArray[np.float64]: ...
+
+    def rate(self, t: float) -> NDArray[np.float64]: ...
 
 
 class Path:
     """Plans through waypoints, one after another, at rest at each (a way out from a rest
     outside the motion space: host/safety/guard.py, host/safety/escape.py): a Plan's interface."""
 
-    def __init__(self, plans):
+    def __init__(self, plans: list[Plannable]):
         self.plans = plans
         self.start, self.end = plans[0].start, plans[-1].end
         self.T, self.Tmin = sum(p.T for p in plans), sum(p.Tmin for p in plans)
         self.binding = max(plans, key=lambda p: p.Tmin).binding
 
-    def _at(self, t: float):
+    def _at(self, t: float) -> tuple[Plannable, float]:
         for p in self.plans[:-1]:
             if t < p.T:
                 return p, t
             t -= p.T
         return self.plans[-1], t
 
-    def __call__(self, t: float) -> np.ndarray:
+    def __call__(self, t: float) -> NDArray[np.float64]:
         p, s = self._at(t)
         return p(min(s, p.T))
 
-    def rate(self, t: float) -> np.ndarray:
+    def rate(self, t: float) -> NDArray[np.float64]:
         p, s = self._at(t)
         return p.rate(s)

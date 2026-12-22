@@ -1,8 +1,8 @@
-"""The machine's zeros state, re-exported: the one definition lives in host/cal/zeros.py (beside the gate that
+"""The machine's zeros state, re-exported: the one definition lives in host/cal/zerosstate.py (beside the gate that
 reads it) so host/cal/zerogate.py reaches it downward. host/calrun, host/served, host/session and host/camera
 still name this module, so it stays as the shim."""
 
-from host.cal.zeros import (
+from host.cal.zerosstate import (
     CAMERA_AGE_BOUND_S,
     CAMERA_PRECISION_DEG,
     CRANK_LEN_MM,

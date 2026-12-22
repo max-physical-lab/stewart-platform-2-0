@@ -1,4 +1,4 @@
-"""The rtcore machine as a test double that records the turns-proven state at each doubt written to its zeros (host/cal/zeros.py). A writer
+"""The rtcore machine as a test double that records the turns-proven state at each doubt written to its zeros (host/cal/zerosstate.py). A writer
 that doubts the zeros ends the state before it writes, so every recorded flag is False; the rest of the machine is the real one."""
 
 from pathlib import Path

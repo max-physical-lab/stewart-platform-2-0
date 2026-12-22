@@ -7,7 +7,7 @@ The prediction uses the CAD FK (the rig's geometry, never the zeros) and subtrac
 place along the FK), so a moving plate does not read as tilt. A residual over the threshold is a hold over; CONFIRM_HOLDS holds in a row is a doubt. A slip is a doubt
 after 3 consecutive looks over 1.5 deg, and one look at or under 1.5 resets the streak. A 10 deg one-leg error reads at least 1.61 deg at every
 sampled pose (#992: the smallest of 36000 pose/leg/sign samples, with noise), so it is over the threshold wherever the sweep reached.
-The watch never gates or drives: the machine's zeros state (host/cal/zeros.py) is what it feeds. A look where the reads close no pose says
+The watch never gates or drives: the machine's zeros state (host/cal/zerosstate.py) is what it feeds. A look where the reads close no pose says
 nothing about gravity: it is `unclosed`, and it neither counts as clean nor resets.
 
 The mean is taken over vectors, not over per-sample angles (#994): on a vibrating plate the per-sample angle is always positive and would

@@ -34,7 +34,7 @@ def rezero_once(tmp_path, monkeypatch):
 
 
 def carrier(s) -> None:
-    """The rtcore machine carries the turns-proven state (host/cal/zeros.py TurnsProvenHolder); the emulated one given the same fields, turns_writes
+    """The rtcore machine carries the turns-proven state (host/cal/zerosstate.py TurnsProvenHolder); the emulated one given the same fields, turns_writes
     (no origin or set_calib in flight) included, and the rtcore machine's own end and proof (RtMachine.end_turns_proven, RtMachine.prove_turns), so these
     tests can read what the check does to the state. Production sets none of them on the emulator (it never takes the state)."""
     s.machine.admits_turns_proven = True
@@ -71,7 +71,7 @@ def reads_now(s) -> np.ndarray:
 
 
 def zeros_of(path) -> zeros.Zeros:
-    """The zeros state the file holds, read as the machine reads it (host/cal/zeros.py)."""
+    """The zeros state the file holds, read as the machine reads it (host/cal/zerosstate.py)."""
     return zeros.Zeros.from_doc(CalStore(path).read())
 
 

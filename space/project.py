@@ -42,6 +42,7 @@ from .terms import FAST, run
 from .terms import WALK_TOL as TOL
 
 if TYPE_CHECKING:
+    from .space import Space
     from .tracked_platform import Platform
 
 COVER = 2 * (1 - 1e-9)  # consecutive samples at most this many e apart: their balls meet on the segment
@@ -153,7 +154,7 @@ def project(sp, P, to) -> dict:
 
 
 def ranges(
-    sp, P: Platform, pose: NDArray[np.float64], box: Sequence[ArrayLike] | NDArray[np.float64] | None = None
+    sp: Space, P: Platform, pose: NDArray[np.float64], box: Sequence[ArrayLike] | NDArray[np.float64] | None = None
 ) -> Generator[object, None, dict[str, Any]]:
     """A generator (yields between samples) -> per axis the connected interval
     around `pose` the fast wall certifies (climb) with the other five fixed, within
