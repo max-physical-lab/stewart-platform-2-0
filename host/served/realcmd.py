@@ -218,6 +218,8 @@ def esp(live, page, msg: dict) -> None:
 def power_verb(live, page, msg: dict) -> None:
     """power.*: host/session/powerverb.py, the one handler; `motor` is answered to the asking page with the state the G474 answers."""
     got = powerverb.power(live, msg)
+    if msg.get("action") == "stop" and (watch := live.planning) is not None:
+        watch.cancel()  # (what is being certified would be refused at its install: the Stop frees the command thread now, not when the walk ends)
     if msg.get("action") == "enable":
         live.idle.taken(live.admitted_epoch())
     if msg.get("action") == "motor":

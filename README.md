@@ -34,7 +34,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 - **`/control.html`：Playground（使用者操作頁）**。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/ops.json`）。主機 hub（`npm run serve`，Python＋`sp2-daemon`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形、`sp2-daemon` 以 800 Hz 送曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
 - **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`<state>/runs/`，預設 `design/out/runs/`），UI 只加在這頁與另兩個操作頁。
-- **`/script.html`：Routine 規劃頁**。選生成器（`sweep`／`waypoints`／`brown`／`wave`／`excite`）與參數，主機編譯成不可變的動作（取樣表＋雜湊 id），看預覽與曲柄檢查，存檔；此頁只規劃，不下令給機器。動作是不可改的「編譯檔」：另一個幅度或另一台機器就重新編譯成另一個動作（id 涵蓋編譯時的條件）。要跑：先 Move home，操作頁 Script 卡選已存的動作、Run（沒有參數；條件不符會拒絕並要求重新編譯）；每次執行都錄製並掛在該動作底下，Recorder 也列出尚未執行的動作。與操作頁同一個 hub 與租約。
+- **`/script.html`：Routine 規劃頁**。選生成器（`sweep`／`waypoints`／`brown`／`wave`／`excite`）與參數，主機編譯成不可變的動作（取樣表＋雜湊 id），看預覽與曲柄檢查，存檔；此頁只規劃，不下令給機器。動作是不可改的「編譯檔」：另一個幅度就編譯成另一個動作（id 涵蓋編譯時的條件）。要跑：操作頁 Script 卡選已存的動作、Run（沒有參數；主機先帶平台回 home，條件不符就先重判一次）；每次執行都錄製並掛在該動作底下，Recorder 也列出尚未執行的動作。與操作頁同一個 hub 與租約。
 - **`/`：實機監控頁**，完全唯讀：經本 hub 的 `/ws/monitor` 單向轉送 REAL（:8731）的 frame，顯示板子狀態（主機 `host/safety/boardstate.py` 的分層狀態表：哪一層、為什麼、下一步）、六腿驅動與曲柄、連線統計與 3D 姿態；右上開關可關閉（關閉即斷線，REAL 不再為它送 frame）。
 - **`/agent.html`：agent 頁**，純觀看，沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
 

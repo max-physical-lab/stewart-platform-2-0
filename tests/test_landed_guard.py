@@ -6,7 +6,6 @@ import asyncio
 
 import pytest
 
-from host.served import realscripts
 from tests import realws
 from tests.livestub import live_stub
 
@@ -24,8 +23,8 @@ def _plate(monkeypatch, offsets):
         cur[0] = next(it, cur[0])
         return cur[0]
 
-    monkeypatch.setattr(realscripts, "home_offset", home_offset)
-    monkeypatch.setattr(realscripts, "at_home", lambda _s: None if cur[0] <= 0.5 else f"{cur[0]:.2f} deg off")
+    monkeypatch.setattr(realws, "home_offset", home_offset)
+    monkeypatch.setattr(realws, "away", lambda _s: None if cur[0] <= 0.5 else f"{cur[0]:.2f} deg off")
 
 
 def test_a_slow_plate_that_keeps_coming_closer_lands_past_the_stall_time(monkeypatch):

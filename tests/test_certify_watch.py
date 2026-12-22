@@ -290,3 +290,16 @@ def test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace(monkeypatc
     watch.cancel()
     f.set_result({})  # (stopped at its next sample)
     assert not w.restarted.wait(0.3)
+
+
+def test_an_e_stop_cancels_what_is_being_certified(monkeypatch):
+    """The command thread waits on a start's certification: an Enable after an E-stop must not wait for a walk whose drive is refused anyway."""
+    from host.served import realcmd
+
+    said, w = [], certify.Watch({"kind": "script"})
+    monkeypatch.setattr(realcmd.powerverb, "power", lambda live, msg: said.append((msg["action"], w.stopped)))
+    live = live_stub(planning=w)
+    realcmd.power_verb(live, None, {"type": "power", "action": "motor"})
+    assert not w.stopped
+    realcmd.power_verb(live, None, {"type": "power", "action": "stop"})
+    assert w.stopped and said == [("motor", False), ("stop", False)]  # (the machine's stop goes out first)

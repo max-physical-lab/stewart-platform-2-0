@@ -1,21 +1,22 @@
 """A compiled routine: a table plus the conditions it was compiled under and the verdict of the walk that judged it. It is an executable, like G-code or
-machine code: made once, never edited, run as it is, and good for the machine it was compiled for. A different amplitude, or the same table for another
+machine code: made once, never edited, run as it is. A different amplitude, or the same table for another
 setup, is a different compiled routine (a different id): compiling never overwrites or updates one that is saved.
 
 The stamp (`stamp_of`) is part of the artifact, and so of its id (`id_of`: sha256 of the table's hash and the stamp's canonical JSON):
 
-  conditions  what the verdict is a function of, one named entry each, compared with the machine's at every Run (`refusal`):
+  conditions  what the verdict is a function of, one named entry each, compared with the machine's at every Run (`stands`):
     space      the motion space's signature (the plant's: rig, catalog and joint limits JSON, CLEAR, ERR, SEARCH, the collision meshes' key): the walk asks
                this space whether each pose is in it
     rig        sha256 of the served rig JSON and the drive fit (the assets' servo JSON): the speed rule reads the drive's ceiling and the cranks' kinematics from them
     rate       the host's tick rate, Hz: the walk samples the trajectory at each tick
     home       the home pose the trajectory is about (mm, deg): the offsets are added to it
     accel_cap  the crank's acceleration room, deg/s² (host/safety/accel.py A_PLAN): what every plan and walk is held to
-    judge      sha256 of the judge's own source files (JUDGE_FILES): a change to the walk or the speed rule is another judge
+    judge      the judge's own code (`judge_files`): the walk, the speed rule and all they import, without comments; a change to any of it is another judge
   check       the compile's own result: {bad: null | [s, pose] (the first pose outside the motion space), peak, cap, k, accel}, the speed `cap` deg/s being the
               host's ceiling at compile time (a function of `rig` and `judge`: a Run has no ceiling of its own)
 
-A Run reads the stamp and walks nothing: the same conditions, then the stored check is the verdict. Different conditions are a refusal, never a walk. The
+A Run under the same conditions reads the stamp and walks nothing: the stored check is the verdict. Under other conditions (a new judge after a deploy, a new
+fit of the drives) the stored verdict says nothing, so the host walks the table again and goes by that verdict (#1812); the saved file is never touched. The
 id covers the check, so the stored verdict is tied to the file the way the table is (damage and the wrong file are caught; the id is not a seal against
 someone who rewrites the folder: nothing in a file could be)."""
 
@@ -31,14 +32,9 @@ from numpy.typing import ArrayLike
 from core import paths
 from host.base.refused import is_number
 from host.safety.accel import A_PLAN
+from source import closure
 
-JUDGE_FILES = (
-    "host/safety/admission.py",
-    "host/safety/accel.py",
-    "host/rules/scriptmath.py",
-    "space/walkbatch.py",
-    "host/routines/model.py",
-)
+JUDGE = ("host/safety/admission.py", "host/routines/model.py")  # what judges a table, and what makes the table's motion
 WORDS = {
     "space": "space signature",
     "rig": "rig or drive fit",
@@ -51,12 +47,14 @@ CHECK_KEYS = ("peak", "cap", "k", "accel")
 Stamp = dict[str, Any]
 
 
+def judge_files() -> list[str]:
+    """JUDGE and every repo file they import, at any depth: found, not listed, so a rule that moves to another file stays covered."""
+    return sorted(closure.imports(JUDGE))
+
+
 @lru_cache(maxsize=1)
 def _judge() -> str:
-    h = hashlib.sha256()
-    for name in JUDGE_FILES:
-        h.update(name.encode() + b"\0" + (paths.ROOT / name).read_bytes())
-    return h.hexdigest()
+    return closure.code_fingerprint(judge_files())
 
 
 def rig_hash() -> str:
@@ -142,27 +140,16 @@ def _word(name: str, v: Any) -> str:
     return f"{v:g} deg/s²"
 
 
-def mismatch(stamp: Stamp, now: dict[str, Any]) -> list[str]:
-    """Where a stamp's conditions are not `now`'s, each as `<what>: stamped X, this machine Y`."""
-    cond = stamp["conditions"]
-    return [
-        f"{WORDS[k]}: stamped {_word(k, cond[k])}, this machine {_word(k, now[k])}" for k in WORDS if cond[k] != now[k]
-    ]
-
-
-def refusal(stamp: Stamp | None, now: dict[str, Any]) -> str | None:
-    """Why a Run of a routine stamped `stamp` is refused on a machine whose conditions are `now`, or None: it was compiled for this machine."""
-    if stamp is None:
-        return "not compiled (saved before routines carried their conditions): recompile it on the Routines page"
-    if differs := mismatch(stamp, now):
-        return f"compiled for another machine ({'; '.join(differs)}): recompile"
-    return None
+def stands(stamp: Stamp | None, now: dict[str, Any]) -> bool:
+    """Whether the verdict of `stamp` is this machine's: it was judged under the conditions `now`. Else the table is judged again before it runs
+    (host/served/realscripts.py): the stamp caches a verdict, it is no licence."""
+    return stamp is not None and stamp["conditions"] == now
 
 
 def brief(stamp: Stamp | None) -> str:
     """The stamp's conditions in a line (the page's and the CLI's): `space 3fa9c1d2 · rig 9b21e07c · 800 Hz · home (0, 0, 30.2, 0, 0, 0) · caps 1370 deg/s, 4943 deg/s²`."""
     if stamp is None:
-        return "not compiled (no conditions): recompile"
+        return "not judged yet: its first run judges it"
     c, k = stamp["conditions"], stamp["check"]
     return (
         f"space {_word('space', c['space'])} · rig {_word('rig', c['rig'])} · {_word('rate', c['rate'])} · home {_word('home', c['home'])}"

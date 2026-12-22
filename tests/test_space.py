@@ -2,6 +2,8 @@
 paths, slices and sessions; the plant refuses a model not constrained for
 it, and the host's scripts are the scenarios checked in it."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -123,7 +125,7 @@ def test_a_script_runs_about_where_its_move_home_ends():
 
     home = home_pose()
     plan = Plan(start=np.zeros(6), end=home, T=0.4, Tmin=0.4, binding=None)
-    run = ScriptRun("tilt", plan, t0=1.0)
-    assert np.allclose(run.pose(1.2, None), plan(0.2))
+    run, still = ScriptRun("tilt", plan, t0=1.0), SimpleNamespace(setpoint=np.zeros(6))
+    assert np.allclose(run.pose(1.2, still), plan(0.2))
     for s in (0.1, 0.5, 0.8, 2.0):
-        assert np.allclose(run.pose(1.4 + s, None), home + SCENARIOS["tilt"].trajectory(min(s, 0.8)))
+        assert np.allclose(run.pose(1.4 + s, still), home + SCENARIOS["tilt"].trajectory(min(s, 0.8)))

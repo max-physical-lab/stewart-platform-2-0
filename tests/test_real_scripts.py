@@ -3,6 +3,7 @@ the lease, the same trajectory on the simulated machine offline, and a recording
 
 import hashlib
 import json
+import time
 
 import numpy as np
 import pytest
@@ -11,15 +12,17 @@ from hwc import run as hwcrun
 from host import client as hc
 from host.routines.generators import excite
 from host.served import realrecord
+from host.served import realscripts
 from host.served import tape_export
 from host.rules import robotjson
 from host.cal.calibrate import HOME
 from host.tapes.runlog import RunLog
 from host.session.host import Follow, Hold
+from host.session.scriptrun import ScriptRun
 from ident.sim import World, stream
 
 from tests.helpers import routine_cmd
-from tests.realws import claimed_ws, emu_server, enable_on, frame_where, home_on, next_msg, run, until
+from tests.realws import away, claimed_ws, emu_server, enable_on, frame_where, home_on, next_msg, run, until
 from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 
 
@@ -49,11 +52,7 @@ def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home(
             await a.send_str(json.dumps(cmd))
             assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
             await enable_on(a, live, 30)
-            await a.send_str(json.dumps(cmd))
-            assert (
-                "not at home: Move home first" in (await next_msg(a, "refused", re="script"))["message"]
-            )  # (a booted machine rests at pose 0)
-            await home_on(a, live)
+            assert away(live.session) is not None  # (a booted machine rests at pose 0: the run takes it home itself)
             await a.send_str(json.dumps({"type": "script", "name": "nope"}))
             assert "saved routine" in (await next_msg(a, "refused", re="script"))["message"]
             await a.send_str(json.dumps({**cmd, "routine": "nothing-saved"}))
@@ -61,6 +60,7 @@ def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home(
             await a.send_str(json.dumps(cmd))
             f = await next_msg(a, "frame", timeout=60, mode="script")
             assert f["host"]["script"]["name"] == "routine" and f["host"]["script"]["T"] == pytest.approx(1.5, abs=0.02)
+            assert f["host"]["script"]["elapsed"] < 0, f["host"]["script"]  # (on its way home: s before the routine)
             await a.send_str(json.dumps(cmd))
             assert "running" in (await next_msg(a, "refused", re="script"))["message"]
             await until(
@@ -96,6 +96,65 @@ def test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_
             assert (
                 live.session.runner.trips == 0 and live.session.status().state == "on"
             )  # no guard trip: the run came to its end held, the drives on
+            await a.close()
+
+    run(go(), 300)
+
+
+def test_a_run_starts_where_the_plate_stands_and_a_stop_on_its_way_home_ends_it_all(monkeypatch):
+    """The way home is the run's own (#1811): its first pose is where the plate stands however long the run took to build, a Stop during it leaves
+    nothing that starts the routine later, and the recording says stopped."""
+    asks, first = ScriptRun.pose, []
+
+    class BuiltSlowly(ScriptRun):
+        def __init__(self, *args, **kw):
+            super().__init__(*args, **kw)
+            time.sleep(0.6)  # (a first import, a busy machine)
+
+    def asked(self, t, host):
+        first.append(asks(self, t, host)) if not first else None
+        return asks(self, t, host)
+
+    monkeypatch.setattr(ScriptRun, "pose", asked)
+    monkeypatch.setattr(realscripts, "ScriptRun", BuiltSlowly)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            rest = live.session.host.setpoint.copy()
+            await a.send_str(json.dumps({**routine_cmd(params={"secs": 1.5, "taper": 0.5}), "record": "cut"}))
+            await frame_where(a, lambda m: (m["host"]["script"] or {}).get("elapsed", 0) < 0, 60)
+            await until(lambda: np.abs(live.session.host.setpoint - rest).max() > 1.0, 60)  # (moving: 1 mm or 1 deg on)
+            assert np.allclose(first[0], rest, atol=0.01), (first[0], rest)
+            await a.send_str(json.dumps({"type": "stopScript"}))
+            assert (await next_msg(a, "recorded", timeout=120))["ended"] == "stopped"
+            assert isinstance(live.session.host.mode, Hold) and away(live.session) is not None
+            await a.close()
+
+    run(go(), 300)
+
+
+def test_a_run_the_machine_core_did_not_follow_is_recorded_as_off_its_path(monkeypatch):
+    """The recording's word is the machine's, not the run's clock (#1811): the core commands one pose while the run asks for the way home and the routine."""
+    asks = ScriptRun.pose
+
+    def stands(self, t, host):
+        asks(self, t, host)  # (asked for, and never commanded)
+        return self.home(0.0)
+
+    monkeypatch.setattr(ScriptRun, "pose", stands)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            off = away(live.session)
+            await a.send_str(json.dumps({**routine_cmd(params={"secs": 1.5, "taper": 0.5}), "record": "stood"}))
+            ended = (await next_msg(a, "recorded", timeout=120))["ended"]
+            assert ended.startswith("off its path by ") and ended.endswith("first on the way home"), ended
+            assert away(live.session) == pytest.approx(off, abs=0.05)  # (it did stand still)
+            assert live.session.runner.trips == 0
             await a.close()
 
     run(go(), 300)

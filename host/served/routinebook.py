@@ -22,8 +22,8 @@ def runs_of(runs: list[dict]) -> dict[str, list[dict]]:
 
 
 def described(doc: dict) -> dict:
-    """`conditions`: the routine's stamped conditions in a line (host/routines/compiled.py brief), so a page and the CLI say why a Run of it is refused on a
-    machine that is not the one it was compiled for. None for a document that could not be read."""
+    """`conditions`: the routine's stamped conditions in a line (host/routines/compiled.py brief), so a page and the CLI say what its stored verdict was
+    judged under. None for a document that could not be read."""
     return {} if "error" in doc else {"conditions": compiled.brief(doc.get("compiled"))}
 
 

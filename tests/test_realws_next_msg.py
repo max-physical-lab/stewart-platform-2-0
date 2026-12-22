@@ -77,14 +77,12 @@ def test_a_refusal_that_answers_instead_is_named_in_the_failure():
     async def route(request):
         ws = web.WebSocketResponse()
         await ws.prepare(request)
-        await ws.send_str(
-            json.dumps({"type": "refused", "re": "script", "message": "script: not at home: Move home first"})
-        )
+        await ws.send_str(json.dumps({"type": "refused", "re": "script", "message": "script: Enable it first"}))
         await ws.send_str(json.dumps({"type": "frame"}))
         await ws.close()
         return ws
 
-    with pytest.raises(AssertionError, match=r"errors heard: refused: script: not at home: Move home first;"):
+    with pytest.raises(AssertionError, match=r"errors heard: refused: script: Enable it first;"):
         run(_wait_for_recorded(route)(), timeout=30)
 
 

@@ -97,8 +97,8 @@ class Runner:
         self.waited = []
         self.let = None  # what had been waited for when the lease was let go
 
-    def command(self, msg, until=None, timeout=5.0):
-        pass
+    def command(self, msg, until=None, timeout=5.0, stir=False):
+        assert stir, "a start that is still being certified is not given up on"
 
     def let_go(self):
         self.let = list(self.waited)

@@ -7,7 +7,7 @@
   where it is over, refused, not smoothed.
 
 Served: a routine's compile (host/served/certjobs.py `routine_compile`, through the certify worker's Walks: the one walk of a routine, its verdict stamped into the compiled routine,
-host/routines/compiled.py; a Run reads the stamp and walks nothing) and host/session/homeplan.py `home_plan` (a Go's and Balance's way).
+host/routines/compiled.py), a Run whose stamp was made under other conditions (`script_check`, the same walk) and host/session/homeplan.py `home_plan` (a Go's and Balance's way).
 In-process: host/session/simulate.py (a script and its way home) and host/session/simtrial.py (the base move).
 
 Not judged here, by design: the readiness gate and the ladder (host/session/modegate.py, ladder.py) read the real machine's state and its

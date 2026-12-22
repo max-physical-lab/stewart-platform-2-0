@@ -28,7 +28,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
         s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
     m = s.host.mode
-    done = isinstance(m, ScriptRun) and m.over(s.host.t)
+    played = m.outcome() if isinstance(m, ScriptRun) and m.over(s.host.t) else None  # (a script that ran its length)
     tr, mt, mark = live.trials.trial, live.trials.meter, live.trials.mark
     sig, kind = (
         live.trials.sig,
@@ -52,7 +52,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     moved = _moved(s, m, stopped)
     if moved is not None:
         live.idle.moved = moved
-    return done, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
+    return played, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
 
 
 def _moved(s, m, stopped: bool) -> dict | None:
@@ -61,7 +61,7 @@ def _moved(s, m, stopped: bool) -> dict | None:
     if not isinstance(m, realmove.Go) or m.park:
         return None
     try:
-        # (`stopped`: a Stop ended it; a `run` that was on its way home with it does not start, host/client/trials.py)
+        # (`stopped`: a Stop ended it)
         return {**realmove.ended(s, m), **({"stopped": True} if stopped else {})}
     except Exception as e:  # noqa: BLE001 whatever the read raises: the hold is already in, so `after` (the trial's finish, the recording, the pin) must still run
         s.log.add("move_end_unread", error=repr(e))
@@ -71,11 +71,9 @@ def _moved(s, m, stopped: bool) -> dict | None:
 def after(live, end, why: str | None, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
-    done, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
+    played, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
     realmove.pin_unfinished(live.idle, moved)
-    done = (
-        trial_done if tr is not None else done
-    )  # a trial's verdict; a script's own end (hold's check) when no trial is under way
+    ended = played or why or "stopped"  # (a script's own end, when it had one)
     if tr is not None:
         ended = "done" if trial_done else why or "stopped"
         loop = s.runner.since(mark)
@@ -96,7 +94,7 @@ def after(live, end, why: str | None, session=None) -> None:
             ),
         )
     if rec is not None:
-        runfiles.save_soon(live, rec, "done" if done else why or "stopped")
+        runfiles.save_soon(live, rec, ended)
     if why is not None:
         s.log.add("watchdog_hold", why=why)
         live._out({"type": "error", "message": f"holding: {why}"})

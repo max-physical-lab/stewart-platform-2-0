@@ -2,25 +2,24 @@
 plays (a routine: host/routines, host/served/routinerun.py; the generators make them, host/routines/generators).
 
 A saved routine is a compiled executable (host/routines/compiled.py): its table, the conditions it was compiled under and the verdict of the walk that
-judged it. The machine runs it as `ScriptRun` (host/session/scriptrun.py) from the first tick, as it is: a Run walks nothing and plans nothing. What a run
-is held to, at its start (`start`):
+judged it. The machine runs it as `ScriptRun` (host/session/scriptrun.py): the certified way home first when the plate is elsewhere, then the table as it
+is. What a run is held to, at its start (`start`), in this order, so nothing moves for a routine that cannot run:
 
 - the machine is on and its pose known (Session.require_on); the zeros are checked (host/calrun/zerocheck.py); no script is already running;
-- the plate is at home (`at_home`): a routine starts from home, and bringing it there is a Move, certified on its own, not part of a run (`host.client run`
-  sends that Move first: host/client/trials.py);
-- the routine was compiled for this machine (`compiled.refusal`: the space signature, rig, tick rate, home and judge it was stamped with are this machine's),
-  else "compiled for another machine: recompile" (never a walk, never a rewrite: the compile is the only walker, host/served/realroutines.py);
-- its stored verdict passed and is never slowed: a pose outside the motion space, or a crank past its speed or acceleration limit, refuses it
+- its verdict is this machine's (`judged`): the stored one when the routine was compiled under these conditions, else the table is walked again here, in the
+  certify worker, once per hub (the saved file is never changed);
+- that verdict is a pass and the routine is never slowed: a pose outside the motion space, or a crank past its speed or acceleration limit, refuses it
   (routinerun.refuse); there is no rung of a ladder for a run;
+- the way home is certified (`way_home`). A Stop from the press on ends the whole run, the judging and the planning included;
 - it is the lease holder's (host/served/realcmd.py), is always recorded, and ends in a Hold where it ends the moment it is over (`RealLive.watchdog`), or
   when its page is gone, a Stop comes, or the machine leaves `on`."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 
 import numpy as np
 
-from host.base.rigdata import HOME_TOL, WAY_SPEED
 from host.cal import zerogate
 from host.routines import compiled
 from host.session.host import Hold
@@ -32,6 +31,10 @@ from . import routinerun
 
 LIMIT = CERTIFY_S  # s a certification call's worker may say nothing (worker.CallFuture.answer): its walk tells its progress, so only a stuck one is cut, however long the walk (#416)
 ROUTINE = routinerun.NAME  # the name a `script` command gives for it
+VERDICTS: dict[
+    str, compiled.Stamp
+] = {}  # what this process judged at a Run, by the table and the conditions (compiled.id_of)
+AT_HOME = 1e-6  # mm and deg: a setpoint this near home is home (floating point): nothing to plan
 
 
 class CertifyTimeout(ValueError):
@@ -68,56 +71,36 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
     return got
 
 
-def home_offset(session) -> float | None:
-    """How far the plate's setpoint is from home: the farthest crank, deg, through the host's IK (None: one of the two poses is out of the IK's reach)."""
-    p = session.ready()[0]
-    with session.runner.lock:
-        setpoint = session.host.setpoint.copy()
-    q, ok = session.host.ik.reach(setpoint)
-    q0, ok0 = session.host.ik.reach(np.asarray(p.home, float))
-    if not (np.all(ok) and np.all(ok0)):
-        return None
-    return float(np.degrees(np.abs(np.asarray(q) - np.asarray(q0)).max()))
+def judged(s, p, loaded: routinerun.Loaded, watch) -> routinerun.Loaded:
+    """`loaded` with this machine's verdict: its own stamp when that was made under these conditions, else the one walked here (kept for the next Run)."""
+    now = compiled.conditions(p.signature, s.runner.rate, p.home)
+    if compiled.stands(loaded.stamp, now):
+        return loaded
+    key = compiled.id_of(loaded.routine.id, {"conditions": now})
+    if key not in VERDICTS:
+        walks = watch.worker = certify.planner(p.signature)
+        home, r = np.asarray(p.home, float).tolist(), loaded.routine
+        got = ask(walks, "script_check", loaded.params, home, s.runner.rate, r.samples, watch=watch, share=(0.0, 0.8))
+        VERDICTS[key] = compiled.stamp_of(now, got)
+    return replace(loaded, stamp=VERDICTS[key])
 
 
-HOME_WAY = "Move home first: `move --target home`"  # (the page's button and the command line's verb; host/client/trials.py matches the first words)
-
-
-def at_home(session) -> str | None:
-    """Why the plate is not at home (None: it is): a routine starts from home. The setpoint's cranks against home's, within HOME_TOL (host/base/rigdata.py: the
-    rig's own at-home tolerance, deg of a crank), through the host's IK."""
-    off = home_offset(session)
-    if off is None:
-        return f"not at home: {HOME_WAY}"
-    return (
-        None
-        if off <= HOME_TOL
-        else f"not at home: {HOME_WAY} (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
-    )
-
-
-def _ease_in(s, p, since: np.ndarray):
-    """The plate's way from where it stands to home before the routine: nothing (T 0) when it stands at home, else a minimum-jerk move within the cranks' acceleration
-    cap (host/rules/plan.py, held by host/safety/admission.py as every plan is). `at_home` admits a setpoint up to HOME_TOL from home (a Hold seeded from the read after
-    an Enable stands where the plate reads, not where it was sent): a routine that began at home's own pose from there would step the command, and the runtime's
-    acceleration guard (host/safety/accel.py) stops a step of 0.04 deg in one tick (#575). The way is inside the tolerance of home, which is inside the motion space."""
-    from host.rules.dynamics import model_for  # lazy: the dynamics model
-    from host.rules.plan import plan_path  # lazy: the planner
-    from host.safety import admission  # lazy: the judge
-
+def way_home(s, p, since: np.ndarray, watch):
+    """The plate's way from where it stands to home before the routine: nothing (T 0) when it stands at home, else the certified way home that a
+    Balance trial plays first (host/session/homeplan.py, planned in the certify worker)."""
     home = np.asarray(p.home, float)
-    if np.array_equal(since, home):
+    if np.allclose(since, home, rtol=0.0, atol=AT_HOME):
         return AtHome(home)
-    plan = plan_path(model_for(p.rig), s.runner.rate, [since, home], WAY_SPEED)
-    admission.move(p.rig, plan, s.runner.rate, "the routine's ease-in to home")
-    return plan
+    walks = watch.worker = certify.planner(p.signature)
+    return ask(walks, "plan_home", since, home, s.runner.rate, p.rig, watch=watch, share=(0.8, 1.0))
 
 
 def start(live, page, loaded: routinerun.Loaded, recording) -> None:
-    """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine
-    compiled for this machine and its stored verdict a pass, the plate at home (never slowed: routinerun.refuse). Then it is the host's from the next tick, under `page`'s lease,
-    and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only while a session recording is on, whose tape holds the
-    run) taps the host. Nothing here waits for a worker: the start is the host's own few milliseconds.
+    """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine's
+    verdict on this machine a pass (never slowed: routinerun.refuse), the way home certified when the plate is not there. Then it is
+    the host's from the next tick, under `page`'s lease, and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only
+    while a session recording is on, whose tape holds the run) taps the host. From home, with a verdict that stands, nothing here waits for a worker;
+    else the frames say `certifying` meanwhile and a Stop cancels it.
     `loaded` is read once by the command (routinerun.resolve)."""
     s = live.session
     if isinstance(s.host.mode, ScriptRun):
@@ -127,30 +110,23 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
         why := zerogate.drive_gate(live)
     ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
         raise ValueError(f"script: {why}")
-    p = s.ready()[0]
-    if (why := compiled.refusal(loaded.stamp, compiled.conditions(p.signature, s.runner.rate, p.home))) is not None:
-        raise ValueError(f"{loaded.script().label}: {why}")
-    routinerun.refuse(loaded)
-    if (
-        (why := at_home(s)) is not None
-    ):  # (last: the one refusal `host.client run` answers by moving, so nothing moves for a routine that cannot run)
-        raise ValueError(f"script: {why}")
+    p, script = s.ready()[0], loaded.script()
     epoch = (
         live.admitted_epoch()
     )  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
-    ease = _ease_in(s, p, since)
-    t0 = s.runner.next
-    if recording is not None:
-        recording.meta["script_t0"] = (
-            t0 + ease.T
-        )  # the routine's own time 0, host s: the recording's windows are cut from it (after the ease-in)
-        recording.meta["script_T"] = (
-            loaded.script().duration
-        )  # its length, s (a playback's frames say how far into it they are)
-    live.drive(page, ScriptRun(ROUTINE, ease, t0, script=loaded.script()), recording, since, epoch)
-    assert loaded.stamp is not None  # (compiled.refusal refused a routine without one)
+    watch = certify.Watch({"kind": "script", "name": script.label, "mode": "script"})
+    live.planning = watch
+    try:
+        loaded = judged(s, p, loaded, watch)
+        routinerun.refuse(loaded)
+        way = way_home(s, p, since, watch)
+        run = ScriptRun(ROUTINE, way, s.runner.next, script=script)  # (its start is the install's: `drive` rebases it)
+        live.drive(page, run, recording, since, epoch)
+    finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the run, see `stop`)
+        live.planning = None
+    assert loaded.stamp is not None  # (`judged` gave it one)
     check = loaded.stamp["check"]
     s.log.add(
         "script",
@@ -159,6 +135,7 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
         peak=round(check["peak"], 1),
         cap=round(check["cap"], 1),
         accel=round(check["accel"]),
+        way_s=round(way.T, 2),
     )
 
 

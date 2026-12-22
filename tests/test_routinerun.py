@@ -1,11 +1,13 @@
 """host/served/routinerun.py: a saved routine as a run: loaded once as it was compiled, params without its table, refused (never slowed) past its stored limits."""
 
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from host.routines import compiled, model, store
+from tests import livestub
 from tests.helpers import stamp
 from host.served import realrecord, routinerun, runbundle
 from host.served import realscripts as RS
@@ -44,7 +46,7 @@ def test_a_run_is_f_of_the_saved_routine_alone_and_its_params_carry_no_table():
     }  # (the recipe labels the score only: not in params, not run)
 
 
-def test_a_routine_saved_before_routines_carried_their_conditions_loads_without_a_stamp_and_is_never_run():
+def test_a_routine_saved_before_routines_carried_their_conditions_loads_without_a_stamp():
     from core import paths
 
     r, _ = saved()
@@ -53,7 +55,7 @@ def test_a_routine_saved_before_routines_carried_their_conditions_loads_without_
     (paths.routines_dir() / "wobble.routine.json").write_text(json.dumps(v1))
     got = routinerun.resolve({"routine": "wobble"})
     assert got.stamp is None and got.id == r.id
-    assert "recompile" in (compiled.refusal(got.stamp, compiled.conditions("s" * 16, 800.0, [0, 0, 30, 0, 0, 0])) or "")
+    assert not compiled.stands(got.stamp, compiled.conditions("s" * 16, 800.0, [0, 0, 30, 0, 0, 0]))
 
 
 def test_a_routine_that_is_not_there_or_is_damaged_or_unnamed_is_refused_with_the_reason(tmp_path):
@@ -122,3 +124,34 @@ def test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number(t
     from core import paths
 
     assert paths.RECORD_NAME.fullmatch(routinerun.run_name("x" * 40, 0) + "-99")  # (every name it makes is a record's)
+
+
+def test_a_verdict_that_does_not_stand_is_judged_again_once_and_the_saved_file_is_left_alone(monkeypatch):
+    """#1812: a comment edited in a judge's file locked 56 of 57 saved routines until each was compiled again under a new name."""
+    from core import paths
+
+    saved()
+    loaded = routinerun.resolve({"routine": "wobble"})
+    files = {f.name: f.read_bytes() for f in paths.routines_dir().iterdir()}
+    walked: list = []
+    check = {"bad": None, "peak": 1.0, "cap": 2.0, "k": 1.0, "accel": 3.0}
+
+    def walk(walks, name, params, home, rate, samples, watch=None, share=None):
+        walked.append((name, samples.shape))
+        return check
+
+    monkeypatch.setattr(RS, "ask", walk)
+    monkeypatch.setattr(RS.certify, "planner", lambda sig: None)
+    monkeypatch.setattr(RS, "VERDICTS", {})
+    s = livestub.session_stub(runner=livestub.runner_stub(rate=800.0))
+    p = SimpleNamespace(signature="another space", home=[0, 0, 30, 0, 0, 0])
+    first = RS.judged(s, p, loaded, SimpleNamespace())
+    assert first.id == loaded.id and first.stamp is not None and first.stamp["check"] == check
+    assert RS.judged(s, p, loaded, SimpleNamespace()).stamp == first.stamp and len(walked) == 1  # (kept: walked once)
+    assert RS.judged(s, p, first, SimpleNamespace()) is first  # (a verdict that stands asks nobody)
+    assert {f.name: f.read_bytes() for f in paths.routines_dir().iterdir()} == files
+
+    check = {**check, "bad": [0.5, [0.0] * 6]}
+    p.signature = "a tighter space"
+    with pytest.raises(ValueError):
+        routinerun.refuse(RS.judged(s, p, loaded, SimpleNamespace()))  # (the fresh verdict is the one that counts)

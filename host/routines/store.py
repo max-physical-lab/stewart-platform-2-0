@@ -5,7 +5,7 @@
   <name>.samples.bin    the table: the int32 little-endian bytes of `Routine.samples`, nothing else (n·6·4 bytes)
 
 A saved routine is a compiled one (host/routines/compiled.py): its document carries the stamp it was compiled under and its id covers the table and the stamp.
-Nothing here edits a routine: a recompile is another routine, saved under its own name and id; the files of a saved one are never written over.
+Nothing here edits a routine: a changed plan is another routine, saved under its own name and id; the files of a saved one are never written over.
 
 The samples are written first and the document second, each exclusively (a name that is there is never written over: FileExistsError becomes
 NameTaken), so the document's presence is what makes a routine exist. Nothing is deleted: `delete` moves both into `.trash/` of the folder (one volume

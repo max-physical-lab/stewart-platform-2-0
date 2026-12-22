@@ -191,9 +191,9 @@ test('Run: the running script ends the busy (started); a refusal ends it and sho
   assert.equal(run.textContent, 'Run');
   click(run);
   inflight.refuse('script', null, inflight.get('script').ask);
-  c.failed('script: not at home: Move home first');
+  c.failed('script: Enable it first');
   assert.equal(busy(run), false);
-  assert.match(c.root.textContent, /Move home first/, 'refused: the words on the script card');
+  assert.match(c.root.textContent, /Enable it first/, 'refused: the words on the script card');
 });
 
 test('Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it', () => {
