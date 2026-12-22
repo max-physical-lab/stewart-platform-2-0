@@ -97,7 +97,7 @@ test('link.js stamps each frame on arrival (before playout holds it), so the sto
 test('a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row', () => {
   let p = null;
   p = movePanel({ reason: laneFor(),  running: () => true,
-    go: (target, speed) => cmd.run((m) => { inflight.refuse('move', null, {}, m.ask); p.failed('the target is out of reach'); }, 'move', null, { target, speed }),
+    go: (target, speed) => cmd.run((m) => { inflight.refuse('move', null, m.ask); p.failed('the target is out of reach'); }, 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
   const [job] = p.notes;
   p.verdict('clear');
@@ -116,7 +116,7 @@ test('the planned reply ends the Go wait (shown), and the row says it was planne
   assert.equal(inflight.asking('move'), true);
   p.planned({ T: 1.25, Tmin: 0.5, binding: { kind: 'speed', leg: 2 } });
   assert.equal(inflight.get('move').state, 'shown', 'the planned reply is the answer');
-  assert.match(info.textContent, /planned in/);
+  assert.equal(info.textContent, 'Takes 1.3 s');
 });
 
 test('Pause: the press shows its asking state; the lapse with no frame repaints the host\'s state (through the store)', () => {
@@ -162,9 +162,6 @@ test('the repeat policy: E-stop and Stop repeat after stopRepeat while they ask,
   cmd.run(send, 'power', 'reboot', { leg: 2 });
   cmd.run(send, 'power', 'reboot', { leg: 2 });
   assert.equal(sent.filter((m) => m.action === 'reboot').length, 1, 'a reboot already asking is not sent twice');
-  cmd.run(send, 'cal', 'vision.measure', {});
-  cmd.run(send, 'cal', 'vision.measure', {});
-  assert.equal(sent.filter((m) => m.action === 'vision.measure').length, 2, 'a measurement asked again is the next one');
 });
 
 test('the timescale is shown at the float the host reports for the asked value (0.1 × 3 is not 0.3 exactly)', () => {

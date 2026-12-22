@@ -21,7 +21,6 @@
 .chart { height: var(--chart-h, auto); }
 .vpose, .vcranks { height: var(--stack-h, auto); }
 .dot { background: var(--dot-ink, transparent); }
-.now .ring .word { font-size: var(--word-size, var(--text-data)); }
 .eyeview { aspect-ratio: var(--aspect, auto); }
 .ramp { background: var(--ramp, transparent); }
 .heat-legend.off { visibility: hidden; }

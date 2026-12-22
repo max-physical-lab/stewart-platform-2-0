@@ -10,7 +10,7 @@ export function readoutWords(t) {
     time: l ? `${num(l.t, 2)} s` : '–',
     impact: l ? `${num(Math.hypot(...l.v) / 1000, 1)} m/s` : '–',
     where: l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down',
-    badge: t.verified ? 'verified for Balance' : 'beyond Balance\'s verified drops',
+    badge: t.verified ? 'Balance can catch this' : 'Balance may miss this',
     tone: t.verified ? 'good' : 'warn',
   };
 }

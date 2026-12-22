@@ -1,4 +1,4 @@
-// Collision (a Calibration window, user 11-30) and the Show controls (the System panel's: the System panel's module) of
+// Collision and the Show controls (the System panel's: the System panel's module) of
 // the user's control page.
 // Collision: the target pose (the ghost) checked by the host on its own IK
 // (inspect.js report, space/ in Python: parts, joint limits, near misses), Live (after every settled move) or
@@ -8,6 +8,7 @@
 // undisturbed. Each finding in the list turns the camera to it. A pending or
 // shown result is dropped when the target moves. Show: one subsystem alone
 // (the others hidden or ghosted), or a part picked on the model (pick.js).
+import { log } from './plain.js';
 import { setVar } from './style.js';
 import { GHOST } from '../shared/inspect.js';
 import { makeHeat } from './heat.js';
@@ -15,17 +16,17 @@ import { liveSwitch } from './liveswitch.js';
 import { button, buttons, checkbox, el, num, select } from './ui.js';
 import { inlineNote } from './notice/index.js';
 
-// 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
+// 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod end plate a']
 const split = (name) => {
   const m = /^legs\/leg_(\d+)\/(.*)$/.exec(name);
-  return m ? [`L${m[1]}`, m[2]] : ['', name];
+  return (m ? [`L${m[1]}`, m[2]] : ['', name]).map((s) => s.replace(/[/_]/g, ' '));
 };
 function pairText(a, b) {
   const [la, pa] = split(a), [lb, pb] = split(b);
   return la === lb ? `${la} ${pa} ↔ ${pb}` : `${la} ${pa} ↔ ${lb} ${pb}`.trim();
 }
 const hitText = (c) => (c.kind === 'joint'
-  ? `L${c.leg} ${c.joint} ${num(c.qDeg, 1)}° past ${num(c.limitDeg, 1)}° · ${pairText(c.a, c.b)}`
+  ? `L${c.leg} ${c.joint} past its limit · ${pairText(c.a, c.b)}`
   : pairText(c.a, c.b));
 const nearText = (n) => `${num(n.d, 2)} mm · ${pairText(n.a, n.b)}`;
 // the minimum clearance in mm. A penetration too small to show (−0.004) keeps its sign: "0.00 mm" would read as contact, not a collision
@@ -53,7 +54,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   };
   async function check() {
     const my = ++gen, pose = getPose();
-    result.set('checking…');
+    result.set('Checking…');
     list.replaceChildren();
     heat.clear();
     showLegend(false);
@@ -62,7 +63,8 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
       rep = await collision.report(pose); // the host's first answer also builds its collision meshes (~1 s)
     } catch (e) {
       if (my === gen) {
-        result.set(`no check: ${e.message}`, 'bad');
+        log('collision', e.message);
+        result.set('Couldn\'t check', 'bad');
         onResult(null);
       }
       return;
@@ -70,14 +72,14 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
     if (my !== gen)
       return;
     if (!rep.ok) {
-      result.set(`unreachable (leg ${rep.unreachable})`, 'bad');
+      result.set('Out of reach', 'bad');
       onResult('unreachable');
       return;
     }
     const n = rep.collisions.length;
-    const clear = rep.minClearance === Infinity ? '> margin everywhere' : clearText(rep.minClearance);
+    const clear = rep.minClearance === Infinity ? 'plenty' : clearText(rep.minClearance);
     const m = rep.near.length, nearly = m ? ` · ${m} near miss${m > 1 ? 'es' : ''}` : ''; // the list shows 3 rows
-    const text = `${n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`}${nearly}`;
+    const text = `${n ? `${n} collision${n > 1 ? 's' : ''}` : `No collisions · closest ${clear}`}${nearly}`;
     result.set(text, n ? 'bad' : rep.near.length ? 'warn' : 'ok');
     // near misses too: the heat map paints them either way
     list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
@@ -90,11 +92,10 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
         paintLegend(h.scale);
         showLegend(true);
       }
-      legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`;
     },
       (e) => {
         if (my === gen)
-        result.set(`${text} · heat map failed: ${e.message}`, 'warn');
+        log('heat map', e.message);
       });
     onResult(n ? 'collides' : 'clear');
   }

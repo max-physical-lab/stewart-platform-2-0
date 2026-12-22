@@ -1,7 +1,7 @@
 import { laneFor } from './control_lane.mjs';
 import { readFileSync } from 'node:fs';
-// The controls the gate now locks (commit: Script, Calibrate writes, Legs bench, Disturb Apply, timescale): each is bound to the page's
-// gate (web/control/gate/bind.js bindLock) by its verb row, so a state the host refuses is shown as the lock's reason before it is pressed.
+// The controls the gate locks (Script, the Machine's Calibrate and Park, a hand, the timescale): each is bound to the page's gate
+// (web/control/gate/bind.js bindLock) by its verb row, so a state the host refuses is shown as the lock's reason before it is pressed.
 // Stop stays pressable whatever the state (only the link locks it). A card built alone (no page) is open (gate.js openGate).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -14,7 +14,7 @@ const { createGate, openGate, WHY, LEASED } = await import('../web/control/gate/
 const { rowOf } = await import('../web/control/verbmsg.js');
 const { bindLock } = await import('../web/control/gate/bind.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { legsCard } = await import('../web/control/calibrate/legs.js');
+const { powerCard } = await import('../web/control/power.js');
 
 // the page's facts, set per test; gate.changed() is what lock() does after a change
 const facts = { up: true, paused: false, state: 'on', lead: null, readiness: null };
@@ -29,10 +29,15 @@ test('bindLock: the node waits with the gate\'s reason and is free when the gate
   bindLock(node, gate, 'sim.timescale');
   apply({ lead: '#7 agent' });
   assert.equal(locked(node), true);
-  assert.equal(reason(node), LEASED('#7 agent'));
+  assert.equal(reason(node), LEASED);
   apply({});
   assert.equal(locked(node), false);
 });
+
+const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
+const MACHINE = (state) => ({ host: { power: { state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, motor: 'on' } },
+  power_can: { enable: null, release: null, stop: null, clear: 'not_clearable' } });
+const machineCard = () => powerCard(desk, () => {}, { gate, clock: () => 0, later: () => 0 });
 
 test('Script: Run waits for the pause and the power; Stop is never locked (DV8)', () => {
   const sent = [];
@@ -51,17 +56,17 @@ test('Script: Run waits for the pause and the power; Stop is never locked (DV8)'
   assert.deepEqual(sent, [], 'a locked Run sends nothing');
 });
 
-test('the current control waits for the lease while off', () => {
+test('the Calibrate button waits for the lease and is free while off (its row: any power, the lease)', () => {
   const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), gate });
-  const current = byLabel(card.root, 'Set');
+  const c = powerCard(desk, (m) => sent.push(m), { gate, clock: () => 0, later: () => 0 });
+  const start = byLabel(c.root, 'Calibrate');
   apply({ state: 'off' });
-  assert.equal(locked(current), false);
+  assert.equal(locked(start), false);
   apply({ state: 'off', lead: '#2 agent' });
-  assert.equal(locked(current), true);
-  assert.equal(reason(current), LEASED('#2 agent'));
+  assert.equal(locked(start), true);
+  assert.equal(reason(start), LEASED);
   apply({ state: 'off' });
-  assert.equal(locked(current), false);
+  assert.equal(locked(start), false);
   assert.deepEqual(sent, []);
 });
 
@@ -75,7 +80,6 @@ test('an open gate (a card on its own) locks nothing', () => {
 
 // the bind's own rules (review items 2, 3): locked at creation; a redrawn row lets go of its subscription; the history's redraws stay bounded
 const { unbindLock } = await import('../web/control/gate/bind.js');
-const { historyCard } = await import('../web/control/calibrate/history.js');
 
 test('bindLock locks at its creation: a control built while paused is not pressable before the next gate change', () => {
   apply({ paused: true });
@@ -98,56 +102,23 @@ test('unbindLock removes the subscription: a removed control is no longer repain
   unbindLock(node);
 });
 
-test('the history card: 100 redraws leave the gate\'s subscribers where one redraw left them (rows let go of theirs)', () => {
-  const card = historyCard({ send: () => {}, rev: () => 3, gate });
-  const revs = [1, 2, 3].map((rev) => ({ rev, at: 0, actor: 'a', reason: 'r', keys: ['k'] }));
-  card.set(revs);
+test('the Machine card: 100 frames leave the gate\'s subscribers where one frame left them (its controls bind once)', () => {
+  const c = machineCard();
+  c.frame(MACHINE('off'));
   const once = gate.subscribers();
-  for (let i = 0; i < 100; i += 1) card.set(revs);
+  for (let i = 0; i < 100; i += 1) c.frame(MACHINE('off'));
   assert.equal(gate.subscribers(), once, 'the redraws do not add subscribers');
-  assert.ok(once >= 3 * 2 + 1, 'each row binds its diff and its Restore, and Reload is bound too');
+  assert.ok(once >= 3, 'Park, Calibrate and its Stop are bound');
 });
 
-test('the history\'s Restore is locked while paused the moment its row is drawn (the probe: aria-disabled was null until the next change)', () => {
+test('the Calibrate button is locked while paused the moment it is drawn (the probe: aria-disabled was null until the next change)', () => {
   apply({ paused: true });
-  const card = historyCard({ send: () => {}, rev: () => 3, gate });
-  card.set([{ rev: 2, at: 0, actor: 'a', reason: 'r', keys: [] }]);
-  const restore = card.root.querySelectorAll('button').find((b) => b.textContent === 'Restore');
-  assert.equal(locked(restore), true);
-  assert.equal(reason(restore), WHY.paused);
-  const reload = card.root.querySelectorAll('button').find((b) => b.textContent === 'Reload');
-  assert.equal(locked(reload), false, 'Reload is a read the host takes while paused (cal.history)');
+  const c = machineCard();
+  const start = byLabel(c.root, 'Calibrate');
+  assert.equal(locked(start), true);
+  assert.equal(reason(start), WHY.paused);
   apply({});
-});
-
-test('the vision card: Measure, Live, Follow and Calibrate wait for the pause (the reads the host refuses while paused)', async () => {
-  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
-  globalThis.requestAnimationFrame ??= () => 0;
-  const { visionCal } = await import('../web/control/calibrate/vision.js');
-  apply({ paused: true });
-  const card = visionCal({ send: () => {}, onRefuse: () => {}, gate });
-  const by = (label) => card.root.querySelectorAll('button').find((b) => b.textContent === label);
-  for (const label of ['Measure', 'Calibrate']) assert.equal(locked(by(label)), true, label);
-  assert.equal(reason(by('Measure')), WHY.paused);
-  assert.equal(locked(by('Live')), true, 'Live waits for the pause');
-  assert.equal(by('Follow') && locked(by('Follow')), true, 'Follow waits for the pause (the emulator refuses it while paused)');
-  apply({});
-  assert.equal(locked(by('Measure')), false);
-});
-
-test('the Calibrate panel\'s poll sends the reads the gate lets through: the status and the history while paused, not the job (not taken)', async (t) => {
-  const { calibratePanel } = await import('../web/control/calibrate/panel.js');
-  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-  globalThis.requestAnimationFrame ??= () => 0;
-  apply({ paused: true });
-  const sent = [];
-  const panel = calibratePanel({ add: () => ({ root: document.createElement('section') }) }, { send: (m) => sent.push(m), gate });
-  t.after(() => panel.active(false));
-  panel.active(true);
-  const actions = sent.filter((m) => m.type === 'cal').map((m) => m.action);
-  assert.ok(actions.includes('status'), 'cal.status is taken while paused (a file read)');
-  assert.equal(actions.includes('job'), false, 'cal.job is not taken while paused: not sent');
-  apply({});
+  assert.equal(locked(start), false);
 });
 
 test('bindLock with a key function: the verb is asked at each change (the toggle names a verb by its state)', () => {

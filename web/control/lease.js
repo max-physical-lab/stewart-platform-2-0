@@ -1,11 +1,11 @@
 // Who drives the machine (host/session/leasing.py): the lease chip in the top bar. Nobody holds it: this page's first
-// command takes it (the hub's rule 1), nothing to press. This page holds it: "you drive", and a claim every
+// command takes it (the hub's rule 1), nothing to press. This page holds it: "you", and a claim every
 // hello.leaseRenewS keeps it while the tab is visible only (a hidden tab lets it lapse: an agent may claim it then).
-// Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:
+// Another page holds it: its commands are refused here (gate/gate.js LEASED); "Take control" hands it over now (claim.take:
 // a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
 import { policy } from './policy.js';
-import { ARM_MS, arming, busyAnnounce, button, el, num, tag } from './ui.js';
+import { ARM_MS, arming, busyAnnounce, button, el, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { stateWord } from './notice/index.js';
@@ -13,15 +13,17 @@ import { stateWord } from './notice/index.js';
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
 export { ARM_MS }; // a takeover's second press, within this (ui.js)
 
+const PLAIN = Object.freeze({ [WHO]: 'another page' }); // a holder by the name it claims with; any other is a program
+
 // frame {driver, lease: {holder, who, ttl}}, you (hello.you) -> the chip's state: pure
 export function leaseView(f, you) {
   const l = f?.lease ?? { holder: f?.driver ?? null, who: null, ttl: null };
   if (l.holder == null)
-    return { text: 'free: your first command takes control', tone: 'cool', mine: false, free: true, canClaim: false, canTake: false, lead: null };
+    return { text: 'nobody', tone: 'cool', mine: false, free: true, canClaim: false, canTake: false, lead: null };
   if (l.holder === you)
-    return { text: 'you drive', tone: 'fine', mine: true, free: false, canClaim: false, canTake: false, lead: null };
+    return { text: 'you', tone: 'fine', mine: true, free: false, canClaim: false, canTake: false, lead: null };
   const who = `#${l.holder} ${l.who ?? 'agent'}`, lapsed = l.ttl != null && l.ttl <= 0;
-  return { text: lapsed ? `${who}: lapsed` : `${who} drives · ${num(l.ttl ?? 0, 1)} s`, tone: lapsed ? 'cool' : 'hot',
+  return { text: lapsed ? 'nobody' : PLAIN[l.who] ?? 'an agent', tone: lapsed ? 'cool' : 'hot',
     mine: false, free: false, canClaim: lapsed, canTake: !lapsed, lead: who };
 }
 
@@ -44,7 +46,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     arm.disarm();
     cmd.run(send, 'claim', m.action ?? null, { who: WHO, you }, refused); // you: the page's id, which the lease frame names its holder by // the send begins the wait (inflight: a frame that shows this page holding it, a refusal, or the lapse)
     paint();
-  }, { shape: 'pill', title: 'take control of the machine from the page that drives it', attrs: { hidden: '' } }), 'claim.take', 'lease.take');
+  }, { shape: 'pill', title: 'Take control of the machine', attrs: { hidden: '' } }), 'claim.take', 'lease.take');
   const root = el('div', { class: 'sec lease' }, el('b', {}, 'DRIVER'), word, take);
   // renewMs is 1000 until the hello sets it; renew() does nothing before a hello (`you` is null, so view.mine is false): the 1000 is never used
   let you = null, renewMs = policy.lease.renew, view = leaseView(null, null), lastClaim = -Infinity, timer = 0;
@@ -60,11 +62,11 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     const askKey = inflight.asking('claim.take') ? 'claim.take' : inflight.asking('claim') && !view.mine ? 'claim' : null;
     if (askKey) {
       takeKey = askKey;
-      busyAnnounce(take, 'taking…', 'Take control');
+      busyAnnounce(take, 'Taking…', 'Take control');
     }
     else {
       busyAnnounce(take, null, 'Take control', endWord(takeKey));
-      take.textContent = confirming ? 'Confirm take' : 'Take control';
+      take.textContent = confirming ? 'Sure?' : 'Take control';
     }
   };
   inflight.on((key) => {

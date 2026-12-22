@@ -6,6 +6,7 @@ import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
 import { readinessRouter } from './earlyready.js';
 import { hubTarget } from './hubtarget.js';
+import { errorWords } from './plain.js';
 
 // Startup (loader.js draws each stage as it goes): the host's line opens at
 // once, so its session builds while the model downloads (web/shared/boot.js); the
@@ -25,16 +26,16 @@ export async function start(build) {
   await hubTarget.settle(); // a kept ?hub= only to a hub the line can move to now (hubtarget.js)
   const link = makeLink({
     onOpen: tell(() => {
-      startup.wait('host', 'waiting for the session');
+      startup.wait('host', 'starting');
       ui?.linkUp();
     }), // the link is back: the gate's locks follow (the other controls wait for it)
-    onWarming: tell((m) => startup.steps('host', m.step, m.of, `building: ${m.name}`)),
+    onWarming: tell((m) => startup.steps('host', m.step, m.of, '')),
     onHello: (h) => {
       hello = h;
       held = null; // the session's frames are the ones after its hello
       alarms.length = 0; // an earlier session's
       readiness.hello();
-      startup.end('host', h.build ? `build ${h.build.slice(0, 7)}` : '');
+      startup.end('host', '');
       if (ui)
         ui.hello(h); else
         early.forEach((f) => f());
@@ -50,17 +51,15 @@ export async function start(build) {
     onPreview: (t) => ui?.preview(t),
     onReadiness: (r) => readiness.push(r),
     onCal: (m) => ui?.cal(m),
-    onTrial: (t) => ui?.trial(t),
-    onRecorded: (r) => ui?.recorded(r),
+    onRecorded: () => ui?.recorded(),
     onRuns: (m) => ui?.runs(m),
-    onJobStopped: (m) => ui?.event(m),
     onFan: (m) => ui?.fan(m),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => { // a fatal one closes the line: a new session on reconnect
       if (ui)
         ui.error(e);
       else if (e.fatal)
-        lost(`${e.message} — reconnecting`); else
+        lost(errorWords(e)); else
         alarms.push(e);
     },
     onDown: (m) => (ui ? ui.down(m) : lost(m)),
@@ -79,7 +78,7 @@ export async function start(build) {
   ui.hello(hello);
   readiness.built(ui);
   startup.end('ui');
-  startup.begin('frame', 'waiting for the host');
+  startup.begin('frame', '');
   draw();
   if (held)
     shown(held);

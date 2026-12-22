@@ -26,11 +26,12 @@ import { makeTarget } from './target.js';
 import { AXES, usableReach } from './poseaxes.js';
 import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
-import { outOfReach } from './status.js';
+import { OUT_OF_REACH } from './verdict.js';
+import { log } from './plain.js';
 import { button, el, lockNode, put, retitle, slider } from './ui.js';
 import { inlineNote, stateWord } from './notice/index.js';
 
-const NO_REACH = 'the machine reports no usable reach: the sliders wait for it';
+const NO_REACH = 'Waiting for the machine';
 const dot = (k) => setVar(el('i', { class: 'dot' }), '--dot-ink', `var(--pose-${AXES[k][0]}-ink)`);
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
@@ -178,8 +179,9 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     walls = r.refused ? null : { pose: asked, lo: r.lo, hi: r.hi };
     if (r.refused) {
       sliders.forEach((s) => s.band(null));
-      reachNote.set(outOfReach(askedHosts ? `outside the motion space: the platform rests here (${r.refused}) · Go or Stream takes the way out`
-        : `past the wall: ${r.refused} · the host stops short of this target`), 'bad');
+      log('ranges', r.refused);
+      if (!askedHosts) // (where the machine itself stands is no mistake of the operator's)
+        reachNote.set(OUT_OF_REACH, 'bad');
       return;
     }
     const end = (x, why, k, past) => (why[k] ? x[k] - home[k] : past); // from home, as the slider; no stop: no wall
@@ -189,7 +191,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   }
 
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');
-  const rest = button('Rest', () => set(home), { title: 'Rest: sets the target to the rest pose' }); // the rest pose as the target (in Stream: the machine goes there)
+  const rest = button('Rest', () => set(home), { title: 'Set the target to home' }); // the rest pose as the target (in Stream: the machine goes there)
   const root = el('section', { class: 'joystick' }, vals,
     el('div', { class: 'axes', 'data-min': 'm', 'data-verb': 'stream', 'data-widget': 'target.sliders' }, ...sliders.map((s) => s.root)), reachNote.root,
     el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
@@ -203,7 +205,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reachNote.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => stateWord(hint, text),
     streaming: (on) => {
       target.streaming(on);
-      retitle(rest, on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose');
+      retitle(rest, on ? 'Go home' : 'Set the target to home');
     },
     retell: () => target.retell(), leads: () => target.leads(),
     home(h, reach) { // the same target, read from the new home (and the machine's reach; none: the last one)

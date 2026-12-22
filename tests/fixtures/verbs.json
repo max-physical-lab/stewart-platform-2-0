@@ -105,7 +105,7 @@
  },
  {
   "verb": "power.reboot",
-  "widget": "power.reboot",
+  "widget": null,
   "args": {
    "leg": {
     "type": "leg"
@@ -614,12 +614,12 @@
  },
  {
   "verb": "cal.status",
-  "widget": "cal-header",
+  "widget": null,
   "args": {}
  },
  {
   "verb": "cal.history",
-  "widget": "cal-history",
+  "widget": null,
   "args": {
    "limit": {
     "type": "int"
@@ -631,7 +631,7 @@
  },
  {
   "verb": "cal.diff",
-  "widget": "cal-history",
+  "widget": null,
   "args": {
    "a": {
     "type": "int"
@@ -648,7 +648,7 @@
  },
  {
   "verb": "cal.wiring",
-  "widget": "cal-wiring",
+  "widget": null,
   "args": {}
  },
  {
@@ -671,7 +671,7 @@
  },
  {
   "verb": "cal.vision.live",
-  "widget": "cal-vision-live",
+  "widget": null,
   "args": {
    "on": {
     "type": "bool"
@@ -680,7 +680,7 @@
  },
  {
   "verb": "cal.vision.measure",
-  "widget": "cal-vision-measure",
+  "widget": null,
   "args": {}
  },
  {
@@ -699,12 +699,17 @@
  },
  {
   "verb": "calrun.vision.apply",
-  "widget": "cal-vision-apply",
+  "widget": null,
+  "args": {}
+ },
+ {
+  "verb": "calrun.recalibrate",
+  "widget": "recalibrate",
   "args": {}
  },
  {
   "verb": "calrun.vision.follow",
-  "widget": "cal-vision-follow",
+  "widget": null,
   "args": {
    "on": {
     "type": "bool"
@@ -750,7 +755,7 @@
  },
  {
   "verb": "calrun.fit",
-  "widget": "cal-fit-<step>",
+  "widget": null,
   "args": {
    "step": {
     "type": "enum",
@@ -768,7 +773,7 @@
  },
  {
   "verb": "calrun.lens.record",
-  "widget": "cal-lens-record",
+  "widget": null,
   "args": {
    "name": {
     "type": "slug"
@@ -782,7 +787,7 @@
  },
  {
   "verb": "calrun.restore",
-  "widget": "cal-restore",
+  "widget": null,
   "args": {
    "rev": {
     "type": "int"
@@ -809,7 +814,7 @@
  },
  {
   "verb": "calrun.current",
-  "widget": "cal-current",
+  "widget": null,
   "args": {
    "ma": {
     "type": "ma6",

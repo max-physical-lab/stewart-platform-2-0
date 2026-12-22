@@ -6,7 +6,8 @@ import { makeRefusals } from '../web/control/refusals.js';
 import { bindAll } from '../web/control/window/defineWindow.js';
 import { WINDOWS } from '../web/control/window/registry.js';
 import { inflight } from '../web/control/proto/inflight.js';
-import { askKey } from '../web/control/proto/confirm.js';
+import { keyOf } from '../web/control/proto/confirm.js';
+import { plainRefusal } from '../web/control/plain.js';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/refusals.json', import.meta.url), 'utf8'));
 
@@ -32,8 +33,8 @@ const page = makeRefusals({ windows, fallback: (text) => placed.push({ id: 'now'
 /** The host refuses the command, and the page routes the refusal (its ask ends with the host's keys). The host echoes the ask the page
  *  sent (its sequence, the store's entry for the command); `over` replaces fields of the refusal (a test's stale or missing `ask`). */
 export function refuseByHost(msg, over = {}) {
-  const asked = inflight.get(askKey(msg.type, msg.action ?? null, msg))?.ask;
+  const asked = inflight.get(keyOf(msg.type, msg.action ?? null))?.ask;
   const r = { ...hostRefusal(msg), ...(asked === undefined ? {} : { ask: asked }), ...over };
-  page.refused(r);
+  page.refused(plainRefusal(r)); // the link's words (web/control/link.js): the host's text stays in the console
   return r;
 }

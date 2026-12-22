@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { endWord, makeInflight, inflight } from '../web/control/proto/inflight.js';
-import { CONFIRM, askKey, confirmOf, keyOf } from '../web/control/proto/confirm.js';
+import { CONFIRM, confirmOf, keyOf } from '../web/control/proto/confirm.js';
 import { STOPPED as STOPPED_STATES } from '../web/control/gate/powerstate.js';
 import { policy } from '../web/control/policy.js';
 import { makeStopCues } from '../web/control/stopcue.js';
@@ -28,19 +28,12 @@ const CASE = {
   'power.release': { values: {}, shows: { host: { power: { state: 'off' } } }, notYet: { host: { power: { state: 'on' } } } },
   'power.motor': { values: { state: 'on' }, shows: { host: { power: { motor: 'on' } } }, notYet: { host: { power: { motor: 'off' } } } },
   park: { values: {}, shows: { host: { mode: 'move', power: { state: 'on' } } }, notYet: { host: { mode: 'idle', power: { state: 'on' } } } },
-  'power.reboot': { values: { leg: 2 }, shows: { power_can: { reboot: { legs: [3] } } }, notYet: { power_can: { reboot: { legs: [2] } } } },
   'claim.take': { values: { who: 'playground', you: 3 }, shows: { lease: { holder: 3, who: 'playground' } }, notYet: { lease: { holder: 7, who: 'playground' } } },
   claim: { values: { who: 'playground' } },
   stream: { values: { target: [0, 0, 30, 0, 0, 0] } },
   ranges: { values: { pose: [0, 0, 30, 0, 0, 0], box: [] } },
-  'cal.status': { values: {} },
-  'cal.job': { values: {} },
-  'cal.history': { values: { limit: 50 } },
-  'cal.vision': { values: { since: 3 } },
   'power.stop': { values: {} }, // the board's reply identifies the Stop
-  'calrun.job.stop': { values: {} }, // by: 'reply' (the host's answer to the Stop: its job view; panel.js reply)
-  'cal.diff': { values: { a: 1, b: 2 } },
-  'cal.vision.measure': { values: {} },
+  'calrun.job.stop': { values: {}, shows: { host: { recalibrate: { running: false } } }, notYet: { host: { recalibrate: { running: true } } } }, // by: 'frame' (a job view no longer running: web/control/proto/confirm.js)
   'sim.preview': { values: { shot: [1, 2] } },
   'routines.compile': { values: { gen: 'sweep', params: {}, req: 1 } }, // by: 'reply' (the host's compiled, superseded or interrupted: web/control/script/compileloop.js message)
   'routines.get': { values: { name: 'wobble' } },
@@ -50,6 +43,7 @@ const CASE = {
   'fan.get': { values: {} },
   'light.set': { values: { level: 0.5 } }, // by: 'reply' (a `light` message: the same card)
   'light.get': { values: {} },
+  'calrun.recalibrate': { values: {} }, // by: 'reply' (the host's answer to the Calibrate, its job view: web/control/proto/confirm.js)
 };
 
 test('every command the confirm table names has a case here, and the table names only real outcomes', () => {
@@ -91,9 +85,9 @@ test('asking → refused when the host refuses the command (refuse(type, action)
   for (const key of Object.keys(CONFIRM)) {
     const s = makeInflight(fakeClock());
     const [type, action] = split(key);
-    const ask = askKey(type, action, CASE[key].values); // the key the page asks under (a reboot's leg included)
+    const ask = keyOf(type, action); // the key the page asks under
     s.begin(ask, CASE[key].values);
-    assert.equal(s.refuse(type, action, CASE[key].values, s.get(ask).ask), true, `${key}: the refusal ends it`);
+    assert.equal(s.refuse(type, action, s.get(ask).ask), true, `${key}: the refusal ends it`);
     assert.equal(s.get(ask).state, 'refused', key);
     assert.equal(s.askedValues(ask), null, `${key}: a refused command shows nothing of its own`);
   }
@@ -127,7 +121,7 @@ test('subscribers hear each change of a command (begin, shown, refused, timeout,
   const clk = fakeClock(), s = makeInflight(clk), heard = [];
   const off = s.on((key, e) => heard.push([key, e?.state ?? null]));
   s.begin('mode', { mode: 'move' }); s.frame({ host: { mode: 'move' } });
-  s.begin('mode', { mode: 'idle' }); s.refuse('mode', null, {}, s.get('mode').ask);
+  s.begin('mode', { mode: 'idle' }); s.refuse('mode', null, s.get('mode').ask);
   s.begin('sim.pause', { on: true }); clk.advance(policy.inflight.ask);
   s.begin('move', {}); s.drop('move');
   off();
@@ -169,8 +163,6 @@ test('the host\'s refusal ends the wait where its words are shown (refusals.js �
 test('the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5–27 s first', () => {
   assert.equal(policy.inflight.ask, 2000);
   assert.equal(policy.inflight.planning, 120000);
-  assert.equal(policy.inflight.reboot, 27000, 'a Reboot waits for the leg to boot');
-  assert.equal(confirmOf('power.reboot').timeout, 'reboot');
   assert.equal(confirmOf('move').timeout, 'planning', 'a Go waits for its planned reply, not the 2 s lapse');
   assert.equal(confirmOf('script').timeout, 'planning', 'a Run waits for the frame that shows it, through its certification');
   assert.equal(confirmOf('sim.pause').timeout, 'ask');
@@ -219,7 +211,7 @@ test('a refusal ends a Stop wait, so the next press sends at once (no collapse b
   const clk = fakeClock(), s = makeInflight(clk);
   assert.equal(s.begin('stopScript', {}), true);
   clk.advance(10);
-  assert.equal(s.refuse('stopScript', null, {}, s.get('stopScript').ask), true);
+  assert.equal(s.refuse('stopScript', null, s.get('stopScript').ask), true);
   assert.equal(s.begin('stopScript', {}), true, 'refused: the next press is sent');
   clk.advance(5);
   s.reply('power.stop'); // not asking: a reply ends nothing
@@ -228,14 +220,25 @@ test('a refusal ends a Stop wait, so the next press sends at once (no collapse b
 });
 
 
-test('calrun.job.stop has a page sender (the Calibrate card\'s Stop) and its confirm entry: a Stop, confirmed by the host\'s reply', () => {
+test('calrun.job.stop has a page sender (the Machine window\'s Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running', () => {
   assert.equal(CONFIRM['calrun.job.stop']?.stop, true, 'a Stop');
-  assert.equal(CONFIRM['calrun.job.stop'].by, 'reply', 'shown by the host\'s reply');
+  assert.equal(CONFIRM['calrun.job.stop'].by, 'frame', 'shown by the frame that says the job stopped');
   assert.equal(CONFIRM['calrun.job.stop'].rearm, true, 're-armed on a repeat (a Stop is sent again)');
+  const clk = fakeClock(), s = makeInflight(clk);
+  s.begin('calrun.job.stop', {});
+  s.frame({ host: {} });
+  assert.equal(s.get('calrun.job.stop').state, 'asking', 'a frame with no job view says nothing');
+  s.frame({ host: { recalibrate: { running: true } } });
+  assert.equal(s.get('calrun.job.stop').state, 'asking', 'a frame whose job still runs is not its answer');
+  clk.advance(policy.inflight.ask + 1);
+  s.frame({ host: { recalibrate: { running: true } } });
+  assert.equal(s.get('calrun.job.stop').state, 'timeout', 'the wait lapsed while the job still runs');
+  s.frame({ host: { recalibrate: { running: false } } });
+  assert.equal(s.get('calrun.job.stop').state, 'shown', 'a late frame whose job is down still shows the Stop');
   const walk = (d) => readdirSync(d).flatMap((n) => (statSync(`${d}/${n}`).isDirectory() ? walk(`${d}/${n}`) : n.endsWith('.js') ? [`${d}/${n}`] : []));
   const root = new URL('../web/control', import.meta.url).pathname;
   const senders = walk(root).filter((p) => /cmd\.run\(\s*send,\s*'calrun',\s*'job\.stop'/.test(readFileSync(p, 'utf8')));
-  assert.deepEqual(senders.map((p) => p.slice(root.length + 1)), ['calibrate/job.js'], 'the Calibrate card sends it');
+  assert.deepEqual(senders.map((p) => p.slice(root.length + 1)), ['power/recovery.js'], 'the Machine window\'s Calibrate sends it');
 });
 
 test('reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped', () => {
@@ -298,7 +301,7 @@ test('E-stop matches only its own board reply and ignores older success and refu
   assert.equal(s.begin('power.stop', {}, 2), true, 'a deliberate repeat is sent immediately');
   assert.equal(s.reply('power.stop', 1), false, 'old success is not the new answer');
   assert.equal(s.reply('power.stop'), false, 'an uncorrelated reply is not the answer');
-  assert.equal(s.refuse('power', 'stop', {}, 1, 'old'), false, 'old refusal is not the new answer');
+  assert.equal(s.refuse('power', 'stop', 1, 'old'), false, 'old refusal is not the new answer');
   assert.equal(s.get('power.stop').state, 'asking');
   assert.equal(s.reply('power.stop', 2), true);
   assert.equal(s.get('power.stop').state, 'shown');
@@ -309,11 +312,11 @@ test('a delayed board refusal is reported after the wait, and does not become a 
   s.begin('power.stop', {}, 3);
   clk.advance(policy.inflight.ask + 1);
   assert.equal(s.get('power.stop').state, 'timeout');
-  assert.equal(s.refuse('power', 'stop', {}, 3, 'board rejected Stop'), true);
-  assert.deepEqual(cues.list(), ['E-stop refused: board rejected Stop']);
+  assert.equal(s.refuse('power', 'stop', 3, 'board rejected Stop'), true);
+  assert.deepEqual(cues.list(), ['E-stop refused']);
   s.frame(s.arrive({ host: { power: { state: 'off' } } }));
   assert.equal(s.get('power.stop').state, 'refused');
-  assert.deepEqual(cues.list(), ['E-stop refused: board rejected Stop']);
+  assert.deepEqual(cues.list(), ['E-stop refused']);
 });
 
 test('a late refusal for the previous Stop cannot replace the new Stop timeout', () => {
@@ -322,14 +325,14 @@ test('a late refusal for the previous Stop cannot replace the new Stop timeout',
   clk.advance(policy.inflight.ask + 1);
   s.begin('power.stop', {}, 11);
   clk.advance(policy.inflight.ask + 1);
-  assert.equal(s.refuse('power', 'stop', {}, 10, 'old refusal'), false);
+  assert.equal(s.refuse('power', 'stop', 10, 'old refusal'), false);
   assert.equal(s.get('power.stop').state, 'timeout');
 });
 
 test('a success cannot overwrite the same Stop already refused', () => {
   const s = makeInflight(fakeClock());
   s.begin('power.stop', {}, 12);
-  assert.equal(s.refuse('power', 'stop', {}, 12, 'board rejected Stop'), true);
+  assert.equal(s.refuse('power', 'stop', 12, 'board rejected Stop'), true);
   assert.equal(s.reply('power.stop', 12), false);
   assert.equal(s.get('power.stop').state, 'refused');
 });
@@ -339,7 +342,7 @@ test('duplicate replies cannot change an already confirmed Stop', () => {
   s.begin('power.stop', {}, 13);
   assert.equal(s.reply('power.stop', 13), true);
   assert.equal(s.reply('power.stop', 13), false);
-  assert.equal(s.refuse('power', 'stop', {}, 13, 'late refusal'), false);
+  assert.equal(s.refuse('power', 'stop', 13, 'late refusal'), false);
   assert.equal(s.get('power.stop').state, 'shown');
 });
 
@@ -370,7 +373,7 @@ test('the stopped states are the host\'s enable guard, all firmware states', () 
 // F2: every outcome of a Stop that is not shown (its wait lapsed, the host refused it, it was never sent) leaves a sticky cue in its kind's
 // words. A re-press keeps it; a shown answer clears it; a refusal never clears a cue that already stands.
 const STOP_KINDS = [['power.stop', 'power', 'stop', { host: { power: { state: 'off' } } }], ['stopScript', 'stopScript', null, { host: { script: null } }]];
-const KIND_WORD = { 'power.stop': 'E-stop', stopScript: 'Script Stop' };
+const KIND_WORD = { 'power.stop': 'E-stop', stopScript: 'Stop' };
 function stopRig() {
   const clk = fakeClock();
   const I = makeInflight(clk);
@@ -378,9 +381,9 @@ function stopRig() {
 }
 function pressStop(I, key, ask) { assert.equal(I.begin(key, {}, ask), true, `${key}: the press is asked`); }
 const OUTCOMES = {
-  timeout: { run: (r, key, type, action) => r.clk.advance(policy.inflight.ask + 1), text: (k) => `${KIND_WORD[k]}: sent — no answer from the host` },
-  refused: { run: (r, key, type, action, ask) => assert.equal(r.I.refuse(type, action, {}, ask, 'the host is busy'), true), text: (k) => `${KIND_WORD[k]} refused: the host is busy` },
-  dropped: { run: (r, key) => r.I.drop(key, 'link down'), text: (k) => `${KIND_WORD[k]} not sent: link down` },
+  timeout: { run: (r, key, type, action) => r.clk.advance(policy.inflight.ask + 1), text: (k) => `${KIND_WORD[k]}: no answer` },
+  refused: { run: (r, key, type, action, ask) => assert.equal(r.I.refuse(type, action, ask, 'the host is busy'), true), text: (k) => `${KIND_WORD[k]} refused` },
+  dropped: { run: (r, key) => r.I.drop(key, 'link down'), text: (k) => `${KIND_WORD[k]} not sent` },
 };
 for (const [key, type, action, shows] of STOP_KINDS) {
   for (const [outcome, o] of Object.entries(OUTCOMES)) {
@@ -404,15 +407,15 @@ test('a refusal never clears a cue that already stands: a re-press refused after
   r.clk.advance(policy.inflight.ask + 1);
   assert.equal(r.cues.list().length, 1, 'the lapse sets the cue');
   pressStop(r.I, 'power.stop', 2);
-  assert.equal(r.I.refuse('power', 'stop', {}, 2, 'state_not_allowed'), true);
-  assert.deepEqual(r.cues.list(), ['E-stop refused: state_not_allowed'], 'the refusal is in the cue: the stop is still unconfirmed');
+  assert.equal(r.I.refuse('power', 'stop', 2, 'state_not_allowed'), true);
+  assert.deepEqual(r.cues.list(), ['E-stop refused'], 'the refusal is in the cue: the stop is still unconfirmed');
 });
 
 test('a Stop refused with no reason still says it is refused (no empty words)', () => {
   const r = stopRig();
   pressStop(r.I, 'power.stop', 1);
-  r.I.refuse('power', 'stop', {}, 1);
-  assert.deepEqual(r.cues.list(), ['E-stop refused: no reason given']);
+  r.I.refuse('power', 'stop', 1);
+  assert.deepEqual(r.cues.list(), ['E-stop refused']);
 });
 
 test('a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared', () => {
@@ -459,7 +462,7 @@ test('link down: a Stop asking ends as a timeout and its cue is not cleared by a
   assert.equal(I.begin('power.stop', {}, 1), true);
   I.down('link down');
   assert.equal(I.get('power.stop').state, 'timeout', 'a Stop that was asking ends as a timeout');
-  assert.deepEqual(cues.list(), ['E-stop: sent — no answer from the host'], 'its cue stays');
+  assert.deepEqual(cues.list(), ['E-stop: no answer'], 'its cue stays');
   I.frame(I.arrive({ host: { power: { state: 'off' } } }));
-  assert.deepEqual(cues.list(), ['E-stop: sent — no answer from the host'], 'a stopped frame cannot clear it');
+  assert.deepEqual(cues.list(), ['E-stop: no answer'], 'a stopped frame cannot clear it');
 });

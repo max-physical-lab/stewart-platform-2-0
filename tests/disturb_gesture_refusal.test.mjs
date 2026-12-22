@@ -92,7 +92,7 @@ test('a release whose stream end the row refuses keeps the refusal on the line',
   now += 100; h.move(ev(60, 0));
   now += 100; h.up(ev(60, 0));
   assert.equal(r.failures.length, 1, 'the release is refused once');
-  assert.equal(r.screen.line, 'the release is refused', 'the refusal stays on the line');
+  assert.equal(r.screen.line, 'Value out of range', 'the refusal stays on the line');
 });
 
 test('a hit the row refuses (a NaN point) keeps the refusal on the line and sends nothing', (t) => {

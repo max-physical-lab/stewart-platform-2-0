@@ -59,9 +59,9 @@ test('Pose control shows one template a mode', () => {
   pc.select('move'); assert.deepEqual(shown(), [false, true]);
   pc.select('script'); assert.deepEqual(shown(), [true, false]);
   pc.select('balance'); assert.deepEqual(shown(), [true, true]);
-  pc.readiness({ modes: { balance: { ok: false, missing: [{ why: 'camera is none' }] } } });
-  assert.match(pc.window.root.textContent, /no manual control/);
-  assert.match(pc.window.root.textContent, /camera is none/);
+  pc.readiness({ modes: { balance: { ok: false, missing: [{ code: 'camera', why: 'camera is none' }] } } });
+  assert.match(pc.window.root.textContent, /Camera offline/);
+  assert.doesNotMatch(pc.window.root.textContent, /camera is none/, 'the host\'s words stay off the window');
 });
 
 // R1: a mode pill locked by readiness says why on Pose control (rank 4, the lowest lane): the first pill in the host's order that is locked.
@@ -77,9 +77,9 @@ test('a readiness-locked mode pill has its words on Pose control (rank 4): the f
     const pc = poseControl(desk, { sw, pose, script, slot });
     pc.hello(names.map((n) => ({ name: n, summary: n })));
     const modes = {};
-    names.forEach((n, i) => { modes[n] = (mask >> i) & 1 ? { ok: false, missing: [{ why: `w-${n}` }] } : { ok: true, missing: [] }; });
+    names.forEach((n, i) => { modes[n] = (mask >> i) & 1 ? { ok: false, missing: [{ code: 'camera', why: `w-${n}` }] } : { ok: true, missing: [] }; });
     pc.readiness({ modes });
     const first = names.find((_, i) => (mask >> i) & 1);
-    assert.equal(slot.root.textContent, first ? `w-${first}` : '', `lock combination ${mask.toString(2).padStart(5, '0')}`);
+    assert.equal(slot.root.textContent, first ? 'Camera offline' : '', `lock combination ${mask.toString(2).padStart(5, '0')}`);
   }
 });

@@ -1,49 +1,10 @@
-// The in-flight store's per-value asks and the same-name Run (web/control/proto/inflight.js), on a fake clock: a reboot is asked per leg
-// (two legs confirm and are refused on their own; a refusal, with no leg on the wire, ends the oldest asking leg); a Run of the name a
-// run already has is confirmed only by the run that began after the press (its elapsed fits the time since the press); endWord never
-// reads an entry still asking.
+// The in-flight store (web/control/proto/inflight.js) on a fake clock: a refusal of a command with no per-value key is exact, never a prefix;
+// a Run of the name a run already has is confirmed only by the run that began after the press (its elapsed fits the time since the press);
+// endWord never reads an entry still asking.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { endWord, inflight, makeInflight } from '../web/control/proto/inflight.js';
-import { askKey, confirmOf } from '../web/control/proto/confirm.js';
-import { hostRefusal } from './host_refusals.mjs';
 import { fakeClock } from './control_fakes.mjs';
-
-const reboot = (leg, legs) => ({ power_can: { reboot: { legs } } });
-
-test('a reboot is asked per leg: askKey names the leg, and each leg takes the reboot entry', () => {
-  assert.equal(askKey('power', 'reboot', { leg: 2 }), 'power.reboot.2');
-  assert.equal(askKey('power', 'release', {}), 'power.release', 'a command without a per-value key is keyed as before');
-  assert.equal(confirmOf('power.reboot.2').timeout, 'reboot');
-  assert.equal(confirmOf('power.reboot.2').by, 'frame');
-  assert.equal(confirmOf('power.rebootx').by, 'none', 'a key only a prefix of the base is not a reboot');
-});
-
-test('two legs asked at once are confirmed each on its own: a frame shows the leg that left the list, the other still asks', () => {
-  const clk = fakeClock();
-  const s = makeInflight(clk);
-  s.begin(askKey('power', 'reboot', { leg: 1 }), { leg: 1 });
-  s.begin(askKey('power', 'reboot', { leg: 2 }), { leg: 2 });
-  s.frame(reboot(1, [2]));
-  assert.equal(s.get('power.reboot.1').state, 'shown', 'leg 1 left the reboot list: it booted');
-  assert.equal(s.get('power.reboot.2').state, 'asking', 'leg 2 is still listed: it asks on');
-});
-
-test('a host refusal ends exactly its leg\'s ask, whichever leg was asked first: leg 2 refused while leg 1 still asks', () => {
-  const s = makeInflight(fakeClock());
-  s.begin('power.reboot.1', { leg: 1 });
-  s.begin('power.reboot.2', { leg: 2 });
-  s.refuse('power', hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).action, { leg: hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).leg }, s.get('power.reboot.2').ask);
-  assert.equal(s.get('power.reboot.2').state, 'refused');
-  assert.equal(s.get('power.reboot.1').state, 'asking', 'the older leg is not blamed: it still asks');
-});
-
-test('a refusal that names no leg ends no reboot (a wait that names no ask is not guessed at: it lapses)', () => {
-  const s = makeInflight(fakeClock());
-  s.begin('power.reboot.1', { leg: 1 });
-  assert.equal(s.refuse('power', 'reboot'), false);
-  assert.equal(s.get('power.reboot.1').state, 'asking');
-});
 
 test('a refusal of a command with no per-value key is exact, never a prefix: cal.vision does not end cal.vision.measure', () => {
   const s = makeInflight(fakeClock());
@@ -71,7 +32,7 @@ test('a refusal of a same-name Run still wins: the wait ends refused and the new
   const s = makeInflight(clk);
   s.frame({ host: { script: { name: 'sway', elapsed: 30, T: 60 } } });
   s.begin('script', { name: 'sway' });
-  s.refuse('script', null, {}, s.get('script').ask);
+  s.refuse('script', null, s.get('script').ask);
   clk.advance(200);
   s.frame({ host: { script: { name: 'sway', elapsed: 0.2, T: 60 } } });
   assert.equal(s.get('script').state, 'refused');

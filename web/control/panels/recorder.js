@@ -26,7 +26,7 @@ export function recorderPanel(desk, send, gate = openGate(), playback = { play: 
   const say = inlineNote(1);
   say.root.classList.add('line');
   const refuse = (r) => say.set(r.message, 'bad');
-  const name = textField({ label: { text: 'run name', hidden: true }, placeholder: 'name (blank: stamped)', attrs: { class: 'rec-name' } });
+  const name = textField({ label: { text: 'run name', hidden: true }, placeholder: 'name', attrs: { class: 'rec-name' } });
   const start = bindLock(tag(button('Record', () => {
     if (cmd.run(send, 'rec', 'start', name.get() ? { name: name.get() } : {}, refuse))
     say.clear();
@@ -54,13 +54,13 @@ export function recorderPanel(desk, send, gate = openGate(), playback = { play: 
         button(r.name === playing ? 'Playing' : 'Play', () => playback.play(r.name), { size: 'sm', variant: 'quiet' }), // (a view of data, not a command: no verb, no lock)
         bindLock(tag(button('Delete', () => { // two presses (arming): the first says what it will do, the second (within a few seconds) asks the host
           if (!arm.press(r.name)) {
-            say.set(`press Delete again to move ${r.name} to the trash`, 'warn');
+            say.set('Press Delete again', 'warn');
             return;
           }
           cmd.run(send, 'runs', 'delete', { name: r.name }, refuse); // the playback lets go of it when the catalogue says it is gone (runs())
         }, { size: 'sm', variant: 'quiet' }), 'runs.delete', 'runs.delete'), gate, 'runs.delete')))));
     if (!runs.length && !unrun.length)
-      list.replaceChildren(el('li', { class: 'muted' }, 'no recorded runs yet'));
+      list.replaceChildren(el('li', { class: 'muted' }, 'No recordings yet'));
   }
   const win = desk.add({ id: 'recorder', kind: 'card', title: 'Recorder', sizes: ['m'], widths: { m: 340 }, end: [mini],
     body: [el('div', { class: 'rec-controls' }, name.root, start, end, refresh, clock), say.root, list] });
@@ -79,7 +79,7 @@ export function recorderPanel(desk, send, gate = openGate(), playback = { play: 
       const r = host.recording ?? null;
       show(start, r == null || r.kind === 'auto');
       show(end, r?.kind === 'session'); // the automatic recording (the drives on) gives way to a Record; a control the rig lacks stays hidden (bindLock marks it absent)
-      put(clock, r ? `${r.kind} ${r.name} · ${num(r.t, 1)} s` : '');
+      put(clock, r ? `Recording · ${num(r.t, 0)} s` : '');
       put(mini, r ? `● ${num(r.t, 0)} s` : 'idle');
     },
     /** a `runs` message: the catalogue (a reply to this page's list, or any page's delete) */
@@ -87,7 +87,7 @@ export function recorderPanel(desk, send, gate = openGate(), playback = { play: 
       runs = m.runs ?? [];
       routines = m.routines ?? [];
       if (m.deleted)
-        say.set(`${m.deleted} moved to the trash`, 'ok');
+        say.set('Moved to the trash', 'ok');
       if (playing && !runs.some((r) => r.name === playing))
         playback.exit(); // the run it plays is gone (deleted): leave it (the page tells playing(null))
       draw();

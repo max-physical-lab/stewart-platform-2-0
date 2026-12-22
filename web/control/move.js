@@ -7,8 +7,8 @@
 // host's to decide (target.js: answered, not yet sure) waits for that decision and goes to it, never to the
 // target before it (Go right after the sliders were set sent the old target).
 // The job's row (ui.js progressRow) is this Go's live progress: its planning (the host's stages as the frames say them, `certifying`:
-// certified and planned off the host's tick, ~0.1 s, seconds for a way out or a worker still building), then the move; the status line
-// says only how it ended or why Go waits.
+// certified and planned off the host's tick, ~0.1 s, seconds for a way out), then the move; the status line says only how it ended or
+// why Go waits.
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
 import { busyAnnounce, button, el, lockNode, tag } from './ui.js';
@@ -24,20 +24,19 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
   const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its progress (visual: its words change per frame)
-  const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
-    inflight.asking('move') && `${num(inflight.elapsed('move') / 1e3, 1)} s`].filter(Boolean).join(' · ') });
-  const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });
+  const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: c?.percent == null ? 'Planning' : `Planning ${c.percent} %` });
+  const moving = (m) => job.show({ value: m.progress, max: 1, text: `Moving ${num(100 * m.progress, 0)} %` });
   // the speed: the kit's slider on the 5 % grid (its grid is the range's step, so a drag and the keys land where the native range did)
   const speed = slider({ label: { text: 'speed', hidden: true }, min: 5, max: 100, step: 5, value: 60, readout: 'output',
     format: (v) => `${v} %`, onInput: null });
-  speed.retitle('speed: the share of the fastest move the drives allow');
-  const goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
+  speed.retitle('Speed: 100 % is the fastest the motors allow');
+  const goTitle = 'Move to the target';
   const goBtn = tag(button('Go', go, { variant: 'primary', title: goTitle }), 'move', 'move.go');
   // Go's start and end are announced on its button (the kit's busyAnnounce: the start, then the end with its outcome, once each)
   let goBusy = false;
   const busyStart = () => {
     goBusy = true;
-    busyAnnounce(goBtn, 'planning…', 'Go');
+    busyAnnounce(goBtn, 'Planning…', 'Go');
   };
   const busyEnd = (outcome = /** @type {'done' | 'refused' | 'timed out'} */ (endWord('move'))) => {
     if (!goBusy)
@@ -52,27 +51,27 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
       return; // the reason line says why (gate)
     if (!decided()) {
       awaiting = true;
-      status.set('checking the target…');
+      status.set('Checking…');
       return;
     } // (the verdict is the old target's)
     awaiting = false;
     if (verdict === 'collides') {
-      status.set('the target collides — move it first (see Collision)', 'bad');
+      status.set('Target collides', 'bad');
       return;
     }
     if (verdict === 'unreachable') {
-      status.set('the target is unreachable', 'bad');
+      status.set('Out of reach', 'bad');
       return;
     }
     if (verdict !== 'clear') {
       pendingGo = true;
-      status.set('checking the target…');
+      status.set('Checking…');
       check();
       return;
     }
     pendingGo = false;
     if (!running()) {
-      status.set('not connected to the host', 'bad');
+      status.set('Not connected', 'bad');
       return;
     }
     status.set('');
@@ -127,10 +126,8 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     // this page's Go answered (main.js hands it on in the frames' order: after the frames sent before it)
     planned: (p) => {
       plan = p;
-      const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
-      const took = inflight.asking('move') ? `, planned in ${num(inflight.elapsed('move') / 1e3, 1)} s` : '';
       inflight.reply('move');
-      info.set(`T ${num(p.T * 1e3)} ms (fastest ${num(p.Tmin * 1e3)} ms, ${b}${took})`);
+      info.set(p.binding ? `Takes ${num(p.T, 1)} s` : 'Already there');
       moving({ progress: 0 }); // a move shorter than a frame is never seen in progress
       line = 'moving';
     },
@@ -151,7 +148,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
       else if (line) {
         const mine = plan !== null && line === 'moving';
         job.show(null);
-        status.set(mine ? 'arrived' : '', mine ? 'ok' : '');
+        status.set(mine ? 'Arrived' : '', mine ? 'ok' : '');
         line = null;
         plan = null; // arrived: a later move is another page's
         busyEnd();

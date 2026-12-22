@@ -15,7 +15,7 @@ test('the verdict says what the host measured', () => {
   const m = { done: true, survived: false, peakMm: 1.23456, peakDeg: 0.5, settle: null, load: 1.02, saturated: true,
     ball: 'fell', fault: '0x9D', inSpace: false };
   const v = verdict(m);
-  for (const s of ['peak 1.235 mm', 'torque 102 % (saturated)', 'ball fell', 'trip: 0x9D', 'left the space']) assert.ok(v.includes(s), s);
+  for (const s of ['peak 1.235 mm', 'torque 102 % (saturated)', 'ball fell', 'safety stop', 'left the space']) assert.ok(v.includes(s), s);
   assert.ok(!v.includes('settled'));
   assert.ok(verdict({ ...m, ball: 'none', settle: 0.25, fault: null, inSpace: true }).includes('settled 0.25 s'));
   assert.equal(verdict(null), '');

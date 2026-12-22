@@ -31,17 +31,14 @@
 .mstate { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
 .mstate.fine { color: var(--ok-ink); } .mstate.hot { color: var(--warn-ink); } .mstate.alarm { color: var(--bad-ink); }
 
-/* DRIVER (lease.js) and LINK (machinepill.js) */
+/* DRIVER (lease.js) */
 .console .driver { padding-left: 14px; }
 .console .lease { display: flex; align-items: center; gap: var(--space-1); flex: 1; min-width: 0; }
 .console .lease .lword { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-ui-s); }
 .console .lease .opt { flex: none; }
 .console .lease .lword:empty { display: none; }
-.console .lbody { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
-.console .lwhere { color: var(--ink-muted); }
-.console .lcounts { font-size: var(--text-label); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
-/* the danger button (E-stop is the Power card's, power.js) */
+/* the danger button (E-stop is the Machine window's, power.js) */
 .console .opt.danger { background: var(--danger); color: var(--danger-ink); }
 .console .opt.danger:hover:not([aria-disabled="true"]) { background: var(--danger); filter: brightness(1.12); }
 

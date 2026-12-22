@@ -7,6 +7,7 @@
 // Pure apart from the store: facts() is read on each ask (fresh).
 //
 // facts() -> {up, paused, off, state, lead, readiness, row(type, action)}
+//   calibrating: the host's calibration job runs: it locks every row that drives, but for what ends it (endsCalibration);
 //   playback: the run being played back in place (web/control/playback/), or null: it locks every row that is not a stop or a data row (below);
 //   up: the link; paused: the simulation (Pause, or asked); state: the power ('on' | 'off' | 'stopped' | …; the hello's gate block, the frame's
 //   host.power); off: state is not 'on' (kept for the callers that asked it); lead: who else drives (lease.js view().lead, null when this
@@ -15,22 +16,25 @@
 // Decisions (the review of the gate store, 2026-12-02; each is a row field or a rule below, not a table of exceptions):
 // - a stop (power.stop, stopScript, calrun.job.stop: the host row's `stop` field) is never locked: not by the link, a state, a lease
 //   or a pause (every stop row is pausedOk: tests/control_gate_table.test.mjs pins it). DV8 (E-stop never disabled), corrected wording:
-//   refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent, and flagged "sent — no answer from the host" when nothing answers within the ask wait (policy.inflight.ask, 2 s).
+//   refused locally when the page knows the link is down (cmd.run: "Not connected", nothing queued); otherwise sent, and flagged "no answer" when nothing answers within the ask wait (policy.inflight.ask, 2 s).
 //   The page cannot see a dead socket: a send that answers true with no frame is that case, and is flagged by the stop's cue, not refused.
-// - an unknown `power` need locks (fail closed): "Power state need unknown: <need>".
+// - an unknown `power` need locks (fail closed).
 // - not verb rows, so not gated here: the Collision check (web/control/inspect.js: an /api geometry query, app.collision.report), the playground's
 //   loads (the world's own controls); a card's own switches (a toggle, its state is the host's frame) bind only where they send a verb.
 // - calrun.vision.follow is locked by the pause and the lease (the emulator's admit refuses it while paused), not by the power: the host
 //   stops an on machine itself (visionzero), so its row says power any.
 import { gate as modeReadiness } from '../modebar.js';
-import { needKnown, needMet, OFF, ON, stateValue, UNKNOWN } from './powerstate.js';
+import { BOOTING, CLEARING, ENABLING, FAULT, needKnown, needMet, OFF, stateValue, STOPPED_STATE, UNKNOWN } from './powerstate.js';
 
 // the reasons, one table: the words a locked control shows (its title, its line); the host's own words are not translated here
-export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off', absent: 'Not available on this rig', playback: 'Playing a recording: Exit it first' };
+export const WHY = { down: 'Not connected', paused: 'Paused', off: 'Motors are off', absent: 'Not available',
+  playback: 'Playing a recording', calibrating: 'Calibrating', busy: 'Not possible now' };
+// what the machine's state says when a control needs it on
+const STATE_WHY = Object.freeze({ [OFF]: WHY.off, [BOOTING]: 'Starting', [ENABLING]: 'Turning on', [CLEARING]: 'Clearing', [STOPPED_STATE]: 'Stopped', [FAULT]: 'Safety stop' });
 // a reason that says the control is not on this machine: it is hidden, not locked (bind.js, console.js, web/control/notice/index.js)
 export const isAbsent = (w) => w === WHY.absent;
-export const LEASED = (who) => `Another page drives (${who}): Take control`;
-// the need a row with no `power` field reads: not a need the page knows, so it locks ("Power state need unknown: …")
+export const LEASED = 'Someone else has control';
+// the need a row with no `power` field reads: not a need the page knows, so it locks
 const UNDECLARED = '(undeclared)';
 
 // a stop is the host row's `stop` field (power.stop, calrun.job.stop, stopScript). It is never locked: the operator must always be able to
@@ -47,21 +51,22 @@ function stateReason(f, row) {
   if (need === 'any')
     return null;
   if (!needKnown(need))
-    return `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
+    return WHY.busy; // fail closed: a field this page does not know locks (never open by default)
   if (needMet(need, state))
     return null;
-  if (need === 'on')
-    return state === OFF ? WHY.off : `Power is ${state}`;
   if (need === 'off')
-    return `Power is ${state}: Release first`;
+    return 'Release first';
   if (need === 'off-or-stopped')
-    return `Power is ${state}: Stop first`;
-  return state === OFF ? WHY.off : `Power is ${state}`; // on-or-stopped
+    return 'Stop first';
+  return STATE_WHY[state] ?? WHY.busy; // on, on-or-stopped
 }
 
 // a stop with no row on this machine (the host publishes its row in hello.verbs; a stop is never locked whether or not it is there)
 const STOP_ROW = Object.freeze({ lease: 'free', pausedOk: true, stop: true, power: 'any' });
 const STOP_NAME = /(^|\.)stop$|^stopScript$/; // power.stop, calrun.job.stop, stopScript (the names the host's stop rows carry)
+
+// what a running calibration gives way to (host/served/recalibrate.py LETS_GO): the drives let go
+const endsCalibration = (row) => row.type === 'power' && ['release', 'motor'].includes(row.action);
 
 // the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
 export function reasonOf(f, row) {
@@ -74,7 +79,9 @@ export function reasonOf(f, row) {
   if (!f.up)
     return WHY.down; // the link: nothing reaches the host
   if (row.lease !== 'free' && f.lead)
-    return LEASED(f.lead); // another page leads (admit_common, before the pause)
+    return LEASED; // another page leads (admit_common, before the pause)
+  if (f.calibrating && row.drives && !endsCalibration(row))
+    return WHY.calibrating; // the job has the machine (host/served/recalibrate.py refusal)
   if (!row.pausedOk && f.paused)
     return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)
   return stateReason(f, row); // the machine's state, by the row's own field
@@ -124,12 +131,12 @@ export function createGate(facts) {
 // The facts the page's gate reads (web/control/main.js createGate), as the page's shared state holds them (web/control/state/pageState.js). session: each hello
 // (its verb rows may differ); a change of any field re-applies the locks (web/control/main.js subscribes with it).
 // mode: lock() reads the mode (the stream and move targets' gates differ by it), so a mode change relocks; sendWhy is a gate.why call, read live.
-export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session, playback: s.playback });
+export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session, playback: s.playback, calibrating: s.calibrating });
 
 // the facts nothing holds beyond (linked, unpaused, unleaded, no state, no playback), with `more`'s facts differing: a page
 // whose only facts are the link and the verb rows (the routines page) reads its gate through these, so the rows the host
 // publishes decide every lock it can take, never a hand-written copy of the row's fields on the page
-export const openFacts = (more = () => ({})) => () => ({ up: true, paused: false, off: false, state: UNKNOWN, lead: null, readiness: null, playback: null, row: () => ({ lease: 'free', pausedOk: true, power: 'any' }), ...more() });
+export const openFacts = (more = () => ({})) => () => ({ up: true, paused: false, off: false, state: UNKNOWN, lead: null, readiness: null, playback: null, calibrating: false, row: () => ({ lease: 'free', pausedOk: true, power: 'any' }), ...more() });
 
 // a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
 export const openGate = () => createGate(openFacts());

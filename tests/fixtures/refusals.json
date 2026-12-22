@@ -45,8 +45,7 @@
       "message": "reboot: leg 2's drive is on",
       "re": "power",
       "to": "page-1",
-      "type": "refused",
-      "widget": "power.reboot"
+      "type": "refused"
     }
   },
   {
@@ -63,8 +62,7 @@
       "message": "dropped: a Release came after it",
       "re": "power",
       "to": "page-1",
-      "type": "refused",
-      "widget": "power.reboot"
+      "type": "refused"
     }
   },
   {
@@ -81,8 +79,7 @@
       "message": "reboot: leg 4's drive is on",
       "re": "power",
       "to": "page-1",
-      "type": "refused",
-      "widget": "power.reboot"
+      "type": "refused"
     }
   },
   {

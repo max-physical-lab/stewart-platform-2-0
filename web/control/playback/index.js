@@ -4,6 +4,7 @@
 // frames still follow the host (power, lease), the gate locks every control but a stop and the data verbs (state.playback: the gate's `playback` fact: the one place), and
 // this bar says so and leaves. The orbit camera is not touched: it is free.
 import { makePlayer } from 'hwc/replay/player.js';
+import { log } from '../plain.js';
 import { playbar } from './bar.js';
 import { history, loadFrames, runOf } from './frames.js';
 
@@ -22,7 +23,8 @@ export function makePlayback({ bus, store, feed, origin, say, hooks, load = load
       bar.playing(false);
   };
   const player = makePlayer(draw, { onError: (e) => {
-    say(`playback stopped: ${e.message}`);
+    log('playback', e.message);
+    say('Playback stopped');
     exit();
   } });
   const bar = playbar({
@@ -46,13 +48,14 @@ export function makePlayback({ bus, store, feed, origin, say, hooks, load = load
     last = -1;
     player.seek(t);
   }
-  /** play run `name` (of the hub this page's line is on): false, with the host's words said, when it cannot be */
+  /** play run `name` (of the hub this page's line is on): false, and said, when it cannot be */
   async function enter(name) {
     let got;
     try {
       got = await load(origin(), name);
     } catch (e) {
-      say(`${name}: ${e.message}`);
+      log(`playback ${name}`, e.message);
+      say('Couldn\'t open the recording');
       return false;
     }
     if (doc)

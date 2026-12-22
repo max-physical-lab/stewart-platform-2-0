@@ -1,8 +1,7 @@
 import { laneFor } from './control_lane.mjs';
 // The refusal path of every page command (web/control/proto/cmd.js run). A refusal this page decides (a row this machine does not have, a value its
 // bounds refuse) goes to the page's sink (refusals.js: the same route as the host's own refusal) when the call gives no onRefused, so no
-// command is refused silently. A call may give its own onRefused; {quiet: reason} drops the refusal only while the verb rows have not
-// arrived (before the first hello: nothing to build from yet), and it needs its reason written out. Table-driven over the call sites.
+// command is refused silently. A call may give its own onRefused. Table-driven over the call sites.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -19,7 +18,6 @@ install();
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 const without = (type, action = null) => VERB_ROWS.filter((r) => !(r.type === type && (r.action ?? null) === action));
-const QUIET = { quiet: 'before the first hello: no verb rows yet, so there is nothing to build from; the hello poll re-reads' };
 
 test('a refusal with no onRefused goes to the page sink in the host\'s shape: nothing is sent, and the route is the card\'s', () => {
   setVerbs(without('stopScript'));
@@ -28,7 +26,7 @@ test('a refusal with no onRefused goes to the page sink in the host\'s shape: no
   assert.equal(cmd.run((m) => sent.push(m), 'stopScript'), false);
   assert.equal(sent.length, 0);
   assert.equal(got.length, 1);
-  assert.deepEqual(Object.keys(got[0]).sort(), ['message', 're']); // no widget: the row is missing
+  assert.deepEqual(Object.keys(got[0]).sort(), ['code', 'message', 're']); // no widget: the row is missing
   assert.equal(got[0].re, 'stopScript');
   assert.equal(route(got[0].re, got[0].action, got[0].widget), 'target');
   cmd.setRefusalSink(null);
@@ -50,50 +48,21 @@ test('a call\'s own onRefused takes the refusal instead of the page sink', () =>
   cmd.setRefusalSink(null);
 });
 
-test('{quiet: reason} drops the refusal only before the verb rows arrive; after the first hello it reaches the page sink', () => {
-  const page = [];
-  cmd.setRefusalSink((r) => page.push(r));
-  setVerbs([]);
-  assert.equal(cmd.run(() => assert.fail('must not send'), 'cal', 'status', {}, QUIET), false);
-  assert.equal(page.length, 0);
-  setVerbs(without('cal', 'status'));
-  cmd.run(() => assert.fail('must not send'), 'cal', 'status', {}, QUIET);
-  assert.equal(page.length, 1);
-  assert.equal(page[0].re, 'cal');
-  cmd.setRefusalSink(null);
-});
-
-test('{quiet} needs its reason written out; an options object without quiet is no sink', () => {
-  setVerbs(VERB_ROWS);
-  assert.throws(() => cmd.run(() => {}, 'cal', 'status', {}, { quiet: 'short' }), TypeError);
-  assert.throws(() => cmd.run(() => {}, 'cal', 'status', {}, { quiet: '' }), TypeError);
-  assert.throws(() => cmd.run(() => {}, 'cal', 'status', {}, {}), TypeError);
-});
-
 // The call sites of cmd.run with no onRefused of their own (web/control, Phase 1 review): the command each sends, and the place its
-// refusal shows on (refusals.js route; null is the Now panel). A machine without the row refuses it: the refusal must reach that place.
+// refusal shows on (refusals.js route; null is the page fallback). A machine without the row refuses it: the refusal must reach that place.
 const SITES = [
   ['lease.js:51', 'claim', null, { who: 'x' }, 'console'],
   ['scriptcard.js:25 (Run)', 'script', null, { name: 'routine', routine: 'sway' }, 'target'],
   ['scriptcard.js:28 (Stop)', 'stopScript', null, {}, 'target'],
   ['scriptcard.js:52 (loop)', 'script', null, { name: 'routine', routine: 'sway' }, 'target'],
-  ['calibrate/vision.js:40', 'cal', 'vision.live', { on: true }, 'calibrate'],
-  ['calibrate/vision.js:45', 'calrun', 'vision.follow', { on: true }, 'calibrate'],
-  ['calibrate/vision.js:48', 'cal', 'vision.measure', {}, 'calibrate'],
-  ['calibrate/vision.js:62', 'calrun', 'vision.apply', {}, 'calibrate'],
   ['main.js:92 (ranges)', 'ranges', null, { pose: [0, 0, 0, 0, 0, 0], box: null }, 'target'],
   ['main.js:151 (stream)', 'stream', null, { target: [0, 0, 0, 0, 0, 0] }, 'target'],
-  ['calibrate/job.js:23 (fit)', 'calrun', 'fit', { step: 'lens', recs: [] }, 'calibrate'],
-  ['calibrate/job.js:25 (record)', 'calrun', 'lens.record', { name: 'a' }, 'calibrate'],
-  ['calibrate/history.js:19', 'cal', 'history', { limit: 50 }, 'calibrate'],
-  ['calibrate/history.js:35', 'cal', 'diff', { a: 1, b: 2 }, 'calibrate'],
-  ['calibrate/legs.js:53', 'cal', 'status', {}, 'calibrate'],
   ['power.js:45', 'power', 'enable', {}, 'power'],
-  ['power/recovery.js', 'calrun', 'vision.apply', {}, 'calibrate'],
+  ['power/recovery.js (Calibrate)', 'calrun', 'recalibrate', {}, 'power'],
 ];
 
 for (const [site, type, action, values, place] of SITES) {
-  test(`${site}: a machine without the row shows the refusal on its route (${place ?? 'the Now panel'})`, () => {
+  test(`${site}: a machine without the row shows the refusal on its route (${place ?? 'the page fallback'})`, () => {
     setVerbs(without(type, action));
     const got = [];
     cmd.setRefusalSink((r) => got.push(r));
@@ -116,14 +85,13 @@ test('the Script card\'s Stop, end to end: the host-less refusal lands in the ca
   // (makeRefusals installs the page sink: no setRefusalSink here)
   const stop = card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
   stop.dispatchEvent(new Event('click'));
-  assert.match(card.root.textContent, /not on this machine/);
-  assert.deepEqual(alerts, []); // the Script card shows it: not the Now panel
+  assert.match(card.root.textContent, /Not available/); // the page's words for a control this machine does not have (plain.js, not_on_kind)
+  assert.deepEqual(alerts, []); // the Script card shows it: not the page fallback
   cmd.setRefusalSink(null);
   setVerbs(VERB_ROWS);
 });
 
-// Static: no cmd.run call hides its refusal. A fifth argument that is an empty function is the silent form this guard forbids; the
-// explicit quiet option (an object with a reason) is the only silent path, and the runtime tests above keep it honest.
+// Static: no cmd.run call hides its refusal. A fifth argument that is an empty function is the silent form this guard forbids.
 function silentRuns(src) {
   const hits = [];
   const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
@@ -151,10 +119,9 @@ function modules(dir) {
   }).sort();
 }
 
-test('the guard reads an empty-function refusal as silent, and not an explicit sink or quiet', () => {
+test('the guard reads an empty-function refusal as silent, and not an explicit sink', () => {
   assert.deepEqual(silentRuns('cmd.run(s, \'cal\', \'x\', {}, () => {});'), [1]);
   assert.deepEqual(silentRuns('cmd.run(s, \'cal\', \'x\', {}, (r) => say(r.message));'), []);
-  assert.deepEqual(silentRuns('cmd.run(s, \'cal\', \'x\', {}, { quiet: \'a reason of some length\' });'), []);
   assert.deepEqual(silentRuns('cmd.run(s, \'cal\', \'x\');'), []); // no fifth argument: the page sink
 });
 

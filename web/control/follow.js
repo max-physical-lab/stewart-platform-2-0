@@ -24,7 +24,7 @@ export function followPanel({ changed }) {
       }
       knob = slider({ label: { text: 'follow', hidden: true }, unit: 'rad/s', min: b[0], max: b[1], value: d ?? b[0], scale: logScale, precision: 0,
         readout: 'output', format: (v) => `ω ${v}`, onInput: null, onChange: () => changed() });
-      knob.retitle('follow: how tightly the machine follows the target (the stream filter\'s bandwidth). Higher: less lag, more of the page\'s steps felt');
+      knob.retitle('How tightly the machine follows. Higher: less lag, less smooth');
       box.append(knob.range, knob.num);
     },
     // the stream message's omega (none before the hello: the row's default fills it)

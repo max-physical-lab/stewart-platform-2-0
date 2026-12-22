@@ -17,7 +17,7 @@ export function verdict(m) {
   if (m.ball !== 'none')
     bits.push(m.ball === 'fell' ? 'ball fell' : `ball ≤ ${num(m.ballMaxMm)} mm`);
   if (m.fault)
-    bits.push(`trip: ${m.fault}`);
+    bits.push('safety stop');
   if (m.inSpace === false)
     bits.push('left the space');
   else if (m.done && m.survived === null)

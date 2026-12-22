@@ -30,19 +30,11 @@ const { powerCard } = await import('../web/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
 const { pauseControl } = await import('../web/control/pause.js');
-const { jobCard } = await import('../web/control/calibrate/job.js');
-const { legsCard } = await import('../web/control/calibrate/legs.js');
-const { historyCard } = await import('../web/control/calibrate/history.js');
-const { visionCal } = await import('../web/control/calibrate/vision.js');
-const { wiringCard } = await import('../web/control/calibrate/wiring.js');
-const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');
 
-// the host's hello.verbs rows (the calibrate tests' fixture: the bounds and defaults verbMsg checks and fills)
+// the host's hello.verbs rows: the bounds and defaults that verbMsg checks and fills
 setVerbs(JSON.parse(readFileSync(fileURLToPath(new URL('./verb_rows.json', import.meta.url)), 'utf8')));
-const REV = 7;
-const STATUS = { rev: REV, legmap: [1, 2, 3, 4, 5, 6], zero: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], turns: [0, 0, 0, 0, 0, 0], current_ma: 800, trim_pending: null };
 
 // a fresh line that is up: its wire is the socket's sent list (taken, then emptied, by wire())
 // the walls' ask as web/control/main.js makes it (sync.js askRanges): a slider mode on a live link, with the ranges verb
@@ -78,20 +70,17 @@ function leaseDriver(frame) {
 
 // ---- power (power.js) ----
 const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
-const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
-function powerDriver(state, codes, act, host = {}) {
+const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable' };
+// power: the machine's state and its extra power fields, the frame's host fields, and what may run (power_can: the host's codes)
+function powerDriver(state, codes, act, power = {}, host = {}) {
   const { link, wire } = line();
   let t = 0;
   const c = powerCard(desk(), link.send, { clock: () => t, later: () => 0 });
-  c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }, { type: 'power', action: 'motor' }] });
-  c.frame({ ...P(state), ...host }, codes);
+  c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'motor' }] });
+  c.frame({ host: { power: { ...P(state), ...power }, ...host }, power_can: codes });
   act(c.root, (ms) => { t += ms; });
   return wire();
 }
-
-
-// ---- calibrate (calibrate/*.js): every read and write is a cmd.run ----
-const calibrateDriver = (make, act) => { const { link, wire } = line(); act(make(link.send)); return wire(); };
 
 // ---- disturb (disturb/*.js): the hands on the 3D view ----
 const CAPS = { stream: { force: 10, torque: 1, ball: 10 }, hit: { force: 10, ball: 10 } };
@@ -230,8 +219,7 @@ export const drivers = {
   'power.motor-on': () => powerDriver('fault', ON, (r) => click(r, 'Motor on'), { motor: 'off' }),
   'power.motor-off-arm': () => powerDriver('on', ON, (r) => click(r, 'Motor off'), { motor: 'on' }),
   'power.motor-off': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Motor off'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { motor: 'on' }),
-  'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
-  'power.recover': () => powerDriver('off', { ...ON, enable: null }, (r) => click(r, 'Calibrate with camera'), { held: 'turn_doubt: continuity leg 3 k=+1' }),
+  'calrun.recalibrate': () => powerDriver('off', { ...ON, enable: null }, (r) => click(r, 'Calibrate'), {}, { zeros: { unverified: true, legs: [3] } }),
 
   'script.run': () => {
     const { link, wire } = line();
@@ -296,35 +284,5 @@ export const drivers = {
 
 
 
-  'cal.fit': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update(null); return j.root; }, (r) => click(r, 'Fit')),
-  'calrun.job-stop': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update({ jid: 'lens-1', state: 'running', stage: 'recording', fraction: 0.4, log: [] }); return j.root; }, (r) => click(r, 'Stop job')),
-  'cal.lens-record': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update(null); return j.root; }, (r) => {
-    r.querySelectorAll("*").find((n) => n.getAttribute?.('placeholder') === 'lens name').value = 'bench';
-    click(r, 'Record lens');
-  }),
-  'cal.status': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => click(r, 'Reload')),
-  'cal.current': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => click(r, 'Set')),
-  'cal.history': () => calibrateDriver((send) => historyCard({ send, rev: () => REV }).root, (r) => click(r, 'Reload')),
-  'cal.diff': () => calibrateDriver((send) => { const h = historyCard({ send, rev: () => REV }); h.set([{ rev: 4, keys: [] }, { rev: 5, keys: [] }]); return h.root; }, (r) => click(r, 'rev 5')),
-  'cal.restore': () => calibrateDriver((send) => { const h = historyCard({ send, rev: () => REV }); h.set([{ rev: 5, keys: [] }]); return h.root; }, (r) => { click(r, 'Restore'); click(r, 'Confirm'); }),
-  'cal.wiring': () => calibrateDriver((send) => wiringCard({ send }).root, (r) => click(r, 'Check wiring')),
-  'cal.vision-live': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Live')),
-  'cal.vision-follow': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Follow')),
-  'cal.vision-measure': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Measure')),
-  'cal.vision-apply': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Calibrate')),
-  'cal.current-blank': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => {
-    const box = r.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'number' || n.className.includes('num') && n.tagName === 'INPUT');
-    box.value = '';
-    box.dispatchEvent(new Event('input'));
-    click(r, 'Set');
-  }),
-  'cal.panel-poll': () => { const { link, wire } = line(); const p = calibratePanel(desk(), { send: link.send }); p.hello({ verbs: [] }); p.active(true); return wire(); },
-  'cal.current-change': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => {
-    const box = r.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'number' || n.className.includes('num') && n.tagName === 'INPUT');
-    box.value = '';
-    box.dispatchEvent(new Event('input')); // blank: the change will be read
-    box.dispatchEvent(new Event('change'));
-  }),
-  'cal.vision-read': () => calibrateDriver((send) => visionCal({ send }), (v) => v.read()),
-  'cal.vision-read-since': () => calibrateDriver((send) => { const v = visionCal({ send }); v.update({ rows: [{ at: 1000.5, ok: false, why: 'board not detected' }] }); return v; }, (v) => v.read()),
+  'calrun.job-stop': () => powerDriver('on', ON, (r) => click(r, 'Stop'), {}, { recalibrate: { running: true, step: 'look' } }),
 };

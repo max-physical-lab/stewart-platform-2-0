@@ -1,4 +1,4 @@
-// The three cards that share a skeleton (Disturb, Pitcher, Calibrate: a status note, failed, the desk's add) pinned before and after
+// The two cards that share a skeleton (Disturb, Pitcher: a status note, failed, the desk's add) pinned before and after
 // they share it (Phase 9, makeCard). Each card is built on a fake desk that records the desk.add() it made, driven through a fixed
 // sequence (a refusal, a status line, a configure), and its structure is dumped: the add's fields, and the head, body and end nodes as
 // tag, attributes, text and disabled/title state. The dump is compared with tests/control_card_skeleton.golden.json, recorded from the
@@ -15,7 +15,6 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 globalThis.requestAnimationFrame ??= () => 0;
 const { disturbCard } = await import('../web/control/disturb/card.js');
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');
-const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 const { setVerbs } = await import('../web/control/verbmsg.js');
 setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
 
@@ -40,7 +39,7 @@ function build(make) {
   return { add: record(desk.adds.at(-1)), status: card.status.text() };
 }
 
-test('the three cards: the desk.add fields and the DOM after a fixed sequence match the record', () => {
+test('the two cards: the desk.add fields and the DOM after a fixed sequence match the record', () => {
   const out = {};
   out.disturb = build((desk, send) => {
     const c = disturbCard(desk);
@@ -55,13 +54,6 @@ test('the three cards: the desk.add fields and the DOM after a fixed sequence ma
     c.status.set('a status line', 'bad');
     c.failed('refused: no arc', 'preview');
     c.failed('refused: a throw');
-    return c;
-  });
-  out.calibrate = build((desk, send) => {
-    const c = calibratePanel(desk, { send });
-    c.hello({ verbs: [] });
-    c.status.set('a status line', 'bad');
-    c.refused('a refused read');
     return c;
   });
   const text = `${JSON.stringify(out, null, 1)}\n`;

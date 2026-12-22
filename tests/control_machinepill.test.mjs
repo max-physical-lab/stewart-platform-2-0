@@ -11,7 +11,7 @@ test('the pill says the kind and, off the sim, the link', () => {
   assert.deepEqual(pill({ kind: 'sim' }, { machine: null }), { text: 'SIM', tone: 'cool' });
   assert.equal(pill({ kind: 'emu' }, { machine: { kind: 'emu', link: 'connected' } }).text, 'EMU · connected');
   assert.equal(pill({ kind: 'real' }, at('connected')).text, 'REAL · connected');
-  assert.equal(pill({ kind: 'real' }, at('link_down', 'no status for 300 ms')).text, 'REAL · link down (no status for 300 ms)');
-  assert.equal(pill({ kind: 'real' }, at('no_device')).text, 'REAL · no device');
+  assert.equal(pill({ kind: 'real' }, at('link_down', 'no status for 300 ms')).text, 'REAL · disconnected', 'the host\'s reason is not printed: the plain word');
+  assert.equal(pill({ kind: 'real' }, at('no_device')).text, 'REAL · not plugged in');
   assert.deepEqual(pill({ kind: 'real' }, null), { text: 'REAL', tone: 'alarm' });
 });

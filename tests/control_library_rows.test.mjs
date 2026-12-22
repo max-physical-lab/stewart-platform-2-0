@@ -34,26 +34,26 @@ test('a saved crank window does not displace the platform selection or pinned Po
 test('a row for a window this machine cannot use is hidden, and shown again when it is offered', () => {
   const td = library(desk);
   td.add({ id: 'pitcher', title: 'Pitcher' });
-  td.add({ id: 'now', title: 'Now' });
-  td.tabs.offer({ pitcher: true, now: true });
+  td.add({ id: 'time', title: 'Time' });
+  td.tabs.offer({ pitcher: true, time: true });
   const m = libraryMenu(td);
   m.fab.dispatchEvent(new Event('click'));
   const row = rowOf(m, 'Pitcher');
   assert.equal(row.hidden, false, 'offered: shown');
   td.tabs.offer({ pitcher: false });
   assert.equal(row.hidden, true, 'not usable here: hidden');
-  assert.equal(rowOf(m, 'Now').hidden, false, 'the other rows stay');
+  assert.equal(rowOf(m, 'Time').hidden, false, 'the other rows stay');
   td.tabs.offer({ pitcher: true });
   assert.equal(row.hidden, false, 'offered again: shown again');
 });
 
 test('the wait pill shows its text while the window waits, and hides when the window does not wait', () => {
   const td = library(desk);
-  const w = td.add({ id: 'calibrate', title: 'Calibrate' });
-  td.tabs.offer({ calibrate: true });
+  const w = td.add({ id: 'drives', title: 'Drives' });
+  td.tabs.offer({ drives: true });
   const m = libraryMenu(td);
   m.fab.dispatchEvent(new Event('click'));
-  const row = rowOf(m, 'Calibrate');
+  const row = rowOf(m, 'Drives');
   assert.equal(waitOf(row).hidden, true, 'no wait while the window shows');
   assert.equal(waitOf(row).textContent, '');
   w.show(false, 'Streaming or Move mode');
@@ -67,20 +67,20 @@ test('the wait pill shows its text while the window waits, and hides when the wi
 
 test('a row\'s aria-pressed is its look (no .on class): after a press, and when the window is taken off or put on the desk', () => {
   const td = library(desk);
-  td.add({ id: 'now', title: 'Now' }); // on the desk by default
+  td.add({ id: 'time', title: 'Time' }); // on the desk by default
   td.add({ id: 'drives', title: 'Drives' }); // waits in the menu
-  td.tabs.offer({ now: true, drives: true });
+  td.tabs.offer({ time: true, drives: true });
   const m = libraryMenu(td);
   m.fab.dispatchEvent(new Event('click'));
-  const now = rowOf(m, 'Now'), drives = rowOf(m, 'Drives');
-  assert.equal(lit(now), 'true');
+  const time = rowOf(m, 'Time'), drives = rowOf(m, 'Drives');
+  assert.equal(lit(time), 'true');
   assert.equal(lit(drives), 'false');
   drives.dispatchEvent(new Event('click'));
   assert.equal(lit(drives), 'true', 'pressed: on the desk, aria-pressed says so');
-  td.tabs.away('now', true);
-  assert.equal(lit(now), 'false', 'taken off the desk from elsewhere: aria-pressed says so');
-  td.tabs.away('now', false);
-  assert.equal(lit(now), 'true', 'put back: aria-pressed says so');
+  td.tabs.away('time', true);
+  assert.equal(lit(time), 'false', 'taken off the desk from elsewhere: aria-pressed says so');
+  td.tabs.away('time', false);
+  assert.equal(lit(time), 'true', 'put back: aria-pressed says so');
 });
 
 test('a row\'s title follows its window: a re-added window\'s new title shows in its row', () => {
@@ -96,14 +96,14 @@ test('a row\'s title follows its window: a re-added window\'s new title shows in
   assert.ok(rowOf(m, 'Drives 2'), 'the row says the new one');
 });
 
-// B3: Now is pinned: it cannot be taken off the desk (no ×, no away()), and a window that is closed is not shown (tabs.isShown)
-test('Now is pinned: taken off the desk it stays on; a closed window is not shown; a shown one is', () => {
+// Machine is pinned: it cannot be taken off the desk (no ×, no away()), and a window that is closed is not shown (tabs.isShown)
+test('Machine is pinned: taken off the desk it stays on; a closed window is not shown; a shown one is', () => {
   const td = library(desk);
-  td.add({ id: 'now', title: 'Now', pinned: true });
+  td.add({ id: 'power', title: 'Machine', pinned: true });
   td.add({ id: 'target', title: 'Target' });
-  td.tabs.away('now', true);
-  assert.equal(td.tabs.isAway('now'), false, 'Now cannot be closed');
-  assert.equal(td.tabs.isShown('now'), true, 'on the desk and wanted: shown');
+  td.tabs.away('power', true);
+  assert.equal(td.tabs.isAway('power'), false, 'Machine cannot be closed');
+  assert.equal(td.tabs.isShown('power'), true, 'on the desk and wanted: shown');
   td.tabs.away('target', true);
   assert.equal(td.tabs.isAway('target'), true, 'Target closes');
   assert.equal(td.tabs.isShown('target'), false, 'a closed window is not shown');

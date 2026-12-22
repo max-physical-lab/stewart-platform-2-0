@@ -10,7 +10,7 @@
 //       the target passed through (a sure input, the target, one that took it);
 //   (b) at quiescence the plate is the target, legs shown iff the target closed;
 //   (c) at quiescence nothing shown is unanswered, and the note is the latest
-//       input's verdict ("did not answer" iff it got none);
+//       input's verdict ("Couldn't check the target" iff it got none);
 //   (d) at most one question to the host in flight;
 //   (e) the target changes only on a sure input (to it) or an answer that
 //       closes (to that pose), a refusal of it sending it back to the last
@@ -127,8 +127,8 @@ async function quiesce(w, f) { // answer as the model host until nothing is aske
   if (shown.legs) assert.equal(legsOf(shown.legs), `${s.good[0]},${s.good[1]}`, '(b) the target\'s legs');
   assert.ok(s.vP && (s.vP.ok || s.vGood), '(c) the pose shown is answered');
   if (s.vP.ok) assert.equal(key(shown.plate), key(s.P.pose), '(b) a closed latest input is the plate');
-  assert.equal(w.note, noteOf(s.vP, key(s.good) !== key(s.P.pose)), '(c) the note is the latest input\'s verdict');
-  assert.equal(/did not answer/.test(w.note), !!s.vP.noAnswer, '(c) "did not answer" iff none came');
+  assert.equal(w.note, noteOf(s.vP), '(c) the note is the latest input\'s verdict');
+  assert.equal(/Couldn't check the target/.test(w.note), !!s.vP.noAnswer, '(c) the no-answer note iff none came');
   if (f.okPose) assert.ok(closes(s.good) || s.vGood?.noAnswer, `(e) at rest on ${s.good}, a refused pose`);
   if (f.lead) assert.equal(f.heading, key(s.good), '(g) the user leads, but the host was not sent the target');
 }

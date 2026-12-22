@@ -1,50 +1,51 @@
-// The ⌘K palette's filter (web/control/palette.js): typing (an input event) filters the verbs and puts the selection back on the first
+// The ⌘K palette (web/control/palette.js): typing (an input event) filters the page's controls and puts the selection back on the first
 // hit; the arrows move the selection. Runs on tests/dom.mjs (happy-dom).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { install, listeners } from './dom.mjs';
 
 install();
-const { palette } = await import('../web/control/palette.js');
+const { pageControls, palette } = await import('../web/control/palette.js');
 // the palette is on the page (a browser focuses only a node in the document): mounted in the body, as the console mounts it
-const mount = (o) => { const p = palette(o); document.body.append(p.root); return p; };
+const mount = (o = undefined) => { const p = palette(o); document.body.append(p.root); return p; };
 
+const control = (name, where, hint) => ({ node: document.createElement('button'), name, where, hint });
 const ROWS = [
-  { type: 'calrun', action: 'fit', summary: 'a fit of recorded boards', lease: 'lease' },
-  { type: 'cal', action: 'status', summary: 'read the calibration file', lease: 'free' },
-  { type: 'move', summary: 'move the legs', lease: 'lease' },
+  control('Calibrate', 'Machine', 'Photo, correct, go home, confirm'),
+  control('Go home', 'Pose control', 'recalls home'),
+  control('Park', 'Machine', 'Lower to rest, then let go'),
 ];
 const key = (input, k) => listeners(input, 'keydown').forEach((fn) => fn({ type: 'keydown', key: k, target: input }));
 const items = (p) => [...p.root.querySelectorAll("*")].filter((n) => n.tagName === 'LI');
-const rows = (p) => [...p.root.querySelectorAll("*")].filter((n) => n.tagName === 'BUTTON' && n.getAttribute?.('data-verb'));
+const rows = (p) => [...p.root.querySelectorAll("*")].filter((n) => n.tagName === 'BUTTON' && n.className.includes('pal-row'));
 
-test('typing filters the verbs and resets the selection to the first hit (an input event)', () => {
-  const p = mount({ verbs: () => ROWS });
+test('typing filters the controls and resets the selection to the first hit (an input event)', () => {
+  const p = mount({ controls: () => ROWS });
   p.open(true);
   const input = [...p.root.querySelectorAll("*")].find((n) => n.tagName === 'INPUT');
   assert.equal(items(p).length, 3);
   key(input, 'ArrowDown');
   key(input, 'ArrowDown');
-  assert.equal(items(p).findIndex((li) => li.className === 'sel'), 2, 'the arrows moved the selection to the third verb');
+  assert.equal(items(p).findIndex((li) => li.className === 'sel'), 2, 'the arrows moved the selection to the third control');
   input.value = 'cal';
   input.dispatchEvent(new Event('input'));
-  assert.deepEqual(rows(p).map((b) => b.getAttribute('data-verb')), ['calrun.fit', 'cal.status'], 'the list is the matches');
+  assert.deepEqual(rows(p).map((b) => b.querySelector('b').textContent), ['Calibrate', 'Go home'], 'the list is the matches');
   assert.equal(items(p).findIndex((li) => li.className === 'sel'), 0, 'the selection is back on the first hit');
 });
 
 const list = (p) => [...p.root.querySelectorAll("*")].find((n) => n.tagName === 'UL');
 test('the rows are out of the tab order: the input is the palette\'s only tab stop', () => {
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   p.open(true);
   const rs = rows(p);
   assert.equal(rs.length, 3);
-  for (const r of rs) assert.equal(r.getAttribute('tabindex'), '-1', `${r.getAttribute('data-verb')} is not a tab stop`);
+  for (const r of rs) assert.equal(r.getAttribute('tabindex'), '-1', `${r.textContent} is not a tab stop`);
   const stops = [...p.root.querySelectorAll("*")].filter((n) => (n.tagName === 'INPUT' || n.tagName === 'BUTTON') && n.getAttribute('tabindex') !== '-1');
   assert.deepEqual(stops.map((n) => n.tagName), ['INPUT']);
 });
 
 test('a press on a row keeps the focus in the input (its mousedown is prevented), and the click still picks it', () => {
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   p.open(true);
   const rs = rows(p);
   let prevented = 0;
@@ -53,7 +54,7 @@ test('a press on a row keeps the focus in the input (its mousedown is prevented)
 });
 
 test('the highlighted row carries aria-current="true" and no other row does; the arrows move it', () => {
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   p.open(true);
   const input = [...p.root.querySelectorAll("*")].find((n) => n.tagName === 'INPUT');
   const current = () => rows(p).map((r) => r.getAttribute('aria-current'));
@@ -65,7 +66,7 @@ test('the highlighted row carries aria-current="true" and no other row does; the
 });
 
 test('Tab and Shift+Tab in the input are prevented: the palette stays open and the focus stays on the input (a modal)', () => {
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   p.open(true);
   const input = [...p.root.querySelectorAll("*")].find((n) => n.tagName === 'INPUT');
   input.focus();
@@ -81,12 +82,9 @@ test('Tab and Shift+Tab in the input are prevented: the palette stays open and t
 // an IME's composition is the IME's: while isComposing, Enter, the arrows and Tab neither move the selection, pick a verb, nor
 // are default-prevented
 test('while an IME composes (isComposing), the input keys are not the palette\'s: no preventDefault, no move, no pick', () => {
-  const had = Object.hasOwn(globalThis.document, 'querySelector'); const prev = globalThis.document.querySelector;
-  globalThis.document.querySelector ??= () => null; // the pick looks for the page's control; none here, so it says so in the info line
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   p.open(true);
   const input = [...p.root.querySelectorAll("*")].find((n) => n.tagName === 'INPUT');
-  const info = [...p.root.querySelectorAll("*")].find((n) => n.className === 'pal-info');
   const composing = (k, ev = { isComposing: true }) => {
     let prevented = 0;
     for (const fn of listeners(input, 'keydown')) fn({ type: 'keydown', key: k, ...ev, target: input, preventDefault: () => { prevented++; } });
@@ -96,14 +94,12 @@ test('while an IME composes (isComposing), the input keys are not the palette\'s
   // Safari ends the composition before the committing Enter keydown: isComposing is false there, keyCode is 229
   for (const k of ['Enter', 'ArrowDown', 'Tab']) assert.equal(composing(k, { isComposing: false, keyCode: 229 }), 0, `${k} with keyCode 229 is not default-prevented`);
   assert.equal(items(p).findIndex((li) => li.className === 'sel'), 0, 'the selection did not move');
-  assert.equal(info.textContent, '', 'Enter did not pick the first verb');
-  assert.equal(p.isOpen(), true);
-  if (!had) delete globalThis.document.querySelector; else globalThis.document.querySelector = prev;
+  assert.equal(p.isOpen(), true, 'Enter did not pick the first control');
 });
 
 // the focus: opening remembers the element that had it (the ⌘K button, or the body); closing gives it back while that node is on the page
 test('closing the palette gives the focus back to the element that had it when it opened', () => {
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   const opener = document.createElement('button');
   document.body.append(opener);
   opener.focus();
@@ -114,7 +110,7 @@ test('closing the palette gives the focus back to the element that had it when i
 });
 
 test('with no element of its own (the body had the focus), closing puts the focus back on the body', () => {
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   document.activeElement?.blur(); // nothing has the focus: the body does
   p.open(true);
   p.close();
@@ -122,7 +118,7 @@ test('with no element of its own (the body had the focus), closing puts the focu
 });
 
 test('an opener that has left the page is not focused on close', () => {
-  const p = mount({ verbs: () => ROWS });
+  const p = mount({ controls: () => ROWS });
   const gone = document.createElement('button');
   document.body.append(gone);
   gone.focus();
@@ -130,4 +126,35 @@ test('an opener that has left the page is not focused on close', () => {
   gone.remove();
   p.close();
   assert.notEqual(document.activeElement, gone, 'a node no longer on the page is not focused');
+});
+
+test('the rows are the controls on show, by their own words and window; a hidden one is not there, and a pick only moves to it', () => {
+  document.body.replaceChildren();
+  const win = document.createElement('div');
+  win.className = 'win';
+  win.innerHTML = '<span class="name">Machine</span><button data-verb="power.enable" title="Turn on">Enable</button><button data-verb="power.clear" hidden>Clear</button>'
+    + '<input data-verb="follow" aria-label="Follow"><button data-verb="power.enable">Enable</button>';
+  document.body.append(win);
+  assert.deepEqual(pageControls().map(({ name, where, hint }) => [name, where, hint]), [['Enable', 'Machine', 'Turn on'], ['Follow', 'Machine', '']]);
+  let pressed = 0;
+  const enable = win.querySelector('button');
+  enable.addEventListener('click', () => { pressed++; });
+  enable.scrollIntoView = () => {};
+  const p = mount();
+  p.open(true);
+  rows(p)[0].click();
+  assert.equal(p.isOpen(), false);
+  assert.equal(document.activeElement, enable);
+  assert.equal(pressed, 0);
+});
+
+test('a group is its controls, not one row of their words run together; an icon and a list go by their label', () => {
+  document.body.replaceChildren();
+  const win = document.createElement('div');
+  win.className = 'win';
+  win.innerHTML = '<span class="name">Pitcher</span><button data-verb="sim.remove" aria-label="Take the ball away">×</button>'
+    + '<div data-verb="sim.disturb"><button>Drag</button><button>Hit</button></div><span data-verb="claim">you</span>'
+    + '<label data-verb="sim.kind"><select aria-label="Ball"><option>golf</option><option>tennis</option></select></label>';
+  document.body.append(win);
+  assert.deepEqual(pageControls().map((c) => c.name), ['Take the ball away', 'Drag', 'Hit', 'Ball']);
 });

@@ -5,9 +5,8 @@
 // top to bottom, in the order a person reads a machine before touching it:
 //   head      which machine (machinepill.js: SIM blue | REAL red badge, name, its clock or its link)
 //   DRIVER    who drives (lease.js), Take control
-//   LINK      the real machine's device and counters (not on a sim)
 //   TIME      a sim's: Pause (pause.js), the time scale (console/rate.js)
-//   TOOL      a sim's: the tool of a press on the view (✥ Drag | ✋ Disturb, pointer.js; M / D). E-stop is the Power card's (pinned: power.js); the modes are Pose control's (modeswitch.js)
+//   TOOL      a sim's: the tool of a press on the view (✥ Drag | ✋ Disturb, pointer.js; M / D). E-stop is the Machine window's (pinned: power.js); the modes are Pose control's (modeswitch.js)
 //   foot      the status (why the controls wait, else what a press was refused (say, 4 s), else ready: always there, the row's
 //             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
@@ -66,7 +65,7 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
   const foot = row('foot', null, lockLine.root, sayLine.root, tabs, ghost.root, view.button, palette);
 
   const root = el('nav', { class: 'console sys', 'data-kind': 'sim', 'aria-label': 'machine console' },
-    machine?.head, row('driver', null, lease), machine?.link, time, world, foot);
+    machine?.head, row('driver', null, lease), time, world, foot);
   document.body.append(root, view.pop);
   // where what hangs from the top of the page starts (--bar-bottom: the paused badge, the rebuilt prompt): under the
   // console when it runs across the top (a phone), else the page's own top
@@ -126,8 +125,6 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
     configure(simInfo, kind = simInfo ? 'sim' : 'real') {
       root.dataset.kind = simInfo ? 'sim' : kind;
       world.hidden = !simInfo;
-      if (machine?.link)
-        machine.link.hidden = !!simInfo;
       if (toolSeg)
         toolSeg.button('disturb').hidden = !simInfo?.disturb;
       timing.configure(simInfo);

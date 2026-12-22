@@ -44,7 +44,7 @@ test('Rest and the six sliders are locked with the reason as their title; unlock
 test('Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows', () => {
   const p = posePanel({ reason: laneFor(),  home: [0, 0, 0, 0, 0, 0], extent: [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]], host: () => new Promise(() => {}) });
   const rest = p.root.querySelectorAll('button')[0];
-  const idle = 'Rest: sets the target to the rest pose', live = 'Rest: moves the machine to its rest pose (Stream: live)';
+  const idle = 'Set the target to home', live = 'Go home';
   assert.equal(rest.getAttribute('title'), idle);
   p.lock('Power is off');
   assert.equal(rest.getAttribute('title'), 'Power is off');

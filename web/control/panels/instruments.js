@@ -7,10 +7,13 @@ import { drivesPanel, trackingPanel } from './drives.js';
 import { legLag } from '../chart/legbars.js';
 import { timelinePanel } from './timeline.js';
 import { balanceInputs, progress, status } from '../status.js';
+import { machineOn } from '../gate/powerstate.js';
 import { ang, dist } from '../units.js';
 import { RPM } from '../../shared/units.js';
 
-export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher }) {
+const PLAYING = Object.freeze({ text: 'recording', tone: 'cool' }); // a run played in place: its frames are not the machine's now
+
+export function instrumentsPanel(desk, app, feed, first, { machine, disturbs, catcher }) {
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
@@ -22,8 +25,8 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
       loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
       dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est?.ok && host.est.pos ? Math.hypot(...host.est.pos) : null });
     const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
-    now.update({ status: catcher.status(status(f, { mode, goal, ...balanceInputs(h) })), progress: progress(f), dist: toGoal,
-      deg: toDeg, t: host.t });
+    machine.update({ status: host.playback ? PLAYING : catcher.status(status(f, { mode, goal, ...balanceInputs(h) })), progress: progress(f),
+      ...(host.power && !machineOn(f) ? { dist: null, deg: null } : { dist: toGoal, deg: toDeg }) });
     timeline.update(feed.hist.last(), lag);
     drives.update(load);
     tracking.update(toGoal, lag, toDeg, lagDeg, legLag(host));

@@ -18,7 +18,7 @@ export const isSlider = (m) => m === 'stream' || m === 'move'; // the target is 
 
 /**
  * @param {{ store: { get: () => any, setMode: (m: any) => void }, fx: Record<string, (...a: any[]) => any> }} o
- * fx: knows(m) whether the host has mode m; pick(m) its template; collision(on); moveShow(on); catcherShow(on); nowReset();
+ * fx: knows(m) whether the host has mode m; pick(m) its template; collision(on); moveShow(on); catcherShow(on); machineReset();
  * moveCancel(); scriptCancel(); inspectClear(); sendMode(m); hint(m); redraw(); streaming(on); adoptEnter(m); idle(); adoptDrop();
  * leads(); retell()
  */
@@ -36,7 +36,7 @@ export function createModeController({ store, fx }) {
     fx.collision(slider);
     fx.moveShow(m === 'move');
     fx.catcherShow(m === 'balance');
-    fx.nowReset();
+    fx.machineReset();
     fx.moveCancel();
     fx.scriptCancel();
     if (!slider)

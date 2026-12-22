@@ -23,8 +23,8 @@ function gateOn(rig, facts = {}) {
 const splitKey = (k) => { const d = k.indexOf('.'); return d < 0 ? { type: k, action: null } : { type: k.slice(0, d), action: k.slice(d + 1) }; };
 
 
-test('the words of an absent control are the page\'s: "Not available on this rig"; isAbsent names exactly them', () => {
-  assert.equal(WHY.absent, 'Not available on this rig');
+test('the words of an absent control are the page\'s: "Not available"; isAbsent names exactly them', () => {
+  assert.equal(WHY.absent, 'Not available');
   assert.equal(isAbsent(WHY.absent), true);
   assert.equal(isAbsent(WHY.paused), false);
   assert.equal(isAbsent(null), false);
@@ -66,14 +66,14 @@ test('a stop with no row on the page is still never locked; a non-stop with no r
   assert.equal(none.why('stopScript'), null);
   assert.equal(none.why('power.stop'), null);
   assert.equal(none.why('drive'), WHY.absent);
-  assert.notEqual(LEASED('#7 agent'), WHY.absent);
+  assert.notEqual(LEASED, WHY.absent);
 });
 
 test('the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent', () => {
   const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   assert.match(src('../web/control/console.js'), /why = isAbsent\(w\) \? null : w/, 'the status line takes no absent reason as a lock');
   assert.match(src('../web/control/gate/bind.js'), /isAbsent\(/, 'a bound control is hidden where its row is not on the rig');
-  assert.match(src('../web/control/page.js'), /modes: has\(first, 'mode'\) \? modeList\(first\) : \[\]/, 'no mode pills on a rig without the mode row');
+  assert.match(src('../web/control/page.js'), /modes: has\('mode'\) \? modeList\(first\) : \[\]/, 'no mode pills on a rig without the mode row');
 });
 
 // a notice line bound to a row this rig lacks shows no reason: the absent reason is no lock, a present one is the line (behaviour, not source)

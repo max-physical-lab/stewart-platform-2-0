@@ -3,6 +3,7 @@
 // and the policy says which tool, pause and key take a press. The caps are the host's (hello.sim.disturb.gesture),
 // scaled by the card's percentage (view.js); the page only turns a hand into numbers and a mode into a message.
 
+import { log } from '../plain.js';
 import { policy } from '../policy.js';
 import { round, sig } from 'hwc/ui/format.js';
 import { cmd } from '../proto/cmd.js';
@@ -35,7 +36,8 @@ export function sendBuilt(make, send, refused) {
   try {
     msg = make();
   } catch (e) {
-    refused(String(e?.message ?? e));
+    log('hand', e?.message ?? String(e));
+    refused('Value out of range');
     return false;
   }
   if (send(msg) === false) {

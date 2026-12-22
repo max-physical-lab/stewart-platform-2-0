@@ -11,7 +11,7 @@ const { catchStatus } = await import('../web/control/catch/status.js');
 const { rateText } = await import('../web/control/timescale.js');
 const { spanText } = await import('../web/control/chart/timeaxis.js');
 const { tickLabel } = await import('../web/control/chart/timechart.js');
-const { jobCard } = await import('../web/control/calibrate/job.js');
+const { calibrateButton } = await import('../web/control/power/recovery.js');
 const { fmt } = await import('../web/control/catch/range.js');
 const { clearText } = await import('../web/control/inspect.js');
 const { liveSay } = await import('../web/control/disturb/gesture.js');
@@ -42,9 +42,8 @@ test('the text sites: a non-finite value shows the dash (the chart tick, the HUD
   assert.equal(liveSay('DRAG', 'N', 2, 1, 'x', 4), 'DRAG 2 N · 100 % · x · cap 4 N');
 });
 
-test('a non-finite value in a status sentence is the dash, never NaN', () => {
-  const s = catchStatus({ phase: 'catching', r: NaN }, { settle_mm: 5 });
-  assert.equal(s.say, '– mm from the target; the balancer tilts the plate under it');
+test('a non-finite value never reaches the Balance status: the words are the phase\'s, never NaN', () => {
+  assert.deepEqual(catchStatus({ phase: 'catching', r: NaN }), { text: 'catching', tone: 'hot' });
 });
 
 test('rateText and spanText: a non-finite value is the dash; a negative zero prints as zero', () => {
@@ -72,11 +71,11 @@ test('the inspect clearance: a tiny penetration keeps its sign (it must not look
   assert.equal(clearText(NaN), '– mm');
 });
 
-test('the calibrate buttons Fit and Record lens carry their titles', () => {
-  const { root } = jobCard({ send: () => {} });
-  const titles = [...root.querySelectorAll('button')].map((b) => [b.textContent, b.getAttribute('title')]);
-  assert.deepEqual(titles.filter(([t]) => t === 'Fit' || t === 'Record lens'), [
-    ['Fit', 'fit the recorded boards with this step'],
-    ['Record lens', 'record the lens under this name; no machine moves'],
+test('the Calibrate and Stop buttons carry their titles', () => {
+  const gate = { why: () => null, on: () => () => {} };
+  const { start, stop } = calibrateButton({ send: () => {}, gate });
+  assert.deepEqual([start, stop].map((b) => [b.textContent, b.getAttribute('title')]), [
+    ['Calibrate', 'Photo, correct, go home, confirm'],
+    ['Stop', 'Stop calibrating and hold here'],
   ]);
 });

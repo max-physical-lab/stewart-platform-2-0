@@ -38,11 +38,11 @@ test('session counts the hellos: a subscriber on it hears every session, equal o
 test('the named setters write one field each and nothing else', () => {
   const s = createPageState({ link: false, ready: null });
   s.setLink(true); s.setPower('stopped'); s.setLease('#4 agent'); s.setPaused(true); s.setMode('move'); s.setReady({ rev: 2 });
-  assert.deepEqual(s.get(), { mode: 'move', power: 'stopped', lease: '#4 agent', paused: true, link: true, ready: { rev: 2 }, hello: null, session: 0, playback: null });
+  assert.deepEqual(s.get(), { mode: 'move', power: 'stopped', lease: '#4 agent', paused: true, link: true, ready: { rev: 2 }, hello: null, session: 0, playback: null, calibrating: false });
 });
 
 test('fields are the declared set, and the store reads no other', () => {
-  assert.deepEqual([...FIELDS], ['mode', 'power', 'lease', 'paused', 'link', 'ready', 'hello', 'session', 'playback']);
+  assert.deepEqual([...FIELDS], ['mode', 'power', 'lease', 'paused', 'link', 'ready', 'hello', 'session', 'playback', 'calibrating']);
   assert.deepEqual(Object.keys(createPageState().get()).sort(), [...FIELDS].sort());
 });
 

@@ -105,8 +105,8 @@ export function hubSwitch({ here = hubTarget, get = () => getJson(`${here.origin
       });
       return { a, label, state };
     },
-    title: (h, v) => (!h.up ? `${v.label}: its hub does not answer (${h.why ?? 'down'})` : h.self ? `${v.label}: this tab's machine`
-      : onSwitch && inPage(h, page) ? `switch this tab to ${v.label} (⌘/Ctrl-click: its page in a new tab)` : `open ${v.label}'s playground in this tab (⌘/Ctrl-click: a new tab)`),
+    title: (h, v) => (!h.up ? `${v.label} is offline` : h.self ? `${v.label}: this tab`
+      : onSwitch && inPage(h, page) ? `Switch to ${v.label}` : `Open ${v.label}`),
     href: (h) => h.url,
   };
   const mine = (h) => (onSwitch ? h.port === here.port() : h.self); // the hub this tab's line is on

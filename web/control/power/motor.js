@@ -1,24 +1,23 @@
-// the motor supply's switch on the Power card (`power motor on|off`, the CLI's own verb). One button,
-// shown while the host says how the switch stands (frame.host.power.motor): Motor on is one press; Motor off cuts a holding platform's
-// supply, so it takes two, as Release does. It takes the card's command sender (act), two-press arming (twice, live) and busy label (busy) as parameters.
+// The motor supply's switch on the Machine window (`power motor on|off`), shown while the host says how it stands (frame.host.power.motor).
+// Off cuts a holding platform's supply, so it takes two presses, as Release does.
 import { button, lockNode, retitle, tag } from '../ui.js';
 import { inflight } from '../proto/inflight.js';
 
 const KEY = 'power.motor';
-const TITLE = { off: 'switch the 24 V to the drives on: they boot by themselves in about 3 s',
-  on: 'switch the 24 V off: the drives go silent at once and the platform sinks' };
+const TITLE = { off: 'Give the motors power', on: 'Cut the motors\' power: the plate sinks' };
 
+/** act: the card's command sender; twice, live: its two-press arming; busy: its busy label. */
 export function makeMotor({ act, twice, live, busy }) {
   let at = null;
   const press = () => (at === 'off' ? act('motor', { state: 'on' }) : twice('motor', () => act('motor', { state: 'off' })));
   const node = tag(button('Motor on', () => {
     if (!inflight.asking(KEY))
-    press();
+      press();
   }), 'power.motor', 'power.motor');
   node.hidden = true;
   return {
     node,
-    // p: host.power or null (its motor: 'on' | 'off'; else there is no switch), has = the host has the verb, why = what holds it (null: none)
+    /** p: host.power or null; has: the host has the verb; why: what holds it (null: none) */
     paint(p, has, why) {
       at = p?.motor;
       node.hidden = !has || (at !== 'on' && at !== 'off');
@@ -27,7 +26,7 @@ export function makeMotor({ act, twice, live, busy }) {
       lockNode(node, why || null);
       node.classList.toggle('primary', at === 'off' && !why);
       retitle(node, TITLE[at]);
-      busy(node, KEY, 'switching…', at === 'off' ? 'Motor on' : live('motor') ? 'Confirm motor off' : 'Motor off', 'Motor supply');
+      busy(node, KEY, 'Switching…', at === 'off' ? 'Motor on' : live('motor') ? 'Sure?' : 'Motor off', 'Motor');
     },
   };
 }

@@ -33,6 +33,7 @@ const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.getAtt
 const click = (b) => b.dispatchEvent(new Event('click'));
 const busy = (b) => b.getAttribute('aria-busy') === 'true';
 const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
+const live = (state, can) => ({ host: { power: P(state) }, power_can: can });
 const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
 const HELLO = { powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] };
 const OUTCOMES = ['shown', 'refused', 'timeout'];
@@ -44,7 +45,7 @@ test('endWord: done for a shown command, refused, timed out; the most recent of 
   inflight.resolve('script', 'shown');
   assert.equal(endWord('script'), 'done');
   inflight.begin('script', { name: 'a' });
-  inflight.refuse('script', null, {}, inflight.get('script').ask);
+  inflight.refuse('script', null, inflight.get('script').ask);
   assert.equal(endWord('script'), 'refused');
   inflight.begin('script', { name: 'a' });
   inflight.resolve('script', 'timeout');
@@ -81,7 +82,7 @@ test('script: another script\'s frame does not confirm the Run, and a null scrip
 
 // ---- the consumers: start and end words for each outcome
 for (const outcome of OUTCOMES) {
-  test(`Take control (lease): start "taking…", end "${outcome}"`, async () => {
+  test(`Take control (lease): start "Taking…", end "${outcome}"`, async () => {
     let t = 0;
     const l = makeLease({ send: () => {}, clock: () => t, every: () => 0 });
     document.body.append(l.root); // the page's control is on the page (a removed one is not announced)
@@ -90,7 +91,7 @@ for (const outcome of OUTCOMES) {
     l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
     click(take); t += 100; click(take); // the second press within ARM_MS sends
     assert.equal(busy(take), true);
-    said('Take control: taking…');
+    said('Take control: Taking…');
     if (outcome === 'shown') { confirmed({ lease: { holder: 3, who: null, ttl: 4 } }); l.frame({ lease: { holder: 3, who: null, ttl: 4 } }); }
     if (outcome === 'refused') refuseByHost({ type: 'claim', action: 'take' });
     if (outcome === 'timeout') inflight.resolve('claim.take', 'timeout');
@@ -99,66 +100,50 @@ for (const outcome of OUTCOMES) {
     assert.equal(WHO, 'playground');
   });
 
-  test(`Run (script): start "starting…", end "${outcome}"`, async () => {
+  test(`Run (script): start "Starting…", end "${outcome}"`, async () => {
     const c = scriptCard(() => {}, undefined, laneFor());
     document.body.append(c.root);
     c.routines([{ name: 'sway', duration_us: 5e6 }]);
     const run = byVerb(c.root, 'script');
     click(run);
     assert.equal(busy(run), true);
-    said('Run: starting…');
+    said('Run: Starting…');
     if (outcome === 'shown') { confirmed({ host: { script: { name: 'routine', elapsed: 0, T: 5 } } }); confirmed({ host: { script: null } }); }
-    if (outcome === 'refused') inflight.refuse('script', null, {}, inflight.get('script').ask);
+    if (outcome === 'refused') inflight.refuse('script', null, inflight.get('script').ask);
     if (outcome === 'timeout') inflight.resolve('script', 'timeout');
     said(`Run ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
     assert.equal(busy(run), false);
   });
 
-  test(`Enable (power): start "enabling…", end "${outcome}"`, async () => {
+  test(`Enable (power): start "Enabling…", end "${outcome}"`, async () => {
     let t = 0;
     const sent = [];
     const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, (m) => sent.push(m), { clock: () => t, later: () => 0 });
     c.hello(HELLO);
-    c.frame(P('off'), { ...ON, enable: null });
+    c.frame(live('off', { ...ON, enable: null }));
     const en = byText(c.root, 'Enable');
     click(en);
     assert.equal(busy(en), true);
-    said('Enable: enabling…');
-    if (outcome === 'shown') { confirmed({ host: { power: { state: 'enabling' } } }); c.frame(P('enabling'), ON); }
+    said('Enable: Enabling…');
+    if (outcome === 'shown') { confirmed({ host: { power: { state: 'enabling' } } }); c.frame(live('enabling', ON)); }
     if (outcome === 'refused') refuseByHost({ type: 'power', action: 'enable' });
     if (outcome === 'timeout') inflight.resolve('power.enable', 'timeout');
     said(`Enable ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
   });
 
-  test(`Release (power): start "releasing…", end "${outcome}"`, async () => {
+  test(`Release (power): start "Releasing…", end "${outcome}"`, async () => {
     let t = 0;
     const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
     c.hello(HELLO);
-    c.frame(P('on'), ON);
+    c.frame(live('on', ON));
     const rel = byText(c.root, 'Release');
     click(rel); t += 100; click(rel);
     assert.equal(busy(rel), true);
-    said('Release: releasing…');
-    if (outcome === 'shown') { confirmed({ host: { power: { state: 'off' } } }); c.frame(P('off'), ON); }
+    said('Release: Releasing…');
+    if (outcome === 'shown') { confirmed({ host: { power: { state: 'off' } } }); c.frame(live('off', ON)); }
     if (outcome === 'refused') refuseByHost({ type: 'power', action: 'release' });
     if (outcome === 'timeout') inflight.resolve('power.release', 'timeout');
     said(`Release ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
-  });
-
-  test(`Reboot (power): start "rebooting…", end "${outcome}"`, async () => {
-    let t = 0;
-    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
-    c.hello(HELLO);
-    const can = { ...ON, reboot: { legs: [1, 2] } };
-    c.frame(P('off'), can);
-    const b1 = byText(c.root, 'Reboot L1');
-    click(b1);
-    assert.equal(busy(b1), true);
-    said('Reboot L1: rebooting…');
-    if (outcome === 'shown') { confirmed({ power_can: { reboot: { legs: [2] } } }); c.frame(P('off'), { ...can, reboot: { legs: [2] } }); }
-    if (outcome === 'refused') refuseByHost({ type: 'power', action: 'reboot', leg: 1 });
-    if (outcome === 'timeout') inflight.resolve('power.reboot.1', 'timeout'); // the leg's own ask
-    said(`Reboot L1 ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
   });
 }
 
@@ -170,25 +155,8 @@ test('Take control of a lapsed lease (its key is claim, not claim.take): the end
   l.frame(confirmed({ lease: { holder: 7, who: 'bench', ttl: 0 } }));
   take.dispatchEvent(new Event('click'));
   assert.equal(busy(take), true, 'the one press of a lapsed lease asks (claim)');
-  said('Take control: taking…');
-  inflight.refuse('claim', null, {}, inflight.get('claim').ask);
+  said('Take control: Taking…');
+  inflight.refuse('claim', null, inflight.get('claim').ask);
   said('Take control refused');
-});
-
-test('a leg still asking keeps its button when the list of legs changes: the same node stays busy (no second start, focus kept)', async () => {
-  let t = 0;
-  const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
-  c.hello(HELLO);
-  c.frame(P('off'), { ...ON, reboot: { legs: [1, 2] } });
-  const b2 = byText(c.root, 'Reboot L2');
-  click(b2);
-  said('Reboot L2: rebooting…');
-  c.frame(P('off'), { ...ON, reboot: { legs: [1, 2, 3] } }); // a leg joins the list while leg 2 still asks
-  assert.ok(c.root.querySelectorAll('button').includes(b2), 'the same node: its focus and its busy wait stay (its label is busy text now)');
-  assert.equal(busy(b2), true, 'still busy');
-  assert.ok(byText(c.root, 'Reboot L3'), 'the new leg has its button');
-  inflight.resolve('power.reboot.2', 'timeout');
-  said('Reboot L2 timed out');
-  assert.equal(b2.textContent, 'Reboot L2', 'its label is back');
 });
 

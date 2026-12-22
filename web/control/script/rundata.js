@@ -5,6 +5,7 @@
 // of the other hub has a link to that hub's own routines page, where it is the hub's own (a page sends commands to one hub only: its line).
 import { bindLock, unbindLock } from '../gate/bind.js';
 import { arming, button, el, put } from '../ui.js';
+import { log } from '../plain.js';
 import { cmd } from '../proto/cmd.js';
 import { runFacts } from '../routinefacts.js';
 import { readHubs, readRun } from './hubdata.js';
@@ -34,7 +35,6 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
   let hubs = [], shown = null, seq = 0;
 
   const refuse = (r) => say.set(r.message, 'bad');
-  const unread = (why) => say.set(String(why?.message ?? why), 'bad');
 
   async function inspect(hub, run) {
     const mine = ++seq;
@@ -50,7 +50,8 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
     } catch (e) {
       if (mine === seq) {
         plot.draw(null);
-        unread(`${run.name}: ${e.message}`);
+        log(`run ${run.name}`, e.message);
+        say.set('Couldn\'t read this run', 'bad');
       }
     }
   }
@@ -60,7 +61,7 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
   const del = (hub, run) => (hub.self
     ? bindLock(button('Delete', () => {
       if (!arm.press(mark(hub, run))) {
-        say.set(`press Delete again to move ${run.name} (${hub.kind ?? hub.name}) to the trash`, 'warn');
+        say.set('Press Delete again', 'warn');
         return;
       }
       cmd.run(send, 'runs', 'delete', { name: run.name }, refuse); // (the hub tells the catalogue: main.js refreshes)
@@ -92,7 +93,8 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
     try {
       hubs = await read();
     } catch (e) {
-      unread(e);
+      log('runs', e.message);
+      say.set('Couldn\'t read the recordings', 'bad');
       return;
     }
     draw();

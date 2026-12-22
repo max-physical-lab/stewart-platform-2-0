@@ -18,11 +18,10 @@
 // A busy control (ui.js busyAnnounce while its command asks) swallows its clicks until the ask resolves, so a second press with other
 // values (a second Run with another script) is not sent while the first asks: intended, one ask at a time; the wait is bounded by the
 // policy timeout (a Run: planning, 120 s; a power press: ask, 2 s). The start and the end are announced once each (ui.js), not per update.
-// A reboot is asked per leg (askKey: 'power.reboot.<leg>'): two legs ask and are confirmed on their own, and the host's refusal names its leg
-// (verbs.refusal), so it ends exactly that leg's ask. A same-name Run is confirmed only by the run that
+// A same-name Run is confirmed only by the run that
 // began after the press (its pre is the run live at the press). A busy control's text wins over its owner's edit of it (hwc busy.js).
 import { policy } from '../policy.js';
-import { CONFIRM, askKey, confirmOf, keyOf } from './confirm.js';
+import { CONFIRM, confirmOf, keyOf } from './confirm.js';
 import { STOPPED, stateValue } from '../gate/powerstate.js';
 
 /** The words of the command that just ended, for its busy control's end (busyAnnounce): 'done' (the host showed it), 'refused', or
@@ -161,11 +160,11 @@ export function makeInflight(clock = realClock) {
       }
       return end(key, 'shown');
     },
-    /** The host refused the command: refused. Its refusal names the ask (the routing keys: the action, a reboot's leg; and `ask`, the
+    /** The host refused the command: refused. Its refusal names the ask (the action, and `ask`, the
      *  sequence cmd.run stamped, echoed by host/contract/verbs.py refusal), so it ends exactly that ask. A refusal with no ask, or with
      *  the seq of an older ask of the same key, ends nothing (the wait lapses). */
-    refuse(type, action = null, values = {}, ask = null, why = null) {
-      const key = askKey(type, action, values);
+    refuse(type, action = null, ask = null, why = null) {
+      const key = keyOf(type, action);
       const e = map.get(key);
       if (!Number.isInteger(ask) || ask < 1 || e?.ask !== ask)
         return false; // an older ask's refusal (or one with no ask) ends nothing
@@ -183,7 +182,7 @@ export function makeInflight(clock = realClock) {
     },
     /** The page stops waiting for the command with no outcome (a mode change, a new session, a send that threw). */
     /** The page did not send the command (the link down, or the send threw): nothing asks. A Stop keeps its entry as `dropped` with the
-     *  reason (its cue says "E-stop not sent: <why>"); any other ask is removed. A Stop that already ended keeps its outcome. */
+     *  reason (its cue says "E-stop not sent"); any other ask is removed. A Stop that already ended keeps its outcome. */
     drop(key, why = null) {
       const e = map.get(key);
       if (!e)

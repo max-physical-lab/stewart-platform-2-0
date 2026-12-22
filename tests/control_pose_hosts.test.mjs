@@ -10,7 +10,7 @@ test('no answer from the host: said, and nothing decided', async () => {
   await tick();
   await tick();
   assert.deepEqual(p.pose(), HOME);
-  assert.match(p.root.textContent, /the host did not answer: none in 5 s/);
+  assert.match(p.root.textContent, /Couldn't check the target/);
 });
 
 test('a dragged plate (follow): its standing at once; Stream sends none of its poses (the drag does), set() leads', async () => {
@@ -55,7 +55,7 @@ test('the walls reply is read as whose the target was when they were asked (aske
   ranges[5].dispatchEvent(new Event('input')); // the user's now (closes), no new ask yet
   await tick();
   p.ranges({ pose: held, refused: 'L1 R1 limit' }); // the reply to the ask above
-  assert.match(p.root.textContent, /outside the motion space: the platform rests here/);
+  assert.doesNotMatch(p.root.textContent, /Out of reach/, 'a refusal of the target the host was asked for is no mistake of the operator');
 });
 
 test('a pose the host refused: neither the target nor pending when it comes again (follow or set)', async () => {

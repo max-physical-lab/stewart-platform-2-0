@@ -47,7 +47,7 @@ export function makeDisturb(app, { send, desk, feed, router, gate }) {
     refresh();
   }
   // the pause is a standing state: the dock's note says "Resume to disturb" while it lasts. The line under the view is for a result
-  // or a refusal only (a red line here sat over the NOW footer at 1440x900, #241)
+  // or a refusal only (a red line here sat over the window below at 1440x900, #241)
   function refresh() {
     dock?.sync(lastUi, state);
   }

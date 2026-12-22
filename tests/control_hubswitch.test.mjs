@@ -42,7 +42,7 @@ test('a press on a machine of the page\'s build moves the line, not the page; an
   s.paint({ hubs: [sim, real] });
   const [a, b] = s.root.children;
   assert.equal(a.getAttribute('aria-current'), 'page');
-  assert.match(b.title, /^switch this tab to REAL/, 'a hub the press switches to in place says so');
+  assert.match(b.title, /^Switch to REAL/, 'a hub the press switches to in place says so');
   const press = (node, init = {}) => { const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }); node.dispatchEvent(e); return e.defaultPrevented; };
   assert.equal(press(b, { metaKey: true }), false, '⌘-click: a new tab, the browser\'s');
   assert.deepEqual(moved, []);
@@ -54,7 +54,7 @@ test('a press on a machine of the page\'s build moves the line, not the page; an
   s.paint({ hubs: [sim, { ...real, sha: 'b' }] });
   assert.equal(press(a), true, 'back to the page\'s own hub: its build');
   assert.deepEqual(moved, ['real', 'sim']);
-  assert.match(b.title, /^open REAL/, 'a hub of another build loads its page, and says so');
+  assert.match(b.title, /^Open REAL/, 'a hub of another build loads its page, and says so');
 });
 
 // #409: the page's hub served the page; the line (and so the switcher's poll) may be on its sibling
@@ -74,12 +74,12 @@ test('once the line is on the sibling, the page\'s own hub is the row it was ser
   assert.equal(b.getAttribute('aria-current'), 'page');
   assert.equal(a.dataset.tone, 'down');
   s.paint(doc('real')); // back up, same build
-  assert.match(a.title, /^switch this tab to SIM/, 'its link moves the line: the page\'s build was kept while it was away');
+  assert.match(a.title, /^Switch to SIM/, 'its link moves the line: the page\'s build was kept while it was away');
   s.paint(doc('real', {}, { sha: 'b' })); // REAL redeployed: the doc's own row is not the page's build
-  assert.match(a.title, /^switch this tab to SIM/, 'the page is still the build it was served by');
+  assert.match(a.title, /^Switch to SIM/, 'the page is still the build it was served by');
   assert.match(b.title, /^REAL: this tab/);
   s.paint(doc('real', { sha: 'b' })); // the page's hub redeployed: the tab still runs the old build
-  assert.match(a.title, /^open SIM/, 'a hub of another build loads its page');
+  assert.match(a.title, /^Open SIM/, 'a hub of another build loads its page');
 });
 
 test('by default the switcher fetches /api/hubs from the hub the line is on', async () => {

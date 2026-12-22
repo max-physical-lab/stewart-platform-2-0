@@ -14,8 +14,8 @@ const gateWith = (row, facts) => createGate(() => ({ up: true, paused: false, of
 const CASES = [
   // [label, facts, expected for a present non-stop row]
   ['paused', { paused: true }, WHY.paused],
-  ['leased', { lead: '#7 agent' }, LEASED('#7 agent')],
-  ['paused and leased', { paused: true, lead: '#7 agent' }, LEASED('#7 agent')],
+  ['leased', { lead: '#7 agent' }, LEASED],
+  ['paused and leased', { paused: true, lead: '#7 agent' }, LEASED],
   ['free', {}, null],
 ];
 
@@ -40,7 +40,7 @@ test('stop, row absent: never locked (the stop keys: power.stop, calrun.job.stop
 });
 
 test('the absent reason is the page\'s words, not the host\'s refusal', () => {
-  assert.equal(WHY.absent, 'Not available on this rig');
+  assert.equal(WHY.absent, 'Not available');
 });
 
 test('a stop with no row, in either spelling: never locked (the object form is the same control as the string)', () => {

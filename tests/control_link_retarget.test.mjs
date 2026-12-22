@@ -35,7 +35,7 @@ test('retarget drops the frames and messages the old line still held; the new li
     const b = sockets.at(-1);
     assert.notEqual(b, a);
     assert.equal(b.url, 'ws://h:8731/ws?progress=1&role=gui');
-    assert.deepEqual(got.slice(shown), ['down switching machine…'], 'nothing of the old line after the old frames shown: no frame, refusal or runs');
+    assert.deepEqual(got.slice(shown), ['down Switching…'], 'nothing of the old line after the old frames shown: no frame, refusal or runs');
     raf.splice(0).forEach((cb) => cb(0));
     assert.equal(got.length, shown + 1, 'and none of it later either');
     b.open();

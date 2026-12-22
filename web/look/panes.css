@@ -21,7 +21,7 @@
    40 px, at specificity [0,4,1]. The doubled .x is a plain specificity bump to [0,4,2] so this wins; it is not a selector distinction */
 body.phone .win button.x.x { min-height: 0; }
 
-/* Power: the state in the title, a dot per drive (small), a cell per drive */
+/* Machine: the state in the title, a line of progress, a dot per leg (small) or a cell per leg, what is wrong, the commands */
 .pword { font: var(--weight-strong) var(--text-ui) var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .pword.fine { color: var(--ok-ink); } .pword.hot { color: var(--warn-ink); }
 .pword.alarm { color: var(--bad-ink); } .pword.cool { color: var(--soft-ink); }
@@ -37,6 +37,15 @@ body.phone .win button.x.x { min-height: 0; }
 .legcell.on::after { background: var(--ok-ink); }
 .legcell.tripped { color: var(--bad-ink); } .legcell.tripped::after { background: var(--bad-ink); }
 .legcell.clearing::after { background: var(--warn-ink); }
+/* a leg whose position is lost: the one the alarm names */
+.legcell.lost { color: var(--bad-ink); font-weight: var(--weight-strong); box-shadow: inset 0 0 0 1px var(--bad-ink); }
+.legcell.lost::after { background: var(--bad-ink); } .legdots i.lost { background: var(--bad-ink); }
+.machine-line { display: flex; align-items: center; gap: var(--space-3); min-height: 1lh; font: var(--text-ui-s) var(--font-mono); color: var(--ink-muted); }
+.machine-line > .off:empty { display: none; }
+.machine-alarm { font-weight: var(--weight-strong); }
+/* a line with nothing to say keeps its node in the accessibility tree: a live region that appears with its text is not announced */
+.machine .note:empty { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.machine .cells.three { --btn-pad: 0 6px; }
 
 /* Target: an axis per row, its hue on the dot */
 .axes .row { grid-template-columns: 52px 1fr 54px; margin: 0; height: 24px; }
@@ -83,21 +92,6 @@ body.phone .win button.x.x { min-height: 0; }
   font: var(--text-label) var(--font-mono); color: var(--ink-muted); }
 .readout.four { grid-template-columns: repeat(2, auto); row-gap: 2px; }
 .readout b { color: var(--ink); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
-
-/* Now: one word in its state's color (--state, panels/now.js) */
-.now { --state: var(--panel-ink); }
-.now .ringbox { display: grid; place-items: center; margin: -2px 0 2px; }
-/* the ring's SVG: its text is in the ring's own units, the scale's sizes */
-.now .ring .track { fill: none; stroke: var(--panel-grid); stroke-width: 6; }
-.now .ring .arc { fill: none; stroke: var(--state); stroke-width: 6; stroke-linecap: round;
-  transition: stroke 240ms, stroke-dasharray 120ms linear; }
-.now .ring .word { fill: var(--state); font: var(--weight-strong) var(--text-data) var(--font-mono); letter-spacing: 0.04em; transition: fill 240ms; }
-.now .ring .sub { fill: var(--panel-muted); font: var(--text-micro) var(--font-mono); }
-.now .state { color: var(--state); transition: color 240ms; }
-.now .big.state { margin: 2px 0 var(--space-2); text-transform: uppercase; }
-.now .say { margin: var(--space-3) 0 2px; color: var(--panel-ink); opacity: 0.85; }
-.now .alarm { color: var(--red); }
-.now .alarm:empty { display: none; }
 
 /* Pose · Cranks */
 .vpose { display: grid; grid-template-rows: 1fr 1fr; gap: var(--gap); }
@@ -155,7 +149,6 @@ canvas[data-cur=hands] { cursor: grab; }
 .lword.cool, .mpill.cool { color: var(--soft-ink); } .mpill.alarm { color: var(--bad-ink); }
 .machine-edge { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 1000; pointer-events: none; background: var(--sky); }
 .machine-edge[data-kind="emu"] { background: var(--amber, var(--warn-ink)); } .machine-edge[data-kind="real"] { background: var(--red); }
-.card .reboot { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* kept from hwc's components.css (babd458; its later revision removed them): a card's hint, and the Target sliders' band
    (control/band.js: the track painted with the host's walls; stale = the band shown is for another target) */

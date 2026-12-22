@@ -30,7 +30,7 @@ test('modeList: the host\'s modes, in its order, as the bar takes them', () => {
 
 test('gate: ok, or the missing words joined; a mode the document lacks may not run', () => {
   assert.deepEqual(gate(READY, 'move'), { ok: true, missing: [], why: null });
-  assert.equal(gate(READY, 'balance').why, 'not on the real machine yet; no camera');
+  assert.equal(gate(READY, 'balance').why, 'Not allowed yet');
   assert.equal(gate(READY, 'nosuch').ok, false);
   assert.equal(gate(null, 'idle').ok, false);
 });
@@ -42,7 +42,7 @@ test('a mode not ready is disabled with the host\'s words; the gate\'s reason co
   const byReadiness = (readiness, row = null) => (key) => row ?? gate(readiness, key.slice('mode:'.length)).why;
   lockModes(b, byReadiness(READY));
   assert.deepEqual([locked(idle), locked(move), locked(balance)], [false, false, true]);
-  assert.equal(balance.title, 'not on the real machine yet; no camera');
+  assert.equal(balance.title, 'Not allowed yet');
   assert.equal(move.title, 'manual: set a target, then Go');
   lockModes(b, byReadiness(READY, 'Paused: Resume first'));
   assert.ok([idle, move, balance].every((p) => locked(p) && p.title === 'Paused: Resume first'));

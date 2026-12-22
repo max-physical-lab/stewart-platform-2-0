@@ -124,31 +124,24 @@ const verbOfBound = (first) => {
 
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
-  'calibrate/history.js': 3, 'calibrate/job.js': 3, 'calibrate/legs.js': 1, 'calibrate/vision.js': 4, 'calibrate/wiring.js': 1,
-  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/recorder.js': 4, 'power/recovery.js': 1, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
+  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/recorder.js': 4, 'power/recovery.js': 2, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
   'panels/fan.js::${type}.set': 'the fan and lamp rows\' switch (tagged fan.set / light.set in fanPanel) and level slider (the kit slider\'s range, no tag of its own: a verb has one tagged control); both send <type>.set',
   'panels/fan.js::${type}.get': 'the fan and lamp rows\' Read button (tagged fan.get / light.get in fanPanel, passed to the row as tags.get); it sends <type>.get',
-  'calibrate/legs.js::calrun.current': 'the legs card\'s current button: its builder sends calrun.current (legs.js one sender)',
-  'calibrate/vision.js::cal.vision.live': 'the Live switch\'s button b: each Live | Off button sends cal.vision.live (vision.js)',
   'console/rate.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
   'scriptcard.js::script': 'Run: runBtn is built by the card; its run() sends script (bound at the button)',
 };
 // the cmd.run sites the gate does not bind, pinned by file, enclosing function and verb (the key) with the reason
 const EXEMPT = {
-  'calibrate/legs.js::out::?': 'the legs card\'s one sender (out): Set is bound where built (calibrate/legs.js bindLock)',
-  'calibrate/panel.js::read::?': 'read(action): the gate asks gate.why(`cal.${action}`) on the line before the send (a template key: the guard reads literal keys only)',
-  'calibrate/vision.js::onChange::cal.vision.live': 'the Live switch\'s onChange: each of its Live | Off buttons is bound (bindLock in vision.js); the switch is built before its change',
-  'calibrate/vision.js::onChange::calrun.vision.follow': 'the Follow toggle\'s onChange: the toggle is bound after it is built (bindLock on follow.root)',
   'lease.js::(anon)::?': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
   'script/main.js::listRuns::runs.list': 'the routines page\'s read of the catalogue (runs list): free and taken while paused (verb table), so only the link holds it; the page sends it at each hello and after a recording',
   'script/compileloop.js::fire::routines.compile': 'a compile is a read of the host\'s planner (lease free, paused ok, nothing driven): it is asked at each pause in editing, and its answer is the form\'s verdict; Save and Run are the gated commands',
   'lease.js::renew::claim': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
   'page.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
   'panels/fan.js::ask::?': 'the Fan card\'s one sender (ask): the switch and the level slider (fan.set) and Read (fan.get) are bindLock\'d where built (panels/fan.js)',
-  'power.js::act::?': 'the power card\'s one sender (act): Enable, Clear, Release and Reboot are locked in paint() from the gate (gate.why in paint)',
+  'power.js::act::?': 'the power card\'s one sender (act): Enable, Clear and Release are locked in paint() from the gate (gate.why in paint); E-stop is never locked',
   'scriptcard.js::stop::stopScript': 'Stop\'s callback: stopBtn is bindLock\'d with its verb (stopScript, a stop: never locked, DV8)',
   'sync.js::askRanges::ranges': 'the sliders\' reachable-interval query, not a control (the sliders are locked by the pose)',
 };
@@ -181,7 +174,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 27);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 16);
 });
 
 test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {
