@@ -17,7 +17,7 @@ from host.served.rtrun import RtRunner
 from host.session import machsel
 from tests.emufix import SCALE, powered
 from tests.realws import enable_at_rest
-from tests.rtstub import sp2_daemon_binary
+from tests.rtstub import sp2_daemon_binary, trip_jump_guard
 from tests.waiting import wait_until
 
 
@@ -43,12 +43,10 @@ def _tripped(
         assert s.wait_driving()
         client = s.machine.client
         assert client is not None
-        # A trajectory whose first pose is 10 mm from the platform's (5 deg of crank against the guard's 2 deg a tick): the daemon's jump guard trips
-        # on its first tick, by the daemon's own judgement. (The emulator's `fault 1 turn 1` was tried and dropped: the board goes to state `fault` on it at
+        # The daemon's own judgement. (The emulator's `fault 1 turn 1` was tried and dropped: the board goes to state `fault` on it at
         # once, and whether the daemon still sees one driven relabel frame first is a race; red in 4 of 5 runs, trace in job 33550,
         # max-physical-lab/stewart-platform-2-0#1492.)
-        client.load_trajectory(1, 1.0 / 400.0, [[0.0, 0.0, 10.0, 0.0, 0.0, 0.0]] * 20)
-        client.rpc("start_trajectory")
+        trip_jump_guard(client)
         wait_until(lambda: bool(calls), 10.0, "the daemon's trip at the seam", clock=s.clock)
         yield s, runner, calls
     finally:
