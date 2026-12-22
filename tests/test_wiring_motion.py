@@ -379,7 +379,11 @@ def test_a_probe_cut_short_is_not_analysed_and_released_from_where_it_stopped(mo
 
 
 def test_a_release_refused_as_moving_is_tried_again(monkeypatch, tmp_path):
-    hub = FakeHub(release_raises=[Refused("release: the platform is moving (stop, let it come to rest)", re="power", code="moving")])
+    hub = FakeHub(
+        release_raises=[
+            Refused("release: the platform is moving (stop, let it come to rest)", re="power", code="moving")
+        ]
+    )
     _, code = _run(monkeypatch, tmp_path, hub)
     assert code == WM.PASS and hub.calls.count("release") == 2 and _off(hub)
 
