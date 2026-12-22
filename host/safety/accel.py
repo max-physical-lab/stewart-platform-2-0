@@ -15,7 +15,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from host.base.crankpath import Reach, crank_path  # noqa: F401 — the pose path through the IK (re-exported)
+from host.base.crankpath import Reach, crank_path  # the pose path through the IK (host/base/crankpath.py)
 
 A_MOTOR_BOUND = 86650.0  # deg/s²: the motor's bound (0.8·amax/N, the drive model's row 6)
 A_CLEAN_OBS = 5000.0  # deg/s²: the largest camera-checked clean level
