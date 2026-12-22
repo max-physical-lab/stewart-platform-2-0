@@ -124,7 +124,7 @@ const verbOfBound = (first) => {
 
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
-  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/recorder.js': 4, 'power/recovery.js': 2, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
+  'console/rate.js': 1, 'panels/fan.js': 2, 'panels/recorder.js': 4, 'power/recovery.js': 3, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {

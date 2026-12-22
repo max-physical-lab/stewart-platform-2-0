@@ -18,6 +18,7 @@ const VERB_LABELS_OK = {
 };
 const LABEL_VERBS_OK = {
   Stop: 'two stops, each under its own card\'s title: the Machine window\'s Calibrate Stop (calrun.job.stop, power/recovery.js) and the Script card\'s Stop (stopScript)',
+  '×': 'two crosses, each named by its aria-label: a ball\'s (sim.remove) and the rotation warning\'s (calrun.dismiss, power/recovery.js)',
 };
 
 // the tags with no literal label: their node is a variable a caller or a kit builds (its words are that builder's), by file and verb
@@ -28,10 +29,8 @@ const NULL_OK = {
   'disturb/guia.js sim.disturb': 'the action row: tag(el(…, grid.root), …), each tile\'s word is ACTIONS (see the Disturb test below)',
   'disturb/guia.js sim.stream': 'the action grid: tag(grid.root, …), each tile\'s word is ACTIONS (see the Disturb test below)',
   'modeswitch.js mode': 'the mode segs: tag(s ? s.root : …, …), the mode names are the host\'s (modereg.py)',
-  'panels/fan.js fan.set': 'the fan and lamp switches: tags.set(sw.root), its word is the kit toggle\'s (Fan, Lamp)',
-  'panels/fan.js fan.get': 'the fan Read button: tags.get(button(…)) in outputRow, its word is that row\'s',
-  'panels/fan.js light.set': 'the lamp switch: tags.set(sw.root), its word is the kit toggle\'s (Lamp)',
-  'panels/fan.js light.get': 'the lamp Read button: tags.get(button(…)) in outputRow, its word is that row\'s',
+  'panels/fan.js fan.set': 'the fan and lamp switches: mark(sw.root), its word is the kit toggle\'s (Fan, Lamp)',
+  'panels/fan.js light.set': 'the lamp switch: mark(sw.root), its word is the kit toggle\'s (Lamp)',
   'pause.js sim.pause': 'the Pause button: tag(pauseT.root, …), its word is the pause kit\'s',
 };
 // a floor: the labelled tags the page has (a scanner that reads fewer than these has lost its reach, and the test would pass empty)
