@@ -218,7 +218,7 @@ fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
         len: 1,
         id: 7,
     };
-    let v_deg = 200.0;
+    let v_deg: f64 = 200.0;
     eng.raw_vel = [v_deg.to_radians(); LEGS];
     eng.last_raw_q = eng.q;
     eng.last_raw_t = t;
