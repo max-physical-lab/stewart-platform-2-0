@@ -387,7 +387,7 @@ def test_a_pipe_held_by_a_detached_process_fails_the_stage_and_the_log_says_it_i
 def test_a_stage_a_unit_test_runs_is_not_backfilled_into_the_history(tmp_path, monkeypatch):
     """#320: a stage run under a test (PYTEST_CURRENT_TEST) writes no record, and its status file says so: the backfill, run later outside any
     test, must not turn it into one (the stage records of tests/test_lane.py reached the real ledger that way)."""
-    hist = sys.modules["estimate_history"]  # (stages imports the module by its bare name)
+    hist = sys.modules["estimates.estimate_history"]  # (stages imports it as estimates.estimate_history)
     monkeypatch.setenv("SP2_ESTIMATE_DIR", str(tmp_path / "est"))
     monkeypatch.setattr(hist, "root", lambda: tmp_path)  # the backfill reads design/out/stages/jobs under this root
     out = tmp_path / "design" / "out" / "stages" / "jobs" / "j1"
