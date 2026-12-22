@@ -44,8 +44,9 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     # uv: ruff format rewrites nothing; source.affected reaches one test. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
     (bin_dir / "uv").write_text('#!/bin/sh\ncase "$*" in *source.affected*) echo tests/test_x.py ;; esac\nexit 0\n')
-    # test_rc -1: the first `test` fails naming the one reached file, the rerun passes (a load-sensitive test)
-    first_rc, then_rc = (1, 0) if test_rc == -1 else (test_rc, test_rc)
+    # test_rc -1: the first `test` fails naming the one reached file, the rerun passes (a load-sensitive test);
+    # -5: the first `test` runs nothing in that file (5), the timing task then passes
+    first_rc, then_rc = {-1: (1, 0), -5: (5, 0)}.get(test_rc, (test_rc, test_rc))
     (bin_dir / "jobdesk").write_text(
         '#!/bin/sh\ncase $1 in test|timing) ;; *) exit 0 ;; esac\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
         f'if [ -f "$d/ran" ]; then exit {then_rc}; fi\ntouch "$d/ran"\n'
@@ -246,3 +247,13 @@ def test_ship_sends_a_reached_file_of_timing_tests_to_the_timing_task(tmp_path: 
     ran = (tmp_path / "bin/test.log").read_text().splitlines()
     assert "timing tests/test_x.py" in ran
     assert not any(line.startswith("test ") and "tests/test_x.py" in line for line in ran)
+
+
+def test_ship_sends_a_reached_file_that_ran_nothing_to_the_timing_task(tmp_path: Path):
+    """A file whose tests are marked timing one by one (no pytestmark) ends `jobdesk test` with 5; it goes to the
+    timing task instead of refusing the ship. Mutant: rc 5 counted red (the ship refuses)."""
+    r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n", test_rc=-5)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    ran = (tmp_path / "bin/test.log").read_text().splitlines()
+    assert ran[-1] == "timing tests/test_x.py", ran
+    assert not any("one rerun" in line for line in ran), ran
