@@ -17,7 +17,7 @@ media = "1 MB"
 [[zone]]
 id = "build"
 caption = "1 · BUILD  建置（離線）"
-paths = ["twin", "space", "source", "control", "mech", "kin"]
+paths = ["twin", "space", "source", "assets", "control", "mech", "kin"]
 
 [[zone]]
 id = "host"
@@ -38,7 +38,7 @@ paths = ["host/emu", "firmware", "plant", "hw"]
 [[zone]]
 id = "around"
 caption = "5 · AROUND IT  周邊"
-paths = ["tests", "conftest.py", "tools", "deploy", "core", "design", "docs", ".dependency-cruiser.cjs", ".dependency-cruiser.control.cjs", "eslint.config.mjs", "rust-toolchain.toml"]
+paths = ["tests", "conftest.py", "tools", "deploy", "core", "estimates", "design", "docs", ".dependency-cruiser.cjs", ".dependency-cruiser.control.cjs", "eslint.config.mjs", "rust-toolchain.toml"]
 
 # Who answers for which code (codemap's Owners layer). The longest matching path wins; no paths = works across the whole map.
 # Roles: the user sets direction and approves; Agent0 judges and coordinates; jobdesk runs everything; A1–A10 develop.
