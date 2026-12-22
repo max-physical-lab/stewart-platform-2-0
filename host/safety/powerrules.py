@@ -314,13 +314,7 @@ def _only_step(v: View, c: Ctx, waiting: WaitingLike | None = None) -> list[str]
             )
             else ["power motor on"]
         )
-    if (
-        v.held
-        and held_code(v.held) == "rotation_alarm"
-        and v.state in ("off", "stopped", "on")
-        and v.reads_all
-        and v.qok == QOK_ALL
-    ):
+    if _rotation_alarmed(v):
         return [*(["cal recalibrate"] if v.recal is not None else []), "cal dismiss"]
     if _turns_doubted(v, c):
         if v.recal is not None:
@@ -328,6 +322,13 @@ def _only_step(v: View, c: Ctx, waiting: WaitingLike | None = None) -> list[str]
         if c.kind == "emu":  # (no calibration file to re-zero: a new emulator is the way, #866)
             return ["sim reset"]
     return None
+
+
+def _rotation_alarmed(v: View) -> bool:
+    """Every leg reads, off, stopped or on, and what holds the machine is the rotation alarm."""
+    if v.state not in ("off", "stopped", "on") or v.qok != QOK_ALL or not v.reads_all:
+        return False
+    return bool(v.held) and held_code(v.held) == "rotation_alarm"
 
 
 def _turns_doubted(v: View, c: Ctx) -> bool:

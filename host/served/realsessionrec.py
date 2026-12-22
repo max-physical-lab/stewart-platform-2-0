@@ -189,18 +189,23 @@ def watch(live) -> None:
         and live.recs.recording is None
         and (rec is None or rec.motion.over(live.session.host.t) or live.session.host.t - rec.t0 > MAX_S)
     ):
-        if rec is None and time.monotonic() < live.recs.auto_retry_t:
-            return
-        try:
-            roll_auto(live, rec)  # (None, or the one that is over)
-        except Exception as e:  # noqa: BLE001 a recording that fails never holds the machine (the watchdog's own failure would): told once per RETRY_S
-            live.recs.auto_retry_t = time.monotonic() + RETRY_S
-            live._out(
-                {
-                    "type": "error",
-                    "message": f"automatic recording: {type(e).__name__}: {e}; tried again in {RETRY_S:g} s",
-                }
-            )
+        _try_roll(live, rec)
+
+
+def _try_roll(live, last) -> None:
+    """`roll_auto` for the watchdog: `last` is None, or the stretch that is over. One that could not attach waits RETRY_S."""
+    if last is None and time.monotonic() < live.recs.auto_retry_t:
+        return
+    try:
+        roll_auto(live, last)
+    except Exception as e:  # noqa: BLE001 a recording that fails never holds the machine (the watchdog's own failure would): told once per RETRY_S
+        live.recs.auto_retry_t = time.monotonic() + RETRY_S
+        live._out(
+            {
+                "type": "error",
+                "message": f"automatic recording: {type(e).__name__}: {e}; tried again in {RETRY_S:g} s",
+            }
+        )
 
 
 def powered(live) -> bool:
