@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fakeClock } from './control_fakes.mjs';
 
+const { policy } = await import('../web/control/policy.js');
 const { ARM_MS } = await import('../web/control/power.js');
 const { createGate } = await import('../web/control/gate/gate.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
@@ -43,6 +44,17 @@ test('Release: the first press arms, a second within ARM_MS sends once; a late s
   rel.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'release' }]);
   assert.equal(rel.textContent, 'Releasing…', 'the sending press is busy until the frame shows the drives off (inflight)');
+});
+
+test('Release stays locked through the instants a routine rests as it turns round, and opens once the cranks have rested', () => {
+  const { c, tick } = card();
+  const rel = byLabel(c.root, 'Release'), at = (ms, release) => { tick(ms); c.frame(liveFrame(P('on'), { ...ON, release })); return locked(rel); };
+  assert.equal(at(0, 'moving'), true);
+  assert.equal(at(50, null), true, 'an instant of rest');
+  assert.equal(rel.title, 'the platform is moving (stop, let it come to rest)');
+  assert.equal(at(50, 'moving'), true);
+  assert.equal(at(policy.release.rest - 1, null), true);
+  assert.equal(at(1, null), false);
 });
 
 test('no Force… on the card: a release has no pose guard to force', () => {
