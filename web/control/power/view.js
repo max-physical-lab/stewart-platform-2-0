@@ -11,9 +11,15 @@ const VIEW = Object.freeze({
   [FAULT]: { text: 'safety stop', tone: 'alarm' },
 });
 
+const MOTORS_ON = Object.freeze([STOPPED_STATE, FAULT]);
+/** Stopped, by a press or by a guard, with the motors still holding the plate: not off, and nothing to turn on. */
+export const stillOn = (p) => !!p && p.motor !== 'off' && MOTORS_ON.includes(p.state) && p.drives.includes('on');
+
 /** @param {{ state: string, drives: string[], motor?: string }} p host.power */
 export function powerView(p) {
   if (p.motor === 'off' && !p.drives.includes('on'))
     return { text: 'motor off', tone: 'cool' }; // the supply's switch: whatever the drives' last state says
+  if (stillOn(p))
+    return { ...VIEW[p.state], text: `${VIEW[p.state].text}, motors on` };
   return VIEW[p.state] ?? { text: 'unknown', tone: 'alarm' };
 }

@@ -34,6 +34,7 @@ CASES = [
     ("position_lost", Facts(state="on", qok=0b011111)),  # on, a leg reset: not "on, holding"
     ("position_lost", Facts(state="off", qok=0b111011, held="turn_doubt: x")),
     ("turn_doubt", Facts(state="off", held="turn_doubt: continuity leg 3 k=+1")),
+    ("rotation_alarm", Facts(state="stopped", held="rotation_alarm: x", tripped="x")),
     ("cal_pending", Facts(state="stopped", held="cal_pending: rezero 7 outcome unknown")),
     ("off", Facts(state="off")),
     (

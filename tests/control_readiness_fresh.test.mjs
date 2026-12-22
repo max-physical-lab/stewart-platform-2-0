@@ -10,7 +10,7 @@ import { useVerbRows } from './control_rows.mjs';
 
 useVerbRows(); // the host's hello.verbs (the mode row): a row absent on this rig is hidden, not locked (gate.js, cb214cc3)
 
-const OFF = 'Enable first';
+const OFF = 'Enable or resume first';
 const helloReady = { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } };
 const pushedOn = { rev: 2, modes: { balance: { ok: true, missing: [] } } };
 

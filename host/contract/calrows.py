@@ -165,6 +165,17 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
+        "dismiss",
+        drives=True,
+        lease="lease",
+        widget="cal-dismiss",
+        cli="cal dismiss",
+        summary="dismiss the rotation alarm (`held` rotation_alarm: the plate IMU turned and the cranks did not) when the machine itself was turned: "
+        "motion is allowed again, with no calibration; nothing moves, no zero is written and the drives stay as they are (stopped: `power enable` "
+        "next). Refused for any other hold, and when a leg's position was lost since: `cal recalibrate`",
+    ),
+    Verb(
+        "calrun",
         "job.stop",
         drives=True,
         lease="free",

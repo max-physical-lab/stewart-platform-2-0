@@ -12,7 +12,7 @@ pub struct TelemetrySnapshot {
     pub board_state: u8,
     pub mode_kind: ModeKind,
     pub qok: u8,
-    pub flags: u8, // bit0: link_up, bit1: unreachable, bit2: lost_pose, bit3: stream_expired, bit4: trim_frozen, bit5: tripped, bit6: clearable
+    pub flags: u8, // bit0: link_up, bit1: unreachable, bit2: lost_pose, bit3: stream_expired, bit4: trim_frozen, bit5: tripped, bit6: clearable, bit7: the trip is the gyro guard's
     pub drives_packed: u16, // 2 bits per leg: 0=On, 1=Off, 2=Tripped, 3=Clearing
     pub back_byte: u8, // bit7: has_pings, bits0..5: back_mask (0 when firmware has no pings)
     pub pose: [f64; LEGS],

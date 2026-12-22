@@ -32,7 +32,13 @@ function lostLegs(legs) {
   return legs.length === 1 ? `Leg ${legs[0]} position lost` : `Legs ${legs.join(', ')} position lost`;
 }
 
-/** The alarm of a frame: {text, fix} (fix: Calibrate is the way out), null when nothing is wrong. */
+// a standing hold's code: the prefix of host.power.held (host/safety/powerrules.py held_code); the text after it is the CLI's
+const HOLDS = Object.freeze({ rotation_alarm: { text: 'Machine turned, or a leg slipped', fix: false, dismiss: true },
+  turn_doubt: { text: 'Position not confirmed', fix: true } });
+/** The code of the hold that refuses every motion, null while none stands. */
+export const holdOf = (f) => f.host.power?.held?.split(':', 1)[0] ?? null;
+
+/** The alarm of a frame: {text, fix, dismiss} (fix: Calibrate is the way out; dismiss: the operator may wave it off), null when nothing is wrong. */
 export function trouble(f) {
   const { folded, lost, zeros } = f.host;
   if (folded)
@@ -41,7 +47,23 @@ export function trouble(f) {
     return { text: lostLegs(zeros?.legs), fix: true };
   if (lost && f.host.power?.motor !== 'off' && ![OFF, BOOTING].includes(stateOf(f))) // motors with no power give no angles: nothing is wrong
     return { text: 'Position unknown', fix: true };
-  return stateOf(f) === FAULT ? { text: 'Safety stop', fix: false } : null;
+  if (stateOf(f) === FAULT)
+    return { text: 'Safety stop', fix: false };
+  const hold = holdOf(f);
+  if (hold !== null && Object.hasOwn(HOLDS, hold))
+    return HOLDS[hold];
+  return null;
+}
+
+/** The × of an alarm the operator can explain: the machine was turned by hand, no leg slipped. */
+export function dismissButton({ send, gate, refuse }) {
+  const node = bindLock(tag(button('×', () => {
+    cmd.run(send, 'calrun', 'dismiss', {}, refuse);
+  }, { title: 'I turned it: clear this' }), 'calrun.dismiss', 'cal-dismiss'), gate, 'calrun.dismiss');
+  node.classList.add('dismiss');
+  node.setAttribute('aria-label', 'Clear this warning');
+  node.hidden = true;
+  return node;
 }
 
 /** The two faces of the one button: `start` and `stop`. */

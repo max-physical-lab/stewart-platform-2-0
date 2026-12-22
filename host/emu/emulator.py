@@ -171,7 +171,7 @@ class Emulator:
         }
 
     def command(self, line: str) -> None:
-        """`fault <leg> <kind> [off]`, `fault <leg> turn <k>`, `fault <leg> relabel <k>` or `reboot <cause>`, applied by the serving thread."""
+        """`fault <leg> <kind> [off]`, `fault <leg> turn <k>`, `fault <leg> relabel <k>`, `spin <deg/s>` or `reboot <cause>`, applied by the serving thread."""
         self.cmds.put(line)
 
     def _apply(self, line: str) -> None:
@@ -186,6 +186,12 @@ class Emulator:
             self.board.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
         elif a[0] == "ec":  # a bus's error counters (the mock of the G474's ECR): ec <bus> <tec> <rec>
             self.board.app.set_ec(int(a[1]), int(a[2]), int(a[3]))
+        elif (
+            a[0] == "spin"
+        ):  # the whole machine turned about the vertical (0: put down again); only the plate's gyro sees it
+            if not (esp := [x for x in self.wires if hasattr(x, "spin")]):
+                raise ValueError("spin: the crude plant has no plate IMU (--plant mujoco)")
+            esp[0].spin[2] = math.radians(float(a[1]))
         elif a[0] == "reboot":
             self.board.reboot(int(a[1]))
         elif (
@@ -209,7 +215,7 @@ class Emulator:
             print("EMU_DISTURB " + json.dumps(reply), flush=True)
         else:
             raise ValueError(
-                f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | fault <leg> relabel <k> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>"
+                f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | fault <leg> relabel <k> | spin <deg/s> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>"
             )
 
     def _plant_now(self) -> float:
