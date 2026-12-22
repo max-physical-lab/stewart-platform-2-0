@@ -32,8 +32,9 @@ export function pageControls(windows = null, root = document) {
   return out;
 }
 
-/** @param {{ windows?: any, controls?: () => { node: any, name: string, where: string, hint: string }[] }} [o] windows: {item, open} of library.js tabs */
-export function palette({ windows = null, controls = () => pageControls(windows) } = {}) {
+/** @param {{ windows?: any, controls?: () => { node: any, name: string, where: string, hint: string }[], leave?: () => void }} [o] windows: {item, open} of
+ *  library.js tabs; leave: ends what has the page to itself (a recording playing), so the control picked is on show */
+export function palette({ windows = null, controls = () => pageControls(windows), leave = () => {} } = {}) {
   // the kit's text field: its label is hidden (aria-label "command"); the box keeps the palette's own class
   const field = textField({ label: { text: 'command', hidden: true }, placeholder: 'Find a control…', attrs: { class: 'pal-q' },
     onInput: () => {
@@ -60,6 +61,7 @@ export function palette({ windows = null, controls = () => pageControls(windows)
   }
   function pick({ node }) {
     close();
+    leave();
     const win = node.closest('.win');
     if (win)
       windows?.open(idOf(win));

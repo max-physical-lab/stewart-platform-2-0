@@ -1,5 +1,5 @@
 // The Fan card (web/control/panels/fan.js): its verbs' messages, and that what it shows is the board's answer (a `fan` message), never what was pressed:
-// the switch is as the board last said until an answer comes, the slider follows the board, a refusal says so and forgets the state, and the card waits
+// the switch is as the board last said until an answer comes, the output follows the hand on its slider, a refusal says so and forgets the state, and the card waits
 // for the gate like any control (paused: locked; the crank rig has the rows too: the fan is the G474's board, not the platform's).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,16 +53,61 @@ test('the switch asks for the level on, and for 0 off; it is repainted from the 
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
 });
 
-const release = (t, v) => { t.range.value = v; t.range.dispatchEvent(new Event('input')); t.range.dispatchEvent(new Event('change')); };
+const drag = (r, ...vs) => { for (const v of vs) { r.value = String(v); r.dispatchEvent(new Event('input')); } };
+const release = (r) => r.dispatchEvent(new Event('change'));
+const lit = (level, action = 'set') => ({ type: 'light', action, ok: true, data: { level } });
 
-test('the level is sent on release only while the fan is on, and the slider follows what the board reports', () => {
+test('the lamp follows the hand: a level goes at once, the newest when it is answered, none in between; the one let go of is the one kept', () => {
+  const t = build(), lamp = t.root.querySelectorAll('input[type=range]')[1];
+  const sent = () => t.sent.splice(0).map(({ type, action, level, live }) => ({ type, action, level, live }));
+  t.panel.reply(lit(0.5, 'get'));
+  drag(lamp, 0.51);
+  assert.deepEqual(sent(), [{ type: 'light', action: 'set', level: 0.51, live: true }]);
+  drag(lamp, 0.52, 0.55, 0.6);
+  assert.deepEqual(sent(), [], 'one is on its way: the rest wait, and only the newest of them');
+  t.panel.reply(lit(0.51));
+  assert.deepEqual(sent(), [{ type: 'light', action: 'set', level: 0.6, live: true }]);
+  assert.equal(Number(lamp.value), 0.6, 'an answer never pulls the slider from under the hand');
+  release(lamp);
+  t.panel.reply(lit(0.6));
+  assert.deepEqual(sent(), [{ type: 'light', action: 'set', level: 0.6, live: undefined }]);
+  t.panel.reply(lit(0.6));
+  assert.deepEqual(sent(), []);
+});
+
+test('the hand turns an output on from off, and off at 0; the switch then brings back a level', () => {
   const t = build();
-  release(t, '0.8');
-  assert.equal(t.sent.length, 0, 'a level set while the fan is off waits for the switch');
-  t.panel.reply(answer('get', board(145, 0.145, false, 0.5)));
-  assert.equal(Number(t.range.value), 0.5, 'the slider shows the board\'s level');
-  release(t, '0.8');
-  assert.deepEqual(t.sent.splice(0).map(({ type, action, level }) => ({ type, action, level })), [{ type: 'fan', action: 'set', level: 0.8 }]);
+  t.panel.reply(answer('get', board(0)));
+  drag(t.range, 0.2);
+  assert.deepEqual(t.sent.splice(0).map((m) => m.level), [0.2]);
+  t.panel.reply(answer('set', board(125, 0.16, true, 0.2)));
+  assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'true');
+  drag(t.range, 0);
+  assert.deepEqual(t.sent.splice(0).map((m) => m.level), [0]);
+  t.panel.reply(answer('set', board(0, 0, false, 0)));
+  release(t.range);
+  t.panel.reply(answer('set', board(0, 0, false, 0)));
+  t.sent.splice(0);
+  assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
+  t.press('Fan');
+  assert.deepEqual(t.sent.splice(0).map((m) => m.level), [0.5]);
+  assert.equal(Number(t.range.value), 0.5);
+});
+
+test('a refused level drops what the hand asked meanwhile, and the next move is sent again', () => {
+  const t = build();
+  drag(t.range, 0.3, 0.4);
+  const [first] = t.sent.splice(0);
+  inflight.refuse('fan', 'set', first.ask, 'no');
+  assert.deepEqual(t.sent, []);
+  drag(t.range, 0.45);
+  assert.deepEqual(t.sent.splice(0).map((m) => m.level), [0.45]);
+});
+
+test('the slider starts where the board is', () => {
+  const t = build();
+  t.panel.reply(answer('get', board(145, 0.145, false, 0.35)));
+  assert.equal(Number(t.range.value), 0.35);
 });
 
 test('each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits', () => {
@@ -92,7 +137,6 @@ test('a refusal (the G474 did not answer, an old firmware) is said on the card a
 
 test('the lamp row: its switch and brightness ask light.set, and it shows the board\'s duty', () => {
   const t = build();
-  const lit = (level) => ({ type: 'light', action: 'set', ok: true, data: { level } });
   const range = t.root.querySelectorAll('input[type=range]')[1];
   t.press('Lamp');
   assert.deepEqual(t.sent.splice(0).map(({ type, action, level }) => ({ type, action, level })), [{ type: 'light', action: 'set', level: 0.5 }]);
@@ -100,6 +144,6 @@ test('the lamp row: its switch and brightness ask light.set, and it shows the bo
   assert.equal(t.button('Lamp').getAttribute('aria-pressed'), 'true');
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
   assert.equal(t.root.querySelectorAll('output')[1].textContent, '50 %');
-  range.value = '0.2'; range.dispatchEvent(new Event('input')); range.dispatchEvent(new Event('change'));
+  drag(range, 0.2);
   assert.deepEqual(t.sent.splice(0).map(({ type, level }) => ({ type, level })), [{ type: 'light', level: 0.2 }]);
 });

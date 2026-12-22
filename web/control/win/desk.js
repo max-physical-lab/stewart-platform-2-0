@@ -270,6 +270,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     r.addEventListener('pointerdown', () => lift(w), true);
     if (layoutOf(id)?.safety)
       setVar(r, '--win-z', 1000);
+    r.toggleAttribute('data-recorded', !!layoutOf(id)?.recorded);
     setSize(w, layoutOf(id)?.size ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again; a user's window keeps its corner, and what it then covers gives way (a strip tile: the strip does)

@@ -8,6 +8,10 @@ import { log } from '../plain.js';
 import { playbar } from './bar.js';
 import { history, loadFrames, runOf } from './frames.js';
 
+/** What the page shows besides a recording (body[data-replaying], web/look/playback.css): null, none plays; 'alone', only the recording; 'powered', the Machine
+ *  window too, for its E-stop: the machine may move, and every power word but `off` may hold power. @param {{ playback: any, power: string }} s */
+export const replaying = (s) => (s.playback == null ? null : s.power === 'off' ? 'alone' : 'powered');
+
 /** @param {{ bus: any, store: any, feed: any, origin: () => string, say: (text: string) => void, hooks: { enter: () => void, exit: () => void }, load?: typeof loadFrames }} o */
 export function makePlayback({ bus, store, feed, origin, say, hooks, load = loadFrames }) {
   let doc = null, last = -1;

@@ -8,32 +8,38 @@ import { openGate } from '../gate/gate.js';
 import { el, num, put, tag, toggle } from '../ui.js';
 import { slider } from 'hwc/ui/index.js';
 import { cmd } from '../proto/cmd.js';
+import { followHand } from '../proto/hand.js';
 import { inflight } from '../proto/inflight.js';
 import { inlineNote } from '../notice/index.js';
 
-const pct = (share) => `${num(share * 100)} %`;
+const pct = (share) => `${num(share * 100, 0)} %`;
 const DEFAULT_LEVEL = 0.5;
+const LEVEL_STEP = 0.005; // finer than the slider's pixels: the level moves as smoothly as the hand
 
 /** One output's row: `kind` (named `type` inside) its verbs' and messages', `mark` its switch's tag (the verb is a literal at fanPanel, where the parity scan
- *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `say` the card's one line. */
-function outputRow(send, gate, say, { kind: type, mark, title, levelName, on }) {
+ *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `whileMoving` what a level sent mid-drag carries, `say` the card's one line. */
+function outputRow(send, gate, say, { kind: type, mark, title, levelName, on, whileMoving = {} }) {
   let board = null; // the board's last answer (null: none yet, or it did not answer)
+  // every level goes one way, the newest as soon as the last is answered (proto/hand.js); `moving`: the hand is still on the slider
+  const follow = followHand(`${type}.set`, ({ v, moving }) => ask('set', { level: v, ...(moving ? whileMoving : {}) }));
   // the switch: pressed means the board says on; a press asks, and the answer repaints it (set() in `reply`), so it reverts here first
   const sw = toggle({ label: title, onChange: (want) => {
     sw.set(!want);
-    ask('set', want ? level.get() || DEFAULT_LEVEL : 0);
+    if (want && !level.get())
+      level.set(DEFAULT_LEVEL);
+    follow({ v: want ? level.get() : 0, moving: false });
   } });
   bindLock(mark(sw.root), gate, `${type}.set`);
-  // the level: sent when released, and only while the output is on (a level set while it is off is the next start's)
-  const level = slider({ label: { text: levelName, hidden: true }, min: 0, max: 1, step: 0.05, value: DEFAULT_LEVEL, readout: 'output', format: pct, onChange: (v) => {
-    if (board && on(board))
-    ask('set', v);
-  } });
+  // the level: the output follows the hand, on from off and off at 0; where it is let go is the level asked
+  const level = slider({ label: { text: levelName, hidden: true }, min: 0, max: 1, step: LEVEL_STEP, value: DEFAULT_LEVEL, readout: 'output', format: pct,
+    onInput: (v) => follow({ v, moving: true }), onChange: (v) => follow({ v, moving: false }) });
   bindLock(level.range, gate, `${type}.set`);
 
-  function ask(action, v) {
-    if (cmd.run(send, type, action, action === 'set' ? { level: v } : {}, (r) => say.set(r.message, 'bad')))
+  function ask(action, values = {}) {
+    const sent = cmd.run(send, type, action, values, (r) => say.set(r.message, 'bad'));
+    if (sent)
       say.clear();
+    return sent;
   }
   function show(s) {
     board = s;
@@ -49,8 +55,8 @@ function outputRow(send, gate, say, { kind: type, mark, title, levelName, on }) 
       if (!m.ok || !m.data)
         return;
       show(m.data);
-      if (board.level != null && on(board))
-        level.set(board.level); // (the slider follows the board when it is somewhere on the window)
+      if (m.action === 'get' && board.level != null && on(board))
+        level.set(board.level); // (the board's own, when asked; the answer to a set is older than the hand that is still moving)
       say.clear();
     },
     ask: () => {
@@ -71,6 +77,7 @@ export function fanPanel(desk, send, gate = openGate()) {
     }),
     light: outputRow(send, gate, say, {
       kind: 'light', mark: (n) => tag(n, 'light.set', 'light.set'), title: 'Lamp', levelName: 'Lamp brightness', on: (s) => s.level > 0,
+      whileMoving: { live: true }, // (the host remembers the level asked for the next start: not each one on the way)
     }),
   };
   const names = { fan: 'fan', light: 'lamp' };

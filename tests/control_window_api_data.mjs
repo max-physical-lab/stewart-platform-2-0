@@ -149,6 +149,7 @@ export const UNITS = {
     'palette',
     'desk.tabs.item',
     'desk.tabs.open',
+    'playback.exit',
     'document.body.append',
     'document.addEventListener',
     'instrumentsPanel',
@@ -363,6 +364,7 @@ export const UNITS = {
     'document.body.append',
     'store.subscribe',
     'recorder.playing',
+    'store.subscribe',
     'URLSearchParams',
   ],
   'helloOf': [
