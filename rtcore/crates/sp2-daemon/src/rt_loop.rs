@@ -658,7 +658,7 @@ mod tests {
     use sp2_core::safety::turnjump::TURN_RAD;
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
-    use super::{*, recovery::valid_recovery_lease};
+    use super::{recovery::valid_recovery_lease, *};
     use crate::protocol::IpcEvent;
     use crate::rig::symmetric_ik;
 
