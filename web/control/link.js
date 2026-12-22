@@ -29,7 +29,7 @@ export function arrivalStamped(handOn) {
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
-  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onFan = (..._a) => {}, onRoutines = (..._a) => {},
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onEnded = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onFan = (..._a) => {}, onRoutines = (..._a) => {},
   now = () => performance.now() } = {}) {
   // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const query = '?progress=1&role=gui';
@@ -73,8 +73,10 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
         onCal(m); // a calibration verb's reply
       else if (m.type === 'runs')
         onRuns(m); // the recorded runs' catalogue (a reply to this page's list, or any page's delete)
+      else if (m.type === 'ended')
+        onEnded(m); // a recording's run is over (name, how it ended); its file comes later
       else if (m.type === 'recorded')
-        onRecorded(m); // a script's recording is written (name, samples, how its run ended)
+        onRecorded(m); // the recording's file is written (name, samples)
     },
     // ever: a line has been up (a failed redial is not "no host")
     onState: (s, ever) => {

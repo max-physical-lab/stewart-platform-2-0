@@ -48,7 +48,7 @@ const CLIENT_ONLY = {
 const LINE_OWNED = { frame: 'the hwc line takes frames (hwc/operator/link.js), which go to the pacer; web/control/link.js has no branch for them' };
 
 test('the scan finds the sends it must (an empty or broken scan would pass every other check)', () => {
-  for (const t of ['frame', 'error', 'trial', 'recorded', 'planned', 'readiness']) assert.ok(sent.has(t), `no literal send of ${t}`);
+  for (const t of ['frame', 'error', 'trial', 'ended', 'recorded', 'planned', 'readiness']) assert.ok(sent.has(t), `no literal send of ${t}`);
   assert.ok(dispatched.size >= 10, `link.js dispatch found ${dispatched.size} names`);
 });
 

@@ -98,8 +98,8 @@ class RunFiles:
 
 
 def save_soon(live, rec: ServedRecording, ended: str) -> None:
-    """The file is made in the run-files child (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
-    told, not the session's end). Here only the run's arrays are taken from the tap. The one rule for every kind of recording (a session's,
+    """How the run ended is told at once (`ended`); the file is made in the run-files child (`make`, seconds) and told to the pages when it is
+    written (`recorded`), or why not (a recording that cannot be made is told, not the session's end). Here only the run's arrays are taken from the tap. The one rule for every kind of recording (a session's,
     a script's, a trial's; #554): one with no sample period (fewer than two ticks, or all at one host time) is said to the page and nothing is
     written, as the exporter cannot take a period from it. An automatic segment yielding to an explicit recording only logs its end."""
     if not rec.writable():
@@ -115,6 +115,7 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
         return
 
     live.recs.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
+    live._out({"type": "ended", "name": rec.name, "ended": ended})
     try:
         rec.settle_imu()  # (off the tick's lock: save_soon is called after it is released)
         run, sent, events = rec.kept()
