@@ -15,7 +15,7 @@ use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
-    StatusSnapshot, solve_fk_seeded,
+    StatusSnapshot,
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
@@ -531,7 +531,9 @@ impl ControlEngine {
         self.last_sent = None;
         self.accel.reset();
         self.switch.reset();
-        self.mode = ControlMode::Hold { pose: self.setpoint };
+        self.mode = ControlMode::Hold {
+            pose: self.setpoint,
+        };
     }
 
     fn output(
@@ -673,19 +675,6 @@ impl ControlEngine {
         }
     }
 
-    fn command_pose(&mut self, pose: [f64; LEGS]) -> [f64; LEGS] {
-        let (q, ok) = self.ik.reach(&pose, Some(&self.q), None);
-        self.unreachable = !ok.iter().all(|&b| b);
-        if !self.unreachable {
-            self.q = q;
-            self.setpoint = pose;
-        }
-        self.q
-    }
-
-    fn solve_fk(&mut self, t: f64, q: &[f64; LEGS]) -> Option<[f64; LEGS]> {
-        solve_fk_seeded(&self.ik, t, q, &mut self.fk_guess, &mut self.far_t)
-    }
 }
 
 #[cfg(test)]

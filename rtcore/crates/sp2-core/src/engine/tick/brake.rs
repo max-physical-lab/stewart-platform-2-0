@@ -261,6 +261,25 @@ impl ControlEngine {
         self.trim.frozen
     }
 
+    /// Commands `pose` in cranks (`step_mode`'s Hold and Trajectory arms, the brake's reseats):
+    /// reachable, it becomes the raw `q` and the `setpoint`; unreachable, both still stand and
+    /// the held `q` is commanded on, so nothing steps by the unreachable pose.
+    pub(super) fn command_pose(&mut self, pose: [f64; LEGS]) -> [f64; LEGS] {
+        let (q, ok) = self.ik.reach(&pose, Some(&self.q), None);
+        self.unreachable = !ok.iter().all(|&b| b);
+        if !self.unreachable {
+            self.q = q;
+            self.setpoint = pose;
+        }
+        self.q
+    }
+
+    /// FK of `q` seeded from the last solvable cranks (`fk_guess`), kept beside `command_pose`:
+    /// the brake's ticks judge poses through it while `step` maintains the seed.
+    pub(super) fn solve_fk(&mut self, t: f64, q: &[f64; LEGS]) -> Option<[f64; LEGS]> {
+        solve_fk_seeded(&self.ik, t, q, &mut self.fk_guess, &mut self.far_t)
+    }
+
     /// The span the pose filter steps this tick: the spacing of the tick's tag from the one before (what the board reads the filter's
     /// velocity over), or one period before there is a tick to measure it from.
     pub(super) fn filter_dt(&self) -> f64 {
