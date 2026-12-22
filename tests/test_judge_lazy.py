@@ -106,13 +106,18 @@ def _burst(burst, w, camd, rows, held, guard, stream, live) -> None:
     live.session.machine.zeros_unverified = None  # (the zero check that clears a trip: host/calrun/zerocheck.py)
 
 
-def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_and_ends_when_they_stop(monkeypatch):
+def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_and_ends_when_they_stop(
+    monkeypatch, tmp_path
+):
     monkeypatch.setattr(visionwork, "IDLE_S", IDLE)
     w = Worker("test_judge_lazy:SlippedJudge", idle=IDLE)
     camd, rows, held = _Camd(), [], []
     live = live_stub(
         session=SimpleNamespace(
-            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), host=SimpleNamespace(mode=None)
+            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
+            host=SimpleNamespace(mode=None),
+            calib_path=str(tmp_path / "calibration.json"),  # (the guard's pending check reads the store; no file: nothing pending)
+            geom=None,
         ),
         hold=held.append,
     )
