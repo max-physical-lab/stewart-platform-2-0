@@ -15,9 +15,10 @@ import { WHY, openGate } from './gate/gate.js';
 import { bindLock } from './gate/bind.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
+import { BOOTING, CLEARING, ENABLING } from './gate/powerstate.js';
 import { stillOn } from './power/view.js';
 import { makeMotor } from './power/motor.js';
-import { calibrateButton, calibrating, dismissButton, failureOf, offered, stepOf, trouble } from './power/recovery.js';
+import { calibrateButton, calibrating, dismissButton, failureOf, offered, restartButton, stepOf, trouble } from './power/recovery.js';
 
 export { ARM_MS };
 const NOT_NOW = 'Not possible now';
@@ -27,6 +28,7 @@ const NO_ANSWER = 'No answer';
 const DRIVE = Object.freeze({ on: 'on', off: 'off', tripped: 'safety stop', clearing: 'clearing' });
 // why Enable waits, when another line of the window says it already: the state's word, or Clear standing in Enable's place
 const SAID = Object.freeze(['no_report', 'state_not_allowed', 'link_down', 'host_dead', 'tripped']);
+const PASSING = Object.freeze([BOOTING, ENABLING, CLEARING]); // the state's word is the whole story: it ends by itself
 const AWAY = 0.1; // mm, deg: nearer the target than this it is there, and nothing is said
 
 const legWord = (drive, i, lost) => (lost.includes(i) ? 'position lost' : DRIVE[drive] ?? 'not responding');
@@ -101,11 +103,12 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   }, { title: 'Go to the rest pose, then let go' }), 'park', 'power.park'), gate, 'park');
   const calibrate = calibrateButton({ send, gate, refuse });
   const dismiss = dismissButton({ send, gate, refuse });
+  const restart = restartButton({ send, gate, refuse });
   const motor = makeMotor({ act, twice, live, busy: busyOr });
 
   const w = desk.add({ id: 'power', kind: 'card', title: 'Machine', sizes: ['s', 'm'], widths: { s: 248, m: 284 }, pinned: true,
     head: [word], body: [line, cells, el('div', { class: 'machine-warn' }, alarm.root, dismiss), failure.root,
-      el('div', { class: 'cells three' }, enable, clear, release, stop, park, calibrate.start, calibrate.stop, motor.node),
+      el('div', { class: 'cells three' }, enable, clear, release, stop, park, calibrate.start, calibrate.stop, restart.node, motor.node),
       lockLine.root, stopCue.root, said.root] });
   w.root.classList.add('machine');
 
@@ -113,6 +116,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   let seen = { status: { text: '–', tone: '' }, progress: null, dist: null, deg: null };
   let movedAt = -Infinity; // the last frame that refused a release because a crank moved
   let step = null, wasRunning = false, fix = false, warned = false; // warned: the × is the next press, not Enable
+  let alarmText = '';
 
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const noRelease = () => no('release') ?? (clock() - movedAt < policy.release.rest ? 'moving' : null);
@@ -143,9 +147,10 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     if (held === WHY.down)
       return null;
     const code = no('enable');
-    if (held || fix || why || code === null || SAID.includes(code))
+    if (held || fix || why || code === null || SAID.includes(code) || PASSING.includes(p0?.state))
       return held;
-    return sayNo(code);
+    const text = sayNo(code);
+    return text === alarmText ? null : text;
   }
   function paint() {
     lockLine.set(whyLocked());
@@ -174,7 +179,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const running = calibrating(f), wrong = running ? null : trouble(f), failed = running ? null : failureOf(f);
     step = stepOf(f);
     fix = wrong !== null && wrong.fix;
-    stand(alarm, wrong === null ? '' : wrong.text);
+    alarmText = wrong === null ? '' : wrong.text;
+    stand(alarm, alarmText);
     warned = wrong?.dismiss === true;
     dismiss.hidden = !warned;
     stand(failure, fix && failed ? failed : '');
@@ -182,6 +188,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       sayEnd(f, failed);
     wasRunning = running;
     calibrate.show({ running, failed: fix && failed !== null, primary: fix, here: offered(f) });
+    restart.show(fix && !offered(f));
   }
   function sayEnd(f, failed) {
     if (failed)
@@ -220,6 +227,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       say('');
       alarm.clear();
       dismiss.hidden = true;
+      restart.show(false);
       failure.clear();
       showLegs([], []);
       show({ status: { text: '–', tone: '' }, progress: null, dist: null, deg: null });

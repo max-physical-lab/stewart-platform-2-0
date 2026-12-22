@@ -54,12 +54,12 @@ export function poseControl(desk, { sw, pose, script, ballDash = null, slot }) {
       slot.repaint(); // the lanes on show follow the mode
     },
     /** readiness (hello.readiness / {type: readiness}): an Auto mode's missing words, under it */
-    readiness(ready) {
+    readiness(ready, state) {
       lockedMode = order.find((m) => !gate(ready, m).ok) ?? null;
-      modesReason(lockedMode == null ? null : gate(ready, lockedMode).why);
+      modesReason(lockedMode == null ? null : gate(ready, lockedMode, state).why);
       if (mode == null || (TEMPLATE[mode] ?? 'auto') !== 'auto')
         return;
-      autoReason(gate(ready, mode).why ?? null);
+      autoReason(gate(ready, mode, state).why ?? null);
     },
   };
 }

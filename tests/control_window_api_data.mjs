@@ -203,6 +203,7 @@ export const UNITS = {
     'store.get',
     'poseCtl.readiness',
     'store.get',
+    'store.get',
     'consoleRefusal',
     'bar.say',
     'power.alert',

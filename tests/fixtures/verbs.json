@@ -491,7 +491,7 @@
  },
  {
   "verb": "sim.reset",
-  "widget": null,
+  "widget": "power.restart",
   "args": {
    "params": {
     "type": "params"

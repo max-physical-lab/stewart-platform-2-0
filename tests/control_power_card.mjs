@@ -16,7 +16,9 @@ export const byLabel = (root, label) => root.querySelectorAll('button').find((b)
 export const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 export const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
 // the whole live frame the card reads (web/control/power.js frame): host.power, the host's other fields, and frame.power_can
-export const liveFrame = (p, can = ON, host = {}) => ({ host: { power: p, ...host }, power_can: can });
+// `board` as the host words it (host/safety/boardstate.py): the power state's own name, a hold's while the machine is not on
+const boardOf = (p) => ({ state: p.held && !['on', 'fault'].includes(p.state) ? p.held.split(':', 1)[0] : p.state, why: null, legs: [] });
+export const liveFrame = (p, can = ON, host = {}) => ({ host: { power: p, ...host }, power_can: can, board: boardOf(p) });
 export const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
 export const HELLO = { powerWords: { already_on: 'the drives are on', moving: 'the platform is moving (stop, let it come to rest)' } };
 
