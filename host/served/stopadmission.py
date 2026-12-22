@@ -91,7 +91,9 @@ class StopAdmission:
         if runner is not None:
             runner.stop_pending = self.pending  # read without taking the admission lock while the runner lock is held
         if host is not None:
-            self.freeze.value = host.trim_frozen  # keep the session's last mirrored freeze across the swap (the runner's mirror re-reads the daemon's bit at its next tick)
+            self.freeze.value = (
+                self.freeze.value or host.trim_frozen
+            )  # a freeze either side holds survives the swap (fail closed); the runner's mirror re-reads the daemon's bit at its next tick either way
             host.freeze = self.freeze
 
     def submit_stop(self, kind: Any, page: Any, msg: dict) -> None:

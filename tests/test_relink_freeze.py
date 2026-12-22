@@ -39,6 +39,7 @@ class _NoRelink:
 def _stop_freezes(live: RealLive) -> None:
     live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())
     live.stops.give_token()
+    live.stops.freeze.value = True  # the daemon froze on the Stop; the runner mirrors its telemetry bit here (#1678: admission itself no longer writes it)
 
 
 def test_a_stop_freeze_survives_a_demote_and_an_adopt(monkeypatch):
