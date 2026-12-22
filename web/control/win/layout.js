@@ -101,3 +101,19 @@ export function clear(list, view, pref = null) {
     return { moves: [], failed: true };
   return { moves, failed: false };
 }
+
+// The user's windows that cover each other since one's content grew, moved apart: list is each at its own place ({id, x, y, w, h}) with `pinned` (it
+// never moves) and `over`, the ids the user laid it over (that overlap stands). The larger keeps its place, or takes the nearest that is free of
+// the larger ones: it is the one in use, and a smaller one gives way. others: the fixed boxes.
+// -> [{id, x, y}]; one with no free place stays.
+export function aside(list, others, view) {
+  const placed = [], moves = [];
+  for (const b of list.toSorted((p, q) => (q.pinned ? 1 : 0) - (p.pinned ? 1 : 0) || q.w * q.h - p.w * p.h)) {
+    const covered = placed.some((o) => hit(b, o) && !b.over?.has(o.id) && !o.over?.has(b.id));
+    const at = covered && !b.pinned ? nearestFree(b, [...placed, ...others], view, b) : null;
+    if (at)
+      moves.push({ id: b.id, ...at });
+    placed.push({ ...b, ...at });
+  }
+  return moves;
+}

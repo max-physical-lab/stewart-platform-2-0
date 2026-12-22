@@ -17,18 +17,20 @@ proto.getBoundingClientRect = function () {
   const isWin = this.classList?.contains('win');
   const x = num(this.style?.getPropertyValue('--win-x')), y = num(this.style?.getPropertyValue('--win-y'));
   const w = isWin ? num(this.style.getPropertyValue('--win-w')) || 300 : 0;
-  const h = isWin ? HEIGHT[this.dataset?.size] ?? 300 : 0;
+  const h = isWin ? (HEIGHT[this.dataset?.size] ?? 300) + num(this.dataset?.more) : 0; // more: what its content grew by
   return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y };
 };
 let narrowView = false;
 const SAVED = []; // the keys the desk saves (a window the user moved or sized is saved; a strip tile is not)
 // the strip's query only (the phone's is another max-width query: phone.js PHONE)
 const mq = (q) => ({ matches: narrowView && q === `(max-width: ${STRIP_MAX - 1}px)`, addEventListener() {}, removeEventListener() {} });
-class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
+const observed = new Map(); // node -> its ResizeObserver's callback
+class ResizeObserverStub { constructor(fn) { this.fn = fn; } observe(n) { observed.set(n, this.fn); } unobserve() {} disconnect() {} }
 Object.assign(globalThis, { ResizeObserver: ResizeObserverStub,
   window: { innerWidth: 1280, innerHeight: 800, matchMedia: mq, addEventListener() {}, removeEventListener() {} },
   localStorage: { getItem: () => null, setItem: (k) => SAVED.push(k), removeItem() {} } });
 const { makeDesk } = await import('../web/control/win/desk.js');
+const { hit } = await import('../web/control/win/layout.js');
 const { STRIP_MAX } = await import('../web/control/win/strip.js');
 const { PLAN } = await import('../web/control/plan.js');
 const { layoutOf } = await import('../web/control/window/registry.js');
@@ -192,4 +194,25 @@ test('open brings a window\'s content in sight: a folded one unfolds, and it lie
     assert.ok(z(wins.target) > z(wins.pitcher));
     assert.notEqual(wins.target.size(), 'c');
   } finally { done(); }
+});
+
+test('a window the user placed that grows moves what it covers aside, and it is back where the user put it when it shrinks', () => {
+  window.innerHeight = 1600; // one under the other, with room beside
+  const { wins, done } = deskWith(['power', 'target'], false, { power: ['s', 'm'], target: ['s', 'm'] });
+  const boxOf = (w) => { const b = w.root.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+  const content = (w, more) => { w.root.dataset.more = more; observed.get(w.root)(); };
+  try {
+    for (const w of [wins.power, wins.target])
+      w.root.querySelector('.grow').click(); // sized by the user: both are the user's now
+    for (const w of [wins.power, wins.target])
+      content(w, 0);
+    const home = boxOf(wins.target), power = boxOf(wins.power);
+    assert.equal(hit(home, power), false);
+    content(wins.power, 300);
+    assert.equal(hit(boxOf(wins.target), boxOf(wins.power)), false);
+    assert.notDeepEqual(boxOf(wins.target), home);
+    assert.deepEqual([boxOf(wins.power).x, boxOf(wins.power).y], [power.x, power.y]);
+    content(wins.power, 0);
+    assert.deepEqual(boxOf(wins.target), home);
+  } finally { window.innerHeight = 800; done(); }
 });

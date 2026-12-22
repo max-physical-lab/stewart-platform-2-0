@@ -3,7 +3,7 @@
 // takes a ctx from desk.js {wins, shown(), cur(), view(), tiles(), saved(), fixed(), setSize(w, s), place(w, x, y), save()} and reads the
 // desk's value through it. arrange itself (the relayout queue, the missed pass) stays in desk.js: it writes that state.
 import { setVar } from '../style.js';
-import { clashes, clear } from './layout.js';
+import { aside, clashes, clear } from './layout.js';
 import { defaults, fromAnchor } from './geometry.js';
 import { layoutOf } from '../window/registry.js';
 
@@ -87,6 +87,23 @@ export function resolve(ctx, pref = null) {
   if (moves.length)
     ctx.save();
   return true;
+}
+
+// the user's windows, each back at its own place, then the ones a grown window covers moved aside: their saved places stand, so they return
+// when it shrinks. The plan's windows are not in the way: resolve moves them after
+export function giveWay(ctx) {
+  const saved = ctx.saved() ?? {}, view = ctx.view();
+  const mine = ctx.shown().filter((w) => saved[w.id]?.a);
+  const list = mine.map((w) => {
+    const { w: bw, h } = box(w.root), [x, y] = fromAnchor(saved[w.id].a, bw, h, view);
+    return { id: w.id, x, y, w: bw, h, over: w.over, pinned: !!layoutOf(w.id)?.safety };
+  });
+  const moved = new Map(aside(list, ctx.fixed(), view).map((m) => [m.id, m]));
+  for (const b of list) {
+    const w = ctx.wins.get(b.id), to = moved.get(b.id) ?? b;
+    ctx.place(w, to.x, to.y);
+    w.anchor = saved[b.id].a;
+  }
 }
 
 // the strip: each tile where the strip has it (an expanded one, a row above the collapsed)

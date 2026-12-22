@@ -51,6 +51,8 @@ export const policy = Object.freeze({
   notice: Object.freeze({ say: 4000, alarm: 8000, toast: 2600, arm: 3000 }),
   // ⌘K's light on the control it found (spotlight.js): long enough for the eye to land after the page scrolled, gone before the next press
   spotlight: Object.freeze({ ms: 1200 }),
+  // Release after a crank moved: a routine turning round rests for an instant, so the button stays locked until the cranks have rested this long
+  release: Object.freeze({ rest: 1000 }),
   // the desk's relayout: a queued arrangement waits this long when the last one left a clash (a late relayout), else runs as a task (0)
   desk: Object.freeze({ relayout: 250, coalesce: 0 }),
   // the lease: the page's renewal period before the host says it (hello.leaseRenewS, in s), and the renewal tick: a quarter of the interval,
