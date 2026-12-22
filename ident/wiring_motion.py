@@ -36,7 +36,7 @@ from host.calrun.wiring import REST_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
 from host.cal.calibrate import HOME
 from host.base.refused import Refused
-from host.safety.powerrules import WORDS
+from host.base.linkvocab import MOVING
 from host.served import runbundle
 
 PASS, FAIL, REFUSED = 0, 1, 2
@@ -175,8 +175,8 @@ def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
     """One try: (its line when it settles the release, why not, whether to try again). A state on its way (enabling, clearing, booting)
     is waited out first. Off, and still off OFF_HOLD later: released, nothing sent (UNTOUCHED, on the first try). On: Stop first, so the cranks come to rest; stopped or
     in fault: the firmware releases from there (a Stop is refused, or never leaves a trip fault). Off that turns into fault (a drive
-    refused F3 0) is tried again: the firmware releases from fault. A release refused as moving (the hub's own words for it,
-    powerrules.WORDS) is tried again; another refusal is not: it may ask the person to confirm (a G474 flashed before #678, over
+    refused F3 0) is tried again: the firmware releases from fault. A release refused as moving (the firmware's and the host rule's words for it,
+    linkvocab.MOVING) is tried again; another refusal is not: it may ask the person to confirm (a G474 flashed before #678, over
     legs with no crank angle), which a retry would give for them."""
     cl.wait(SETTLED, 10.0)
     if (
@@ -193,7 +193,7 @@ def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
     try:
         cl.power("release")
     except Refused as e:
-        return None, f"Refused: {e}", WORDS["moving"] in str(e)
+        return None, f"Refused: {e}", MOVING in str(e)
     if not cl.wait_for(lambda f: f["host"]["power"]["state"] == "off", 10.0):
         return None, f"state {_state(cl)}", True
     time.sleep(OFF_HOLD)
