@@ -59,9 +59,9 @@ class Go:
         return self.t0 is not None and t - self.t0 >= self.plan.T
 
     def state(self, t: float) -> dict:
-        """The frame's `move` (progress 0..1, its length T s)."""
+        """The frame's `move` (progress 0..1, its length T s, `to`: the pose it ends at)."""
         done = 0.0 if self.t0 is None else (t - self.t0) / self.plan.T if self.plan.T > 0 else 1.0
-        return {"progress": min(1.0, max(0.0, done)), "T": self.plan.T}
+        return {"progress": min(1.0, max(0.0, done)), "T": self.plan.T, "to": [float(x) for x in self.plan.end]}
 
 
 def ended(s, go: Go) -> dict:
