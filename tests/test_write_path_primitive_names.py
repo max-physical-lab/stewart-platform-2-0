@@ -23,6 +23,11 @@ def test_a_trim_with_its_commit_removed_is_an_unguarded_writer(tmp_path, monkeyp
     (tmp_path / rel).write_text(mutated)
     monkeypatch.setattr(guard, "ROOT", tmp_path)
     monkeypatch.setattr(guard, "SCANNED", [rel])
+    for kept in (
+        "_FACTS",
+        "_WRITERS",
+    ):  # the tree's own derivation, kept per process: it must not answer here, nor this one there
+        monkeypatch.setattr(guard, kept, None)
     found = guard.writers_by_unit()
     assert found.get((rel, "trim")) is False, f"caltrim.trim without its commit is not an unguarded writer: {found}"
 
