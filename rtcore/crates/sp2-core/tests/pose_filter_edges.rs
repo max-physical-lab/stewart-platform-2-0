@@ -435,3 +435,42 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
 fn a_rest_farther_from_the_edge_than_a_step_does_not_trip_the_guard_toward_a_target_across_it() {
     edge_crossing(0.010, false);
 }
+
+/// A 200 Hz sender's targets on a line at constant speed are commanded as that line, not as its staircase: held between arrivals each one
+/// jumps the filter's demand by `omega^2 dr`, 2,700 mm/s^2 here (`engine/ramp.rs`).
+#[test]
+fn a_steady_200_hz_stream_is_commanded_without_the_ripple_of_its_steps() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+    let speed = 30.0; // mm/s
+    let mut z = Vec::new();
+    for k in 0..320u16 {
+        t += dt;
+        if k % 4 == 0 {
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose: [0.0, 0.0, speed * f64::from(k) * dt, 0.0, 0.0, 0.0],
+                expires_at: t + 0.1,
+            }));
+        }
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(out.tripped.is_none(), "tripped at {k}: {:?}", out.tripped);
+        z.push(out.pose[2]);
+        q_sim = out.send_q.unwrap();
+    }
+    let ripple = z[160..]
+        .windows(3)
+        .map(|w| ((w[2] - 2.0 * w[1] + w[0]) / (dt * dt)).abs())
+        .fold(0.0, f64::max);
+    assert!(ripple < 100.0, "{ripple:.0} mm/s^2 at a constant speed");
+    assert!((z[319] - z[318] - speed * dt).abs() < 1e-3);
+}

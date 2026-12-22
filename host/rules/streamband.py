@@ -16,14 +16,17 @@ import math
 
 from host.base.rate import HOST_HZ
 
-# rad/s: the default, chosen on the page's targets as the filter plays them back (host/rules/playout.py: a staircase drag ~60 Hz and the
-# slider ~30 Hz, jittered; the drives' loop is 250-330 rad/s, ζ 0.3: not binding). Offline (design/motion/2026-12-05-stream/kinks.py, the
-# built rig's filter, crank cap and IK; medians of 5 seeds, smooth hand): at 80 a drag lags 47.5 ms and ripples 174 deg/s², the slider
-# 63.8 ms and 110, where the filter before #390 (each target a step) at 50 lagged 52.5 / 60 ms and rippled 254 / 419: about the same lag
-# (5 ms less on a drag, 4 more on the slider) with 68 % / 26 % of the ripple. Played back, 50 ripples 0.45 times as much as 80 for 15 ms
-# more lag; 120 lags 40 / 55 ms and ripples 311 / 203. 80 is a point of that grid, between the drag's and the slider's equal-lag points
-# (~70 and ~95, interpolated, not measured). The ripple still grows as ωn² (#390): the page's knob trades the two
-OMEGA = 80.0
+# rad/s: the default. A ramp trails by 2/ωn (5 ms) here, on top of the playout's delay (host/rules/playout.py) and the daemon's own filter
+# (rtcore engine/modes.rs STREAM_OMEGA). What a higher ωn costs is ripple from the sender's cadence in the cranks' acceleration, and the
+# daemon's filter takes most of that away: it is at 135 whatever ωn is here, so it, not ωn, is what the drives' own loop (250-330 rad/s,
+# ζ 0.3) is kept clear of. Measured after BOTH filters, this one sampled at 200 Hz as the runner does and the Rust one at 800 Hz, on the
+# built rig (a slow 20 mm hand, jittered arrivals, the runner's own sends 0.6 ms (1 sigma) off their grid), lag in ms / rms crank acceleration in
+# deg/s² (after this filter alone the ripple keeps growing with ωn):
+#   ωn               80         150        250        400
+#   drag, 60 Hz      58 / 234   48 / 282   44 / 321   41 / 330
+#   slider, 30 Hz    74 / 219   65 / 237   60 / 251   59 / 254
+# (at 80 with each target held until the next, not ramped to by engine/ramp.rs: 53 / 804 and 70 / 801)
+OMEGA = 400.0
 H_MAX = 0.5  # ωn·dt: the most a step may span and still settle without ringing (module docstring)
 OMEGA_MIN = 1.0  # rad/s: refuses 0 (module docstring; mine, not numerical)
 OMEGA_MAX = H_MAX * HOST_HZ  # rad/s: 400

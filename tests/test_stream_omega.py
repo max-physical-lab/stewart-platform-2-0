@@ -34,7 +34,7 @@ def test_the_range_is_where_the_kernels_step_settles_without_ringing():
         < np.abs(np.linalg.eigvals(_step_matrix(edge + 1e-3))).max()
     )
     assert streamband.OMEGA_MAX == streamband.H_MAX * HOST_HZ == 400.0
-    assert OMEGA / HOST_HZ < streamband.H_MAX  # the default's tick is one step
+    assert OMEGA / HOST_HZ <= streamband.H_MAX  # the default's tick is one step
 
 
 @pytest.mark.parametrize("bad", [0, 0.5, 400.5, float("nan"), float("inf"), "fast", "80", True, None])
@@ -60,6 +60,21 @@ def test_a_late_tick_at_the_top_bandwidth_is_substepped_and_never_rings():
         xs.append(f.at(t)[0])
     xs = np.array(xs)
     assert np.all(np.diff(xs) >= -1e-12) and xs.max() <= 1.0 + 1e-9 and xs[-1] > 0.999
+
+
+def test_a_moving_stream_at_the_top_bandwidth_settles_without_ringing_at_the_runners_spacing():
+    """From speed onto a target just ahead, at the 200 Hz the runner samples at and a little late: one substep too few (ωn·h over H_MAX)
+    flips the velocity's sign, which a step from rest does not show."""
+    for dt in (0.005, 0.0055):
+        f = _filter(streamband.OMEGA_MAX)
+        f.reset(np.zeros(6), np.r_[2000.0, np.zeros(5)])
+        f.set(np.r_[1.0, np.zeros(5)])
+        v = []
+        for k in range(1, 400):
+            f.at(k * dt)
+            v.append(f.v[0])
+        flips = int(np.sum(np.sign(v[1:]) * np.sign(v[:-1]) < 0))
+        assert flips == 0, (dt, flips)
 
 
 def test_a_higher_bandwidth_reaches_a_held_target_sooner():

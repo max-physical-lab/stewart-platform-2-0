@@ -3,6 +3,7 @@
 pub mod crank_check;
 pub mod gyro;
 pub mod modes;
+pub mod ramp;
 pub mod state;
 pub mod tick;
 pub mod trim;

@@ -371,6 +371,56 @@ fn the_engine_follows_a_corner_inside_the_tube() {
     assert_eq!(out.tube_streaks, 0);
 }
 
+/// The same for every corner, at paces up to a flick, with each target sent once as the host sends it: the point the engine moves toward the latest target
+/// (`ramp.rs`) is aimed at only where the tube aims at that target. Aimed at always, 4 of the corners at 0.08 s and 8 or 9 at 0.02 s leave the ball, by up
+/// to 4.3 mm from the path; as it is they keep within 1.2.
+#[test]
+fn the_engine_follows_every_corner_of_a_sampled_stream_inside_the_tube() {
+    for hz in [STREAM_HZ, 200.0] {
+        for leg_s in [FAST_LEG_S, 0.08, 0.02] {
+            for (end, end2) in corners() {
+                let ik = symmetric_ik();
+                let mut q = ik.solve(&ZERO_POSE, None, None).unwrap();
+                let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
+                let polyline = [ZERO_POSE, lerp(&ZERO_POSE, &end, 0.5), end2];
+                let (mut t, mut sent, mut exits, mut worst) = (0.0, f64::NEG_INFINITY, 0, 0.0f64);
+                for k in 0..600u16 {
+                    t += DT;
+                    let state = if k < 2 {
+                        BoardState::Off
+                    } else {
+                        BoardState::On
+                    };
+                    let ts = (f64::from(k) * DT * hz).floor() / hz;
+                    if k >= 4 && ts > sent {
+                        sent = ts;
+                        let pose = path(ts, leg_s, &ZERO_POSE, &end, &end2);
+                        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                            pose,
+                            expires_at: t + 0.1,
+                        }));
+                    }
+                    let out = eng.step(TickInput {
+                        t,
+                        link_t: t,
+                        link_up: true,
+                        status: Some(make_status(k, state, t, q)),
+                        emergency_stop: false,
+                    });
+                    assert!(out.tripped.is_none(), "tick {k}: {:?}", out.tripped);
+                    q = out.send_q.unwrap_or(q);
+                    exits = out.tube_exits;
+                    worst = worst.max(polyline_dist(&eng.setpoint, &polyline));
+                }
+                let at = format!("{hz} Hz, leg {leg_s} s, {end:?} then {end2:?}");
+                assert_eq!(exits, 0, "{at}: ticks outside the tube, {worst:.2} mm off");
+                let rest = ball_dist(&eng.setpoint, &end2);
+                assert!(rest < 0.01, "{at}: stopped {rest:.3} mm short");
+            }
+        }
+    }
+}
+
 /// The turn gate: a chord that passes the chain within the chord radius is still not taken while the filter carries speed across it that it
 /// cannot shed before it gets there (`Tube::turn_ok`): the filter is aimed at the vertex it can reach on the chain instead, and at rest the same
 /// chord is taken.

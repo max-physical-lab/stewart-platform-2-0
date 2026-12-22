@@ -1,6 +1,7 @@
 """Streaming setpoint shaping on the host: the user's slider pose arrives at
 UI rate (~60 Hz, jittery, in steps); the host turns it into a smooth pose at
-its own tick (800 Hz) before IK. Per axis a critically damped second-order
+the runner's tick (200 Hz, host/served/rtrun.py)
+before the daemon. Per axis a critically damped second-order
 filter pulls toward the target,
     a = ωn²(r − x) − 2ωn·v,
 and the step is held to what the drives can follow, in joint space on the

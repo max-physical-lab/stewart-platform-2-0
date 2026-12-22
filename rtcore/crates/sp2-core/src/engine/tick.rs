@@ -13,6 +13,7 @@ use crate::wire::{BoardState, QOK_ALL};
 
 use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
+use super::ramp::Ramp;
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
     StatusSnapshot, solve_fk_seeded,
@@ -66,6 +67,8 @@ pub struct ControlEngine {
     pose_filter: PoseFilter,
     /// The chain of certified stream targets the pose filter moves along, and what is counted on it (`tube.rs`, #1539).
     tube: Tube,
+    /// The latest of them, reached along its chord (`ramp.rs`).
+    ramp: Ramp,
     /// Where the last excursion of the filter from that chain began.
     tube_exit: Option<TubeExit>,
     stream_expired: bool,
@@ -138,6 +141,7 @@ impl ControlEngine {
                 PoseFilter::with_spacing_window(least, greatest)
             },
             tube: Tube::new(),
+            ramp: Ramp::new(ZERO_POSE),
             tube_exit: None,
             stream_expired: false,
             turns: TurnJudge::new(),
@@ -237,7 +241,9 @@ impl ControlEngine {
                 ) {
                     self.pose_filter.reset(self.setpoint);
                     self.tube.reset(&self.setpoint);
+                    self.ramp = Ramp::new(self.setpoint);
                 }
+                self.ramp.arrive(pose);
                 self.mode = ControlMode::PoseStream {
                     target: pose,
                     expires_at,
@@ -627,12 +633,18 @@ impl ControlEngine {
                     self.brake_pose_stream()
                 } else {
                     // the filter is aimed along the chain of certified targets, not at the latest of them (`Tube::aim`)
-                    let aim = self.tube.aim(&self.pose_filter, self.filter_dt(), &target);
+                    let mut aim = self.tube.aim(&self.pose_filter, self.filter_dt(), &target);
+                    let latest = self.ramp.at(t);
+                    if aim == target {
+                        aim = latest;
+                    }
                     let pose = self.pose_filter.step_with(&aim, self.filter_dt(), &self.ik);
                     let q = self.command_pose(pose);
                     if self.unreachable {
                         self.pose_filter.reset(self.setpoint);
                         self.tube.reset(&self.setpoint);
+                        self.ramp = Ramp::new(self.setpoint);
+                        self.ramp.arrive(target);
                     }
                     let commanded = self.setpoint;
                     self.observe_tube(&commanded);
