@@ -74,7 +74,9 @@ class SlipGuard:
                 return False
             machine = s.machine
             # A doubt already standing says nothing new once every hit leg has tripped before; otherwise a slip takes back whole turns proven earlier.
-            doubted = machine.zeros_unverified is not None and zeros.trust_of(machine) is not zeros.ZeroTrust.WHOLE_TURNS
+            doubted = (
+                machine.zeros_unverified is not None and zeros.trust_of(machine) is not zeros.ZeroTrust.WHOLE_TURNS
+            )
             if doubted and all(self.streak[i] > self.k for i in hit):
                 return False
             zeros.end_turns_proven(machine)
