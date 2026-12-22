@@ -109,7 +109,6 @@ def _real(h, *, ready=None):
         mode="idle",
         require_on=lambda *a, **k: None,
         ready=ready or unready,
-        machine=None,
         close=lambda stop=False: None,
     )
     live = real_live(s, lambda msg: None)
@@ -156,7 +155,7 @@ def test_an_adopt_hold_does_not_freeze_an_unfrozen_trim(rig_json):
     h, _ = drive_host(rig_json, 0.05)
     live = _real(h)
     h2, _ = drive_host(rig_json, 0.05)
-    new = session_stub(host=h2, mode="idle", machine=None, close=lambda stop=False: None)
+    new = session_stub(host=h2, mode="idle", close=lambda stop=False: None)
     live.adopt(cast(Any, new), SimpleNamespace(kind="platform"), None)
     assert h2.trim_frozen is False, "the adopt's hold froze the adopted trim"
 
