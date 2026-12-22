@@ -90,7 +90,7 @@ def _kinds(*snaps: Telemetry) -> list[bool]:
 def test_the_kind_of_a_trip_is_the_frames_own_never_an_older_reasons():
     """The reason's text comes by another way and can be the last trip's; the kind decides whether the hold can be dismissed."""
     turned, other = (lambda n: _snap(True, n, rotation=True)), (lambda n: _snap(True, n))
-    on = _snap(False)._replace(trips=1)
+    on = _snap(False, 1)
     assert _kinds(turned(1)) == [True]
     assert _kinds(other(1)) == [False]
     assert _kinds(turned(1), on, other(2)) == [True, False]

@@ -98,10 +98,10 @@ def after(live, end, why: str | None, session=None) -> None:
         runfiles.save_soon(live, rec, ended)
     if why is not None:
         s.log.add("watchdog_hold", why=why)
-        live._out({"type": "error", "hold": _drives_on(s), "message": f"holding: {why}"})
+        live._out({"type": "error", "hold": drives_on(s), "message": f"holding: {why}"})
 
 
-def _drives_on(s) -> bool:
+def drives_on(s) -> bool:
     """Every drive holds, as the board last said: a watchdog's hold is also told when the machine lost its power."""
     try:
         return set(s.machine.status().drives) == {"on"}

@@ -1,5 +1,6 @@
 use sp2_core::LEGS;
 use sp2_core::engine::{MachineState, ModeKind};
+use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState};
 
 use crate::link_stats::LinkCounts;
@@ -92,6 +93,12 @@ pub const TELEMETRY_BYTES: usize = 8
     + 8;
 
 impl TelemetrySnapshot {
+    /// The bits of `flags` a guard's trip sets: 5, tripped; 7, the trip is the gyro guard's.
+    pub fn trip_flags(trip: Option<GuardTrip>) -> u8 {
+        let gyro = matches!(trip, Some(GuardTrip::GyroResidual { .. }));
+        (u8::from(trip.is_some()) << 5) | (u8::from(gyro) << 7)
+    }
+
     pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
         let mut buf = [0u8; TELEMETRY_BYTES];
         let mut at = 0;

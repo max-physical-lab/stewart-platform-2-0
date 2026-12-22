@@ -1,7 +1,7 @@
 """The collision heat field at a pose: every part in a collision or a near miss of the report
 (space/report.py), its facets near what it meets refined to RES mm, and at
-each vertex the signed distance to the nearest partner (< 0 inside it). The
-page (web/control/heat.js) only colors and draws them.
+each vertex the signed distance to the nearest partner (< 0 inside it). No
+page draws it now (#1832).
 
 Facets come from the parts' meshes (the collider's, each in its own frame).
 Only those that can come within FADE of a partner are kept; refinement cuts

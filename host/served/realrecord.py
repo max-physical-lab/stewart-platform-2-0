@@ -149,7 +149,7 @@ class ServedRecording:
         self.meta = meta
         self.trim = None
         self.t0 = 0.0  # host s the tap began (the frame's elapsed time)
-        self._tap, self._host = Recorder(), None
+        self.tap, self._host = Recorder(), None
         self.sent = (
             SentLog()
         )  # (link s, crank angles sent) per tick, while the run is on (host/served/rtrun.py sent_log)
@@ -184,11 +184,11 @@ class ServedRecording:
         self.await_kind: str | None = None  # a session recording's start marker: nothing before it is kept (#557)
 
     def ticks(self) -> int:
-        return self._tap.ticks()
+        return self.tap.ticks()
 
     def writable(self) -> bool:
         """Two ticks at distinct host times (Recorder.spaced): a recording with no sample period is no file (save_soon refuses it)."""
-        return self._tap.spaced()
+        return self.tap.spaced()
 
     def tee(self, ev: dict) -> None:
         """One event-log line, kept (the log's observer). With a start marker named, nothing before the marker is kept: a line another
@@ -237,14 +237,14 @@ class ServedRecording:
         pose = None if d["pose"] is None else np.asarray(d["pose"], float)
         with self._tee_lock:
             if (
-                px is None and self._tap.ball_head
+                px is None and self.tap.ball_head
             ):  # the ball head owns the run's frames: the board stream's empty detections (~15 a second) are not its misses (#608)
                 self.meta["camera_empty_skipped"] = self.meta.get("camera_empty_skipped", 0) + 1
             elif self.cam_frames >= CAM_MAX:
                 self.meta["camera_dropped"] = self.meta.get("camera_dropped", 0) + 1
             else:
                 self.cam_frames += 1
-                self._tap.frame_seen(t_ready, px, t_exp, pose)
+                self.tap.frame_seen(t_ready, px, t_exp, pose)
 
     def attach(self, host, machine, runner=None, log=None, camera=None, *, ball: str | None = None) -> None:
         """Tap `host`; with `runner` (host/served/rtrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
@@ -268,7 +268,7 @@ class ServedRecording:
         try:
             if log is not None:
                 self._log, log.observer = log, self.tee
-            self._tap.attach(host, machine)
+            self.tap.attach(host, machine)
             link = machine.link  # (None: no device)
             heard = (
                 None if link is None else link.on_aux
@@ -294,7 +294,7 @@ class ServedRecording:
                 self._start_video()
             if runner is not None:
                 # the counters at the tap's switch, not a mark taken apart from it: the daemon's tape comes on a thread of its own (#1528)
-                self._runner, self._mark = runner, runner.set_recording(self.sent, self._tap)
+                self._runner, self._mark = runner, runner.set_recording(self.sent, self.tap)
                 self.meta["rate"] = float(runner.rate)
             self._start_imu(machine)
         except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
@@ -374,7 +374,7 @@ class ServedRecording:
     def kept(self) -> tuple[RunLog, SentLog, list[dict]]:
         """What its files hold: the run, the sent samples and the event lines, cut to the motion when it was watched. The recording's own start
         and end lines stay, at the cut's edges."""
-        run = self._tap.run()
+        run = self.tap.run()
         events = [*self.events, *self.arrivals, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in self.aux)]
         span = None if self.motion is None else self.motion.span()
         if span is None:
