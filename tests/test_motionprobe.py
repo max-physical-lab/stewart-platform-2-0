@@ -47,6 +47,7 @@ def telemetry(t: float, moving: bool, frozen_reads: bool = False) -> Telemetry:
         board_off_s=0.0,
         link_s=t,
         relabels=(0,) * 6,
+        fw=1,
     )
 
 

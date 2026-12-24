@@ -93,15 +93,16 @@ MOTION_STATUS_GAP_S = 0.05  # s: a STATUS gap after an accepted MOTION, under th
 
 
 class FakeG474Pty:
-    """Minimal fake G474 speaking real COBS+CRC wire protocol over a POSIX PTY. `health`: it also sends its HEALTH frame at 10 Hz."""
+    """Minimal fake G474 speaking real COBS+CRC wire protocol over a POSIX PTY. `health`: it also sends its HEALTH frame at 10 Hz. `fw`: the
+    firmware id its STATUS reports."""
 
-    def __init__(self, q0: np.ndarray, cfg_crc: int, health: bool = False) -> None:
+    def __init__(self, q0: np.ndarray, cfg_crc: int, health: bool = False, fw: int = 1) -> None:
         self.master_fd, self.slave_fd = pty.openpty()
         tty.setraw(self.slave_fd)
         self.slave_path = os.ttyname(self.slave_fd)
         os.set_blocking(self.master_fd, False)
         self._q = np.asarray(q0, dtype=float).copy()
-        self.cfg_crc = cfg_crc
+        self.cfg_crc, self.fw = cfg_crc, fw
         self._health = health
         self.silent_on_release = False  # the G474 stops its HEALTH with a release (the act-time gate, #1419)
         self.muted = False  # the board is detached: it reads nothing and says nothing, so the daemon's link goes down
@@ -220,7 +221,7 @@ class FakeG474Pty:
         self._seq = (self._seq + 1) & 0xFFFF
         drives = ("on",) * 6 if self.state in ("on", "stopped") else ("off",) * 6
         st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, self.fault, False, now, 0.0)
-        frame = wire.encode(wire.StatusMsg(self._seq, st, 1, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL))
+        frame = wire.encode(wire.StatusMsg(self._seq, st, self.fw, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL))
         if self._write_all(frame, timeout=0.002):
             self.statuses_sent += 1
 
@@ -268,14 +269,14 @@ class FakeG474Pty:
 
 def _telemetry(*head: object) -> bytes:
     """A telemetry payload of `head`, sp2.rt/4's fields (through each leg's relabel count), with the fields after them at nothing counted, no gyro
-    alarm and no stream followed: the tests below are about the fields they pack; the layout itself is held by
+    alarm, no stream followed and firmware id 1 (#1860): the tests below are about the fields they pack; the layout itself is held by
     tests/test_rtclient_telemetry_golden.py."""
     nan = float("nan")
-    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd7QdQd", *head, *(0,) * 8, 0.0, *(0,) * 7, nan, 0, nan)
+    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd7QdQdI", *head, *(0,) * 8, 0.0, *(0,) * 7, nan, 0, nan, 1)
 
 
 def test_protocol_constants_match_rust_layout() -> None:
-    assert TELEMETRY_BYTES == 464  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
+    assert TELEMETRY_BYTES == 468  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
     assert (
         TAPE_SAMPLE_BYTES == 168
     )  # includes each tick's f64 engine setpoint (#1614) and the age of the command followed

@@ -2001,47 +2001,6 @@ mod tests {
         }
     }
 
-    fn snap() -> TelemetrySnapshot {
-        TelemetrySnapshot {
-            t_s: 0.0,
-            state: MachineState::Disconnected,
-            board_state: 0,
-            mode_kind: ModeKind::Hold,
-            qok: 0,
-            flags: 0,
-            drives_packed: 0,
-            back_byte: 0,
-            pose: [0.0; LEGS],
-            q_cmd: [0.0; LEGS],
-            q_read: [0.0; LEGS],
-            theta_s: 0.0,
-            jitter_p50_ms: 0.0,
-            jitter_p99_ms: 0.0,
-            jitter_max_ms: 0.0,
-            ticks: 0,
-            overruns: 0,
-            trips: 0,
-            cfg: 0,
-            t_read: [0.0; LEGS],
-            board_now_s: 0.0,
-            board_off_s: 0.0,
-            link_s: 0.0,
-            spacing_violations: 0,
-            relabels: [0; LEGS],
-            link: Default::default(),
-            crank_shortfalls: 0,
-            crank_unverified: 0,
-            crank_budget_out: 0,
-            abandons: 0,
-            resynced: 0,
-            tube_exits: 0,
-            stream_expiries: 0,
-            gyro_resid_deg: 0.0,
-            gyro_state: 0,
-            aim_age_ms: 0.0,
-        }
-    }
-
     /// A snapshot the telemetry ring has no room for is dropped and counted (#1675), never silently: the counter the host is told
     /// with each HEALTH frame is the count of these refusals.
     #[test]
@@ -2063,15 +2022,15 @@ mod tests {
             link_stats: Arc::new(LinkStats::default()),
             event_tx: EventTx::new(RingBuffer::new(1).0, refused),
         };
-        push_telemetry(&mut ch, snap());
-        push_telemetry(&mut ch, snap());
+        push_telemetry(&mut ch, TelemetrySnapshot::zero());
+        push_telemetry(&mut ch, TelemetrySnapshot::zero());
         assert_eq!(
             ch.telem_dropped.load(Ordering::Relaxed),
             0,
             "both snapshots fit the ring"
         );
-        push_telemetry(&mut ch, snap());
-        push_telemetry(&mut ch, snap());
+        push_telemetry(&mut ch, TelemetrySnapshot::zero());
+        push_telemetry(&mut ch, TelemetrySnapshot::zero());
         assert_eq!(
             ch.telem_dropped.load(Ordering::Relaxed),
             2,

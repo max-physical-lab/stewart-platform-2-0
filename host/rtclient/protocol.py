@@ -1,4 +1,4 @@
-"""`sp2.rt/16` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/17` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -11,13 +11,13 @@ from typing import Any, NamedTuple
 
 from kin.tilt import TiltCone
 
-PROTOCOL = "sp2.rt/16"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
+PROTOCOL = "sp2.rt/17"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 CMD_FREEZE_TRIM = "freeze_trim"  # IpcCommand::FreezeTrim (rtcore/crates/sp2-daemon/src/protocol.rs): a Stop's trim freeze, sent by the Stop's run (host/served/rtrun.py RtRunner.freeze_trim)
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd7QdQd"), struct.Struct("<d6f6fHBB13df")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd7QdQdI"), struct.Struct("<d6f6fHBB13df")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -89,6 +89,7 @@ class Telemetry(NamedTuple):
     # each leg's whole-turn relabels the daemon's turn judge found since it started, in every board state (#1507): in the frame of q_read,
     # so a relabelled read never reaches the host before its count (host/rtclient/machine.py `jumps`)
     relabels: tuple[int, ...]
+    fw: int  # the firmware id the G474's latest STATUS reports (0 with no STATUS, the link down): what a recording pins (#1860)
     back: tuple[int, ...] | None = None
     spacing_violations: int = 0  # the pose filter's steps at a spacing outside its declared window: nonzero = a stream broke its bound (#1495)
     # the link's counters, as the daemon's serial thread counts them (rtcore link_stats.rs, #1325): the names and meanings the link has always had
@@ -220,6 +221,7 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     link_counts["max_gap"] = float(v[58])
     engine: dict[str, int] = dict(zip(ENGINE_COUNTS, (int(x) for x in v[59:66]), strict=True))
     gyro_code = int(v[67])
+    fw = int(v[69])
     return Telemetry(
         t0,
         st,
@@ -244,6 +246,7 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         off,
         link,
         relabels,
+        fw,
         back,
         sv,
         link_counts,
