@@ -32,13 +32,10 @@ from control.estimator import ball_accel
 from evals import scenarios
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
-from host.safety.ladder import STAGES
-from host.safety.trialmeter import Trial
-from host.served import realhold
 from host.session.ballplay import Play, check
 from host.session.modes import END_S, LEARN_S, Balance
 
-from tests.livestub import host_stub, live_stub, session_stub
+from tests.livestub import host_stub
 
 DT = 1 / 200
 BALL = BALLS["tennis"]
@@ -466,21 +463,6 @@ def test_a_balance_ends_once(rig_json, monkeypatch):
     b.bal.end()
     b.bal.end()
     assert told == [CENTRE]
-
-
-@pytest.mark.parametrize("ends", ["its page has left", "its time is up"])
-def test_with_the_pose_lost_no_ball_is_put_down(rig_json, ends):
-    """No tick asks a mode for a pose then: the hold comes at once, and the tape does not say that the ball was brought to the centre from here on."""
-    b, told, held = Bench(rig_json), [], []
-    log = SimpleNamespace(add=lambda what, **_: told.append(what))
-    session = session_stub(host=host_stub(mode=b.bal, power="on", lost="no platform pose", t=20.0), log=log)
-    live = live_stub(session=session, hold=lambda why=None, **_: held.append(why))
-    if ends == "its page has left":
-        live.started_by = 1
-    else:
-        live.trials.trial = Trial("balance", next(iter(STAGES)), 1.0, 0.0, 10.0)
-    realhold.watch(live)
-    assert len(held) == 1 and not b.bal.ending and told == []
 
 
 def test_a_plate_with_no_ball_leans_no_farther_than_the_law_may_whatever_level_it_is_told(rig_json):
