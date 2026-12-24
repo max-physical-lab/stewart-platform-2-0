@@ -36,7 +36,7 @@ from host.served.recvideo import camd_name
 from host.tapes import tape
 from host.tapes.runlog import RunLog
 from hw.ball import BALLS
-from hw.camera import Camera
+from hw.camera import Camera, camera_fps
 from kin.crank import pose_rotation
 from kin.tilt import lean
 
@@ -188,21 +188,22 @@ def ended_at(events: list[dict[str, Any]]) -> float | None:
     return next((float(e["t"]) for e in events if e.get("type") == "log" and e.get("what") == "put_down"), None)
 
 
-def judged(kept: dict[str, Any], t: np.ndarray, xy: np.ndarray) -> dict[str, Any]:
-    """The run of a ball test the tape is (its `meta.test`: host/safety/trialmeter.py `tested`) judged from the sightings `t` (host s), `xy` (mm). The tape
-    has the program as it was asked, so a later change of the levels does not touch it."""
+def judged(kept: dict[str, Any], t: np.ndarray, xy: np.ndarray, fps: float) -> dict[str, Any]:
+    """The run of a ball test the tape is (its `meta.test`: host/safety/trialmeter.py `tested`) judged from the camera's frames `t` (host s), `xy` (mm; NaN:
+    without the ball), of a camera that gives `fps`. The tape has the program as it was asked, so a later change of the levels does not touch it."""
     p, hub = Program.from_dict(kept["program"]), kept["verdict"]
-    began = kept["t0"] is not None
-    since = t - (kept["t0"] if began else t[0] if len(t) else 0.0)
+    began, had = kept["t0"] is not None, np.isfinite(xy[:, 0])
+    since = t - (kept["t0"] if began else t[had][0] if had.any() else 0.0)
     v = judge(
         p,
-        np.column_stack([since, xy]),
+        np.column_stack([since, xy])[had],
         hub["secs"],
         started=began,
         ended=kept["ended"],
         pushed=kept.get("pushed", ()),  # (a tape from before mode H has none)
         plate=kept["plate"],
         cap_deg=kept["cap_deg"],
+        camera=(since, fps),
     )
     v.pop("steps", None)  # (the run's own `steps` has them, with what pushed the ball from outside)
     return {**v, "start_s": kept["start_s"], "said": said(v), "hub_said": said(hub)}
@@ -429,7 +430,7 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
     doc: dict[str, Any] = {"tape": read.file.name}
     if kept is not None:
-        doc["test"] = judged(kept, t[ok], xy[ok])
+        doc["test"] = judged(kept, t, xy, camera_fps(rig))
     doc["rail"] = tracking.rail_score(t[ok], xy[ok])
     line, late = lag(run, tape.run_meta(read.document.header).get("law") or {}, float(t[0]), float(t[-1]))
     doc |= {**summary(t, off, pose, [m[0] - t[0] for m in moves]), "lag": late}
