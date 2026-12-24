@@ -124,7 +124,6 @@ def balance_live(monkeypatch, frames: list):
     live, ref = live_of(monkeypatch, frames, worker)
     worker.work = work_of(frames, ref)
     s = live.session
-    s.runner.sensor_fault = None
     s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
     s.require_on = lambda *a, **k: None
     s.host.mode = None

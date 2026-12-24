@@ -1,7 +1,7 @@
 """A camera fault on the real link, end to end on the emulator: the session opened with the emulator's own camera (its frames
 written to a pipe the host's tick reads, host/emu/emucam.py), the camera's read failing, and the platform held where it stands by the tick
 (host/served/rtrun.py `_loop`), with the session alive: the tick loop runs, the link answers, Balance is refused until the session is opened
-again. The emulator loads the simulator (lane n = 2)."""
+again (nothing opens the emulator's camera a second time; camd's opens again: tests/test_camera_hold.py). The emulator loads the simulator (lane n = 2)."""
 
 import numpy as np
 import pytest
@@ -48,7 +48,7 @@ def _unplug(s) -> None:
         raise OSError("camera unplugged")
 
     s.runner.sensor.sensor.update = unplugged
-    assert holds_within(lambda: s.runner.sensor_fault is not None, clock=s.clock, interval=0.02), (
+    assert holds_within(lambda: s.runner.sensor.fault is not None, clock=s.clock, interval=0.02), (
         "no fault reached the tick"
     )
 
@@ -59,20 +59,19 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
     with cam.runner.lock:
         assert isinstance(cam.host.mode, Hold)
     rep = cam.report()
-    assert rep["camera_fault"] == "OSError: camera unplugged" and rep["mode"] == "idle" and rep["failed"] is None
+    assert rep["camera"]["fault"] == "OSError: camera unplugged" and rep["mode"] == "idle" and rep["failed"] is None
     a = _pose(cam)
     cam.clock.sleep(0.5)
     assert np.abs(_pose(cam) - a).max() < 0.5  # held where it stood (mm, deg)
 
 
 def test_balance_is_refused_while_the_camera_is_down(cam):
-    """Balance is a trial (host/served/realmodes.py start): the readiness gate refuses it with the camera dead (host/session/modegate.py), and so would
-    the start's own check (runner.sensor_fault)."""
+    """Balance is a trial (host/served/realmodes.py start): the readiness gate refuses it with the camera dead, and says why (host/session/modegate.py)."""
     _unplug(cam)
     if cam.status().state != "on":
         on_again(cam)  # (braked at connect: on, so the refusal is the camera's, not power's)
     live = live_stub(spec=machsel.parse("emu"), session=cam, stage_max=None)
-    with pytest.raises(ValueError, match="camera"):
+    with pytest.raises(ValueError, match="camera is dead: OSError: camera unplugged"):
         realmodes.start(live, None, {"type": "mode", "mode": "balance", "secs": 1.0})
     assert (
         cam.status().state in ("off", "on", "stopped") and cam.report()["failed"] is None

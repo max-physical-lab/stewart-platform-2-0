@@ -6,10 +6,11 @@ same surface (update, stop, and report() if it has one). The frame's times are t
 the host's clock (`clock=` at its construction), an EmuCam's are the G474's, taken to the host's by its theta, so a
 frame's t and ready are on the host's clock either way when the host takes them (host/session/host.py Host.frame clamps t to ready).
 
-`state` is "live" (a frame in the last STALE_S link s), "stale" (none for longer: the camera has stopped), or "dead" (its
-read raised: `fault` says why, and it is kept: the first fault is the one reported). A camd camera is held only while a ball run needs it
-(`hold`, #550: its subscription keeps camd at the 120 fps ball profile): "idle" before that, "opening" until its first frame. Balance and the other camera modes
-are the caller's to refuse or hold on a fault (host/served/rtrun.py, host/served/realsession.py).
+`state` is "live" (a frame in the last STALE_S link s), "stale" (none for longer: the camera has stopped), or "dead" (`fault` says why). A camd
+camera is held only while a ball run needs it (`hold`, #550: its subscription keeps camd at the 120 fps ball profile): "idle" before that, "opening"
+until its first frame. Its fault is its subscription's: dead for whoever holds it, and gone with the last hold, so the next look or run opens a new
+one and none goes on with a view it did not start with (#1970). A camera that is always open (usb, video, the emulator's) keeps its first fault: nothing
+opens it again. The mode that drives on the frames is stopped here (`poll_sensor`); the readiness refuses a Balance on a dead camera (host/session/modegate.py).
 """
 
 from __future__ import annotations
@@ -48,18 +49,16 @@ def measured_plate(host: Any) -> tuple | None:
 
 
 def poll_sensor(runner: Any, sensor: Any) -> None:
-    """Poll `sensor` into `runner.host` and latch its first fault (RtRunner's tick calls it)."""
+    """Poll `sensor` into `runner.host`, and stop a mode that drives on its frames once it is dead (RtRunner's tick calls it)."""
     frames = sensor.poll()
     for f in frames:
         runner.host.frame(f)
     if runner.host.setpoint is not None:
         sensor.look(frames, lambda: measured_plate(runner.host))
-    if sensor.fault is not None and runner.sensor_fault is None:
-        runner.sensor_fault = sensor.fault
-        if runner.host.mode is not None and runner.host.mode.frame is not None:
-            runner.host.mode = stop_mode(runner.host)
+    if (why := sensor.fault) is not None and runner.host.mode is not None and runner.host.mode.frame is not None:
+        runner.host.mode = stop_mode(runner.host)
         if runner.log is not None:
-            runner.log.add("camera_fault", why=runner.sensor_fault)
+            runner.log.add("camera_fault", why=why)
 
 
 @runtime_checkable
@@ -72,9 +71,11 @@ class Spots(Protocol):
 
 @runtime_checkable
 class Holdable(Protocol):
-    """A sensor whose frames are held only while a run needs them (vision/remote.py RemoteSensor, lazy): `phase` is idle | opening | live."""
+    """A sensor whose frames are held only while a run needs them (vision/remote.py RemoteSensor, lazy): `phase` is idle | opening | live. `error`:
+    why the subscription it has broke, None once the last holder has let go of it; `update` raises for nothing else."""
 
     open_error: str | None
+    error: str | None
 
     @property
     def phase(self) -> str: ...
@@ -108,12 +109,15 @@ class RealSensor:
     def __init__(self, sensor, cam: Camera, clock: Callable[[], float], radius_mm: float = BALL_MM):
         """sensor: the source (update() -> list[Frame], stop()); cam: the host's model of the camera; clock: the host's (link s)."""
         self.sensor, self.cam, self.clock = sensor, cam, clock
+        self.held: Holdable | None = (
+            sensor if isinstance(sensor, Holdable) else None
+        )  # (None: a camera that is always open)
         self.still = None  # vision/still.py, made at the first look (a sensor that leaves spots out: the real camera's)
         self.spots: tuple[
             tuple[float, float, float], ...
         ] = ()  # the room's spots told to the sensor (look): a hub-side re-read leaves them out too (#1170)
         self.radius = radius_mm
-        self.fault: str | None = None  # the first error (kept)
+        self.broke: str | None = None  # the first error of a camera that is always open
         self.frames = 0
         self.lock, self.runs = (
             threading.Lock(),
@@ -128,18 +132,23 @@ class RealSensor:
         self.last: float = clock()  # host time of the last frame (or of the open, before the first)
 
     @property
+    def fault(self) -> str | None:
+        """Why the camera stopped, None while it has not: the one place that says so. A held camera's lasts as long as its subscription."""
+        return self.broke if self.held is None else self.held.error
+
+    @property
     def state(self) -> str:
         if self.fault is not None:
             return "dead"
-        if isinstance(self.sensor, Holdable) and (phase := self.sensor.phase) != "live":
+        if self.held is not None and (phase := self.held.phase) != "live":
             return phase  # idle | opening: a camera nobody holds, or holds and has no frame from yet
         return "stale" if self.age(self.clock()) > STALE_S else "live"
 
     def hold(self, run: bool = True) -> Hold:
         """One run's (or, `run` False, one reader's) hold on the camera's frames: the subscription opens (on its own thread: the tick never waits for it), and closes when the
         last hold is released. A sensor that is always open (usb, video, the emulator's) has nothing to open: the hold is a no-op."""
-        sensor = self.sensor
-        if not isinstance(sensor, Holdable):
+        sensor = self.held
+        if sensor is None:
             return Hold(None)
         if sensor.phase == "idle":
             self.still = None  # a new subscription is camd's new detector: it knows no spot yet
@@ -184,8 +193,8 @@ class RealSensor:
                 return None
             if self.fault is not None:
                 return self.fault
-            if isinstance(self.sensor, Holdable) and self.sensor.open_error is not None:
-                return self.sensor.open_error
+            if self.held is not None and self.held.open_error is not None:
+                return self.held.open_error
             time.sleep(0.005)
         return f"no frame within {timeout:g} s (state {self.state})"
 
@@ -194,18 +203,15 @@ class RealSensor:
         return now - self.last
 
     def poll(self) -> list[Frame]:
-        """The frames in since the last poll (the tick's). A read that raises is the camera's fault: [] from then on."""
+        """The frames in since the last poll (the tick's). A read that raises is the camera's fault: [] for as long as it stands."""
         if self.fault is not None:
+            self.unlinger()  # (a look that is over keeps no broken subscription open: the next one opens anew)
             return []
         try:
             frames = self.sensor.update()
         except Exception as e:  # noqa: BLE001 the camera's fault, not the host's: surfaced as `fault`, the tick goes on
-            if (
-                isinstance(self.sensor, Holdable) and not self.runs
-            ):  # (only readers: let go, so the next read opens anew; no run lost a view)
-                self.unlinger()
-                return []
-            self.fault = f"{type(e).__name__}: {e}"
+            if self.held is None:  # (a held camera says it itself: `error`)
+                self.broke = f"{type(e).__name__}: {e}"
             return []
         if frames:
             self.last = self.clock()
