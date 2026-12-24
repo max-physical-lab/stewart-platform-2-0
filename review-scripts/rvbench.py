@@ -121,7 +121,9 @@ class Variant:
     late: str = ""  # "<n>:<ms>": every n-th frame reaches the host <ms> later
     hide: str = ""  # "<s>:<s>": from the first time after each move's start the ball goes unseen for the second (frames come, none shows it)
     rail: bool = False  # a rail at EDGE_MM (a spring and damper on the ball's centre)
-    rt: str = ""  # the daemon between host and plate: "" none | "engine" (rtcore's own, review-scripts/rtbridge)
+    # the daemon between host and plate: "" none | "engine" (rtcore's own, review-scripts/rtbridge) | "engine:<path>" (another build of it) |
+    # "filter:<rad/s>:<deg/s2>" (its pose filter's two numbers alone, rtbridge.Follower)
+    rt: str = ""
     hz: int = 0  # the law's ticks a second (0: the host's 800; the served host's loop: 200 at most, REAL streams 120)
     guard: float = 0.0  # mm: a way that itself goes farther out than this is not walked (the law steps, as where `plan()` finds none; 0: off)
     strict: float = 0.0  # mm: a way that goes farther than this from the segment between its start and the target is not walked (0: off)
@@ -306,6 +308,15 @@ def advance(trial: Trial, duration: float, every: float = 0.005) -> dict:
     return {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
 
 
+def follower(rt: str, home, c, cone):
+    from rtbridge import Engine, Follower
+
+    kind, _, rest = rt.partition(":")
+    if kind == "filter":
+        return Follower(home, *map(float, rest.split(":")))
+    return Engine(home, c, cone, rest)
+
+
 def setup_lite(ball: str, v: Variant, seed: int, level, camera: CameraSpec | None):
     """`setup` on the light plant."""
     import lite
@@ -335,9 +346,7 @@ def setup_lite(ball: str, v: Variant, seed: int, level, camera: CameraSpec | Non
     if v.rt or v.hz:
         engine = None
         if v.rt:
-            from rtbridge import Engine
-
-            engine = Engine(home, c, cone)
+            engine = follower(v.rt, home, c, cone)
         Held(mode, host, v.hz, engine)
     trial.force = Force(p, v.rail)
     trial.runner.on_tick.append(trial.force)
@@ -370,9 +379,7 @@ def setup(ball: str, v: Variant, seed: int, level=(0.0, 0.0), camera: CameraSpec
     if v.rt or v.hz:
         engine = None
         if v.rt:
-            from rtbridge import Engine
-
-            engine = Engine(p.home, pivot(p), p.tilt_cap)
+            engine = follower(v.rt, p.home, pivot(p), p.tilt_cap)
         Held(trial.mode, trial.host, v.hz, engine)
     trial.force = Force(p, v.rail)
     trial.runner.on_tick.append(trial.force)

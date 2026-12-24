@@ -10,9 +10,25 @@ import numpy as np
 BIN = Path(__file__).resolve().parent / "rtbridge" / "target" / "release" / "rtbridge"
 
 
+class Follower:
+    """A pose filter alone, for telling the engine's parts from each other: critically damped at `omega` rad/s, each axis's acceleration within
+    `a_max` (mm/s2 x 5 for x y z, deg/s2 for the tilts; inf: a pure lag). No tube, no crank budget."""
+
+    def __init__(self, home, omega: float, a_max: float):
+        self.x, self.v, self.w = np.asarray(home, float).copy(), np.zeros(6), omega
+        self.lim = np.array([5 * a_max] * 3 + [a_max] * 3)
+
+    def step(self, target, fresh: bool) -> np.ndarray:
+        h = 1 / 800
+        a = np.clip(self.w**2 * (np.asarray(target) - self.x) - 2 * self.w * self.v, -self.lim, self.lim)
+        self.v = self.v + a * h
+        self.x = self.x + self.v * h
+        return self.x.copy()
+
+
 class Engine:
-    def __init__(self, home, pivot, cap_deg: float):
-        self.p = subprocess.Popen([str(BIN)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+    def __init__(self, home, pivot, cap_deg: float, binary: str = ""):
+        self.p = subprocess.Popen([binary or str(BIN)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self._say([*map(float, home[:3]), *map(float, pivot), float(cap_deg)])
         self.exits = 0
 

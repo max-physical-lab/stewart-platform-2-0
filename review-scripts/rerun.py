@@ -14,12 +14,21 @@ import rvbench as B
 from core import procpool
 
 
+def chain(job: dict) -> dict:
+    """`rvbench.chain`; a part the machine cannot run (a cone it cannot hold) is an answer, not the end of the others."""
+    try:
+        return B.chain(job)
+    except Exception as e:  # noqa: BLE001
+        return {"moves": [], "error": f"{type(e).__name__}: {e}"}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("results")
     ap.add_argument("set")
     ap.add_argument("--parts", required=True)
     ap.add_argument("--per", type=int, default=8)
+    ap.add_argument("--runs", type=int, default=99, help="the first so many of the runs that touched")
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("-o", required=True)
     a = ap.parse_args()
@@ -29,18 +38,22 @@ def main() -> None:
     v, per = spec.pop("v", {}), spec.pop("per", a.per)
     spec.pop("total", None)
     before = {m["i"] for m in moves if m["contact"]}
-    seeds = sorted({m["seed"] for m in moves if m["contact"]})
-    parts = json.loads(a.parts)
-    flat = [(name, {"v": {**v, **p}, "seed": s, "first": s * per, "n": per, **spec}) for name, p in parts.items() for s in seeds]
+    seeds = sorted({m["seed"] for m in moves if m["contact"]})[: a.runs]
+    before = {m["i"] for m in moves if m["contact"] and m["seed"] in seeds}
+    last = {s: max(m["i"] for m in moves if m["contact"] and m["seed"] == s) - s * per + 1 for s in seeds}  # moves a run is needed for
+    parts = json.loads(Path(a.parts[1:]).read_text() if a.parts.startswith("@") else a.parts)
+    flat = [(name, {"v": {**v, **p}, "seed": s, "first": s * per, "n": last[s], **spec}) for name, p in parts.items() for s in seeds]
     got: dict[str, list] = {name: [] for name in parts}
     with procpool.pool(a.j) as ex:
-        for (name, _), res in zip(flat, ex.map(B.chain, [j for _, j in flat]), strict=True):
+        for (name, _), res in zip(flat, ex.map(chain, [j for _, j in flat]), strict=True):
             got[name] += res["moves"]
-    out = {"set": a.set, "contacts_before": len(before), "moves_in_runs": len(seeds) * per, "parts": {}}
+            if "error" in res:
+                print(f"{name}: {res['error']}", flush=True)
+    out = {"set": a.set, "contacts_before": len(before), "moves_in_runs": sum(last.values()), "parts": {}}
     for name, ms in got.items():
         now = {m["i"] for m in ms if m["contact"]}
         out["parts"][name] = {"still": len(before & now), "new": len(now - before), "still_i": sorted(before & now), "new_i": sorted(now - before), "moves": ms}
-        print(f"{a.set}: {name}: {len(before & now)} of {len(before)} still touch, {len(now - before)} new in {len(seeds) * per} moves", flush=True)
+        print(f"{a.set}: {name}: {len(before & now)} of {len(before)} still touch, {len(now - before)} new in {sum(last.values())} moves", flush=True)
     Path(a.o).write_text(json.dumps(out))
 
 
