@@ -82,6 +82,7 @@ def test_a_turned_path_is_the_same_path_turned():
         ({"lap": 0.0}, "lap"),
         ({"ramp": 4.6}, "half"),
         ({"ramp": 0.0}, "ramp"),
+        ({"ramp": 1e-3}, "0.04 <= ramp"),  # (grown between two samples of the check, which would see none of it)
         ({"size": math.nan}, "finite"),
         ({"duration": math.inf}, "finite"),
     ],
@@ -107,6 +108,15 @@ def test_a_path_stopped_rests_where_it_was_and_goes_on_from_there():
         assert all(np.allclose(a, b, atol=1e-2) for a, b in zip(p.at(t), whole.at(t - 1.5), strict=True))
 
 
+def test_a_path_is_taken_back_or_stopped_on_the_curve_it_went_over_to_last():
+    whole = of("circle").change(3.0, 0.6, of("figure8").terms, 3.0)
+    back, stop = whole.back(5.0, 0.4), whole.stop(5.0, 5.8, 0.4)
+    for d in (0.3, 1.0):
+        assert np.allclose(back.at(5.0 + d)[0], whole.at(5.0 - d)[0], atol=1e-3)
+    assert np.allclose(stop.at(5.4)[0], whole.at(5.0)[0], atol=1e-3)
+    assert np.allclose(stop.at(6.4)[0], whole.at(5.6)[0], atol=1e-3)
+
+
 def test_a_path_changed_goes_over_to_the_other_curve():
     p, other = of("circle").change(4.0, 1.0, of("figure8").terms, 3.0), of("figure8", lap=3.0)
     assert np.array_equal(p.at(3.49)[0], of("circle").at(3.49)[0]) and np.allclose(p.at(4.51)[0], other.at(4.51)[0])
@@ -123,6 +133,13 @@ def test_a_kick_is_a_run_up_that_leaves_the_path_at_its_speed():
     now = [a - b for a, b in zip(p.at(5.0 - 1e-9), plain.at(5.0 - 1e-9), strict=True)]
     assert np.allclose(now[:2], [[0.0, 0.0], [120.0, -50.0]], atol=1e-3) and np.allclose(now[2], 0.0, atol=1e-2)
     assert np.array_equal(p.at(t, kicked=False)[0], plain.at(t)[0])
+
+
+def test_every_kick_of_a_path_leaves_it_at_its_own_speed():
+    p = HANDLED["kick"]
+    assert len(p.kicks) == 2
+    for k in p.kicks:
+        assert np.allclose(p.at(k.at - 1e-9)[1] - p.at(k.at - 1e-9, kicked=False)[1], (k.vx, k.vy), atol=1e-3)
 
 
 @pytest.mark.parametrize("name", list(HANDLED))
@@ -148,6 +165,16 @@ def test_check_refuses_a_path_the_plate_cannot_give_with_the_numbers():
         check(of(), 1369.0, 39.98)
 
 
+@pytest.mark.parametrize("at", [1.0, 4.5, 8.0])
+def test_check_reads_the_path_from_its_start_to_its_end(at):
+    p = of(ramp=0.5)
+    check(p, 2000.0, 60.0)
+    with pytest.raises(Infeasible, match="past the reach"):
+        check(p.stop(at, at + 0.2, 0.2).change(at + 0.1, 0.1, ((0, 61.0, 0.0),), 2.5), 1e6, 60.0)
+    with pytest.raises(Infeasible, match="tilt cap"):
+        check(p.kick(at, 0.2, 100.0, 0.0), 2000.0, 60.0)
+
+
 def test_check_refuses_a_path_that_is_no_number():
     with pytest.raises(Infeasible, match="asks nan mm"):
         check(of().kick(4.0, 1.0, math.nan, 0.0), 1369.0, 100.0)
@@ -170,14 +197,19 @@ def test_a_handling_that_is_not_on_the_path_is_refused(at):
 
 
 def test_the_check_sees_the_most_that_the_shortest_handling_asks():
-    for p in (of().change(4.0007, 0.04, ((0, 30.0, 30.0),), 2.5), of().kick(4.0007, 0.04, 400.0, 0.0)):
-        most = np.hypot(*p.at(np.linspace(3.95, 4.05, 20001))[2].T).max()
+    for p, near in (
+        (of().change(4.0007, 0.04, ((0, 30.0, 30.0),), 2.5), 4.0),
+        (of().kick(4.0007, 0.04, 400.0, 0.0), 4.0),
+        (of(ramp=0.04), 0.05),
+    ):
+        most = np.hypot(*p.at(np.linspace(near - 0.05, near + 0.05, 20001))[2].T).max()
         assert asks(p)["accel"] == pytest.approx(most, rel=0.02)
 
 
-def test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path():
+@pytest.mark.parametrize(("terms", "lap"), [(((1, math.nan, 0.0),), 2.0), (((1, 30.0, 0.0),), math.nan), ((), 2.0)])
+def test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path(terms, lap):
     with pytest.raises(ValueError, match="finite"):
-        of().change(4.0, 1.0, ((1, math.nan, 0.0),), 2.0)
+        of().change(4.0, 1.0, terms, lap)
 
 
 def _law(k: float = 0.4, plan: float = 0.5) -> Balancer:
