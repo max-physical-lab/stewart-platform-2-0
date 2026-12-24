@@ -81,7 +81,7 @@ def test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it(setup):
 
 @pytest.mark.parametrize("name", sorted(BALLS))
 def test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it(name: str):
-    """In the certified cone the plate follows the newest command (rtcore sp2-core engine/tube.rs `goes_straight`), and one not renewed for POSE_TTL_S
+    """In the certified cone the plate follows the newest command (rtcore sp2-core engine/tube.rs `in_region`), and one not renewed for POSE_TTL_S
     has run out: with the law bound to the machine's own crank, the age that ends a balance (host/served/cmdage.py) is out of a live stream's reach."""
     p = Plant(name)
     assert p.tilt_cap is not None
