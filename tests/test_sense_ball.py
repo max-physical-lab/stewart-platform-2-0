@@ -22,7 +22,7 @@ from host.served import realball, realcmd, realsensor
 from host.served.realsensor import RealSensor
 from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
-from tests.livestub import live_stub, runner_stub, session_stub
+from tests.livestub import host_stub, live_stub, runner_stub, session_stub
 from tests.test_camd import FakeSrc
 from tests.test_camera_hold import Camd as FakeCamd
 from tests.waiting import holds_within
@@ -83,10 +83,11 @@ def _session(sensor: RealSensor) -> SimpleNamespace:
 def _ticked(remote: RemoteSensor, cam: Camera) -> Iterator[RealSensor]:
     """The sensor the session builds on `remote`, polled as the tick polls it."""
     sensor, done = RealSensor(remote, cam, time.monotonic), threading.Event()
+    runner = runner_stub(host=host_stub(setpoint=None), sensor=sensor)
 
     def tick() -> None:
         while not done.is_set():
-            sensor.poll()
+            realsensor.poll_sensor(runner, sensor)
             time.sleep(0.00125)
 
     ticking = threading.Thread(target=tick, daemon=True)
@@ -201,6 +202,18 @@ def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
         assert realball.ball(_session(sensor)) == {"why": sensor.fault} and remote.n["opened"] == 2
         run.release()
         assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 3 and sensor.fault is None
+
+
+def test_a_look_whose_camera_stops_before_its_frame_says_why(monkeypatch):
+    """Not that no frame came: the camera it had found live is gone, and the tick has let go of it."""
+    fake = FakeCamd()
+    remote = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, lazy=True)
+    with _ticked(remote, Camera(rig_of())) as sensor:
+        kept = sensor.linger
+        with monkeypatch.context() as m:
+            m.setattr(sensor, "linger", lambda hold: (fake.drop(), kept(hold)))
+            assert realball.ball(_session(sensor)) == {"why": "camd closed the socket"}
+        assert remote.phase == "idle" and realball.ball(_session(sensor)).get("seen")
 
 
 def test_camd_control_goes_through_the_hub_and_refuses_under_a_recording_or_reader(monkeypatch):
