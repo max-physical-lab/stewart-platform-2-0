@@ -388,3 +388,9 @@ hb-full-1 cmd cloud/law-held-b-lab hb-full-1 export SP2_NO_JOBDESK='cloud sessio
 le5-a cmd cloud/law-edge-lab-5 le5-a export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1,p:mTHROW=1+mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99+mSET_OFF_S=.7 tennis,rand H1,G1 0-39 > $OUT/gl.txt 2>&1
 le5-b cmd cloud/law-edge-lab-5 le5-b export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1,p:mTHROW=1+mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99+mSET_OFF_S=.7 tennis,rand H3,G2 0-39 > $OUT/gl.txt 2>&1
 le5-c cmd cloud/law-edge-lab-5 le5-c export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1,p:mTHROW=1+mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99+mSET_OFF_S=.7 tennis,rand H5,G6 0-39 > $OUT/gl.txt 2>&1
+cz1-p1 cmd cloud/cz1-probe cz1-p1 sh tools/cz1.sh probe p1
+cz1-p23 cmd cloud/cz1-probe cz1-p23 sh tools/cz1.sh probe p2_or_p3
+cz1-p45 cmd cloud/cz1-probe cz1-p45 sh tools/cz1.sh probe p4_or_p5
+cz1-m1 cmd cloud/cz1-probe cz1-m1 sh tools/cz1.sh mut key-hold any-loss-raises heard-clears-all waits-30s home-not-gated install-not-gated
+cz1-m2 cmd cloud/cz1-probe cz1-m2 sh tools/cz1.sh mut admission-not-gated recovery-forwarded go-sent-again only-idle-holds code-renamed mode-before-zeros
+cz1-m3 cmd cloud/cz1-probe cz1-m3 sh tools/cz1.sh mut resume-not-gated refusal-fatal recal-late-endless recal-not-waiting recal-unstoppable
