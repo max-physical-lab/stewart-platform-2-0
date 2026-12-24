@@ -1,0 +1,9 @@
+{"tag": "new", "name": "dark-never-read", "waited": 0.0, "end": "not ready, the motor supply is off: missing legs [0, 1, 2, 3, 4, 5] (no valid encoder read: is the motor power on?)", "legs": [0, 1, 2, 3, 4, 5], "as_expected": true}
+{"tag": "new", "name": "dark-old-fast-rates", "waited": 0.0, "end": "not ready, the motor supply is off: missing legs [0, 1, 2, 3, 4, 5] (no valid encoder read: is the motor power on?)", "legs": [0, 1, 2, 3, 4, 5], "as_expected": true}
+{"tag": "new", "name": "dark-mirror-one-round-late", "waited": 0.01, "end": "not ready, the motor supply is off: missing legs [0, 1, 2, 3, 4, 5] (no valid encoder read: is the motor power on?)", "legs": [0, 1, 2, 3, 4, 5], "as_expected": true}
+{"tag": "new", "name": "fed-past-switch-first-read", "waited": 0.3, "end": "ready", "legs": null, "as_expected": true}
+{"tag": "new", "name": "fed-past-switch-moving", "waited": 2.0, "end": "ready", "legs": null, "as_expected": true}
+{"tag": "new", "name": "fed-past-switch-late-drives", "waited": 0.0, "end": "not ready, the motor supply is off: missing legs [0, 1, 2, 3, 4, 5] (no valid encoder read: is the motor power on?)", "legs": [0, 1, 2, 3, 4, 5], "as_expected": true}
+{"tag": "new", "name": "live-first-read", "waited": 0.11, "end": "ready", "legs": null, "as_expected": true}
+{"tag": "new", "name": "live-unread-unknown-supply", "waited": 3.01, "end": "ready", "legs": null, "as_expected": true}
+{"tag": "new", "name": "dark-one-reads-once", "waited": 15.01, "end": "not ready after 15 s: missing legs [0, 1, 3, 4, 5] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: its speed is not known until every leg is read twice)", "legs": [0, 1, 3, 4, 5], "as_expected": true}

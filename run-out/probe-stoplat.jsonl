@@ -1,0 +1,3 @@
+{"tag": "new", "stop": "stopScript", "late": true, "rest_after_s": 0.946, "state": "on", "mode": "Hold", "failed": null, "lost": 1, "ticks": 3127}
+{"tag": "new", "stop": "stop", "late": true, "rest_after_s": 0.931, "state": "stopped", "mode": "Hold", "failed": null, "lost": 1, "ticks": 4239}
+{"tag": "new", "stop": "stopScript", "late": false, "rest_after_s": 0.027, "state": "on", "mode": "Brake", "failed": null, "lost": 0, "ticks": 3912}
