@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.base.clock import Clock
 from host.base.linkvocab import Status
 from host.cal import calhist
 from host.client import cli
@@ -279,8 +280,9 @@ def test_the_watchdog_ends_a_job_whose_go_left_with_no_hold_and_skips_one_still_
 
 def test_a_job_whose_session_was_swapped_out_ends_stale(tmp_path):
     go, old, live = _running(tmp_path)
-    live.session = session_stub(host=host_stub(mode=Hold(np.zeros(6), "idle")))  # (a demote swaps it)
-    old.host.mode = Hold(np.zeros(6), "idle")
+    old.clock = Clock()  # (Session.close reads its file; the stub's has none)
+    live.demote("the cable is pulled")
+    assert old.host.mode is go and live.snapshot()[0] is not old  # (no one ends the mode of a closed session)
     realhold.ended_unjudged(live)
     record = live.jobs.record(_id(go))
     assert (record["status"], record["outcome"]) == ("ended", "stale") and "replaced" in record["evidence"][-1]["why"]
