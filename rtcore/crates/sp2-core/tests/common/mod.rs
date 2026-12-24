@@ -60,6 +60,17 @@ pub fn lerp(a: &[f64; LEGS], b: &[f64; LEGS], s: f64) -> [f64; LEGS] {
     std::array::from_fn(|i| a[i] + s * (b[i] - a[i]))
 }
 
+/// Numbers in [0, 1) drawn from `seed` (splitmix64).
+pub fn draws(seed: u64) -> impl FnMut() -> f64 {
+    let mut state = seed;
+    move || {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let z = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
 /// The pose filter as the engine builds it for its 800 Hz loop.
 pub fn filter() -> PoseFilter {
     let (lo, hi) = filter_spacing_window(800.0);
