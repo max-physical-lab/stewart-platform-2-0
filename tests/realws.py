@@ -195,6 +195,8 @@ async def home_on(ws, live, timeout: float = 240.0) -> None:
     for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
     (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
     times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline."""
+    said = live._out
+    live._out = lambda m: (print("OUT", m, flush=True) if m.get("type") in ("refused", "error") else None, said(m))[1]
     await ws.send_str(json.dumps({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}))
     await landed(live, timeout)
 
