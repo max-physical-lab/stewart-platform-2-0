@@ -1,0 +1,49 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:17:07.448+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.0 | stop first True | trim frozen while held: True | Move planned over mm: 6.25 in s 1.13 | fastest crank deg/s held, moving: [0.4, 2.6] | enable to on 0.145 s | zeros sent, s after on: [-0.144] | cranks turned while held 2.5 s, deg: [0.0, -0.0, 0.0, 0.0, 0.0, 0.0] | by a 0.5 mm Move after, deg: [-0.27, -2.74, -0.26, 0.26, -0.26, 0.27] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:17:25.993+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.0 | stop first False | trim frozen while held: False | Move planned over mm: 6.29 in s 1.14 | fastest crank deg/s held, moving: [0.5, 2.1] | enable to on 0.145 s | zeros sent, s after on: [-0.141] | cranks turned while held 2.5 s, deg: [0.0, 0.0, -0.0, 0.0, 0.01, -0.0] | by a 0.5 mm Move after, deg: [-0.23, -2.78, -0.22, 0.22, -0.23, 0.23] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:17:43.060+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.7 | stop first True | trim frozen while held: True | Move planned over mm: 0.7 in s 0.35 | fastest crank deg/s held, moving: [0.8, 1.6] | enable to on 0.124 s | zeros sent, s after on: [] | cranks turned while held 2.5 s, deg: [-0.0, 0.0, -0.0, -0.0, 0.0, 0.0] | by a 0.5 mm Move after, deg: [-0.26, -2.74, -0.25, 0.27, -0.26, 0.27] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:17:59.969+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.7 | stop first False | trim frozen while held: False | Move planned over mm: 0.6 in s 0.33 | fastest crank deg/s held, moving: [1.6, 1.5] | enable to on 0.125 s | zeros sent, s after on: [] | cranks turned while held 2.5 s, deg: [0.0, -2.34, -0.0, 0.0, -0.0, 0.0] | by a 0.5 mm Move after, deg: [-0.23, -0.44, -0.22, 0.22, -0.22, 0.22] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+___ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-True] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1985 ms (no request answered meanwhile)
+__ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-False] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1926 ms (no request answered meanwhile)
+___ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-True] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1950 ms (no request answered meanwhile)
+__ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-False] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1937 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-True]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-False]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-True]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-False]
+4 passed, 12 deselected in 75.49s (0:01:15)
