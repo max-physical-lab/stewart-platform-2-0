@@ -582,26 +582,11 @@ class RealLive:
         rate_deg_s: float | None = None,
     ) -> None:
         """A mode the page `page` started, the host's from now under that page's lease; `recording` taps the host from the same tick. `since` (the setpoint
-        a start was certified from) has what certification assumed looked at again under the tick's lock (ValueError): on, the gate, the lease, no
-        script, the setpoint where it was; `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
+        a start was certified from) and `epoch` (the Stop count taken before certifying) are what `check_install` looks at again."""
         s, _ = self.snapshot()
         with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
-            self.stops.check(epoch)
-            if self.planning is not None:  # (the start's Watch: a `mode idle` or a Release came since)
-                self.planning.check()
-            if since is not None:
-                s.require_on()
-                if page is not None and self.lease.holder != page:
-                    raise ValueError("not run: the lease moved on while it was certified")
-                if page is None and not isinstance(
-                    h.mode, Hold
-                ):  # (the idle park gives way to whatever was started meanwhile)
-                    raise ValueError("not run: something else was started while it was certified")
-                if page is None and (has := leasing.holder(self)) is not None:  # (and to whoever took the machine)
-                    raise ValueError(f"not run: {has}")
-                if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
-                    raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
+            self.check_install(s, page, since, epoch, self.planning)
             if (why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
                 raise ValueError(f"not run: {why}")
             zerogate.arm_home_recovery(self, s, mode, action)
@@ -626,6 +611,26 @@ class RealLive:
             self.started_hold = (
                 s.machine.motion_hold()
             )  # (a run asked for during a hold is its explicit end: realhold.broken)
+
+    def check_install(self, s, page, since, epoch: int | None, watch: certify.Watch | None) -> None:
+        """What the start of a move, a script, a stream or a trial by `page` was let through on, looked at again where its mode replaces the hold, under
+        `s`'s runner lock (ValueError: nothing is installed). No Stop since the count `epoch`, and no `mode idle` or Release (the start's `watch`). With
+        `since`, the setpoint it was certified from: on, the lease still the page's, no script, the setpoint where it was."""
+        self.stops.check(epoch)
+        if watch is not None:
+            watch.check()
+        if since is None:
+            return
+        h = s.host
+        s.require_on()  # (under the lock, where the tick that takes an Enable in cannot run: it would drop this install)
+        if page is not None and self.lease.holder != page:
+            raise ValueError("not run: the lease moved on while it was certified")
+        if page is None and not isinstance(h.mode, Hold):  # (the idle park gives way to whatever was started meanwhile)
+            raise ValueError("not run: something else was started while it was certified")
+        if page is None and (has := leasing.holder(self)) is not None:  # (and to whoever took the machine)
+            raise ValueError(f"not run: {has}")
+        if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
+            raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
         """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""
