@@ -7,8 +7,8 @@
 //! over the stop the filter could then make (`brake_step`, repeated: each step sheds as hard as the allowance gives, less where the reading over the
 //! cap wants it, never less than what the stop at the target owes, `need`, and ending at rest), stays under the budget; where it would not, it takes
 //! the largest part of the step's acceleration for which it does. A balance's step also ends at a speed at which the longest frame turns no crank further
-//! than `V_G` does, so that no frame is a jump to the engine's own guard however late it comes (`tag_grid`). `brake_with` is that same `brake_step` for
-//! a brake.
+//! than `V_G` does, so that no frame is a jump to the engine's own guard however late it comes (`tag_grid`), and leaves it a stop that ends in the cone
+//! (`straight_stop`). `brake_with` is that same `brake_step` for a brake.
 //!
 //! The invariant (recursive feasibility): once a stop plan holds, some verified plan holds on every later tick. A plan is the filter's own braking
 //! steps toward the target it was made for (`plan_tgt`), every one read under the cap, ending at rest. Its next step does not depend on where
@@ -16,7 +16,8 @@
 //! at this tick's own spacing and the stop after it verified again from where it leaves the filter). A step the check refuses is replaced by that
 //! one, or by the largest blend of the two that passes; `crank_shortfalls` counts the steps for which neither exists. Without the kept plan the
 //! levels of two ticks are not the same steps (the target moved), the plan made on one tick had no step on the next, and a stream into the steep
-//! band of the reach's edge lost every plan 0.26 mm from it (the reading climbed to 5357 deg/s^2).
+//! band of the reach's edge lost every plan 0.26 mm from it (the reading climbed to 5357 deg/s^2). In a certified region there is nothing to keep: any
+//! stop in it is as good as one at the target, so the plan is the straight stop from wherever the filter is, one path at every spacing.
 //!
 //! What it covers: this step, exactly (the tick's own spacing and the last two cranks it sent); the stop that follows, in steps of the tick's
 //! own spacing (a step longer than the window's greatest is taken in the greatest), each one the filter's own `brake_scaled`, ending at rest within
@@ -26,7 +27,7 @@
 //! that the poses sent are samples of one path, whose reading at any spacing is a mean of the same crank acceleration (`tag_grid`). Measured on 52
 //! certified rays, at seven patterns of spacings that change from tick to tick or stall (0.63 to 12 ms): no trip, no shortfall, 2994 deg/s^2 at
 //! most. On two REAL balance streams, across the whole tilt cone and toward targets that jump anywhere in it, at spacings to 25 ms: every step
-//! verified, 4381 at most (`tests/tube_region.rs`, `cone_ball.rs`). What it does not cover: a spacing that changes within half a millimetre of the reach's edge
+//! verified, 4398 at most (`tests/tube_region.rs`, `cone_ball.rs`). What it does not cover: a spacing that changes within half a millimetre of the reach's edge
 //! (max-physical-lab/stewart-platform-2-0#1518), nearer to it than any certified pose stands, where a crank's acceleration varies too much within one
 //! step; what the engine adds after the filter (the zero trim and the source switch's blend, both inside the reserve `A_G` already holds back).
 
@@ -38,6 +39,7 @@ use crate::safety::accel::guard_reading;
 use crate::tag_grid::{A_G, FILTER_DT_MAX_S};
 
 use super::modes::{Motion, PoseFilter, Proposal, shed};
+use super::tube::AIM_MM;
 
 /// The kinematics the check asks: the crank angles (rad) of a pose. `None`: not reachable.
 pub trait CrankMap {
@@ -46,6 +48,11 @@ pub trait CrankMap {
     /// Whether the work this check may do is spent (`Meter`): a verification that finds it so is not a verification, and its candidate is not taken.
     fn exhausted(&self) -> bool {
         false
+    }
+
+    /// How far (mm) `x` stands from the region the filter may go anywhere in; `None`: it is certified no more than the way to its target.
+    fn off_region(&self, _x: &[f64; LEGS]) -> Option<f64> {
+        None
     }
 }
 
@@ -161,6 +168,10 @@ impl CrankMap for Meter<'_> {
         }
         out
     }
+
+    fn off_region(&self, x: &[f64; LEGS]) -> Option<f64> {
+        self.map.off_region(x)
+    }
 }
 
 /// `Meter`'s map that is never exhausted (it counts into the same total).
@@ -170,6 +181,10 @@ impl CrankMap for Raw<'_, '_> {
     fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
         self.0.total.set(self.0.total.get() + 1);
         self.0.map.cranks(pose)
+    }
+
+    fn off_region(&self, x: &[f64; LEGS]) -> Option<f64> {
+        self.0.map.off_region(x)
     }
 }
 
@@ -207,6 +222,10 @@ const PLAN_STEPS: usize = 512;
 const BISECT: usize = 6;
 /// The fractions of what the allowance gives above what the stop owes that a braking step tries, hardest first; the last is the stop that owes least.
 const SIGMAS: [f64; 5] = [1.0, 0.5, 0.25, 0.125, 0.0];
+
+/// The share of its budget the straight stop of a balance is planned at (`PoseFilter::straight_stop`), so that the board reads no more than the whole at any
+/// spacing: the cranks' own curvature, up to 2.5 % of it at the greatest speed, comes on top of what the gains give (`region.rs` tests sweep the cones).
+const STRAIGHT_SHARE: f64 = 0.97;
 
 /// How far (relative) a reading may stand over its cap and still pass: rounding. A step cut to the cap leaves the stop after it reading the
 /// cap on the next tick, at equality by design (as `BUDGET_EQUALITY` in `modes.rs`): one part in 1e9 is six orders over the arithmetic's errors.
@@ -312,9 +331,10 @@ impl PoseFilter {
             self.plan_tgt = None;
             return self.advance(&p, &p.to);
         };
+        let room = self.off_region(map).map(|now| now.max(AIM_MM));
         let mut chosen = p.to;
         let mut plan = Some((p.tgt, p.dt));
-        let mut q_new = self.check(&p, &p.to, &hist, map);
+        let mut q_new = self.check(&p, &p.to, &hist, room, map);
         if q_new.is_none() {
             self.crank_limited += 1;
             if let Some(Tail {
@@ -331,7 +351,7 @@ impl PoseFilter {
                         break;
                     }
                     let mid = 0.5 * (lo + hi);
-                    if let Some(q) = self.check(&p, &blend(&tail, &p.to, mid), &hist, map) {
+                    if let Some(q) = self.check(&p, &blend(&tail, &p.to, mid), &hist, room, map) {
                         lo = mid;
                         q_new = Some(q);
                     } else {
@@ -361,6 +381,9 @@ impl PoseFilter {
             self.crank_budget_out += 1;
         }
         self.crank_work_max = self.crank_work_max.max(meter.total());
+        if room.is_some() {
+            plan = plan.map(|(_, h)| (self.straight_stop(), h));
+        }
         (self.plan_tgt, self.plan_dt) = plan.map_or((None, 0.0), |(t, h)| (Some(t), h));
         self.hist = q.map(|q| next_hist(&hist, q, p.dt));
         x
@@ -431,12 +454,13 @@ impl PoseFilter {
     }
 
     /// The plan's next step, from here, at this tick's spacing `dt`: the filter after it, whether it has stopped, the cranks (deg) it leaves, the
-    /// target its plan is for, and whether the stop after it is verified at this spacing. The kept plan's own next step (toward `plan_start`, read
-    /// under the plan's cap) when the plan was verified at this spacing: the steps after it are the plan's and were verified with it (the recursion
-    /// of the invariant: the filter's braking steps are a function of the state, the cranks it left and the spacing), so this costs one step. At
-    /// another spacing, or with no kept plan, the ladder's hardest level toward the plan's target and then toward `fallback` (this tick's), each
-    /// with the stop after it verified at `dt` within the work left (`map`); where that is spent the step toward the kept plan's target (or this tick's, with no kept plan) is taken without a verified stop, flagged: such a step keeps no plan (`step_with`, `brake_with`), so the next tick verifies anew and counts it again (`crank_unverified`).
-    /// `None`: no step at all.
+    /// target its plan is for, and whether the stop after it is verified at this spacing. The kept plan's own next step (toward `plan_start`, in a region
+    /// the straight stop's end; read under the plan's cap) when the plan was verified at this spacing: the steps after it are the plan's and were verified
+    /// with it (the recursion of the invariant: the filter's braking steps are a function of the state, the cranks it left and the spacing), so this costs
+    /// one step. At another spacing, or with no kept plan, the ladder's hardest level toward the plan's target and then, out of a region, toward `fallback`
+    /// (this tick's), each with the stop after it verified at `dt` within the work left (`map`); where that is spent the step toward the kept plan's target
+    /// (or this tick's, with no kept plan) is taken without a verified stop, flagged: such a step keeps no plan (`step_with`, `brake_with`), so the next
+    /// tick verifies anew and counts it again (`crank_unverified`). `None`: no step at all.
     fn plan_next(
         &self,
         dt: f64,
@@ -446,7 +470,9 @@ impl PoseFilter {
         map: &dyn CrankMap,
     ) -> Option<Next> {
         let h = dt.min(FILTER_DT_MAX_S);
-        let kept = self.plan_start();
+        let straight = map.off_region(&self.x).map(|_| self.straight_stop());
+        let kept = straight.or_else(|| self.plan_start());
+        let fallback = fallback.filter(|_| straight.is_none());
         let at_rest = self.v.iter().all(|&v| v == 0.0);
         let step = |t: &[f64; LEGS], cap: f64, deep: bool, via: &dyn CrankMap, verified: bool| {
             let mut c = *self;
@@ -529,6 +555,23 @@ impl PoseFilter {
         })
     }
 
+    /// Where the straight stop from here ends: every axis sheds in proportion to its speed, so they come to rest together, on the line the pose moves
+    /// along. Its acceleration is the same from here to its end, so it is one path whatever spacings it is sampled at, and it can be taken from
+    /// anywhere in a certified cone; a brake toward its end that sheds harder ends on the same line, nearer.
+    pub(super) fn straight_stop(&self) -> [f64; LEGS] {
+        let lasts = self.crank_accel_est(&self.v) / (STRAIGHT_SHARE * self.limits.budget);
+        std::array::from_fn(|i| self.x[i] + 0.5 * lasts * self.v[i])
+    }
+
+    /// How far (mm) this filter stands from the region, or will at the end of its straight stop if that is farther (the region is convex, so on the way
+    /// it is never farther than at one of the two). `None`: no region.
+    fn off_region(&self, map: &dyn CrankMap) -> Option<f64> {
+        Some(
+            map.off_region(&self.x)?
+                .max(map.off_region(&self.straight_stop())?),
+        )
+    }
+
     /// The history to read the step against: the last step's, or at rest at the filter's own pose where there is none (a hold before it).
     fn history(&self, map: &dyn CrankMap, dt: f64) -> Option<Hist> {
         self.hist.or_else(|| {
@@ -574,16 +617,24 @@ impl PoseFilter {
     }
 
     /// The crank angles (deg) after taking `p` to `to`, if that step neither turns a crank further than the longest frame may nor ends too fast for the next
-    /// one, and the board's reading of it and of the stop after it stays under the budget.
+    /// one, and the board's reading of it and of the stop after it stays under the budget. In a region (`room`: how far off it the filter may be, mm) that
+    /// stop is the straight one, and neither the step nor the stop may end farther off.
     fn check(
         &self,
         p: &Proposal,
         to: &Motion,
         hist: &Hist,
+        room: Option<f64>,
         map: &dyn CrankMap,
     ) -> Option<[f64; LEGS]> {
         let mut at = *self;
         at.advance(p, to);
+        if let Some(room) = room {
+            if at.off_region(map).is_none_or(|off| off > room) {
+                return None;
+            }
+            at.tgt = at.straight_stop();
+        }
         let q = degrees(map.cranks(&at.x)?);
         let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
         if dq

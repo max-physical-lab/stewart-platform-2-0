@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use super::*;
 use crate::tag_grid::{V_G, filter_spacing_window};
 
@@ -6,16 +8,22 @@ const DT: f64 = 1.0 / 800.0;
 const CONE: [f64; LEGS] = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
 const ROLL: usize = 3;
 
-/// Cranks that turn `gains` for each unit of an axis, the same everywhere; no pose with a roll past `wall` (deg) is reached.
+/// Cranks that turn `gains` for each unit of an axis, the same everywhere; no pose with a roll past `wall` (deg) is reached. `free`: in a region, the poses
+/// with x 0.
 struct Straight {
     gains: [f64; LEGS],
     wall: f64,
+    free: bool,
 }
 
 impl CrankMap for Straight {
     fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
         let turned: f64 = self.gains.iter().zip(pose).map(|(g, x)| g * x).sum();
         (pose[ROLL] <= self.wall).then_some([turned.to_radians(); LEGS])
+    }
+
+    fn off_region(&self, pose: &[f64; LEGS]) -> Option<f64> {
+        self.free.then(|| pose[0].abs())
     }
 }
 
@@ -24,6 +32,7 @@ fn cranks(steep: f64) -> Straight {
     Straight {
         gains: CONE.map(|g| steep * g),
         wall: f64::INFINITY,
+        free: false,
     }
 }
 
@@ -90,6 +99,7 @@ fn a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame() {
     let map = Straight {
         gains: CONE,
         wall: 3.0,
+        free: false,
     };
     let mut f = following();
     let mut nearest = f64::INFINITY;
@@ -153,4 +163,24 @@ fn the_tick_after_a_stop_reads_within_the_budget() {
     }
     let of = most / A_G;
     assert!((0.97..=1.0 + 1e-9).contains(&of), "{of} of A_G");
+}
+
+/// A filter that stands farther off its region than it may go comes back, and never farther out, also from a speed that takes it out.
+#[test]
+fn a_filter_off_its_region_comes_back() {
+    let map = Straight {
+        free: true,
+        ..cranks(1.0)
+    };
+    for speed in [0.0, 60.0, -60.0] {
+        let mut f = following();
+        f.x[0] = 2.0 * AIM_MM;
+        f.v[0] = speed;
+        let most = f.off_region(&map).unwrap();
+        for _ in 0..800 {
+            f.step_with(&[0.0; LEGS], DT, &map);
+            assert!(f.x[0].abs() <= most + 1e-9, "{} of {most} mm", f.x[0]);
+        }
+        assert!(f.x[0].abs() < 1e-3, "from {speed} mm/s: {} mm", f.x[0]);
+    }
 }
