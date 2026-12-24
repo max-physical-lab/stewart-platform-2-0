@@ -1,0 +1,91 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......FFFF                                                              [100%]
+=================================== FAILURES ===================================
+___________ test_a_push_reads_as_speed_and_leaves_no_pull_behind[0] ____________
+
+deg = 0
+
+    @pytest.mark.parametrize("deg", [0, 45, 200])
+    def test_a_push_reads_as_speed_and_leaves_no_pull_behind(deg):
+        kf, p, v = BallKF(K), np.zeros(2), np.array([20.0, 0.0])
+        for i in range(720):
+            t = i * DT
+            kf.predict(t, np.zeros(2))
+            if i % FRAME == 0:
+                kf.correct(t, p)
+            v = v + _push(300.0, deg, 0.5)(t) * DT
+            p = p + v * DT
+        s = kf.state()  # 0.3 s after the push
+        assert s["vel"] == pytest.approx(v, abs=15.0)
+>       assert np.hypot(*s["pull"]) < 60.0
+E       AssertionError: assert np.float64(155.8546261372355) < 60.0
+E        +  where np.float64(155.8546261372355) = <ufunc 'hypot'>(*array([155.85462614,   0.        ]))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ball_push.py:101: AssertionError
+___________ test_a_push_reads_as_speed_and_leaves_no_pull_behind[45] ___________
+
+deg = 45
+
+    @pytest.mark.parametrize("deg", [0, 45, 200])
+    def test_a_push_reads_as_speed_and_leaves_no_pull_behind(deg):
+        kf, p, v = BallKF(K), np.zeros(2), np.array([20.0, 0.0])
+        for i in range(720):
+            t = i * DT
+            kf.predict(t, np.zeros(2))
+            if i % FRAME == 0:
+                kf.correct(t, p)
+            v = v + _push(300.0, deg, 0.5)(t) * DT
+            p = p + v * DT
+        s = kf.state()  # 0.3 s after the push
+        assert s["vel"] == pytest.approx(v, abs=15.0)
+>       assert np.hypot(*s["pull"]) < 60.0
+E       AssertionError: assert np.float64(147.45206585460565) < 60.0
+E        +  where np.float64(147.45206585460565) = <ufunc 'hypot'>(*array([ 74.73106302, 127.11168296]))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ball_push.py:101: AssertionError
+__________ test_a_push_reads_as_speed_and_leaves_no_pull_behind[200] ___________
+
+deg = 200
+
+    @pytest.mark.parametrize("deg", [0, 45, 200])
+    def test_a_push_reads_as_speed_and_leaves_no_pull_behind(deg):
+        kf, p, v = BallKF(K), np.zeros(2), np.array([20.0, 0.0])
+        for i in range(720):
+            t = i * DT
+            kf.predict(t, np.zeros(2))
+            if i % FRAME == 0:
+                kf.correct(t, p)
+            v = v + _push(300.0, deg, 0.5)(t) * DT
+            p = p + v * DT
+        s = kf.state()  # 0.3 s after the push
+        assert s["vel"] == pytest.approx(v, abs=15.0)
+>       assert np.hypot(*s["pull"]) < 60.0
+E       AssertionError: assert np.float64(162.3310830478795) < 60.0
+E        +  where np.float64(162.3310830478795) = <ufunc 'hypot'>(*array([-158.64064382,  -34.41695299]))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ball_push.py:101: AssertionError
+_________________ test_the_filter_learns_the_lean_of_the_base __________________
+
+    def test_the_filter_learns_the_lean_of_the_base():
+        """A lean as large as REAL's: the level is off it by no more than the ball's own resistance, within which a ball at rest cannot tell."""
+        for deg in (0, 135, 250):
+            path, level, _ = _run(2.0, lambda t, d=deg: LEAN * _dir(d))
+>           assert np.hypot(*(level[800:] - LEAN * _dir(deg)).T).max() < ROLL
+E           AssertionError: assert np.float64(185.76009395404586) < 113.0
+E            +  where np.float64(185.76009395404586) = <built-in method max of numpy.ndarray object at 0x7f7b8ffdfdb0>()
+E            +    where <built-in method max of numpy.ndarray object at 0x7f7b8ffdfdb0> = array([185.76009395, 185.76009395, 185.76009395, 185.76009395,\n       185.76009395, 185.76009395, 185.76009395, 185.76...185.76009395, 185.76009395, 185.76009395, 185.76009395,\n       185.76009395, 185.76009395, 185.76009395, 185.76009395]).max
+E            +      where array([185.76009395, 185.76009395, 185.76009395, 185.76009395,\n       185.76009395, 185.76009395, 185.76009395, 185.76...185.76009395, 185.76009395, 185.76009395, 185.76009395,\n       185.76009395, 185.76009395, 185.76009395, 185.76009395]) = <ufunc 'hypot'>(*array([[-185.718127  , -185.718127  , -185.718127  , ..., -185.718127  ,\n        -185.718127  , -185.718127  ],\n       [  -3.94839342,   -3.94839342,   -3.94839342, ...,   -3.94839342,\n          -3.94839342,   -3.94839342]], shape=(2, 800)))
+E            +        where <ufunc 'hypot'> = np.hypot
+E            +        and   array([[-185.718127  , -185.718127  , -185.718127  , ..., -185.718127  ,\n        -185.718127  , -185.718127  ],\n       [  -3.94839342,   -3.94839342,   -3.94839342, ...,   -3.94839342,\n          -3.94839342,   -3.94839342]], shape=(2, 800)) = (array([[13.08158046, -3.94839342],\n       [13.08158046, -3.94839342],\n       [13.08158046, -3.94839342],\n       ...,\n       [13.08158046, -3.94839342],\n       [13.08158046, -3.94839342],\n       [13.08158046, -3.94839342]], shape=(800, 2)) - (198.7997074557668 * array([1., 0.]))).T
+E            +          where array([1., 0.]) = _dir(0)
+
+tests/test_ball_push.py:108: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_pull_behind[0]
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_pull_behind[45]
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_pull_behind[200]
+FAILED tests/test_ball_push.py::test_the_filter_learns_the_lean_of_the_base
+4 failed, 7 passed in 2.17s

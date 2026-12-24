@@ -1,0 +1,41 @@
+test_ballfilter rc=1 2 failed, 20 passed in 2.48s
+test_kfkernel rc=1 2 failed, 14 passed in 4.65s
+test_balancer rc=0 14 passed in 7.14s
+test_balance_feasible rc=0 10 passed in 8.67s
+test_ballgate rc=0 17 passed in 0.96s
+test_ball_push rc=1 4 failed, 7 passed in 2.17s
+test_pointplan rc=0 55 passed in 15.85s
+test_modectx rc=0 15 passed in 1.99s
+test_balance_sensing rc=0 23 passed in 19.79s
+test_realmodes rc=0 18 passed in 0.90s
+test_balance_reference rc=0 65 passed in 24.64s
+test_balance_stamp rc=0 2 passed in 0.74s
+test_balance_start rc=0 17 passed in 1.98s
+test_balance_heard rc=1 4 failed, 12 passed in 2.40s
+test_loopmargin rc=0 10 passed in 0.91s
+test_balance_ending rc=0 5 passed in 3.57s
+test_ball_score rc=0 13 passed in 0.81s
+test_ballsample rc=0 18 passed in 0.66s
+test_sense_ball rc=0 16 passed in 6.80s
+test_balance_envelope rc=0 5 passed in 17.40s
+test_ball_lag rc=0 6 passed in 1.39s
+test_balance_cone rc=0 3 passed in 9.39s
+test_single_source rc=0 4 passed in 2.22s
+test_private_reach_ratchet rc=1 1 failed in 1.04s
+test_kernwarm rc=0 6 passed in 0.32s
+test_repo_rules rc=1 1 failed, 22 passed in 24.21s
+test_balance_crank rc=0 11 passed in 147.92s (0:02:27)
+FAILED tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0]
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_pull_behind[0]
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_pull_behind[45]
+FAILED tests/test_ball_push.py::test_a_push_reads_as_speed_and_leaves_no_pull_behind[200]
+FAILED tests/test_ball_push.py::test_the_filter_learns_the_lean_of_the_base
+FAILED tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[0.0]
+FAILED tests/test_ballfilter.py::test_a_ball_that_only_turns_round_does_not_lie[6.0]
+FAILED tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform - As...
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+FAILED tests/test_private_reach_ratchet.py::test_private_reaches_only_go_down
+FAILED tests/test_repo_rules.py::test_every_golden_has_a_reader - AssertionEr...

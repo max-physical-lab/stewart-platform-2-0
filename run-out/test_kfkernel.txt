@@ -1,0 +1,84 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............FF.                                                         [100%]
+=================================== FAILURES ===================================
+__________________ test_the_step_is_pinned_on_every_platform ___________________
+
+golden = <function golden.<locals>.check at 0x7f2ec9f2cc20>
+
+    def test_the_step_is_pinned_on_every_platform(golden):
+>       golden("kf_step", kf_step(), shared=True)
+
+tests/test_kfkernel.py:78: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'kf_step'
+got = {'digests': ['c514db1a9ce45834325a1e801bc9f5d21246f5cf8890f157ad29232d4b6a71e0', '9daa3f9f9074ea64615bcde8c33f9d0c4239...e74e95de4dde7184ae71a37de8b3ce17bef34', '08d83e602e2babe13611ab54b1a31a178b7e2f1d0fb9327df007ce7f718e1925'], 'n': 2000}
+shared = True
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the shared golden test_kfkernel.kf_step.json
+E       assert {'digests': [...'], 'n': 2000} == {'digests': [...'], 'n': 3000}
+E         
+E         Differing items:
+E         {'digests': ['c514db1a9ce45834325a1e801bc9f5d21246f5cf8890f157ad29232d4b6a71e0', '9daa3f9f9074ea64615bcde8c33f9d0c4239...46271e5024ce74e95de4dde7184ae71a37de8b3ce17bef34', '08d83e602e2babe13611ab54b1a31a178b7e2f1d0fb9327df007ce7f718e1925']} != {'digests': ['fcc048db934708dc9268c9e5dd1d57fb13dc95c815fb380d36b98bb977fdd383', '891abe8914ba7db6d0112e53344737f362f9d830eb81645cf183b01aa16f1643', 'ae0f8cad0037094eb1fd1a846f8ed4f448205d675b94eaf944c088e7cf4dbe05']}
+E         {'n': 2000} != {'n': 3000}
+E         Use -v to get more diff
+
+tests/goldens.py:80: AssertionError
+_________________ test_the_frames_are_pinned_on_every_platform _________________
+
+golden = <function golden.<locals>.check at 0x7f2ec9f2f6a0>
+
+    def test_the_frames_are_pinned_on_every_platform(golden):
+>       got = kf_frames()
+              ^^^^^^^^^^^
+
+tests/test_kfkernel.py:82: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+n = 40, chunk = 10, seed = 12
+
+    def kf_frames(n: int = 40, chunk: int = 10, seed: int = 12) -> dict:
+        """control/kfkernel.py `begin` and `seen` over n runs of 200 frames: a ball that lies for a while, then rolls as the tilt and its drag have it, and now
+        and then a frame that has it elsewhere. What the filter had after each frame, and how often it lay."""
+        from control import kfkernel
+    
+        m, out, digests, lay = Mix(seed), [], [], 0
+        s = _Kf(**KF)
+        for i in range(n):
+            x, now, P = np.zeros(13), np.zeros(13), np.zeros((13, 13))
+            k, Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 3))
+            k[kfkernel.NOISE] = 0.04
+            p, v, pull = m.vec(2, -60.0, 60.0), [0.0, 0.0], m.vec(2, -200.0, 200.0)
+            drag, frees, wide = m.span(0.0, 300.0), m.span(0.1, 1.2), m.span(0.05, 0.4)
+>           kfkernel.begin(x, P, k, Z, 0.0, p[0], p[1], np.array([0.0, 0.0, 14400.0]), s)
+E           TypeError: not enough arguments: expected 10, got 9
+
+tests/kernel_inputs.py:133: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_kfkernel.py::test_the_step_is_pinned_on_every_platform - As...
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+2 failed, 14 passed in 4.65s

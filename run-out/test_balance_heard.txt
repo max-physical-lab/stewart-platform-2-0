@@ -1,0 +1,95 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F........FFF                                                         [100%]
+=================================== FAILURES ===================================
+____ test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked _____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked(rig_json):
+        s = Rolling(rig_json)
+        s.run(0.5)
+        s.silent()
+        s.run(0.3)
+        assert len(s.read) > 30 and max(s.read) < 0.2, max(s.read)  # (asked every 6th tick)
+>       assert float(np.sqrt(np.mean(np.square(s.sped)))) < 3.0, np.percentile(s.sped, [50, 100])
+E       AssertionError: array([4.73470818, 6.76591222])
+E       assert 4.8218823079784565 < 3.0
+E        +  where 4.8218823079784565 = float(np.float64(4.8218823079784565))
+E        +    where np.float64(4.8218823079784565) = <ufunc 'sqrt'>(np.float64(23.25054899199565))
+E        +      where <ufunc 'sqrt'> = np.sqrt
+E        +      and   np.float64(23.25054899199565) = <function mean at 0x7fc3e4aeeff0>(array([ 1.56617629,  2.51350855,  4.06329936,  6.20790328,  7.94926231,\n       11.34763429, 14.22884973, 17.55419103, ...145921, 12.78221936, 13.24564328, 11.16006627,\n        9.37454892,  7.89425683,  6.71339814,  5.82288794,  5.19374604]))
+E        +        where <function mean at 0x7fc3e4aeeff0> = np.mean
+E        +        and   array([ 1.56617629,  2.51350855,  4.06329936,  6.20790328,  7.94926231,\n       11.34763429, 14.22884973, 17.55419103, ...145921, 12.78221936, 13.24564328, 11.16006627,\n        9.37454892,  7.89425683,  6.71339814,  5.82288794,  5.19374604]) = <ufunc 'square'>([1.2514696526672122, 1.5854048522316484, 2.0157627247707914, 2.4915664310410617, 2.8194436173701334, 3.36862498467254, ...])
+E        +          where <ufunc 'square'> = np.square
+E        +          and   [1.2514696526672122, 1.5854048522316484, 2.0157627247707914, 2.4915664310410617, 2.8194436173701334, 3.36862498467254, ...] = <test_balance_heard.Rolling object at 0x7fc3ced33d10>.sped
+
+tests/test_balance_heard.py:145: AssertionError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 0.0
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+        s.run(0.1)
+        s.d.tape = False
+        far = []
+        for _ in range(round(4.0 / (STRIDE * P))):
+            s.d.telemetry = rnd.random() >= lost
+            s.run(STRIDE * P)
+            far.append(float(np.hypot(*s.x)))
+>       assert max(far) < 80 and max(far[100:]) < 1
+E       assert (72.03258401280442 < 80 and 1.628724513562869 < 1)
+E        +  where 72.03258401280442 = max([72.03258401280442, 71.88815018235287, 71.61673904517698, 71.17236783653877, 70.50843621371148, 69.57555156333125, ...])
+E        +  and   1.628724513562869 = max([1.619860363025777, 1.623058346843148, 1.6255437538009794, 1.6273165839036785, 1.628376837155961, 1.628724513562869, ...])
+
+tests/test_balance_heard.py:259: AssertionError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 0.7
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+        s.run(0.1)
+        s.d.tape = False
+        far = []
+        for _ in range(round(4.0 / (STRIDE * P))):
+            s.d.telemetry = rnd.random() >= lost
+            s.run(STRIDE * P)
+            far.append(float(np.hypot(*s.x)))
+>       assert max(far) < 80 and max(far[100:]) < 1
+E       assert (72.03258401280442 < 80 and 4.754118171921594 < 1)
+E        +  where 72.03258401280442 = max([72.03258401280442, 71.88815018274246, 71.6167406959153, 71.17238315766335, 70.50848920935994, 69.57562133272725, ...])
+E        +  and   4.754118171921594 = max([3.4162188082505405, 3.4582942793292926, 3.4996975250697187, 3.540428545482455, 3.580487340578677, 3.6198739103700976, ...])
+
+tests/test_balance_heard.py:259: AssertionError
+____ test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0] ____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+lost = 1.0
+
+    @pytest.mark.parametrize("lost", [0.0, 0.7, 1.0])
+    def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, lost):
+        s, rnd = Held(rig_json), random.Random(1)
+        s.run(0.1)
+        s.d.tape = False
+        far = []
+        for _ in range(round(4.0 / (STRIDE * P))):
+            s.d.telemetry = rnd.random() >= lost
+            s.run(STRIDE * P)
+            far.append(float(np.hypot(*s.x)))
+>       assert max(far) < 80 and max(far[100:]) < 1
+E       assert (72.03258401280442 < 80 and 4.487643062097599 < 1)
+E        +  where 72.03258401280442 = max([72.03258401280442, 71.88815018274246, 71.61674082402111, 71.17238812320124, 70.50852521317458, 69.57575299876271, ...])
+E        +  and   4.487643062097599 = max([2.098652355901288, 1.9399453255443464, 1.7775106737469364, 1.6113578223884897, 1.441517761287115, 1.2680442348358036, ...])
+
+tests/test_balance_heard.py:259: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.0]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[0.7]
+FAILED tests/test_balance_heard.py::test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost[1.0]
+4 failed, 12 passed in 2.40s

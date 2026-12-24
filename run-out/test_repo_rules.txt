@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.................F.....                                                  [100%]
+=================================== FAILURES ===================================
+________________________ test_every_golden_has_a_reader ________________________
+
+    def test_every_golden_has_a_reader() -> None:
+        """Each recorded golden tests/goldens/<platform>/<module>.<name>.json is read by its module: a golden(...) call of that module
+        records that name. A record whose test was deleted compares nothing, so it is removed, not kept (12-01: two wire digests)."""
+        orphans = []
+        for f in sorted(GOLDENS.glob("*/*.json")):
+            module, _, rest = f.name.partition(".")
+            name = rest.removesuffix(".json")
+            src = ROOT / "tests" / f"{module}.py"
+            pats = _golden_patterns(ast.parse(src.read_text())) if src.is_file() else []
+            if not any(p.fullmatch(name) for p in pats):
+                orphans.append(f.relative_to(ROOT).as_posix())
+>       assert not orphans, f"golden records with no reader (delete them, or restore the test): {orphans}"
+E       AssertionError: golden records with no reader (delete them, or restore the test): ['tests/goldens/shared/test_kfkernel.kf_replay.json']
+E       assert not ['tests/goldens/shared/test_kfkernel.kf_replay.json']
+
+tests/test_repo_rules.py:494: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_every_golden_has_a_reader - AssertionEr...
+1 failed, 22 passed in 24.21s
