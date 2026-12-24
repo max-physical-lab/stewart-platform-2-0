@@ -10,12 +10,13 @@ import numpy as np
 import pytest
 
 from bench import ballrun
+from control.balancer import Balancer
 from evals import randomballs, scenarios, steps
 from host.client.trials import disturbance
+from host.session.simtrial import lag
 from host.tapes.runlog import RunLog
-from hw.ball import BALLS
 from hw.camera import Camera
-from plant.plant import Plant
+from plant.ballbody import pivot
 
 
 @pytest.mark.parametrize(("peak", "contacts"), [(100.0, 0), (125.0, 1)], ids=["inside", "at the rail on its way"])
@@ -46,18 +47,20 @@ def test_the_step_test_tells_its_points_held_and_then_hurried(monkeypatch, capsy
 
 def test_again_tells_the_target_once_more_while_the_plate_stops_the_flicked_ball() -> None:
     """A run that never told it would pass the same: the ball never comes to the rail in either."""
-    at: list[tuple[float, Any]] = []
-    did: list[object] = []
-    trial = SimpleNamespace(
-        runner=SimpleNamespace(at=lambda t, f: at.append((t, f))),
-        policy=SimpleNamespace(set_target=lambda xy: did.append(f"target {xy}")),
-    )
-    plant = SimpleNamespace(place_ball=lambda *_: None, kick=lambda v: did.append(f"kick {np.hypot(*v):.0f}"))
-    scenarios._stage(trial, cast(Plant, plant), BALLS["tennis"], scenarios.TRANSITIONS["again"], 10.0)
-    for t, f in sorted(at, key=lambda e: e[0]):
-        did.append(t)
-        f(plant)
-    assert did == [10.5, "kick 300", pytest.approx(10.8), "target (0.0, 0.0)"]
+    told: list[tuple[float, Any]] = []
+
+    def policy(nominal, plant, control, cone) -> Balancer:
+        class Told(Balancer):
+            def set_target(self, xy) -> None:
+                told.append((plant.t, xy))
+                super().set_target(xy)
+
+        return Told(nominal.k, pivot(plant), cone, control, lag=lag("tennis"))
+
+    _, log = scenarios.run(scenarios.TRANSITIONS["again"], ball="tennis", duration=1.0, policy=policy)
+    (at, xy), t, r = told[-1], log["t"], np.hypot(*log["pos"].T)
+    assert (at - log["t0"], xy) == (pytest.approx(0.8, abs=0.01), (0.0, 0.0))
+    assert r[t < 0.5].max() < 5 < 30 < r[np.searchsorted(t, 0.8)], "the ball is on its way out when it is told"
 
 
 def test_a_run_counts_the_rail_by_where_the_ball_is_on_the_plate_in_the_frames_that_saw_it(monkeypatch) -> None:
