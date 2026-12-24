@@ -219,6 +219,23 @@ def test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown(hub:
     )
 
 
+def test_3_a_host_shut_down_in_order_mid_move_says_so_after_the_restart(hub: Hub) -> None:
+    """Beside acceptance 3: the hub ended as a deploy ends it (TERM) while A runs knows why A ended: `job <A>` is ended, with that reason,
+    after the restart."""
+    ready(hub)
+    home, up, y = hub.home(), hub.above_home(5.0), who("y")
+    with page(hub, who("x")) as x:
+        go(x, home)
+        a = job_of(x.move(up, SLOW, timeout=loaded(START)), "A")
+        hub.watch(under_way, 60.0, "A under way")
+        hub.stop()
+    assert journaled(hub, a) == ["intent", "outcome"], hub.journal()
+    hub.start()
+    rec = look(hub, a, y)
+    assert (rec["status"], verdict(rec)) == ("ended", ("stale", False)), rec
+    assert row(rows_of(rec, a), "outcome")["why"].startswith("the hub shut down"), rec
+
+
 @contextlib.contextmanager
 def unwritable(path: Path):
     """`path` read-only, and immutable where the system has file flags (no append, no rename over it); restored after."""
