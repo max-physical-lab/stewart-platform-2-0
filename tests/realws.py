@@ -155,11 +155,12 @@ def run(coro, timeout=150.0):
     return asyncio.run(bounded())
 
 
-async def until(pred, timeout=10.0):
-    """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+    """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+    answers then: how things stand instead."""
     budget = Budget(timeout)
     while not pred():
-        assert not budget.out(), "timed out"
+        assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
         await asyncio.sleep(0.02)
 
 
