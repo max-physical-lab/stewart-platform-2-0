@@ -44,6 +44,7 @@ from core.units import G_M as G
 
 SETTLE = 0.3  # s the plant rests (at zero, where it boots) before a ball test
 RIGID_SPEED = 3000  # RPM: mech/rigid.py RigidSim's F5 speed (rigid_trace runs it at its default)
+ROLL_V = 30.0  # mm/s: how fast `roll` sends its ball off (let go, one with a breakaway may stay)
 SCENARIOS = ("heave", "tilt", "sway", "fast")
 
 
@@ -172,12 +173,13 @@ def cross_check(scenario: str, rate: float = HOST_HZ) -> dict:
 
 
 def roll(ball: str, tilt_deg: float = 5.0, duration: float = 0.3) -> dict:
-    """Ball let go at the center of the plate held at roll = tilt: downhill distance."""
+    """Ball sent downhill at ROLL_V from the center of the plate held at roll = tilt: downhill distance."""
     b = BALLS[ball]
     p, host, run = _streamed(ball)
     host.mode = Hold([0, 0, 0, tilt_deg, 0, 0])
     run.advance(p.t + 0.6)  # (from the booted machine's time, not from 0)
-    p.place_ball((0, 0))
+    p.place_ball((0, 0), 0.0, (0, -ROLL_V, 0))
+    run.advance(p.t + 0.02)  # (it slides at first: placed without spin)
     t0, ts, ss = p.t, [], []
     while p.t < t0 + duration:
         run.step()
