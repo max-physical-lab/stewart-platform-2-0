@@ -1,8 +1,6 @@
 """The end of work (host/served/idlepark.py): a hold waits, then parks; `park --after` says how long; what stops it from parking by itself. The rules on a
-fake served machine with a clock of the test's own, then the whole way once through the hub on the emulated machine: hold, timeout, park pose, released, and a
-fault during the wait holds."""
+fake served machine with a clock of the test's own (the whole way on the emulated machine: tests/test_idlepark_emu.py)."""
 
-import asyncio
 import json
 import threading
 from types import SimpleNamespace as NS
@@ -28,9 +26,6 @@ from host.served.realscripts import CertifyTimeout
 from host.session import holding, leasing
 from host.session.host import Hold
 from host.session.scriptrun import AtHome, ScriptRun
-
-from tests.helpers import routine_cmd
-from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, pumping, run, until
 
 
 @pytest.fixture(autouse=True)
@@ -473,65 +468,6 @@ def test_park_after_is_answered_with_what_the_idle_park_makes_of_it(monkeypatch,
 def test_after_takes_no_speed(monkeypatch):
     with pytest.raises(ValueError, match="only sets the wait"):
         idlepark.park(None, None, {"type": "park", "after": 5, "speed": 0.5})
-
-
-@pytest.mark.usefixtures("patient_emulator")
-def test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds(tmp_path, monkeypatch):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
-
-    async def go():
-        async with emu_server(booted=True) as (c, hub, _):
-            pumping(c)
-            a = await c.ws_connect("/ws?role=agent")
-            await next_msg(a, "hello", 120)
-            live = hub.live
-
-            async def say(**msg):
-                await a.send_str(json.dumps(msg))
-
-            await say(type="claim")
-            await enable_on(a, live)
-            await say(type="park", after=600)
-            await until(lambda: (live.idle.view(live.session) or {}).get("after_s") == 600, 30)
-            await say(type="claim")
-            await say(type="park", after=2)
-            await until(lambda: live.session.status().state == "off", 120)
-            assert realpark.at_park(live.session.host.measured())
-
-            await say(type="claim")
-            await enable_on(a, live)
-            await say(type="park", after=4)
-            live.session.emulator.command("fault 2 lose_enable")  # (a drive loses its enable: the machine faults)
-            await until(lambda: live.session.status().fault, 60)
-            await asyncio.sleep(8.0)
-            assert live.session.status().fault and live.session.status().state != "off"
-            await a.close()
-
-    run(go(), 240)
-
-
-@pytest.mark.usefixtures("patient_emulator")
-def test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released(tmp_path, monkeypatch):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
-
-    async def go():
-        async with emu_server(booted=True) as (c, hub, live):
-            pumping(c)
-            a, _ = await claimed_ws(c, hub)
-            await enable_on(a, live, 30)
-            await home_on(a, live)
-            await a.send_str(json.dumps(routine_cmd(params={"secs": 6.0, "taper": 1.0})))
-            await next_msg(a, "frame", timeout=90, mode="script")
-            script = live.session.host.mode
-            assert isinstance(script, ScriptRun)
-            await a.send_str(json.dumps({"type": "script", "action": "pause"}))
-            await a.send_str(json.dumps({"type": "park", "after": 3}))
-            await until(lambda: script.progress.rate == 0.0 and live.idle.after == 3, 60)
-            await a.close()
-            await until(lambda: live.session.status().state == "off", 60)
-            assert realpark.at_park(live.session.host.measured())
-
-    run(go(), 240)
 
 
 def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(monkeypatch):
