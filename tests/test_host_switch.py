@@ -37,6 +37,14 @@ def test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate(rig_json):
     assert SWITCH_MAX > RESIDUAL
 
 
+def test_a_tick_takes_the_offset_out_by_the_time_that_passed():
+    """SourceSwitch: a tick 20 ms after the last one takes out what the ramp does in 20 ms."""
+    sw = SourceSwitch(HOST_HZ)
+    sw(np.zeros(6), ("mode", True), True, 0.0)
+    sent = sw(np.full(6, RESIDUAL), ("truth", True), True, 0.02)
+    assert np.allclose(sent, RAMP_ACC * 0.02**2)
+
+
 def test_the_switch_takes_out_a_held_residual_passes_a_larger_one_on_and_keeps_each():
     """SourceSwitch alone: a difference within SWITCH_MAX is an offset the ramp takes to 0 (each tick's step under the trim's cap); one
     above it is sent as it is (the guards decide); both are counted and kept (`seen`: the runner's `source_switch` row); power off clears."""
