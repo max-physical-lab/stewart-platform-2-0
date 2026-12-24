@@ -77,7 +77,7 @@ class Path:
     def __post_init__(self) -> None:
         if not (self.lap > 0 and 0 < 2 * self.ramp <= self.duration < math.inf):
             raise ValueError(
-                f"lap {self.lap:g} s, ramp {self.ramp:g} s of {self.duration:g} s: want lap > 0, 0 < ramp <= half of it all"
+                f"lap {self.lap:g} s, ramp {self.ramp:g} s of {self.duration:g} s: want lap > 0, 0 < ramp <= half of a finite whole"
             )
         for c in (self, *self.changes):
             if not (c.terms and all(map(math.isfinite, (*sum(c.terms, ()), c.lap)))):

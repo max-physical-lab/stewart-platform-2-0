@@ -11,8 +11,9 @@ from typing import Any
 import numpy as np
 import pytest
 
-from control.balltests import Program, program
+from control.balltests import LEVELS, TESTS, Follow, Program, program
 from host.base.balljudge import judge, said
+from host.base.ballmarks import precision, precision_said
 
 
 def ball(p: Program, reach: float = 0.8, hz: float = 125.0) -> np.ndarray:
@@ -35,13 +36,18 @@ def along(p: Program, late: float = 0.0, off: float = 0.0, hz: float = 125.0) ->
     return np.column_stack([t, p.path.at(t - late)[0] + [off, 0.0]])
 
 
-@pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
-@pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+FOLLOWS = [t for t in TESTS if t[0] == "F"]
+HANDLED = {x.do: f"F{n}" for n, x in enumerate(LEVELS["F"], 1) if isinstance(x, Follow)}
+KICKED = HANDLED["push"]
+
+
+@pytest.mark.parametrize("test", [t for t in FOLLOWS if t != KICKED])
+@pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.29])
 def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
     p = program(test, 1)
     v = judge(p, along(p, late), p.secs)
     assert v["path"]["lag_ms"] == pytest.approx(1e3 * late, abs=1) and v["rail"]["contacts"] == 0
-    if late < 0.1:
+    if late <= 0 or (late < 0.1 and test in FOLLOWS[:6]):  # (the faster ones have gone too far by then)
         assert v["ok"] and [c["ok"] for c in v["checks"]] == [True] * 5 and json.loads(json.dumps(v)) == v, v
 
 
@@ -78,6 +84,69 @@ def test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named(off,
         and v["path"]["at_s"] == pytest.approx(12.1, abs=0.1)
     )
     assert ok or (v["fail"]["mark"].startswith("largest") and v["checks"][-2]["ok"] and not v["checks"][-1]["ok"])
+
+
+def knocked(p: Program, *, given: float = 1.0, out: float = 30.0, back: float = 1.0) -> np.ndarray:
+    """(t, x, y) of a ball that takes each run-up of `p`'s path at `given` of its speed, then goes `out` mm off the path and is back on it `back` s after."""
+    assert p.path is not None
+    t = np.arange(0.0, p.secs, 0.008)
+    plain, asked = (p.path.at(t, kicked=x)[0] for x in (False, True))
+    xy = plain + given * (asked - plain)
+    for k in p.path.kicks:
+        v = np.array([k.vx, k.vy]) / math.hypot(k.vx, k.vy)
+        moves = [0.0, out / (given * math.hypot(k.vx, k.vy)), back, back + 0.1]
+        m = (t >= k.at) & (t <= k.at + back + 0.1)
+        xy[m] += np.outer(np.interp(t[m] - k.at, moves, [0.0, out, 20.5, 0.0]), v)
+    return np.column_stack([t, xy])
+
+
+def test_a_push_off_the_path_is_judged_from_the_path_and_the_rest_of_the_run_with_it():
+    p = program(KICKED, 1)
+    assert p.path is not None
+    v = judge(p, knocked(p), p.secs)
+    assert v["ok"] and v["void"] is None and json.loads(json.dumps(v)) == v, v
+    for one, k in zip(v["pushes"], p.path.kicks, strict=True):
+        assert one["asked_mm_s"] == round(math.hypot(k.vx, k.vy)) and one["mm_s"] == pytest.approx(150, rel=0.05)
+        assert one["out_mm"] == pytest.approx(30, abs=1) and one["back_s"] == pytest.approx(1.0, abs=0.05)
+    assert v["path"]["max_mm"] == pytest.approx(30, abs=1) and "4 of 4" in [c["value"] for c in v["checks"]]
+
+
+@pytest.mark.parametrize(("how", "why"), [({"back": 1.8}, "away"), ({"out": 45.0}, "off")], ids=["late", "far"])
+def test_a_ball_pushed_off_its_path_that_is_late_or_goes_too_far_has_failed(how, why):
+    p = program(KICKED, 1)
+    v = judge(p, knocked(p, **how), p.secs)
+    assert not v["ok"] and v["void"] is None and v["fail"]["why"] == why, v
+
+
+def test_a_push_off_the_path_that_gave_too_little_makes_the_run_void():
+    p = program(KICKED, 1)
+    v = judge(p, knocked(p, given=0.6, out=20.0), p.secs)
+    assert "push 1 gave the ball" in v["void"] and "of the 150 asked" in v["void"] and "fail" not in v
+
+
+def test_a_ball_at_the_rail_on_a_path_is_told_with_what_the_path_asked_last():
+    for test, words in ((KICKED, "after push 1, of 150 mm/s"), (HANDLED["stop"], "after its path began to change for the 1. time")):
+        p = program(test, 0)
+        assert p.path is not None
+        first = (p.path.kicks or p.path.changes)[0].at
+        s = along(p)
+        s[(s[:, 0] > first + 0.3) & (s[:, 0] < first + 0.5), 1:] = [125.0, 0.0]
+        v = judge(p, s, p.secs)
+        assert v["fail"]["why"] == "rail" and words in said(v), said(v)
+
+
+def test_how_precise_the_ball_is_followed_is_the_speed_at_which_it_passes_5_and_10_mm():
+    rms = {"F1": 2.0, "F2": 4.0, "F3": 30.0, "F4": 6.0, "F6": 7.0, "F7": 12.0}  # (F3 is no circle: not read)
+    of = precision(rms)
+    speed = [2 * math.pi * r / lap for r, lap in ((60.0, 4.0), (60.0, 2.5), (60.0, 1.8), (60.0, 1.5))]
+    assert [x["mm_s"] for x in of] == [
+        round((speed[0] + speed[1]) / 2),
+        round(speed[2] + 0.6 * (speed[3] - speed[2])),
+    ]
+    assert precision_said(of) == "rms off the path under 5 mm up to 123 mm/s, under 10 mm up to 235 mm/s"
+    assert precision_said(precision({"F1": 2.0, "F2": 7.0})).endswith("under 10 mm up to at least 94 mm/s")
+    assert precision({"F1": 10.0})[0] == {"under_mm": 5.0, "mm_s": 21, "passed": True}, "from rest, where it is 0"
+    assert precision({"F3": 2.0}) == []
 
 
 def test_the_rail_and_the_cameras_blindness_come_before_the_path():

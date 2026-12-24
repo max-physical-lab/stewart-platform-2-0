@@ -158,13 +158,16 @@ def _followed(p: Program, path: Path, t: np.ndarray, xy: np.ndarray) -> Asked:
 
 def precision(rms: dict[str, float]) -> list[dict[str, Any]]:
     """F in one figure, from the `rms` (mm) of each of its levels: how fast (`mm_s`) the ball goes round before its rms distance off the path passes each of
-    PRECISE_MM (`under_mm`), read between the levels that are a circle and nothing more; `passed` False: it did not at the fastest of them."""
+    PRECISE_MM (`under_mm`), read between the levels that are a circle and nothing more; `passed` False: it did not at the fastest of them. Without such a
+    level nothing."""
     rounds = sorted((v, rms[test]) for test in rms if (v := round_speed(test)) is not None)
+    if not rounds:
+        return []
     out = []
     for mm in PRECISE_MM:
         over = next((n for n, (_, r) in enumerate(rounds) if r > mm), None)
         if over is None:
-            out.append({"under_mm": mm, "mm_s": round(rounds[-1][0]) if rounds else 0, "passed": False})
+            out.append({"under_mm": mm, "mm_s": round(rounds[-1][0]), "passed": False})
             continue
         (v0, r0), (v1, r1) = rounds[over - 1] if over else (0.0, 0.0), rounds[over]
         out.append({"under_mm": mm, "mm_s": round(v0 + (v1 - v0) * (mm - r0) / (r1 - r0)), "passed": True})

@@ -17,12 +17,14 @@ from control.balltests import (
     BACK_MM,
     BACK_S,
     CENTRE,
+    LEVELS,
     PUSH_AT_S,
     PUSH_EVERY_S,
     PUSH_WAIT_S,
     REST_MM,
     REST_S,
     START_S,
+    Follow,
     Program,
     program,
 )
@@ -124,6 +126,26 @@ def test_a_path_begins_when_the_ball_has_rested_at_home_and_the_ball_follows_it_
     off = np.hypot(*(np.array(xy).T - p.path.at(t - t0)[0]).T)
     assert off[t > t0 + 1.0].max() < 5.0 and told == [("start", t0)]
     assert b.law.path is None and off[-1] < 2.0
+
+
+def test_a_push_off_the_path_is_told_as_the_ball_leaves_it_and_the_law_brings_it_back(rig_json):
+    b = Bench(rig_json)
+    test = next(f"F{n}" for n, x in enumerate(LEVELS["F"], 1) if isinstance(x, Follow) and x.do == "push")
+    p = program(test, 0)
+    assert p.path is not None
+    told = played(b, p)
+    b.run(START_S, lambda: bool(told))
+    b.run(p.secs + 0.1)
+    (_, t0), *pushes = told
+    assert [x[0] for x in pushes] == ["push"] * len(p.path.kicks) and len(pushes) >= 3
+    track = np.array([row for row in b.track if row[0] >= t0])
+    off = track[:, 1:3] - p.path.at(track[:, 0] - t0, kicked=False)[0]
+    for (_, at, *v), k in zip(pushes, p.path.kicks, strict=True):
+        assert v == [k.vx, k.vy] and 0 <= at - t0 - k.at <= DT + 1e-9
+        now = int(np.argmax(track[:, 0] >= at))
+        gone = (off[now + 5] - off[now]) / (5 * DT)
+        assert gone @ v / math.hypot(*v) == pytest.approx(math.hypot(*v), rel=0.2)
+        assert np.hypot(*off[now + round(BACK_S / DT) : now + round(2.0 / DT)].T).max() < BACK_MM
 
 
 def test_a_program_the_law_may_not_run_is_refused_with_the_numbers(rig_json):
