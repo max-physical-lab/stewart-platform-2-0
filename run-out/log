@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unchanged tests/test_cal_sync.py 1 TIMEOUT 100 s
+unchanged tests/test_stop_rests.py 1 TIMEOUT 100 s
+unchanged tests/test_power_dispatch.py 0 6 passed in 1.29s
+unchanged tests/test_recalibrate.py 1 TIMEOUT 100 s
+unchanged tests/test_idlepark.py 0 53 passed, 5 deselected in 0.92s
+unchanged tests/test_rtrun_host_died.py 1 TIMEOUT 100 s
+MUTANT enable-no-code killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed'), ('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_recalibrate.py', 'TIMEOUT 100 s'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
+MUTANT reason-plain killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
+MUTANT not-passing killed: [('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_idlepark.py', 'FAILED tests/test_idlepark.py::test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_wait[zeros late]'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
