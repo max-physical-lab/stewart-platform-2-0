@@ -1,3 +1,4 @@
+sh61-mut cmd cloud/served-mutants2 sh61-mut export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/mutants_served.py late-never late-endless late-raises late-silent late-for-good late-as-taken taken-as-late back-unsent sync-always late-forwarded late-stop-forwarded late-hold-waits hold-late-kept hold-not-again late-starts late-enables late-refuses-all dark-waits dark-unknown dark-any-supply dark-some-legs dark-other-lack dark-unsaid never-ends > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
 cf-suite cmd cone-bound cf-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
 cf-lint cmd cone-bound cf-lint SP2_LINT_KEEP_GOING=1 npm run lint
 cf-mut0 cmd cone-bound-search cf-mut0 python3 review/mutants.py 0 4
