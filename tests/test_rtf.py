@@ -59,6 +59,24 @@ def test_busy_machine_warns_after_the_quiet_wait_and_still_runs(tmp_path):
     assert "WARNING machine not quiet" in stderr(p)
 
 
+def test_a_check_is_measured_at_once_and_only_a_red_one_waits_for_a_quiet_machine(tmp_path):
+    """12-25: a ship waited 320 s for a quiet machine to run a 24 s check. Mutants: --gate that waits first; the first red run, or the second
+    one's status, not looked at."""
+    ran = tmp_path / "ran"
+    count = f'echo "$SP2_RTF_LOAD_BEFORE" >>{ran}'
+    p = rtf(tmp_path, count, "--gate", SP2_RTF_LOAD="9")
+    assert p.wait(15) == 0 and ran.read_text() == "9\n"
+    assert "not quiet" not in stderr(p), "a busy machine, and nobody waited"
+    ran.unlink()
+    p = rtf(tmp_path, f"{count}; [ $(wc -l <{ran}) = 2 ]", "--quiet-min", "0.02", "--gate", SP2_RTF_LOAD="9")
+    assert p.wait(15) == 0 and ran.read_text() == "9\n9\n", "green when it ran again"
+    first, _, again = stderr(p).partition("red at once")
+    assert "not quiet" not in first and "WARNING machine not quiet" in again
+    ran.unlink()
+    p = rtf(tmp_path, f"{count}; exit $((2 + $(wc -l <{ran})))", "--gate")
+    assert p.wait(15) == 4 and ran.read_text() == "0.1\n0.1\n", "red twice: the second run's status"
+
+
 def _lane_stderr(tmp: Path, command: str) -> str:
     """tools/lane.sh's stderr for `echo <command>` until the hint line is out, or the run ends. The hint is printed before the lane
     admits the job, so the test does not wait for the job itself: on a host without lockf(1) (the hosted Linux runners) the admission

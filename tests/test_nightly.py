@@ -14,7 +14,7 @@ cmd = "sh tools/test-one.sh"
 each = true
 
 [task.timing]
-cmd = "sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing"
+cmd = "sh tools/rtf.sh --gate uv run pytest -q -p no:cacheprovider -m timing"
 each = true
 needs = ["darwin"]
 """
