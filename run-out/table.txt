@@ -1,0 +1,5 @@
+G1 0 -- None {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 0.0, 'out_mm': 10.4, 'reach_s': 0.732, 'settle_s': 1.808}
+G1 2 -- None {'mark': 'points kept within 10 mm from 1.5 s on', 'why': 'late', 'at_s': 0.0, 'out_mm': 12.1, 'reach_s': 0.683, 'settle_s': 1.7}
+G6 2 -- None {'why': 'rail', 'at_s': 10.56, 'out_mm': 129.8, 'speed_mm_s': 241, 'unseen_s': 0.008, 'told_s': 0.21, 'point': 24, 'step_mm': 200.0, 'tilt_deg': 14.4, 'behind_deg': 2.0, 'cap_deg': 21.2}
+G6 0 -- None {'why': 'rail', 'at_s': 0.94, 'out_mm': 212.7, 'speed_mm_s': 283, 'unseen_s': 0.008, 'told_s': 0.04, 'point': 3, 'step_mm': 200.0, 'tilt_deg': 11.0, 'behind_deg': 1.4, 'cap_deg': 21.2}
+H6 0 -- None {'why': 'rail', 'at_s': 20.93, 'out_mm': 122.9, 'speed_mm_s': 172, 'unseen_s': 0.008, 'told_s': 1.13, 'push': 4, 'asked_mm_s': 300, 'tilt_deg': 17.5, 'behind_deg': 1.6, 'cap_deg': 21.2}

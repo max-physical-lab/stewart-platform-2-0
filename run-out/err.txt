@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.warning
+: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/full.py", line 15, in <module>
+    print(test, seed, "ok" if v["ok"] else "--", v["void"], v["fail"])
+                                                            ~^^^^^^^^
+KeyError: 'fail'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/full.py", line 15, in <module>
+    print(test, seed, "ok" if v["ok"] else "--", v["void"], v["fail"])
+                                                            ~^^^^^^^^
+KeyError: 'fail'
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/full.py", line 15, in <module>
+    print(test, seed, "ok" if v["ok"] else "--", v["void"], v["fail"])
+                                                            ~^^^^^^^^
+KeyError: 'fail'
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
