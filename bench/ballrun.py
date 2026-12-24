@@ -4,7 +4,8 @@ from outside, where the host stalled, and (with camd's video of the run) the vid
     uv run python -m bench.ballrun TAPE... [-o DIR] [--video BOARD_DIR] [--rig FILE] [--calib FILE] [--ball tennis]
     SP2_STATE_DIR=~/sp2-state uv run python -m bench.ballrun 'bal-12131839-*' -o DIR     # a whole session, in one call
 
-TAPE: a tape file, a record name of this state dir, or a pattern of record names. Distances are from the target in force (the centre until the
+TAPE: a tape file, a record name of this state dir, or a pattern of record names. `rail` comes first: how often the ball came to the plate's rail
+(host/base/tracking.py rail_score; each is a dropped ball). Distances are from the target in force (the centre until the
 tape's first `target` line). A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
 when it next rests inside BALL_REST. Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
 Stalls and faults come from the link log of the hub that ran the tape. Figures: bench/ballplots.py. The video's frames are joined to the tape's
@@ -308,6 +309,7 @@ def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
     rested = [p["back_s"] for p in ev if p["back_s"] is not None]
     return {
         "runs": len(docs),
+        "rail": tracking.rail_totals([d["rail"] for d in docs]),
         "returns": len(each),
         "recovered": len(back),
         "back_s": _spread(back),
@@ -355,7 +357,8 @@ def analyse(
     off = xy - goals_at(t, marks)
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
-    doc = {"tape": file.name, **summary(t, off, pose, [m[0] - t[0] for m in marks])}
+    rail = tracking.rail_score(t[ok], xy[ok])
+    doc = {"tape": file.name, "rail": rail, **summary(t, off, pose, [m[0] - t[0] for m in marks])}
     kicks = outside_force(t, xy, pose, rig["platform"]["radius"] - radius_mm) - t[0]
     kicks = kicks[kicks >= 0.5]  # (at the start the ball may be rolling in and the plate leaving home)
     doc["outside_s"] = episodes(kicks)

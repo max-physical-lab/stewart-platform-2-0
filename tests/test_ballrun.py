@@ -61,6 +61,7 @@ def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_re
     got = placed(t, xy)
     assert got[1].tolist() == [10.0, 5.0] and not np.isfinite(got[3:5]).any()  # (the 1.9 s gap places nothing)
     run = {
+        "rail": {"contacts": 1, "secs": 0.5},
         "seen_pct": 90.0,
         "detector_jumps": 1,
         "returns": {"each": [{"back_s": 0.5, "peak_mm": 40}, {"back_s": None, "peak_mm": 90}]},
@@ -72,7 +73,8 @@ def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_re
         both["back_s"]["median"],
         both["peak_mm"]["max"],
         both["detector_jumps"],
-    ) == (4, 2, 0.5, 90.0, 2)
+        both["rail"],
+    ) == (4, 2, 0.5, 90.0, 2, {"runs": 2, "contacts": 2, "secs": 1.0})
 
 
 def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():

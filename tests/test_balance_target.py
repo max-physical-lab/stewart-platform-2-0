@@ -9,6 +9,7 @@ import pytest
 
 from control.balancer import Balancer, ControlSpec
 from evals.scenarios import TRANSITIONS, run
+from host.base.tracking import RAIL_MM
 from host.contract import verbs
 from host.served import realcmd, realtarget
 from host.served.realtarget import plate_radius_mm
@@ -32,6 +33,8 @@ def test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach(plant):
         plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM - realtarget.APPROACH_MM
     )
     assert realtarget.reach_mm(plant) == pytest.approx(105.0)
+    # an approach that keeps the margin keeps off the rail
+    assert plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM == pytest.approx(RAIL_MM)
 
 
 def test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot(plant):

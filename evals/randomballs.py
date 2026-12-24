@@ -2,9 +2,10 @@
 
 The host believes one ball of the catalog (`--ball`, the bench's by default); the plate carries another, drawn per trial from hw/ballsample.py
 (breakaway from the REAL plate, size and mass from the catalog). Every ball gets the step test of evals/steps.py (told point after point,
-host/client/trials.py disturbance), under a hidden level error and camera draws in evals/montecarlo.py's ranges, scored by the one step score a
-REAL tape is scored by (host/base/tracking.py step_score). A ball passes when it stays on the plate and every step ends within the score's
-tolerance. `--truth tennis` puts one known ball under the same draws: the baseline the unknown balls are read against.
+host/client/trials.py disturbance), under a hidden level error and camera draws in evals/montecarlo.py's ranges, scored as a REAL tape is
+(host/base/tracking.py rail_score, step_score). A ball passes when it never comes to the plate's rail and every step ends within the score's
+tolerance. `--truth tennis` puts one known ball under the same draws: the baseline the unknown balls are read against. With `--every 0.6` each point
+is told while the ball still moves to the one before: no step settles, and `rail` is what the run is read by.
 
     uv run python -m evals.randomballs [-n 40] [--seed 0] [-j N] [--truth SPEC] [--steps 6] [--every 4] [--ctl k=v,…] [--kf k=v,…] [-o DIR]
 """
@@ -27,7 +28,7 @@ from core import paths, procpool
 from core.rig import rig_of
 from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
 from evals.scenarios import run
-from host.base.tracking import step_score, step_totals
+from host.base.tracking import rail_score, rail_totals, step_score, step_totals
 from host.client.trials import disturbance
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import resolve
@@ -73,7 +74,8 @@ def trial(job: tuple) -> dict:
     )
     marks = [(0.0, *control.target), *((START + i * every, x, y) for i, (x, y) in enumerate(case["to"]))]
     score = step_score(log["t"], log["pos"], marks)
-    passed = not m["lost"] and score["n"] > 0 and score["settled"] == score["n"]
+    rail = rail_score(log["t"], log["pos"])
+    passed = not m["lost"] and not rail["contacts"] and score["n"] > 0 and score["settled"] == score["n"]
     named = describe(truth)
     meta = {
         "source": "sim",
@@ -103,6 +105,7 @@ def trial(job: tuple) -> dict:
         "noise_px": camera.noise_px,
         "passed": passed,
         "lost": bool(m["lost"]),
+        "rail": rail,
         "peak_tilt": m["peak_tilt"],
         "crank_a_peak": m["crank_a_peak"],
         "score": score,
@@ -119,12 +122,19 @@ def summary(trials: list[dict]) -> dict:
         "balls": len(trials),
         "passed": sum(t["passed"] for t in trials),
         "lost": sum(t["lost"] for t in trials),
+        "rail": rail_totals([t["rail"] for t in trials]),
         "steps": len(each),
         **step_totals(each),
         "final_mm_p90": round(float(np.percentile(finals, 90)), 1) if finals else None,
         "overshoot_mm_p90": round(float(np.percentile(overs, 90)), 1) if overs else None,
         "failed": [
-            {"seed": t["seed"], **t["ball"], "settled": f"{t['score']['settled']}/{t['score']['n']}", "lost": t["lost"]}
+            {
+                "seed": t["seed"],
+                **t["ball"],
+                "settled": f"{t['score']['settled']}/{t['score']['n']}",
+                "rail": t["rail"],
+                "lost": t["lost"],
+            }
             for t in trials
             if not t["passed"]
         ],
