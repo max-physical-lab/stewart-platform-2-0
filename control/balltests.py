@@ -48,9 +48,11 @@ class Goals:
 
 @dataclass(frozen=True)
 class Pushes:
-    """A level of H: every PUSH_EVERY_S the ball goes through CENTRE at `speed` (mm/s), on a bearing the seed draws, and is to stay there."""
+    """A level of H: every PUSH_EVERY_S the ball goes through CENTRE at `speed` (mm/s), on a bearing the seed draws, and is to stay there. Its run-up is
+    from a point `run_up` mm before CENTRE."""
 
     speed: float
+    run_up: float = 90.0  # (at 300 mm/s the ball needs 88 to come to speed: control/pointplan.py `throw`)
 
 
 @dataclass(frozen=True)
@@ -79,8 +81,7 @@ class Follow:
 ARRIVE_S, ARRIVE_MM = 1.5, 10.0  # G: a point is reached within this long, and kept, to this distance
 BACK_S, BACK_MM = 1.5, 20.0  # H: this long after a push the ball is within this of CENTRE again, and stays
 PUSH_EVERY_S = 6.0  # H: s from one push to the next
-PUSH_FROM_MM = 90.0  # its run-up: from a point this far before CENTRE (at 300 mm/s the ball needs 88 to come to speed: control/pointplan.py `throw`)
-PUSH_AT_S = 1.8  # s from the order to that point to the push
+PUSH_AT_S = 1.8  # s from the order to where its run-up starts to the push
 PUSH_WAIT_S = 0.6  # s the push then waits for the ball to rest there
 FULL_RAMP_S = 6.0  # F, the levels that find the limit: grown in this, a path asks the plate to turn 2 % faster than a full lap does; in 3 s, 14 %
 HANDLE_EVERY_S = 4.0  # F: s from one handling of the ball to the next: four in a run
@@ -96,7 +97,10 @@ LEVELS: dict[str, tuple[Goals | Pushes | Follow, ...]] = {
         Goals((80.0, 100.0), 0.6),
         Goals((200.0, 200.0), 0.45),  # from one side of the reach to the other
     ),
-    "H": tuple(Pushes(v) for v in (50.0, 100.0, 150.0, 200.0, 250.0, 300.0)),
+    "H": (  # (the slowest from nearer: a ball that friction holds on its way is through CENTRE BACK_S before the next order all the same)
+        Pushes(50.0, 60.0),
+        *(Pushes(v) for v in (100.0, 150.0, 200.0, 250.0, 300.0)),
+    ),
     "F": (  # the first six each ask for more tilt than the one before; the ball's fastest:
         Follow("circle", 40.0, 6.0),  # 42 mm/s
         Follow("circle", 60.0, 4.0),  # 94
@@ -168,7 +172,7 @@ def program(test: str, seed: int) -> Program:
     level = LEVELS[test[0]][int(test[1:]) - 1]
     rng = random.Random(f"{test}/{seed}")  # (a string seed: the same draws in every process and on every machine)
     if isinstance(level, Pushes):
-        targets, pushes = _pushes(rng, level.speed)
+        targets, pushes = _pushes(rng, level)
         return Program(test, seed, SECS, targets, pushes)
     if isinstance(level, Follow):
         return Program(test, seed, SECS, path=_way(rng, level))
@@ -220,14 +224,14 @@ def _points(rng: random.Random, level: Goals) -> Rows:
     return tuple(out)
 
 
-def _pushes(rng: random.Random, speed: float) -> tuple[Rows, Rows]:
+def _pushes(rng: random.Random, level: Pushes) -> tuple[Rows, Rows]:
     """(the points the pushes start from, the pushes)."""
     targets, pushes = [], []
     for n in range(round(SECS / PUSH_EVERY_S)):
         a, when = rng.uniform(-math.pi, math.pi), n * PUSH_EVERY_S
         x, y = math.cos(a), math.sin(a)
-        targets.append((round(when, 3), round(-PUSH_FROM_MM * x, 1), round(-PUSH_FROM_MM * y, 1)))
-        pushes.append((round(when + PUSH_AT_S, 3), round(speed * x, 1), round(speed * y, 1)))
+        targets.append((round(when, 3), round(-level.run_up * x, 1), round(-level.run_up * y, 1)))
+        pushes.append((round(when + PUSH_AT_S, 3), round(level.speed * x, 1), round(level.speed * y, 1)))
     return tuple(targets), tuple(pushes)
 
 

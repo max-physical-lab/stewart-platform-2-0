@@ -13,6 +13,7 @@ from control.balancer import Balancer, ControlSpec
 from control.ctlkernel import tilt_pose
 from control.feasible import RINGS, SPOKES, STENCIL, crank_limits
 from control.loopmargin import loop_margin
+from control.pointplan import THROW_JERK
 from core.angle import DEG
 from core.units import G_MM
 from host.safety.accel import A_PLAN, V_BALANCE, guard_readings
@@ -57,6 +58,11 @@ def _worst(setup, dw: float, trials: int = 12) -> float:
             qs.append(ik.reach(p.home + pose)[0])
         worst = max(worst, float(guard_readings(np.array(ts), np.array(qs))[1].max()))
     return worst
+
+
+def test_a_throw_of_the_ball_asks_for_less_than_the_plate_turns(setup):
+    *_, b, _ = setup
+    assert THROW_JERK < 0.7 * b.w_cap, "the rest is for the feedback on the ball that is thrown"
 
 
 def test_the_limits_hold_the_crank_within_the_budget(setup):

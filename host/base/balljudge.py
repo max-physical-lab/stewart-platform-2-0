@@ -4,10 +4,10 @@ It reads what the camera saw and nothing else, in this order:
 
 1. The rail (host/base/tracking.py rail_score): one contact is a dropped ball, and the run has failed whatever else it did.
 2. Void: neither passed nor failed. The camera had the ball for less than SEEN_MIN of the time (up to the contact, where there is one: a ball that
-   ran off unseen is not a verdict on the law), the program did not run to its end or did not ask what the level is to ask (a push not made, or too
-   weak), or the ball never came to rest at the start. A failure is void too when the camera gave too few frames in the stretch it is about (`_thin`):
-   of several marks missed, in the stretch of each. A contact speaks for the run alone: without the rail the ball would be gone, and what follows
-   is no test.
+   ran off unseen is not a verdict on the law), the program did not run to its end or did not ask what the level is to ask (a push not made, or one
+   that gave the ball less or more than the level's), or the ball never came to rest at the start. A failure is void too when the camera gave too few
+   frames in the stretch it is about (`_thin`): of several marks missed, in the stretch of each. A contact speaks for the run alone: without the rail
+   the ball would be gone, and what follows is no test.
 3. The mode's own marks (host/base/ballmarks.py). A program played to its end that missed one has failed, whatever ended the run after it; one that
    kept them all is void when something did (a fault while the ball is put down): the machine is what has to be looked at."""
 

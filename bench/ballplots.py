@@ -87,8 +87,8 @@ def gapped(t: np.ndarray, y: np.ndarray, max_gap: float = 0.1) -> tuple[np.ndarr
 
 
 def asked(t: np.ndarray, xy: np.ndarray, goals: np.ndarray, pushed: list[tuple[float, float]], path: Path) -> None:
-    """One run: where the ball was to be (`goals`, mm) and where it was, along each axis of the plate; a dotted line where a push of the machine's own
-    began (`pushed`: s on the clock of `t`, mm/s), with the speed it was to give the ball."""
+    """One run: where the ball was to be (`goals`, mm) and where it was, along each axis of the plate; a dotted line at each push of the
+    machine's own (`pushed`: s on the clock of `t`, mm/s), with the speed it was to give the ball."""
     plt = _plt()
     from bench.plot_style import style_axes  # lazy: matplotlib (the plots only)
 
