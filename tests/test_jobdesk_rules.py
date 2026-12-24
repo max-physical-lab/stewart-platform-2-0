@@ -199,7 +199,9 @@ def test_only_a_command_that_reads_no_built_product_says_so(cmd, reads):
     assert any(r.get("assets") is False and re.search(r["match"], cmd) for r in RULES) is not reads
 
 
-@pytest.mark.parametrize("path", ["tests/test_lane_place.py", "tests/test_deploy_scripts.py"])
+@pytest.mark.parametrize(
+    "path", ["tests/test_lane_place.py", "tests/test_deploy_scripts.py", "tests/test_thread_qos.py"]
+)
 def test_a_test_of_what_only_a_mac_does_runs_on_a_mac(path):
     assert any("darwin" in r.get("needs", []) for r in RULES if re.search(r["match"], f"sh tools/test-one.sh {path}"))
 
