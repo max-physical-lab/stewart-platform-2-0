@@ -38,7 +38,7 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
-from host.base.policyhooks import Coasts, Goals, StateFeedback, Targets
+from host.base.policyhooks import Coasts, Follows, Goals, StateFeedback, Targets
 from control.ballgate import BallGate, BallSize, Nudge
 from control.balltests import CENTRE, REST_MM
 from control.estimator import BallKF, KFSpec, ball_accel
@@ -193,7 +193,12 @@ class Balance:
     def _advance(self, t: float) -> None:
         """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
         its time (the camera reads on its own thread): the filter is then past t already and stays there."""
-        self.est.predict(max(t, self.est.t), ball_accel(self.expected - self.level, self.k))
+        self._predict(max(t, self.est.t), self.expected)
+
+    def _predict(self, t: float, pose: np.ndarray) -> None:
+        """The filter to t, the plate at `pose` until then."""
+        rolls = isinstance(self.policy, Follows) and self.policy.path is not None
+        self.est.predict(t, ball_accel(pose - self.level, self.k), rolls)
 
     def _goal(self, t: float) -> np.ndarray:
         return self.policy.goal(t) if isinstance(self.policy, Goals) else np.zeros(2)
@@ -206,7 +211,7 @@ class Balance:
         the pose the encoders read; lost: the last one there was).
         (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
-            self.est.predict(f.t, ball_accel(host.setpoint - self.level, self.k))
+            self._predict(f.t, host.setpoint)
         if f.px is not None:
             R, x = host.belief(f.t)
             radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
