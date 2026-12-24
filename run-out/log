@@ -1,0 +1,13 @@
+test_balance_reference rc 0: 47 passed in 22.70s
+test_pointplan rc 0: 55 passed in 24.11s
+test_balltests rc 0: 60 passed in 3.01s
+test_balljudge rc 0: 102 passed in 1.71s
+test_ballplay rc 0: 44 passed in 91.52s (0:01:31)
+test_ballrun rc 0: 16 passed in 1.93s
+test_ball_ladder rc 0: 28 passed in 4.42s
+test_pathlimits rc 0: 4 passed in 4.07s
+test_balltest_emu rc 0: 4 passed in 218.49s (0:03:38)
+test_balance_ending_emu rc 0: 5 passed in 281.70s (0:04:41)
+test_verbs rc 0: 23 passed in 1.49s
+test_repo_rules rc 1: 3 failed, 20 passed in 22.90s
+test_balance_target rc 0: 9 passed in 169.41s (0:02:49)
