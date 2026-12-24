@@ -4,13 +4,22 @@
 # no login: gh when present (it may be unauthenticated), else curl. The release's LATEST names the archive; its sha256 must match; the
 # archive may hold only web/assets and cad/out. The copy is unpacked into a staging dir and judged there (source.assetsfresh, against this
 # checkout's inputs), and placed only when it is fresh. A local web/assets that is fresh already is left alone, with no download.
-# Exit: 0 placed and fresh, or already fresh; 1 nothing placed (the reason on stderr); 2 not run from a checkout.
+# Exit: 0 placed and fresh, or already fresh; 1 nothing placed (the reason on stderr); 2 not run from a checkout, or a usage error.
+# --commit: print the commit the published archive was made for (the sha its name carries: products.yml judged it fresh there) and exit,
+# reading LATEST alone; nothing is judged, downloaded or placed. Exit 0 printed; 1 no LATEST, or it names no commit (on stderr). A sweep
+# tests that commit when the archive is not fresh for its own (.github/workflows/tests.yml, #1851).
 # The caller judges the result again (tools/bootstrap.sh). Test hooks: SP2_PRODUCTS_BASE=<URL or file:// directory> replaces the release's
 # URL (and gh is not used); SP2_PRODUCTS_JUDGE=<command> replaces the judge, which is called with the directory to judge.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 repo=max-physical-lab/stewart-platform-2-0
 base=${SP2_PRODUCTS_BASE:-https://github.com/$repo/releases/download/products}
+mode=place
+case ${1:-} in
+--commit) mode=commit ;;
+"") ;;
+*) echo "usage: sh tools/products-fetch.sh [--commit]" >&2; exit 2 ;;
+esac
 
 judge() {  # judge <dir>: 0 fresh; the judge's reasons on stderr
   if [ -n "${SP2_PRODUCTS_JUDGE:-}" ]; then $SP2_PRODUCTS_JUDGE "$1"; else uv run python -m source.assetsfresh "$1" >/dev/null; fi
@@ -19,7 +28,7 @@ sha256_of() {  # sha256_of <file>: the hex digest alone (macOS has shasum; most 
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-if judge "$PWD/web/assets" 2>/dev/null; then
+if [ "$mode" = place ] && judge "$PWD/web/assets" 2>/dev/null; then
   echo "products-fetch: built products are fresh here: nothing fetched"
   exit 0
 fi
@@ -40,6 +49,12 @@ get() {
 get LATEST || { echo "products-fetch: no published products at $base (the release has no LATEST)" >&2; exit 1; }
 name=$(head -n 1 "$stage/LATEST")
 printf '%s\n' "$name" | grep -Eq '^products-[A-Za-z0-9._-]+\.tar\.gz$' || { echo "products-fetch: LATEST names no archive: '$name'" >&2; exit 1; }
+if [ "$mode" = commit ]; then
+  made=$(printf '%s\n' "$name" | sed -nE 's/^products-[0-9]{8}T[0-9]{6}Z-([0-9a-f]{40})\.tar\.gz$/\1/p')
+  [ -n "$made" ] || { echo "products-fetch: LATEST's archive '$name' names no commit" >&2; exit 1; }
+  echo "$made"
+  exit 0
+fi
 get "$name" && get "$name.sha256" || { echo "products-fetch: $name or $name.sha256 did not download from $base" >&2; exit 1; }
 want=$(cut -d' ' -f1 "$stage/$name.sha256")
 have=$(sha256_of "$stage/$name")

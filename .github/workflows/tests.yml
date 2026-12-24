@@ -2,8 +2,10 @@
 # tier (a run per main push cost ~19 min x ~66 pushes a day, over half the org's hosted minutes; changes are tested by jobdesk before they
 # ship). Only what a Mac alone can judge runs on felix, nightly (job `mac`). One runner a run, never a
 # matrix (the org was flagged for Actions volume, 12-03). Every run takes the whole tier, so a run replaced while it waits loses
-# nothing: the newer run covers it. Products: the published set (products.yml, six-hourly); none fresh for the commit means each
-# model-loading test fails naming the fix and the rest are judged (docs/pitfalls.md#missing-product). Codemap reads the `junit` artifacts.
+# nothing: the newer run covers it. Products: the published set (products.yml, six-hourly), on the commit it is fresh for (#1851): main's
+# HEAD when it is, else the commit the archive was made for, swept whole, and the run ends red as "main HEAD not swept"; none fresh for
+# either: no pytest, a red "products missing", and the Node and G474 tests still run. Neither is a test failure, and each error says so.
+# Codemap reads the `junit` artifacts.
 name: tests
 
 on:
@@ -52,15 +54,38 @@ jobs:
       - name: Install zsh for launcher tests
         run: sudo apt-get update && sudo apt-get install -y zsh
 
+      - name: Published products, on the commit they are fresh for (the one this sweep tests)
+        id: products
+        env:
+          UV_FROZEN: "1"  # the judge's uv run must not relock: the checkout may move below
+        run: |
+          main=$(git rev-parse HEAD)
+          echo "main=$main" >> "$GITHUB_OUTPUT"
+          if sh tools/products-fetch.sh; then
+            echo "swept=$main" >> "$GITHUB_OUTPUT"
+            echo "swept main ${main:0:9} on published products fresh for it" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # stale for HEAD (refused above): the archive is fresh for the commit it was made for, so the sweep tests that one instead
+          made=$(sh tools/products-fetch.sh --commit) || made=
+          if [ -n "$made" ] && [ "$made" != "$main" ] && git merge-base --is-ancestor "$made" "$main" &&
+            git checkout -q --detach "$made" && sh tools/products-fetch.sh; then
+            echo "swept=$made" >> "$GITHUB_OUTPUT"
+            echo "products stale for main ${main:0:9}: sweeping ${made:0:9}, the commit they were made for"
+            exit 0
+          fi
+          git checkout -q --detach "$main"
+          echo "::error title=products missing (not a test failure)::no published products are fresh for main ${main:0:9} or for the commit they were made for (${made:-none named}): pytest does not run on products made for other inputs; the Node and G474 tests still run. Products are published by products.yml once felix holds a set fresh for main (a deploy builds one)"
+          exit 1
+
       - name: Install the locked environment and the node packages
+        if: ${{ !cancelled() }}
         run: |
           uv sync --frozen
           npm ci
 
-      - name: Published products
-        run: sh tools/products-fetch.sh || echo "::warning::no fresh published products for this commit - model-loading tests fail naming the fix"
-
       - name: Pytest
+        if: ${{ steps.products.outcome == 'success' }}
         env:
           MARKS: not timing  # timing bounds need a quiet machine
         run: |
@@ -94,6 +119,17 @@ jobs:
           path: test-results/junit.xml
           retention-days: 14
           if-no-files-found: ignore
+
+      - name: Main's HEAD swept
+        if: ${{ !cancelled() && steps.products.outcome == 'success' && steps.products.outputs.swept != steps.products.outputs.main }}
+        env:
+          MAIN: ${{ steps.products.outputs.main }}
+          SWEPT: ${{ steps.products.outputs.swept }}
+        run: |
+          behind=$(git rev-list --count "$SWEPT..$MAIN")
+          echo "main ${MAIN:0:9} NOT swept (no published products fresh for it): swept ${SWEPT:0:9}, $behind commits behind, on the products made for it" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=main HEAD not swept (not a test failure)::no published products are fresh for main ${MAIN:0:9}: this run swept ${SWEPT:0:9}, the commit they were made for ($behind commits behind main; its verdicts are in the pytest check). products.yml publishes once felix holds a set fresh for main: jobdesk deploy-build ${MAIN:0:9} builds one"
+          exit 1
 
   mac:
     if: ${{ github.event.schedule == '30 19 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mac) }}
