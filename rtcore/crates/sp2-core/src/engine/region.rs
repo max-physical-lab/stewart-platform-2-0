@@ -233,6 +233,31 @@ mod tests {
         }
     }
 
+    /// Cranks that a roll turns 3 deg per deg at level and hardly at all at the cap; no pose tilted past `reach` (deg) is reached.
+    struct Fading {
+        reach: f64,
+    }
+
+    impl CrankMap for Fading {
+        fn cranks(&self, pose: &Pose) -> Option<Pose> {
+            let lean2 = pose[3].powi(2) + pose[4].powi(2);
+            let turned = 3.0 * pose[3] * (-lean2 / 50.0).exp();
+            (lean2.sqrt() <= self.reach).then_some([turned * DEG; LEGS])
+        }
+    }
+
+    /// The gains are read at level too, by a step small beside any curve of the cranks; and there are none where the cranks do not reach all of the cone.
+    #[test]
+    fn the_gains_are_those_of_the_whole_cone_or_none() {
+        let region = TiltRegion::new(HOME, PIVOT, 20.0).unwrap();
+        let gains = region.gains(&Fading { reach: 21.0 }).unwrap();
+        assert!((gains[3] - 3.0).abs() < 1e-5, "{gains:?}");
+        assert!(region.gains(&Fading { reach: 19.0 }).is_none(), "the cap");
+        // (the cap itself is reached, a step past it is not)
+        let edge = region.gains(&Fading { reach: 20.0 + 1e-6 });
+        assert!(edge.is_none(), "a step from the cap");
+    }
+
     /// The crank check asks for the cranks of the pose the coordinates stand for.
     #[test]
     fn the_kinematics_are_asked_for_the_pose_of_the_coordinates() {
