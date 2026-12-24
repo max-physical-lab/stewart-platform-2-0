@@ -1,0 +1,11 @@
+rc 0 ball_ladder
+rc 0 ball_score
+rc 0 balljudge
+rc 0 ballplay
+rc 0 ballrun
+rc 0 balltests
+rc 0 camd_uds
+rc 0 trial_finish
+rc 0 trialmeter
+rc 0 uvc
+rc 0 vision_sensor
