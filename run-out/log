@@ -1,0 +1,11 @@
+lint rc 1
+node rc 0
+1..1356
+# tests 1356
+# suites 0
+# pass 1356
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 36844.529274
