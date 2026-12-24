@@ -1,0 +1,24 @@
+......................F
+=================================== FAILURES ===================================
+____ test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera _____
+
+    def test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera():
+        camd, balance = Camd(), Balancing()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        runner, _, look = tick(rs, balance)
+        run, following = rs.hold(), rs.hold()
+        assert until(lambda: look() or balance.seen > 3)
+        camd.drop()
+        assert until(lambda: rs.fault is not None)
+        look()
+>       assert isinstance(runner.host.mode, HoldMode)
+E       assert False
+E        +  where False = isinstance(<test_camera_lost.Balancing object at 0x7efec7b4d1d0>, HoldMode)
+E        +    where <test_camera_lost.Balancing object at 0x7efec7b4d1d0> = <tests.livestub.host_stub.<locals>.Still object at 0x7efec829fe00>.mode
+E        +      where <tests.livestub.host_stub.<locals>.Still object at 0x7efec829fe00> = <host.served.rtrun.RtRunner object at 0x7efec7b4d090>.host
+
+/home/user/stewart-platform-2-0/tests/test_camera_lost.py:115: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 22 passed, 1 deselected in 7.47s

@@ -1,0 +1,41 @@
+.................................F
+=================================== FAILURES ===================================
+_ test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f183745fbf0>
+over = False
+
+    @pytest.mark.parametrize("over", [False, True])
+    def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera(monkeypatch, over):
+        """The tick stops the Balance at the loss; the watchdog then ends its trial as at a guard trip, not at its last second: held on, the broken view
+        kept every look and Balance out until then. Lost with its time up (`over`: it put the ball down), it ends the same way, and once."""
+        ends: list[str] = []
+        monkeypatch.setattr(realmodes, "finish_trial", lambda live, tr, mt, ended, *a: ends.append(ended))
+        camd, balance = Camd(), Balancing()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        runner, rows, look = tick(rs, balance)
+        live: Any = real_live(None, lambda m: None)
+        live.session = session_stub(host=runner.host, runner=runner, log=runner.log)
+        live.spec = SimpleNamespace(kind="real")
+        runner.host.power = "on"
+        live.trials.trial = SimpleNamespace(over=lambda t: over, stage="s", mode="balance", record=None)
+        live.trials.mark, live.trials.sig, live.trials.camera = runner.mark(), "sig", rs.hold()
+        assert until(lambda: look() or balance.seen > 3)
+        camd.drop()
+        assert until(lambda: look() or runner.host.mode is not balance)
+        realhold.watch(live)
+        realhold.watch(live)
+        why = "camd closed the socket"
+        said = [("camera_fault", {"why": why}), ("watchdog_hold", {"why": f"the camera stopped: {why}"})]
+>       assert until(lambda: bool(ends)) and ends == [f"the camera stopped: {why}"] and rows == said
+E       AssertionError: assert (True and ['done'] == ['the camera ...d the socket']
+E        +  where True = until(<function test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera.<locals>.<lambda> at 0x7f1821f44400>)
+E         
+E         At index 0 diff: 'done' != 'the camera stopped: camd closed the socket'
+E         Use -v to get more diff)
+
+/home/user/stewart-platform-2-0/tests/test_camera_lost.py:254: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 33 passed, 1 deselected in 7.70s

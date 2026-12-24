@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: KILLED by 'ests/test_camera_train.py'
+  a mode is stopped for the camera only when nobody else holds it | fast: KILLED by 'tests/test_camera_lost.py::test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera'
+  the session's end leaves the look's hold | fast: KILLED by 'tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription'
+  a closed connection's error stays | fast: KILLED by 'tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one'
+  the loss of the camera ends the trial with no reason | fast: KILLED by 'tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]'
+  train: the replaced trial is told as done | fast: KILLED by 'tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]'
