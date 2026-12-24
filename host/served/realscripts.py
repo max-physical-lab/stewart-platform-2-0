@@ -61,12 +61,11 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
             f"{name}: not certified: the certify worker said nothing for {LIMIT:g} s (stuck): not run"
         ) from e
     except Exception:
-        if watch is not None and watch.stopped:
-            raise ValueError(f"{name}: not run: {watch.why}") from None
+        if watch is not None:
+            watch.check(f"{name}: ")
         raise
-    if watch is not None and watch.stopped:
-        raise ValueError(f"{name}: not run: {watch.why}")
     if watch is not None:
+        watch.check(f"{name}: ")
         watch.finish(gen)
     return got
 

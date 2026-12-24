@@ -16,8 +16,11 @@ LOOK_STALE = "look_stale"  # no watch has agreed lately that the encoders are ri
 HOST_STALLED = "host_stalled"  # the host stalled a moment ago (host/cal/zerogate.py stalled)
 START_UNDER_WAY = "start_under_way"  # another start is being certified (host/safety/certify.py certifying)
 JOURNAL_LATE = "journal_late"  # the job journal's disk did not take the intent in time (host/served/jobs.py intent)
+HOLD_ENDED = (
+    "hold_ended"  # the bench hold a start was sent under ended before its install (host/session/leasing.py watch_hold)
+)
 # the refusals that pass by themselves: the same request may go a while later with nobody doing anything (host/served/idlepark.py asks again)
-PASSING = frozenset({SETPOINT_MOVED, LOOK_STALE, HOST_STALLED, START_UNDER_WAY, JOURNAL_LATE})
+PASSING = frozenset({SETPOINT_MOVED, LOOK_STALE, HOST_STALLED, START_UNDER_WAY, JOURNAL_LATE, HOLD_ENDED})
 
 
 class Reason(str):
