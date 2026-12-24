@@ -1,0 +1,1 @@
+tc-lint-2 cmd train-camera 9e2ed5118e03e3107640474055386b1298ff797a rc=1 ready_s=7 run_s=61 host=vm ended=22:11:59Z cpu_s=167 cores=2.75 mem_mb=2165

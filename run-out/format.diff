@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+--- tests/test_camera_hold.py
++++ tests/test_camera_hold.py
+@@ -373,5 +373,3 @@
+     assert freed == [1] and live.trials.camera is None
+     reallive.RealLive.hold(cast(Any, live), why="again")
+     assert freed == [1], "a second hold has no camera to release"
+-
+-
+
+--- tests/test_camera_replaced.py
++++ tests/test_camera_replaced.py
+@@ -35,8 +35,10 @@
+         self.camd = Camd()
+         self.rs = s.runner.sensor = RealSensor(lazy(self.camd), cast(Any, None), time.monotonic)
+         s.runner.host, s.runner.log = s.host, s.log
+-        monkeypatch.setattr(type(s.host), "frame", Host.frame)  # (the stand-in's moves nothing; a recording taps the instance's)
+         monkeypatch.setattr(
++            type(s.host), "frame", Host.frame
++        )  # (the stand-in's moves nothing; a recording taps the instance's)
++        monkeypatch.setattr(
+             modegate,
+             "snapshot",
+             lambda live: Snapshot(kind="emu", sig="sig", camera=self.rs.state, camera_why=self.rs.fault),
+
+2 files would be reformatted, 1786 files already formatted
