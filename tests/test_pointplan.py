@@ -10,7 +10,7 @@ import pytest
 from ruckig import Ruckig, RuckigError
 
 from control.balancer import ON_WAY_MM, Balancer, ControlSpec
-from control.pointplan import OUT_MM, onward, plan
+from control.pointplan import OUT_MM, THROW_JERK, onward, plan, throw
 from control.reference import Path
 from host.base.tracking import RAIL_MM
 from tests.test_balancer import K_BALL, PIVOT, RATE, adversarial
@@ -45,6 +45,55 @@ def test_the_way_keeps_its_bounds_and_ends_at_rest_on_the_target(pos, vel, targe
     assert np.linalg.norm(a, axis=1).max() <= A_MAX * (1 + 1e-6)
     assert np.linalg.norm(a, axis=1).max() > 0.8 * A_MAX  # (it does use the bound: a test that can fail)
     assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 <= J_MAX * (1 + 1e-3)
+
+
+def test_a_throw_that_is_no_velocity_is_refused_and_changes_nothing() -> None:
+    law = _bench_law()
+    law.set_target((30.0, 0.0))
+    for bad in ((0.0, 0.0), (float("nan"), 1.0), (1.0,)):
+        with pytest.raises(ValueError, match="throw"):
+            law.throw((0.0, 0.0), bad)
+    assert law.thrown is None and tuple(law.r) == (30.0, 0.0)
+
+
+@pytest.mark.parametrize("speed", [50.0, 300.0])
+def test_a_throw_goes_past_the_point_at_its_speed_and_no_faster_on_the_way(speed) -> None:
+    v = speed * np.array([0.6, 0.8])
+    way = throw((-54.0 + 8.0, -72.0 - 6.0), (0.0, 0.0), v, 2000.0)  # (90 mm before it, the ball 10 mm off the line)
+    assert way is not None and way.thrown
+    _, p, vel, a = _walk(way)
+    assert (
+        np.allclose(p[0], (-46.0, -78.0))
+        and np.allclose(vel[0], 0)
+        and np.allclose(a[0], 0)
+        and np.allclose(a[-1], 0, atol=1e-6)
+    )
+    assert np.allclose(p[-1], (8.0, -6.0), atol=1e-6) and np.allclose(vel[-1], v), (
+        "past the point, as far beside it as the ball began"
+    )
+    assert np.linalg.norm(vel, axis=1).max() <= speed + 1e-6 and (np.diff(p @ v) >= -1e-9).all()
+    assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 <= THROW_JERK * (1 + 1e-3)
+    point = plan((0, 0), (0, 0), (60, 0), A_MAX, J_MAX, V_MAX)
+    assert point is not None and not point.thrown
+
+
+def test_a_throw_from_too_near_ends_past_the_point_and_never_backs_up() -> None:
+    way = throw((-60.0, 0.0), (0.0, 0.0), (300.0, 0.0), 2000.0)  # (300 mm/s takes 88 mm)
+    assert way is not None
+    _, p, vel, _ = _walk(way)
+    assert (np.diff(p[:, 0]) >= 0).all() and p[-1, 0] == pytest.approx(27.8, abs=0.1)
+    assert vel[-1, 0] == pytest.approx(300.0, abs=0.01)
+
+
+def test_the_point_of_a_throw_told_again_on_the_way_is_one_to_stop_at() -> None:
+    law, est = _bench_law(), {"ok": True, "pos": np.array([-90.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)}
+    law.throw((0.0, 0.0), (200.0, 0.0))  # (the ball on the line: the way's own end is the point)
+    law(0.0, est)
+    assert law.way is not None and law.way.thrown
+    law(0.25, {**est, "pos": law.way.at(0.25)[0], "vel": law.way.at(0.25)[1]})
+    law.set_target((0.0, 0.0))
+    law(0.26, {**est, "pos": law.way.at(0.26)[0], "vel": law.way.at(0.26)[1]})
+    assert law.way is not None and not law.way.thrown and np.allclose(law.way.at(9.0)[0], 0, atol=1e-6)
 
 
 def _bench_law() -> Balancer:

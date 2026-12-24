@@ -175,7 +175,7 @@ _ROWS: tuple[Verb, ...] = (
         ),
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S, "test"),),
-        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] [--test G1..G6] [--seed N]",
+        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] [--test G1..G6|H1..H6] [--seed N]",
         summary=(  # (lines: `mode --help` keeps them; the first is the listing's)
             "switch the mode: only `balance` and `idle` need this verb.\n"
             "`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n"
@@ -187,9 +187,9 @@ _ROWS: tuple[Verb, ...] = (
             "- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n"
             f"- --secs under {BALANCE_MIN_S:g} runs but never passes. --record NAME is used up even by a failed trial.\n"
             "- when its time is up the ball is brought to 0,0 and left at rest there on a level plate (5 s at most), which then holds (mode idle).\n"
-            "- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points for "
+            "- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points (G) or pushes the ball itself (H) for "
             f"{SECS:g} s; a contact with the rail fails it, a run the camera did not see is void (`trial.test`). "
-            "`uv run python -m evals.balltests G` climbs the levels.\n"
+            "`uv run python -m evals.balltests G` (or H) climbs the levels.\n"
             "- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n"
             f"- check `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
             "idle is taken at any power state."

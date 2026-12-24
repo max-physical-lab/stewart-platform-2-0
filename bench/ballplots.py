@@ -84,8 +84,9 @@ def gapped(t: np.ndarray, y: np.ndarray, max_gap: float = 0.1) -> tuple[np.ndarr
     return np.insert(t, i, t[i] - 1e-6), np.insert(y, i, np.nan)
 
 
-def asked(t: np.ndarray, xy: np.ndarray, goals: np.ndarray, path: Path) -> None:
-    """One run: where the ball was to be (`goals`, mm) and where it was, along each axis of the plate."""
+def asked(t: np.ndarray, xy: np.ndarray, goals: np.ndarray, pushed: list[tuple[float, float]], path: Path) -> None:
+    """One run: where the ball was to be (`goals`, mm) and where it was, along each axis of the plate; a dotted line where a push of the machine's own
+    began (`pushed`: s on the clock of `t`, mm/s), with the speed it was to give the ball."""
     plt = _plt()
     from bench.plot_style import style_axes  # lazy: matplotlib (the plots only)
 
@@ -99,6 +100,12 @@ def asked(t: np.ndarray, xy: np.ndarray, goals: np.ndarray, path: Path) -> None:
         ax.set_ylabel(f"plate {name} (mm)")
         ax.tick_params(labelbottom=k == 1)
         style_axes(ax, grid=True)
+        for when, speed in pushed:
+            ax.axvline(when - t[0], color="#c0504d", lw=0.9, ls=":")
+            if k == 0:
+                ax.annotate(
+                    f"{speed:.0f} mm/s", (when - t[0], 116), xytext=(3, 0), textcoords="offset points", fontsize=9
+                )
     assert last is not None
     last.set_xlim(0, ts[-1])
     last.set_xlabel("time (s)")
