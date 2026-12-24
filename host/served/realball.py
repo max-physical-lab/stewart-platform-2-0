@@ -102,7 +102,7 @@ def ball(session) -> dict:
     sensor.linger(hold)
     f = _frame_after_open(session, sensor, cold)
     if f is None:
-        return {"why": f"no frame exposed within {SEEN_S:g} s of the ask"}
+        return {"why": sensor.told or f"no frame exposed within {SEEN_S:g} s of the ask"}
     reply: dict = {
         "t": round(float(f.t), 4),
         "age_ms": round((session.clock.now() - f.t) * 1e3),
