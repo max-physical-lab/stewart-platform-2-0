@@ -10,7 +10,7 @@ from host.safety.supplywant import SupplyWant
 from host.served import realcmd
 from host.session import powerverb
 from host.session.basicmodes import Hold
-from tests.livestub import live_stub, session_stub, stops_for
+from tests.livestub import host_stub, live_stub, session_stub, stops_for
 from tests.livestub import LeaseStub
 
 
@@ -21,6 +21,7 @@ def platform_live(calls):
         power_rules=lambda action, leg=None: None,
         send_power=write,
         machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
+        host=host_stub(),
     )
     live = live_stub(session=session, hold=lambda: calls.append(("hold",)))
     live.stops = stops_for(live)

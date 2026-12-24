@@ -65,7 +65,9 @@ def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g47
 
     lock, waiting_r = threading.RLock(), threading.Event()
     machine = _PlatformMachine()
-    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None), machine=machine, mode="idle")
+    session = session_stub(
+        host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, mode=None), machine=machine, mode="idle"
+    )
     session.runner.lock = _AnnouncingLock(lock, waiting_r)  # (the Enable's wait for R is its entry into the lock)
     monkeypatch.setattr(
         powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off")
