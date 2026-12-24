@@ -1,3 +1,7 @@
+lad-s0-4 cmd path-ladder lad-s0-4 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-s5-9 cmd path-ladder lad-s5-9 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 5-9 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-s10-14 cmd path-ladder lad-s10-14 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 10-14 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-s15-19 cmd path-ladder lad-s15-19 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 15-19 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 t1226b-lint cmd train-1226 t1226b-lint BASE=78ab059f6ef7fc42b02b3009ec9c416949b5243d npm run lint
 tb-lint7 cmd train-balance tb-lint7 npm run lint
 path-limD cmd cloud/path-ladder-check path-limD PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F14 F15 --seeds 2 --only "as it is,tilt rate x1.5,tilt rate x2,camera at once and exact,plate level" > $OUT/lim.txt 2> $OUT/err
