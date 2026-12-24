@@ -5,7 +5,11 @@
 # rebase (the rebase's commits are judged when it finishes).
 git rev-parse -q --verify HEAD^ >/dev/null || exit 0
 [ -e "$(git rev-parse --git-path rebase-merge)" ] || [ -e "$(git rev-parse --git-path rebase-apply)" ] && exit 0
-out=$(uv run --frozen python -I tools/test_weaken_check.py HEAD^ HEAD 2>&1)
+# git names this repository to its hooks in the environment (GIT_DIR). Whatever a child then does with git, it does to this one: `uv run --frozen`
+# fetching a moved git pin ran its cache's `git init --bare` here and left core.bare = true in the config every worktree shares. So the names go,
+# and uv installs nothing for a check that needs only the standard library.
+unset $(git rev-parse --local-env-vars)
+out=$(uv run --no-project python -I tools/test_weaken_check.py HEAD^ HEAD 2>&1)
 rc=$?
 [ "$rc" -eq 0 ] && exit 0
 printf '%s\n' "$out" >&2
