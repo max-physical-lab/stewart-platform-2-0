@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:51:01.643+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-24T20:51:17.296+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+.E
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_a_session_that_goes_ends_its_trial_and_the_tape_is_written _
+
+    @pytest.fixture(autouse=True, scope="session")
+    def _no_emulator_left_running():
+        """An emulator process launch() started (host/emu/process.py) is closed by its test; one never closed idles on a core and eats
+        CPU after the run (12-01: 2 h). Ended here: only the children this session launched, found in process.py's own registry."""
+        yield
+        proc = sys.modules.get("host.emu.process")  # not imported: no emulator was started
+        if proc is not None:
+            n = proc.reap_children()
+>           assert not n, f"{n} emulator process(es) left running: close the EmuProcess (EmuProcess.close()) in its test"
+E           AssertionError: 1 emulator process(es) left running: close the EmuProcess (EmuProcess.close()) in its test
+E           assert not 1
+
+tests/conftest.py:256: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+ERROR tests/test_run_replaced_emu.py::test_a_session_that_goes_ends_its_trial_and_the_tape_is_written
+1 passed, 4 deselected, 1 error in 25.88s
