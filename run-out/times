@@ -1,0 +1,1 @@
+cbm-mr0 cmd cloud/cbm-probe 32b2a4333904e0ae97b105ed349ab6a2083bf807 rc=0 ready_s=5 run_s=396 host=vm ended=23:03:36Z cpu_s=1536 cores=3.88 mem_mb=694
