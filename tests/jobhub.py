@@ -78,6 +78,14 @@ def real_daemon() -> Path:
     return sp2_daemon_binary()
 
 
+def _kill_group(pgid: int) -> None:
+    """SIGKILL to every process of the group; nothing when none is left to kill (macOS says PermissionError for dead ones not reaped yet)."""
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 class Hub:
     """One hub at a time on `root/state`; `start` again after `stop` or `kill` is its restart. `observer` is a page of the current hub that
     never claims (the frames every wait reads)."""
@@ -171,20 +179,14 @@ class Hub:
     def kill(self) -> None:
         """The hub's whole process group killed at once (SIGKILL: host, emulator, daemon and tap, no close of any)."""
         assert self.proc is not None
-        try:
-            os.killpg(self.proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        _kill_group(self.proc.pid)
         self.proc.wait(loaded(60))
         self._drop_observer()
         self._reap()
 
     def _reap(self) -> None:
         assert self.proc is not None
-        try:
-            os.killpg(self.proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        _kill_group(self.proc.pid)
         if self.proc.poll() is None:
             self.proc.wait(loaded(60))
         self.proc = None
