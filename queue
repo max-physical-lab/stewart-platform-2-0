@@ -1,3 +1,17 @@
+cg-suite cmd cone-bound cg-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+cg-lint cmd cone-bound cg-lint SP2_LINT_KEEP_GOING=1 npm run lint
+cg-peak1 cmd cone-bound-search cg-peak1 sh review/judge.sh here evo peak 420 14
+cg-peak2 cmd cone-bound-search cg-peak2 sh review/judge.sh here evo peak 420 16
+cg-lag cmd cone-bound-search cg-lag sh review/judge.sh here lag; sh review/judge.sh d0b880a6e lag
+cg-far cmd cone-bound-search cg-far sh review/judge.sh here evo far 900 22
+cg-stride cmd cone-bound-search cg-stride sh review/judge.sh here evo stride 300 15; LAW=1 sh review/judge.sh here evo far 300 13
+cg-adv cmd cone-bound-search cg-adv sh review/judge.sh here adv cone 0 6000; sh review/judge.sh here adv law 0 4200; sh review/judge.sh here adv late 0 3000; sh review/judge.sh here adv nudge 0 2400; sh review/judge.sh here adv trim 0 4400; sh review/judge.sh here adv ends 0 1200; sh review/judge.sh here adv take 0 1200
+cg-mine cmd cone-bound-search cg-mine sh review/judge.sh here mine 1 3000
+cg-mut0 cmd cone-bound-search cg-mut0 python3 review/mutants.py 0 4
+cg-mut1 cmd cone-bound-search cg-mut1 python3 review/mutants.py 1 4
+cg-mut2 cmd cone-bound-search cg-mut2 python3 review/mutants.py 2 4
+cg-mut3 cmd cone-bound-search cg-mut3 python3 review/mutants.py 3 4
+cg-red cmd cone-bound-search cg-red sh review/judge.sh d0b880a6e tests cone_ball trim_ramp
 cord2-stood cmd cloud/calm-order-join cord2-stood uv run python run-order/run.py quick stood-any-hold stood-for-ever stood-at-once stood-newest-only stood-any-since stood-not-the-one-before stood-only-the-one-before stood-first-not-last-before stood-strictly-before stood-from-now
 cord2-join cmd cloud/calm-order-join cord2-join sh run-order/joined.sh
 bg1-g-0-4 cmd ball-give bg1-g-0-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; one() { uv run python -m evals.balltests $1 --truth tennis:relief_seed=$2 --seeds $2-$2 -j 1 ${3:+--ctl $3} > $OUT/$1-$2${3:+-quiet}.jsonl 2>> $OUT/err.txt; }; one G1 0; { for l in 1 2 3 4 5 6; do for s in $(seq 0 4); do echo G$l $s; done; done;  } | xargs -P4 -L1 sh -c 'uv run python -m evals.balltests $0 --truth tennis:relief_seed=$1 --seeds $1-$1 -j 1 ${2:+--ctl $2} > $OUT/$0-$1${2:+-quiet}.jsonl 2>> $OUT/err.txt'
