@@ -82,12 +82,24 @@ def test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint(rig_json):
     assert float(np.sqrt(np.mean(np.square(s.sped)))) < 2.0, np.percentile(s.sped, [50, 100])
 
 
+class Way:
+    """A way to the base that takes T s and asks for no tilt."""
+
+    T = 0.02
+
+    def __call__(self, t: float) -> np.ndarray:
+        return np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
+
+
 def test_the_filter_changes_no_tick_it_has_read(rig_json):
-    """It lets the pose it expects run after the newest setpoint, in place: that is a copy, not the history's own."""
+    """Once at its base, it lets the pose it expects run after the newest setpoint, in place: from a copy of the tick it took last on the way, not from the
+    history's own."""
     s = Rolling(rig_json)
     s.d.run(0.05)
+    s.bal.approach = (Way(), s.d.clock.now())
     s.run(0.05)
-    assert len(s.d.host.ticks) > 50 and all(np.array_equal(pose, plate(t)) for t, pose in s.d.host.ticks)
+    assert s.bal.approach is None and len(s.d.host.ticks) > 50
+    assert all(np.array_equal(pose, plate(t)) for t, pose in s.d.host.ticks)
 
 
 def test_the_filter_makes_the_same_of_the_ticks_in_whatever_batches_they_come(rig_json):
