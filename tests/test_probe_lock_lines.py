@@ -66,6 +66,15 @@ class At:
             sys.settrace(None)
 
 
+class Seen(Served):
+    """`under_lock` only when the thread that makes the end holds the tick's lock itself."""
+
+    def end(self, run, what, why):
+        self.ends.append((run, what, why))
+        if self.live.session.runner.lock._is_owned():
+            self.under_lock.append(run)
+
+
 class Planted(RuntimeError):
     pass
 
@@ -84,13 +93,17 @@ def first(served, how):
         served.live.recs.session_rec = rec
     else:
         served.trial("one")
+    served.began = served.live.stops.epoch  # (the Stop count a page's start is admitted under)
 
 
 SECOND = {
     "trial": lambda v: v.trial("two"),
-    "stream": lambda v: v.live.drive(1, _mode()),
+    "stream": lambda v: v.live.drive(1, _mode(), epoch=v.began),
     "script": lambda v: v.live.drive(
-        1, SimpleNamespace(label="script", outcome=None), recording=realrecord.ServedRecording("two", "a routine", {})
+        1,
+        SimpleNamespace(label="script", outcome=None),
+        recording=realrecord.ServedRecording("two", "a routine", {}),
+        epoch=v.began,
     ),
     "close": lambda v: realhold.close(v.live),
 }
@@ -146,7 +159,7 @@ def test_an_exception_at_every_line(monkeypatch, tmp_path, how, second):
     while True:
         n += 1
         with monkeypatch.context() as m:
-            v = Served(m, tmp_path / f"{how}{second}{n}")
+            v = Seen(m, tmp_path / f"{how}{second}{n}")
             first(v, how)
             at = At(n, plant)
             raised = None
@@ -184,7 +197,7 @@ def test_a_stop_at_every_line(monkeypatch, tmp_path, how, second):
     while True:
         n += 1
         with monkeypatch.context() as m:
-            v = Served(m, tmp_path / f"s{how}{second}{n}")
+            v = Seen(m, tmp_path / f"s{how}{second}{n}")
             first(v, how)
             ts, said = [], []
 
@@ -234,7 +247,7 @@ def test_a_save_that_raises_in_the_handover(monkeypatch, tmp_path):
 
     for how in ("rec", "auto"):
         with monkeypatch.context() as m:
-            v = Served(m, tmp_path / how)
+            v = Seen(m, tmp_path / how)
             first(v, how)
             with monkeypatch.context() as mm:
                 mm.setattr(trialmeter.Meter, "tested", lambda self, ended: plant())
