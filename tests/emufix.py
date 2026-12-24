@@ -96,7 +96,7 @@ def commanded_accel(rows) -> list[float]:
 
 
 @contextlib.contextmanager
-def sent_with_status(s: Session) -> Iterator[list]:
+def sent_with_status(s: Session) -> Iterator[_SentTicks]:
     """Every tick of the daemon while the block runs, each as (q, reads, state), all three from the tick's own tape row. The machine's newest
     status is no substitute: it comes on a stream of its own and can be a tick ahead of the rows it arrives with, so the last tick before the
     board is on would be kept as an on one. That tick sent nothing: with the board not on, q is the engine's angle before the trim
