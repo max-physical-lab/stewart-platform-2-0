@@ -29,11 +29,12 @@ def test_a_recorder_holds_a_tick_in_bytes_not_objects():
     )
     Recorder().attach(host, cast(Any, SimpleNamespace(has_firmware=False, health=lambda: [])))
     status = SimpleNamespace(t=np.zeros(6), q=np.zeros(6))
-    tracemalloc.start()
-    before = tracemalloc.get_traced_memory()[0]
+    tracemalloc.start(8)  # frames: enough to reach from a Recorder's row back to this file
     for i in range(N_TAP):
         host.tick(i * 1e-3, status)
-    per_tick = (tracemalloc.get_traced_memory()[0] - before) / N_TAP
+    # What these ticks allocated: the total also counts the other threads an earlier test's hub may have left in this process.
+    from_here = tracemalloc.Filter(True, __file__, all_frames=True)
+    per_tick = sum(t.size for t in tracemalloc.take_snapshot().filter_traces([from_here]).traces) / N_TAP
     tracemalloc.stop()
     assert per_tick <= TAP_BYTES_PER_TICK, f"the Recorder holds {per_tick:.0f} B a tick (budget {TAP_BYTES_PER_TICK})"
 
