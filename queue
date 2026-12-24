@@ -92,3 +92,15 @@ budget3-reds cmd fix-budget-search2 budget3-reds sh tools/zz_reds.sh
 budget3-cone-main cmd fix-budget-search2 budget3-cone-main sh tools/zz_sweep.sh cone-main c363112f4 zz_run_cone 1 1500
 budget3-cone-fix cmd fix-budget-search2 budget3-cone-fix sh tools/zz_sweep.sh cone-fix here zz_run_cone 1 3000
 edge-light1 cmd law-edge-lab edge-light1 PYTHONPATH=.:lab uv run python lab/battery.py "" new,old 0.0,0.01 > $OUT/bat.txt 2>&1
+unk-g-0-4 cmd train-balance unk-g-0-4 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-4 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+unk-g-5-9 cmd train-balance unk-g-5-9 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 5-9 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+unk-g-10-14 cmd train-balance unk-g-10-14 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 10-14 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+unk-g-15-19 cmd train-balance unk-g-15-19 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 15-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+unk-h-0-4 cmd train-balance unk-h-0-4 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 0-4 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+unk-h-5-9 cmd train-balance unk-h-5-9 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 5-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+unk-h-10-14 cmd train-balance unk-h-10-14 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 10-14 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+unk-h-15-19 cmd train-balance unk-h-15-19 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 15-19 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+unk-f-0-4 cmd train-balance unk-f-0-4 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-4 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+unk-f-5-9 cmd train-balance unk-f-5-9 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 5-9 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+unk-f-10-14 cmd train-balance unk-f-10-14 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 10-14 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+unk-f-15-19 cmd train-balance unk-f-15-19 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 15-19 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
