@@ -371,7 +371,8 @@ impl PoseFilter {
             } else {
                 self.crank_shortfalls += 1;
                 q_new = None;
-                chosen = self.gentlest(&p);
+                let tgt = self.stop_in_region(raw).unwrap_or(p.tgt);
+                chosen = self.gentlest(&tgt, p.dt);
                 plan = None;
             }
         }
@@ -420,7 +421,9 @@ impl PoseFilter {
             }
             None => {
                 let mut c = *self;
+                c.tgt = self.stop_in_region(raw).unwrap_or(self.tgt);
                 let (_, stopped) = c.brake_scaled(dt, 0.0);
+                c.tgt = self.tgt;
                 let q = raw.cranks(&c.x).map(degrees).unwrap_or(hist.q_deg);
                 c.crank_shortfalls += 1;
                 (c, stopped, q, None)
@@ -470,7 +473,7 @@ impl PoseFilter {
         map: &dyn CrankMap,
     ) -> Option<Next> {
         let h = dt.min(FILTER_DT_MAX_S);
-        let straight = map.off_region(&self.x).map(|_| self.straight_stop());
+        let straight = self.stop_in_region(map);
         let kept = straight.or_else(|| self.plan_start());
         let fallback = fallback.filter(|_| straight.is_none());
         let at_rest = self.v.iter().all(|&v| v == 0.0);
@@ -563,6 +566,11 @@ impl PoseFilter {
         std::array::from_fn(|i| self.x[i] + 0.5 * lasts * self.v[i])
     }
 
+    /// The end of the only stop there is in a region, the straight one. `None`: no region.
+    fn stop_in_region(&self, map: &dyn CrankMap) -> Option<[f64; LEGS]> {
+        map.off_region(&self.x).map(|_| self.straight_stop())
+    }
+
     /// How far (mm) this filter stands from the region, or will at the end of its straight stop if that is farther (the region is convex, so on the way
     /// it is never farther than at one of the two). `None`: no region.
     fn off_region(&self, map: &dyn CrankMap) -> Option<f64> {
@@ -583,10 +591,10 @@ impl PoseFilter {
         })
     }
 
-    /// The gentlest step of `p` that still ends at the target: each moving axis sheds at what its stop owes; the others go on.
-    fn gentlest(&self, p: &Proposal) -> Motion {
-        let owed = self.planned_stop(&p.tgt, self.dt_min(p.dt));
-        let to: [(f64, f64); LEGS] = std::array::from_fn(|i| shed(self.v[i], owed[i], p.dt));
+    /// The gentlest step of `dt` that still ends at `tgt`: each moving axis sheds at what its stop owes; the others go on.
+    fn gentlest(&self, tgt: &[f64; LEGS], dt: f64) -> Motion {
+        let owed = self.planned_stop(tgt, self.dt_min(dt));
+        let to: [(f64, f64); LEGS] = std::array::from_fn(|i| shed(self.v[i], owed[i], dt));
         Motion {
             x: std::array::from_fn(|i| self.x[i] + to[i].0),
             v: to.map(|(_, v)| v),

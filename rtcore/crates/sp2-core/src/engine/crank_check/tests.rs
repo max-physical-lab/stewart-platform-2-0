@@ -184,3 +184,26 @@ fn a_filter_off_its_region_comes_back() {
         assert!(f.x[0].abs() < 1e-3, "from {speed} mm/s: {} mm", f.x[0]);
     }
 }
+
+/// In a region the step taken when no stop is verified is the straight stop's too, toward a target or braking: it ends where that one would have.
+#[test]
+fn with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region() {
+    let map = Straight {
+        free: true,
+        ..cranks(1.0)
+    };
+    for toward in [true, false] {
+        let mut f = following();
+        (f.v[ROLL], f.v[4]) = (20.0, -14.0);
+        let end = f.straight_stop();
+        if toward {
+            f.step_with(&roll(0.5), DT, &map);
+        } else {
+            f.brake_with(DT, &map);
+        }
+        assert_eq!(f.crank_shortfalls(), 1);
+        for (now, end) in f.straight_stop().iter().zip(end) {
+            assert!((now - end).abs() < 1e-9, "{toward}: {now} of {end}");
+        }
+    }
+}

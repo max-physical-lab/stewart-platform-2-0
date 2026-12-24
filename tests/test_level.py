@@ -35,6 +35,7 @@ def test_a_target_that_jumps_changes_the_speed_by_no_more_than_the_acceleration(
             want = np.where(rng.random(6) < 0.7, trim + v * 0.0025 * rng.random(6), rng.uniform(-0.03, 0.03, 6))
         dt = rng.uniform(0.3e-3, 5e-3)
         to, went = ramp(trim, want, dt, v)
+        assert to is not None and went is not None
         assert np.abs((to - trim) / dt - went).max() < 1e-9 and np.abs(went - v).max() <= RAMP_ACC * dt * (1 + 1e-6)
         trim, v = to, went
 

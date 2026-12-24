@@ -34,9 +34,8 @@ def ramp(cur, want, dt: float, v=None):
             return w.copy(), np.zeros_like(
                 w
             )  # and zero speed, bit for bit (err 0: over holds); the 14 small arrays it builds are not needed
-    c = np.zeros_like(want) if cur is None else np.asarray(cur, float)
-    w = np.zeros_like(c) if want is None else np.asarray(want, float)
-    v0 = np.zeros_like(c) if v is None else np.asarray(v, float)
+    like = want if cur is None else cur
+    c, w, v0 = (np.zeros_like(like) if x is None else np.asarray(x, float) for x in (cur, want, v))
     err, a = w - c, RAMP_ACC * dt
     # the fastest speed that still stops on it, a step early (on the bare curve the discrete braking lags it and arrives 7× too fast)
     stop = np.copysign(np.clip(np.sqrt(2 * RAMP_ACC * np.abs(err)) - a, 0.0, RAMP), err)

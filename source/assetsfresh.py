@@ -223,9 +223,9 @@ def refusals(assets: Path | None = None) -> list[str]:
 
 
 def repair() -> list[str]:
-    """_remedy(), then, with nothing refused, the ball lag made again when its fit's code moved (lag_code_moved): the deployed hub balances
+    """remedy(), then, with nothing refused, the ball lag made again when its fit's code moved (lag_code_moved): the deployed hub balances
     with the lag its own code fits (#691)."""
-    lines = _remedy()
+    lines = remedy()
     if lines or not lag_code_moved():
         return lines
     print("ball lag: its fit's code changed, measuring it again", file=sys.stderr)
@@ -239,7 +239,7 @@ def repair() -> list[str]:
 CHEAP = (("delivery.json", "4", "host.session.delivery"), ("ball_lag", "1", "host.session.balllag"))
 
 
-def _remedy() -> list[str]:
+def remedy() -> list[str]:
     """refusals(), after the one cheap remedy that fits: (1) the collision stamp is the only refusal: twin.restamp stamps collision.npz again with
     the current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`).
     (2) every refusal is about a product one module measures again (CHEAP: the delivery table after a timing-model or firmware commit, ~3 min on a
@@ -256,7 +256,7 @@ def _remedy() -> list[str]:
         except ValueError as e:  # the meshes are not the file's: a rebuild, not a stamp
             return [*lines, str(e)]
         return refusals()
-    if _cheap(lines):
+    if cheap(lines):
         for name, lanes, module in CHEAP:  # delivery first: the lag fit runs Balance, which reads it
             if any(name in line for line in lines):
                 subprocess.run(["sh", "tools/lane.sh", lanes, sys.executable, "-m", module], cwd=paths.ROOT, check=True)
@@ -268,13 +268,13 @@ def _stamp_only(lines: list[str]) -> bool:
     return len(lines) == 1 and STAMP_CHECK in lines[0]
 
 
-def _cheap(lines: list[str]) -> bool:
+def cheap(lines: list[str]) -> bool:
     return bool(lines) and all(any(name in line for name, _, _ in CHEAP) for line in lines)
 
 
 def beyond_repair(lines: list[str]) -> list[str]:
     """`lines` when repair() has no remedy for them (only a build does), none when it has one or nothing is refused."""
-    return [] if _stamp_only(lines) or _cheap(lines) else lines
+    return [] if _stamp_only(lines) or cheap(lines) else lines
 
 
 def run(check, ok: str) -> int:
