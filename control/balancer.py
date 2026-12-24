@@ -17,8 +17,8 @@ h = min(dt, 1/ω), r the tilt-rate bound in a-units. ω·h ≤ 1, so each step i
 
 So whatever the estimate does (camera noise, a jump, a ball lost and found, a target moved) the plate's acceleration stays
 bounded. The law's only limits are the crank's speed and acceleration and the cone the plant certifies reachable
-(control/feasible.py): a_cap is the cone's, and `bound` takes ω and r from the crank, the budget spent whole at level (`share` of it
-on r, the rest on 4·ω·r) and r read where the plate is (lower toward the cone's edge, where the crank needs more; x1 is kept within
+(control/feasible.py): a_cap is the cone's, and `bound` takes ω and r from the crank, at level all of its speed (r) and all of its acceleration
+(2·ω·r and the rate's own term), and r read where the plate is (lower toward the cone's edge, where the crank needs more; x1 is kept within
 r/ω of a, so |ȧ| ≤ r there too). A law not yet bound does not run.
 
 **The law.** Per axis, with e = p − target, v, and δ1 = x1 + b, δ2 = a + b (b: the acceleration the model misses, the
@@ -72,7 +72,6 @@ class ControlSpec:
     e: float = 4.0  # mm } Bryson weights: errors of equal cost
     v: float = 100.0  # mm/s
     u: float = 100.0  # mm/s² of tilt (≈ 0.9° for a solid ball)
-    share: float = 0.04  # of the crank's acceleration budget, on the tilt rate's own term (control/feasible.py); the rest sets the shaper's ω
     level: float = 10.0  # deg/s, the rate back to rest without an estimate (no faster than the rate bound)
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     rest: float = 8.0  # mm: a ball this close to its target that is slow under a leaning plate is left where it is (at_rest; 0: off)
@@ -100,7 +99,6 @@ TUNABLE = (
     "e",
     "v",
     "u",
-    "share",
     "level",
     "rest",
     "rest_v",
@@ -121,15 +119,13 @@ KF_TUNABLE = (
 
 def trial_overrides(text: str) -> dict[str, float]:
     """A trial's `ctl` ('k=v,…') as overrides of ControlSpec (TUNABLE) and KFSpec (KF_TUNABLE). ValueError: not one of those,
-    or not a positive number (rest and rest_lean may be 0: off; share is below 1)."""
+    or not a positive number (rest and rest_lean may be 0: off)."""
     out = overrides(text)
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
         if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan")))):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
-        if k == "share" and not v < 1:
-            raise ValueError(f"ctl share={v!r}: a fraction of the crank's budget, below 1")
         if k in ("plan", "plan_jerk") and not v <= 1:
             raise ValueError(f"ctl {k}={v!r}: a fraction of the plate's bound, at most 1")
     return out
@@ -206,9 +202,9 @@ class Balancer:
 
     def bound(self, ik, base, budget: float, v_max: float) -> None:
         """Shape the law on the crank of the host's IK `ik` about pose `base` (control/feasible.py crank_limits: within `budget`
-        deg/s², the host's plan room host/safety/accel.py A_PLAN, and the crank's speed ceiling v_max deg/s), stalls included:
-        r is the crank's, and ω is what 4·ω·r = dw leaves. Every Balance the host runs is bound; ValueError where the cone cannot be held."""
-        limits = crank_limits(ik, base, self.c, self.k, self.cone, self.spec.share, budget, v_max)
+        deg/s², the host's plan room host/safety/accel.py A_PLAN, and v_max deg/s, host/rules/dynamics.py balance_speed_max) on regular ticks:
+        r is the crank's speed, and ω what the acceleration then leaves. Every Balance the host runs is bound; ValueError where the cone cannot be held."""
+        limits = crank_limits(ik, base, self.c, self.k, self.cone, budget, v_max)
         self.shape(limits.omega, limits.w_cap)
         self.limits = limits
 
