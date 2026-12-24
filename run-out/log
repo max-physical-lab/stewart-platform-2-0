@@ -1,0 +1,9 @@
+6
+rc=0 2s test_an_open_that_failed_is_not_the_next_ones_answer
+rc=0 2s test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening
+rc=0 2s test_a_frame_read_as_its_connection_closes_reaches_nobody
+rc=0 2s test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame
+rc=0 2s test_a_closed_session_keeps_no_look
+rc=0 2s test_the_loss_stops_the_mode_at_the_tick_that_sees_it_with_a_second_run_waiting
+== prints
+== failures
