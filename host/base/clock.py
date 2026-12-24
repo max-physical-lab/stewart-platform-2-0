@@ -157,6 +157,17 @@ class Clock:
             self._last = t
             return t
 
+    def arrival(self, stamp: float) -> float:
+        """now() as a message arrives that another process stamped with its link time `stamp`. Where that process reads this file, the time it read has
+        been reached, and now() is no earlier from here on: a read that meets a locked file gives the last record this process read, which can be
+        behind a message that is already in. Without a file (the real machine) the sender counts from its own start, and its stamp says nothing about
+        this clock; nor does NaN, a sender that could not tell the time."""
+        if self.path is not None:
+            with self._lock:
+                if stamp > self._last:
+                    self._last = stamp
+        return self.now()
+
     def mono(self) -> float:
         """The wall clock this link time is made from (s, monotonic): what a hold, in which link time stands still, is timed on."""
         return self._mono()
