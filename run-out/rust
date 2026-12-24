@@ -1,0 +1,13 @@
+RED  
+   jump 2.5 deg
+   rc=101
+     test safety::accel::tests::a_frame_over_one_tick_is_refused_after_a_late_tick ... FAILED
+     test safety::accel::tests::the_limit_is_one_tick_for_any_span_of_one_tick_or_less ... FAILED
+     test a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --lib`
+     error: test failed, to rerun pass `-p sp2-core --test host_stall_reseat`
+     error: 2 targets failed:
+RED  
+   jump 2.5 deg
+   rc=1
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
