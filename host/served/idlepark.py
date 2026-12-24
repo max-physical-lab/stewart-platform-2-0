@@ -237,10 +237,14 @@ class IdlePark:
 
 
 def park(live, page, msg: dict) -> None:
-    """The verb: {type: park} parks now; {after: S} only says how long this hold, or the next, waits (nothing moves)."""
+    """The verb: {type: park} parks now; {after: S} only says how long this hold, or the next, waits (nothing moves), and is answered with the
+    frame's `park` as it is then: that the wait was taken, or why this hold is not parked."""
     if (after := msg.get("after")) is None:
         realpark.start(live, page, msg)
     elif "speed" in msg or "dry" in msg:
         raise ValueError("park: `after` only sets the wait; it takes no speed and no dry")
     else:
         live.idle.say(float(after))
+        live._out(
+            {"type": "park", "to": page, "id": msg.get("id"), "ok": True, "data": live.idle.view(live.snapshot()[0])}
+        )

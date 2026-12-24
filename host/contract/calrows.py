@@ -140,6 +140,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         "vision.follow",
         drives=True,
         lease="lease",
+        only_ends=("on", (False,)),  # (off ends its increments, which turn the cranks)
         args=args("on:bool"),
         cli="cal vision-follow --on|--no-on",
         summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "

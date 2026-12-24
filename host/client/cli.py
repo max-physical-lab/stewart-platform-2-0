@@ -367,9 +367,8 @@ def _stream(x: Ctx) -> object:
 
 
 def _park(x: Ctx) -> object:
-    if "after" in x.msg:  # only the wait is said: nothing moves, and the frame tells it back
-        x.c.command(x.msg)
-        return {"park": x.c.frame(fresh=True)["host"]["park"]}
+    if "after" in x.msg:  # only the wait is said: nothing moves, and the hub answers with its idle park's state
+        return {"park": x.c.ask(x.msg, x.timeout)}
     dry = x.msg.get("dry") is True
     plan = x.c.park(x.msg.get("speed"), dry, x.timeout)
     return plan if dry else {**plan, "outcome": "done"}  # (park returns once the drives are off)

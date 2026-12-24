@@ -297,7 +297,7 @@ def test_an_e_stop_cancels_what_is_being_certified(monkeypatch):
     from host.served import realcmd
 
     said, w = [], certify.Watch({"kind": "script"})
-    monkeypatch.setattr(realcmd.powerverb, "power", lambda live, msg: said.append((msg["action"], w.stopped)))
+    monkeypatch.setattr(realcmd.powerverb, "power", lambda live, msg, *a: said.append((msg["action"], w.stopped)))
     live = live_stub(planning=w)
     realcmd.power_verb(live, None, {"type": "power", "action": "motor"})
     assert not w.stopped

@@ -112,7 +112,7 @@ def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding
 
     released = []
     real_power = powerverb.power
-    monkeypatch.setattr(powerverb, "power", lambda live, msg: (released.append(msg), real_power(live, msg))[1])
+    monkeypatch.setattr(powerverb, "power", lambda live, msg, *a: (released.append(msg), real_power(live, msg, *a))[1])
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):

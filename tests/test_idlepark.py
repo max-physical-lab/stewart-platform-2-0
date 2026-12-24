@@ -283,6 +283,19 @@ def test_park_after_does_not_undo_what_pins_the_hold(monkeypatch, pin):
     assert f.after(idlepark.PARK_AFTER * 2) == [] and f.said()["why_not"]
 
 
+@pytest.mark.parametrize("fault, park", [(None, {"after_s": 5.0, "in_s": 5}), ("leg 2 lost its enable", None)])
+def test_park_after_is_answered_with_what_the_idle_park_makes_of_it(monkeypatch, fault, park):
+    f = Fake(monkeypatch)
+    f.fault = fault
+    f.idle.watch()
+    said: list = []
+    f.live._out = said.append
+    idlepark.park(f.live, 3, {"type": "park", "after": 5, "id": "cli-1"})
+    [m] = said
+    assert (m["type"], m["to"], m["id"], m["ok"]) == ("park", 3, "cli-1", True) and m["data"] == f.said()
+    assert m["data"] == park if park else "lost its enable" in m["data"]["why_not"]
+
+
 def test_after_takes_no_speed(monkeypatch):
     with pytest.raises(ValueError, match="only sets the wait"):
         idlepark.park(None, None, {"type": "park", "after": 5, "speed": 0.5})

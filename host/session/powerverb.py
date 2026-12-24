@@ -203,9 +203,9 @@ def restore_lamp(s) -> dict | None:
     return got
 
 
-def motor(live, msg: dict) -> dict:
+def motor(live, msg: dict, page=None) -> dict:
     """`power motor on|off|ask` (host/machine/motorsupply.py): one MPWR to the G474 -> the state it answers (motorsupply.state), and `unsaved` when what was asked could not be recorded; a refusal (the G474's words) is a ValueError. OFF is
-    preceded by the last-pose write (Keeper.flush), is always taken and logged with who (the lease holder), then the platform holds (as every verb but Enable does); ON is refused here while a mode
+    preceded by the last-pose write (Keeper.flush), is always taken and logged with who sent it (`page`: it runs with its page gone and nobody leading too), then the platform holds (as every verb but Enable does); ON is refused here while a mode
     runs or a drive is on, and by the G474 within its off-dwell."""
     state = msg.get("state")
     if state not in motorsupply.STATES:
@@ -225,16 +225,16 @@ def motor(live, msg: dict) -> dict:
         if state == "on":
             unsaved = _asked(s, state)
     if state == "off":
-        jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={live.lease.holder}")
+        jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={page}")
         live.hold()
     return said if unsaved is None else {**said, "unsaved": unsaved}
 
 
-def power(live, msg: dict) -> dict | None:
-    """One `power` command -> what `motor` answers (the supply's state); the other actions answer nothing (the frames say their effect)."""
+def power(live, msg: dict, page=None) -> dict | None:
+    """One `power` command of `page` -> what `motor` answers (the supply's state); the other actions answer nothing (the frames say their effect)."""
     action = msg.get("action")
     if action == "motor":
-        return motor(live, msg)
+        return motor(live, msg, page)
     leg = msg.get("leg")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")

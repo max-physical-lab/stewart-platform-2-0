@@ -11,10 +11,12 @@ import json
 import os
 import signal
 import sys
+import threading
 
 import pytest
 
-from host.served import realmove, realpark
+from host.client import keeper as keepermod
+from host.served import realcmd, realmove, realpark
 from host.session import holding, powerverb
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
@@ -121,12 +123,48 @@ def test_a_keeper_sent_sigterm_winds_the_machine_down(tmp_path):
 
 
 @pytest.mark.usefixtures("patient_emulator")
+@pytest.mark.parametrize("busy", [False, True])
+def test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it(monkeypatch, capsys, busy):
+    """Behind a command that still runs on the hub its `park --after 0` waits: the keeper does not know, says so and leaves, and the command runs."""
+    began, end = threading.Event(), threading.Event()
+
+    def long(live, page, msg) -> None:
+        began.set()
+        assert end.wait(120)
+
+    monkeypatch.setitem(realcmd.REAL_HANDLERS, "fw", long)
+    monkeypatch.setattr(keepermod, "ANSWER_S", 2.0)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            live = await machine_on(c, hub)
+            try:
+                if busy:
+                    a = await c.ws_connect("/ws?role=agent")
+                    await a.send_str(json.dumps({"type": "fw", "action": "log"}))
+                    await until(began.is_set)
+                    await a.close()
+                    await until(lambda: hub.lease.holder is None)
+                keeper = keepermod.Keeper(str(c.make_url("")), "a test", "me")
+                await asyncio.to_thread(keeper.wind_down)
+                await until(lambda: hub.lease.holder is None)
+            finally:
+                end.set()
+            said = capsys.readouterr().err
+            assert ("winding the machine down now" in said) == (not busy), said
+            assert ("NOT KNOWN" in said) == busy, said
+            await wound_down(live)
+
+    run(go(), 400)
+
+
+@pytest.mark.usefixtures("patient_emulator")
 def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_path, monkeypatch):
     """kill -9 of the keeper and its command: nothing runs after it. The hold running out is a fault (#953), not an end of work: no wind-down, the drives
     stay on where they stand, and `park.why_not` says why."""
     released = []
     real_power = powerverb.power
-    monkeypatch.setattr(powerverb, "power", lambda live, msg: (released.append(msg), real_power(live, msg))[1])
+    monkeypatch.setattr(powerverb, "power", lambda live, msg, *a: (released.append(msg), real_power(live, msg, *a))[1])
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):
@@ -151,7 +189,7 @@ def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_
 def test_a_faulted_machine_is_not_released_and_the_reason_is_said(tmp_path, monkeypatch):
     released = []
     real_power = powerverb.power
-    monkeypatch.setattr(powerverb, "power", lambda live, msg: (released.append(msg), real_power(live, msg))[1])
+    monkeypatch.setattr(powerverb, "power", lambda live, msg, *a: (released.append(msg), real_power(live, msg, *a))[1])
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):
