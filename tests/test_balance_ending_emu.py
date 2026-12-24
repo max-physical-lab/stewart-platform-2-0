@@ -77,6 +77,18 @@ def test_a_target_told_in_the_ending_does_not_send_the_ball_away_again():
     run(go(), 500)
 
 
+def test_a_release_in_the_ending_lets_the_drives_go():
+    async def go():
+        async with balancing(6.0, at=[90, 0]) as (live, a, b, mode):
+            await until(lambda: mode.ending, 120)
+            assert not mode.levelling  # (the plate moves: the ball is on its way home)
+            await off_loop(a.power, "release")
+            await until(lambda: set(live.session.status().drives) == {"off"}, 10)
+            assert (await verdict(live, b))["ended"] == "done"
+
+    run(go(), 500)
+
+
 def test_a_lease_that_comes_back_in_the_ending_does_not_bring_the_trial_back():
     async def go():
         async with balancing(40.0) as (live, a, b, mode):
