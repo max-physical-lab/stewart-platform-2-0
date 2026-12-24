@@ -1,3 +1,4 @@
+sh61-lint cmd served-host sh61-lint npm run lint
 ch-suite cmd cone-bound ch-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
 ch-lint cmd cone-bound ch-lint SP2_LINT_KEEP_GOING=1 npm run lint
 ch-region cmd cone-bound ch-region SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --release -p sp2-core --no-fail-fast --test region_ends --test tube_region --test cone_ball --test trim_ramp --test command_age --test tube_follow
