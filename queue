@@ -1,3 +1,4 @@
+t1228a-lint cmd train-1228 t1228a-lint BASE=83f28cecba6b9be96ea584d0bfc413b583638199 npm run lint
 calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
 calm-after cmd cloud/calm-new calm-after sh review-scripts/calm/after.sh 20
 calm-r1 shard calm-ball 1 4
