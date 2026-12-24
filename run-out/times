@@ -1,0 +1,1 @@
+cbl-smoke cmd cloud/cbl-probe 4837f4d797b4dd0e9916a93ee9f47b39fb4139a9 rc=0 ready_s=9 run_s=52 host=vm ended=21:03:27Z cpu_s=195 cores=3.76 mem_mb=267
