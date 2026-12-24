@@ -1,0 +1,548 @@
+  say Some(21.2)
+  target [-0.861, -9.156, 32.947, -5.535, 0.522, 0.0] off 0.0000 taken true
+0.00062 0.00062 On PoseStream x [-5.746, 27.267, 36.682, 16.693, 3.623, -0.0] v 0.6 a 625 short 0 unv 0 exits 0 age 0.0006 trip None
+0.00125 0.00062 On PoseStream x [-5.746, 27.265, 36.682, 16.692, 3.623, -0.0] v 1.8 a 1890 short 0 unv 0 exits 0 age 0.0012 trip None
+0.00187 0.00062 On PoseStream x [-5.745, 27.262, 36.681, 16.69, 3.623, -0.0] v 2.9 a 1877 short 0 unv 0 exits 0 age 0.0019 trip None
+0.00250 0.00062 On PoseStream x [-5.745, 27.258, 36.68, 16.688, 3.622, -0.0] v 4.1 a 1886 short 0 unv 0 exits 0 age 0.0025 trip None
+0.00312 0.00062 On PoseStream x [-5.744, 27.253, 36.678, 16.685, 3.622, -0.0] v 5.3 a 1881 short 0 unv 0 exits 0 age 0.0031 trip None
+0.00374 0.00062 On PoseStream x [-5.744, 27.247, 36.676, 16.681, 3.621, -0.0] v 6.5 a 1886 short 0 unv 0 exits 0 age 0.0037 trip None
+0.00437 0.00062 On PoseStream x [-5.743, 27.24, 36.674, 16.676, 3.621, -0.0] v 7.6 a 1877 short 0 unv 0 exits 0 age 0.0044 trip None
+0.00499 0.00062 On PoseStream x [-5.742, 27.231, 36.671, 16.671, 3.62, -0.0] v 8.8 a 1886 short 0 unv 0 exits 0 age 0.0050 trip None
+0.00562 0.00062 On PoseStream x [-5.741, 27.222, 36.668, 16.665, 3.619, -0.0] v 10.0 a 1877 short 0 unv 0 exits 0 age 0.0056 trip None
+0.00624 0.00062 On PoseStream x [-5.739, 27.211, 36.665, 16.658, 3.618, -0.0] v 11.2 a 1886 short 0 unv 0 exits 0 age 0.0062 trip None
+0.00686 0.00062 On PoseStream x [-5.738, 27.199, 36.661, 16.651, 3.617, -0.0] v 12.3 a 1877 short 0 unv 0 exits 0 age 0.0069 trip None
+0.00749 0.00062 On PoseStream x [-5.736, 27.186, 36.657, 16.642, 3.616, -0.0] v 13.5 a 1877 short 0 unv 0 exits 0 age 0.0075 trip None
+0.00811 0.00062 On PoseStream x [-5.735, 27.172, 36.653, 16.634, 3.615, -0.0] v 14.7 a 1881 short 0 unv 0 exits 0 age 0.0081 trip None
+0.00874 0.00062 On PoseStream x [-5.733, 27.157, 36.648, 16.624, 3.614, -0.0] v 15.8 a 1877 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [-0.861, -9.156, 32.947, -5.535, 0.522, 0.0] off 0.0000 taken true
+0.00936 0.00062 On PoseStream x [-5.731, 27.141, 36.643, 16.614, 3.612, -0.0] v 17.0 a 1877 short 0 unv 0 exits 0 age 0.0006 trip None
+0.00998 0.00062 On PoseStream x [-5.729, 27.123, 36.638, 16.603, 3.611, -0.0] v 18.2 a 1877 short 0 unv 0 exits 0 age 0.0012 trip None
+0.01061 0.00062 On PoseStream x [-5.726, 27.105, 36.632, 16.591, 3.609, -0.0] v 19.4 a 1877 short 0 unv 0 exits 0 age 0.0019 trip None
+0.01123 0.00062 On PoseStream x [-5.724, 27.085, 36.626, 16.579, 3.607, -0.0] v 20.5 a 1868 short 0 unv 0 exits 0 age 0.0025 trip None
+0.01186 0.00062 On PoseStream x [-5.722, 27.064, 36.62, 16.566, 3.605, -0.0] v 21.7 a 1877 short 0 unv 0 exits 0 age 0.0031 trip None
+0.01248 0.00062 On PoseStream x [-5.719, 27.042, 36.613, 16.552, 3.603, -0.0] v 22.9 a 1868 short 0 unv 0 exits 0 age 0.0037 trip None
+0.01310 0.00062 On PoseStream x [-5.716, 27.019, 36.606, 16.537, 3.601, -0.0] v 24.0 a 1873 short 0 unv 0 exits 0 age 0.0044 trip None
+0.01373 0.00062 On PoseStream x [-5.713, 26.995, 36.599, 16.522, 3.599, -0.0] v 25.2 a 1868 short 0 unv 0 exits 0 age 0.0050 trip None
+0.01435 0.00062 On PoseStream x [-5.71, 26.97, 36.591, 16.506, 3.597, -0.0] v 26.4 a 1868 short 0 unv 0 exits 0 age 0.0056 trip None
+0.01498 0.00062 On PoseStream x [-5.707, 26.943, 36.583, 16.489, 3.595, -0.0] v 27.5 a 1868 short 0 unv 0 exits 0 age 0.0062 trip None
+0.01560 0.00062 On PoseStream x [-5.704, 26.916, 36.575, 16.472, 3.592, -0.0] v 28.7 a 1859 short 0 unv 0 exits 0 age 0.0069 trip None
+0.01622 0.00062 On PoseStream x [-5.7, 26.887, 36.566, 16.454, 3.59, -0.0] v 29.9 a 1868 short 0 unv 0 exits 0 age 0.0075 trip None
+0.01685 0.00062 On PoseStream x [-5.697, 26.857, 36.557, 16.435, 3.587, -0.0] v 31.0 a 1859 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [-0.861, -9.156, 32.947, -5.535, 0.522, 0.0] off 0.0000 taken true
+0.01747 0.00062 On PoseStream x [-5.693, 26.826, 36.548, 16.416, 3.584, -0.0] v 32.2 a 1859 short 0 unv 0 exits 0 age 0.0006 trip None
+0.01810 0.00062 On PoseStream x [-5.689, 26.794, 36.538, 16.395, 3.582, -0.0] v 33.3 a 1859 short 0 unv 0 exits 0 age 0.0012 trip None
+0.01872 0.00062 On PoseStream x [-5.685, 26.761, 36.528, 16.375, 3.579, -0.0] v 34.5 a 1855 short 0 unv 0 exits 0 age 0.0019 trip None
+0.01934 0.00062 On PoseStream x [-5.681, 26.726, 36.517, 16.353, 3.576, -0.0] v 35.7 a 1855 short 0 unv 0 exits 0 age 0.0025 trip None
+0.01997 0.00062 On PoseStream x [-5.676, 26.691, 36.507, 16.331, 3.573, -0.0] v 36.8 a 1851 short 0 unv 0 exits 0 age 0.0031 trip None
+0.02059 0.00062 On PoseStream x [-5.672, 26.654, 36.496, 16.308, 3.569, -0.0] v 38.0 a 1851 short 0 unv 0 exits 0 age 0.0037 trip None
+0.02122 0.00062 On PoseStream x [-5.667, 26.616, 36.484, 16.284, 3.566, -0.0] v 39.1 a 1851 short 0 unv 0 exits 0 age 0.0044 trip None
+0.02184 0.00062 On PoseStream x [-5.663, 26.578, 36.473, 16.259, 3.563, -0.0] v 40.3 a 1842 short 0 unv 0 exits 0 age 0.0050 trip None
+0.02246 0.00062 On PoseStream x [-5.658, 26.538, 36.461, 16.234, 3.559, -0.0] v 41.4 a 1846 short 0 unv 0 exits 0 age 0.0056 trip None
+0.02309 0.00062 On PoseStream x [-5.653, 26.496, 36.448, 16.208, 3.556, -0.0] v 42.6 a 1842 short 0 unv 0 exits 0 age 0.0062 trip None
+0.02371 0.00062 On PoseStream x [-5.648, 26.454, 36.436, 16.182, 3.552, -0.0] v 43.7 a 1842 short 0 unv 0 exits 0 age 0.0069 trip None
+0.02434 0.00062 On PoseStream x [-5.643, 26.411, 36.423, 16.154, 3.548, -0.0] v 44.9 a 1833 short 0 unv 0 exits 0 age 0.0075 trip None
+0.02496 0.00062 On PoseStream x [-5.637, 26.366, 36.41, 16.126, 3.544, -0.0] v 46.0 a 1837 short 0 unv 0 exits 0 age 0.0081 trip None
+0.04996 0.02500 On PoseStream x [-5.355, 24.065, 35.757, 14.686, 3.343, -0.0] v 58.2 a 952 short 0 unv 0 exits 0 age 0.0331 trip None
+  target [-0.861, -9.156, 32.947, -5.535, 0.522, 0.0] off 0.0000 taken true
+0.07496 0.02500 On PoseStream x [-4.999, 21.227, 35.039, 12.922, 3.097, -0.0] v 69.0 a 466 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-0.861, -9.156, 32.947, -5.535, 0.522, 0.0] off 0.0000 taken true
+0.09996 0.02500 On PoseStream x [-4.621, 18.281, 34.392, 11.104, 2.843, -0.0] v 68.6 a 164 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [33.361, 7.929, 38.91, 4.791, -20.651, 0.0] off 0.0000 taken true
+0.12496 0.02500 On PoseStream x [-3.487, 15.503, 33.839, 9.399, 2.134, -0.0] v 68.7 a 962 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [33.361, 7.929, 38.91, 4.791, -20.651, 0.0] off 0.0000 taken true
+0.14996 0.02500 On PoseStream x [-1.291, 13.412, 33.461, 8.123, 0.787, -0.0] v 73.8 a 1446 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [33.361, 7.929, 38.91, 4.791, -20.651, 0.0] off 0.0000 taken true
+0.17496 0.02500 On PoseStream x [1.374, 12.055, 33.279, 7.296, -0.836, -0.0] v 74.0 a 1006 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [33.361, 7.929, 38.91, 4.791, -20.651, 0.0] off 0.0000 taken true
+0.19996 0.02500 On PoseStream x [4.248, 11.114, 33.249, 6.724, -2.583, -0.0] v 73.0 a 602 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-15.562, 30.451, 38.874, 18.711, 9.967, 0.0] off 0.0000 taken true
+0.22496 0.02500 On PoseStream x [6.346, 11.243, 33.382, 6.802, -3.861, -0.0] v 48.9 a 1275 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-15.562, 30.451, 38.874, 18.711, 9.967, 0.0] off 0.0000 taken true
+0.24996 0.02500 On PoseStream x [5.986, 12.292, 33.49, 7.44, -3.646, -0.0] v 26.9 a 2533 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-15.562, 30.451, 38.874, 18.711, 9.967, 0.0] off 0.0000 taken true
+0.25058 0.00062 On PoseStream x [5.936, 12.319, 33.49, 7.456, -3.616, -0.0] v 55.0 a 2893 short 0 unv 0 exits 0 age 0.0006 trip None
+  target [-15.562, 30.451, 38.874, 18.711, 9.967, 0.0] off 0.0000 taken true
+0.27558 0.02500 On PoseStream x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 63.6 a 676 short 0 unv 0 exits 0 age 0.0250 trip None
+0.27621 0.00062 LinkNan Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.27683 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.27746 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.27808 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.27870 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.27933 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.27995 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28058 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28120 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28182 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28245 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28307 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28370 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28432 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28494 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28557 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28619 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28682 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28744 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28806 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28869 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28931 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.28994 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29056 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29118 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29181 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29243 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29306 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29368 0.00062 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29493 0.00125 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29618 0.00125 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.29743 0.00125 On Hold x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+  say Some(21.2)
+  target [-8.055, -33.325, 38.908, -20.552, 5.2, 0.0] off 0.0000 taken true
+0.29805 0.00062 On PoseStream x [3.701, 13.651, 33.56, 8.268, -2.258, -0.0] v 0.5 a 564 short 0 unv 0 exits 0 age 0.0006 trip None
+0.29868 0.00062 On PoseStream x [3.701, 13.649, 33.559, 8.267, -2.258, -0.0] v 1.6 a 1688 short 0 unv 0 exits 0 age 0.0012 trip None
+0.29930 0.00062 On PoseStream x [3.7, 13.646, 33.559, 8.265, -2.257, -0.0] v 2.6 a 1693 short 0 unv 0 exits 0 age 0.0019 trip None
+0.29993 0.00062 On PoseStream x [3.699, 13.642, 33.558, 8.263, -2.257, -0.0] v 3.7 a 1693 short 0 unv 0 exits 0 age 0.0025 trip None
+0.30055 0.00062 On PoseStream x [3.698, 13.637, 33.557, 8.26, -2.256, -0.0] v 4.7 a 1688 short 0 unv 0 exits 0 age 0.0031 trip None
+0.30117 0.00062 On PoseStream x [3.696, 13.63, 33.556, 8.256, -2.255, -0.0] v 5.8 a 1693 short 0 unv 0 exits 0 age 0.0037 trip None
+0.30180 0.00062 On PoseStream x [3.694, 13.623, 33.555, 8.251, -2.254, -0.0] v 6.9 a 1693 short 0 unv 0 exits 0 age 0.0044 trip None
+0.30242 0.00062 On PoseStream x [3.692, 13.614, 33.554, 8.246, -2.252, -0.0] v 7.9 a 1688 short 0 unv 0 exits 0 age 0.0050 trip None
+0.30305 0.00062 On PoseStream x [3.689, 13.604, 33.552, 8.24, -2.251, -0.0] v 9.0 a 1688 short 0 unv 0 exits 0 age 0.0056 trip None
+0.30367 0.00062 On PoseStream x [3.687, 13.593, 33.551, 8.233, -2.249, -0.0] v 10.0 a 1693 short 0 unv 0 exits 0 age 0.0062 trip None
+0.30429 0.00062 On PoseStream x [3.684, 13.581, 33.549, 8.226, -2.247, -0.0] v 11.1 a 1693 short 0 unv 0 exits 0 age 0.0069 trip None
+0.30492 0.00062 On PoseStream x [3.68, 13.568, 33.547, 8.217, -2.245, -0.0] v 12.1 a 1688 short 0 unv 0 exits 0 age 0.0075 trip None
+0.30554 0.00062 On PoseStream x [3.677, 13.553, 33.544, 8.209, -2.243, -0.0] v 13.2 a 1688 short 0 unv 0 exits 0 age 0.0081 trip None
+0.30617 0.00062 On PoseStream x [3.673, 13.537, 33.542, 8.199, -2.24, -0.0] v 14.2 a 1693 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [-8.055, -33.325, 38.908, -20.552, 5.2, 0.0] off 0.0000 taken true
+0.30679 0.00062 On PoseStream x [3.668, 13.52, 33.539, 8.189, -2.238, -0.0] v 15.3 a 1688 short 0 unv 0 exits 0 age 0.0006 trip None
+0.30741 0.00062 On PoseStream x [3.664, 13.502, 33.537, 8.178, -2.235, -0.0] v 16.4 a 1693 short 0 unv 0 exits 0 age 0.0012 trip None
+0.30804 0.00062 On PoseStream x [3.659, 13.483, 33.534, 8.166, -2.232, -0.0] v 17.4 a 1684 short 0 unv 0 exits 0 age 0.0019 trip None
+0.30866 0.00062 On PoseStream x [3.654, 13.463, 33.531, 8.154, -2.228, -0.0] v 18.5 a 1693 short 0 unv 0 exits 0 age 0.0025 trip None
+0.30929 0.00062 On PoseStream x [3.648, 13.441, 33.527, 8.141, -2.225, -0.0] v 19.5 a 1693 short 0 unv 0 exits 0 age 0.0031 trip None
+0.30991 0.00062 On PoseStream x [3.643, 13.419, 33.524, 8.127, -2.222, -0.0] v 20.6 a 1684 short 0 unv 0 exits 0 age 0.0037 trip None
+0.31053 0.00062 On PoseStream x [3.637, 13.395, 33.52, 8.112, -2.218, -0.0] v 21.6 a 1688 short 0 unv 0 exits 0 age 0.0044 trip None
+0.31116 0.00062 On PoseStream x [3.63, 13.37, 33.516, 8.097, -2.214, -0.0] v 22.7 a 1693 short 0 unv 0 exits 0 age 0.0050 trip None
+0.31178 0.00062 On PoseStream x [3.624, 13.344, 33.512, 8.081, -2.21, -0.0] v 23.7 a 1688 short 0 unv 0 exits 0 age 0.0056 trip None
+0.31241 0.00062 On PoseStream x [3.617, 13.317, 33.508, 8.064, -2.205, -0.0] v 24.8 a 1684 short 0 unv 0 exits 0 age 0.0062 trip None
+0.31303 0.00062 On PoseStream x [3.61, 13.288, 33.504, 8.047, -2.201, -0.0] v 25.8 a 1688 short 0 unv 0 exits 0 age 0.0069 trip None
+0.31365 0.00062 On PoseStream x [3.602, 13.258, 33.5, 8.029, -2.196, -0.0] v 26.9 a 1688 short 0 unv 0 exits 0 age 0.0075 trip None
+0.31428 0.00062 On PoseStream x [3.594, 13.228, 33.495, 8.01, -2.191, -0.0] v 27.9 a 1688 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [-8.055, -33.325, 38.908, -20.552, 5.2, 0.0] off 0.0000 taken true
+0.31490 0.00062 On PoseStream x [3.586, 13.196, 33.49, 7.991, -2.186, -0.0] v 29.0 a 1688 short 0 unv 0 exits 0 age 0.0006 trip None
+0.31553 0.00062 On PoseStream x [3.578, 13.163, 33.485, 7.97, -2.181, -0.0] v 30.0 a 1684 short 0 unv 0 exits 0 age 0.0012 trip None
+0.31615 0.00062 On PoseStream x [3.569, 13.128, 33.48, 7.95, -2.176, -0.0] v 31.1 a 1688 short 0 unv 0 exits 0 age 0.0019 trip None
+0.31677 0.00062 On PoseStream x [3.56, 13.093, 33.475, 7.928, -2.17, -0.0] v 32.2 a 1684 short 0 unv 0 exits 0 age 0.0025 trip None
+0.31740 0.00062 On PoseStream x [3.551, 13.056, 33.469, 7.906, -2.164, -0.0] v 33.2 a 1684 short 0 unv 0 exits 0 age 0.0031 trip None
+0.31802 0.00062 On PoseStream x [3.541, 13.018, 33.464, 7.883, -2.158, -0.0] v 34.3 a 1688 short 0 unv 0 exits 0 age 0.0037 trip None
+0.31865 0.00062 On PoseStream x [3.531, 12.979, 33.458, 7.859, -2.152, -0.0] v 35.3 a 1684 short 0 unv 0 exits 0 age 0.0044 trip None
+0.31927 0.00062 On PoseStream x [3.521, 12.939, 33.452, 7.834, -2.146, -0.0] v 36.4 a 1684 short 0 unv 0 exits 0 age 0.0050 trip None
+0.31989 0.00062 On PoseStream x [3.511, 12.898, 33.446, 7.809, -2.139, -0.0] v 37.4 a 1684 short 0 unv 0 exits 0 age 0.0056 trip None
+0.32052 0.00062 On PoseStream x [3.5, 12.855, 33.44, 7.783, -2.133, -0.0] v 38.5 a 1688 short 0 unv 0 exits 0 age 0.0062 trip None
+0.32114 0.00062 On PoseStream x [3.489, 12.812, 33.433, 7.757, -2.126, -0.0] v 39.5 a 1680 short 0 unv 0 exits 0 age 0.0069 trip None
+0.32177 0.00062 On PoseStream x [3.477, 12.767, 33.427, 7.729, -2.119, -0.0] v 40.6 a 1680 short 0 unv 0 exits 0 age 0.0075 trip None
+0.32239 0.00062 On PoseStream x [3.466, 12.721, 33.42, 7.701, -2.111, -0.0] v 41.6 a 1688 short 0 unv 0 exits 0 age 0.0081 trip None
+0.32301 0.00062 On PoseStream x [3.454, 12.674, 33.413, 7.673, -2.104, -0.0] v 42.7 a 1675 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [-8.055, -33.325, 38.908, -20.552, 5.2, 0.0] off 0.0000 taken true
+0.32364 0.00062 On PoseStream x [3.442, 12.625, 33.406, 7.643, -2.096, -0.0] v 43.7 a 1688 short 0 unv 0 exits 0 age 0.0006 trip None
+0.32426 0.00062 On PoseStream x [3.429, 12.576, 33.399, 7.613, -2.089, -0.0] v 44.8 a 1675 short 0 unv 0 exits 0 age 0.0012 trip None
+0.32489 0.00062 On PoseStream x [3.416, 12.525, 33.392, 7.582, -2.081, -0.0] v 45.8 a 1684 short 0 unv 0 exits 0 age 0.0019 trip None
+0.34989 0.02500 On PoseStream x [2.758, 9.94, 33.062, 6.011, -1.674, -0.0] v 58.0 a 985 short 0 unv 0 exits 0 age 0.0269 trip None
+  target [-25.528, 14.482, 37.151, 8.775, 15.79, 0.0] off 0.0000 taken true
+0.37489 0.02500 On PoseStream x [1.959, 8.688, 32.919, 5.251, -1.188, -0.0] v 33.6 a 1263 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-25.528, 14.482, 37.151, 8.775, 15.79, 0.0] off 0.0000 taken true
+0.37551 0.00062 On PoseStream x [1.939, 8.703, 32.92, 5.261, -1.175, -0.0] v 23.5 a 3062 short 0 unv 0 exits 0 age 0.0006 trip None
+0.37613 0.00062 On PoseStream x [1.917, 8.719, 32.921, 5.27, -1.162, -0.0] v 24.5 a 1590 short 0 unv 0 exits 0 age 0.0012 trip None
+0.37676 0.00062 On PoseStream x [1.895, 8.735, 32.922, 5.28, -1.149, -0.0] v 25.5 a 1587 short 0 unv 0 exits 0 age 0.0019 trip None
+0.37738 0.00062 On PoseStream x [1.871, 8.751, 32.923, 5.289, -1.134, -0.0] v 26.5 a 1590 short 0 unv 0 exits 0 age 0.0025 trip None
+0.37801 0.00062 On PoseStream x [1.847, 8.767, 32.924, 5.299, -1.12, -0.0] v 27.5 a 1587 short 0 unv 0 exits 0 age 0.0031 trip None
+0.37863 0.00062 On PoseStream x [1.821, 8.784, 32.925, 5.309, -1.104, -0.0] v 28.5 a 1592 short 0 unv 0 exits 0 age 0.0037 trip None
+0.37925 0.00062 On PoseStream x [1.795, 8.801, 32.926, 5.32, -1.088, -0.0] v 29.5 a 1592 short 0 unv 0 exits 0 age 0.0044 trip None
+0.37988 0.00062 On PoseStream x [1.767, 8.818, 32.927, 5.33, -1.071, -0.0] v 30.5 a 1590 short 0 unv 0 exits 0 age 0.0050 trip None
+0.38050 0.00062 On PoseStream x [1.739, 8.835, 32.928, 5.34, -1.054, -0.0] v 31.5 a 1592 short 0 unv 0 exits 0 age 0.0056 trip None
+0.38113 0.00062 On PoseStream x [1.709, 8.852, 32.929, 5.351, -1.036, -0.0] v 32.5 a 1592 short 0 unv 0 exits 0 age 0.0062 trip None
+  target [-13.049, 31.643, 38.886, 19.472, 8.384, 0.0] off 0.0000 taken true
+0.38175 0.00062 On PoseStream x [1.678, 8.87, 32.93, 5.362, -1.018, -0.0] v 33.5 a 1684 short 0 unv 0 exits 0 age 0.0006 trip None
+0.38237 0.00062 On PoseStream x [1.647, 8.889, 32.931, 5.373, -0.999, -0.0] v 34.6 a 2074 short 0 unv 0 exits 0 age 0.0012 trip None
+0.38300 0.00062 On PoseStream x [1.615, 8.91, 32.933, 5.386, -0.979, -0.0] v 35.7 a 2070 short 0 unv 0 exits 0 age 0.0019 trip None
+0.38362 0.00062 On PoseStream x [1.582, 8.931, 32.934, 5.399, -0.959, -0.0] v 36.8 a 2070 short 0 unv 0 exits 0 age 0.0025 trip None
+0.38425 0.00062 On PoseStream x [1.548, 8.954, 32.936, 5.413, -0.939, -0.0] v 37.9 a 2070 short 0 unv 0 exits 0 age 0.0031 trip None
+0.38487 0.00062 On PoseStream x [1.514, 8.978, 32.938, 5.427, -0.918, -0.0] v 39.1 a 2065 short 0 unv 0 exits 0 age 0.0037 trip None
+0.38549 0.00062 On PoseStream x [1.479, 9.003, 32.939, 5.442, -0.897, -0.0] v 40.2 a 2061 short 0 unv 0 exits 0 age 0.0044 trip None
+0.38612 0.00062 On PoseStream x [1.443, 9.029, 32.941, 5.458, -0.875, -0.0] v 41.3 a 2061 short 0 unv 0 exits 0 age 0.0050 trip None
+0.38674 0.00062 On PoseStream x [1.406, 9.056, 32.943, 5.475, -0.853, -0.0] v 42.4 a 2061 short 0 unv 0 exits 0 age 0.0056 trip None
+0.38737 0.00062 On PoseStream x [1.369, 9.085, 32.946, 5.492, -0.83, -0.0] v 43.5 a 2057 short 0 unv 0 exits 0 age 0.0062 trip None
+0.38799 0.00062 On PoseStream x [1.33, 9.115, 32.948, 5.51, -0.807, -0.0] v 44.6 a 2052 short 0 unv 0 exits 0 age 0.0069 trip None
+0.38861 0.00062 On PoseStream x [1.291, 9.145, 32.95, 5.529, -0.783, -0.0] v 45.7 a 2052 short 0 unv 0 exits 0 age 0.0075 trip None
+0.41361 0.02500 On PoseStream x [-0.558, 10.959, 33.136, 6.629, 0.339, -0.0] v 58.2 a 1151 short 0 unv 0 exits 0 age 0.0325 trip None
+  target [-15.798, -7.881, 34.156, -4.762, 9.613, 0.0] off 0.0000 taken true
+0.43861 0.02500 On PoseStream x [-2.622, 11.551, 33.242, 6.989, 1.595, -0.0] v 52.2 a 1163 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-15.798, -7.881, 34.156, -4.762, 9.613, 0.0] off 0.0000 taken true
+0.46361 0.02500 On PoseStream x [-4.839, 9.835, 33.135, 5.947, 2.938, -0.0] v 65.6 a 2008 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [26.397, -12.901, 37.161, -7.811, -16.301, 0.0] off 0.0000 taken true
+0.48861 0.02500 On PoseStream x [-5.678, 7.649, 32.979, 4.622, 3.44, -0.0] v 55.6 a 1324 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [26.397, -12.901, 37.161, -7.811, -16.301, 0.0] off 0.0000 taken true
+0.51361 0.02500 On PoseStream x [-4.352, 5.32, 32.749, 3.213, 2.632, -0.0] v 58.9 a 1970 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-19.066, -18.994, 36.395, -11.542, 11.829, 0.0] off 0.0000 taken true
+0.53861 0.02500 On PoseStream x [-4.056, 2.858, 32.63, 1.725, 2.45, -0.0] v 53.8 a 1025 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-19.066, -18.994, 36.395, -11.542, 11.829, 0.0] off 0.0000 taken true
+0.56361 0.02500 On PoseStream x [-5.508, 0.338, 32.661, 0.204, 3.327, -0.0] v 68.0 a 1713 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-28.339, 19.09, 38.863, 11.601, 17.744, 0.0] off 0.0000 taken true
+0.58861 0.02500 On PoseStream x [-7.084, -0.447, 32.766, -0.27, 4.28, -0.0] v 37.6 a 1449 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [-28.339, 19.09, 38.863, 11.601, 17.744, 0.0] off 0.0000 taken true
+0.58924 0.00062 On PoseStream x [-7.123, -0.42, 32.769, -0.254, 4.304, -0.0] v 42.4 a 3085 short 0 unv 0 exits 0 age 0.0006 trip None
+  target [-28.339, 19.09, 38.863, 11.601, 17.744, 0.0] off 0.0000 taken true
+0.58986 0.00062 On PoseStream x [-7.163, -0.392, 32.771, -0.237, 4.328, -0.0] v 43.7 a 1969 short 0 unv 0 exits 0 age 0.0006 trip None
+0.59049 0.00062 On PoseStream x [-7.205, -0.363, 32.774, -0.219, 4.353, -0.0] v 44.9 a 1965 short 0 unv 0 exits 0 age 0.0012 trip None
+0.59111 0.00062 On PoseStream x [-7.247, -0.333, 32.778, -0.201, 4.378, -0.0] v 46.1 a 1969 short 0 unv 0 exits 0 age 0.0019 trip None
+0.61611 0.02500 On PoseStream x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 58.5 a 969 short 0 unv 0 exits 0 age 0.0269 trip None
+0.61673 0.00062 Estop Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.61736 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.61798 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.61861 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+  target [-28.339, 19.09, 38.863, 11.601, 17.744, 0.0] off 0.0000 taken false
+0.61923 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.61985 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62048 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62110 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62173 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62235 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62297 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+  target [-28.339, 19.09, 38.863, 11.601, 17.744, 0.0] off 0.0000 taken false
+0.62360 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62422 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62485 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62547 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62609 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62672 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62734 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+  target [-28.339, 19.09, 38.863, 11.601, 17.744, 0.0] off 0.0000 taken false
+0.62797 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62859 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62921 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.62984 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.63046 0.00062 Off Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.63171 0.00125 On Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.63296 0.00125 On Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+0.63421 0.00125 On Hold x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.63484 0.00062 On PoseStream x [-9.347, 1.265, 32.97, 0.763, 5.651, -0.0] v 0.1 a 86 short 0 unv 0 exits 0 age 0.0006 trip None
+0.63546 0.00062 On PoseStream x [-9.347, 1.265, 32.97, 0.764, 5.651, -0.0] v 0.2 a 261 short 0 unv 0 exits 0 age 0.0012 trip None
+0.63608 0.00062 On PoseStream x [-9.346, 1.265, 32.97, 0.764, 5.651, -0.0] v 0.4 a 257 short 0 unv 0 exits 0 age 0.0019 trip None
+0.63671 0.00062 On PoseStream x [-9.346, 1.266, 32.97, 0.764, 5.651, -0.0] v 0.6 a 261 short 0 unv 0 exits 0 age 0.0025 trip None
+0.63733 0.00062 On PoseStream x [-9.346, 1.266, 32.97, 0.764, 5.651, -0.0] v 0.7 a 259 short 0 unv 0 exits 0 age 0.0031 trip None
+0.63796 0.00062 On PoseStream x [-9.345, 1.267, 32.97, 0.765, 5.65, -0.0] v 0.9 a 259 short 0 unv 0 exits 0 age 0.0037 trip None
+0.63858 0.00062 On PoseStream x [-9.344, 1.268, 32.97, 0.765, 5.65, -0.0] v 1.1 a 259 short 0 unv 0 exits 0 age 0.0044 trip None
+0.63920 0.00062 On PoseStream x [-9.344, 1.268, 32.971, 0.766, 5.649, -0.0] v 1.2 a 261 short 0 unv 0 exits 0 age 0.0050 trip None
+0.63983 0.00062 On PoseStream x [-9.343, 1.269, 32.971, 0.766, 5.649, -0.0] v 1.4 a 257 short 0 unv 0 exits 0 age 0.0056 trip None
+0.64045 0.00062 On PoseStream x [-9.342, 1.27, 32.971, 0.767, 5.648, -0.0] v 1.5 a 261 short 0 unv 0 exits 0 age 0.0062 trip None
+0.64108 0.00062 On PoseStream x [-9.341, 1.272, 32.971, 0.768, 5.647, -0.0] v 1.7 a 259 short 0 unv 0 exits 0 age 0.0069 trip None
+0.64170 0.00062 On PoseStream x [-9.34, 1.273, 32.971, 0.768, 5.647, -0.0] v 1.9 a 261 short 0 unv 0 exits 0 age 0.0075 trip None
+0.64232 0.00062 On PoseStream x [-9.338, 1.274, 32.972, 0.769, 5.646, -0.0] v 2.0 a 257 short 0 unv 0 exits 0 age 0.0081 trip None
+0.64295 0.00062 On PoseStream x [-9.337, 1.276, 32.972, 0.77, 5.645, -0.0] v 2.2 a 261 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.64357 0.00062 On PoseStream x [-9.335, 1.277, 32.972, 0.771, 5.644, -0.0] v 2.3 a 257 short 0 unv 0 exits 0 age 0.0006 trip None
+0.64420 0.00062 On PoseStream x [-9.334, 1.279, 32.973, 0.772, 5.643, -0.0] v 2.5 a 261 short 0 unv 0 exits 0 age 0.0012 trip None
+0.64482 0.00062 On PoseStream x [-9.332, 1.281, 32.973, 0.773, 5.642, -0.0] v 2.7 a 259 short 0 unv 0 exits 0 age 0.0019 trip None
+0.64544 0.00062 On PoseStream x [-9.33, 1.283, 32.974, 0.775, 5.641, -0.0] v 2.8 a 261 short 0 unv 0 exits 0 age 0.0025 trip None
+0.64607 0.00062 On PoseStream x [-9.328, 1.285, 32.974, 0.776, 5.64, -0.0] v 3.0 a 257 short 0 unv 0 exits 0 age 0.0031 trip None
+0.64669 0.00062 On PoseStream x [-9.326, 1.287, 32.974, 0.777, 5.638, -0.0] v 3.2 a 261 short 0 unv 0 exits 0 age 0.0037 trip None
+0.64732 0.00062 On PoseStream x [-9.324, 1.29, 32.975, 0.779, 5.637, -0.0] v 3.3 a 257 short 0 unv 0 exits 0 age 0.0044 trip None
+0.64794 0.00062 On PoseStream x [-9.322, 1.292, 32.975, 0.78, 5.636, -0.0] v 3.5 a 261 short 0 unv 0 exits 0 age 0.0050 trip None
+0.64856 0.00062 On PoseStream x [-9.32, 1.295, 32.976, 0.782, 5.634, -0.0] v 3.6 a 259 short 0 unv 0 exits 0 age 0.0056 trip None
+0.64919 0.00062 On PoseStream x [-9.317, 1.297, 32.976, 0.783, 5.633, -0.0] v 3.8 a 259 short 0 unv 0 exits 0 age 0.0062 trip None
+0.64981 0.00062 On PoseStream x [-9.315, 1.3, 32.977, 0.785, 5.631, -0.0] v 4.0 a 259 short 0 unv 0 exits 0 age 0.0069 trip None
+0.65044 0.00062 On PoseStream x [-9.312, 1.303, 32.978, 0.787, 5.63, -0.0] v 4.1 a 261 short 0 unv 0 exits 0 age 0.0075 trip None
+0.65106 0.00062 On PoseStream x [-9.309, 1.306, 32.978, 0.789, 5.628, -0.0] v 4.3 a 257 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.65168 0.00062 On PoseStream x [-9.307, 1.309, 32.979, 0.791, 5.626, -0.0] v 4.4 a 261 short 0 unv 0 exits 0 age 0.0006 trip None
+0.65231 0.00062 On PoseStream x [-9.304, 1.312, 32.98, 0.792, 5.624, -0.0] v 4.6 a 257 short 0 unv 0 exits 0 age 0.0012 trip None
+0.65293 0.00062 On PoseStream x [-9.301, 1.315, 32.98, 0.795, 5.622, -0.0] v 4.8 a 261 short 0 unv 0 exits 0 age 0.0019 trip None
+0.65356 0.00062 On PoseStream x [-9.298, 1.319, 32.981, 0.797, 5.62, -0.0] v 4.9 a 259 short 0 unv 0 exits 0 age 0.0025 trip None
+0.65418 0.00062 On PoseStream x [-9.294, 1.322, 32.982, 0.799, 5.618, -0.0] v 5.1 a 257 short 0 unv 0 exits 0 age 0.0031 trip None
+0.65480 0.00062 On PoseStream x [-9.291, 1.326, 32.982, 0.801, 5.616, -0.0] v 5.3 a 261 short 0 unv 0 exits 0 age 0.0037 trip None
+0.65543 0.00062 On PoseStream x [-9.287, 1.33, 32.983, 0.803, 5.614, -0.0] v 5.4 a 259 short 0 unv 0 exits 0 age 0.0044 trip None
+0.65605 0.00062 On PoseStream x [-9.284, 1.334, 32.984, 0.806, 5.612, -0.0] v 5.6 a 259 short 0 unv 0 exits 0 age 0.0050 trip None
+0.65668 0.00062 On PoseStream x [-9.28, 1.338, 32.985, 0.808, 5.61, -0.0] v 5.7 a 259 short 0 unv 0 exits 0 age 0.0056 trip None
+0.65730 0.00062 On PoseStream x [-9.277, 1.342, 32.986, 0.811, 5.607, -0.0] v 5.9 a 259 short 0 unv 0 exits 0 age 0.0062 trip None
+0.65792 0.00062 On PoseStream x [-9.273, 1.346, 32.987, 0.813, 5.605, -0.0] v 6.1 a 259 short 0 unv 0 exits 0 age 0.0069 trip None
+0.65855 0.00062 On PoseStream x [-9.269, 1.35, 32.987, 0.816, 5.602, -0.0] v 6.2 a 259 short 0 unv 0 exits 0 age 0.0075 trip None
+0.65917 0.00062 On PoseStream x [-9.265, 1.355, 32.988, 0.819, 5.6, -0.0] v 6.4 a 259 short 0 unv 0 exits 0 age 0.0081 trip None
+0.65980 0.00062 On PoseStream x [-9.261, 1.359, 32.989, 0.822, 5.597, -0.0] v 6.5 a 259 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.66042 0.00062 On PoseStream x [-9.256, 1.364, 32.99, 0.824, 5.595, -0.0] v 6.7 a 259 short 0 unv 0 exits 0 age 0.0006 trip None
+0.66104 0.00062 On PoseStream x [-9.252, 1.369, 32.991, 0.827, 5.592, -0.0] v 6.9 a 257 short 0 unv 0 exits 0 age 0.0012 trip None
+0.66167 0.00062 On PoseStream x [-9.247, 1.374, 32.992, 0.83, 5.589, -0.0] v 7.0 a 261 short 0 unv 0 exits 0 age 0.0019 trip None
+0.66229 0.00062 On PoseStream x [-9.243, 1.379, 32.993, 0.833, 5.586, -0.0] v 7.2 a 259 short 0 unv 0 exits 0 age 0.0025 trip None
+0.66292 0.00062 On PoseStream x [-9.238, 1.384, 32.994, 0.837, 5.583, -0.0] v 7.4 a 257 short 0 unv 0 exits 0 age 0.0031 trip None
+0.66354 0.00062 On PoseStream x [-9.233, 1.389, 32.995, 0.84, 5.58, -0.0] v 7.5 a 261 short 0 unv 0 exits 0 age 0.0037 trip None
+0.66416 0.00062 On PoseStream x [-9.228, 1.394, 32.997, 0.843, 5.577, -0.0] v 7.7 a 257 short 0 unv 0 exits 0 age 0.0044 trip None
+0.66479 0.00062 On PoseStream x [-9.223, 1.4, 32.998, 0.846, 5.574, -0.0] v 7.8 a 259 short 0 unv 0 exits 0 age 0.0050 trip None
+0.66541 0.00062 On PoseStream x [-9.218, 1.405, 32.999, 0.85, 5.571, -0.0] v 8.0 a 259 short 0 unv 0 exits 0 age 0.0056 trip None
+0.66604 0.00062 On PoseStream x [-9.213, 1.411, 33.0, 0.853, 5.568, -0.0] v 8.2 a 259 short 0 unv 0 exits 0 age 0.0062 trip None
+0.66666 0.00062 On PoseStream x [-9.208, 1.417, 33.001, 0.857, 5.564, -0.0] v 8.3 a 259 short 0 unv 0 exits 0 age 0.0069 trip None
+0.66728 0.00062 On PoseStream x [-9.203, 1.423, 33.002, 0.861, 5.561, -0.0] v 8.5 a 257 short 0 unv 0 exits 0 age 0.0075 trip None
+0.66791 0.00062 On PoseStream x [-9.197, 1.429, 33.004, 0.864, 5.557, -0.0] v 8.6 a 261 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.66853 0.00062 On PoseStream x [-9.191, 1.435, 33.005, 0.868, 5.554, -0.0] v 8.8 a 257 short 0 unv 0 exits 0 age 0.0006 trip None
+0.66916 0.00062 On PoseStream x [-9.186, 1.441, 33.006, 0.872, 5.55, -0.0] v 9.0 a 259 short 0 unv 0 exits 0 age 0.0012 trip None
+0.66978 0.00062 On PoseStream x [-9.18, 1.448, 33.008, 0.876, 5.547, -0.0] v 9.1 a 257 short 0 unv 0 exits 0 age 0.0019 trip None
+0.67040 0.00062 On PoseStream x [-9.174, 1.454, 33.009, 0.88, 5.543, -0.0] v 9.3 a 261 short 0 unv 0 exits 0 age 0.0025 trip None
+0.67103 0.00062 On PoseStream x [-9.168, 1.461, 33.01, 0.884, 5.539, -0.0] v 9.4 a 257 short 0 unv 0 exits 0 age 0.0031 trip None
+0.67165 0.00062 On PoseStream x [-9.162, 1.467, 33.012, 0.888, 5.535, -0.0] v 9.6 a 257 short 0 unv 0 exits 0 age 0.0037 trip None
+0.67228 0.00062 On PoseStream x [-9.156, 1.474, 33.013, 0.892, 5.531, -0.0] v 9.8 a 261 short 0 unv 0 exits 0 age 0.0044 trip None
+0.67290 0.00062 On PoseStream x [-9.149, 1.481, 33.014, 0.896, 5.527, -0.0] v 9.9 a 257 short 0 unv 0 exits 0 age 0.0050 trip None
+0.67352 0.00062 On PoseStream x [-9.143, 1.488, 33.016, 0.901, 5.523, -0.0] v 10.1 a 257 short 0 unv 0 exits 0 age 0.0056 trip None
+0.67415 0.00062 On PoseStream x [-9.136, 1.495, 33.017, 0.905, 5.519, -0.0] v 10.3 a 261 short 0 unv 0 exits 0 age 0.0062 trip None
+0.67477 0.00062 On PoseStream x [-9.13, 1.502, 33.019, 0.909, 5.515, -0.0] v 10.4 a 257 short 0 unv 0 exits 0 age 0.0069 trip None
+0.67540 0.00062 On PoseStream x [-9.123, 1.51, 33.02, 0.914, 5.511, -0.0] v 10.6 a 257 short 0 unv 0 exits 0 age 0.0075 trip None
+0.67602 0.00062 On PoseStream x [-9.116, 1.517, 33.022, 0.919, 5.507, -0.0] v 10.7 a 259 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.67664 0.00062 On PoseStream x [-9.109, 1.525, 33.024, 0.923, 5.502, -0.0] v 10.9 a 259 short 0 unv 0 exits 0 age 0.0006 trip None
+0.67727 0.00062 On PoseStream x [-9.102, 1.533, 33.025, 0.928, 5.498, -0.0] v 11.1 a 257 short 0 unv 0 exits 0 age 0.0012 trip None
+0.67789 0.00062 On PoseStream x [-9.095, 1.54, 33.027, 0.933, 5.493, -0.0] v 11.2 a 259 short 0 unv 0 exits 0 age 0.0019 trip None
+0.67852 0.00062 On PoseStream x [-9.088, 1.548, 33.028, 0.938, 5.489, -0.0] v 11.4 a 257 short 0 unv 0 exits 0 age 0.0025 trip None
+0.67914 0.00062 On PoseStream x [-9.08, 1.556, 33.03, 0.943, 5.484, -0.0] v 11.5 a 257 short 0 unv 0 exits 0 age 0.0031 trip None
+0.67976 0.00062 On PoseStream x [-9.073, 1.565, 33.032, 0.948, 5.48, -0.0] v 11.7 a 259 short 0 unv 0 exits 0 age 0.0037 trip None
+0.68039 0.00062 On PoseStream x [-9.065, 1.573, 33.033, 0.953, 5.475, -0.0] v 11.9 a 259 short 0 unv 0 exits 0 age 0.0044 trip None
+0.68101 0.00062 On PoseStream x [-9.058, 1.581, 33.035, 0.958, 5.47, -0.0] v 12.0 a 257 short 0 unv 0 exits 0 age 0.0050 trip None
+0.68164 0.00062 On PoseStream x [-9.05, 1.59, 33.037, 0.963, 5.465, -0.0] v 12.2 a 257 short 0 unv 0 exits 0 age 0.0056 trip None
+0.68226 0.00062 On PoseStream x [-9.042, 1.598, 33.039, 0.968, 5.46, -0.0] v 12.3 a 259 short 0 unv 0 exits 0 age 0.0062 trip None
+0.68288 0.00062 On PoseStream x [-9.034, 1.607, 33.041, 0.974, 5.455, -0.0] v 12.5 a 257 short 0 unv 0 exits 0 age 0.0069 trip None
+0.68351 0.00062 On PoseStream x [-9.026, 1.616, 33.042, 0.979, 5.45, -0.0] v 12.7 a 257 short 0 unv 0 exits 0 age 0.0075 trip None
+0.68413 0.00062 On PoseStream x [-9.018, 1.625, 33.044, 0.985, 5.445, -0.0] v 12.8 a 259 short 0 unv 0 exits 0 age 0.0081 trip None
+0.68476 0.00062 On PoseStream x [-9.009, 1.634, 33.046, 0.99, 5.44, -0.0] v 13.0 a 254 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.68538 0.00062 On PoseStream x [-9.001, 1.643, 33.048, 0.996, 5.435, -0.0] v 13.1 a 259 short 0 unv 0 exits 0 age 0.0006 trip None
+0.68600 0.00062 On PoseStream x [-8.993, 1.653, 33.05, 1.002, 5.429, -0.0] v 13.3 a 259 short 0 unv 0 exits 0 age 0.0012 trip None
+0.68663 0.00062 On PoseStream x [-8.984, 1.662, 33.052, 1.007, 5.424, -0.0] v 13.5 a 254 short 0 unv 0 exits 0 age 0.0019 trip None
+0.68725 0.00062 On PoseStream x [-8.975, 1.671, 33.054, 1.013, 5.418, -0.0] v 13.6 a 259 short 0 unv 0 exits 0 age 0.0025 trip None
+0.68788 0.00062 On PoseStream x [-8.966, 1.681, 33.056, 1.019, 5.413, -0.0] v 13.8 a 257 short 0 unv 0 exits 0 age 0.0031 trip None
+0.68850 0.00062 On PoseStream x [-8.958, 1.691, 33.058, 1.025, 5.407, -0.0] v 13.9 a 257 short 0 unv 0 exits 0 age 0.0037 trip None
+0.68912 0.00062 On PoseStream x [-8.949, 1.701, 33.06, 1.031, 5.402, -0.0] v 14.1 a 257 short 0 unv 0 exits 0 age 0.0044 trip None
+0.68975 0.00062 On PoseStream x [-8.939, 1.711, 33.062, 1.037, 5.396, -0.0] v 14.3 a 257 short 0 unv 0 exits 0 age 0.0050 trip None
+0.69037 0.00062 On PoseStream x [-8.93, 1.721, 33.064, 1.044, 5.39, -0.0] v 14.4 a 257 short 0 unv 0 exits 0 age 0.0056 trip None
+0.69100 0.00062 On PoseStream x [-8.921, 1.731, 33.066, 1.05, 5.384, -0.0] v 14.6 a 257 short 0 unv 0 exits 0 age 0.0062 trip None
+0.69162 0.00062 On PoseStream x [-8.911, 1.741, 33.068, 1.056, 5.378, -0.0] v 14.7 a 259 short 0 unv 0 exits 0 age 0.0069 trip None
+0.69224 0.00062 On PoseStream x [-8.902, 1.752, 33.07, 1.063, 5.372, -0.0] v 14.9 a 254 short 0 unv 0 exits 0 age 0.0075 trip None
+0.69287 0.00062 On PoseStream x [-8.892, 1.762, 33.073, 1.069, 5.366, -0.0] v 15.1 a 257 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.69349 0.00062 On PoseStream x [-8.883, 1.773, 33.075, 1.076, 5.36, -0.0] v 15.2 a 257 short 0 unv 0 exits 0 age 0.0006 trip None
+0.69412 0.00062 On PoseStream x [-8.873, 1.784, 33.077, 1.082, 5.354, -0.0] v 15.4 a 257 short 0 unv 0 exits 0 age 0.0012 trip None
+0.69474 0.00062 On PoseStream x [-8.863, 1.795, 33.079, 1.089, 5.348, -0.0] v 15.5 a 257 short 0 unv 0 exits 0 age 0.0019 trip None
+0.69536 0.00062 On PoseStream x [-8.853, 1.805, 33.082, 1.096, 5.342, -0.0] v 15.7 a 254 short 0 unv 0 exits 0 age 0.0025 trip None
+0.69599 0.00062 On PoseStream x [-8.843, 1.817, 33.084, 1.102, 5.335, -0.0] v 15.9 a 259 short 0 unv 0 exits 0 age 0.0031 trip None
+0.69661 0.00062 On PoseStream x [-8.832, 1.828, 33.086, 1.109, 5.329, -0.0] v 16.0 a 254 short 0 unv 0 exits 0 age 0.0037 trip None
+0.69724 0.00062 On PoseStream x [-8.822, 1.839, 33.088, 1.116, 5.322, -0.0] v 16.2 a 257 short 0 unv 0 exits 0 age 0.0044 trip None
+0.69786 0.00062 On PoseStream x [-8.812, 1.851, 33.091, 1.123, 5.316, -0.0] v 16.3 a 254 short 0 unv 0 exits 0 age 0.0050 trip None
+0.69848 0.00062 On PoseStream x [-8.801, 1.862, 33.093, 1.13, 5.309, -0.0] v 16.5 a 259 short 0 unv 0 exits 0 age 0.0056 trip None
+0.69911 0.00062 On PoseStream x [-8.79, 1.874, 33.096, 1.138, 5.302, -0.0] v 16.7 a 254 short 0 unv 0 exits 0 age 0.0062 trip None
+0.69973 0.00062 On PoseStream x [-8.78, 1.886, 33.098, 1.145, 5.296, -0.0] v 16.8 a 254 short 0 unv 0 exits 0 age 0.0069 trip None
+0.70036 0.00062 On PoseStream x [-8.769, 1.898, 33.101, 1.152, 5.289, -0.0] v 17.0 a 259 short 0 unv 0 exits 0 age 0.0075 trip None
+0.70098 0.00062 On PoseStream x [-8.758, 1.91, 33.103, 1.16, 5.282, -0.0] v 17.1 a 252 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.70160 0.00062 On PoseStream x [-8.747, 1.922, 33.106, 1.167, 5.275, -0.0] v 17.3 a 259 short 0 unv 0 exits 0 age 0.0006 trip None
+0.70223 0.00062 On PoseStream x [-8.735, 1.934, 33.108, 1.175, 5.268, -0.0] v 17.5 a 254 short 0 unv 0 exits 0 age 0.0012 trip None
+0.70285 0.00062 On PoseStream x [-8.724, 1.946, 33.111, 1.182, 5.261, -0.0] v 17.6 a 254 short 0 unv 0 exits 0 age 0.0019 trip None
+0.70348 0.00062 On PoseStream x [-8.713, 1.959, 33.113, 1.19, 5.254, -0.0] v 17.8 a 257 short 0 unv 0 exits 0 age 0.0025 trip None
+0.70410 0.00062 On PoseStream x [-8.701, 1.971, 33.116, 1.198, 5.247, -0.0] v 17.9 a 254 short 0 unv 0 exits 0 age 0.0031 trip None
+0.70472 0.00062 On PoseStream x [-8.69, 1.984, 33.118, 1.205, 5.239, -0.0] v 18.1 a 254 short 0 unv 0 exits 0 age 0.0037 trip None
+0.70535 0.00062 On PoseStream x [-8.678, 1.997, 33.121, 1.213, 5.232, -0.0] v 18.3 a 257 short 0 unv 0 exits 0 age 0.0044 trip None
+0.70597 0.00062 On PoseStream x [-8.666, 2.01, 33.124, 1.221, 5.225, -0.0] v 18.4 a 254 short 0 unv 0 exits 0 age 0.0050 trip None
+0.70660 0.00062 On PoseStream x [-8.654, 2.023, 33.126, 1.229, 5.217, -0.0] v 18.6 a 257 short 0 unv 0 exits 0 age 0.0056 trip None
+0.70722 0.00062 On PoseStream x [-8.642, 2.036, 33.129, 1.237, 5.21, -0.0] v 18.7 a 252 short 0 unv 0 exits 0 age 0.0062 trip None
+0.70784 0.00062 On PoseStream x [-8.63, 2.049, 33.132, 1.245, 5.202, -0.0] v 18.9 a 257 short 0 unv 0 exits 0 age 0.0069 trip None
+0.70847 0.00062 On PoseStream x [-8.618, 2.063, 33.135, 1.254, 5.194, -0.0] v 19.1 a 254 short 0 unv 0 exits 0 age 0.0075 trip None
+0.70909 0.00062 On PoseStream x [-8.606, 2.076, 33.137, 1.262, 5.187, -0.0] v 19.2 a 254 short 0 unv 0 exits 0 age 0.0081 trip None
+0.70972 0.00062 On PoseStream x [-8.593, 2.09, 33.14, 1.27, 5.179, -0.0] v 19.4 a 257 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.71034 0.00062 On PoseStream x [-8.581, 2.103, 33.143, 1.279, 5.171, -0.0] v 19.5 a 252 short 0 unv 0 exits 0 age 0.0006 trip None
+0.71096 0.00062 On PoseStream x [-8.568, 2.117, 33.146, 1.287, 5.163, -0.0] v 19.7 a 257 short 0 unv 0 exits 0 age 0.0012 trip None
+0.71159 0.00062 On PoseStream x [-8.555, 2.131, 33.149, 1.296, 5.155, -0.0] v 19.8 a 252 short 0 unv 0 exits 0 age 0.0019 trip None
+0.71221 0.00062 On PoseStream x [-8.542, 2.145, 33.152, 1.304, 5.147, -0.0] v 20.0 a 254 short 0 unv 0 exits 0 age 0.0025 trip None
+0.71284 0.00062 On PoseStream x [-8.529, 2.159, 33.155, 1.313, 5.139, -0.0] v 20.2 a 257 short 0 unv 0 exits 0 age 0.0031 trip None
+0.71346 0.00062 On PoseStream x [-8.516, 2.174, 33.158, 1.322, 5.131, -0.0] v 20.3 a 252 short 0 unv 0 exits 0 age 0.0037 trip None
+0.71408 0.00062 On PoseStream x [-8.503, 2.188, 33.161, 1.331, 5.122, -0.0] v 20.5 a 254 short 0 unv 0 exits 0 age 0.0044 trip None
+0.71471 0.00062 On PoseStream x [-8.49, 2.203, 33.164, 1.34, 5.114, -0.0] v 20.6 a 254 short 0 unv 0 exits 0 age 0.0050 trip None
+0.71533 0.00062 On PoseStream x [-8.477, 2.217, 33.167, 1.349, 5.106, -0.0] v 20.8 a 252 short 0 unv 0 exits 0 age 0.0056 trip None
+0.71596 0.00062 On PoseStream x [-8.463, 2.232, 33.17, 1.358, 5.097, -0.0] v 21.0 a 257 short 0 unv 0 exits 0 age 0.0062 trip None
+0.71658 0.00062 On PoseStream x [-8.449, 2.247, 33.173, 1.367, 5.089, -0.0] v 21.1 a 252 short 0 unv 0 exits 0 age 0.0069 trip None
+0.71720 0.00062 On PoseStream x [-8.436, 2.262, 33.176, 1.376, 5.08, -0.0] v 21.3 a 252 short 0 unv 0 exits 0 age 0.0075 trip None
+0.71783 0.00062 On PoseStream x [-8.422, 2.277, 33.179, 1.385, 5.071, -0.0] v 21.4 a 257 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.71845 0.00062 On PoseStream x [-8.408, 2.292, 33.182, 1.395, 5.063, -0.0] v 21.6 a 250 short 0 unv 0 exits 0 age 0.0006 trip None
+0.71908 0.00062 On PoseStream x [-8.394, 2.307, 33.185, 1.404, 5.054, -0.0] v 21.7 a 257 short 0 unv 0 exits 0 age 0.0012 trip None
+0.71970 0.00062 On PoseStream x [-8.38, 2.323, 33.188, 1.413, 5.045, -0.0] v 21.9 a 252 short 0 unv 0 exits 0 age 0.0019 trip None
+0.72032 0.00062 On PoseStream x [-8.366, 2.338, 33.192, 1.423, 5.036, -0.0] v 22.1 a 252 short 0 unv 0 exits 0 age 0.0025 trip None
+0.72095 0.00062 On PoseStream x [-8.352, 2.354, 33.195, 1.433, 5.027, -0.0] v 22.2 a 254 short 0 unv 0 exits 0 age 0.0031 trip None
+0.72157 0.00062 On PoseStream x [-8.337, 2.37, 33.198, 1.442, 5.018, -0.0] v 22.4 a 252 short 0 unv 0 exits 0 age 0.0037 trip None
+0.72220 0.00062 On PoseStream x [-8.323, 2.386, 33.201, 1.452, 5.009, -0.0] v 22.5 a 254 short 0 unv 0 exits 0 age 0.0044 trip None
+0.72282 0.00062 On PoseStream x [-8.308, 2.402, 33.205, 1.462, 5.0, -0.0] v 22.7 a 252 short 0 unv 0 exits 0 age 0.0050 trip None
+0.72344 0.00062 On PoseStream x [-8.293, 2.418, 33.208, 1.472, 4.991, -0.0] v 22.9 a 252 short 0 unv 0 exits 0 age 0.0056 trip None
+0.72407 0.00062 On PoseStream x [-8.278, 2.434, 33.211, 1.482, 4.981, -0.0] v 23.0 a 252 short 0 unv 0 exits 0 age 0.0062 trip None
+0.72469 0.00062 On PoseStream x [-8.263, 2.45, 33.215, 1.492, 4.972, -0.0] v 23.2 a 254 short 0 unv 0 exits 0 age 0.0069 trip None
+0.72532 0.00062 On PoseStream x [-8.248, 2.467, 33.218, 1.502, 4.963, -0.0] v 23.3 a 250 short 0 unv 0 exits 0 age 0.0075 trip None
+0.72594 0.00062 On PoseStream x [-8.233, 2.483, 33.222, 1.512, 4.953, -0.0] v 23.5 a 254 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.72656 0.00062 On PoseStream x [-8.218, 2.5, 33.225, 1.522, 4.944, -0.0] v 23.6 a 252 short 0 unv 0 exits 0 age 0.0006 trip None
+0.72719 0.00062 On PoseStream x [-8.203, 2.517, 33.229, 1.533, 4.934, -0.0] v 23.8 a 252 short 0 unv 0 exits 0 age 0.0012 trip None
+0.72781 0.00062 On PoseStream x [-8.187, 2.534, 33.232, 1.543, 4.924, -0.0] v 24.0 a 250 short 0 unv 0 exits 0 age 0.0019 trip None
+0.72844 0.00062 On PoseStream x [-8.172, 2.551, 33.236, 1.554, 4.915, -0.0] v 24.1 a 254 short 0 unv 0 exits 0 age 0.0025 trip None
+0.72906 0.00062 On PoseStream x [-8.156, 2.568, 33.239, 1.564, 4.905, -0.0] v 24.3 a 252 short 0 unv 0 exits 0 age 0.0031 trip None
+0.72968 0.00062 On PoseStream x [-8.14, 2.585, 33.243, 1.575, 4.895, -0.0] v 24.4 a 250 short 0 unv 0 exits 0 age 0.0037 trip None
+0.73031 0.00062 On PoseStream x [-8.124, 2.602, 33.246, 1.585, 4.885, -0.0] v 24.6 a 252 short 0 unv 0 exits 0 age 0.0044 trip None
+0.73093 0.00062 On PoseStream x [-8.108, 2.62, 33.25, 1.596, 4.875, -0.0] v 24.7 a 252 short 0 unv 0 exits 0 age 0.0050 trip None
+0.73156 0.00062 On PoseStream x [-8.092, 2.638, 33.253, 1.607, 4.865, -0.0] v 24.9 a 252 short 0 unv 0 exits 0 age 0.0056 trip None
+0.73218 0.00062 On PoseStream x [-8.076, 2.655, 33.257, 1.618, 4.855, -0.0] v 25.1 a 250 short 0 unv 0 exits 0 age 0.0062 trip None
+0.73280 0.00062 On PoseStream x [-8.06, 2.673, 33.261, 1.629, 4.844, -0.0] v 25.2 a 252 short 0 unv 0 exits 0 age 0.0069 trip None
+0.73343 0.00062 On PoseStream x [-8.043, 2.691, 33.265, 1.64, 4.834, -0.0] v 25.4 a 250 short 0 unv 0 exits 0 age 0.0075 trip None
+0.73405 0.00062 On PoseStream x [-8.027, 2.709, 33.268, 1.651, 4.824, -0.0] v 25.5 a 252 short 0 unv 0 exits 0 age 0.0081 trip None
+0.73468 0.00062 On PoseStream x [-8.01, 2.727, 33.272, 1.662, 4.813, -0.0] v 25.7 a 250 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.73530 0.00062 On PoseStream x [-7.994, 2.746, 33.276, 1.673, 4.803, -0.0] v 25.8 a 252 short 0 unv 0 exits 0 age 0.0006 trip None
+0.73592 0.00062 On PoseStream x [-7.977, 2.764, 33.28, 1.685, 4.792, -0.0] v 26.0 a 250 short 0 unv 0 exits 0 age 0.0012 trip None
+0.73655 0.00062 On PoseStream x [-7.96, 2.782, 33.283, 1.696, 4.782, -0.0] v 26.2 a 252 short 0 unv 0 exits 0 age 0.0019 trip None
+0.73717 0.00062 On PoseStream x [-7.943, 2.801, 33.287, 1.707, 4.771, -0.0] v 26.3 a 248 short 0 unv 0 exits 0 age 0.0025 trip None
+0.73780 0.00062 On PoseStream x [-7.926, 2.82, 33.291, 1.719, 4.76, -0.0] v 26.5 a 252 short 0 unv 0 exits 0 age 0.0031 trip None
+0.73842 0.00062 On PoseStream x [-7.909, 2.839, 33.295, 1.73, 4.75, -0.0] v 26.6 a 252 short 0 unv 0 exits 0 age 0.0037 trip None
+0.73904 0.00062 On PoseStream x [-7.891, 2.858, 33.299, 1.742, 4.739, -0.0] v 26.8 a 248 short 0 unv 0 exits 0 age 0.0044 trip None
+0.73967 0.00062 On PoseStream x [-7.874, 2.877, 33.303, 1.754, 4.728, -0.0] v 26.9 a 250 short 0 unv 0 exits 0 age 0.0050 trip None
+0.74029 0.00062 On PoseStream x [-7.856, 2.896, 33.307, 1.766, 4.717, -0.0] v 27.1 a 250 short 0 unv 0 exits 0 age 0.0056 trip None
+0.74092 0.00062 On PoseStream x [-7.839, 2.915, 33.311, 1.778, 4.706, -0.0] v 27.2 a 252 short 0 unv 0 exits 0 age 0.0062 trip None
+0.74154 0.00062 On PoseStream x [-7.821, 2.935, 33.315, 1.789, 4.695, -0.0] v 27.4 a 248 short 0 unv 0 exits 0 age 0.0069 trip None
+0.74216 0.00062 On PoseStream x [-7.803, 2.954, 33.319, 1.801, 4.683, -0.0] v 27.6 a 250 short 0 unv 0 exits 0 age 0.0075 trip None
+0.74279 0.00062 On PoseStream x [-7.785, 2.974, 33.323, 1.814, 4.672, -0.0] v 27.7 a 250 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.74341 0.00062 On PoseStream x [-7.767, 2.994, 33.327, 1.826, 4.661, -0.0] v 27.9 a 250 short 0 unv 0 exits 0 age 0.0006 trip None
+0.74404 0.00062 On PoseStream x [-7.749, 3.014, 33.331, 1.838, 4.649, -0.0] v 28.0 a 248 short 0 unv 0 exits 0 age 0.0012 trip None
+0.74466 0.00062 On PoseStream x [-7.73, 3.034, 33.335, 1.85, 4.638, -0.0] v 28.2 a 250 short 0 unv 0 exits 0 age 0.0019 trip None
+0.74528 0.00062 On PoseStream x [-7.712, 3.054, 33.34, 1.863, 4.626, -0.0] v 28.3 a 250 short 0 unv 0 exits 0 age 0.0025 trip None
+0.74591 0.00062 On PoseStream x [-7.693, 3.074, 33.344, 1.875, 4.615, -0.0] v 28.5 a 250 short 0 unv 0 exits 0 age 0.0031 trip None
+0.74653 0.00062 On PoseStream x [-7.675, 3.094, 33.348, 1.888, 4.603, -0.0] v 28.6 a 246 short 0 unv 0 exits 0 age 0.0037 trip None
+0.74716 0.00062 On PoseStream x [-7.656, 3.115, 33.352, 1.9, 4.591, -0.0] v 28.8 a 252 short 0 unv 0 exits 0 age 0.0044 trip None
+0.74778 0.00062 On PoseStream x [-7.637, 3.135, 33.356, 1.913, 4.58, -0.0] v 29.0 a 246 short 0 unv 0 exits 0 age 0.0050 trip None
+0.74840 0.00062 On PoseStream x [-7.618, 3.156, 33.361, 1.926, 4.568, -0.0] v 29.1 a 252 short 0 unv 0 exits 0 age 0.0056 trip None
+0.74903 0.00062 On PoseStream x [-7.599, 3.177, 33.365, 1.938, 4.556, -0.0] v 29.3 a 246 short 0 unv 0 exits 0 age 0.0062 trip None
+0.74965 0.00062 On PoseStream x [-7.58, 3.198, 33.369, 1.951, 4.544, -0.0] v 29.4 a 250 short 0 unv 0 exits 0 age 0.0069 trip None
+0.75028 0.00062 On PoseStream x [-7.561, 3.219, 33.374, 1.964, 4.532, -0.0] v 29.6 a 246 short 0 unv 0 exits 0 age 0.0075 trip None
+0.75090 0.00062 On PoseStream x [-7.542, 3.24, 33.378, 1.977, 4.52, -0.0] v 29.7 a 250 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.75152 0.00062 On PoseStream x [-7.522, 3.261, 33.382, 1.99, 4.507, -0.0] v 29.9 a 248 short 0 unv 0 exits 0 age 0.0006 trip None
+0.75215 0.00062 On PoseStream x [-7.503, 3.283, 33.387, 2.003, 4.495, -0.0] v 30.0 a 248 short 0 unv 0 exits 0 age 0.0012 trip None
+0.75277 0.00062 On PoseStream x [-7.483, 3.304, 33.391, 2.017, 4.483, -0.0] v 30.2 a 250 short 0 unv 0 exits 0 age 0.0019 trip None
+0.75340 0.00062 On PoseStream x [-7.463, 3.326, 33.396, 2.03, 4.47, -0.0] v 30.3 a 246 short 0 unv 0 exits 0 age 0.0025 trip None
+0.75402 0.00062 On PoseStream x [-7.443, 3.348, 33.4, 2.043, 4.458, -0.0] v 30.5 a 246 short 0 unv 0 exits 0 age 0.0031 trip None
+0.75464 0.00062 On PoseStream x [-7.423, 3.369, 33.405, 2.057, 4.445, -0.0] v 30.7 a 250 short 0 unv 0 exits 0 age 0.0037 trip None
+0.75527 0.00062 On PoseStream x [-7.403, 3.391, 33.409, 2.07, 4.433, -0.0] v 30.8 a 246 short 0 unv 0 exits 0 age 0.0044 trip None
+0.75589 0.00062 On PoseStream x [-7.383, 3.414, 33.414, 2.084, 4.42, -0.0] v 31.0 a 250 short 0 unv 0 exits 0 age 0.0050 trip None
+0.75652 0.00062 On PoseStream x [-7.363, 3.436, 33.418, 2.097, 4.407, -0.0] v 31.1 a 243 short 0 unv 0 exits 0 age 0.0056 trip None
+0.75714 0.00062 On PoseStream x [-7.342, 3.458, 33.423, 2.111, 4.395, -0.0] v 31.3 a 250 short 0 unv 0 exits 0 age 0.0062 trip None
+0.75776 0.00062 On PoseStream x [-7.322, 3.48, 33.428, 2.125, 4.382, -0.0] v 31.4 a 243 short 0 unv 0 exits 0 age 0.0069 trip None
+0.75839 0.00062 On PoseStream x [-7.301, 3.503, 33.432, 2.139, 4.369, -0.0] v 31.6 a 250 short 0 unv 0 exits 0 age 0.0075 trip None
+0.75901 0.00062 On PoseStream x [-7.281, 3.526, 33.437, 2.153, 4.356, -0.0] v 31.7 a 246 short 0 unv 0 exits 0 age 0.0081 trip None
+0.75964 0.00062 On PoseStream x [-7.26, 3.549, 33.442, 2.167, 4.343, -0.0] v 31.9 a 246 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.76026 0.00062 On PoseStream x [-7.239, 3.571, 33.447, 2.181, 4.33, -0.0] v 32.0 a 246 short 0 unv 0 exits 0 age 0.0006 trip None
+0.76088 0.00062 On PoseStream x [-7.218, 3.594, 33.451, 2.195, 4.316, -0.0] v 32.2 a 248 short 0 unv 0 exits 0 age 0.0012 trip None
+0.76151 0.00062 On PoseStream x [-7.197, 3.618, 33.456, 2.209, 4.303, -0.0] v 32.4 a 243 short 0 unv 0 exits 0 age 0.0019 trip None
+0.76213 0.00062 On PoseStream x [-7.175, 3.641, 33.461, 2.223, 4.29, -0.0] v 32.5 a 248 short 0 unv 0 exits 0 age 0.0025 trip None
+0.76276 0.00062 On PoseStream x [-7.154, 3.664, 33.466, 2.238, 4.276, -0.0] v 32.7 a 246 short 0 unv 0 exits 0 age 0.0031 trip None
+0.76338 0.00062 On PoseStream x [-7.133, 3.688, 33.471, 2.252, 4.263, -0.0] v 32.8 a 246 short 0 unv 0 exits 0 age 0.0037 trip None
+0.76400 0.00062 On PoseStream x [-7.111, 3.711, 33.475, 2.267, 4.249, -0.0] v 33.0 a 246 short 0 unv 0 exits 0 age 0.0044 trip None
+0.76463 0.00062 On PoseStream x [-7.089, 3.735, 33.48, 2.281, 4.236, -0.0] v 33.1 a 246 short 0 unv 0 exits 0 age 0.0050 trip None
+0.76525 0.00062 On PoseStream x [-7.068, 3.759, 33.485, 2.296, 4.222, -0.0] v 33.3 a 243 short 0 unv 0 exits 0 age 0.0056 trip None
+0.76588 0.00062 On PoseStream x [-7.046, 3.783, 33.49, 2.311, 4.209, -0.0] v 33.4 a 248 short 0 unv 0 exits 0 age 0.0062 trip None
+0.76650 0.00062 On PoseStream x [-7.024, 3.807, 33.495, 2.325, 4.195, -0.0] v 33.6 a 243 short 0 unv 0 exits 0 age 0.0069 trip None
+0.76712 0.00062 On PoseStream x [-7.002, 3.831, 33.5, 2.34, 4.181, -0.0] v 33.7 a 243 short 0 unv 0 exits 0 age 0.0075 trip None
+0.76775 0.00062 On PoseStream x [-6.979, 3.855, 33.505, 2.355, 4.167, -0.0] v 33.9 a 246 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.76837 0.00062 On PoseStream x [-6.957, 3.88, 33.51, 2.37, 4.153, -0.0] v 34.0 a 246 short 0 unv 0 exits 0 age 0.0006 trip None
+0.76900 0.00062 On PoseStream x [-6.935, 3.904, 33.515, 2.385, 4.139, -0.0] v 34.2 a 243 short 0 unv 0 exits 0 age 0.0012 trip None
+0.76962 0.00062 On PoseStream x [-6.912, 3.929, 33.52, 2.4, 4.125, -0.0] v 34.3 a 246 short 0 unv 0 exits 0 age 0.0019 trip None
+0.77024 0.00062 On PoseStream x [-6.889, 3.954, 33.526, 2.416, 4.111, -0.0] v 34.5 a 241 short 0 unv 0 exits 0 age 0.0025 trip None
+0.77087 0.00062 On PoseStream x [-6.867, 3.979, 33.531, 2.431, 4.096, -0.0] v 34.6 a 248 short 0 unv 0 exits 0 age 0.0031 trip None
+0.77149 0.00062 On PoseStream x [-6.844, 4.004, 33.536, 2.446, 4.082, -0.0] v 34.8 a 241 short 0 unv 0 exits 0 age 0.0037 trip None
+0.77212 0.00062 On PoseStream x [-6.821, 4.029, 33.541, 2.462, 4.068, -0.0] v 34.9 a 243 short 0 unv 0 exits 0 age 0.0044 trip None
+0.77274 0.00062 On PoseStream x [-6.798, 4.054, 33.546, 2.477, 4.053, -0.0] v 35.1 a 246 short 0 unv 0 exits 0 age 0.0050 trip None
+0.77336 0.00062 On PoseStream x [-6.775, 4.079, 33.551, 2.493, 4.039, -0.0] v 35.3 a 241 short 0 unv 0 exits 0 age 0.0056 trip None
+0.77399 0.00062 On PoseStream x [-6.751, 4.105, 33.557, 2.508, 4.024, -0.0] v 35.4 a 243 short 0 unv 0 exits 0 age 0.0062 trip None
+0.77461 0.00062 On PoseStream x [-6.728, 4.13, 33.562, 2.524, 4.009, -0.0] v 35.6 a 246 short 0 unv 0 exits 0 age 0.0069 trip None
+0.77524 0.00062 On PoseStream x [-6.704, 4.156, 33.567, 2.54, 3.995, -0.0] v 35.7 a 241 short 0 unv 0 exits 0 age 0.0075 trip None
+0.77586 0.00062 On PoseStream x [-6.681, 4.182, 33.573, 2.556, 3.98, -0.0] v 35.9 a 241 short 0 unv 0 exits 0 age 0.0081 trip None
+0.77648 0.00062 On PoseStream x [-6.657, 4.208, 33.578, 2.572, 3.965, -0.0] v 36.0 a 246 short 0 unv 0 exits 0 age 0.0087 trip None
+  target [16.737, 29.806, 38.869, 18.3, -10.703, 0.0] off 0.0000 taken true
+0.77711 0.00062 On PoseStream x [-6.633, 4.234, 33.583, 2.588, 3.95, -0.0] v 36.2 a 241 short 0 unv 0 exits 0 age 0.0006 trip None
+0.77773 0.00062 On PoseStream x [-6.609, 4.26, 33.589, 2.604, 3.935, -0.0] v 36.3 a 241 short 0 unv 0 exits 0 age 0.0012 trip None
+0.77836 0.00062 On PoseStream x [-6.585, 4.286, 33.594, 2.62, 3.92, -0.0] v 36.5 a 243 short 0 unv 0 exits 0 age 0.0019 trip None
+0.77898 0.00062 On PoseStream x [-6.561, 4.313, 33.6, 2.636, 3.905, -0.0] v 36.6 a 243 short 0 unv 0 exits 0 age 0.0025 trip None
+0.77960 0.00062 On PoseStream x [-6.537, 4.339, 33.605, 2.653, 3.89, -0.0] v 36.8 a 239 short 0 unv 0 exits 0 age 0.0031 trip None
+0.78023 0.00062 On PoseStream x [-6.513, 4.366, 33.611, 2.669, 3.874, -0.0] v 36.9 a 246 short 0 unv 0 exits 0 age 0.0037 trip None
+0.78085 0.00062 On PoseStream x [-6.488, 4.393, 33.616, 2.685, 3.859, -0.0] v 37.1 a 239 short 0 unv 0 exits 0 age 0.0044 trip None
+0.78148 0.00062 On PoseStream x [-6.464, 4.42, 33.622, 2.702, 3.844, -0.0] v 37.2 a 241 short 0 unv 0 exits 0 age 0.0050 trip None
+0.78210 0.00062 On PoseStream x [-6.439, 4.447, 33.627, 2.718, 3.828, -0.0] v 37.4 a 241 short 0 unv 0 exits 0 age 0.0056 trip None
+0.78272 0.00062 On PoseStream x [-6.414, 4.474, 33.633, 2.735, 3.813, -0.0] v 37.5 a 243 short 0 unv 0 exits 0 age 0.0062 trip None
+0.78335 0.00062 On PoseStream x [-6.389, 4.501, 33.639, 2.752, 3.797, -0.0] v 37.7 a 239 short 0 unv 0 exits 0 age 0.0069 trip None
+0.78397 0.00062 On PoseStream x [-6.364, 4.528, 33.644, 2.769, 3.781, -0.0] v 37.8 a 241 short 0 unv 0 exits 0 age 0.0075 trip None
+0.78460 0.00062 On PoseStream x [-6.339, 4.556, 33.65, 2.786, 3.766, -0.0] v 38.0 a 241 short 0 unv 0 exits 0 age 0.0081 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.78522 0.00062 On PoseStream x [-6.314, 4.583, 33.656, 2.803, 3.75, -0.0] v 38.1 a 241 short 0 unv 0 exits 0 age 0.0087 trip None
+0.78584 0.00062 On PoseStream x [-6.289, 4.611, 33.661, 2.82, 3.734, -0.0] v 38.3 a 239 short 0 unv 0 exits 0 age 0.0094 trip None
+0.78647 0.00062 On PoseStream x [-6.263, 4.639, 33.667, 2.837, 3.718, -0.0] v 38.4 a 241 short 0 unv 0 exits 0 age 0.0100 trip None
+0.78709 0.00062 On PoseStream x [-6.238, 4.667, 33.673, 2.854, 3.702, -0.0] v 38.6 a 241 short 0 unv 0 exits 0 age 0.0106 trip None
+0.78772 0.00062 On PoseStream x [-6.212, 4.695, 33.679, 2.871, 3.686, -0.0] v 38.7 a 239 short 0 unv 0 exits 0 age 0.0112 trip None
+0.78834 0.00062 On PoseStream x [-6.186, 4.723, 33.685, 2.888, 3.67, -0.0] v 38.9 a 241 short 0 unv 0 exits 0 age 0.0119 trip None
+0.78896 0.00062 On PoseStream x [-6.16, 4.751, 33.69, 2.906, 3.653, -0.0] v 39.0 a 241 short 0 unv 0 exits 0 age 0.0125 trip None
+0.78959 0.00062 On PoseStream x [-6.134, 4.78, 33.696, 2.923, 3.637, -0.0] v 39.2 a 241 short 0 unv 0 exits 0 age 0.0131 trip None
+0.79021 0.00062 On PoseStream x [-6.108, 4.808, 33.702, 2.941, 3.621, -0.0] v 39.3 a 243 short 0 unv 0 exits 0 age 0.0137 trip None
+0.79084 0.00062 On PoseStream x [-6.082, 4.837, 33.708, 2.958, 3.604, -0.0] v 39.5 a 239 short 0 unv 0 exits 0 age 0.0144 trip None
+0.79146 0.00062 On PoseStream x [-6.056, 4.866, 33.714, 2.976, 3.588, -0.0] v 39.6 a 243 short 0 unv 0 exits 0 age 0.0150 trip None
+0.79208 0.00062 On PoseStream x [-6.029, 4.895, 33.72, 2.994, 3.571, -0.0] v 39.8 a 243 short 0 unv 0 exits 0 age 0.0156 trip None
+0.79271 0.00062 On PoseStream x [-6.003, 4.924, 33.726, 3.012, 3.555, -0.0] v 39.9 a 241 short 0 unv 0 exits 0 age 0.0162 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.79333 0.00062 On PoseStream x [-5.976, 4.953, 33.732, 3.03, 3.538, -0.0] v 40.1 a 243 short 0 unv 0 exits 0 age 0.0168 trip None
+0.79396 0.00062 On PoseStream x [-5.95, 4.982, 33.738, 3.048, 3.521, -0.0] v 40.2 a 246 short 0 unv 0 exits 0 age 0.0175 trip None
+0.79458 0.00062 On PoseStream x [-5.923, 5.012, 33.744, 3.066, 3.504, -0.0] v 40.4 a 241 short 0 unv 0 exits 0 age 0.0181 trip None
+0.79520 0.00062 On PoseStream x [-5.896, 5.041, 33.75, 3.084, 3.488, -0.0] v 40.5 a 243 short 0 unv 0 exits 0 age 0.0187 trip None
+0.79583 0.00062 On PoseStream x [-5.869, 5.071, 33.756, 3.102, 3.471, -0.0] v 40.7 a 246 short 0 unv 0 exits 0 age 0.0193 trip None
+0.79645 0.00062 On PoseStream x [-5.841, 5.1, 33.763, 3.12, 3.454, -0.0] v 40.8 a 243 short 0 unv 0 exits 0 age 0.0200 trip None
+0.79708 0.00062 On PoseStream x [-5.814, 5.13, 33.769, 3.138, 3.436, -0.0] v 41.0 a 246 short 0 unv 0 exits 0 age 0.0206 trip None
+0.79770 0.00062 On PoseStream x [-5.787, 5.16, 33.775, 3.157, 3.419, -0.0] v 41.1 a 246 short 0 unv 0 exits 0 age 0.0212 trip None
+0.79832 0.00062 On PoseStream x [-5.759, 5.19, 33.781, 3.175, 3.402, -0.0] v 41.2 a 246 short 0 unv 0 exits 0 age 0.0218 trip None
+0.79895 0.00062 On PoseStream x [-5.732, 5.22, 33.787, 3.194, 3.385, -0.0] v 41.4 a 246 short 0 unv 0 exits 0 age 0.0225 trip None
+0.79957 0.00062 On PoseStream x [-5.704, 5.251, 33.794, 3.213, 3.367, -0.0] v 41.5 a 246 short 0 unv 0 exits 0 age 0.0231 trip None
+0.80020 0.00062 On PoseStream x [-5.676, 5.281, 33.8, 3.231, 3.35, -0.0] v 41.7 a 246 short 0 unv 0 exits 0 age 0.0237 trip None
+0.80082 0.00062 On PoseStream x [-5.648, 5.312, 33.806, 3.25, 3.332, -0.0] v 41.8 a 248 short 0 unv 0 exits 0 age 0.0243 trip None
+0.80144 0.00062 On PoseStream x [-5.62, 5.342, 33.813, 3.269, 3.315, -0.0] v 42.0 a 246 short 0 unv 0 exits 0 age 0.0250 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.80207 0.00062 On PoseStream x [-5.592, 5.373, 33.819, 3.288, 3.297, -0.0] v 42.1 a 248 short 0 unv 0 exits 0 age 0.0256 trip None
+0.80269 0.00062 On PoseStream x [-5.564, 5.404, 33.825, 3.307, 3.279, -0.0] v 42.3 a 248 short 0 unv 0 exits 0 age 0.0262 trip None
+0.80332 0.00062 On PoseStream x [-5.535, 5.435, 33.832, 3.326, 3.262, -0.0] v 42.4 a 250 short 0 unv 0 exits 0 age 0.0268 trip None
+0.80394 0.00062 On PoseStream x [-5.507, 5.466, 33.838, 3.345, 3.244, -0.0] v 42.6 a 246 short 0 unv 0 exits 0 age 0.0275 trip None
+0.80456 0.00062 On PoseStream x [-5.478, 5.498, 33.845, 3.364, 3.226, -0.0] v 42.7 a 250 short 0 unv 0 exits 0 age 0.0281 trip None
+0.80519 0.00062 On PoseStream x [-5.45, 5.529, 33.851, 3.384, 3.208, -0.0] v 42.9 a 248 short 0 unv 0 exits 0 age 0.0287 trip None
+0.80581 0.00062 On PoseStream x [-5.421, 5.561, 33.858, 3.403, 3.19, -0.0] v 43.0 a 250 short 0 unv 0 exits 0 age 0.0293 trip None
+0.80644 0.00062 On PoseStream x [-5.392, 5.592, 33.864, 3.422, 3.172, -0.0] v 43.2 a 248 short 0 unv 0 exits 0 age 0.0300 trip None
+0.80706 0.00062 On PoseStream x [-5.363, 5.624, 33.871, 3.442, 3.153, -0.0] v 43.3 a 252 short 0 unv 0 exits 0 age 0.0306 trip None
+0.80768 0.00062 On PoseStream x [-5.334, 5.656, 33.877, 3.462, 3.135, -0.0] v 43.5 a 248 short 0 unv 0 exits 0 age 0.0312 trip None
+0.80831 0.00062 On PoseStream x [-5.304, 5.688, 33.884, 3.481, 3.117, -0.0] v 43.6 a 252 short 0 unv 0 exits 0 age 0.0318 trip None
+0.80893 0.00062 On PoseStream x [-5.275, 5.72, 33.891, 3.501, 3.098, -0.0] v 43.7 a 250 short 0 unv 0 exits 0 age 0.0324 trip None
+0.80956 0.00062 On PoseStream x [-5.246, 5.752, 33.897, 3.521, 3.08, -0.0] v 43.9 a 252 short 0 unv 0 exits 0 age 0.0331 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.81018 0.00062 On PoseStream x [-5.216, 5.785, 33.904, 3.541, 3.061, -0.0] v 44.0 a 252 short 0 unv 0 exits 0 age 0.0337 trip None
+0.81080 0.00062 On PoseStream x [-5.186, 5.817, 33.911, 3.561, 3.043, -0.0] v 44.2 a 250 short 0 unv 0 exits 0 age 0.0343 trip None
+0.81143 0.00062 On PoseStream x [-5.157, 5.85, 33.917, 3.581, 3.024, -0.0] v 44.3 a 254 short 0 unv 0 exits 0 age 0.0349 trip None
+0.81205 0.00062 On PoseStream x [-5.127, 5.883, 33.924, 3.601, 3.005, -0.0] v 44.5 a 250 short 0 unv 0 exits 0 age 0.0356 trip None
+0.81268 0.00062 On PoseStream x [-5.097, 5.915, 33.931, 3.621, 2.987, -0.0] v 44.6 a 254 short 0 unv 0 exits 0 age 0.0362 trip None
+0.81330 0.00062 On PoseStream x [-5.066, 5.948, 33.938, 3.641, 2.968, -0.0] v 44.8 a 252 short 0 unv 0 exits 0 age 0.0368 trip None
+0.81392 0.00062 On PoseStream x [-5.036, 5.981, 33.945, 3.662, 2.949, -0.0] v 44.9 a 254 short 0 unv 0 exits 0 age 0.0374 trip None
+0.81455 0.00062 On PoseStream x [-5.006, 6.015, 33.951, 3.682, 2.93, -0.0] v 45.1 a 254 short 0 unv 0 exits 0 age 0.0381 trip None
+0.83955 0.02500 On PoseStream x [-3.698, 7.445, 34.247, 4.561, 2.11, -0.0] v 48.0 a 257 short 0 unv 0 exits 0 age 0.0631 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.86455 0.02500 On PoseStream x [-2.21, 9.074, 34.584, 5.562, 1.177, -0.0] v 53.5 a 267 short 0 unv 0 exits 0 age 0.0881 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.88955 0.02500 On PoseStream x [-0.535, 10.907, 34.963, 6.688, 0.126, -0.0] v 58.8 a 286 short 0 unv 0 exits 0 age 0.1131 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.91455 0.02500 On PoseStream x [1.337, 12.955, 35.386, 7.946, -1.047, -0.0] v 65.2 a 310 short 0 unv 0 exits 0 age 0.1381 trip None
+  target [26.029, 22.1, 38.854, 13.463, -16.377, 0.0] off 0.0000 taken true
+0.93955 0.02500 On PoseStream x [3.418, 15.231, 35.856, 9.345, -2.352, -0.0] v 73.7 a 341 short 0 unv 0 exits 0 age 0.1631 trip None
+  target [-33.054, 9.087, 38.906, 5.493, 20.476, 0.0] off 0.0000 taken true
+0.96455 0.02500 On Hold x [5.668, 17.694, 36.365, 10.858, -3.762, -0.0] v 0.0 a 0 short 0 unv 0 exits 0 age NaN trip Some(Jump { gap_deg: 2.0296585742594466, limit_deg: 2.0, ticks: 19.99999999999318, from_reads: false })
+  say Some(21.2)
+seed 1 gaps 6 kind 1 trims false [6 x29 keep false] [4 x23 keep true]k Some("engine: the host's angles jumped 2.0 deg (> 2.0 deg) from the last tick's angles in 20.0 ticks") t 0.9645 dt 0.02500 mode Hold v before 73.7 short+0 unver+0 exits+0
