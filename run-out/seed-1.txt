@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:23:08.700+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== whole | seed 1 | est off rms 2.07 max 7.5 mm, none 0%; ball farthest 67 mm, gone None; tilt max 8.8; unposed 0; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T20:24:37.677+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 819 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== both late by 0-60 ms | seed 1 | est off rms 2.10 max 7.6 mm, none 0%; ball farthest 66 mm, gone None; tilt max 8.6; unposed 0; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T20:26:09.674+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== both held 150 ms twice a second | seed 1 | est off rms 2.33 max 8.0 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.4; unposed 75; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T20:27:28.787+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut | seed 1 | est off rms 2.30 max 8.0 mm, none 0%; ball farthest 66 mm, gone None; tilt max 8.4; unposed 0; ended done ok False not ok: {'overrun': 2.0579}; holds True trips 0
+.{"ts": "2026-12-24T20:28:52.265+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 10% lost | seed 1 | est off rms 2.13 max 6.9 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.3; unposed 223; ended done ok False not ok: {'overrun': 2.5574}; holds True trips 0
+.{"ts": "2026-12-24T20:30:12.693+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 30% lost | seed 1 | est off rms 2.22 max 6.5 mm, none 0%; ball farthest 67 mm, gone None; tilt max 7.5; unposed 770; ended done ok False not ok: {'overrun': 1.3325, 'seen after f': 0.7332256078793475, 'ball held, 2': 0.65}; holds True trips 0
+.{"ts": "2026-12-24T20:31:40.620+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 70% lost | seed 1 | est off rms 16.88 max 44.6 mm, none 76%; ball farthest 240 mm, gone 2.03; tilt max 19.9; unposed 198; ended done ok False not ok: {'overrun': 1.2071, 'seen after f': 0.16032943349753692, 'ball held, 2': 0.0}; holds True trips 0
+.
+7 passed in 589.50s (0:09:49)
