@@ -49,7 +49,7 @@ class Ball:
     ex: float = 0.0  # tangential restitution of a gripping impact (plant/impact.py)
     mu_s: float = 0.4  # static: MuJoCo's contact friction (rolling, resting)
     roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius (kinetic: plant/rolling.py)
-    roll_s: float = 0.0  # m; the resistance a ball at rest breaks loose from (≥ roll; 0: roll, no breakaway)
+    roll_s: float = 0.0  # m; the resistance a ball that has lain breaks loose from (≥ roll; 0: roll, no breakaway)
     spin: float = 1e-4  # m
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; plant/hit.py)
@@ -88,8 +88,8 @@ BALLS = {
     # Am. J. Phys. 70, 482 (2002), a tennis ball's horizontal restitution ≈ 0 when it grips); μ_s 0.6; Cd 0.55 (Mehta &
     # Pallis 2001, Sports Eng. 4, 177: fuzzy ball, Re 10⁵); contact ~5 ms on a rigid face (Cross 1999, Sports Eng. 2,
     # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
-    # roll_s 2.3e-3 m = breakaway 3.9° (#644): the one value at which the closed-loop SIM ball stalls where 14 REAL balance trials did
-    # (median 8.5 mm from the target, range 6.3–11.4); the REAL breakaway differs by spot, so one value is a compromise (docs/simulation.md).
+    # roll 6e-4 m = 1.0°; roll_s 4.2e-3 m = breakaway 7.2°: the REAL ball laid on the plate before a trial left at 6.6–7.2° (12-24). One that
+    # has just stopped goes on at far less (plant/rolling.py AGE_S); the breakaway differs by spot too (docs/simulation.md).
     "tennis": Ball(
         "tennis",
         0.0335,
@@ -100,7 +100,7 @@ BALLS = {
         ex=0.0,
         mu_s=0.6,
         roll=6e-4,
-        roll_s=2.3e-3,
+        roll_s=4.2e-3,
         cd=0.55,
         tau=5.0e-3,
         tau_v=10.0,
