@@ -22,7 +22,7 @@ from host.served import realball, realcmd, realsensor
 from host.served.realsensor import RealSensor
 from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
-from tests.livestub import live_stub, runner_stub, session_stub
+from tests.livestub import host_stub, live_stub, runner_stub, session_stub
 from tests.test_camd import FakeSrc
 from tests.test_camera_hold import Camd as FakeCamd
 from tests.waiting import holds_within
@@ -123,6 +123,14 @@ def test_sense_says_how_far_the_nearest_command_is_where_the_plates_pose_is_work
     with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, _, _):
         known, worked_out = realball.ball(_session(sensor)), realball.ball(_session(sensor, age=0.0312))
     assert "pose_age_ms" not in known and worked_out["pose_age_ms"] == 31.2 and worked_out["on_plate"], worked_out
+
+
+def test_the_plate_as_the_encoders_read_it_is_not_said_to_be_worked_out_from_a_command(monkeypatch):
+    """The drives are off: no command tells where the plate is, its encoders do."""
+    monkeypatch.setattr(realball, "measured_plate", lambda host: (np.eye(3), CENTER))
+    session = session_stub(runner=runner_stub(sensor=None), host=host_stub(power="off"))
+    got = realball._plate(session, 0.0)
+    assert got is not None and got[2] == 0.0
 
 
 def test_sense_says_why_there_is_no_position_where_the_plates_pose_is_not_known(tmp_path, monkeypatch):
@@ -274,8 +282,9 @@ def test_sense_prefers_the_ball_on_the_plate_over_an_off_plate_candidate(monkeyp
     xy, radius = (30.0, -20.0), 20.0
     picture = _picture(cam, xy, radius)
     _snap_of(picture, monkeypatch)
-    got = realball.ball(_session(_sensor_with_off_plate_newest(cam, picture)))
+    got = realball.ball(_session(_sensor_with_off_plate_newest(cam, picture), age=0.0312))
     assert got.get("seen") and got.get("on_plate"), got
+    assert got["pose_age_ms"] == 31.2, got  # (the plate it is read on was worked out: said here too)
     assert np.hypot(got["xy_mm"][0] - xy[0], got["xy_mm"][1] - xy[1]) < 1.5, got
 
 
