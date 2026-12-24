@@ -196,7 +196,7 @@ class RtRunner:
                     ok = [(s.qok >> i) & 1 for i in range(6)]
                     st_t = [s.t_read[i] if ok[i] else nan for i in range(6)]
                     q_r = [s.q_read[i] if ok[i] else nan for i in range(6)]
-                    rec.record_tick(t, theta, s.q_cmd, s.pose, st_t, q_r)
+                    rec.record_tick(t, theta, s.q_cmd, s.pose, st_t, q_r, s.aim_age_ms)
 
     def _z_geom(self) -> np.ndarray:
         ik, cad = self.host.ik, self.host.cad

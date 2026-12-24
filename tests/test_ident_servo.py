@@ -135,5 +135,5 @@ def test_the_run_is_bitwise_reproducible_across_processes():
     with procpool.pool(2) as ex:
         a, b = ex.map(slow_run, [0, 1])
     assert a.keys() == b.keys()
-    bad = [k for k in a if not np.array_equal(a[k], b[k])]
+    bad = [k for k in a if not np.array_equal(a[k], b[k], equal_nan=True)]
     assert not bad, bad
