@@ -1,0 +1,21 @@
+..................F
+=================================== FAILURES ===================================
+_ test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection[True] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd701f4fa10>
+by_run = True
+
+    @pytest.mark.parametrize("by_run", [True, False])
+    def test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection(monkeypatch, by_run):
+        with Hub(Camd(), monkeypatch) as hub:
+            assert hub.look() is None  # (the first of everything is loaded)
+            hub.rs.unlinger()
+>           assert until(lambda: not readers() and hub.camd.subscribers == 0)
+E           assert False
+E            +  where False = until(<function test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection.<locals>.<lambda> at 0x7fd701f08c20>)
+
+tests/test_camera_life.py:164: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_life.py::test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection[True]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 18 passed, 8 deselected in 31.72s
