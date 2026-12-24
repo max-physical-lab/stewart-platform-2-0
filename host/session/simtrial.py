@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import threading
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -128,8 +129,8 @@ class Trial:
         if s.last is not None and s.t is not None and (not self.cranks or self.cranks[-1][0] != s.t):
             self.cranks.append((s.t, s.last.copy()))
 
-    def run(self, duration: float, log_every: float = 0.005) -> dict:
-        """Run `duration` s on; log truth (the ball also in the world: mm,
+    def run(self, duration: float, log_every: float = 0.005, until: Callable[[], bool] = lambda: False) -> dict:
+        """Run `duration` s on, or to the step after which `until()` holds; log truth (the ball also in the world: mm,
         quaternion), estimate, setpoint and pose, and the machine's joint vector (6×6
         rad: plant/joints.py)."""
         p = self.plant
@@ -139,7 +140,7 @@ class Trial:
         adr = joints.addresses(p.m, p.rig)
         every = round(log_every / p.m.opt.timestep)
         t_end = p.t + duration
-        while p.t < t_end - 1e-12:
+        while p.t < t_end - 1e-12 and not until():
             self.runner.step()
             if p.s % every == 0:
                 b, e = p.ball_state(), self.mode.est.state()

@@ -35,6 +35,16 @@
 - **CI（GitHub Actions，`.github/workflows/tests.yml`）**：每晚 02:00（台北）一台 GitHub hosted arm64 runner 跑預設層加 slow 層整套（不 fan-out、不選測）加 node 測試與 G474 C unit tests；不再每次 push 都跑（12-22：每次約 19 分鐘、一天約 66 次，佔組織 hosted 分鐘一半以上；組織 12-03 曾因 Actions 用量被 flag）。合併前的檢查是 jobdesk 上的 `jobdesk test`／`test:changed`。產物用公開 release `products`（每六小時發布），只配它新鮮的 commit（#1851）：對 main 的 HEAD 新鮮就測 HEAD；否則改測該產物所屬的 commit（產物檔名帶它，到那個 commit 再判一次），整套照跑，run 最後以「main HEAD not swept（不是測試失敗）」的 error 收紅，寫明落後幾個 commit；兩者都不新鮮就不跑 pytest，以「產物缺失（不是測試失敗）」的 error 結束，node 與 G474 測試照跑。只有 Mac 能判定的檔（`.jobdesk.toml` 的 darwin 規則）每晚 03:30 在 felix 的 self-hosted runner 跑（`jobdesk ci-mac`，報告留在該 checkout；產物先驗過對該 commit 新鮮：felix main 的副本、felix 保留的整套與部署建置、公開 release，都不新鮮就不送件。Felix 退出運算池時送件會立即失敗。沒有報告＝缺覆蓋，以「Mac-only coverage missing（不是測試失敗）」的 error 結束，和測試失敗分開；日報列出兩台 jobdesk 紀錄裡最新一次 ci-mac，超過 30 小時沒有結果就列為第一條 FINDING（#1852）。補測：在 oscar 的 checkout `npm run bootstrap` 後 `jobdesk ci-mac`）（#838：felix 同時驅動實機）。失敗名單在 `pytest` check run（junit）；`gh run list --status failure` 列紅。
 - `npm test` — 全套：pytest -m ''（含 slow 層）-n auto + node --test（`tools/node-test.sh`：帶 hwc 的 resolver hook）。不跑，除非使用者要求（CLAUDE.md §4）。
 
+## 球的測試
+
+球的控制怎麼測只有這一套，模擬與實機同一張分級表、同一個裁判。分級表與及格線：`control/balltests.py`（G：目標點換位置）。一次測試＝級數＋種子，同一個種子在每台機器上是同一串指令，由主機的 tick 照自己的時鐘下。
+
+- **爬級**：`uv run python -m evals.balltests G`，每級跑到全過才往上，第一個有失敗的級停下，印一行 `G4` 和第一次失敗（哪一次、第幾秒、出去多遠、當時速度、盤面傾角與落後）。模擬每級 20 次；`--hub real`（經 `jobdesk real`）或 `--hub sim` 每級 3 次，每次錄成 `<record>-<級>-<種子>`。`--from 3 --to 5` 只跑一段，`--runs N`、`--ctl k=v,…` 調整。`--truth rand` 在模擬裡每個種子換一顆主機不認識的球。一級分給幾台機器跑：`uv run python -m evals.balltests G4 --seeds 0-4 > g4-0-4.jsonl` 只跑這幾個種子，每次一行 json（`ok` 過、`void` 無效）。
+- **單一次**：`uv run python -m host.client --hub sim mode balance --test G4 --seed 2 --record NAME`。
+- **一次的三段**：開始（球先回到中央，停穩 0.5 s 才起算，最多等 10 s）、測試本身 24 s、結束（盤面回平）。
+- **判定**：碰護欄一次就失敗。影像看到球的時間不到 95 % 是無效，重跑並計數，不算過也不算敗。
+- **讀回**：`uv run python -m bench.ballrun 'NAME*' -o DIR`：用錄影自己的影像位置重判一次（`test`），附每一步的到點、過衝、穩定時間，以及「要求的位置對球的位置」圖。
+
 ## 球平衡與錄製
 
 報告與錄製的預設輸出在 `<state>` 下：`<state>` = `core/paths.py` 的 `state_dir()`，未設 `SP2_STATE_DIR` 時為 `design/out/`（`-o` 可覆寫）。**校準檔唯一位置 = `<state>/calibration.json`**（`core/paths.py` `calibration_path()`；`SP2_CALIBRATION=<path>` 可整檔覆寫）；其他文件只引用此條，不重述路徑。常駐服務（launchd）設 `SP2_STATE_DIR=~/sp2-state`，寫進 state；felix 的 lane 作業不設它，寫在 worktree 的 `design/out/`，`-o` 由 `tools/run.sh` 拷回 `design/out/<機器>/<短 ref>/`。
@@ -44,6 +54,7 @@
 - `uv run python -m evals.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → `<state>/balance/`（scenarios.json、balance-scenarios.png）。
 - `jobdesk run --why "蒙地卡羅驗證" -- uv run python -m evals.montecarlo -n 200` — 背景送件：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → `<state>/balance/`（montecarlo.json、balance-montecarlo.png）。
 - `jobdesk run --why "<為什麼>" -c 2 -m 2.5 -- uv run python -m evals.servedbalance [--cases a,b,c,d,e] [--seeds 4] [--shard i/k]` — 每趟約 1 分鐘：這份 checkout 的主機、守護程式與模擬板一起跑平衡，從 REAL 12-24 的起始球位開始；每趟一行、每案例一行（成功率、安定時間、rms、最大誤差、擺動、tube 出界）。改控制律或守護程式時用它判斷，前面幾個都不含守護程式。
+- `uv run python -m evals.balltests G` — 球的測試，見下節 → `<state>/balltests/balltests.json`。
 - `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `<state>/balance/`（impact.json）。
 - **錄製（任一機器，經 hub）**：control 頁的 Recorder 視窗（Components → Monitor），或 `uv run python -m host.client --hub sim rec start [--name N]` … `rec end`（任何模式下的整段 session，≤ 120 s；實機驅動器 on 時沒有明確錄製就自動錄，每 120 s 一段，`rec start` 會接手），`runs list`／`runs delete NAME`；一包 = tape＋回放文件＋manifest（architecture〈Session 錄製與錄製目錄〉）。
 - **找紀錄**（在 felix；另一份拷貝加 `--root DIR`）：`SP2_STATE_DIR=~/sp2-state uv run python -m bench.catalog [--commit X] [--fw N] [--machine real|emu] [--who S] [--text 球或目的] [--since YYYY-MM-DD] [--json]`：每條 tape 與線路紀錄一列，目的與球取自 `windows.jsonl` 與 agentbench 索引，沒記的就是沒有。一筆都沒找到時，stderr 說明讀到的每份副本完整到幾點，之後的它不知道。

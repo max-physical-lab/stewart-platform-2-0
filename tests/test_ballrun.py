@@ -1,5 +1,6 @@
-"""bench/ballrun.py: the pushes and target returns of a run, and the video's clock."""
+"""bench/ballrun.py: the test a tape is of, the pushes and goal steps of a run, and the video's clock."""
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -18,10 +19,12 @@ from bench.ballrun import (
     placed,
     pooled,
     pushes,
-    returns,
     summary,
+    judged,
 )
 from bench.ballvideo import clock_offset
+from control.balltests import Program, program
+from host.base.balljudge import judge
 from host.tapes.runlog import RunLog
 
 
@@ -45,20 +48,34 @@ def test_the_video_is_joined_by_the_one_constant_and_another_run_is_refused():
         clock_offset(5000.0 + np.cumsum(rng.uniform(0.006, 0.010, 900)), t)
 
 
-def test_each_return_of_the_target_is_timed_until_the_ball_rests_and_a_return_cut_short_counts_as_none():
-    t = np.arange(0.0, 12.0, 0.01)
-    r = np.interp(t, [0, 2, 3, 4, 5, 8, 9, 10, 12], [0, 0, 60, 60, 0, 0, 60, 60, 40])  # (the second return never rests)
-    moves = ((2.0, 60.0), (4.0, 0.0), (8.0, 60.0), (10.0, 0.0))
-    events = [
-        {"type": "log", "what": "target", "t": 100.0 + when, "fields": {"x": x, "y": 0.0}} for when, x in moves
-    ]  # (a tape's lines)
-    got = returns(events, 100.0, t, r)
-    assert (got["n"], got["recovered"]) == (2, 1)
-    first, second = got["each"]
-    assert first["start_mm"] == 60 and 0.6 < first["back_s"] < 0.8 and second["back_s"] is None
+def kept(p: Program, sightings: np.ndarray, t0: float | None = 100.0, ended: str = "done") -> dict[str, Any]:
+    """A tape's `meta.test` as the hub writes it: the run judged from what the hub saw."""
+    verdict = judge(p, sightings, p.secs if ended == "done" else 3.0, started=t0 is not None, ended=ended)
+    row = {"program": json.loads(json.dumps(p.to_dict())), "t0": t0, "start_s": 1.2, "ended": ended}
+    return {**row, "plate": [[7.0, 11.9, 2.0]], "cap_deg": 12.0, "verdict": verdict}
 
 
-def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_returns():
+def test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program():
+    p = program("G4", 3)
+    t = np.arange(0.0, p.secs, 0.01)
+    home, off = np.zeros((len(t), 2)), np.column_stack([np.where(t > 7.2, 130.0, 0.0), np.zeros_like(t)])
+    meta = kept(p, np.column_stack([t, home]))
+    same = judged(meta, t + 100.0, home)
+    assert same["ok"] and same["said"] == same["hub_said"] == "G4 seed 3: passed" and same["start_s"] == 1.2
+    other = judged(meta, t + 100.0, off)  # (the camera read again says the ball was at the rail)
+    assert not other["ok"] and other["fail"]["at_s"] == pytest.approx(7.21, abs=0.02)
+    assert other["fail"]["tilt_deg"] == 11.9 and "at the rail" in other["said"] and other["hub_said"].endswith("passed")
+
+
+def test_a_test_that_never_began_is_void_on_its_tape_too():
+    p = program("G4", 3)
+    t = np.arange(0.0, 3.0, 0.01)
+    away = np.full((len(t), 2), 50.0)
+    got = judged(kept(p, np.column_stack([t, away]), None, "stopped"), t + 90.0, away)
+    assert got["void"] == "the run ended before its start: stopped" and not got["ok"]
+
+
+def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_tests():
     t = np.array([0.0, 0.1, 0.2, 0.3, 2.0, 2.1])
     xy = np.array([[0.0, 0.0], [np.nan, np.nan], [20.0, 10.0], [np.nan, np.nan], [np.nan, np.nan], [0.0, 0.0]])
     got = placed(t, xy)
@@ -67,17 +84,19 @@ def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_re
         "rail": {"contacts": 1, "secs": 0.5},
         "seen_pct": 90.0,
         "detector_jumps": 1,
-        "returns": {"each": [{"back_s": 0.5, "peak_mm": 40}, {"back_s": None, "peak_mm": 90}]},
     }
-    both = pooled([run, run])
-    assert (
-        both["returns"],
-        both["recovered"],
-        both["back_s"]["median"],
-        both["peak_mm"]["max"],
-        both["detector_jumps"],
-        both["rail"],
-    ) == (4, 2, 0.5, 90.0, 2, {"runs": 2, "contacts": 2, "secs": 1.0})
+    verdicts: list[dict[str, Any]] = [
+        {"test": "G4", "ok": True, "void": None, "said": "G4 seed 0: passed"},
+        {"test": "G4", "ok": False, "void": None, "fail": {}, "said": "G4 seed 1: at the rail"},
+        {"test": "G4", "ok": False, "void": "blind", "said": "G4 seed 2: void, blind"},
+        {"test": "G3", "ok": True, "void": None, "said": "G3 seed 0: passed"},
+    ]
+    both = pooled([run, *({**run, "test": v} for v in verdicts)])
+    assert both["detector_jumps"] == 5 and both["rail"] == {"runs": 5, "contacts": 5, "secs": 2.5}
+    assert both["tests"] == {
+        "G3": {"runs": 1, "passed": 1, "void": 0, "failed": []},
+        "G4": {"runs": 3, "passed": 1, "void": 1, "failed": ["G4 seed 1: at the rail"]},
+    }
 
 
 def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():

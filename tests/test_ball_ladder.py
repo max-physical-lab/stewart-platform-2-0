@@ -1,0 +1,163 @@
+"""evals/balltests.py: the climb over the levels (no plant: the runs are made up) and the commands a hub's runs are."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Callable
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+
+from control.balltests import program
+from evals import balltests as bt
+
+
+def verdict(test: str, seed: int, how: str) -> dict[str, Any]:
+    v: dict[str, Any] = {"test": test, "seed": seed, "ok": how == "ok", "void": "blind" if how == "void" else None}
+    if how == "rail":
+        v["fail"] = {"why": "rail", "at_s": 7.5, "out_mm": 131.0, "speed_mm_s": 300, "unseen_s": 0.01}
+    return v
+
+
+def runs(plan: Callable[[str, int, int], str], made: list[tuple[str, int, int]]) -> bt.Runs:
+    """Runs whose outcome `plan(test, seed, attempt)` says; each one made is kept in `made`."""
+
+    def go(test, seeds, attempt):
+        for s in seeds:
+            made.append((test, s, attempt))
+            yield verdict(test, s, plan(test, s, attempt))
+
+    return go
+
+
+def climb(plan, n=3, first=1, last=6, stop_early=True):
+    made: list[tuple[str, int, int]] = []
+    out = bt.climb("G", first, last, n, runs(plan, made), stop_early=stop_early, say=lambda _: None)
+    return out, made
+
+
+def test_the_climb_ends_at_the_first_level_with_a_failure_and_names_it():
+    out, made = climb(lambda test, s, _: "rail" if (test, s) == ("G4", 1) else "ok")
+    assert out["passed"] == 3 and out["failure"]["seed"] == 1 and out["why"] is None
+    assert made[-1] == ("G4", 1, 0) and len(made) == 11, "a level that has failed is not run on, on a machine"
+    said = bt.line([out], 1)
+    assert said.splitlines()[0] == "G3" and "G4 seed 1: at the rail at 7.5 s, 131 mm out" in said
+
+
+def test_the_simulator_makes_every_run_of_the_level_that_fails():
+    out, made = climb(lambda test, s, _: "rail" if test == "G2" and s < 4 else "ok", n=20, stop_early=False)
+    assert len(made) == 40 and (out["levels"][-1]["passed"], out["levels"][-1]["runs"]) == (16, 20)
+    assert out["passed"] == 1 and out["failure"]["seed"] == 0
+
+
+def test_a_void_run_is_made_again_and_counts_for_neither_side():
+    out, made = climb(lambda test, s, k: "void" if (test, s, k) == ("G2", 1, 0) else "ok", last=2)
+    assert out["passed"] == 2 and out["voids"] == 1 and out["failure"] is None
+    assert made[3:] == [("G2", 0, 0), ("G2", 1, 0), ("G2", 2, 0), ("G2", 1, 1)]
+    assert bt.line([out], 1) == "G2"
+
+
+def test_a_machine_that_cannot_see_the_ball_ends_the_ladder_without_a_failure():
+    out, made = climb(lambda test, s, _: "void" if test == "G2" else "ok")
+    assert out["passed"] == 1 and out["failure"] is None and len(made) == 3 + bt.VOIDS_MAX
+    assert "G2: 3 void runs, the last: blind" in bt.line([out], 1)
+
+
+def test_a_ladder_from_a_later_level_says_so():
+    out, _ = climb(lambda *_: "ok", first=3, last=4)
+    assert bt.line([out], 3) == "G4  (from level 3)"
+    out, _ = climb(lambda *_: "rail", first=3, last=4)
+    assert bt.line([out], 3).startswith("G2  (from level 3)\nG: first failure: G3 seed 0")
+
+
+def test_a_levels_steps_are_pooled_over_its_runs_and_a_hubs_are_not_made_up():
+    step = {"settle_s": 0.6, "overshoot_mm": 2.0, "final_mm": 1.0, "exits": 0}
+    runs = [{**verdict("G1", s, "ok"), "steps": {"n": 1, "each": [step]}} for s in range(3)]
+    row = bt.climb("G", 1, 1, 3, lambda *_: iter(runs), stop_early=False, say=lambda _: None)["levels"][0]
+    assert row["steps"]["settled"] == 3 and row["steps"]["settle_s"]["median"] == 0.6
+    told = [{**verdict("G1", s, "ok"), "steps": {"n": 1, "settled": 1}} for s in range(3)]
+    assert (
+        bt.climb("G", 1, 1, 3, lambda *_: iter(told), stop_early=True, say=lambda _: None)["levels"][0]["steps"] is None
+    )
+
+
+def test_a_part_of_a_level_is_those_seeds_and_no_others_a_line_of_json_each(capsys):
+    made: list[tuple[str, int, int]] = []
+    raw = runs(lambda test, s, _: "rail" if s == 5 else "ok", made)
+    bt.part(["G4"], bt.seeds("4-6"), lambda *x: ({**v, "trial": {"t": [0.0] * 9}} for v in raw(*x)))
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert made == [("G4", 4, 0), ("G4", 5, 0), ("G4", 6, 0)], "a failure does not end it: the other parts run on too"
+    assert [(v["seed"], v["ok"]) for v in lines] == [(4, True), (5, False), (6, True)]
+    assert not any("trial" in v for v in lines) and lines[1]["fail"]["why"] == "rail"
+
+
+@pytest.mark.parametrize("words", ["G --seeds 0-4", "G4", "G4 --seeds 4-0", "G4 --seeds a", "G4 --seeds 0-1 --hub sim"])
+def test_a_part_that_is_not_one_is_refused(words, capsys):
+    with pytest.raises(SystemExit) as why:
+        bt.main(words.split())
+    assert why.value.code == 2 and "error:" in capsys.readouterr().err
+
+
+def test_a_hubs_run_is_the_clis_command_and_a_refusal_ends_the_ladder(monkeypatch):
+    asked: list[list[str]] = []
+    answers = [
+        {"result": {"recorded": None}},
+        {
+            "result": {"trial": {"ok": False, "checks": [1], "test": verdict("G3", 0, "rail")}},
+            "error": {"message": "x"},
+        },
+        {"result": {}},
+        {"error": {"message": "power: off"}},
+    ]
+
+    def cli(words, **_):
+        asked.append(words[3:])
+        doc = answers[len(asked) - 1]
+        return SimpleNamespace(returncode=int("error" in doc), stdout=json.dumps(doc))
+
+    monkeypatch.setattr(subprocess, "run", cli)
+    go = bt.on_hub("sim", True, "r1", "e=3")("G3", [0, 1], 1)
+    with pytest.raises(SystemExit, match="G3 seed 1: power: off"):
+        got = []
+        for v in go:
+            got.append(v)
+    assert got[0]["fail"]["why"] == "rail" and got[0]["run"] == "r1-G3-0-v1" and got[0]["checks"] == [1]
+    assert asked[0] == ["--hub", "sim", "sim", "place", "xy=0,0"]
+    assert asked[1] == ["--hub", "sim", *"mode balance --test G3 --seed 0 --record r1-G3-0-v1 --ctl e=3".split()]
+
+
+def log_of(x: np.ndarray, t: np.ndarray, seen: np.ndarray) -> dict[str, Any]:
+    pos = np.column_stack([x, np.zeros_like(x)])
+    frames = [SimpleNamespace(t=100.0 + a, xy=p if ok else None) for a, p, ok in zip(t, pos, seen, strict=True)]
+    flat = np.zeros((len(t), 6))
+    return {
+        "t": t,
+        "t0": 100.0,
+        "began": 1.0,
+        "level": 30.0,
+        "cone": 12.0,
+        "frames": frames,
+        "pos": pos,
+        "vel": 0 * pos,
+        "cmd": flat,
+        "pose": flat,
+    }
+
+
+def test_a_ball_that_left_the_plate_unseen_has_failed_where_the_plant_knows_it():
+    """On a machine that run is void; the simulator's truth does not let a fall hide as one."""
+    t = np.arange(0.0, 26.0, 0.01)
+    p, x = program("G4", 0), np.where(t > 11.0, 200.0, 0.0)
+    blind = bt.verdict(p, log_of(np.zeros_like(t), t, t < 11.0))
+    assert blind["void"] is not None and "fail" not in blind
+    fell = bt.verdict(p, log_of(x, t, t < 11.0))
+    assert (
+        fell["void"] is None and fell["fail"]["why"] == "rail" and fell["fail"]["at_s"] == pytest.approx(10.0, abs=0.05)
+    )
+
+
+def test_a_simulated_run_draws_its_level_error_and_camera_from_its_seed():
+    assert bt.draw(3) == bt.draw(3) and bt.draw(3) != bt.draw(4) and bt.draw(3) != bt.draw(3, 1)

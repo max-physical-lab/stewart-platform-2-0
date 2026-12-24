@@ -9,8 +9,11 @@ import time
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
+from control.balltests import START_S, program
+from host.safety.trialmeter import Meter, Trial
 from host.served import realmodes, reallive, seenball
 from tests.livestub import real_live, session_stub
 from tests.livestub import LeaseStub
@@ -99,3 +102,23 @@ def test_the_ball_size_seen_is_there_for_the_next_trial(monkeypatch, tmp_path):
 def _no_real_store(monkeypatch):
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
     monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True, checks=[]))
+
+
+def test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it(monkeypatch):
+    monkeypatch.setattr(
+        realmodes, "finish", lambda *a, **k: pytest.fail("a ball test wrote evidence for the tilt's ladder")
+    )
+    p = program("G4", 2)
+    tr = Trial("balance", "S2", 1.0, 10.0, START_S, "t", test=p).begin(12.5)
+    mt = Meter(tr, np.zeros(6), 12.0)
+    for t in np.arange(0.0, p.secs, 0.02):
+        mt.see(12.5 + t, (125.0 if t > 8.0 else 0.0, 0.0))
+    emitted: list[dict] = []
+    realmodes.finish_trial(_live(emitted), tr, mt, "done", "sig", "real", 0.0, test=mt.tested("done"))
+    (told,) = emitted
+    assert (told["type"], told["ended"], told["ok"], told["run"]) == ("trial", "done", False, "t")
+    assert (
+        told["test"]["said"].startswith("G4 seed 2: at the rail at 8.02 s, 125 mm out")
+        and told["test"]["start_s"] == 2.5
+    )
+    assert "each" not in told["test"]["steps"] and [c["ok"] for c in told["checks"]] == [False, True, True]
