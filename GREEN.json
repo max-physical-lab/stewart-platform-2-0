@@ -1,0 +1,290 @@
+{
+ "commit": "b56b36c478adfd20a9b7699b46c8d0fc99037081",
+ "files": {
+  "tests/test_balance_ending_emu.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 331.8,
+   "skipped": 0
+  },
+  "tests/test_brake_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 24.3,
+   "skipped": 0
+  },
+  "tests/test_calrecord_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 85.2,
+   "skipped": 0
+  },
+  "tests/test_camd_uds.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_cite_guard_docs.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 5.6,
+   "skipped": 0
+  },
+  "tests/test_config_ref_reboot_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 40.4,
+   "skipped": 0
+  },
+  "tests/test_deploy_info.py": {
+   "ran": 29,
+   "rc": 0,
+   "s": 20.5,
+   "skipped": 0
+  },
+  "tests/test_emu_reply_bus.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_emureset.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 63.9,
+   "skipped": 0
+  },
+  "tests/test_enable_on_fault_text.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_espota.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 7.3,
+   "skipped": 0
+  },
+  "tests/test_fault_pairs_emu.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 175.9,
+   "skipped": 0
+  },
+  "tests/test_g474c_admit.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 39.5,
+   "skipped": 0
+  },
+  "tests/test_gate_rows.py": {
+   "ran": 17,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_hold_takeover.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 127.6,
+   "skipped": 0
+  },
+  "tests/test_ident_hostcalib.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_keeper_winddown.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 149.3,
+   "skipped": 0
+  },
+  "tests/test_light.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 7.4,
+   "skipped": 0
+  },
+  "tests/test_machsel_serial.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 1.7,
+   "skipped": 0
+  },
+  "tests/test_move_jobs_emu.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 73.9,
+   "skipped": 0
+  },
+  "tests/test_park_fault.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 55.5,
+   "skipped": 0
+  },
+  "tests/test_private_reach_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.8,
+   "skipped": 0
+  },
+  "tests/test_real_client.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 67.8,
+   "skipped": 0
+  },
+  "tests/test_real_live.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 36.8,
+   "skipped": 0
+  },
+  "tests/test_real_raw_log_required.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_real_start_runner.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 4.2,
+   "skipped": 0
+  },
+  "tests/test_realpowerup.py": {
+   "ran": 26,
+   "rc": 0,
+   "s": 7.2,
+   "skipped": 0
+  },
+  "tests/test_realws_loaded.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.7,
+   "skipped": 0
+  },
+  "tests/test_reconcile_board_crc.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 4.2,
+   "skipped": 0
+  },
+  "tests/test_relink_backoff.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_removed_keys.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 9.3,
+   "skipped": 0
+  },
+  "tests/test_require_on_settle.py": {
+   "ran": 33,
+   "rc": 0,
+   "s": 14.8,
+   "skipped": 0
+  },
+  "tests/test_rotation_alarm.py": {
+   "ran": 36,
+   "rc": 0,
+   "s": 17.0,
+   "skipped": 0
+  },
+  "tests/test_rtclient_clock_offset.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_rtclient_events.py": {
+   "ran": 22,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_rtclient_rawlog.py": {
+   "ran": 17,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_rtcore_contract.py": {
+   "ran": 43,
+   "rc": 0,
+   "s": 15.6,
+   "skipped": 2
+  },
+  "tests/test_sense_ball.py": {
+   "ran": 12,
+   "rc": 0,
+   "red_once": ".F..........                                                             [100%]\n=================================== FAILURES ===================================\n_______________ test_sense_reads_the_ball_through_camd[xy1-27.0] _______________\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-301/test_sense_reads_the_ball_thro1')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f33d49315b0>\nxy = (-25.0, 35.0), radius = 27.0\n\n    @pytest.mark.parametrize(\"xy, radius\", [((30.0, -20.0), 20.0), ((-25.0, 35.0), 27.0)])\n    def test_sense_reads_the_ball_through_camd(tmp_path, monkeypatch, xy, radius):\n        cam = Camera(rig_of())\n        with _camd(_picture(cam, xy, radius), cam, tmp_path, monkeypatch) as (sensor, _, _):\n            got = realball.ball(_session(sensor))\n>       assert got.get(\"seen\") and \"why\" not in got, got\nE       AssertionError: {'why': 'ConnectionRefusedError: [Errno 111] Connection refused'}\nE       assert (None)\nE        +  where None = <built-in method get of dict object at 0x7f33d49bde40>('seen')\nE        +    where <built-in method get of dict object at 0x7f33d49bde40> = {'why': 'ConnectionRefusedError: [Errno 111] Connection refused'}.get\n\ntests/test_sense_ball.py:126: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_sense_ball.py::test_sense_reads_the_ball_through_camd[xy1-27.0]\n1 failed, 11 passed in 5.87s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n",
+   "s": 7.1,
+   "skipped": 0
+  },
+  "tests/test_session_ready.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 30.9,
+   "skipped": 0
+  },
+  "tests/test_sim_stack_parity.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 63.7,
+   "skipped": 0
+  },
+  "tests/test_stub_conformance.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 11.3,
+   "skipped": 0
+  },
+  "tests/test_tiltwatch.py": {
+   "ran": 19,
+   "rc": 0,
+   "s": 21.8,
+   "skipped": 0
+  },
+  "tests/test_turns_proven_gate.py": {
+   "ran": 28,
+   "rc": 0,
+   "s": 3.5,
+   "skipped": 0
+  },
+  "tests/test_vision_latency.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 20.7,
+   "skipped": 0
+  },
+  "tests/test_wallclock_rules.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_wiring_motion_emu.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 101.2,
+   "skipped": 0
+  },
+  "tests/test_zerocheck_write.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 38.4,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
