@@ -1,0 +1,108 @@
+== f34 cmd mode-path f34 uv run python -m evals.balltests F3 F4 --seeds 0-19 -j 4 > $OUT/f34.jsonl 2> $OUT/f34.err
+f34 cmd mode-path 967e02fdaa9a72b273ac1aaf396139092d5df947 rc=0 ready_s=257 run_s=691 host=vm ended=17:11:08Z
+remote: 
+remote: Create a pull request for 'review/run-f34' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-f34        
+remote: 
+== t1225b-lint cmd train-1225 t1225b-lint npm run lint
+t1225b-lint cmd train-1225 c8310888fdf83e644d8faae5f9908b082457ff27 rc=1 ready_s=72 run_s=118 host=vm ended=17:14:25Z
+remote: 
+remote: Create a pull request for 'review/run-t1225b-lint' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1225b-lint        
+remote: 
+== rezero-lint cmd fix-rezero-1225 rezero-lint npm run lint
+rezero-lint cmd fix-rezero-1225 5081a1f53cef5b3305ff61ae7c6b6696666746a3 rc=1 ready_s=6 run_s=106 host=vm ended=17:16:24Z
+remote: 
+remote: Create a pull request for 'review/run-rezero-lint' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-rezero-lint        
+remote: 
+== t1225b-2 shard train-1225 2 8
+t1225b-2 shard train-1225 2ba915d3c806c77a7da8345249e272a2ac5c49be rc=0 ready_s=7 run_s=464 host=vm ended=17:24:23Z
+remote: 
+remote: Create a pull request for 'review/run-t1225b-2' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1225b-2        
+remote: 
+== push-mutants cmd cloud/push-bias-sim push-mutants uv run python review-scripts/push/mutants.py -o $OUT/mutants.json
+push-mutants cmd cloud/push-bias-sim cba138ac9aba1610243b828284fe29dd72ce3355 rc=0 ready_s=80 run_s=37 host=vm ended=17:26:27Z
+remote: 
+remote: Create a pull request for 'review/run-push-mutants' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-push-mutants        
+remote: 
+== path-1 shard mode-path 1 6
+path-1 shard mode-path bcbfb152d12cd2638e028b01afcfb060125e5f9b rc=1 ready_s=7 run_s=389 host=vm ended=17:33:09Z
+remote: 
+remote: Create a pull request for 'review/run-path-1' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-path-1        
+remote: 
+== path-6 shard mode-path 6 6
+path-6 shard mode-path bcbfb152d12cd2638e028b01afcfb060125e5f9b rc=0 ready_s=7 run_s=684 host=vm ended=17:44:46Z
+remote: 
+remote: Create a pull request for 'review/run-path-6' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-path-6        
+remote: 
+== lad-b cmd path-ladder lad-b uv run python -m evals.balltests F12 F13 F14 F15 --seeds 0-3 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-b cmd path-ladder 549cc766e86e2b0c009981a9975edbc0f7ea7b2a rc=1 ready_s=8 run_s=159 host=vm ended=17:47:39Z
+remote: 
+remote: Create a pull request for 'review/run-lad-b' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-lad-b        
+remote: 
+== tb-3 shard train-balance 3 8
+tb-3 shard train-balance 6d31507eacb5acd71ac377aa06bf24137b4bba26 rc=0 ready_s=79 run_s=590 host=vm ended=17:58:55Z
+remote: 
+remote: Create a pull request for 'review/run-tb-3' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-3        
+remote: 
+== path-ship cmd three-modes path-ship export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_ship_set.py > $OUT/test_ship_set.txt 2>&1
+path-ship cmd three-modes 973acc5793449e20c0fc5caf56099f27255fff8b rc=1 ready_s=78 run_s=2 host=vm ended=18:00:22Z
+remote: 
+remote: Create a pull request for 'review/run-path-ship' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-path-ship        
+remote: 
+== tb-lint5 cmd train-balance tb-lint5 npm run lint
+tb-lint5 cmd train-balance 3b1ad2bb13d55cb5292368e411c8e0d5694bcd26 rc=0 ready_s=36 run_s=131 host=vm ended=18:03:16Z
+remote: 
+remote: Create a pull request for 'review/run-tb-lint5' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-lint5        
+remote: 
+== tb-8 shard train-balance 8 8
+tb-8 shard train-balance 3b1ad2bb13d55cb5292368e411c8e0d5694bcd26 rc=1 ready_s=7 run_s=459 host=vm ended=18:11:09Z
+remote: 
+remote: Create a pull request for 'review/run-tb-8' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-8        
+remote: 
+== tb-lint6 cmd train-balance tb-lint6 npm run lint
+tb-lint6 cmd train-balance eedcad195a4d2b31828949e9dc3d3d4dd45a2b55 rc=0 ready_s=6 run_s=119 host=vm ended=18:13:21Z
+remote: 
+remote: Create a pull request for 'review/run-tb-lint6' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-lint6        
+remote: 
+== path-cliF cmd cloud/mode-path-check path-cliF TESTS=F1 sh review-scripts/path/f1cli.sh $OUT
+path-cliF cmd cloud/mode-path-check 9b1517f55ff3de2d924ead176cc532ee3bb88e41 rc=0 ready_s=81 run_s=118 host=vm ended=18:16:47Z
+remote: 
+remote: Create a pull request for 'review/run-path-cliF' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-path-cliF        
+remote: 
+== t1226b-lint cmd train-1226 t1226b-lint BASE=78ab059f6ef7fc42b02b3009ec9c416949b5243d npm run lint
+t1226b-lint cmd train-1226 4088b3e503b8388c6fc2a531a620927c8573b888 rc=0 ready_s=28 run_s=69 host=vm ended=18:18:31Z
+remote: 
+remote: Create a pull request for 'review/run-t1226b-lint' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1226b-lint        
+remote: 
+== cb-red cmd cone-bound-search cb-red sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 tests cone_ball trim_ramp
+cb-red cmd cone-bound-search 582fb99b4800bdd6b7f63c8c864b97c86ce72ccd rc=101 ready_s=12 run_s=36 host=vm ended=18:19:26Z
+remote: 
+remote: Create a pull request for 'review/run-cb-red' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-cb-red        
+remote: 
+== lane-fix cmd train-balance lane-fix for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_lane_place.py || exit 1; done
+lane-fix cmd train-balance 12062e22427a9ab5d30fd167ee86ed9791061738 rc=0 ready_s=6 run_s=48 host=vm ended=18:20:28Z
+remote: 
+remote: Create a pull request for 'review/run-lane-fix' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-lane-fix        
+remote: 
+== lad-s5-9 cmd path-ladder lad-s5-9 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 5-9 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-s5-9 cmd path-ladder 8e819b3462f2f1ca47af89665cdd2ccd25544155 rc=0 ready_s=7 run_s=948 host=vm ended=18:36:30Z
+remote: 
+remote: Create a pull request for 'review/run-lad-s5-9' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-lad-s5-9        
+remote: 
