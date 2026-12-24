@@ -1,0 +1,52 @@
+........F
+=================================== FAILURES ===================================
+______ test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2] ______
+
+first = {'op': 'ok'}
+
+    @pytest.mark.parametrize("first", [None, {"op": "error", "why": "busy"}, {"op": "ok"}])
+    def test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera(first):
+        """Given up as nobody wants it any more (`first` None), refused, or answered with what cannot be read."""
+        camd = Camd(delay=OPEN_S, first=first)
+        s = lazy(camd)
+        came = threading.Event()
+        s.lock = cast(Any, Then(s.lock, "remote-open", lambda: (s.acquire(), came.set())))
+        s.acquire()
+        if first is None:
+            assert until(lambda: camd.opened == 1)
+            s.release()
+>       assert came.wait(WAIT_S) and served(s) and camd.opened == 2, (s.phase, s.open_error, camd.opened)
+E       AssertionError: ('opening', None, 1)
+E       assert (False)
+E        +  where False = wait(5.0)
+E        +    where wait = <threading.Event at 0x7fd6e9842270: unset>.wait
+
+tests/test_camera_hold.py:234: AssertionError
+=============================== warnings summary ===============================
+tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread remote-open
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/tmp/mut-0uua1n4n/t/vision/remote.py", line 154, in _open
+      self._connect()
+      ~~~~~~~~~~~~~^^
+    File "/tmp/mut-0uua1n4n/t/vision/remote.py", line 122, in _connect
+      info = ok["info"]
+             ~~^^^^^^^^
+  KeyError: 'info'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 8 passed, 1 deselected, 1 warning in 10.96s

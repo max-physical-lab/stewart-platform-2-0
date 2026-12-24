@@ -1,0 +1,25 @@
+.....F
+=================================== FAILURES ===================================
+_ test_the_loss_stops_the_mode_at_the_tick_that_sees_it_with_a_second_run_waiting _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f605174aea0>
+
+    def test_the_loss_stops_the_mode_at_the_tick_that_sees_it_with_a_second_run_waiting(monkeypatch):
+        """The first tick after the loss: the next trial already holds the camera for its start, and what drives is stopped all the same."""
+        hub = Hub(Camd(), monkeypatch)
+        assert hub.trial(1) is None
+        waiting = hub.rs.hold()
+        hub.camd.drop()
+        assert until(lambda: hub.rs.fault is not None)
+        with hub.runner.lock:
+            realsensor.poll_sensor(hub.runner, hub.rs)
+>       assert isinstance(hub.mode, HoldMode)
+E       assert False
+E        +  where False = isinstance(<tests.test_camera_life.Balancing object at 0x7f604c35b230>, HoldMode)
+E        +    where <tests.test_camera_life.Balancing object at 0x7f604c35b230> = <tests.test_camera_life.Hub object at 0x7f6051733620>.mode
+
+tests/test_camera_edges.py:100: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_edges.py::test_the_loss_stops_the_mode_at_the_tick_that_sees_it_with_a_second_run_waiting
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 passed, 5 deselected in 1.32s

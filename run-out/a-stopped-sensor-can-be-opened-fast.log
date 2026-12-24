@@ -1,0 +1,17 @@
+..........F
+=================================== FAILURES ===================================
+__________________ test_a_stopped_sensor_is_not_opened_again ___________________
+
+    def test_a_stopped_sensor_is_not_opened_again():
+        camd = Camd()
+        s = lazy(camd)
+        s.stop()
+>       with pytest.raises(RuntimeError, match="closed"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RuntimeError
+
+tests/test_camera_hold.py:251: Failed
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 10 passed, 1 deselected in 6.77s
