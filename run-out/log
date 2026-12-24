@@ -1,0 +1,7 @@
+tests/test_private_reach_ratchet.py rc=1
+tests/test_fake_names.py rc=0
+tests/test_session_stub_ratchet.py rc=0
+tests/test_sense_ball.py rc=0
+tests/test_repo_rules.py rc=0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+0 errors, 0 warnings, 0 notes
