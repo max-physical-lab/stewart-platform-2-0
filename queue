@@ -176,6 +176,8 @@ tsw-jn cmd review/tsw-p tsw-jn sh lab/many.sh 4 "stop:0:cross idle:55:out none:0
 tsw-jo cmd review/tsw-q tsw-jo sh lab/many.sh 4 "stop:0:cross idle:55:out none:0:flip none:200:spin release:80:flip lease:60:flip" "ball_lost:0:cross ball_lost:70:flip camera_dead:25:cross secs:30:cross stall_100:40:flip stall_300:60:flip" "natural:first_sight:1 natural:lost_and_back:1 natural:camera_quiet:1 natural:camera_quiet:2" "natural:targets:1 natural:hand:1 natural:rail:1 dstall_60:40:flip"
 tsw-k1 cmd review/tsw-q tsw-k1 env TESTS="test_balancer test_balance_feasible test_balance_crank test_balance_control test_balance_target test_ballplay" uv run python lab/mutants.py $OUT/m.jsonl stall_not_split x1_unbound_from_a rate_no_ring_out
 tsw-k2 cmd review/tsw-p tsw-k2 env TESTS="test_camera_lost test_real_camera_fault_emu test_remote_sensor" uv run python lab/mutants.py $OUT/m.jsonl none camera_dead_goes_on
+tsw-ln cmd review/tsw-p tsw-ln sh lab/many.sh 3 "camera_dead:25:cross" "camera_dead:65:flip" "secs:30:cross stall_100:40:flip stall_300:60:flip natural:first_sight:3"
+tsw-lo cmd review/tsw-q tsw-lo sh lab/many.sh 3 "camera_dead:25:cross" "camera_dead:65:flip" "secs:30:cross stall_100:40:flip stall_300:60:flip natural:first_sight:3"
 calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
 calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
 calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
