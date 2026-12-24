@@ -1686,6 +1686,10 @@
         "code": {
           "type": "string"
         },
+        "job": {
+          "type": "string",
+          "description": "a move's or a park's job id (host/served/jobs.py), when it was refused after its id was given (additive)"
+        },
         "message": {
           "type": "string"
         }

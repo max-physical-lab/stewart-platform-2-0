@@ -96,6 +96,7 @@ DELIBERATE = {
                 None,
             ),  # the plate IMU, the ball and the camera's health: a read at any time (host/served/realsense.py)
             ("fan", "get"),  # the fan's state as the G474 answers it: a read (host/machine/fan.py)
+            ("job", None),  # a move's job record from the journal: a read (host/served/jobs.py)
             ("light", "get"),  # the lamp's level as the G474 answers it: a read (host/machine/light.py)
             VISION,
             VISION_LIVE,
@@ -176,6 +177,7 @@ def test_derived_policy_equals_previous_except_listed():
             ("routines", "save"),
             ("routines", "delete"),
             ("sense", None),
+            ("job", None),
         }
         and OLD_TAKEN <= verbs.taken("emu")
     )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
@@ -199,6 +201,7 @@ def test_derived_policy_equals_previous_except_listed():
             "hold",
             "sense",
             "camd",
+            "job",
         }
     )  # (no legs type; no rally or return type; target: Balance's rest point, 12-07; camd: control through the hub, #1212)
 
