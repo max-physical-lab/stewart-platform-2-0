@@ -1,0 +1,29 @@
+........................F
+=================================== FAILURES ===================================
+_____ test_a_frame_of_a_time_the_plates_pose_is_not_known_for_is_not_read ______
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_frame_of_a_time_the_plates_pose_is_not_known_for_is_not_read(rig_json):
+        s = Rolling(rig_json)
+        s.run(0.5)
+        n, unposed = len(s.read), s.d.host.unposed
+        s.d.tape = s.d.telemetry = False
+        s.run(LATE)  # (the frames on their way are of times that are known)
+        assert s.d.host.unposed == unposed and len(s.read) > n
+        s.run(0.01)
+        read, last = len(s.read), s.bal.ball
+        s.run(0.2)
+>       assert s.d.host.unposed > unposed + 15 and len(s.read) == read and s.bal.ball is last is not None
+E       assert (27 > (3 + 15) and 78 == 55)
+E        +  where 27 = <host.session.host.Host object at 0x7f9af1f820d0>.unposed
+E        +    where <host.session.host.Host object at 0x7f9af1f820d0> = <tests.test_plate_pose_history.Daemon object at 0x7f9af1db90f0>.host
+E        +      where <tests.test_plate_pose_history.Daemon object at 0x7f9af1db90f0> = <test_balance_heard.Rolling object at 0x7f9af1db89d0>.d
+E        +  and   78 = len([0.06519458656045125, 0.06506006725312495, 0.06496080649823893, 0.06490800298696264, 0.06491240298284241, 0.06498310089110941, ...])
+E        +    where [0.06519458656045125, 0.06506006725312495, 0.06496080649823893, 0.06490800298696264, 0.06491240298284241, 0.06498310089110941, ...] = <test_balance_heard.Rolling object at 0x7f9af1db89d0>.read
+
+tests/test_balance_heard.py:103: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_a_frame_of_a_time_the_plates_pose_is_not_known_for_is_not_read
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 24 passed in 6.99s

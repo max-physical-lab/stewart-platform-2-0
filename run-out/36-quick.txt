@@ -1,0 +1,20 @@
+..............F
+=================================== FAILURES ===================================
+_______________ test_before_the_first_tick_the_pose_is_not_known _______________
+
+    def test_before_the_first_tick_the_pose_is_not_known():
+        d = Daemon()
+>       assert d.host.pose_at(5.0) is None and d.host.belief(5.0) is None
+E       assert (None is None and (array([[ 1.,  0.,  0.],\n       [ 0.,  1.,  0.],\n       [-0.,  0.,  1.]]), array([ 1.18423789e-14, -3.86341033e-10,  1.46564667e+02])) is None)
+E        +  where None = pose_at(5.0)
+E        +    where pose_at = <host.session.host.Host object at 0x7f867f6ce490>.pose_at
+E        +      where <host.session.host.Host object at 0x7f867f6ce490> = <test_plate_pose_history.Daemon object at 0x7f867f55a3f0>.host
+E        +  and   (array([[ 1.,  0.,  0.],\n       [ 0.,  1.,  0.],\n       [-0.,  0.,  1.]]), array([ 1.18423789e-14, -3.86341033e-10,  1.46564667e+02])) = belief(5.0)
+E        +    where belief = <host.session.host.Host object at 0x7f867f6ce490>.belief
+E        +      where <host.session.host.Host object at 0x7f867f6ce490> = <test_plate_pose_history.Daemon object at 0x7f867f55a3f0>.host
+
+tests/test_plate_pose_history.py:143: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_before_the_first_tick_the_pose_is_not_known
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 14 passed in 6.22s

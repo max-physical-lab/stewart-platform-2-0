@@ -1,0 +1,17 @@
+...........F
+=================================== FAILURES ===================================
+__________ test_a_frame_is_read_against_the_setpoint_of_its_own_time ___________
+
+    def test_a_frame_is_read_against_the_setpoint_of_its_own_time():
+        d = Daemon()
+        d.run(0.1)
+>       assert max(_off(t, x) for t, x in d.run(1.0)) < 1.1 * ONE_TICK  # (0.06 deg; the last telemetry's: up to 1 deg)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 4.0 < (1.1 * 0.06283185307179587)
+E        +  where 4.0 = max(<generator object test_a_frame_is_read_against_the_setpoint_of_its_own_time.<locals>.<genexpr> at 0x7f4c26e3f760>)
+
+tests/test_plate_pose_history.py:115: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 11 passed in 6.20s

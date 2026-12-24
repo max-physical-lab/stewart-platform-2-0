@@ -1,0 +1,60 @@
+F
+=================================== FAILURES ===================================
+_ test_a_balance_reads_each_frame_on_the_setpoint_the_tape_holds_for_its_time __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd8091cc180>
+
+    def test_a_balance_reads_each_frame_on_the_setpoint_the_tape_holds_for_its_time(monkeypatch):
+        asked: list[tuple[float, np.ndarray | None]] = []
+        pose_at = Host.pose_at
+    
+        def heard(self: Host, t: float) -> np.ndarray | None:
+            asked.append((t, pose_at(self, t)))
+            return asked[-1][1]
+    
+        async def go():
+            async with balancing(30.0) as (live, a, _b, _mode):
+                with setpoints(live.session.runner) as tape:
+                    await until(lambda: tape.past(live.session.clock.now() - 0.05) and len(tape.t) > 200, 60)
+                    asked.clear()
+                    monkeypatch.setattr(Host, "pose_at", heard)
+                    for x in (60.0, -60.0):
+                        await off_loop(a.command, {"type": "target", "x": x, "y": 0.0})
+                        n = len(asked)
+                        await until(lambda n=n: len(asked) > n + 120, 120)
+                    monkeypatch.setattr(Host, "pose_at", pose_at)
+                    await until(lambda: tape.past(asked[-1][0]), 60)
+                return tape.arrays(), live.session.host
+    
+        (t, pose, _q), host = run(go(), 500)
+        at = np.array([s for s, x in asked if x is not None])
+        got = np.array([x for _, x in asked if x is not None])[:, 3:5]
+        before = pose[np.searchsorted(t, at - LAG, "right") - 1, 3:5]
+        turned = np.hypot(*(pose[:, 3:5] - pose[0, 3:5]).T).max()
+        off = np.hypot(*(got - before).T)
+        print(
+            f"{len(at)} frames, plate {turned:.1f} deg; off p50 {np.median(off):.4f} p95 {np.percentile(off, 95):.4f} max {off.max():.4f} deg"
+        )
+        assert turned > 2.0 and len(at) > 200
+>       assert (
+            np.percentile(off, 95) < 1e-6
+        )  # (the tape's own row; a loaded computer can stall the tape: there the telemetry's line)
+E       assert np.float64(0.038340019806695706) < 1e-06
+E        +  where np.float64(0.038340019806695706) = <function percentile at 0x7fd82970cb70>(array([1.66966276e-06, 1.45018205e-06, 1.80104571e-07, 4.53812098e-06,\n       2.78026989e-06, 2.63634460e-06, 2.070456...793e-03,\n       1.99951276e-02, 1.57094804e-02, 1.11348628e-03, 2.44942536e-02,\n       1.63317889e-02, 2.03420525e-02]), 95)
+E        +    where <function percentile at 0x7fd82970cb70> = np.percentile
+
+tests/test_plate_pose_emu.py:58: AssertionError
+----------------------------- Captured stdout call -----------------------------
+278 frames, plate 9.6 deg; off p50 0.0067 p95 0.0383 max 0.0959 deg
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T20:26:44.058+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_emu.py::test_a_balance_reads_each_frame_on_the_setpoint_the_tape_holds_for_its_time
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 27.80s

@@ -1,0 +1,19 @@
+..........F
+=================================== FAILURES ===================================
+____ test_before_the_first_tick_and_past_the_last_the_setpoint_is_not_known ____
+
+    def test_before_the_first_tick_and_past_the_last_the_setpoint_is_not_known():
+        ticks = deque(_ticks(5, 6, 7))
+        assert _roll(ticks, 4.9) is None and _roll(deque(), 5.0) is None
+        assert _roll(ticks, 9.0) == pytest.approx(
+            7.0
+        )  # (the last may be the only one of its batch: its successor is not heard of yet)
+>       assert _roll(ticks, 9.1) is None
+E       assert 7.000000000000001 is None
+E        +  where 7.000000000000001 = _roll(deque([(1.00625, array([ 0.    ,  0.    , 30.    ,  0.25  , -0.0625,  0.    ])), (1.0075, array([ 0.   ,  0.   , 30.   ,  0.3  , -0.075,  0.   ])), (1.00875, array([ 0.    ,  0.    , 30.    ,  0.35  , -0.0875,  0.    ]))]), 9.1)
+
+tests/test_heard.py:85: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_before_the_first_tick_and_past_the_last_the_setpoint_is_not_known
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 10 passed in 5.93s

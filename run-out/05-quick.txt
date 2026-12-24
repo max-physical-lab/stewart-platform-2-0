@@ -1,0 +1,22 @@
+F
+=================================== FAILURES ===================================
+________ test_whatever_the_order_ticks_come_in_the_history_is_the_same _________
+
+    def test_whatever_the_order_ticks_come_in_the_history_is_the_same():
+        one, other = deque(), deque()
+        heard.hear(one, _ticks(*range(32)), P)
+        heard.hear(other, _ticks(15, 31), P)  # (the telemetry's, first)
+        heard.hear(other, _ticks(*range(16, 32)), P)
+        heard.hear(other, _ticks(*range(16)), P)
+>       assert [t for t, _ in one] == [t for t, _ in other] == [t for t, _ in _ticks(*range(32))]
+E       assert [1.0, 1.0025,..., 1.0125, ...] == [1.0, 1.0025,..., 1.0125, ...]
+E         
+E         At index 8 diff: 1.02 != 1.01875
+E         Right contains one more item: 1.03875
+E         Use -v to get more diff
+
+tests/test_heard.py:34: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_whatever_the_order_ticks_come_in_the_history_is_the_same
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 5.98s

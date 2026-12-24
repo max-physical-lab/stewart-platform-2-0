@@ -1,0 +1,21 @@
+.F
+=================================== FAILURES ===================================
+_ test_a_tick_heard_of_twice_is_kept_once_though_its_time_was_mapped_a_little_apart _
+
+    def test_a_tick_heard_of_twice_is_kept_once_though_its_time_was_mapped_a_little_apart():
+        ticks: deque = deque()
+        heard.hear(ticks, _ticks(0, 1, 2), P)
+        for off in (-0.3 * P, 0.3 * P):
+            heard.hear(ticks, [(t + off, x) for t, x in _ticks(1, 2)], P)
+>       assert [t for t, _ in ticks] == [t for t, _ in _ticks(0, 1, 2)]
+E       assert [1.0, 1.00087...02125, 1.0025] == [1.0, 1.00125, 1.0025]
+E         
+E         At index 1 diff: 1.000875 != 1.00125
+E         Left contains 2 more items, first extra item: 1.002125
+E         Use -v to get more diff
+
+tests/test_heard.py:43: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_a_tick_heard_of_twice_is_kept_once_though_its_time_was_mapped_a_little_apart
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed in 5.60s

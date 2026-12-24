@@ -1,0 +1,16 @@
+..F
+=================================== FAILURES ===================================
+__ test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force ___
+
+    def test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force():
+        ticks: deque = deque()
+        heard.hear(ticks, _ticks(*range(400)), P)
+        oldest = ticks[-1][0] - HISTORY
+>       assert ticks[0][0] <= oldest < ticks[1][0]
+E       assert 1.46 <= 1.3487500000000001
+
+tests/test_heard.py:50: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 2 passed in 6.59s

@@ -1,0 +1,17 @@
+............F
+=================================== FAILURES ===================================
+_ test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks _
+
+    def test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks():
+        d = Daemon()
+        d.run(0.2)
+        d.tape = False
+>       assert max(_off(t, x) for t, x in d.run(1.0)) < 1.1 * ONE_TICK
+E       assert 0.06948307432170568 < (1.1 * 0.06283185307179587)
+E        +  where 0.06948307432170568 = max(<generator object test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks.<locals>.<genexpr> at 0x7fa2c6b4b4c0>)
+
+tests/test_plate_pose_history.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 12 passed in 6.38s

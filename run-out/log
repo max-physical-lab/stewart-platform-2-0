@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SURVIVED  no fault | 611 s
+CAUGHT  the last setpoint stands 50 ms after the ticks stop | quick rc 1 'FAILED tests/test_heard.py::test_before_the_first_tick_and_past_the_last_the_setpoint_is_not_known' | 9 s
+CAUGHT  a hole of 100 ms is crossed | quick rc 1 'FAILED tests/test_heard.py::test_in_a_long_hole_the_setpoint_is_not_known[1.0]' | 9 s
+CAUGHT  the telemetry's 20 ms is a hole too long | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight - assert [...' | 9 s
+CAUGHT  the line across a hole runs backwards | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight - assert [...' | 9 s
+CAUGHT  every other tick is taken for the one before | quick rc 1 'FAILED tests/test_heard.py::test_whatever_the_order_ticks_come_in_the_history_is_the_same' | 9 s
+CAUGHT  one heard of late is not compared with the tick after it | quick rc 1 'FAILED tests/test_heard.py::test_a_tick_heard_of_twice_is_kept_once_though_its_time_was_mapped_a_little_apart' | 9 s
+CAUGHT  a quarter of the history is kept | quick rc 1 'FAILED tests/test_heard.py::test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force' | 10 s
+CAUGHT  the history ends at the oldest tick heard of | quick rc 1 'FAILED tests/test_heard.py::test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force' | 10 s
+CAUGHT  the tape is kept for 20 ms between two passes | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed' | 9 s
+CAUGHT  the tape's ticks at the daemon's own time | emulator rc 1 'FAILED tests/test_plate_pose_emu.py::test_a_balance_reads_each_frame_on_the_setpoint_the_tape_holds_for_its_time' | 218 s
+CAUGHT  the tape's ticks with the crank angles | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time' | 9 s
+CAUGHT  the telemetry's tick at the time it came | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks' | 9 s
+CAUGHT  the tape is mirrored only with a telemetry frame | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 9 s
+SURVIVED  the tape heard of is never let go | 612 s
+SURVIVED  the link time never counts as back | 613 s
+CAUGHT  the filter is told the oldest tick | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 10 s
+CAUGHT  the filter is told the tick 5 ms ago | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 12 s
+SURVIVED  on the way in the filter has the telemetry's | 580 s
+CAUGHT  the lag starts from the telemetry's | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 11 s
+SURVIVED  without a lag the telemetry's | 563 s
+CAUGHT  a frame with no pose leaves no sight of a frame | quick rc 1 'FAILED tests/test_balance_heard.py::test_a_frame_of_a_time_the_plates_pose_is_not_known_for_is_not_read' | 10 s
+SURVIVED  a new ball does not start the filter afresh | 588 s
+CAUGHT  nobody is told of a sighting not taken | quick rc 1 'FAILED tests/test_ball_score.py::test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take' | 40 s
+CAUGHT  a reading not taken is taken | quick rc 1 'FAILED tests/test_ballgate.py::test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not[a thing of the room]' | 20 s
+SURVIVED  a stop has the average speed of the history | 597 s
+SURVIVED  a stop has the slowest crank | 577 s
+CAUGHT  a hold stands by the ticks from before it | quick rc 1 'FAILED tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands' | 25 s
+CAUGHT  a hold stands by ticks of long ago | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever' | 23 s
+CAUGHT  a hold stands after 20 ms | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 24 s
+CAUGHT  a hold stands when its last tick does | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 22 s
+CAUGHT  a hold stands when the ticks inside the 40 ms do (calm-ball a13c8ecfe) | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 23 s
+CAUGHT  a hold stands however short its ticks | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 21 s
+CAUGHT  a tick is in force 16 ticks | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks' | 11 s
+CAUGHT  the drives' lateness counts twice | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time' | 10 s
+SURVIVED  the simulator's host forgets nothing | 462 s
+CAUGHT  a pose not known is home | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_before_the_first_tick_the_pose_is_not_known' | 9 s

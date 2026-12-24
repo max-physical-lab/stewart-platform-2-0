@@ -1,0 +1,23 @@
+.....F
+=================================== FAILURES ===================================
+____________________ test_in_a_hole_the_plate_went_straight ____________________
+
+    def test_in_a_hole_the_plate_went_straight():
+        """The telemetry's ticks alone: 16 apart."""
+        ticks = deque(_ticks(0, 16, 32))
+>       assert [_roll(ticks, n) for n in (4.0, 16.0, 29.0)] == pytest.approx([4.0, 16.0, 29.0])
+E       assert [12.000000000...0000000000011] == approx([4.0 ±....0 ± 2.9e-05])
+E         
+E         comparison failed. Mismatched elements: 3 / 3:
+E         Max absolute difference: 16.0
+E         Max relative difference: 0.6666666666666692
+E         Index | Obtained          | Expected      
+E         0     | 12.00000000000009 | 4.0 ± 4.0e-06 
+E         1     | 32.0              | 16.0 ± 1.6e-05
+E         2     | 19.00000000000011 | 29.0 ± 2.9e-05
+
+tests/test_heard.py:66: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight - assert [...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 passed in 5.85s

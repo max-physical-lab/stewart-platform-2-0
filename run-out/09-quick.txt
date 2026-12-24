@@ -1,0 +1,31 @@
+.................F
+=================================== FAILURES ===================================
+_ test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed __
+
+    def test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed():
+        d = Daemon()
+        d.run(0.2)
+        d.run(0.5, each=400)  # (one pass in 0.5 s)
+>       assert max(_off(t, x) for t, x in d.run(0.1)) < 1.1 * ONE_TICK
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_plate_pose_history.py:160: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_plate_pose_history.py:160: in <genexpr>
+    assert max(_off(t, x) for t, x in d.run(0.1)) < 1.1 * ONE_TICK
+               ^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+t = 5.680399999999859, pose = None
+
+    def _off(t: float, pose: np.ndarray | None) -> float:
+        """deg: the pose believed at t against the setpoint LAG before, where the drives have the plate."""
+>       assert pose is not None, t
+E       AssertionError: 5.680399999999859
+E       assert None is not None
+
+tests/test_plate_pose_history.py:105: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 17 passed in 6.12s

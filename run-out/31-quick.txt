@@ -1,0 +1,24 @@
+...............................F
+=================================== FAILURES ===================================
+_ test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0] _
+
+axis = 0
+
+    @pytest.mark.parametrize("axis", range(6))
+    def test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has(axis):
+        """The creep's last frame is at 0.08: the setpoint is the same in the frames at 0.08, 0.1 and 0.12, three (chosen), no fewer and no more."""
+        s, now = holding(moves_until=0.1, axis=axis)
+        s.require_on(settle=True, still=start_watch())
+        stood = s.host.setpoint.copy()
+>       assert now[0] == pytest.approx(0.12, abs=0.011)
+E       assert 0.09999999999999999 == 0.12 ± 0.011
+E         
+E         comparison failed
+E         Obtained: 0.09999999999999999
+E         Expected: 0.12 ± 0.011
+
+tests/test_require_on_settle.py:194: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 31 passed in 20.10s
