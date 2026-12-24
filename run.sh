@@ -13,17 +13,25 @@ export SP2_NO_JOBDESK='cloud session: no jobdesk'
 now() { date +%s; }
 push() { git -c core.hooksPath=/dev/null push -q "$@"; }
 
+# setup LOG: this checkout ready to run its tests. A branch cut before the bootstrap learned to do without jobdesk borrows the newer one (bootstrap.sh here)
+setup() {
+  npm run bootstrap > "$1" 2>&1 && return 0
+  git fetch -q origin +refs/heads/cloud/runner:refs/remotes/origin/cloud/runner
+  git show refs/remotes/origin/cloud/runner:bootstrap.sh > tools/bootstrap.sh; npm run bootstrap >> "$1" 2>&1; r=$?
+  git checkout -q -- tools/bootstrap.sh; return $r
+}
+
 # task ID KIND BRANCH ...: run one task and push what came of it; returns its exit code
 task() {
   id=$1 kind=$2 branch=$3; shift 3; t0=$(now); L=$D/$id; rm -rf "$L"; mkdir -p "$L"; export OUT="$L"; name=$id
   if git fetch -q origin "$branch" && git checkout -q -f -B "$branch" FETCH_HEAD && git clean -fdq; then
-    npm run bootstrap > "$L/bootstrap.log" 2>&1; rc=$?
+    setup "$L/bootstrap.log"; rc=$?
     [ $rc -eq 0 ] || echo "bootstrap rc=$rc" > "$L/log"
   else rc=1; echo "no branch $branch" > "$L/log"; fi
   sha=$(git rev-parse HEAD) t1=$(now)
-  if [ $rc -ne 0 ]; then [ "$kind" = shard ] || name=$1
-  elif [ "$kind" = shard ]; then uv run python -m source.cloudgreen run "$branch" --shard "$1/$2" -j 4 > "$L/log" 2>&1; rc=$?
-  else name=$1; shift; sh -c "$*" > "$L/log" 2>&1; rc=$?; fi
+  if [ $rc -ne 0 ]; then bad=$((${bad:-0} + 1)); [ "$kind" = shard ] || name=$1
+  elif [ "$kind" = shard ]; then uv run python -m source.cloudgreen run "$branch" --shard "$1/$2" -j 4 > "$L/log" 2>&1; rc=$?; bad=0
+  else bad=0 name=$1; shift; sh -c "$*" > "$L/log" 2>&1; rc=$?; fi
   echo $rc > "$L/rc"; echo "$id $kind $branch $sha rc=$rc ready_s=$((t1 - t0)) run_s=$(($(now) - t1)) host=$(hostname) ended=$(date -u +%H:%M:%SZ)" | tee "$L/times"
   git checkout -q -f --detach "$sha" && rm -rf run-out && mkdir run-out && cp -R "$L"/. run-out/ && git add -f run-out \
     && git -c core.hooksPath=/dev/null commit -q -m "Raw output of $name: rc $rc on $sha" && push -f origin "HEAD:refs/heads/review/run-$name" || echo "push of review/run-$name failed"
@@ -34,7 +42,7 @@ task() {
 next() {
   git fetch -q origin +refs/heads/cloud/queue:refs/remotes/origin/cloud/queue || return 1
   taken=$(git ls-remote origin 'refs/heads/cloud/claim-*' | sed 's#.*refs/heads/cloud/claim-##')
-  git show refs/remotes/origin/cloud/queue:queue | grep -v '^#' | grep . | while read -r id rest; do
+  git show refs/remotes/origin/cloud/queue:queue | grep -v '^#\|^up-' | grep . | while read -r id rest; do
     printf '%s\n' "$taken" | grep -qx -- "$id" && continue
     mark=$(git commit-tree "$(git mktree < /dev/null)" -m "$id taken by $(hostname) $$ at $(date -u +%FT%TZ)")
     push origin "$mark:refs/heads/cloud/claim-$id" 2>/dev/null || continue
@@ -47,8 +55,12 @@ start) shift; rm -rf "$D"; mkdir -p "$D"; nohup sh "$0" do "$@" > "$D/log" 2>&1 
 do)
   shift
   if [ "$1" = pool ]; then
-    began=$(now) idle=$(now)
-    while [ $(($(now) - idle)) -lt "${IDLE_S:-600}" ] && [ $(($(now) - began)) -lt 6000 ]; do
+    # ends after 10 minutes without a task, after 100 minutes, or when two branches in a row could not be set up (this machine is at fault then,
+    # and would go through the whole list); a newer run.sh takes over between two tasks
+    began=${BEGAN:-$(now)} idle=$(now) bad=0
+    while [ $(($(now) - idle)) -lt "${IDLE_S:-600}" ] && [ $(($(now) - began)) -lt 6000 ] && [ "$bad" -lt 2 ]; do
+      git fetch -q origin +refs/heads/cloud/runner:refs/remotes/origin/cloud/runner && git show refs/remotes/origin/cloud/runner:run.sh > "$D/new.sh" &&
+        ! cmp -s "$D/new.sh" "$0" && n="$D/run-$(now).sh" && cp "$D/new.sh" "$n" && BEGAN=$began exec sh "$n" do pool
       line=$(next)
       if [ -n "$line" ]; then
         printf '== %s\n' "$line" | cut -c1-200
