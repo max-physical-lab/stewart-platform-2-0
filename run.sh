@@ -7,10 +7,20 @@
 #   sh run.sh report                        what to say at the end
 # cloud/queue holds one file, `queue`: a task a line, most urgent first: ID shard BRANCH I K  |  ID cmd BRANCH NAME CMD...
 # A task belongs to the machine whose push creates cloud/claim-ID (the server takes only the first). Every task ends with the branch
-# review/run-ID (review/run-NAME for a cmd): run-out/ holds rc, log, times and what the command wrote.
+# review/run-ID (review/run-NAME for a cmd): run-out/ holds rc, log, times, meter (what the machine used, a line every 2 s) and what the command wrote.
 D=${RUN_DIR:-/tmp/run}
 export SP2_NO_JOBDESK='cloud session: no jobdesk'
 now() { date +%s; }
+# sample: what this machine has used by now: the time, CPU seconds of all processes, CPU seconds its host took away, MB of memory in use
+sample() {
+  awk -v t="$(now)" '/^cpu /{c = ($2 + $3 + $4 + $7 + $8) / 100; s = $9 / 100} /^MemTotal/{m = $2} /^MemAvailable/{m -= $2}
+    END {printf "%d %.2f %.2f %d\n", t, c, s, m / 1024}' /proc/stat /proc/meminfo
+}
+# used FILE: over a file of samples the CPU seconds, how many cores that is, and the most memory in use above what was in use at the start
+used() {
+  awk 'NR == 1 {t = $1; c = $2; m = $4} $4 > p {p = $4} {T = $1; C = $2}
+    END {printf "cpu_s=%d cores=%.2f mem_mb=%d", C - c, (T > t) ? (C - c) / (T - t) : 0, p - m}' "$1"
+}
 push() { git -c core.hooksPath=/dev/null push -q "$@"; }
 
 # setup LOG: this checkout ready to run its tests. A branch cut before the bootstrap learned to do without jobdesk borrows the newer one (bootstrap.sh here)
@@ -29,10 +39,12 @@ task() {
     [ $rc -eq 0 ] || echo "bootstrap rc=$rc" > "$L/log"
   else rc=1; echo "no branch $branch" > "$L/log"; fi
   sha=$(git rev-parse HEAD) t1=$(now)
+  while :; do sample; sleep 2; done > "$L/meter" 2>&1 & meter=$!
   if [ $rc -ne 0 ]; then bad=$((${bad:-0} + 1)); [ "$kind" = shard ] || name=$1
   elif [ "$kind" = shard ]; then uv run python -m source.cloudgreen run "$branch" --shard "$1/$2" -j 4 > "$L/log" 2>&1; rc=$?; bad=0
   else bad=0 name=$1; shift; sh -c "$*" > "$L/log" 2>&1; rc=$?; fi
-  echo $rc > "$L/rc"; echo "$id $kind $branch $sha rc=$rc ready_s=$((t1 - t0)) run_s=$(($(now) - t1)) host=$(hostname) ended=$(date -u +%H:%M:%SZ)" | tee "$L/times"
+  kill $meter; sample >> "$L/meter" 2>&1
+  echo $rc > "$L/rc"; echo "$id $kind $branch $sha rc=$rc ready_s=$((t1 - t0)) run_s=$(($(now) - t1)) host=$(hostname) ended=$(date -u +%H:%M:%SZ) $(used "$L/meter")" | tee "$L/times"
   git checkout -q -f --detach "$sha" && rm -rf run-out && mkdir run-out && cp -R "$L"/. run-out/ && git add -f run-out \
     && git -c core.hooksPath=/dev/null commit -q -m "Raw output of $name: rc $rc on $sha" && push -f origin "HEAD:refs/heads/review/run-$name" || echo "push of review/run-$name failed"
   return $rc
