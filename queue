@@ -143,6 +143,7 @@ sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobd
 sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
 sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
 sm-4 cmd cloud/tilt-speed-mut sm-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py rust 0-3 > $OUT/m.txt 2>&1
+sm-5 cmd cloud/tilt-speed-mut sm-5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py rust 2-3 > $OUT/m.txt 2>&1
 calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
 calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
 calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
