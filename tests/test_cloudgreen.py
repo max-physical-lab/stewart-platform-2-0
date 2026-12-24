@@ -116,13 +116,21 @@ def test_after_a_rebase_only_what_main_changed_runs_again(repo: Repo):
 
 
 @pytest.mark.parametrize("built", ["rtcore/crates/sp2-core/src/lib.rs", "firmware/g474/core/fw_reads.c"])
-def test_a_change_to_what_the_emulated_machine_runs_leaves_nothing_green(repo: Repo, built: str):
-    """The daemon and the C core are in no test's import graph: 12-22, a changed daemon turned two emulator files red that the graph
-    said it did not reach. Mutant: the paths of BUILT dropped."""
+def test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green(repo: Repo, built: str):
+    """12-22, a changed daemon turned two emulator files red that the graph said it did not reach. source/affected.py BUILDS leads to them now;
+    a file that opens no machine keeps its verdict. Mutant: `builds` dropped from `select`."""
+    repo.write("tests/emufix.py", "")
+    repo.write(
+        "tests/test_opens.py", "import a\nfrom tests import emufix\n\n\ndef test_opens():\n    assert a and emufix\n"
+    )
+    repo.commit("a test on the emulated machine")
     repo.tool("run", "feature", "-j", "2")
+    repo.git("fetch", "-q", "origin")
+    files = ["tests/test_a.py", "tests/test_b.py", "tests/test_opens.py"]
+    assert repo.tool("left", "feature", *files).stdout.split() == []
     repo.write(built, "// changed\n")
     repo.commit("the daemon or the firmware moves")
-    assert repo.left() == MINE
+    assert repo.tool("left", "feature", *files).stdout.split() == ["tests/test_opens.py"]
 
 
 def test_two_shards_cover_the_selection_together(repo: Repo):
