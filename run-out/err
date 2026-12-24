@@ -1,0 +1,60 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 94, in run
+    _, log = run(
+             ~~~^
+        {"kind": "test", "program": p, "level": level},
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        truth=truth,
+        ^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 227, in run
+    log = _flown(trial, p, case, t0, duration)
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 161, in _flown
+    played = _Played(trial, p, case)
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 129, in __init__
+    check(case["program"], trial.policy)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/session/ballplay.py", line 24, in check
+    raise ValueError(f"test {program.test}: {e}") from None
+ValueError: test F13: the path asks 100 mm from the centre, past the reach (100)
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 352, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 337, in main
+    part(a.modes, a.seeds, lambda test, some, attempt: ex.map(partial(sim.run, test, attempt), some))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 282, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: test F13: the path asks 100 mm from the centre, past the reach (100)
