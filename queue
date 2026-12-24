@@ -629,3 +629,4 @@ hb-h1-4 cmd cloud/law-held-b-lab hb-h1-4 export SP2_NO_JOBDESK='cloud session: n
 hb-h1-5 cmd cloud/law-held-b-lab hb-h1-5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 5 60 $OUT/h.jsonl -j 4  > $OUT/log.txt 2>&1
 hb-h1-6 cmd cloud/law-held-b-lab hb-h1-6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 6 60 $OUT/h.jsonl -j 4  > $OUT/log.txt 2>&1
 hb-h1-7 cmd cloud/law-held-b-lab hb-h1-7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 7 60 $OUT/h.jsonl -j 4  > $OUT/log.txt 2>&1
+hb-a1-1 cmd cloud/law-held-b-lab hb-a1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 0 1 $OUT/h.jsonl -j 4 --times 2 --only 'near=9.5;lam=0;sc=0;vcr=0;says=0;vc=0;e0=0,e1=0;gup=0' > $OUT/log.txt 2>&1; uv run python lab/show.py $OUT/h.jsonl > $OUT/table.txt
