@@ -28,6 +28,27 @@ test('the chip: nobody, you, an agent live (its lead names it), a lapsed holder 
   assert.equal(leaseView(null, 3).free, true, 'no frame yet: nobody');
 });
 
+test('a hold on the bench: an agent has the machine whoever leads, this page too, and two presses take it (#1886)', () => {
+  for (const [holder, ttl] of [[null, null], [7, 0], [7, 4], [3, 4]]) {
+    const v = leaseView({ lease: { holder, who: null, ttl, held: true } }, 3);
+    assert.deepEqual([v.text, v.mine, v.free, !!v.lead], ['an agent', false, false, true], `holder ${holder}, ttl ${ttl}`);
+    assert.deepEqual(takeMsg(v), { type: 'claim', action: 'take', who: WHO });
+  }
+  const sent = [];
+  const l = makeLease({ send: (m) => sent.push(m), clock: () => 0, every: () => 0 });
+  l.hello({ you: 3, leaseRenewS: 1 });
+  l.frame({ lease: { holder: null, who: null, ttl: null, held: true } });
+  const take = l.root.querySelector('button');
+  assert.equal(take.hidden, false);
+  take.dispatchEvent(new Event('click'));
+  assert.deepEqual([sent.length, take.textContent], [0, 'Sure?']);
+  take.dispatchEvent(new Event('click'));
+  assert.deepEqual(sent.map(noAsk), [{ type: 'claim', action: 'take', who: WHO }]);
+  inflight.clear();
+  l.frame({ lease: { holder: 3, who: WHO, ttl: 5, held: false } });
+  assert.deepEqual([l.view().text, take.hidden], ['you', true]);
+});
+
 test('Take control: two presses within ARM_MS hand it over; one press claims a lapsed lease', () => {
   let t = 0;
   const sent = [];
