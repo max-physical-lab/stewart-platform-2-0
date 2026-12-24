@@ -11,7 +11,7 @@ HOST = ROOT / "host"
 
 PLATFORM_DRIVE_CALLERS = {
     ("host/served/realscripts.py", "start"),
-    ("host/served/realmove.py", "start"),
+    ("host/served/realmove.py", "_install"),
     ("host/session/streamverb.py", "stream"),
 }
 
