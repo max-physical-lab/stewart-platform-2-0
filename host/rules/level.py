@@ -21,9 +21,11 @@ RAMP_ACC = float(
 
 def ramp(cur, want, dt: float, v=None):
     """cur moved toward want (None: zero) over dt s at most RAMP fast and RAMP_ACC quick, stopping on it (v: the trim's speed per crank,
-    rad/s; None: at rest). -> (the trim, its speed); the trim None once both are zero."""
+    rad/s; None: at rest). -> (the trim, its speed); the trim None once target, trim and speed are zero."""
     if cur is None and want is None:
         return None, None
+    if dt <= 0:
+        return cur, v
     if cur is not None and want is not None and (v is None or not np.any(v)):
         w = np.asarray(want, float)
         if np.isfinite(w).all() and np.array_equal(
@@ -32,19 +34,17 @@ def ramp(cur, want, dt: float, v=None):
             return w.copy(), np.zeros_like(
                 w
             )  # and zero speed, bit for bit (err 0: over holds); the 14 small arrays it builds are not needed
-    c = np.zeros_like(want) if cur is None else np.asarray(cur, float)
-    w = np.zeros_like(c) if want is None else np.asarray(want, float)
-    v0 = np.zeros_like(c) if v is None else np.asarray(v, float)
-    err = w - c
-    a = RAMP_ACC * dt
+    like = want if cur is None else cur
+    c, w, v0 = (np.zeros_like(like) if x is None else np.asarray(x, float) for x in (cur, want, v))
+    err, a = w - c, RAMP_ACC * dt
     # the fastest speed that still stops on it, a step early (on the bare curve the discrete braking lags it and arrives 7× too fast)
-    stop = np.sign(err) * np.minimum(RAMP, np.maximum(np.sqrt(2 * RAMP_ACC * np.abs(err)) - a, 0.0))
-    v1 = v0 + np.clip(stop - v0, -a, a)
-    out = c + v1 * dt
-    # on the target this step, at rest: reached, or within a step's worth of creeping (the early stop's own remainder)
-    over = ((v1 * dt - err) * np.sign(err) >= 0) | ((np.abs(err) <= a * dt) & (np.abs(v1) <= a))
-    out, v1 = np.where(over, w, out), np.where(over, 0.0, v1)
-    return (None if want is None and not out.any() else out), v1
+    stop = np.copysign(np.clip(np.sqrt(2 * RAMP_ACC * np.abs(err)) - a, 0.0, RAMP), err)
+    # the speed that ends this step on the target: taken where it is within `a` of the speed it has and of rest, the next step's (#1954)
+    land = err / dt
+    lands = (np.abs(land) <= a) & (np.abs(land - v0) <= a)
+    v1 = np.where(lands, land, v0 + np.clip(stop - v0, -a, a))
+    out = np.where(lands, w, c + v1 * dt)
+    return (None if want is None and not (out.any() or v1.any()) else out), v1
 
 
 def settle(cur, dt: float, v=None):
