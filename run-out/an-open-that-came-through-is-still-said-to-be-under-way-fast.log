@@ -1,0 +1,28 @@
+.F
+=================================== FAILURES ===================================
+____________ test_acquire_opens_it_and_release_closes_it_and_again _____________
+
+    def test_acquire_opens_it_and_release_closes_it_and_again():
+        camd = Camd()
+        s = lazy(camd)
+        s.acquire()
+        assert until(lambda: s.phase == "live") and camd.opened == 1
+        assert until(lambda: len(s.update()) > 0), "frames flow while held"
+        assert set(s.report()["open_s"]) == {"ok_s", "first_frame_s"}, (
+            "the open is timed (camd's answer, the first frame): the profile switch's measure"
+        )
+        s.release()
+>       assert s.phase == "idle" and until(lambda: camd.left == 1), (
+            "camd sees the subscriber leave (it takes the camera back to the board rate)"
+        )
+E       AssertionError: camd sees the subscriber leave (it takes the camera back to the board rate)
+E       assert ('opening' == 'idle'
+E         
+E         - idle
+E         + opening)
+
+tests/test_camera_hold.py:153: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed, 1 deselected in 3.21s
