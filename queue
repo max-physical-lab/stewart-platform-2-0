@@ -552,3 +552,4 @@ calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh
 calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
 calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
 calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
+h3-ab cmd cloud/health-ab h3-ab bash lab/ab.sh 170 5 tests/test_session_rec.py::test_the_automatic_recording_holds_through_a_fault_until_park
