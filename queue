@@ -115,3 +115,4 @@ unk-f-15-19 cmd train-balance unk-f-15-19 uv run python -m evals.balltests F1 F2
 calm-filt-s cmd cloud/calm-bench calm-filt-s sh review-scripts/calm/run.sh filt steps
 calm-filt-b cmd cloud/calm-bench calm-filt-b sh review-scripts/calm/run.sh filt built
 calm-filt-o cmd cloud/calm-bench calm-filt-o sh review-scripts/calm/run.sh filt steps rtold
+calm-red cmd cloud/calm-red calm-red sh review-scripts/calm/tests.sh tests/test_plate_pose_history.py tests/test_balance_heard.py tests/test_plate_pose_emu.py
