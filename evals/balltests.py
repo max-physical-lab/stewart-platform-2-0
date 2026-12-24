@@ -5,15 +5,16 @@
     uv run python -m evals.balltests G4 --seeds 0-4 [-j N] > g4-0-4.jsonl
 
 Simulated: 20 runs a level, seeds 0 to 19, each with a hidden level error and a camera drawn from its seed (`draw`); a level is passed when every run
-passed. The plate carries the ball the host believes in, or another (`--truth`, a spec of hw/ballsample.py; `rand`: a different unknown ball each seed,
-which is "swap the ball, calibrate nothing"). A hub (`--hub sim|real|URL`): 3 runs, one after another through `host.client mode balance --test`, each
+passed. The ladder is climbed twice: with the ball the host believes in, which says what the machine may be given, and with a different unknown ball each
+seed (`rand`: "swap the ball, calibrate nothing"), which says whether that holds for any ball and stops nothing. `--truth` climbs it once, with that ball
+(`tennis`, `rand`, or any spec of hw/ballsample.py). A hub (`--hub sim|real|URL`): 3 runs, one after another through `host.client mode balance --test`, each
 recorded as RECORD-<test>-<seed>; the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and
 VOIDS_MAX of them in a level end the ladder.
 
 A level in parts, for several machines (`G4 --seeds 0-4`): those simulated runs and no others, each as one line of json on stdout when it is over (the
-verdict; `ok` passed, `void` no verdict).
+verdict; `ok` passed, `void` no verdict, `truth` the ball on the plate).
 
-The result is one line, `G4` (the highest level passed), and the first failure in words. The json in DIR keeps every verdict and, of a simulated
+The result is one line a ball, `G4` (the highest level passed), and the first failure in words. The json in DIR keeps every verdict and, of a simulated
 run, the raw record the scorecard reads (`python -m bench.card report`, given that file)."""
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import Executor
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -44,10 +46,11 @@ from evals.scenarios import run
 from host.base.balljudge import judge, said
 from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
-from hw.ballsample import resolve
+from hw.ballsample import is_unknown, resolve
 from hw.camera import CameraSpec
 from space.cores import count, workers
 
+RAND = "rand"  # the `truth` of a ladder with an unknown ball a seed
 VOIDS_MAX = 3  # void runs in one level: the camera, not the law, is what has to be looked at
 
 Verdict = dict[str, Any]
@@ -74,8 +77,8 @@ def describe(b: Ball) -> dict[str, float]:
 
 @dataclass(frozen=True)
 class Machine:
-    """The simulated machine of a ladder: the `ball` the host believes in, the one on the plate (`truth`: "" the same, `rand` one a seed, else a spec of
-    hw/ballsample.py), the law's and the filter's settings, and where the runs come from (`prov`: bench/card/provenance.py)."""
+    """The simulated machine of a ladder: the `ball` the host believes in, the one on the plate (`truth`: a spec of hw/ballsample.py, or `rand`:
+    one a seed), the law's and the filter's settings, and where the runs come from (`prov`: bench/card/provenance.py)."""
 
     ball: str
     truth: str
@@ -84,7 +87,10 @@ class Machine:
     prov: dict[str, Any]
 
     def spec(self, seed: int) -> str:
-        return f"rand:{seed}" if self.truth == "rand" else self.truth or self.ball
+        return f"{RAND}:{seed}" if self.truth == RAND else self.truth
+
+    def runs(self, ex: Executor) -> Runs:
+        return lambda test, some, attempt: ex.map(partial(self.run, test, attempt), some)
 
     def run(self, test: str, attempt: int, seed: int) -> Verdict:
         """One run, played and judged as a hub's is, from the camera's sightings."""
@@ -107,11 +113,17 @@ class Machine:
             "seed": seed,
             "case": test,
             "ball": named,
-            "group": "rand" if self.truth.startswith("rand") else self.spec(seed),
-            "swap": self.truth.startswith("rand"),  # (a new ball to a controller that starts every run knowing none)
+            "group": RAND if self.truth.startswith(RAND) else self.truth,
+            "swap": self.truth.startswith(RAND),  # (a new ball to a controller that starts every run knowing none)
             **self.prov,
         }
-        return {**verdict(p, log), "level_deg": level, "ball": named, "trial": raw(p, log, meta)}
+        return {
+            **verdict(p, log),
+            "truth": self.spec(seed),
+            "level_deg": level,
+            "ball": named,
+            "trial": raw(p, log, meta),
+        }
 
 
 def raw(p: balltests.Program, log: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any] | None:
@@ -242,7 +254,7 @@ def _level(
     while len(got) < n and len(voids) < VOIDS_MAX:
         for v in runs(test, [s for s in range(n) if s not in got], attempt):
             if not v["ok"]:
-                say(f"  {said(v)}")
+                say(f"  {_said(v)}")
             if v["void"] is not None:
                 voids.append(v)
             else:
@@ -253,19 +265,31 @@ def _level(
     return [got[s] for s in sorted(got)], voids
 
 
+def _said(v: dict[str, Any]) -> str:
+    """`said` of a verdict, with the numbers of the ball where it was one the host did not know."""
+    truth = v.get("truth")
+    if truth is None or not is_unknown(truth):
+        return said(v)
+    return f"{said(v)}, with {truth}: " + ", ".join(f"{k} {x:g}" for k, x in v["ball"].items())
+
+
 def line(ladders: list[dict[str, Any]], first: int) -> str:
-    """`G4 H3 F2` (0: not the first level; `from`: the levels below were not run), then each mode's first failure."""
-    best = " ".join(f"{x['mode']}{x['passed']}" for x in ladders) + (f"  (from level {first})" if first > 1 else "")
-    return "\n".join(
-        [
-            best,
-            *(
-                f"{x['mode']}: {x['why'] or 'first failure: ' + said(x['failure'])}"
-                for x in ladders
-                if x["why"] or x["failure"]
-            ),
+    """For each ball there was: `G4 H3 F2` (0: not the first level; `from`: the levels below were not run), then each mode's first failure."""
+    out: list[str] = []
+    for truth in dict.fromkeys(x.get("truth") for x in ladders):
+        these = [x for x in ladders if x.get("truth") == truth]
+        best = " ".join(f"{x['mode']}{x['passed']}" for x in these) + (f"  (from level {first})" if first > 1 else "")
+        out.append(best + ("" if truth is None else f"  with {_name(truth)}"))
+        out += [
+            f"{x['mode']}: {x['why'] or 'first failure: ' + _said(x['failure'])}"
+            for x in these
+            if x["why"] or x["failure"]
         ]
-    )
+    return "\n".join(out)
+
+
+def _name(truth: str) -> str:
+    return "an unknown ball each run (any ball; no gate)" if truth == RAND else f"the ball {truth}"
 
 
 def seeds(text: str) -> range:
@@ -306,8 +330,8 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--ball", default=BENCH, choices=sorted(BALLS), help="simulated: the ball the host believes in")
     ap.add_argument(
         "--truth",
-        default="",
-        help="simulated: the ball on the plate, a spec of hw/ballsample.py, or rand (default: --ball)",
+        default=None,
+        help="simulated: only this ball on the plate, a spec of hw/ballsample.py, or rand: an unknown one each run (default: --ball, then rand)",
     )
     ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v (on a hub also KFSpec's)")
     ap.add_argument("--kf", default="", help="simulated: KFSpec overrides, k=v,k=v")
@@ -331,18 +355,20 @@ def main(argv: list[str] | None = None) -> None:
             out.append(climb(mode, a.first, last, a.runs or n, runs, stop_early=stop_early))
         return out
 
-    sim = Machine(a.ball, a.truth, a.ctl, a.kf, provenance(a.out.name))
-    if a.seeds is not None:
-        with procpool.pool(a.j or workers()) as ex:
-            part(a.modes, a.seeds, lambda test, some, attempt: ex.map(partial(sim.run, test, attempt), some))
-        return
     a.out.mkdir(parents=True, exist_ok=True)
     if a.hub is not None:
-        record = a.record or time.strftime("test-%m%d-%H%M")
-        ladders = climbed(on_hub(a.hub, a.hub != "real", record, a.ctl), 3, True)
+        ladders = climbed(on_hub(a.hub, a.hub != "real", a.record or time.strftime("test-%m%d-%H%M"), a.ctl), 3, True)
     else:
+        prov, ladders = provenance(a.out.name), []
+        sims = [Machine(a.ball, b, a.ctl, a.kf, prov) for b in ([a.ball, RAND] if a.truth is None else [a.truth])]
         with procpool.pool(a.j or workers()) as ex:
-            ladders = climbed(lambda test, seeds, attempt: ex.map(partial(sim.run, test, attempt), seeds), 20, False)
+            if a.seeds is not None:
+                for sim in sims:
+                    part(a.modes, a.seeds, sim.runs(ex))
+                return
+            for sim in sims:
+                print(f"with {_name(sim.truth)}:")
+                ladders += [{**x, "truth": sim.truth} for x in climbed(sim.runs(ex), 20, False)]
     opts = {k: v for k, v in vars(a).items() if k != "out"}
     (a.out / "balltests.json").write_text(json.dumps({**opts, "ladders": ladders}, indent=1) + "\n")
     print(line(ladders, a.first))
