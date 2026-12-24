@@ -184,6 +184,57 @@ def test_the_clients_origin_main_goes_with_the_run_and_is_never_wound_back(tmp_p
     assert any("origin/main not moved" in x and "rejected" in x for x in said), said
 
 
+def test_a_node_is_sent_only_the_commits_it_does_not_hold(tmp_path):
+    """A ship sends one commit to a node as often as it has tasks: the first run pushes it and origin/main, the next ones neither (each push
+    is ~5 s to a far node), and what moved in between is pushed again."""
+    s = Sandbox(tmp_path)
+    jobdesk = s.home / ".local" / "bin" / "jobdesk"  # the host table's one question: `jobdesk node ssh <name>`
+    jobdesk.parent.mkdir(parents=True)
+    jobdesk.write_text("#!/bin/sh\necho node1.invalid\n")
+    jobdesk.chmod(0o755)
+    calls = tmp_path / "ssh-calls"
+    (s.bin / "ssh").rename(s.bin / "ssh-run")
+    (s.bin / "ssh").write_text(
+        f'#!/bin/sh\nfor last; do :; done\necho "$last" >>"{calls}"\nexec "{s.bin}/ssh-run" "$@"\n'
+    )
+    (s.bin / "ssh").chmod(0o755)
+
+    def git(*args: str) -> str:
+        me = ["-c", "user.name=sp2-test", "-c", "user.email=sp2-test@local"]
+        return subprocess.run(
+            ["git", "-C", str(s.client), *me, *args], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    def commit(name: str) -> str:
+        return git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", name)
+
+    def pushes(ref: str) -> int:
+        """The git pushes of one run of `ref`, which must have run that commit beside this checkout's origin/main."""
+        calls.write_text("")
+        r = subprocess.run(
+            ["sh", str(FELIX_RUN), "-m", "0.5", "1", ref, "git rev-parse HEAD origin/main"],
+            cwd=s.client,
+            env=s.env | {"SP2_REMOTE": "node1"},
+            capture_output=True,
+            text=True,
+            timeout=240,
+        )
+        assert r.returncode == 0, r.stderr
+        assert r.stdout.split()[:2] == [ref, git("rev-parse", "refs/remotes/origin/main")], r.stdout
+        return calls.read_text().count("git-receive-pack")
+
+    ref = commit("the branch")
+    git("update-ref", "refs/remotes/origin/main", commit("main"))
+    assert [pushes(ref), pushes(ref)] == [2, 0]
+    assert pushes(commit("a fix on the branch")) == 1
+    git(
+        "update-ref",
+        "refs/remotes/origin/main",
+        git("commit-tree", "HEAD^{tree}", "-p", "origin/main", "-m", "main moved"),
+    )
+    assert [pushes(ref), pushes(ref)] == [1, 0]
+
+
 def test_the_job_outlives_its_client_and_attach_returns_the_rest_once(tmp_path):
     s = Sandbox(tmp_path)
     p, out = start_client(s, TICKS.format(n=30))
@@ -414,7 +465,7 @@ def test_a_send_says_where_its_time_went_in_one_line_of_named_steps(tmp_path):
     lines = [x for x in r.stderr.splitlines() if x.startswith("felix-run: send steps (s):")]
     assert len(lines) == 1, r.stderr
     names = [kv.split("=")[0] for kv in lines[0].split(":", 2)[2].split()]
-    assert names == ["hold", "main", "sweep", "push", "worktree", "main_push", "products", "venv", "node", "start"], (
+    assert names == ["hold", "ask", "main", "push", "worktree", "main_push", "products", "venv", "node", "start"], (
         lines[0]
     )
     assert all(re.fullmatch(r"\d+\.\d", kv.split("=")[1]) for kv in lines[0].split(":", 2)[2].split()), lines[0]

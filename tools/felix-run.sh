@@ -87,17 +87,24 @@ main() {
   trap on_hup HUP
   step_ hold
 
+  # What the machine holds already, in one call: a ship sends one commit a hundred times, and each git transfer below is ~5 s to a far node.
+  om=$(git rev-parse -q --verify refs/remotes/origin/main) || om=
+  ask="git cat-file -e $ref 2>/dev/null && echo commit; [ \"\$(git rev-parse -q --verify refs/remotes/origin/main)\" = \"$om\" ] && echo origin"
+  if [ "$target_name" = felix ]; then ask="$ask; git merge-base --is-ancestor $om refs/heads/main 2>/dev/null && echo main"; fi
+  held=$(ssh_ "$target" "cd $repo && test -d .git && echo checkout && { $ask; }") || :
+  step_ ask
+
   # felix main fast-forwarded from origin/main (clean, on main only; every commit is pushed there. It used to fetch oscar's main,
   # a person's checkout that never moves: felix main sat at the plan's base for a day and lane.sh's hand-over ran its old tools),
   # then the commit: from oscar
   # by its sha (served while a ref here holds it, below), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
   # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
   # The fast-forward is a courtesy, not the run: a fetch that hangs (a stuck HTTPS connection: task 2848, a 17 s test waited minutes) is cut at 20 s
-  # ($CUT, below; no `timeout` on macOS) and the run goes on with felix main as it is.
+  # ($CUT, below; no `timeout` on macOS) and the run goes on with felix main as it is. A main that has this checkout's origin/main needs none.
   # Never FETCH_HEAD (11-30: runs share it, and one run's fetch of an oscar snapshot landed between another's fetch of main and its
   # merge of FETCH_HEAD: felix main fast-forwarded onto a working-tree snapshot. Main merges origin's ref by name; no fetch writes FETCH_HEAD.
   if [ "$target_name" = felix ]; then
-    ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
+    holds main || ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
       && $cut_text 20 git fetch -q --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null \
       && git merge -q --ff-only refs/remotes/origin/main 2>/dev/null; then :; \
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
@@ -107,17 +114,17 @@ main() {
   fi
   # Run worktrees a killed run left behind: felix-gc.sh sweeps them, with its one rule (a worktree goes only when no process holds it and its
   # job is neither running nor has uncollected outputs; tools/felix-gc.sh job_busy). The inline sweep this replaced deleted uncollected outputs.
+  # In the background: this run needs nothing of it (it was 4 s of every send to a far node), and it does not get the hold (fd 9).
   step_ main
-  sh "$(dirname "$0")/felix-gc.sh" >/dev/null 2>&1 || :
-  step_ sweep
+  sh "$(dirname "$0")/felix-gc.sh" >/dev/null 2>&1 9>&- &
   # upload-pack serves a sha only when a ref reaches it, and a commit held only by a detached worktree HEAD is reached by none (issue #313):
   # a ref here holds it for the fetch, and goes as soon as the fetch is done
   hold=
   if [ "$target_name" = felix ] && git update-ref "refs/runs/$id/out" "$ref" 2>/dev/null; then hold=refs/runs/$id/out; fi
   fetched=0  # (set -e: the status is taken, so the hold is dropped and the refusal named, whatever the fetch did)
   case $target_name in felix | oscar) ;; *)
-    ssh_ "$target" "test -d $repo/.git" || { echo "felix-run: $target_name has no checkout at ~/$repo (jobdesk node add makes the machine, then: git push $target:$repo main)" >&2; exit 69; }
-    within git push -q "$target:$repo" "$ref:refs/runs/$id/ref" || { echo "felix-run: could not push $short to $target_name" >&2; exit 69; } ;;
+    holds checkout || { echo "felix-run: $target_name has no checkout at ~/$repo (jobdesk node add makes the machine, then: git push $target:$repo main)" >&2; exit 69; }
+    holds commit || within git push -q "$target:$repo" "$ref:refs/runs/$id/ref" || { echo "felix-run: could not push $short to $target_name" >&2; exit 69; } ;;
   esac
   step_ push
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
@@ -128,7 +135,7 @@ main() {
   step_ worktree
   # This checkout's origin/main goes too (#700): lint.sh diffs from it and a rule test reads it, a node has no remote to fetch it from
   # and felix's fetch above may have failed. Never forced: a run does not wind back the newer one another run brought (main only grows).
-  if om=$(git rev-parse -q --verify refs/remotes/origin/main); then
+  if [ -n "$om" ] && ! holds origin; then
     err=$(within git push -q "$target:$repo" "$om:refs/remotes/origin/main" 2>&1) \
       || echo "felix-run: origin/main not moved on $target_name: $(printf '%s\n' "$err" | grep -m1 -E 'rejected|fatal|error|no end after')" >&2
   fi
@@ -157,7 +164,6 @@ main() {
   }
   rm -f "$venv_log"
   case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
-  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv" >/dev/null 2>&1 || :  # the venvs no run has used for 2 days (#349); its removals are not the job's result
   step_ venv
   # node_modules the same way, keyed by package-lock.json (#367: a run linked felix main's, whatever three it held, and web_imports went red)
   node_log=$(mktemp)  # link-node's own lines, shown only on failure (as the venv ensure above)
@@ -167,8 +173,8 @@ main() {
     exit 1
   }
   rm -f "$node_log"
-  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >/dev/null 2>&1 || :
-
+  # the venvs and node_modules no run has used for 2 days (#349); their removal is not the job's result, nor waited for
+  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv; sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >/dev/null 2>&1 9>&- &
   step_ node
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
   job="cd $(q "$run") && nice -n 10 env PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:\$PATH\" UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
@@ -187,6 +193,7 @@ main() {
   echo "felix-run: send steps (s):$steps" >&2
   finish "$@"
 }
+holds() { case " $(echo $held) " in *" $1 "*) ;; *) return 1 ;; esac; }  # holds <checkout|commit|origin|main>: the machine has the main checkout, this run's commit, this origin/main, a main with it
 clock_() { perl -MTime::HiRes=time -e 'printf "%.2f", time'; }
 step_() {  # step_ <name>: the seconds since the last one, under that name
   _now=$(clock_)
