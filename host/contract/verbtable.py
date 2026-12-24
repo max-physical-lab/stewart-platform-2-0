@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
+from host.contract.modereg import RUNS
 from host.contract.routinerows import ROWS as ROUTINE_ROWS
 from host.contract.verbs import EMU, ClientOpt, Verb, args, register_rows
 from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
@@ -110,6 +111,7 @@ _ROWS: tuple[Verb, ...] = (
     _power(
         "release",
         urgent=True,
+        only_ends=("*",),
         paused_ok=True,
         summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); the lease holder's, and outside a fault not while a crank moves (`moving`); with the drives already off (after `park`, say) it is a success that sends nothing",
     ),
@@ -143,6 +145,7 @@ _ROWS: tuple[Verb, ...] = (
         "motor",
         drives=True,
         widget="power.motor",  # the Machine window's one switch (web/control/power.js): reads Motor on or Motor off by host.power.motor
+        only_ends=("state", ("off",)),
         args=args("state:enum(host.machine.motorsupply:STATES)@"),
         cli="power motor on|off|ask",
         summary="the 24 V to the drives: off (always taken: the drives go silent at once), on (only idle, no drive on, past the off-dwell: the G474 refuses it), or ask; the G474 answers its own state",
@@ -153,6 +156,7 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
+        only_ends=("mode", RUNS),  # the host holds, under that name (host/served/realcmd.py mode); a trial starts
         args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str at?:xy ctl?:str"),
         client_opts=(
             ClientOpt(
@@ -228,6 +232,7 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
+        only_ends=("after",),  # (when the idle park, the end of work, begins; without it, a move)
         args=args("speed?:num[0,1] dry?:bool after?:num[0,86400]"),
         widget="power.park",
         cli="park [--speed S] [--dry|--no-dry] [--after S]",
@@ -258,6 +263,7 @@ _ROWS: tuple[Verb, ...] = (
         "pause",
         drives=True,
         power="on",
+        only_ends=("*",),
         cli="script pause",
         summary="pause the run (holds where it stands)",
     ),

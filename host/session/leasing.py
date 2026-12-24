@@ -7,7 +7,9 @@ hwc.serve.lease holds the lease (holder, last); this module is the rules both se
 4. Stop and a script's Stop are every page's on every kind (the verb table's `free`);
 5. a page that closes lets it go (hwc);
 6. a command that waited in the queue runs only if the page that sent it has held the lease ever since (`stamp`, `run_refusal`): a lease nobody
-   holds is free to take (1), and its holder's queued commands went with it. Stop and Release run whoever leads by then.
+   holds is free to take (1), and its holder's queued commands went with it. One that only ends motion, drive power or the use of the machine
+   (the verb table's `only_ends`) runs with its page gone too: what it was sent to end may run on (a certified move does). Over another page
+   that leads by then only a free verb runs.
 `claim.take`: a person's two-step takeover from the playground, `Lease.hand` — taken only from a GUI connection.
 A connection is "gui" only when it says so (`?role=gui`) AND its Origin header is this server's own or a sibling hub's (hwc.serve.access
 Allow.own: the playground switches hubs without loading again; a browser always sends one; host.client sends none): anything else is "agent". The threat model is misuse and unconsented automation, not a forged browser.
@@ -41,7 +43,7 @@ _PAGES: weakref.WeakKeyDictionary = (
 _TERMS: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> how many times a page took it from its holder: a page that gets it back has it in another term
-TERM = "_lease_term"  # on a command in the queue: the term it was sent in (`stamp`; `run_refusal` takes it off)
+SENT = "_sent_under"  # on a command in the queue: (the term, the bench hold its page names) it was sent under (`stamp`; `run_refusal` takes it off)
 _LAST_WHO: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> the `who` of its latest claim: it outlives its page (a flow of one connection per step)
@@ -77,6 +79,11 @@ def claim_info(live) -> dict | None:
 
 def _info(lease: Lease | None, page) -> dict:
     return {} if lease is None else _PAGES.setdefault(lease, {}).get(page, {})
+
+
+def names_hold(live, page) -> str | None:
+    """The bench hold this connection names (`?hold=<id>`), or None."""
+    return _info(live.lease, page).get("hold")
 
 
 def on_page(lease: Lease):
@@ -175,18 +182,18 @@ def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
     """Whether `page` may send this now: a free verb, or the lease nobody's (this page takes it) or this page's; a lapsed one (not strict) too.
     Whether a command it sent earlier may still run is `run_refusal`'s to say."""
     lease = live.lease
-    if held_refusal(live, msg, page, policy):
+    if held_refusal(live, msg, names_hold(live, page), policy):
         return False
     if policy.key(msg) in policy.free or lease is None or lease.holder in (None, page):
         return True
     return not (STRICT_TAKEOVER if strict is None else strict) and lease.clock() - lease.last > LEASE
 
 
-def held_refusal(live, msg: dict, page, policy) -> str | None:
-    """Why `page` may not send this because somebody else holds the bench, or the hold it names is narrower than the verb (its scope), or None.
-    The holder's own command is noted as its latest use."""
+def held_refusal(live, msg: dict, named: str | None, policy) -> str | None:
+    """Why a connection that names the hold `named` (`names_hold`) may not send this because somebody else holds the bench, or because its hold is
+    narrower than the verb (its scope), or None. The holder's own command is noted as its latest use."""
     free = policy.key(msg) in policy.free
-    if live.lease is None or (free and not _info(live.lease, page).get("hold")):
+    if live.lease is None or (free and not named):
         return None
     now = holding.clock()
     try:
@@ -197,7 +204,7 @@ def held_refusal(live, msg: dict, page, policy) -> str | None:
         return f"{msg.get('type')}: the hold record cannot be read ({type(e).__name__}: {e}): nobody is let in past an unknown holder"
     if hold is None:
         return None
-    if _info(live.lease, page).get("hold") != hold.id:
+    if named != hold.id:
         return None if free else f"{msg.get('type')}: {holding.refusal(hold, now)}"
     if why := holding.scope_refusal(
         hold, verbs.find(msg)
@@ -209,24 +216,26 @@ def held_refusal(live, msg: dict, page, policy) -> str | None:
 
 
 def stamp(live, msg: dict, page) -> None:
-    """`page`'s admitted command goes to the queue: the lease is the page's from now, and the command says in which term it was sent. The hub gives
-    the page the lease only once the session has answered, and the command thread may be at the command before that."""
+    """`page`'s admitted command goes to the queue: the lease is the page's from now, and the command says in which term it was sent and under
+    which bench hold (its page may be gone when it is asked). The hub gives the page the lease only once the session has answered, and the command
+    thread may be at the command before that."""
     if live.lease is not None:
         live.lease.take(page, msg)
-        msg[TERM] = _TERMS.get(live.lease, 0)
+        msg[SENT] = _TERMS.get(live.lease, 0), names_hold(live, page)
 
 
 def run_refusal(live, msg: dict, page, policy) -> str | None:
     """Why a command taken off the queue is not run, or None: its page left, or another page took the lease, since it was sent (`stamp`), or somebody
-    else holds the bench. A free verb (Stop) and an urgent one (Release) always run."""
-    term, key, lease = msg.pop(TERM, None), policy.key(msg), live.lease
-    if lease is None or key in policy.free or key in policy.urgent:
+    else holds the bench. One that starts nothing and only ends something (verbs.only_ends) is refused only while another page leads or somebody
+    else holds the bench; a free verb (Stop) always runs."""
+    (term, named), lease = msg.pop(SENT, (None, None)), live.lease
+    if lease is None or policy.key(msg) in policy.free:
         return None
-    taken = term != _TERMS.get(lease, 0)
-    if taken or lease.holder != page:
+    taken, holder = term != _TERMS.get(lease, 0), lease.holder
+    if (holder not in (None, page)) if verbs.only_ends(msg) else (taken or holder != page):
         how = "another page took the lease after this was sent" if taken else "it left before this ran"
         return f"{msg['type']}: not run: page #{page} no longer leads: {how}"
-    return held_refusal(live, msg, page, policy)
+    return held_refusal(live, msg, named, policy)
 
 
 def let_go(lease: Lease, hid: str) -> None:
@@ -236,8 +245,7 @@ def let_go(lease: Lease, hid: str) -> None:
 
 def admit_hold(live, msg: dict, page) -> str | None:
     """`hold`, `hold.renew`, `hold.release` of the connection's own hold: None when done (the holder is answered), else why not."""
-    lease, action = live.lease, msg.get("action")
-    hid = _info(lease, page).get("hold")
+    lease, action, hid = live.lease, msg.get("action"), names_hold(live, page)
     if not hid:
         return "hold: this connection names no hold (it connects with ?hold=<id>: `jobdesk real` does)"
     ttl = float(msg.get("ttl_s") or holding.TTL_S)

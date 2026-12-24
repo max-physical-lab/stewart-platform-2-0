@@ -104,3 +104,12 @@ def test_power_motor_answers_the_asking_page_with_the_state_the_board_said():
             "data": {"on": False, "ms": 40, "dwell_ms": 900},
         }
     ]
+
+
+def test_a_motor_off_whose_page_left_is_logged_as_that_pages(caplog):
+    """It runs with nobody leading (host/session/leasing.py run_refusal): the lease no longer says who cut the supply."""
+    live, sent = motor_live(drives=["off"] * 6, supply="on", _out=lambda m: None)
+    live.lease = LeaseStub(holder=None)
+    realcmd.REAL_HANDLERS["power"](live, 7, {"type": "power", "action": "motor", "state": "off"})
+    assert sent == [powerverb.motorsupply.LEVEL["off"]]
+    assert [r.getMessage() for r in caplog.records if "motor power off" in r.getMessage()] == ["motor power off: who=7"]
