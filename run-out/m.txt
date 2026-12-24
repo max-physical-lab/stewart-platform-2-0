@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RED  
+   the two ramps not taken off
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+RED  
+   one ramp taken off
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+RED  
+   a balance may use the motor's speed
+   rc=1
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+     ERROR tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives
+     ERROR tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     ERROR tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt
+     ERROR tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more
+RED  
+   a slow motor not asked
+   rc=1
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+RED  
+   the served balance bound to the motor's speed
+   rc=1
+     FAILED tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone
+RED  
+   the engine's sweep left at the old speed
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
