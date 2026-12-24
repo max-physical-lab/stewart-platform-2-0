@@ -244,6 +244,7 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         power="on",
         only_ends=("after",),  # (when the idle park, the end of work, begins; without it, a move)
+        unled=("after",),
         args=args("speed?:num[0,1] dry?:bool after?:num[0,86400]"),
         widget="power.park",
         cli="park [--speed S] [--dry|--no-dry] [--after S]",

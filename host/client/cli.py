@@ -574,7 +574,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
     if row.lease == "lease":
         if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)
             raise Fail("refused", "this hub is the real machine: say `--hub real` to command it")
-        if msg["type"] != "claim":
+        if msg["type"] != "claim" and not (verbs.unled(msg) and not (c.frame().get("lease") or {}).get("ttl")):
             claim_for(
                 c,
                 msg["type"],

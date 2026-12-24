@@ -423,7 +423,8 @@ class RealLive:
         )
 
     def command(self, msg, page=None) -> bool:
-        """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more.
+        """A page's command: whether the lease is the page's for it (hwc.serve.lease): the session took it, and it is one that takes the
+        lease (leasing.gives_lease). A claim is taken and nothing more.
         A Stop voids only the starts admitted before it (admitted_epoch); a start admitted after a power Stop is still held by that Stop's
         trailing hold, which runs after the G474's reply (realstops.py, pinned by tests/test_real_stop_batch.py)."""
         verdict = realcmd.admit(self, msg, page)
@@ -471,7 +472,7 @@ class RealLive:
             if is_stop:
                 self.stops.submit_stop(kind, page, msg)
             self._wake.set()
-        return True
+        return leasing.gives_lease(self, msg, page)
 
     def tell_refused(self, page, msg, why: str) -> None:
         """A command's refusal to its page; an emit that raises is printed, not raised (the Stop's submit is already made, or still goes on)."""

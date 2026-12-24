@@ -47,6 +47,18 @@ def test_stop_and_stop_script_never_claim(fake):
     ]
 
 
+def test_the_wait_of_the_idle_park_is_said_without_a_claim_unless_a_page_leads(fake, monkeypatch):
+    """#1890: the claim stops the idle park's own move, which only runs while nobody leads. With a page there the claim is what waits its lease out."""
+    cli.main(["park", "--after", "20"])
+    frame = fake.frame
+    monkeypatch.setattr(fake, "frame", lambda self, **kw: {**frame(self), "lease": {"holder": 6, "ttl": 0.0}})
+    cli.main(["park", "--after", "20"])
+    monkeypatch.setattr(fake, "frame", lambda self, **kw: {**frame(self), "lease": {"holder": 6, "ttl": 1.4}})
+    cli.main(["park", "--after", "20"])
+    assert [f.claims for f in fake.made] == [0, 0, 1]
+    assert [f.sent for f in fake.made] == [[{"type": "park", "after": 20.0}]] * 3
+
+
 def test_power_motor_prints_the_supply_state_the_hub_answers(fake, capsys):
     cli.main(["power", "motor", "ask"])
     assert json.loads(capsys.readouterr().out)["result"] == {"asked": "power"}
