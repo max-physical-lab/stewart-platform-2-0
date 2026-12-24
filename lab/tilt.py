@@ -1,7 +1,9 @@
 """LAB. The ball tests on the quick ball (ballsim.py: plant/rolling.py's law), run as the served machine runs them: the real law, filter, player and judge
 at 120 Hz, the engine's pose filter with its two caps at 800 Hz, the drives.  python lab/tilt.py LAWS TESTS SEEDS TRUTHS [-j N] [-o FILE]
 
-LAWS   ;-separated: a name, then |k=v,… for ControlSpec, KFSpec and the lab's own (eng=rad/s of the daemon's filter)
+LAWS   ;-separated: a name, then |k=v,… for ControlSpec, KFSpec and the lab's own: eng (rad/s of the daemon's filter), omega (rad/s of the law's shaper), rate (× the
+       law's rate bound), vlaw (deg/s of crank the law's bounds are cut for), and a time of lateness from `lo` s after the start for `len` s: gap (ms between the
+       host's ticks), late (ms from an order to the engine), cam (ms more from a frame to the host)
 TESTS  ,-separated: G1 … F17, L1.4 (a circle of 60 mm in 1.4 s), R (24 s at rest at the centre), N40 (there, knocked to 40 mm/s every 4 s), D1 (there, the base leans 1 deg more from 8 s on)
 TRUTHS tennis (its felt drawn by the seed) | rand (any ball, drawn by the seed) | glued (it does not move: what the camera's noise alone does) | any spec"""
 import argparse, json, math, os, sys
@@ -91,9 +93,13 @@ def made(name):
     _, _, ov = name.partition("|")
     o = overrides(ov)
     law = Balancer(K, PIV, CONE, replace(ControlSpec(), **{k: v for k, v in o.items() if k in ControlSpec.__dataclass_fields__}), lag=LAG)
-    law.bound(IK, HOME, A_PLAN, V_ENG)
+    law.bound(IK, HOME, A_PLAN, o.get("vlaw", V_ENG))
+    if "omega" in o or "rate" in o:
+        lim = replace(law.limits, omega=o.get("omega", law.limits.omega), rate=law.limits.rate * o.get("rate", 1.0))
+        law.shape(lim.omega, lim.w_cap)
+        law.limits = lim
     kf = replace(KFSpec(), **{k: v for k, v in o.items() if k in KFSpec.__dataclass_fields__})
-    return law, lambda: BallKF(K, kf), o.get("eng", W_ENG)
+    return law, lambda: BallKF(K, kf), o
 
 
 def program(test, seed):
@@ -110,7 +116,10 @@ def fly(name, test, seed, truth, keep=False):
     ball, glued = truth_of(truth, seed), truth == "glued"
     lev, latency, noise_px = draw(seed)
     P, waves = params(ball)
-    law, new_kf, w_eng = made(name)
+    law, new_kf, o = made(name)
+    w_eng, lo, span = o.get("eng", W_ENG), o.get("lo", 8.0), o.get("len", 5.0)
+    gap, late, cam = (o.get(k, 0.0) / 1000 for k in ("gap", "late", "cam"))
+    orders, acted = deque(), -1.0
     est, prog = new_kf(), program(test, seed)
     check(prog, law)
     rng = np.random.default_rng([seed, 5])
@@ -128,6 +137,8 @@ def fly(name, test, seed, truth, keep=False):
     t, i, over, end, knocks = 0.0, 0, False, balltests.START_S, 0
     k_drive = 1 - math.exp(-dt / DRIVE)
     while t < end and not over:
+        while orders and orders[0][0] <= t:
+            told = orders.popleft()[1]
         # the engine's tick: a critically damped follow within the speed and the acceleration the cranks have
         acc = w_eng * w_eng * (told - cmd) - 2 * w_eng * cv
         n = math.hypot(*acc)
@@ -159,8 +170,9 @@ def fly(name, test, seed, truth, keep=False):
             step(s, P, waves, mid[0], mid[1], nn[0], nn[1], dt / SUB, SUB)
         i += 1
         t = i * dt
+        hit = began[0] is not None and lo <= t - began[0] < lo + span
         while t >= next_f:
-            frames.append((t, t + latency, s[:2] + rng.normal(0, noise_px / PX_MM, 2)))
+            frames.append((t, t + latency + (cam if hit else 0.0), s[:2] + rng.normal(0, noise_px / PX_MM, 2)))
             next_f += 1 / 120
         if t >= next_l:  # the host's tick (host/session/modes.py Balance.pose)
             next_l += 1 / LAW_HZ
@@ -168,22 +180,24 @@ def fly(name, test, seed, truth, keep=False):
             if last_l is not None:
                 a_exp = a_exp + (cmd - a_exp) * (1 - math.exp(-(t - last_l) / LAG))
             last_l = t
-            while frames and frames[0][1] <= t:
-                f = frames.popleft()
-                seen.append((f[0], *f[2]))
-                est.correct(f[0], f[2])
-            if est.x is not None and t - est.seen > 0.5:
-                if CROSS:
-                    est.restart()
-                else:
-                    est = new_kf()
-                    est.predict(t, a_exp)
-            st = est.state()
-            play.tick(t, st)
-            if began[0] is not None and end == balltests.START_S:
-                end = began[0] + prog.secs
-            law(t, st)
-            told = law.a.copy()
+            if not hit or t - acted >= gap - 1e-9:  # (held up, it goes on later with what it then knows of the plate)
+                acted = t
+                while frames and frames[0][1] <= t:
+                    f = frames.popleft()
+                    seen.append((f[0], *f[2]))
+                    est.correct(f[0], f[2])
+                if est.x is not None and t - est.seen > 0.5:
+                    if CROSS:
+                        est.restart()
+                    else:
+                        est = new_kf()
+                        est.predict(t, a_exp)
+                st = est.state()
+                play.tick(t, st)
+                if began[0] is not None and end == balltests.START_S:
+                    end = began[0] + prog.secs
+                law(t, st)
+                orders.append((t + (late if hit else 0.0), law.a.copy()))
         over = math.hypot(s[0], s[1]) > 125.0
         rows.append((t, s[0], s[1], s[2], s[3], told[0], told[1], cmd[0], cmd[1]))
     rows = np.array(rows)
@@ -201,6 +215,8 @@ def fly(name, test, seed, truth, keep=False):
     out |= moved(rows, base, test, t0 is not None)
     if t0 is not None:
         out["rests"] = rests(rows, base, prog, test)
+        out["parts"] = {k: part(rows, base + a, base + b) for k, a, b in (("before", lo - 3, lo), ("in", lo, lo + span), ("after", lo + span + 1, lo + span + 6))}
+        out["dips"] = [q for q in (float(np.hypot(*(rows[(rows[:, 0] >= base + a) & (rows[:, 0] < base + b), 1:3]).T).max(initial=0.0)) for a, b in ((lo - 3, lo), (lo, lo + span), (lo + span, 99.0)))]
     return (out, rows, base) if keep else out
 
 
@@ -218,7 +234,7 @@ def moved(rows, base, test, began):
     qd = np.diff(q, axis=0) * HZ
     out = {"told_v": [float(np.percentile(vt, 99)), float(vt.max())], "tilt_v": [float(np.sqrt(np.mean(vc**2))), float(np.percentile(vc, 99)), float(vc.max())],
            "crank_v": [float(np.sqrt(np.mean(qd**2))), float(np.abs(qd).max())], "crank_a": float(np.abs(np.diff(qd, axis=0)).max() * HZ),
-           "lean": float(np.hypot(*cmd.T).max())}
+           "lean": float(np.hypot(*cmd.T).max()), "drive": drive(cmd)}
     if test == "R":
         d = np.hypot(r[:, 1], r[:, 2])
         still = np.hypot(r[1:, 3], r[1:, 4]) < 2.0  # mm/s
@@ -226,6 +242,30 @@ def moved(rows, base, test, began):
                        "crank_v_still": float(np.sqrt(np.mean(qd[still] ** 2))) if still.sum() > 50 else None,
                        "lean_rms": float(np.sqrt(((cmd - cmd.mean(0)) ** 2).sum(1).mean()))}
     return out
+
+
+def part(rows, a, b):
+    """The commanded tilt between a and b: rate deg/s rms, and the main frequency (Hz) of the rate between 1 and 5 Hz."""
+    r = rows[(rows[:, 0] >= a) & (rows[:, 0] < b)][::4]
+    if len(r) < 200:
+        return None
+    v = np.diff(np.degrees(np.arcsin(r[:, 7:9] / G * (1 + K))), axis=0) * HZ / 4
+    F, f = (abs(np.fft.rfft((v - v.mean(0)) * np.hanning(len(v))[:, None], 4096, axis=0)) ** 2).sum(1), np.fft.rfftfreq(4096, 4 / HZ)
+    k = (f > 1) & (f < 5)
+    return [float(np.sqrt((v**2).sum(1).mean())), float(f[k][F[k].argmax()])]
+
+
+def drive(cmd):
+    """How hard the plate is driven, as read off the recordings (200 Hz): the tilt's rate rms, 99 % and most (deg/s), its acceleration rms and 99 % (deg/s²), the
+    share of the time (and the longest, s) in which the rate over 0.5 s is over 30 deg/s rms."""
+    v = np.diff(cmd[::4], axis=0) * HZ / 4
+    a, r = np.hypot(*(np.diff(v, axis=0) * HZ / 4).T), np.hypot(*v.T)
+    s = np.array([math.sqrt((r[i : i + 100] ** 2).mean()) for i in range(0, len(r) - 100, 20)] or [0.0])
+    run = best = 0
+    for x in s > 30:
+        run = run + 1 if x else 0
+        best = max(best, run)
+    return [float(x) for x in (math.sqrt((r**2).mean()), np.percentile(r, 99), r.max(), math.sqrt((a**2).mean()), np.percentile(a, 99), (s > 30).mean(), best * 0.1 + 0.4 * (best > 0))]
 
 
 def rests(rows, base, prog, test):
