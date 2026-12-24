@@ -23,8 +23,10 @@
 //! A chain is what is certified of a stream nobody knows more about. A curved stream falls behind on it: the filter must be able to stop at the vertex
 //! it is aimed at, a chord inside `AIM_MM` of a curve is short, and a short chord is a low speed, so a balance fell up to 1.2 s behind its law. Of a
 //! balance more is certified: the whole tilt cone (`region.rs`). With the host's word for the cone (`Tube::enter`) the filter runs in the cone's
-//! coordinates, and while it stands in the cone, would stop in it and its target lies in it, it is aimed at the target itself: the cone is convex in those
-//! coordinates, so every chord of it is certified. A target off the cone, or a filter that would leave it, is aimed along the chain as any stream.
+//! coordinates, and while it stands in the cone, would stop in it and its target lies in it, it is aimed at the target itself. The cone is convex in those
+//! coordinates, so every chord of it is certified, but the filter does not follow the chord exactly: roll and pitch move on their own axes. Its path stays
+//! in the ball for targets as slow as the balance law's, not for ones that jump along the edge (`goes_straight`). A target off the cone, or a filter
+//! whose stop point is off it, is aimed along the chain as any stream.
 
 use crate::LEGS;
 use crate::kin::rot::{DEG, rpy_matrix};
@@ -346,7 +348,8 @@ impl Tube {
     }
 
     /// Whether the filter may go straight to `target` (coordinates) in it: it stands in the region, would stop in it if it braked now, and the
-    /// target is in it. The three ends of its path lie in a convex set, `AIM_MM` of the cone, which leaves the rest of the ball for how it strays between.
+    /// target is in it. Only these three points are tested; the way between is not bounded. The balance law's own targets take the filter 0.000 mm off the
+    /// cone, targets that jump freely inside it up to 6.7 mm (found by a search); `observe` counts what leaves the ball.
     fn goes_straight(&self, f: &PoseFilter, dt: f64, target: &Pose) -> bool {
         self.region.is_some_and(|r| {
             self.in_force

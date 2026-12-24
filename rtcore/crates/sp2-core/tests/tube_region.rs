@@ -1,5 +1,6 @@
 //! A balance is certified as a region, the whole tilt cone about the ball's pivot, not only as a chain of targets (`engine/region.rs`, #1888): the filter
-//! follows it at once, on the cone, and the region ends with its stream. On two REAL balance streams and at the very edge of the cone.
+//! follows it at once, and the region ends with its stream, or 1 s after its last target expired even if the same balance goes on. On two REAL balance
+//! streams and eight patterns at the edge of the cone.
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::LEGS;
@@ -230,7 +231,7 @@ fn a_real_balance_stream_is_followed_without_falling_behind() {
 
 /// A whole balance as the host streams it: the way home to the cone, the law, and in the middle of it the 6 mm nudge that tells a still ball
 /// (`control/ballgate.py`), whose targets are off the cone: the filter goes along the chain there and back into the cone after, with no jump (the guard,
-/// which trips the engine, reads every tick) and never outside what is certified.
+/// which trips the engine, reads every tick) and with no tube exit on this stream.
 #[test]
 fn a_balance_enters_and_leaves_its_region_without_a_jump() {
     let tape = Tape::load();
@@ -271,8 +272,8 @@ fn a_balance_enters_and_leaves_its_region_without_a_jump() {
 
 type End = (&'static str, fn(&mut Bench));
 
-/// A region ends with the stream it was said for: after a hold, after a second with no target, and at the next stream's own word, a stream is followed
-/// as one no region was ever said for.
+/// A region ends with the stream it was said for: after a hold, after a second with no target (also when the same stream then goes on), and at the next
+/// stream's own word, a stream is followed as one no region was ever said for.
 #[test]
 fn a_region_does_not_outlive_its_stream() {
     let tape = Tape::load();
@@ -367,7 +368,7 @@ fn a_brake_of_a_balance_stays_on_the_cone() {
     }
 }
 
-/// The targets that press hardest on the region's edge, `(name, azimuth in turns at time t)`: every one is at the cap. The law never jumps so; the
+/// Eight target patterns at the cap, `(name, azimuth in turns at time t)`; not the worst: a search finds 6.7 mm. The law never jumps so; the
 /// filter meets each jump at its own full speed, along a chord of the disk whose far end is the edge.
 type Edge = (&'static str, fn(f64) -> f64);
 const EDGES: [Edge; 8] = [
@@ -394,11 +395,12 @@ const SPACINGS: [&[f64]; 3] = [
     ],
 ];
 
-/// The region is tested at three points of the filter's way (where it is, where it would stop, the target); this is what the rest of the way comes to.
+/// The region is tested at three points of the filter's way (where it is, where it would stop, the target); this measures the rest of the way.
 /// The filter is driven round and across the very edge of the cone, at uneven spacings, and left without a target every second so that it brakes at
-/// speed: it never stands farther from the certified cone than the certificate's ball, and the tube counts no exit.
+/// speed: on these eight patterns and three spacings it stays within the certificate's ball and the tube counts no exit; other jumping targets
+/// take it farther.
 #[test]
-fn the_way_between_stays_in_the_ball_at_the_edge_of_the_cone() {
+fn eight_edge_patterns_stay_in_the_ball() {
     let tape = Tape::load();
     let region = tape.region();
     let mut coords = Tube::new();
