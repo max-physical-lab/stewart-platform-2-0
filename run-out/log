@@ -1,0 +1,47 @@
+# engine/limits.rs: 12 of 31
+# engine/crank_check.rs: 64 of 127
+# engine/region.rs: 19 of 36
+# engine/tube.rs: 24 of 83
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+killed | engine/limits.rs:41 [V_G -> (1.1 * V_G)] speed: V_G, | engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed
+killed | engine/limits.rs:8 [0.50 -> (0.50 * 0.9)] pub(super) const GAINS_NEAR_HOME: [f64; LEGS] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60]; | a_brake_never_reads_over_the_budget_at_any_spacing_change a_steady_spacing_reads_the_whole_budget the_first_step_after_a_held_stretch_reads_within_the_budget a_step_never_reads_over_the_budget_at_any_spacing_change
+killed | engine/limits.rs:9 [4500.0 -> (4500.0 * 1.1)] pub(super) const STREAM_A_MAX: [f64; LEGS] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0] | the_budget_binds_where_the_spacing_grows a_steady_spacing_reads_the_whole_budget
+killed | engine/limits.rs:9 [900.0 -> (900.0 * 0.9)] pub(super) const STREAM_A_MAX: [f64; LEGS] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0] | a_steady_spacing_reads_the_whole_budget the_budget_binds_where_the_spacing_grows
+killed | engine/crank_check.rs:234 [+ -> -] .any(|r| r.is_nan() || *r > cap * (1.0 + READING_EQUALITY)) | engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed
+killed | engine/crank_check.rs:253 [- -> +] let of = |a: &[f64; LEGS], b: &[f64; LEGS]| std::array::from_fn(|i| a[i] + s * (b[i] - a[i | engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one
+SURVIVED | engine/crank_check.rs:225 [0.25 -> (0.25 * 0.9)] const SIGMAS: [f64; 5] = [1.0, 0.5, 0.25, 0.125, 0.0]; | 
+killed | engine/crank_check.rs:364 [! -> nothing] if !verified { | engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one
+killed | engine/crank_check.rs:350 [+ -> -] let mid = 0.5 * (lo + hi); | engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_tick_after_a_stop_reads_within_the_budget
+killed | engine/crank_check.rs:489 [== -> !=] if let Some(t) = kept.filter(|_| at_rest || self.plan_dt == h) | engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region
+killed | engine/crank_check.rs:490 [true -> false] && let Some(next) = step(&t, self.limits.budget, false, raw, true) | engine::crank_check::tests::the_tick_after_a_stop_reads_within_the_budget engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one
+killed | engine/crank_check.rs:543 [- -> +] let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]); | engine::crank_check::tests::a_filter_off_its_region_comes_back engine::crank_check::tests::a_filter_seated_anew_starts_from_rest_there engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_tick_after_a_stop_reads_within_the_budget engine::crank_check::tests::a_
+killed | engine/crank_check.rs:549 [&& -> ||] && if stopped { | engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region engine::crank_check::tests::with_no_stop_within_the_budget_the_gentlest_one_is_taken engine::crank_check::tests::the_tick_after_a_stop_reads_within_the_budget
+killed | engine/crank_check.rs:596 [+ -> -] x: std::array::from_fn(|i| self.x[i] + to[i].0), | engine::crank_check::tests::a_filter_off_its_region_comes_back engine::crank_check::tests::with_no_stop_within_the_budget_the_gentlest_one_is_taken engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region
+killed | engine/crank_check.rs:613 [true -> false] return true; | engine::crank_check::tests::a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame
+SURVIVED | engine/crank_check.rs:393 [FILTER_DT_MAX_S -> (0.9 * FILTER_DT_MAX_S)] let span = dt.min(FILTER_DT_MAX_S); | 
+SURVIVED | engine/crank_check.rs:453 [== -> !=] .or_else(|| self.v.iter().all(|&v| v == 0.0).then_some(self.tgt)) | 
+SURVIVED | engine/crank_check.rs:497 [A_G -> (1.1 * A_G)] .find_map(|t| step(t, A_G, true, map, true)); | 
+killed | engine/crank_check.rs:648 [|| -> &&] || over(&guard_reading(&dq, p.dt, &hist.v_deg_s, hist.dt), A_G) | engine::crank_check::tests::with_no_stop_within_the_budget_the_gentlest_one_is_taken
+killed | engine/crank_check.rs:653 [/ -> *] at.stop_holds(&q, &dq.map(|d| d / p.dt), p.dt, map) | engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed engine::crank_check::tests::a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame engine::crank_check::tests::the_tick_after_a_stop_reads_within_the_budget engine::tick::tests::trimdrop_b::the_filter_s_steps_are_checked_in_t
+SURVIVED | engine/crank_check.rs:621 [> -> >=] .any(|&t| t > self.limits.speed * FILTER_DT_MAX_S) | 
+killed | engine/crank_check.rs:690 [- -> +] v_deg_s: std::array::from_fn(|i| (q[i] - prior.q_deg[i]) / dt), | engine::crank_check::tests::a_filter_seated_anew_starts_from_rest_there engine::crank_check::tests::a_filter_off_its_region_comes_back engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one engine::crank_check::tes
+killed | engine/region.rs:62 [* -> /] RHO_MM_RAD + self.pivot.iter().map(|v| v * v).sum::<f64>().sqrt() | engine::region::tests::a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate engine::tick::tests::trimdrop_b::the_filter_is_seated_in_the_coordinates_of_its_region engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it engine::tube::region_tests::a_filter_free_in_the_region_stays_free engine::tube::region_tests::a_stream_that_starts_out
+killed | engine/crank_check.rs:670 [false -> true] return false; | a_step_whose_stop_was_not_verified_leaves_no_plan_to_keep a_tick_whose_work_runs_out_takes_the_plans_step_and_stays_under_the_guard a_stream_into_a_steep_pose_stays_under_the_guard_where_fixed_gains_trip the_filter_stops_short_of_the_edge_by_less_than_the_certified_margin a_brake_from_any_tick_of_the_edge_approach_stops_under_the_guard an_approach_to_the_edge_at_every_steady_spacing_of_the_window_
+killed | engine/region.rs:90 [* -> /] let turn = f64::from(k) / f64::from(GAIN_AZIMUTHS) * std::f64::consts::TAU; | engine::region::tests::no_crank_turns_more_than_the_gains_anywhere_in_the_cone engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | engine/region.rs:102 [.max( -> .min(] *gain = gain.max((b - a).abs() / DEG / GAIN_STEP); | engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way engine::region::tests::the_gains_are_those_of_the_whole_cone_or_none engine::region::tests::no_crank_turns_more_than_the_gains_anywhere_in_the_cone engine::tick::tests::trimdrop_b::the_filter_s_steps_are_checked_in_the_coordinates_of_its_region
+killed | engine/region.rs:124 [* -> /] ((roll * DEG).cos() * (pitch * DEG).cos()) | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it engine::region::tests::no_crank_turns_more_than_the_gains_anywhere_in_the_cone engine::tube::region_tests::a_filter_free_in_the_region_stays_free engine::tube::region_tests::a_stream_that_starts_outside_the_region_is_not_free_in_it engine::tube::region_tests::the_filter_goes_straight_only_ins
+SURVIVED | engine/crank_check.rs:638 [> -> >=] if at.off_region(map).is_none_or(|off| off > room) { | 
+SURVIVED | engine/crank_check.rs:647 [> -> >=] .any(|d| d.abs() > self.limits.speed * FILTER_DT_MAX_S) | 
+SURVIVED | engine/region.rs:71 [<= -> <] if lean <= self.cap_deg { | 
+SURVIVED | engine/region.rs:125 [1.0 -> (1.0 * 0.9)] .clamp(-1.0, 1.0) | 
+SURVIVED | engine/tube.rs:107 [FILTER_DT_MAX_S -> (1.1 * FILTER_DT_MAX_S)] let dt = dt.min(FILTER_DT_MAX_S); | 
+SURVIVED | engine/tube.rs:51 [1.0 -> (1.0 * 1.1)] pub const TURN_SHARE: f64 = 1.0; | 
+killed | engine/tube.rs:361 [- -> +] across2.sqrt() * t <= self.margin * (E_MM - self.aim_mm) | engine::tube::tests::a_later_branch_is_not_taken_at_a_speed_the_filter_cannot_shed_for_it
+killed | engine/tube.rs:403 [- -> +] let last = self.len - 1; | engine::tube::age_tests::the_age_of_the_aim_counts_from_when_its_vertex_was_received engine::tube::tests::targets_dropped_for_want_of_room_are_counted
+killed | engine/tube.rs:428 [== -> !=] if self.len == 0 { | engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone
+SURVIVED | engine/tube.rs:348 [1e-24 -> (1e-24 * 1.1)] let along = if cc > 1e-24 { | 
+SURVIVED | engine/tube.rs:354 [1e-24 -> (1e-24 * 1.1)] if across2 <= 1e-12 || cc <= 1e-24 { | 
+SURVIVED | engine/tube.rs:371 [<= -> <] region.dist(target) <= SAME_MM | 
