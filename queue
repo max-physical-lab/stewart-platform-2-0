@@ -416,4 +416,3 @@ cl1-m1 cmd cloud/cl1-probe cl1-m1 sh tools/cl1.sh mut base O1 O2 O3 O4 O5 O6 O7
 cl1-m2 cmd cloud/cl1-probe cl1-m2 sh tools/cl1.sh mut L1 L2 L3 L4 L5 L6
 cl1-m3 cmd cloud/cl1-probe cl1-m3 sh tools/cl1.sh mut L7 L8 L9 L10 L11
 cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
-ilc-1b cmd cloud/ilc-lab ilc-1b export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/selfcheck.py > $OUT/self.txt 2>&1; timeout 420 uv run python lab/laps.py lab/j1.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl -v > $OUT/table.txt 2>&1; tail -5 $OUT/err
