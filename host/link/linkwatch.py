@@ -63,11 +63,12 @@ def row(t: float, m: wire.HealthMsg) -> dict:
     }
 
 
-# What a register's bytes say, big-endian as the drive sends them: (unit, one count in it, signed). 0x35 is the board's own `origin`; 0x90's layout is
-# not documented (docs/hardware/servo42d), so only its bytes are kept.
+# What a register's bytes say, big-endian as the drive sends them: (unit, one count in it, signed). 0x39 and 0x32 keep the drive's own direction: on a
+# mirrored leg (the calibration's `sign` -1, host/cal/calib.py) their sign is the opposite of the crank's. 0x35 is the board's own `origin`, a crank
+# angle; 0x90's layout is not documented (docs/hardware/servo42d), so only its bytes are kept.
 DIAG_UNITS = {
-    0x39: ("crank deg", 360 / 51200 / RATIO, True),  # the position error: 51200 a motor turn
-    0x32: ("motor rpm", 1, True),
+    0x39: ("crank deg, drive direction", 360 / 51200 / RATIO, True),  # where it is minus its target: 51200 a motor turn
+    0x32: ("motor rpm, drive direction", 1, True),
     0x3E: ("stall status", 1, False),
     0x34: ("io bits", 1, False),
 }
@@ -110,7 +111,8 @@ def _diag_read(m: FollowDiag, r: DiagRead) -> dict:
 
 
 def diag_row(m: FollowDiag) -> dict:
-    """A follow fault's diagnosis as a log row. `fault_s` is the fault on the G474's clock (STATUS `now`), every `_ms` counts from it; angles are crank deg."""
+    """A follow fault's diagnosis as a log row. `fault_s` is the fault on the G474's clock (STATUS `now`), every `_ms` counts from it. `command_deg` and
+    `read_deg` are crank deg, a register's value is in its `unit`. `hold` is what the board ordered at `done_ms`, not when the leg's hold F5 was on the bus."""
     return {
         "n": m.n,
         "leg": m.leg,
