@@ -1,0 +1,291 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:14:03.378+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== whole | t, ball mm out, estimate off mm, unposed, ticks, mode, state
+   0.0 68.0 0.43 0 9 Balance on
+   0.31 68.0 0.51 0 9 Balance on
+   0.61 68.0 0.41 0 9 Balance on
+   0.92 68.1 0.45 0 9 Balance on
+   1.23 68.1 0.56 0 9 Balance on
+   1.54 68.1 0.43 0 9 Balance on
+   1.85 68.1 0.47 0 9 Balance on
+   2.16 68.1 0.39 0 9 Balance on
+   2.47 68.1 0.41 0 8 Balance on
+   2.77 68.1 0.42 0 9 Balance on
+   3.08 68.1 0.56 0 9 Balance on
+   3.38 68.2 0.41 0 9 Balance on
+   3.69 68.2 0.67 0 9 Balance on
+   3.99 68.2 0.52 0 9 Balance on
+   4.3 68.2 0.5 0 9 Balance on
+   4.62 68.2 0.5 0 9 Balance on
+   4.92 68.2 0.6 0 9 Balance on
+   5.22 68.2 0.46 0 9 Balance on
+   5.53 68.3 0.51 0 9 Balance on
+   5.83 68.3 0.61 0 9 Balance on
+   6.14 68.3 0.61 0 9 Balance on
+   6.44 68.3 0.64 0 9 Balance on
+   6.76 68.3 0.56 0 9 Balance on
+   7.08 68.3 0.54 0 9 Balance on
+   7.39 68.3 0.61 0 9 Balance on
+   7.69 68.3 0.68 0 9 Balance on
+   7.99 68.3 0.49 0 9 Balance on
+   8.31 59.9 5.07 0 9 Balance on
+   8.62 13.6 0.43 0 9 Balance on
+   8.93 8.5 0.49 0 9 Balance on
+   9.23 15.3 0.72 0 9 Brake on
+== RESULT whole | estimate off mm p50 0.52 p95 1.07 max 5.20, none 0%, ball out max 68.8, unposed 0, holds True, trips 0
+  LOG (0.58, 'health', {'seq': 155, 'f5_deferred': 33, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 0, 'tec': [0, 0], 'rec': [0, 0], 'asks': [910, 902, 903, 887, 890, 885], 'misses': [0, 0, 0, 0, 0, 0], 'skips': [0
+  LOG (1.68, 'health', {'seq': 166, 'f5_deferred': 39, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 0, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1042, 1033, 1035, 1018, 1020, 1015], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (2.69, 'health', {'seq': 176, 'f5_deferred': 40, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 0, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1161, 1152, 1155, 1137, 1139, 1133], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (3.78, 'health', {'seq': 187, 'f5_deferred': 51, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 0, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1293, 1282, 1287, 1262, 1266, 1259], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (4.78, 'health', {'seq': 197, 'f5_deferred': 60, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 0, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1413, 1401, 1407, 1379, 1381, 1377], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (5.88, 'health', {'seq': 208, 'f5_deferred': 67, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 0, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1545, 1529, 1539, 1508, 1512, 1506], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (6.98, 'health', {'seq': 219, 'f5_deferred': 72, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 0, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1674, 1656, 1667, 1632, 1638, 1632], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (7.98, 'health', {'seq': 229, 'f5_deferred': 79, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1791, 1772, 1784, 1751, 1755, 1750], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (7.99, 'put_down', {})
+  LOG (9.08, 'health', {'seq': 240, 'f5_deferred': 84, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1918, 1900, 1912, 1881, 1886, 1881], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (9.24, 'ticks', {'n': 11088, 'p50_ms': 0.04314994439482689, 'p99_ms': 0.14250610768795013, 'max_ms': 0.3487083315849304, 'overruns': 20, 'skipped': None})
+  LOG (9.24, 'esp', {'text': 'imu 0', 'ok': True})
+  LOG (9.29, 'stop', {'cause': 'operator', 'why': 'the board accepted it'})
+  LOG (9.3, 'closed', {'sent': 10840, 'dropped': 1, 'status': 11279, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.004127413, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_
+  LOG (9.3, 'camera_fault', {'why': 'RuntimeError: camera stopped: EOFError("the emulator\'s camera pipe closed")'})
+== TRIAL whole {'type': 'trial', 'stage': 'S2', 'mode': 'balance', 'ended': 'done', 'ok': True, 'run': None, 'checks': [{'name': 'ended', 'value': 'done', 'limit': 'done', 'ok': True}, {'name': 'secs', 'value': 12.0, 'limit': '>= 10 s', 'ok': True}, {'name': 'overrun', 'value': 0.0475, 'limit': '<= 0.75 %', 'ok': True}, {'name': 'lost', 'value': False, 'limit': 'none', 'ok': True}, {'name': 'seen after first sight', 'value': 1.0, 'limit': '>= 0.80', 'ok': True}, {'name': 'LOST resets after sight', 'value': 0, 'limit': '0', 'ok': True}, {'name': 'ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)', 'value': 5.975, 'limit': '>= 3 s within 20 mm, in the second half', 'ok': True}], 'score': {'secs': 12.0, 'samples': 1438, 'ball_mm': {'max': 10.641, 'rms': 8.077, 'at_s': 0.351}, 'tol': {'mm': 20.0}, 'final_mm': 7.532, 'reach_s': 0.001, 'settle_s': 0.001, 'held_s': 11.975, 'unseen_s': 0.0, 'untracked_s': 0.0, 'last_seen_s': 0.024}}
+.{"ts": "2026-12-24T20:14:52.635+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut | t, ball mm out, estimate off mm, unposed, ticks, mode, state
+   0.0 68.0 0.32 0 9 Balance on
+   0.31 68.0 0.41 0 9 Balance on
+   0.63 68.0 0.51 0 9 Balance on
+   0.94 68.0 0.3 0 9 Balance on
+   1.25 68.0 0.46 0 9 Balance on
+   1.56 68.0 0.46 0 9 Balance on
+   1.87 68.0 0.45 0 9 Balance on
+   2.18 68.0 0.49 0 9 Balance on
+   2.5 68.0 0.34 0 9 Balance on
+   2.81 68.1 0.53 0 9 Balance on
+   3.12 68.1 0.4 0 9 Balance on
+   3.44 68.0 0.47 0 8 Balance on
+   3.75 68.1 0.53 0 9 Balance on
+   4.06 68.1 0.51 0 9 Balance on
+   4.37 68.1 0.57 0 9 Balance on
+   4.69 68.1 0.49 0 9 Balance on
+   5.0 68.2 0.6 0 9 Balance on
+   5.31 68.2 0.55 0 9 Balance on
+   5.63 68.2 0.55 0 9 Balance on
+   5.94 68.2 0.61 0 9 Balance on
+   6.25 68.2 0.6 0 8 Balance on
+   6.56 68.2 0.69 0 9 Balance on
+   6.87 68.2 0.64 0 9 Balance on
+   7.18 68.2 0.65 0 9 Balance on
+   7.48 68.2 0.43 0 9 Balance on
+   7.79 68.2 0.6 0 9 Balance on
+   8.1 68.5 1.06 0 9 Balance on
+   8.4 49.8 3.41 0 9 Balance on
+   8.71 7.3 1.25 0 9 Balance on
+   9.02 9.6 0.88 0 8 Balance on
+== RESULT tape cut | estimate off mm p50 0.52 p95 1.57 max 3.41, none 0%, ball out max 68.5, unposed 0, holds True, trips 0
+  LOG (0.85, 'health', {'seq': 156, 'f5_deferred': 39, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [908, 893, 899, 902, 906, 903], 'misses': [0, 0, 0, 0, 0, 0], 'skips': [0
+  LOG (1.95, 'health', {'seq': 167, 'f5_deferred': 47, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1034, 1018, 1025, 1034, 1036, 1035], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (2.95, 'health', {'seq': 177, 'f5_deferred': 48, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1152, 1130, 1141, 1151, 1155, 1152], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (4.05, 'health', {'seq': 188, 'f5_deferred': 56, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1275, 1257, 1266, 1277, 1279, 1277], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (5.05, 'health', {'seq': 198, 'f5_deferred': 64, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1389, 1370, 1381, 1396, 1398, 1396], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (6.06, 'health', {'seq': 208, 'f5_deferred': 73, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1504, 1484, 1493, 1517, 1517, 1516], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (7.15, 'health', {'seq': 219, 'f5_deferred': 79, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1628, 1612, 1615, 1639, 1644, 1641], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (8.01, 'put_down', {})
+  LOG (8.25, 'health', {'seq': 230, 'f5_deferred': 85, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1754, 1736, 1739, 1768, 1772, 1769], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (9.26, 'health', {'seq': 240, 'f5_deferred': 91, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1866, 1853, 1852, 1888, 1890, 1889], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (9.28, 'ticks', {'n': 10848, 'p50_ms': 0.06060180813074112, 'p99_ms': 3.490143299102783, 'max_ms': 3.6651413440704346, 'overruns': 48, 'skipped': None})
+  LOG (9.28, 'esp', {'text': 'imu 0', 'ok': True})
+  LOG (9.33, 'stop', {'cause': 'operator', 'why': 'the board accepted it'})
+  LOG (9.34, 'closed', {'sent': 10811, 'dropped': 0, 'status': 11178, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.0034002320000000004, 'crank_shortfalls': 0, 'crank_unverified': 0, 'cr
+  LOG (9.34, 'camera_fault', {'why': 'RuntimeError: camera stopped: EOFError("the emulator\'s camera pipe closed")'})
+== TRIAL tape cut {'type': 'trial', 'stage': 'S2', 'mode': 'balance', 'ended': 'done', 'ok': False, 'run': None, 'checks': [{'name': 'ended', 'value': 'done', 'limit': 'done', 'ok': True}, {'name': 'secs', 'value': 12.0, 'limit': '>= 10 s', 'ok': True}, {'name': 'overrun', 'value': 1.3748, 'limit': '<= 0.75 %', 'ok': False}, {'name': 'lost', 'value': False, 'limit': 'none', 'ok': True}, {'name': 'seen after first sight', 'value': 1.0, 'limit': '>= 0.80', 'ok': True}, {'name': 'LOST resets after sight', 'value': 0, 'limit': '0', 'ok': True}, {'name': 'ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)', 'value': 5.991, 'limit': '>= 3 s within 20 mm, in the second half', 'ok': True}], 'score': {'secs': 12.0, 'samples': 1440, 'ball_mm': {'max': 10.76, 'rms': 7.987, 'at_s': 0.214}, 'tol': {'mm': 20.0}, 'final_mm': 7.74, 'reach_s': 0.005, 'settle_s': 0.005, 'held_s': 11.992, 'unseen_s': 0.0, 'untracked_s': 0.0, 'last_seen_s': 0.003}}
+.{"ts": "2026-12-24T20:15:40.081+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 30% lost | t, ball mm out, estimate off mm, unposed, ticks, mode, state
+   0.0 68.1 0.41 0 9 Balance on
+   0.31 68.1 0.43 0 7 Balance on
+   0.62 68.1 0.39 0 7 Balance on
+   0.92 68.1 0.48 0 8 Balance on
+   1.23 68.2 0.6 0 5 Balance on
+   1.54 68.2 0.55 0 7 Balance on
+   1.86 68.2 0.57 0 7 Balance on
+   2.17 68.2 0.46 0 5 Balance on
+   2.48 68.2 0.44 0 7 Balance on
+   2.78 68.2 0.62 0 4 Balance on
+   3.09 68.2 0.51 0 6 Balance on
+   3.4 68.3 0.52 0 8 Balance on
+   3.7 68.3 0.78 0 6 Balance on
+   4.01 68.3 0.53 0 8 Balance on
+   4.32 68.3 0.6 0 5 Balance on
+   4.63 68.3 0.71 0 6 Balance on
+   4.94 68.3 0.6 0 7 Balance on
+   5.25 68.4 0.66 0 6 Balance on
+   5.56 68.4 0.72 0 8 Balance on
+   5.87 68.4 0.59 0 6 Balance on
+   6.17 68.4 0.69 0 5 Balance on
+   6.48 68.4 0.78 0 6 Balance on
+   6.78 68.4 0.63 0 7 Balance on
+   7.1 68.4 0.78 0 6 Balance on
+   7.4 68.4 0.67 0 7 Balance on
+   7.7 68.5 0.71 0 8 Balance on
+   8.01 68.4 0.61 0 6 Balance on
+   8.32 58.6 2.66 0 7 Balance on
+   8.62 16.2 1.36 0 7 Balance on
+   8.93 8.0 0.71 0 8 Balance on
+   9.24 15.5 1.09 0 8 Balance on
+== RESULT tape cut, telemetry 30% lost | estimate off mm p50 0.60 p95 1.32 max 2.66, none 0%, ball out max 68.9, unposed 0, holds True, trips 0
+  LOG (1.01, 'health', {'seq': 156, 'f5_deferred': 38, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 2, 'tec': [0, 0], 'rec': [0, 0], 'asks': [910, 893, 900, 902, 905, 903], 'misses': [0, 0, 0, 0, 0, 0], 'skips': [0
+  LOG (2.01, 'health', {'seq': 166, 'f5_deferred': 46, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 3, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1026, 1007, 1015, 1021, 1024, 1023], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (3.11, 'health', {'seq': 177, 'f5_deferred': 47, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 3, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1154, 1130, 1142, 1151, 1154, 1152], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (4.11, 'health', {'seq': 187, 'f5_deferred': 55, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 3, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1266, 1246, 1257, 1265, 1268, 1266], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (5.21, 'health', {'seq': 198, 'f5_deferred': 63, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1391, 1371, 1382, 1396, 1397, 1396], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (6.21, 'health', {'seq': 208, 'f5_deferred': 69, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1506, 1485, 1494, 1517, 1516, 1516], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (7.31, 'health', {'seq': 219, 'f5_deferred': 73, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1630, 1613, 1616, 1639, 1643, 1641], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (8.01, 'put_down', {})
+  LOG (8.31, 'health', {'seq': 229, 'f5_deferred': 79, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 4, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1743, 1726, 1731, 1755, 1759, 1758], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (9.26, 'ticks', {'n': 10640, 'p50_ms': 0.05671822279691696, 'p99_ms': 1.6841071844100952, 'max_ms': 4.177241325378418, 'overruns': 58, 'skipped': None})
+  LOG (9.26, 'esp', {'text': 'imu 0', 'ok': True})
+  LOG (9.31, 'stop', {'cause': 'operator', 'why': 'the board accepted it'})
+  LOG (9.32, 'closed', {'sent': 10629, 'dropped': 0, 'status': 11049, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.008099999, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget
+  LOG (9.32, 'camera_fault', {'why': 'RuntimeError: camera stopped: EOFError("the emulator\'s camera pipe closed")'})
+== TRIAL tape cut, telemetry 30% lost {'type': 'trial', 'stage': 'S2', 'mode': 'balance', 'ended': 'done', 'ok': False, 'run': None, 'checks': [{'name': 'ended', 'value': 'done', 'limit': 'done', 'ok': True}, {'name': 'secs', 'value': 12.0, 'limit': '>= 10 s', 'ok': True}, {'name': 'overrun', 'value': 1.6828, 'limit': '<= 0.75 %', 'ok': False}, {'name': 'lost', 'value': False, 'limit': 'none', 'ok': True}, {'name': 'seen after first sight', 'value': 1.0, 'limit': '>= 0.80', 'ok': True}, {'name': 'LOST resets after sight', 'value': 0, 'limit': '0', 'ok': True}, {'name': 'ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)', 'value': 5.992, 'limit': '>= 3 s within 20 mm, in the second half', 'ok': True}], 'score': {'secs': 12.0, 'samples': 1439, 'ball_mm': {'max': 10.8, 'rms': 8.118, 'at_s': 0.311}, 'tol': {'mm': 20.0}, 'final_mm': 7.74, 'reach_s': 0.011, 'settle_s': 0.011, 'held_s': 11.983, 'unseen_s': 0.0, 'untracked_s': 0.0, 'last_seen_s': 0.006}}
+.{"ts": "2026-12-24T20:16:34.176+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 70% lost | t, ball mm out, estimate off mm, unposed, ticks, mode, state
+   0.0 68.0 0.41 0 9 Balance on
+   0.3 68.1 0.34 0 4 Balance on
+   0.61 68.1 0.4 0 3 Balance on
+   0.91 68.1 0.39 0 5 Balance on
+   1.23 68.2 0.55 0 5 Balance on
+   1.53 68.1 0.48 0 4 Balance on
+   1.84 68.1 0.42 0 3 Balance on
+   2.14 68.1 0.46 0 4 Balance on
+   2.44 68.2 0.45 0 5 Balance on
+   2.75 68.2 0.46 0 2 Balance on
+   3.05 68.2 0.5 0 3 Balance on
+   3.36 68.2 0.44 0 4 Balance on
+   3.67 68.2 0.48 0 6 Balance on
+   3.97 68.2 0.46 0 4 Balance on
+   4.27 68.2 0.69 0 4 Balance on
+   4.57 68.3 0.62 0 3 Balance on
+   4.88 68.3 0.73 0 7 Balance on
+   5.19 68.3 0.59 0 2 Balance on
+   5.5 68.4 0.69 0 5 Balance on
+   5.8 68.3 0.68 0 5 Balance on
+   6.11 68.3 0.7 0 3 Balance on
+   6.41 68.3 0.66 0 4 Balance on
+   6.72 68.4 0.76 0 4 Balance on
+   7.02 68.4 0.75 0 2 Balance on
+   7.33 68.4 0.79 0 3 Balance on
+   7.63 68.4 0.61 0 6 Balance on
+   7.94 68.4 0.85 0 3 Balance on
+   8.24 67.1 2.78 0 3 Balance on
+   8.55 31.7 3.51 0 6 Balance on
+   8.86 3.9 0.58 0 3 Balance on
+   9.18 12.5 0.22 0 2 Balance on
+== RESULT tape cut, telemetry 70% lost | estimate off mm p50 0.58 p95 2.01 max 4.01, none 0%, ball out max 68.8, unposed 0, holds True, trips 0
+  LOG (1.06, 'health', {'seq': 156, 'f5_deferred': 41, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [909, 895, 900, 900, 907, 904], 'misses': [0, 0, 0, 0, 0, 0], 'skips': [0
+  LOG (2.06, 'health', {'seq': 166, 'f5_deferred': 46, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1025, 1009, 1015, 1019, 1026, 1024], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (3.16, 'health', {'seq': 177, 'f5_deferred': 46, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1153, 1132, 1142, 1149, 1156, 1153], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (4.26, 'health', {'seq': 188, 'f5_deferred': 55, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1276, 1259, 1268, 1275, 1281, 1278], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (5.36, 'health', {'seq': 199, 'f5_deferred': 65, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1402, 1384, 1395, 1406, 1412, 1409], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (6.46, 'health', {'seq': 210, 'f5_deferred': 71, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1527, 1510, 1517, 1537, 1543, 1541], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (7.46, 'health', {'seq': 220, 'f5_deferred': 77, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1640, 1626, 1629, 1650, 1658, 1653], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (8.03, 'put_down', {})
+  LOG (8.56, 'health', {'seq': 231, 'f5_deferred': 83, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1766, 1751, 1753, 1777, 1786, 1783], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (9.28, 'ticks', {'n': 10720, 'p50_ms': 0.04975157603621483, 'p99_ms': 0.1843143254518509, 'max_ms': 0.8288814425468445, 'overruns': 56, 'skipped': None})
+  LOG (9.28, 'esp', {'text': 'imu 0', 'ok': True})
+  LOG (9.34, 'stop', {'cause': 'operator', 'why': 'the board accepted it'})
+  LOG (9.34, 'closed', {'sent': 10727, 'dropped': 0, 'status': 11023, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.004196608, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget
+  LOG (9.34, 'camera_fault', {'why': 'RuntimeError: camera stopped: EOFError("the emulator\'s camera pipe closed")'})
+== TRIAL tape cut, telemetry 70% lost {'type': 'trial', 'stage': 'S2', 'mode': 'balance', 'ended': 'done', 'ok': False, 'run': None, 'checks': [{'name': 'ended', 'value': 'done', 'limit': 'done', 'ok': True}, {'name': 'secs', 'value': 12.0, 'limit': '>= 10 s', 'ok': True}, {'name': 'overrun', 'value': 1.4606, 'limit': '<= 0.75 %', 'ok': False}, {'name': 'lost', 'value': False, 'limit': 'none', 'ok': True}, {'name': 'seen after first sight', 'value': 1.0, 'limit': '>= 0.80', 'ok': True}, {'name': 'LOST resets after sight', 'value': 0, 'limit': '0', 'ok': True}, {'name': 'ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)', 'value': 5.992, 'limit': '>= 3 s within 20 mm, in the second half', 'ok': True}], 'score': {'secs': 12.0, 'samples': 1440, 'ball_mm': {'max': 10.771, 'rms': 8.081, 'at_s': 0.257}, 'tol': {'mm': 20.0}, 'final_mm': 7.91, 'reach_s': 0.007, 'settle_s': 0.007, 'held_s': 11.991, 'unseen_s': 0.0, 'untracked_s': 0.0, 'last_seen_s': 0.002}}
+.{"ts": "2026-12-24T20:17:28.475+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== both cut | t, ball mm out, estimate off mm, unposed, ticks, mode, state
+   0.0 68.0 0.36 0 9 Balance on
+   0.53 68.0 0.44 0 9 Balance on
+   1.06 68.0 0.28 0 9 Balance on
+   1.6 68.0 0.39 0 9 Balance on
+   2.13 68.0 0.42 0 9 Balance on
+   2.64 68.0 0.37 0 9 Balance on
+   3.15 68.0 0.44 0 9 Balance on
+   3.67 68.0 0.33 0 9 Balance on
+   4.18 68.0 0.35 0 9 Balance on
+   4.7 68.0 0.43 0 9 Balance on
+   5.23 68.0 0.51 0 9 Balance on
+   5.75 68.0 0.37 0 9 Balance on
+   6.28 68.0 0.24 0 9 Balance on
+   6.81 68.0 0.42 0 9 Balance on
+   7.33 68.0 0.37 0 9 Balance on
+   7.86 68.0 0.43 0 9 Balance on
+   8.38 68.0 0.5 0 9 Balance on
+   8.91 68.0 0.4 0 9 Balance on
+   9.43 68.0 0.38 0 9 Balance on
+   9.96 68.0 0.45 0 9 Balance on
+   10.49 68.0 0.42 0 9 Balance on
+   11.01 68.0 0.4 0 9 Balance on
+   11.54 68.0 0.38 0 9 Balance on
+   12.06 68.0 0.48 0 9 Balance on
+   12.59 68.0 0.47 0 9 Balance on
+   13.11 68.0 0.41 0 9 Balance on
+   13.64 68.0 0.41 0 9 Balance on
+== RESULT both cut | estimate off mm p50 0.40 p95 0.54 max 0.58, none 0%, ball out max 68.1, unposed 0, holds False, trips 0
+  LOG (0.65, 'health', {'seq': 153, 'f5_deferred': 31, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [873, 859, 866, 865, 872, 867], 'misses': [0, 0, 0, 0, 0, 0], 'skips': [0
+  LOG (1.75, 'health', {'seq': 164, 'f5_deferred': 36, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [999, 983, 992, 996, 1002, 999], 'misses': [0, 0, 0, 0, 0, 0], 'skips': [
+  LOG (2.85, 'health', {'seq': 175, 'f5_deferred': 39, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1124, 1107, 1120, 1126, 1133, 1131], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (3.95, 'health', {'seq': 186, 'f5_deferred': 46, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1250, 1235, 1247, 1251, 1259, 1255], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (4.95, 'health', {'seq': 196, 'f5_deferred': 51, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1361, 1349, 1361, 1369, 1374, 1373], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (6.05, 'health', {'seq': 207, 'f5_deferred': 63, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1488, 1475, 1485, 1502, 1505, 1504], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (7.15, 'health', {'seq': 218, 'f5_deferred': 65, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 1, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1611, 1602, 1608, 1625, 1632, 1630], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (8.15, 'health', {'seq': 228, 'f5_deferred': 74, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 2, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1724, 1717, 1722, 1741, 1748, 1746], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (9.25, 'health', {'seq': 239, 'f5_deferred': 80, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 2, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1849, 1844, 1843, 1873, 1878, 1878], 'misses': [0, 0, 0, 0, 0, 0], 'skip
+  LOG (10.35, 'health', {'seq': 250, 'f5_deferred': 89, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 2, 'tec': [0, 0], 'rec': [0, 0], 'asks': [1973, 1972, 1969, 1999, 2005, 2001], 'misses': [0, 0, 0, 0, 0, 0], 'ski
+  LOG (11.45, 'health', {'seq': 261, 'f5_deferred': 93, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 2, 'tec': [0, 0], 'rec': [0, 0], 'asks': [2098, 2099, 2094, 2127, 2131, 2131], 'misses': [0, 0, 0, 0, 0, 0], 'ski
+  LOG (12.45, 'health', {'seq': 271, 'f5_deferred': 98, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 3, 'tec': [0, 0], 'rec': [0, 0], 'asks': [2213, 2215, 2208, 2247, 2250, 2251], 'misses': [0, 0, 0, 0, 0, 0], 'ski
+  LOG (13.45, 'health', {'seq': 281, 'f5_deferred': 105, 'f5_clipped': 0, 'stray': 0, 'bad_crc': 0, 'tx_refused': 3, 'tec': [0, 0], 'rec': [0, 0], 'asks': [2327, 2332, 2323, 2363, 2369, 2368], 'misses': [0, 0, 0, 0, 0, 0], 'sk
+  LOG (14.01, 'ticks', {'n': 3568, 'p50_ms': 0.041928816586732864, 'p99_ms': 0.9762033224105835, 'max_ms': 1.8024179935455322, 'overruns': 3, 'skipped': None})
+  LOG (14.01, 'esp', {'text': 'imu 0', 'ok': True})
+  LOG (14.06, 'stop', {'cause': 'operator', 'why': 'the board accepted it'})
+  LOG (14.07, 'closed', {'sent': 14707, 'dropped': 1, 'status': 14900, 'missed': 0, 'bad': 0, 'losses': 0, 'reconnects': 0, 'enables_acked': 1, 'max_gap': 0.004077477, 'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budge
+  LOG (14.07, 'camera_fault', {'why': 'RuntimeError: camera stopped: EOFError("the emulator\'s camera pipe closed")'})
+== TRIAL both cut {}
+.
+5 passed in 269.79s (0:04:29)
+nanobind: leaked 1 instances!
+ - leaked instance 0x7f06a8c394c8 of type "ruckig.Trajectory"
+nanobind: leaked 5 types!
+ - leaked type "ruckig.Trajectory"
+ - leaked type "ruckig.InputParameter"
+ - leaked type "ControlInterface"
+ - leaked type "ruckig.Ruckig"
+ - leaked type "Result"
+nanobind: leaked 84 functions!
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - ... skipped remainder
+nanobind: this is likely caused by a reference counting issue in the binding code.
+See https://nanobind.readthedocs.io/en/latest/refleaks.html
