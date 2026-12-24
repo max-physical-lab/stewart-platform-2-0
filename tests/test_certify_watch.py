@@ -12,6 +12,7 @@ from typing import Any, cast
 import pytest
 
 from tests.livestub import double_live, live_stub, session_stub
+from host.base.refused import HOLD_ENDED, Refused
 from host.safety import certify
 from host.served import realmodes, realscripts, routinerun
 from tests.certify_support import CTX, Call, FakeWorker, live_of, work_of
@@ -171,6 +172,18 @@ def test_a_call_cancelled_before_it_starts_is_said_as_a_stop(err):
     watch.cancel()
     with pytest.raises(ValueError, match="a Stop came"):
         realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
+
+
+def test_a_call_that_answers_after_the_start_was_cancelled_is_refused_with_the_cancels_words_and_code():
+    """The worker may be past its last look at the cancel: its answer is not used."""
+    f = Call()
+    f.set_result("a way")
+    walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
+    watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
+    watch.cancel("the hold on the bench ran out", HOLD_ENDED)
+    with pytest.raises(Refused, match="^plan_home: not run: the hold on the bench ran out$") as e:
+        realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
+    assert e.value.code == HOLD_ENDED
 
 
 def test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure():
