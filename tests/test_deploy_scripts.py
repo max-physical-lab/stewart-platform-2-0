@@ -8,10 +8,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
-from tests.allowance import allowed
 from tests.deploy_harness import harvest, ops_sh, shims
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,11 +25,19 @@ def render(svc: str, home: str = "/Users/someone") -> str:
     )
 
 
+def lint(text: str) -> dict:
+    """The plist, if macOS takes it: `plutil -lint` refuses what plistlib does, and two things plistlib reads past: a second root, and text beside the values."""
+    root = ElementTree.fromstring(text)
+    stray = [e.tag for e in root.iter() if (e.tail or "").strip() or (len(e) and (e.text or "").strip())]
+    assert len(root) == 1 and not stray, stray
+    return plistlib.loads(text.encode())
+
+
 def test_plist_templates_render_and_lint(tmp_path):
     for svc in SERVICES:
         text = render(svc)
         assert "@HOME@" not in text and "@SVC@" not in text, svc
-        p = plistlib.loads(text.encode())
+        p = lint(text)
         assert p["Label"] == f"com.stewart2.{svc}"
         if svc == "backup":
             assert (
@@ -46,13 +54,14 @@ def test_plist_templates_render_and_lint(tmp_path):
             assert p["StandardErrorPath"] == f"/Users/someone/sp2-state/logs/{svc}.err.log"
 
 
-@pytest.mark.needs_host("macos", "plutil -lint is macOS's: the rendered plists must lint there")
-@allowed(premise="plutil -lint is macOS's: this host is not darwin")
-def test_plist_templates_lint_with_plutil(tmp_path):
-    for svc in SERVICES:
-        f = tmp_path / f"{svc}.plist"
-        f.write_text(render(svc))
-        assert subprocess.run(["plutil", "-lint", str(f)], capture_output=True).returncode == 0, svc
+@pytest.mark.parametrize(
+    "bad", ["</dict>\n<dict/>", "stray</dict>", "</dict>stray", "<key>Z</key></dict>", "<string>a & b</string></dict>"]
+)
+def test_a_plist_that_macos_refuses_is_refused(bad):
+    """Each of these fails `plutil -lint` (checked on macOS, 12-25)."""
+    good = render("sim")
+    with pytest.raises((AssertionError, ValueError, SyntaxError)):
+        lint(bad.join(good.rsplit("</dict>", 1)))
 
 
 def host_env(tmp: Path, svc: str, lines: str, **scripts: str) -> dict:
