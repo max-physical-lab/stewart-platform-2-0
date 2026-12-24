@@ -207,6 +207,9 @@ tsw-fo cmd review/tsw-o2 tsw-fo sh lab/many.sh 4 "dstall_500:80:flip dstall_800:
 tsw-x1 cmd review/tsw-n2 tsw-x1 uv run python lab/mutants.py $OUT/m.jsonl cone_not_sent+emu
 tsw-x2 cmd review/tsw-n2 tsw-x2 uv run python lab/mutants.py $OUT/m.jsonl hold_not_told+emu
 tsw-x3 cmd review/tsw-n2 tsw-x3 uv run python lab/mutants.py $OUT/m.jsonl camera_dead_goes_on+emu
+tsw-g1 cmd review/tsw-n2 tsw-g1 sh lab/rest.sh modegate run_replaced_emu client_asks client_hub balance_score_emu real_drive_guard queued_lease
+tsw-g2 cmd review/tsw-n2 tsw-g2 sh lab/rest.sh ladder_overrun session_snapshot realsensor host_throw unsafe_sweep tickwarm tape_export agentbench_real client_runs client_lease silence_hold_watchdog
+tsw-g3 cmd review/tsw-n2 tsw-g3 sh lab/rest.sh bank score_tapes ballgate ball_score rtrun_traj_refused modereg ident_validate hit balance_stamp balance_parts vision_still space_box_pivot tilt_maps_agree mcaptape impact_step balance_cone pitch holding batch_parity sense_ball catalog gate_rows
 hb-m1-1 cmd cloud/law-held-b-lab hb-m1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G,F2gap,G3gap 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m2-1 cmd cloud/law-held-b-lab hb-m2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 0-19 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m3-1 cmd cloud/law-held-b-lab hb-m3-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
