@@ -46,14 +46,18 @@ def missing(st: Status, enc, lost: str | None) -> list[str]:
 
 
 def await_ready(s, timeout: float) -> None:
-    """Until `s` is ready (see missing), polling link time; LinkError naming what is missing after `timeout` link s."""
+    """Until `s` is ready (see missing), polling link time; NotReady naming what is missing after `timeout` link s, or as soon as the drives' reads
+    are all that is missing and the G474 says that the motor supply is off (they cannot come; a supply it has not spoken of is waited for)."""
     end = s.clock.now() + timeout
     while True:
         st = s.machine.status()
         with s.runner.lock:
-            why = missing(st, s.host.enc, s.machine.lost)
-        if not why:
+            enc, lost = s.host.enc, s.machine.lost
+        if not (why := missing(st, enc, lost)):
             return
-        if s.clock.now() >= end:
-            raise NotReady(f"not ready after {timeout:g} s: missing " + "; ".join(why), unread(st), s.machine.lost)
+        legs = unread(st)
+        dark = len(legs) == wire.N and len(why) == 1 and s.machine.motor_supply() == "off"
+        if dark or s.clock.now() >= end:
+            when = ", the motor supply is off" if dark else f" after {timeout:g} s"
+            raise NotReady(f"not ready{when}: missing " + "; ".join(why), legs, lost)
         s.clock.sleep(0.01)
