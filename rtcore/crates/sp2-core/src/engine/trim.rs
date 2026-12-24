@@ -4,6 +4,7 @@
 use crate::LEGS;
 use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK};
 use crate::safety::{ramp, settle};
+use crate::tag_grid::FILTER_DT_MAX_S;
 
 #[derive(Debug, Clone, Copy)]
 pub struct TrimState {
@@ -46,7 +47,6 @@ impl TrimState {
         setpoint: &[f64; LEGS],
         lash: Option<&LashIK>,
     ) {
-        let max_dt = 4.0 / self.rate_hz;
         let dt = if !t.is_finite() {
             0.0
         } else {
@@ -55,7 +55,7 @@ impl TrimState {
                 Some(prev) => {
                     let raw = t - prev;
                     if raw.is_finite() {
-                        raw.clamp(0.0, max_dt)
+                        raw.clamp(0.0, FILTER_DT_MAX_S)
                     } else {
                         0.0
                     }
