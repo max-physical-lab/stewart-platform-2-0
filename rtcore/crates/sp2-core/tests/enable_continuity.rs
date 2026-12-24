@@ -80,7 +80,7 @@ impl Run {
         let ik = symmetric_ik();
         let (q0, _) = ik.reach(&ZERO_POSE, None, None);
         Self {
-            eng: ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096),
+            eng: ControlEngine::new(ik, None, 800.0, 4096),
             t: 0.0,
             seq: 0,
             reads: q0,

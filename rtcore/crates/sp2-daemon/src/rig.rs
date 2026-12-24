@@ -10,7 +10,7 @@ use sp2_core::kin::{CrankIK, LashIK, LegGeom};
 use crate::serial_io::SerialConfig;
 
 /// Optional JSON config file (`--config`) passed by the Python hub so calibration,
-/// wiring, backlash, and clock parameters come from one source of truth. The wiring
+/// wiring and backlash come from one source of truth. The wiring
 /// (`addr`/`sign`/`turns`/`current`) is required in it (#1677): absent or null is a
 /// parse error, never identity wiring.
 #[derive(Debug, Deserialize)]
@@ -24,8 +24,6 @@ pub struct DaemonConfigFile {
     #[serde(default)]
     pub adoptable: Vec<u32>,
     pub link_timeout_s: Option<f64>,
-    pub rise: Option<f64>,
-    pub rebase: Option<f64>,
     pub lash_deg: Option<[f64; LEGS]>,
 }
 
@@ -43,16 +41,6 @@ impl DaemonConfigFile {
             && (!t.is_finite() || t <= 0.0)
         {
             return Err(format!("config link_timeout_s must be finite > 0, got {t}"));
-        }
-        if let Some(r) = self.rise
-            && (!r.is_finite() || r <= 0.0)
-        {
-            return Err(format!("config rise must be finite > 0, got {r}"));
-        }
-        if let Some(r) = self.rebase
-            && (!r.is_finite() || r <= 0.0)
-        {
-            return Err(format!("config rebase must be finite > 0, got {r}"));
         }
         if let Some(deg) = self.lash_deg
             && !deg.iter().all(|v| v.is_finite())

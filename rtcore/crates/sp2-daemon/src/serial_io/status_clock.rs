@@ -1,12 +1,12 @@
 use sp2_core::clock::ClockModel;
 use sp2_core::engine::Abandon;
+use sp2_core::fw_cfg::RISE;
 use sp2_core::wire::{Decoder, StatusMsg, WireMsg};
 
 use crate::link_stats::LinkStats;
 
 // The G474's FW_READ_FRESH, below its FW_USB_QUIET. Keep the parity test below.
 pub(super) const MOTION_READ_MAX_AGE_S: f64 = 0.1;
-pub(super) const STATUS_CLOCK_RISE: f64 = 200e-6;
 /// The link reader's silence cut, in seconds: a silence this long is held
 /// (its picture asked for) and reported by `link_watch`. The host's count of
 /// link silences starts at 250 ms, so 40 ms keeps one source for both cuts (the
@@ -15,7 +15,7 @@ pub(crate) const LINK_STALL_S: f64 = 0.040;
 
 fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
     if stamp < clock.now {
-        *clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        *clock = ClockModel::new(RISE, f64::INFINITY);
     }
     clock.sample(received, stamp, None);
 }
@@ -26,7 +26,7 @@ fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
 /// Returns false when `link_now` is NaN (the emulator's clock file unreadable): the model is left empty until a readable frame anchors it,
 /// and Enable and TARGET wait for that anchor.
 pub(super) fn begin_status_clock(clock: &mut ClockModel, link_now: f64, first_stamp: f64) -> bool {
-    *clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+    *clock = ClockModel::new(RISE, f64::INFINITY);
     sample_status_clock(clock, link_now, first_stamp);
     link_now.is_finite() && first_stamp.is_finite()
 }
@@ -95,21 +95,25 @@ pub(super) fn feed_counted(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use sp2_core::LEGS;
+    use sp2_core::engine::ControlEngine;
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL, Status};
 
     use super::*;
+    use crate::rig::symmetric_ik;
+
+    /// The number firmware/g474/core/fw_cfg.h gives `name`, read from the header's text.
+    fn define(name: &str) -> Option<f64> {
+        let header = include_str!("../../../../../firmware/g474/core/fw_cfg.h");
+        let prefix = format!("#define {name} ");
+        header
+            .lines()
+            .find_map(|line| line.strip_prefix(prefix.as_str()))
+            .and_then(|line| line.split_whitespace().next())
+            .and_then(|value| value.parse::<f64>().ok())
+    }
 
     #[test]
     fn motion_budget_matches_firmware() {
-        let header = include_str!("../../../../../firmware/g474/core/fw_cfg.h");
-        let define = |name: &str| {
-            let prefix = format!("#define {name} ");
-            header
-                .lines()
-                .find_map(|line| line.strip_prefix(prefix.as_str()))
-                .and_then(|line| line.split_whitespace().next())
-                .and_then(|value| value.parse::<f64>().ok())
-        };
         assert_eq!(define("FW_READ_FRESH"), Some(MOTION_READ_MAX_AGE_S));
         assert_eq!(
             define("FW_USB_QUIET"),
@@ -117,9 +121,32 @@ mod tests {
         );
     }
 
+    /// #1727: the engine's link clock and the status clock drift and restart by the header's numbers, the ones the board's playout and the
+    /// host's clock fit (host/base/fwcfg.py) take: a typed copy fails here once the header changes.
+    #[test]
+    fn the_link_clocks_take_the_firmwares_rise_and_rebase() {
+        let engine = ControlEngine::new(symmetric_ik(), None, 800.0, 1);
+        let mut begun = ClockModel::new(f64::NAN, f64::NAN);
+        begin_status_clock(&mut begun, 0.0, 10.0);
+        let mut restarted = ClockModel::new(f64::NAN, f64::NAN);
+        restarted.now = 10.0;
+        sample_status_clock(&mut restarted, 0.1, 9.0); // the board's clock went backwards
+        let rise = define("FW_RISE");
+        assert_eq!(
+            [
+                Some(engine.clock.rise),
+                Some(engine.clock.rebase),
+                Some(begun.rise),
+                Some(restarted.rise)
+            ],
+            [rise, define("FW_PLAY_REBASE"), rise, rise],
+            "engine rise, engine rebase, status clock begun, status clock restarted"
+        );
+    }
+
     #[test]
     fn age_includes_both_backlog_and_time_since_read() {
-        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        let mut clock = ClockModel::new(RISE, f64::INFINITY);
         sample_status_clock(&mut clock, 0.0, 10.0);
         sample_status_clock(&mut clock, 0.09, 10.02);
         assert!(!status_is_stale(&clock, 0.09));
@@ -134,7 +161,7 @@ mod tests {
     /// frame 0.15 s more delayed than the prompt ones is still stale (the re-anchor must not make a delayed frame look fresh).
     #[test]
     fn a_reconnect_re_anchors_the_status_clock_and_a_delayed_frame_stays_stale() {
-        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        let mut clock = ClockModel::new(RISE, f64::INFINITY);
         // Connection 1: link time = board time - 10.0, prompt frames.
         begin_status_clock(&mut clock, 0.0, 10.0);
         for k in 1..20 {
@@ -161,7 +188,7 @@ mod tests {
     /// A connect on an unreadable link clock is unanchored and judges nothing fresh on the previous connection's model.
     #[test]
     fn a_reconnect_on_an_unreadable_link_clock_is_unanchored_and_judges_nothing_fresh() {
-        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        let mut clock = ClockModel::new(RISE, f64::INFINITY);
         assert!(begin_status_clock(&mut clock, 0.0, 10.0));
         for k in 1..20 {
             let stamp = 10.0 + k as f64 * 0.01;
@@ -175,7 +202,7 @@ mod tests {
     /// (so `sample_status_clock`'s reset does not fire) and another link offset, reads fresh from there, and a frame 0.15 s late reads stale.
     #[test]
     fn the_first_readable_frame_after_an_unanchored_connect_anchors_the_status_clock() {
-        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        let mut clock = ClockModel::new(RISE, f64::INFINITY);
         let mut anchored = begin_status_clock(&mut clock, 0.0, 10.0);
         for k in 1..20 {
             let stamp = 10.0 + k as f64 * 0.01;
@@ -199,7 +226,7 @@ mod tests {
     /// #1537: a STATUS judged at an unreadable link time is stale, and the reason names the clock; an old one is named as old.
     #[test]
     fn a_stale_reason_names_an_unreadable_clock_and_an_old_status_apart() {
-        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        let mut clock = ClockModel::new(RISE, f64::INFINITY);
         sample_status_clock(&mut clock, 0.0, 10.0);
         assert_eq!(stale_why(&clock, 0.01, "drive"), None);
         assert_eq!(

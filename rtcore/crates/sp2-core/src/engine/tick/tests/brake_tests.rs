@@ -30,7 +30,7 @@ fn brake_past_the_fk_edge_keeps_commanding_the_brake_curve() {
     let dur = vmax_deg / 2000.0;
     let q0: [f64; LEGS] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
 
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
     let t0 = t;
     eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
@@ -94,7 +94,7 @@ fn brake_end_holds_the_final_crank_bits() {
     let dur = 0.08;
     let q0: [f64; LEGS] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
 
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
     let t0 = t;
     eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
@@ -127,7 +127,7 @@ fn brake_end_holds_the_final_crank_bits() {
 /// be reset there, or the next measured velocity averages across the encoder jump.
 #[test]
 fn a_relabel_resets_the_raw_velocity_tracker() {
-    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
     let q_zero = eng.q;
     let (mut t, mut seq, _) = bring_on(&mut eng, q_zero);
     for _ in 0..3 {
@@ -150,7 +150,7 @@ fn a_relabel_resets_the_raw_velocity_tracker() {
 /// Same reset on the non-finite-time early return.
 #[test]
 fn a_non_finite_tick_resets_the_raw_velocity_tracker() {
-    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
     let q_zero = eng.q;
     let (t, seq, _) = bring_on(&mut eng, q_zero);
     assert!(eng.last_raw_t.is_finite(), "premise: tracker was live");
@@ -172,7 +172,7 @@ fn a_non_finite_tick_resets_the_raw_velocity_tracker() {
 /// leg's initial brake velocity to the crank ceiling `V_MAX_RAD_S`.
 #[test]
 fn brake_velocity_from_a_jumped_reading_is_clamped() {
-    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
     let q_at_rest = eng.q;
     let (t, _seq, _) = bring_on(&mut eng, q_at_rest);
     eng.mode = ControlMode::Trajectory {
@@ -209,7 +209,7 @@ fn brake_velocity_from_a_jumped_reading_is_clamped() {
 #[test]
 fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
     use crate::tag_grid::{a_cap_at, filter_spacing_window};
-    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
     let q_at_rest = eng.q;
     let (t, _seq, _) = bring_on(&mut eng, q_at_rest);
     eng.mode = ControlMode::Trajectory {
@@ -251,7 +251,7 @@ fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
 /// tracker must be reset there, or the next measured velocity averages across the stop.
 #[test]
 fn an_emergency_stop_resets_the_raw_velocity_tracker() {
-    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
     let q_zero = eng.q;
     let (mut t, mut seq, _) = bring_on(&mut eng, q_zero);
     for _ in 0..3 {
@@ -281,7 +281,7 @@ fn an_emergency_stop_resets_the_raw_velocity_tracker() {
 /// abandonment's Stop must not brake from a velocity measured before the gap.
 #[test]
 fn a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning() {
-    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
     let q_zero = eng.q;
     let (mut t, seq, _) = bring_on(&mut eng, q_zero);
     eng.mode = ControlMode::Trajectory {

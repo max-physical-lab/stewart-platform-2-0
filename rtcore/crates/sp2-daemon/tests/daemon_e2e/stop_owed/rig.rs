@@ -71,8 +71,6 @@ impl Rig {
                     ik,
                     lash: None,
                     rate_hz: 400.0,
-                    rise: 200e-6,
-                    rebase: 1.0,
                     clock: None,
                     raw_base,
                     raw_segment_bytes: SEGMENT_BYTES,

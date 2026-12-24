@@ -204,16 +204,11 @@ fn run(args: &[String]) -> ExitCode {
         }
     };
 
-    let (serial_cfg, lash, rise, rebase) = match cfg_file {
+    let (serial_cfg, lash) = match cfg_file {
         Some(c) => {
             let lash = c.build_lash(&ik);
             let serial_cfg = c.into_serial(device, link_timeout_s);
-            (
-                serial_cfg,
-                lash,
-                c.rise.unwrap_or(200e-6),
-                c.rebase.unwrap_or(1.0),
-            )
+            (serial_cfg, lash)
         }
         None => (
             SerialConfig {
@@ -228,8 +223,6 @@ fn run(args: &[String]) -> ExitCode {
                 link_timeout_s,
             },
             None,
-            200e-6,
-            1.0,
         ),
     };
 
@@ -239,8 +232,6 @@ fn run(args: &[String]) -> ExitCode {
         ik,
         lash,
         rate_hz,
-        rise,
-        rebase,
         clock,
         raw_base,
         raw_segment_bytes: sp2_daemon::rawlog::SEGMENT_BYTES,
