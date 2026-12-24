@@ -36,6 +36,7 @@ from numpy.typing import ArrayLike, NDArray
 TURNS = 4
 GRID_S = 2e-3  # s between the samples `check` takes (a path's own times are tenths of a second)
 EASE = 1.05  # a change is drawn out by this at a time (`eased`)
+JOIN_RAMPS = 1.5  # × the ramp that a ball gets to join a path: it may have twice as far to go as from the centre (`join`)
 OVER_S = 20 * GRID_S  # s: the shortest ramp, change or kick: `check` sees the most of one to 2 %, of five to 9 %
 
 
@@ -145,7 +146,7 @@ class Path:
         p, v, a = _grown(t, left, self.ramp, p, v, a)
         if self.joined is not None:
             at, x, y = self.joined
-            p, v, a = _grown(np.maximum(t - at, 0.0), math.inf, self.ramp, p - complex(x, y), v, a)
+            p, v, a = _grown(np.maximum(t - at, 0.0), math.inf, JOIN_RAMPS * self.ramp, p - complex(x, y), v, a)
             p = p + complex(x, y)
         return _plane(p), _plane(v), _plane(a)
 
@@ -170,7 +171,7 @@ class Path:
         return replace(self, kicks=(*self.kicks, Kick(at, over, vx, vy)))
 
     def join(self, at: float, x: float, y: float) -> Path:
-        """This path for a ball that is at rest at (x, y) mm at `at` s: led onto it from there over `ramp` s, never farther out than the two."""
+        """This path for a ball that is at rest at (x, y) mm at `at` s: led onto it from there over JOIN_RAMPS · `ramp` s, never farther out than the two."""
         return replace(self, joined=(at, x, y))
 
     @property

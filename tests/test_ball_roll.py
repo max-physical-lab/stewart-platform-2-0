@@ -99,27 +99,26 @@ def _at_the_rail(kf):
     _rolled(kf, v_of, lambda v: 300.0 * toward(math.degrees(math.atan2(v[1], v[0])) + 90), start=(0.0, -116.0))
 
 
-def _under_a_load(kf):
-    """More is missing than the bias may hold."""
-    _rolled(kf, _turning(150.0), lambda v: 900.0 * toward(40))
-
-
-def _unseen(kf):
-    _rolled(kf, _turning(150.0), _resisted(ROLL), secs=0.25)
-    seen = kf.fit.now
-    _rolled(kf, _turning(150.0), _resisted(ROLL), t0=0.25, secs=NOISE_GAP, frames=lambda t: False)
-    kf.fit.now = UNKNOWN if kf.fit.now is not seen else kf.fit.now
-    now = kf.fit.now
-    _rolled(kf, _turning(150.0), _resisted(ROLL), t0=0.25 + NOISE_GAP, secs=0.5, frames=lambda t: False)
-    assert kf.fit.now is now
-    kf.fit.now = UNKNOWN
-
-
-@pytest.mark.parametrize("ball", [_still_or_slow, _at_the_rail, _under_a_load, _unseen])
+@pytest.mark.parametrize("ball", [_still_or_slow, _at_the_rail])
 def test_a_ball_that_does_not_roll_freely_teaches_nothing(ball):
     kf = BallKF(K)
     ball(kf)
     assert kf.fit.now is UNKNOWN
+
+
+def test_a_ball_that_no_frame_shows_teaches_nothing():
+    kf, v_of, missing = BallKF(K), _turning(150.0), _resisted(ROLL)
+    _rolled(kf, v_of, missing, secs=2.0)
+    _rolled(kf, v_of, missing, t0=2.0, secs=NOISE_GAP + 0.02, frames=lambda t: False)
+    now = kf.fit.now
+    _rolled(kf, v_of, missing, t0=2.0 + NOISE_GAP + 0.02, secs=0.5, frames=lambda t: False)
+    assert now is not UNKNOWN and kf.fit.now is now
+
+
+def test_a_load_past_what_the_bias_holds_is_taken_for_no_resistance_and_no_answer():
+    kf = BallKF(K)
+    _rolled(kf, _turning(150.0), lambda v: 900.0 * toward(40))
+    assert kf.fit.now.roll < 0.2 * ROLL and kf.fit.now.answer == pytest.approx(1.0, abs=0.05)
 
 
 def test_another_ball_starts_as_with_a_new_filter():
@@ -158,7 +157,7 @@ def test_the_bias_goes_on_when_a_path_begins_or_is_left_on_the_way():
     for n, led in enumerate((False, True, False, True)):
         t0 = 6.0 + 0.5 * n
         _rolled(kf, lambda t, t0=t0: v_of(t0 + t), missing, t0=t0, secs=0.5, led=led, each=lambda t, t0=t0: each(t, t0))
-    assert max(most) < 4 * 300.0 * math.pi * DT  # (a frame moves it too)
+    assert max(most) < 20.0  # (300 mm/s² turned by a tick, and a frame's own share)
     assert max(off) < 0.4 * 300.0  # (late off a path; on it, right again)
 
 

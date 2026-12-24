@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from control.ballfit import ANSWER_SD, MEMORY_S, ROLL_SD, BallFit
+from control.ballfit import ANSWER_SD, MEMORY_S, ODD_S, ROLL_SD, BallFit
 from tests.ball_box import ROLL, toward
 
 DT = 1 / 800
@@ -108,3 +108,18 @@ def test_what_was_shown_long_ago_is_forgotten():
     _seen(fit, _round, _inward, 20.0, 300.0)
     now = _seen(fit, _round, _inward, 2 * MEMORY_S, ROLL, t0=20.0)
     assert ROLL < now.roll < ROLL + 0.2 * (300.0 - ROLL)
+
+
+def test_what_a_hand_does_to_the_ball_for_a_moment_is_not_taken_for_its_own():
+    fit = BallFit(400.0, 0.35)
+    before = _seen(fit, _round, _inward, 3.0)
+    assert _seen(fit, _round, _inward, 0.8 * ODD_S, 1200.0, t0=3.0) == before
+    now = _seen(fit, _round, _inward, 1.0, t0=3.0 + 0.8 * ODD_S)
+    assert (now.roll, now.answer) == (pytest.approx(ROLL, abs=2.0), pytest.approx(1.0, abs=0.01))
+
+
+def test_another_ball_put_in_its_place_is_learnt_anew():
+    fit = BallFit(400.0, 0.35)
+    _seen(fit, _round, _inward, 8.0, 380.0)
+    now = _seen(fit, _round, _inward, ODD_S + 1.5, 20.0, 0.8, t0=8.0)
+    assert (now.roll, now.answer) == (pytest.approx(20.0, abs=10.0), pytest.approx(0.8, abs=0.02))

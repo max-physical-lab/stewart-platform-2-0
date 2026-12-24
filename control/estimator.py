@@ -58,6 +58,7 @@ NOISE_CLIP = 4.0  # × r: the most one frame's scatter counts (a Gaussian one is
 ROLLS = 60.0  # mm/s: a ball this fast rolls for certain, and its resistance counts in full; at half of it and less it counts for nothing
 FRAME_S, FRAME_AGE = 1 / 120, 0.03  # s from a frame to the next, and until the filter has it (hw/camera.py)
 SETTLES = 0.15  # s of free rolling before the bias tells of it alone
+FULL = 0.95  # of bias_max: a bias this long is cut short, and tells only that more is missing
 _TIME = itemgetter(0)
 
 
@@ -183,16 +184,18 @@ class BallKF:
         return min(FRAME_AGE + 2 * (self._noise_var() * FRAME_S / self.spec.bias_walk**2) ** (1 / 6), KEPT)
 
     def _learn(self, dt: float) -> None:
-        """dt s more of what the bias says of the ball, held against how it rolled `_lag` ago; nothing while no frame tells it."""
+        """dt s more of what the bias says of the ball, held against how it rolled `_lag` ago; nothing while no frame tells it, or while more is missing than
+        the bias holds (a hand moves the ball, or a push)."""
         i = bisect_right(self.hist, self.t - self._lag(), key=_TIME) - 1
         then = self.hist[i] if i >= 0 else None
-        if then is None or then[1] is None or not self._rolls(then[1]) or not self._rolls(self.x):
+        full = math.hypot(*self._rest(self.x, self.led[1] if self.led is not None else np.zeros(2))) > FULL * self.spec.bias_max
+        if full or then is None or then[1] is None or not self._rolls(then[1]) or not self._rolls(self.x):
             self.free = 0.0
             return
         self.free += dt
-        v, a, b = then[1][:, 1], then[3], self.x[:, 2]
         if self.free < SETTLES or self.t - self.seen > NOISE_GAP:
             return
+        v, a, b = then[1][:, 1], then[3], self.x[:, 2]
         if self.led is not None:  # (b was turned at once with what the fit knows)
             b = b - _own(self.fit.now, *self.led) + _own(self.fit.now, v, a)
         self.fit.add(dt, -v / math.hypot(v[0], v[1]), a, b)
@@ -221,13 +224,16 @@ class BallKF:
         s = self.spec
         return max(s.meas_mm**2, s.adapt_scale**2 * self.r) if s.adapt > 0 else s.meas_mm**2
 
+    def _rest(self, x: np.ndarray, a: np.ndarray) -> np.ndarray:
+        """(2,) mm/s²: the bias of x, along a path without what the ball is known to answer the tilt a more or less."""
+        return x[:, 2] - (self.fit.now.answer - 1) * a if self.led is not None else x[:, 2]
+
     def _bounded(self, x: np.ndarray, a: np.ndarray) -> np.ndarray:
-        """x with its bias (both axes together) shortened to `bias_max` where it is longer; along a path without what the ball is known to answer the
-        tilt a more or less."""
-        known = (self.fit.now.answer - 1) * a if self.led is not None else np.zeros(2)
-        b = math.hypot(x[0, 2] - known[0], x[1, 2] - known[1])
+        """x with the `_rest` of its bias (both axes together) shortened to `bias_max` where it is longer."""
+        rest = self._rest(x, a)
+        b = math.hypot(rest[0], rest[1])
         if b > self.spec.bias_max:
-            x[:, 2] = (x[:, 2] - known) * (self.spec.bias_max / b) + known
+            x[:, 2] += rest * (self.spec.bias_max / b - 1)
         return x
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:

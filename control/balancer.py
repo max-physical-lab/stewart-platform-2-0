@@ -37,9 +37,15 @@ where a ball put on it stays, at up to `level` deg/s.
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
 (set_path, control/reference.py). Each says where the ball is to be, r(τ), with its speed ṙ and acceleration r̈: e = p − r(τ), and the velocity is relative
 to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
-s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. The ball's resistance to rolling turns with its
-motion: what the filter was told of it (`told`, along a path) is taken not as it is now, in b, but as it will be, off r̈ at each of those times. At its
-end the ball rests on the target, a path's own end point.
+s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
+
+Along a path the ball's own two numbers, as the filter has learnt them (`led`, control/estimator.py), are taken as they will be and not as they are now, in b:
+its resistance to rolling, which turns with its motion, off r̈ at each of those times, and its answer to the tilt in x1, a and u. A change of the path too
+sharp for the rate bound is drawn out (`eased`).
+
+The tilt that a path asks for turns with the ball. A ball that has fallen behind would be caught up with by more tilt than the rate bound can turn: it turns
+late, and throws the ball outward. So one more than `near` off its path is brought back as one that far off, and one more than `join` off it (a hand held it)
+is led onto it anew from where it is.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -65,8 +71,6 @@ from control.reference import Path, check, eased
 from core.angle import DEG
 from core.units import G_MM
 
-
-E_MAX, JOIN_MM = 1e9, 50.0
 REST_DEG = 0.02  # deg: a plate this near the tilt it goes to without a ball is there (`rests`)
 ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push takes it farther: the next way then starts from the ball)
 
@@ -87,6 +91,8 @@ class ControlSpec:
         0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
     )
     plan_v: float = 1000.0  # mm/s: the ball's speed on the way
+    near: float = 5.0  # mm: this near its path a ball is brought back in full whatever the path asks of the plate (`The way`)
+    join: float = 50.0  # mm: one farther off than this is led onto the path anew, from where it is (a run of the F tests ends at 40)
 
 
 def overrides(text: str) -> dict[str, float]:
@@ -112,6 +118,8 @@ TUNABLE = (
     "plan",
     "plan_jerk",
     "plan_v",
+    "near",
+    "join",
 )  # what a trial may set (the cone is the plant's, target `at`)
 
 
@@ -298,9 +306,10 @@ class Balancer:
         elif self.way_due:
             self._planned(t, est)
         self.way_due = False
-        if self.path is not None and math.dist(est["pos"], self.goal(t)) > JOIN_MM:
+        if self.path is not None and math.dist(est["pos"], self.goal(t)) > self.spec.join:
             self.way = self.path.join(t - self.way_t0, *map(float, est["pos"]))
         if self.way is not None and t - self.way_t0 > self.way.duration:
+            self.way_due = isinstance(self.way, Path) and self.way.joined is not None  # (joined late it may not have come to its end)
             self.way, self.walked = None, None if self.way.thrown else self.way
 
     def _planned(self, t: float, est: dict) -> None:
@@ -320,8 +329,8 @@ class Balancer:
             self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0, self.walked = t, None
 
-    def _want(self, t: float, est: dict) -> np.ndarray:
-        """u, the tilt the law wants from an estimate (inside the cap's disk)."""
+    def _want(self, t: float, est: dict, rate: float) -> np.ndarray:
+        """u, the tilt the law wants from an estimate (inside the cap's disk), the plate's tilt rate bound by `rate` mm/s³."""
         r, rd, f0, f1, f2 = self.r, 0.0, 0.0, 0.0, 0.0
         self._way(t, est)
         b, roll, answer = est.get("led") or (est["bias"], 0.0, 1.0)
@@ -335,7 +344,8 @@ class Balancer:
         if way is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
         elif isinstance(way, Path):
-            e = _clip(e, E_MAX)
+            left = rate * answer - math.dist(f0, f2) * self.omega / 2
+            e = _clip(e, max(left / K[0] ** 1.5, self.spec.near))
         x1, a = self.x1 * answer, self.a * answer
         u = (f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (x1 + b - f1) + K[3] * (a + b - f0))) / answer
         return _clip(u, self.a_cap)
@@ -351,7 +361,7 @@ class Balancer:
         if not est["ok"] and (self.path is None or t - self.way_t0 > self.path.duration):
             self.way = self.walked = self.thrown = None  # (a path is an order, and goes on without the ball)
             self.way_due = True  # (a ball found again: from where it is found)
-        u, rate = (self._want(t, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+        u, rate = (self._want(t, est, r), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(
             self.x1 - self.a, r / self.omega
