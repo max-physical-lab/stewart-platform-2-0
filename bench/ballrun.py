@@ -325,6 +325,11 @@ def _every(docs: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
     return out
 
 
+def _known(rows: list[dict[str, Any]], key: str) -> list[float]:
+    """The rows' numbers at `key`, those that have one."""
+    return [r[key] for r in rows if r[key] is not None]
+
+
 def _oldest(doc: dict[str, Any]) -> float | None:
     """The oldest command one run's plate followed (ms); None: its tape kept no age."""
     return (doc.get("lag") or {}).get("max_ms")
@@ -333,17 +338,17 @@ def _oldest(doc: dict[str, Any]) -> float | None:
 def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
     """Several runs' returns, pushes, goal steps and stalls as one set."""
     each = _every(docs, "returns", "each")
-    back = [r["back_s"] for r in each if r["back_s"] is not None]
+    back = _known(each, "back_s")
     ev, moves, held = _every(docs, "pushes"), _every(docs, "steps", "each"), _every(docs, "stalls")
     clean = [s for s in moves if s["outside_at_s"] is None]
-    rested = [p["back_s"] for p in ev if p["back_s"] is not None]
+    rested = _known(ev, "back_s")
     return {
         "runs": len(docs),
         "rail": tracking.rail_totals([d["rail"] for d in docs]),
         "returns": len(each),
         "recovered": len(back),
         "back_s": _spread(back),
-        "peak_mm": _spread([r["peak_mm"] for r in each if r["peak_mm"] is not None]),
+        "peak_mm": _spread(_known(each, "peak_mm")),
         "seen_pct": [d["seen_pct"] for d in docs],
         "detector_jumps": sum(d["detector_jumps"] for d in docs),
         "lag_max_ms": [_oldest(d) for d in docs],
