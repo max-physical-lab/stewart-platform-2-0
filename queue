@@ -544,3 +544,7 @@ le11-tennisB cmd cloud/law-edge-lab-11 le11-tennisB export PYTHONPATH=$PWD; W=4 
 le11-randA cmd cloud/law-edge-lab-11 le11-randA export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCALM=4+mLAND=0,p:mCALM=4,p:mCALM=6+mLAND=0,p:mLAND_WAY=1+mLEAVE=14,p:mTIP=150+mCAP_OFF=0,p:mOFF_JERK=.9,p:cplan_jerk=.6 rand G1,G2 0-39 > $OUT/gl.txt
 le11-randB cmd cloud/law-edge-lab-11 le11-randB export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52+mCALM=4+mLAND=0,p@225,p:mOM=31.5+mR0=73+mR1=52@225,fast:mOM=31.5+mR0=73+mR1=52@225 rand G1,G2 0-39 > $OUT/gl.txt
 le11-tr cmd cloud/law-edge-lab-11 le11-tr export PYTHONPATH=$PWD; for a in 'tennis G1 6 0,1,2' 'tennis G1 13 0,1' 'tennis G1 18 0,1' 'tennis G1 7 0,1' 'tennis G1 3 0,1' 'rand G2 10 1,3' 'rand G2 21 0,1'; do uv run python lab/gt.py p $a; done > $OUT/tr.txt 2>&1; tail -3 $OUT/tr.txt
+cbl-pair1 cmd cloud/cbl-probe cbl-pair1 sh review/cbl2.sh cc94cacef old:ends 0 2400 old:take 0 2000
+cbl-pair2 cmd cloud/cbl-probe cbl-pair2 sh review/cbl2.sh cc94cacef old:ends 2400 2400 old:take 2000 2000
+cbl-fam1 cmd cloud/cbl-probe cbl-fam1 sh review/cbl2.sh cc94cacef into 0 1100 leave 0 900 lean 0 900
+cbl-fam2 cmd cloud/cbl-probe cbl-fam2 sh review/cbl2.sh cc94cacef drop 0 1100 hop 0 700 frames 0 1100
