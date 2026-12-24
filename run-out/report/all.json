@@ -1,0 +1,119 @@
+{
+ "runs": 3,
+ "rail": {
+  "runs": 0,
+  "contacts": 0,
+  "secs": 0.0
+ },
+ "tests": {
+  "F1": {
+   "runs": 1,
+   "passed": 1,
+   "void": 0,
+   "failed": [],
+   "path": {
+    "rms_mm": {
+     "median": 3.4,
+     "max": 3.4
+    },
+    "max_mm": {
+     "median": 10.6,
+     "max": 10.6
+    },
+    "lag_ms": {
+     "median": 35.0,
+     "max": 35
+    }
+   }
+  },
+  "F10": {
+   "runs": 1,
+   "passed": 1,
+   "void": 0,
+   "failed": [],
+   "path": {
+    "rms_mm": {
+     "median": 6.8,
+     "max": 6.8
+    },
+    "max_mm": {
+     "median": 13.2,
+     "max": 13.2
+    },
+    "lag_ms": {
+     "median": 31.0,
+     "max": 31
+    }
+   }
+  },
+  "F12": {
+   "runs": 1,
+   "passed": 1,
+   "void": 0,
+   "failed": [],
+   "path": {
+    "rms_mm": {
+     "median": 10.5,
+     "max": 10.5
+    },
+    "max_mm": {
+     "median": 36.0,
+     "max": 36.0
+    },
+    "lag_ms": {
+     "median": 34.0,
+     "max": 34
+    }
+   }
+  }
+ },
+ "precision": [
+  {
+   "under_mm": 5.0,
+   "mm_s": 42,
+   "passed": false
+  },
+  {
+   "under_mm": 10.0,
+   "mm_s": 42,
+   "passed": false
+  }
+ ],
+ "seen_pct": [
+  100.0,
+  100.0,
+  100.0
+ ],
+ "detector_jumps": 0,
+ "lag_max_ms": [
+  7.2,
+  3.8,
+  3.5
+ ],
+ "pushes": {
+  "n": 3,
+  "rested": 3,
+  "back_s": {
+   "median": 0.42,
+   "p90": 0.44,
+   "max": 0.45
+  }
+ },
+ "steps": {
+  "n": 0,
+  "settled": 0,
+  "settle_s": null,
+  "overshoot_mm": null,
+  "final_mm": null,
+  "exits": 0
+ },
+ "steps_undisturbed": {
+  "n": 0,
+  "settled": 0,
+  "settle_s": null,
+  "overshoot_mm": null,
+  "final_mm": null,
+  "exits": 0
+ },
+ "stalls": {}
+}

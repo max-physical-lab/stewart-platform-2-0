@@ -1,0 +1,85 @@
+{
+ "tape": "cli-F10.tape.mcap",
+ "test": {
+  "test": "F10",
+  "seed": 0,
+  "ok": true,
+  "void": null,
+  "secs": 24.0,
+  "seen_pct": 100.0,
+  "out_mm": 85.4,
+  "rail": {
+   "contacts": 0,
+   "secs": 0.0,
+   "first_s": null
+  },
+  "path": {
+   "rms_mm": 6.8,
+   "max_mm": 13.2,
+   "at_s": 10.77,
+   "lag_ms": 31
+  },
+  "checks": [
+   {
+    "name": "rail contacts",
+    "value": 0,
+    "limit": "0",
+    "ok": true
+   },
+   {
+    "name": "the ball seen (%)",
+    "value": 100.0,
+    "limit": ">= 95",
+    "ok": true
+   },
+   {
+    "name": "the program played (s)",
+    "value": 24.0,
+    "limit": "24",
+    "ok": true
+   },
+   {
+    "name": "rms distance off the path (mm)",
+    "value": 6.8,
+    "limit": "<= 15",
+    "ok": true
+   },
+   {
+    "name": "largest distance off the path (mm)",
+    "value": 13.2,
+    "limit": "<= 40",
+    "ok": true
+   }
+  ],
+  "start_s": 0.554,
+  "said": "F10 seed 0: passed (6.8 mm rms off the path, at most 13.2 mm at 10.77 s, 31 ms behind)",
+  "hub_said": "F10 seed 0: passed (6.8 mm rms off the path, at most 13.1 mm at 10.77 s, 30 ms behind)"
+ },
+ "rail": {
+  "contacts": 0,
+  "secs": 0.0,
+  "first_s": null
+ },
+ "secs": 24.85,
+ "seen_pct": 100.0,
+ "start_r_mm": 2,
+ "centred_after_s": 0.0,
+ "quiet": {
+  "from_s": 1.01,
+  "to_s": 24.59,
+  "median_mm": 6.7,
+  "max_mm": 13.2
+ },
+ "max_tilt_deg": 8.58,
+ "detector_jumps": 0,
+ "pushes": [],
+ "lag": {
+  "median_ms": 0.0,
+  "p95_ms": 1.3,
+  "max_ms": 3.8,
+  "allowed_ms": 126.0,
+  "over_s": 0.0,
+  "over_longest_s": 0.0
+ },
+ "outside_s": []
+}
