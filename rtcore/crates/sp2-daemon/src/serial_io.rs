@@ -18,6 +18,7 @@ use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::clock::ClockModel;
 use sp2_core::engine::StatusSnapshot;
+use sp2_core::fw_cfg::RISE;
 use sp2_core::wire::*;
 
 use crate::diag::warn;
@@ -47,8 +48,7 @@ use flush::{UNANCHORED_ENABLE, flush_outbound};
 
 pub(crate) use status_clock::LINK_STALL_S;
 use status_clock::{
-    STATUS_CLOCK_RISE, anchor_or_sample, begin_status_clock, feed_counted, published_status,
-    stale_why,
+    anchor_or_sample, begin_status_clock, feed_counted, published_status, stale_why,
 };
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
@@ -272,7 +272,7 @@ pub fn run_serial_thread(
     let mut connected_before = false;
     // Preserve the uplink baseline when reopening the pipe. A late burst is not
     // a new offset, however large; only a backwards board clock starts it over.
-    let mut status_clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+    let mut status_clock = ClockModel::new(RISE, f64::INFINITY);
     // The stop still owed to the board. It outlives the link: see `StopOwed` (#1425).
     let mut stop = StopOwed::default();
     // One tap for the whole thread: every reconnect's port records through it, so the raw log goes on across reconnects.

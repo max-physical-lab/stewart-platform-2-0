@@ -25,7 +25,7 @@ fn braking_engine() -> (ControlEngine, f64, u16, [f64; LEGS], [f64; LEGS]) {
             .is_err(),
         "premise: sent+target must be FK-unsolvable"
     );
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     let v0: [f64; LEGS] = core::array::from_fn(|i| 0.05 * (q_edge[i] - q_m5[i]).signum());
     eng.mode = ControlMode::CrankBrake {
@@ -212,7 +212,7 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
         "premise: sent+target must be FK-unsolvable"
     );
 
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     // Brought on at the below-edge cranks themselves: teleporting the encoder feed there
     // afterwards would judge a relabel instead.
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_m5);
@@ -331,7 +331,7 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
         "premise: sent+target must be FK-unsolvable"
     );
 
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     assert!(
         eng.apply_cmd(EngineCmd::SetPoseTarget {
@@ -404,7 +404,7 @@ fn on_a_cone() -> (ControlEngine, f64, TiltRegion) {
     let ik = symmetric_ik();
     let leans = region.pose(&[0.0, 0.0, 0.0, 5.0, 0.0, 0.0]);
     let q = ik.solve(&leans, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (t, _, _) = bring_on(&mut eng, q);
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
     assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {

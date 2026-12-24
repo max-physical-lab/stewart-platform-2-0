@@ -75,7 +75,7 @@ impl Bench {
         let ik = symmetric_ik();
         let q = ik.solve(&ZERO_POSE, None, None).unwrap();
         let mut b = Self {
-            eng: ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096),
+            eng: ControlEngine::new(ik, None, 800.0, 4096),
             q,
             seq: 0,
             t: 10.0,

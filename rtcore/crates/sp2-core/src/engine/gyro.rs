@@ -385,9 +385,10 @@ pub struct GyroAlarm {
 }
 
 impl GyroAlarm {
-    pub fn new(rise: f64, rebase: f64) -> Self {
+    /// `esp`: a clock with no sample yet, whose rise and rebase the ESP's clock is fitted by (the engine hands its link clock's).
+    pub fn new(esp: ClockModel) -> Self {
         Self {
-            esp: ClockModel::new(rise, rebase),
+            esp,
             stamp: None,
             range_dps: None,
             last_rx: f64::NEG_INFINITY,

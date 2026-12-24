@@ -142,7 +142,7 @@ fn next(t: f64, k: usize) -> f64 {
 fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let ramp: Vec<[f64; LEGS]> = (0..=400)
         .map(|k| {
             let s = k as f64 / 400.0;

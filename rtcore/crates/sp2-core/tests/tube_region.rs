@@ -100,7 +100,7 @@ struct Bench {
 impl Bench {
     fn at(ik: CrankIK, pose: &P) -> Self {
         let q = ik.solve(pose, None, None).unwrap();
-        let eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
+        let eng = ControlEngine::new(ik, None, 800.0, 64);
         let mut b = Self {
             eng,
             t: 0.0,

@@ -89,7 +89,7 @@ fn z_trajectory(z0: f64, z1: f64, dur_s: f64) -> (Vec<[f64; LEGS]>, f64) {
 fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);

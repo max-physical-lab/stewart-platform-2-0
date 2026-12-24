@@ -57,8 +57,8 @@ def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
     return stride / clock.k + HOLD_MAX
 
 
-# s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, serial_io.rs REPLY_TIMEOUT_S) of
-# the write, which follows the Stop within a tick and a serial pass (#1303)
+# s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, REPLY_TIMEOUT_S in
+# serial_handshake.rs) of the write, which follows the Stop within a tick and a serial pass (#1303)
 CLOSE_STOP_S = 1.0
 FAULT_TEXT_ROWS = 16  # fault_text rows per state: a fault text the G474 keeps rewriting is not a flood
 # the HEALTH frames health() keeps: the G474 sends 10 Hz, so about 7 minutes

@@ -109,7 +109,7 @@ fn go(
 fn on_at_rest() -> (ControlEngine, [f64; LEGS], u16, f64) {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let (mut seq, mut q, mut t) = (0u16, q0, 0.0);
     for state in [
         BoardState::Off,
@@ -346,7 +346,7 @@ fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
     let first_on = |t3: f64, link3: f64| -> [f64; LEGS] {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+        let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
         let plant = |tau: f64| -> [f64; LEGS] { std::array::from_fn(|i| q0[i] + V * tau) };
         // two samples while OFF give the estimator the velocity, then the board turns on
         for (k, state) in [BoardState::Off, BoardState::Off].into_iter().enumerate() {
@@ -381,7 +381,7 @@ fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
     // the plant's clock moves by 10 ms: the pose moves by the plant's velocity over it. The clock model keeps the uplink latency as a
     // leaky minimum (`ClockModel::sample`: it rises by `rise` per second of link time between samples), so the shift is applied less
     // that rise over the 10 ms plus one tick; the bound is the plant's velocity times that (a thousandth of the 2e-4 rad shift).
-    let tol = V * 200e-6 * (0.01 + DT);
+    let tol = V * sp2_core::fw_cfg::RISE * (0.01 + DT);
     let later = first_on(3.0 * DT, 3.0 * DT + 0.01);
     for i in 0..LEGS {
         let d = later[i] - base[i];
