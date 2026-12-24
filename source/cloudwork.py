@@ -283,10 +283,9 @@ class Taker:
         return any(b == self.branch and rest != mine for b, *rest in map(str.split, at_gate("list").splitlines()))
 
 
-def work(branch: str, jobs: int, again: Path) -> int:
-    """Runs shares of the plan the gate holds for HEAD, until none is free. `again` gets the time at which a share that another machine
-    still runs may be taken over; it is left empty when every share has its verdict."""
-    commit = git("rev-parse", "HEAD").strip()
+def work(branch: str, commit: str, jobs: int, again: Path) -> int:
+    """Runs shares of the plan the gate holds for `commit`, the one checked out, until none is free. `again` gets the time at which a share
+    that another machine still runs may be taken over; it is left empty when every share has its verdict."""
     taker = Taker(branch, commit)
     done = Bench(jobs, taker.plan["base"], taker.take, lambda s: give(branch, commit, s)).work(taker.outdated)
     if done:
@@ -297,9 +296,9 @@ def work(branch: str, jobs: int, again: Path) -> int:
     return 0
 
 
-def run(branch: str, share: Share, base: str, jobs: int) -> int:
-    """Runs one share and pushes its verdict: 1 when a part of it is red."""
-    commit, todo = git("rev-parse", "HEAD").strip(), [share]
+def run(branch: str, commit: str, share: Share, base: str, jobs: int) -> int:
+    """Runs one share on `commit`, the one checked out, and pushes its verdict: 1 when a part of it is red."""
+    todo = [share]
     if share.parts:
         Bench(jobs, base, lambda: todo.pop() if todo else None, lambda s: give(branch, commit, s)).work()
     return int(any(is_red(r) for r in share.records))

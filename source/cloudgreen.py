@@ -43,6 +43,7 @@ from .cloudverdict import (
     lint_verdict,
     note,
     push,
+    push_own,
     read,
     records,
     ref,
@@ -97,11 +98,11 @@ def lint_part(seen: dict[str, dict]) -> Part:
 
 
 def one_shot(branch: str, shard: str, jobs: int) -> int:
-    clean()
+    commit = clean()
     # the gate's table alone, without the verdicts fetched here: the machines of the other shares must cut the same way
     seen = json.loads(gate().get(SECONDS, "{}"))
     if shard == LINT:
-        return run(branch, Share(LINT, [lint_part(seen)]), base(), jobs)
+        return run(branch, commit, Share(LINT, [lint_part(seen)]), base(), jobs)
     i, k = (int(x) for x in shard.split("/"))
     if not 1 <= i <= k:
         sys.exit(f"cloudgreen: --shard {shard}: i/k with 1 <= i <= k, or {LINT}")
@@ -113,7 +114,7 @@ def one_shot(branch: str, shard: str, jobs: int) -> int:
         f"cloudgreen: {len(mine)} of the {len(todo)} parts of the {len(files)} files {branch} reaches, {jobs} at a time: {s:.0f} s",
         flush=True,
     )
-    return run(branch, Share(f"{i}of{k}", mine), base(), jobs)
+    return run(branch, commit, Share(f"{i}of{k}", mine), base(), jobs)
 
 
 class Asked:
@@ -162,9 +163,10 @@ def ask(branch: str, machines: int) -> int:
     git("fetch", "-q", "origin")
     if not git("rev-list", "origin/main..HEAD").strip():
         sys.exit(f"cloudgreen: {branch} has no commit that origin/main lacks: nothing to judge")
-    if not push(commit, branch, instead_of=tip(branch)):
+    if not push_own(commit, branch):
         sys.exit(
-            f"cloudgreen: {branch} could not be pushed: origin has commits of it that are not here, or takes no push: git push says which"
+            f"cloudgreen: {branch} could not be pushed: origin has commits of it that this branch never had (git log HEAD..origin/{branch}; "
+            f"git pull --rebase origin {branch} takes them in), or takes no push"
         )
     for _ in range(5):  # someone else may ask at the same time
         git("fetch", "-q", "origin")
@@ -286,7 +288,7 @@ def main(argv: list[str]) -> int:
         "ask": lambda: ask(a.branch, a.machines),
         "status": lambda: status(a.branch),
         "lint": lambda: lint(a.branch),
-        "work": lambda: work(a.branch, a.j, a.again),
+        "work": lambda: work(a.branch, clean(), a.j, a.again),
         "run": lambda: one_shot(a.branch, a.shard, a.j),
         "broken": lambda: broken(a.branch, a.log),
     }[a.verb]()
