@@ -183,6 +183,28 @@ static void a_diagnosis_whose_fault_was_left_before_it_went_up_goes_up_once(void
     CHECK(healths(2 * FW_DIAG_AGAIN) == 0);
 }
 
+/* a CONFIG of another wiring (here: another working current) starts the core over (fw_config.c): the next diagnosis goes up like any other */
+static void a_diagnosis_after_a_config_goes_up_like_any_other(void) {
+    static const uint8_t addr[FW_N] = {1, 2, 3, 4, 5, 6};
+    static const int8_t sign[FW_N] = {1, 1, 1, 1, 1, 1};
+    static const int16_t turns[FW_N];
+    uint16_t current[FW_N] = {1000, 1000, 1000, 1000, 1000, 1000};
+    ua_start(FW_RESET_POWER, false);
+    fw_t *f = &r.a.core;
+    CHECK(fw_config(f, f->now, addr, sign, turns, current));
+    for (int k = 0; k < 2; k++) {
+        f->state = FW_ON;
+        fw_fail_defer(f, "leg 2: a test cause", LEG);
+        fw_diag_end(f, LEG, DE_COMPLETE);
+        CHECK(healths(1) == 1);
+        f->state = FW_OFF; /* released, and nothing left to carry out */
+        f->ndue = f->nctl = 0;
+        CHECK(healths(1) == 0);
+        current[0]++;
+        CHECK(fw_config(f, f->now, addr, sign, turns, current));
+    }
+}
+
 void ut_diag_record(void) {
     every_register_is_kept_with_its_bytes_and_its_times();
     an_unanswered_register_is_told_from_one_that_was_never_sent();
@@ -191,4 +213,5 @@ void ut_diag_record(void) {
     the_app_sends_a_diagnosis_when_it_is_over_and_the_port_takes_it();
     the_app_sends_it_again_once_a_second_while_the_fault_stands();
     a_diagnosis_whose_fault_was_left_before_it_went_up_goes_up_once();
+    a_diagnosis_after_a_config_goes_up_like_any_other();
 }

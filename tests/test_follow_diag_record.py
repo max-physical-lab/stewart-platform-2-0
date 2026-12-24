@@ -22,7 +22,7 @@ LEG = 4
 REGISTERS = ["0x39", "0x35", "0x32", "0x3E", "0x34", "0x90"]  # in the order the firmware asks
 
 
-def _hang(s: Session) -> str:
+def hang(s: Session) -> str:
     """`s` enabled and swinging, then leg LEG's drive hung: the fault text once the machine has faulted and the diagnosis is over."""
     assert s.wait("stopped", 60), s.status()
     enable_at_rest(s)
@@ -60,7 +60,7 @@ def _diagnosed(log: Path) -> tuple[list[dict], str, float]:
         machsel.parse("emu"), scale=SCALE, log_path=str(log), emu=powered({"booted": True, "seed": 5}), prepare=False
     )
     try:
-        fault = _hang(s)
+        fault = hang(s)
         q = float(np.degrees(s.status().q[LEG]))
     finally:
         s.close()
