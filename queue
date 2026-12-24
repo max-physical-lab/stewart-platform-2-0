@@ -210,8 +210,6 @@ mut-h-1 cmd cloud/modes-h-mutants mut-h-1 uv run python tools/mutants_h.py throw
 mut-h-2 cmd cloud/modes-h-mutants mut-h-2 uv run python tools/mutants_h.py push-untold push-unsaid weak-ok unmade-ok made-late back-any back-first until-end void-first no-throws tape-steps tape-pushed raw-goal meter-t0 > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
 path-same cmd cloud/mode-path-check path-same sh review-scripts/path/same.sh $OUT
 path-mutants cmd cloud/mode-path-check path-mutants sh review-scripts/path/mutants.sh $OUT
-calm-lad-t cmd calm-ball calm-lad-t uv run python -m evals.balltests G1 G2 G3 --truth tennis --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
-calm-lad-r cmd calm-ball calm-lad-r uv run python -m evals.balltests G1 G2 G3 --truth rand --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 t1228c-lint cmd train-1228 t1228c-lint B=$(git log --format=%H --grep='^Saying how long the idle park waits' -1)~1; B=$(git rev-parse $B); BASE=$B npm run lint
 t1228c-1 cmd train-1228 t1228c-1 B=$(git log --format=%H --grep='^Saying how long the idle park waits' -1)~1; B=$(git rev-parse $B); o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main $B; uv run python -m source.cloudgreen run train-1228 --shard 1/5; r=$?; git update-ref refs/remotes/origin/main $o; cargo test --manifest-path rtcore/Cargo.toml -p sp2-daemon --lib || r=1; exit $r
 t1228c-2 cmd train-1228 t1228c-2 B=$(git log --format=%H --grep='^Saying how long the idle park waits' -1)~1; B=$(git rev-parse $B); o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main $B; uv run python -m source.cloudgreen run train-1228 --shard 2/5; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
