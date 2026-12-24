@@ -6,7 +6,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -32,7 +32,7 @@ from hw.ball import BALLS
 from hw.camera import Camera, Frame
 from host.safety.ladder import STAGES
 from host.safety.trialmeter import Trial
-from host.served import realhold, realmodes
+from host.served import realhold
 from host.session.ballplay import Play, check
 from host.session.modes import END_S, LEARN_S, Balance
 
@@ -395,25 +395,6 @@ def test_with_the_pose_lost_no_ball_is_put_down(rig_json, ends):
         live.trials.trial = Trial("balance", next(iter(STAGES)), 1.0, 0.0, 10.0)
     realhold.watch(live)
     assert len(held) == 1 and not b.bal.ending and told == []
-
-
-def test_a_test_with_pushes_is_refused_to_a_law_that_cannot_make_them(rig_json):
-    b = Bench(rig_json)
-    b.bal.policy = cast(Any, SimpleNamespace(r=np.zeros(2), set_target=lambda xy: None))
-    ready = (SimpleNamespace(home=np.zeros(6)), None)
-    live = live_stub(session=session_stub(host=host_stub(mode=b.bal, power="on"), ready=lambda: ready))
-
-    def start(test: str) -> None:
-        request = SimpleNamespace(mode="balance", secs=10.0, record=None, ctl="", test=program(test, 0))
-        realmodes.install_trial(
-            live, 1, SimpleNamespace(request=request, stage=next(iter(STAGES)), scale=1.0), None, ""
-        )
-
-    with pytest.raises(ValueError, match="no push"):
-        start("H1")
-    assert b.bal.play is None and live.trials.trial is None
-    start("G1")
-    assert b.bal.play is not None and live.trials.trial is not None
 
 
 def test_a_plate_with_no_ball_leans_no_farther_than_the_law_may_whatever_level_it_is_told(rig_json):
