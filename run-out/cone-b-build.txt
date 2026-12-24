@@ -1,0 +1,5 @@
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `release` profile [optimized] target(s) in 4.97s
+  Executable tests/tube_region.rs (rtcore/target/release/build/sp2-core/e086f365e169866c/out/tube_region-e086f365e169866c)
