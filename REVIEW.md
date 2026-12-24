@@ -16,6 +16,19 @@ Findings 9 to 13 can follow later.
 
 Every survivor was shown to be a real change of behaviour: a probe of mine passes on the branch and fails on that mutant. The probes are in the appendix and can be lifted as they are.
 
+## Follow-up: the newer code on `cloud/move-job`
+
+Checked at `4aa5252a1`, 11 commits past what the rest of this report covers. Only the 13 survivors were run again; **the new product code there has had no mutants of its own**.
+
+- **The product still holds.** All 13 probes pass on it.
+- **10 of the 13 survivors still pass every test there, the 5 on the safety path among them**: M04, M12, M27, M30, M34, M35, M42, M45, M47, M49. They were run against its two journal test files, the acceptance file and the 14 other test files it touches.
+- M13, M24 and M48 are now caught, M13 and M24 by one emulator test only. A finer M48, which writes `done` with the right reason, still passes (M48b).
+- Findings 8, 9 and 13 stand: those tests are unchanged.
+
+Tests for the gaps are ready as one commit on top of `4aa5252a1`, `28c6b806e` on `review/move-job-tests`: 14 cases, 5 s, no emulator, no product change. They catch 12 of the 13 survivors and M48b; M24 is the one the emulator test has. The unmodified code passed them 8 times out of 8, and the repo's lint passes. They close findings 1 to 7, 10 and 12.
+
+One more old test fails under load, on `main`'s code as well: `test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted` in `tests/test_recalibrate.py` takes 3 or 4 camera looks where it wants 2. 2 of 9 runs on the base commit, 3 of 9 on `cloud/move-job` (a further run there failed on the emulator's clock). This change is not the cause.
+
 ## Findings, most severe first
 
 Line numbers are those of `972961dc0`.
