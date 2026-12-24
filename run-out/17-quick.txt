@@ -1,0 +1,29 @@
+......................F
+=================================== FAILURES ===================================
+________ test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint _________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint(rig_json):
+        """Its speed comes from the plate's tilt between two frames and over the 25 ms the last frame is old."""
+        s = Rolling(rig_json)
+        s.run(0.5)
+        s.sped.clear()
+        s.run(1.0)
+>       assert float(np.sqrt(np.mean(np.square(s.sped)))) < 2.0, np.percentile(s.sped, [50, 100])
+E       AssertionError: array([3.52483053, 3.92651719])
+E       assert 3.5200955355161674 < 2.0
+E        +  where 3.5200955355161674 = float(np.float64(3.5200955355161674))
+E        +    where np.float64(3.5200955355161674) = <ufunc 'sqrt'>(np.float64(12.391072579160854))
+E        +      where <ufunc 'sqrt'> = np.sqrt
+E        +      and   np.float64(12.391072579160854) = <function mean at 0x7f83b6708cb0>(array([13.92841673, 13.06675767, 11.58436874, 11.84277282, 11.72540632,\n       14.96702857, 13.34736147, 13.63206101, ...039289, 10.6393851 , 10.99859067, 11.01607611, 10.42019954,\n        9.27271224, 13.18006924, 13.26687467, 12.6362157 ]))
+E        +        where <function mean at 0x7f83b6708cb0> = np.mean
+E        +        and   array([13.92841673, 13.06675767, 11.58436874, 11.84277282, 11.72540632,\n       14.96702857, 13.34736147, 13.63206101, ...039289, 10.6393851 , 10.99859067, 11.01607611, 10.42019954,\n        9.27271224, 13.18006924, 13.26687467, 12.6362157 ]) = <ufunc 'square'>([3.7320794106658135, 3.6147970444481174, 3.403581752348984, 3.4413330004848026, 3.424238064051707, 3.868724411491346, ...])
+E        +          where <ufunc 'square'> = np.square
+E        +          and   [3.7320794106658135, 3.6147970444481174, 3.403581752348984, 3.4413330004848026, 3.424238064051707, 3.868724411491346, ...] = <test_balance_heard.Rolling object at 0x7f83906f0410>.sped
+
+tests/test_balance_heard.py:82: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 22 passed in 5.76s

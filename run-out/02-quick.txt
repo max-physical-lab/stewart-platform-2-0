@@ -1,0 +1,18 @@
+......F
+=================================== FAILURES ===================================
+______________ test_in_a_long_hole_the_setpoint_is_not_known[1.0] ______________
+
+n = 1.0
+
+    @pytest.mark.parametrize("n", [1.0, 2.0, 20.0, 39.0])
+    def test_in_a_long_hole_the_setpoint_is_not_known(n):
+        ticks = deque(_ticks(0, 40, 41))  # 50 ms
+>       assert _roll(ticks, n) is None
+E       assert 0.9999999999999778 is None
+E        +  where 0.9999999999999778 = _roll(deque([(1.0, array([ 0.,  0., 30.,  0., -0.,  0.])), (1.05, array([ 0. ,  0. , 30. ,  2. , -0.5,  0. ])), (1.05125, array([ 0.    ,  0.    , 30.    ,  2.05  , -0.5125,  0.    ]))]), 1.0)
+
+tests/test_heard.py:72: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_in_a_long_hole_the_setpoint_is_not_known[1.0]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 6 passed in 3.93s

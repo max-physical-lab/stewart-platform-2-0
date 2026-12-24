@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT  no fault | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 19 s
+CAUGHT  the last setpoint stands 50 ms after the ticks stop | quick rc 1 'FAILED tests/test_heard.py::test_before_the_first_tick_and_past_the_last_the_setpoint_is_not_known' | 7 s
+CAUGHT  a hole of 100 ms is crossed | quick rc 1 'FAILED tests/test_heard.py::test_in_a_long_hole_the_setpoint_is_not_known[1.0]' | 6 s
+CAUGHT  the telemetry's 20 ms is a hole too long | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight - assert [...' | 6 s
+CAUGHT  the line across a hole runs backwards | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight - assert [...' | 7 s
+CAUGHT  every other tick is taken for the one before | quick rc 1 'FAILED tests/test_heard.py::test_whatever_the_order_ticks_come_in_the_history_is_the_same' | 7 s
+CAUGHT  one heard of late is not compared with the tick after it | quick rc 1 'FAILED tests/test_heard.py::test_a_tick_heard_of_twice_is_kept_once_though_its_time_was_mapped_a_little_apart' | 7 s
+CAUGHT  a quarter of the history is kept | quick rc 1 'FAILED tests/test_heard.py::test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force' | 6 s
+CAUGHT  the history ends at the oldest tick heard of | quick rc 1 'FAILED tests/test_heard.py::test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force' | 8 s
+CAUGHT  the tape is kept for 20 ms between two passes | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed' | 7 s
+CAUGHT  the tape's ticks at the daemon's own time | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 20 s
+CAUGHT  the tape's ticks with the crank angles | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time' | 8 s
+CAUGHT  the telemetry's tick at the time it came | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks' | 6 s
+CAUGHT  the tape is mirrored only with a telemetry frame | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 7 s
+CAUGHT  the tape heard of is never let go | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 20 s
+CAUGHT  the link time never counts as back | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 19 s
+CAUGHT  the filter is told the oldest tick | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 8 s
+CAUGHT  the filter is told the tick 5 ms ago | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 9 s
+CAUGHT  on the way in the filter has the telemetry's | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 19 s
