@@ -50,3 +50,5 @@ path-lint cmd mode-path path-lint npm run lint
 path-same cmd cloud/mode-path-check path-same sh review-scripts/path/same.sh $OUT
 path-cli cmd cloud/mode-path-check path-cli sh review-scripts/path/f1cli.sh $OUT; sh review-scripts/path/red.sh $OUT
 path-mutants cmd cloud/mode-path-check path-mutants sh review-scripts/path/mutants.sh $OUT
+budget3-suite cmd fix-budget budget3-suite sh tools/rust-test.sh > $OUT/suite.txt 2>&1; echo rc=$? >> $OUT/suite.txt
+budget3-1 shard fix-budget 1 3
