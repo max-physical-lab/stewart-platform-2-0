@@ -22,8 +22,6 @@ lad-lint3 cmd path-ladder lad-lint3 npm run lint > $OUT/lint.txt 2>&1
 t1227a-lint cmd train-1227 t1227a-lint BASE=ef3e8ebf1d9aa75ce259920433bc0dbedecae184 npm run lint
 t1227a-1 cmd train-1227 t1227a-1 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 --shard 1/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
 t1227a-2 cmd train-1227 t1227a-2 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 --shard 2/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
-t1227a-3 cmd train-1227 t1227a-3 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 --shard 3/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
-t1227a-4 cmd train-1227 t1227a-4 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 --shard 4/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
 t1226c-lint cmd train-1226 t1226c-lint BASE=8dedca522bc892f40521f5446902cb0587cbd2bd npm run lint
 t1226c-1 cmd train-1226 t1226c-1 uv run python -m source.cloudgreen run train-1226 --shard 1/3 -j 4 --base 8dedca522bc892f40521f5446902cb0587cbd2bd; r=$?; for f in tests/control_*.test.mjs; do sh tools/test-one.sh $f || r=1; done; exit $r
 t1226c-2 cmd train-1226 t1226c-2 uv run python -m source.cloudgreen run train-1226 --shard 2/3 -j 4 --base 8dedca522bc892f40521f5446902cb0587cbd2bd
