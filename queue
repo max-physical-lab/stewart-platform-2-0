@@ -690,3 +690,7 @@ hb-r1-1 cmd cloud/law-held-b-r1 hb-r1-1 export SP2_NO_JOBDESK='cloud session: no
 hb-r2-1 cmd cloud/law-held-b-r2 hb-r2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-r3-1 cmd cloud/law-held-b-r3 hb-r3-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-a3-1 cmd cloud/law-held-b-a3 hb-a3-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 0 1 $OUT/h.jsonl -j 4 --times 3 --secs 280 --only 'sg=350;lam=0;sc=0;vcr=0;says=9;vc=0;wait=0;gup=0' > $OUT/log.txt 2>&1; uv run python lab/show.py $OUT/h.jsonl > $OUT/table.txt
+crp4-quick0 cmd cloud/cr-prio3 crp4-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
+crp4-quick1 cmd cloud/cr-prio3 crp4-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
+crp4-tilt cmd cloud/cr-prio3 crp4-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
+crp4-timers cmd cloud/cr-prio3 crp4-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1
