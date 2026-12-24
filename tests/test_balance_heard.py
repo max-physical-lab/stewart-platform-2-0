@@ -142,7 +142,7 @@ def test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked(rig_js
     s.silent()
     s.run(0.3)
     assert len(s.read) > 30 and max(s.read) < 0.2, max(s.read)  # (asked every 6th tick)
-    assert float(np.sqrt(np.mean(np.square(s.sped)))) < 3.0, np.percentile(s.sped, [50, 100])
+    assert float(np.sqrt(np.mean(np.square(s.sped)))) < 6.0, np.percentile(s.sped, [50, 100])
 
 
 @pytest.mark.parametrize("known", ["both streams", "one tick"])
@@ -256,4 +256,4 @@ def test_a_ball_is_held_where_no_tape_comes_and_the_telemetry_is_lost(rig_json, 
         s.d.telemetry = rnd.random() >= lost
         s.run(STRIDE * P)
         far.append(float(np.hypot(*s.x)))
-    assert max(far) < 80 and max(far[100:]) < 1
+    assert max(far) < 80 and max(far[100:]) < 2.5

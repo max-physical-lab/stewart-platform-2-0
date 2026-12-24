@@ -192,7 +192,7 @@ _ROWS: tuple[Verb, ...] = (
             "- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points (G) or path (F), or pushes the ball "
             f"itself (H), for {SECS:g} s; a contact with the rail fails it, a run the camera did not see is void (`trial.test`). "
             "`uv run python -m evals.balltests G` (or H, F) climbs the levels.\n"
-            "- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n"
+            "- --ctl e=1.5,plan=0.3 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n"
             f"- check `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
             "idle is taken at any power state."
         ),
