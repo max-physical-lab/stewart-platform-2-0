@@ -1,14 +1,16 @@
 //! A balance is certified as a region, the whole tilt cone about the ball's pivot, not only as a chain of targets (`engine/region.rs`, #1888): the filter
 //! follows it at once, and the region ends with its stream, or 1 s after its last target expired even if the same balance goes on. On two REAL balance
-//! streams and eight patterns at the edge of the cone.
+//! streams, sweeps of the whole cone and eight patterns at its edge.
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::LEGS;
 use sp2_core::engine::modes::ControlMode;
-use sp2_core::engine::tube::{E_MM, Tube, ball_dist};
+use sp2_core::engine::tube::{AIM_MM, E_MM, Tube, ball_dist};
 use sp2_core::engine::{Abandon, ControlEngine, EngineCmd, TickInput, TickOutput, TiltRegion};
 use sp2_core::kin::rot::rpy_matrix;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::safety::accel::AccelGuard;
+use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
 use sp2_core::wire::BoardState;
 
 mod common;
@@ -95,6 +97,11 @@ struct Bench {
     t: f64,
     seq: u16,
     q: P,
+    guard: AccelGuard,
+    /// The highest the board has read of the cranks sent (deg/s^2).
+    peak: f64,
+    /// The furthest one frame has turned a crank (deg).
+    stride: f64,
 }
 
 impl Bench {
@@ -106,6 +113,9 @@ impl Bench {
             t: 0.0,
             seq: 0,
             q,
+            guard: AccelGuard::new(),
+            peak: 0.0,
+            stride: 0.0,
         };
         for state in [
             BoardState::Off,
@@ -139,20 +149,35 @@ impl Bench {
         self.seq = self.seq.wrapping_add(1);
         assert!(out.tripped.is_none(), "tripped: {:?}", out.tripped);
         if let Some(sent) = out.send_q {
+            let turned = sent.iter().zip(&self.q).map(|(a, b)| (a - b).abs());
+            self.stride = turned.fold(self.stride, |most, d| most.max(d.to_degrees()));
             self.q = sent;
+            assert!(self.guard.push(self.t, &sent).is_ok());
+            let read = self.guard.last_a.iter().flatten();
+            self.peak = read.fold(self.peak, |most, a| most.max(*a));
         }
         out
     }
 
     /// Drives `stream` from now on, each target at its own time, and gives the pose commanded on every tick and the last tick's output.
     fn play(&mut self, stream: &[(f64, P)]) -> (Vec<(f64, P)>, TickOutput) {
+        self.play_at(stream, |_| DT)
+    }
+
+    /// `play`, tick `k` at `spacing(k)` (s) after the one before.
+    fn play_at(
+        &mut self,
+        stream: &[(f64, P)],
+        spacing: impl Fn(usize) -> f64,
+    ) -> (Vec<(f64, P)>, TickOutput) {
         let (t0, mut path, mut next, mut out) = (self.t, Vec::new(), 0, None);
         while next < stream.len() {
-            while next < stream.len() && stream[next].0 <= self.t + DT - t0 {
+            let dt = spacing(path.len());
+            while next < stream.len() && stream[next].0 <= self.t + dt - t0 {
                 self.send(stream[next].1);
                 next += 1;
             }
-            out = Some(self.tick(BoardState::On));
+            out = Some(self.tick_after(dt, BoardState::On));
             path.push((self.t - t0, self.eng.setpoint));
         }
         (path, out.unwrap())
@@ -174,58 +199,170 @@ impl Bench {
 /// What the ball metric reads of two equal poses, mm: the angle is an `acos` near 1, good to some 1e-8 rad.
 const SAME_POSE_MM: f64 = 1e-5;
 
-/// How late (s) the plate's tilt runs behind the stream, by the second: the delay whose copy of the stream lies nearest to it.
+/// How late (s, at most 0.2) the plate's tilt runs behind the stream, by the second: the delay whose copy of the stream lies nearest to it.
 fn lags(path: &[(f64, P)], stream: &[(f64, P)]) -> Vec<f64> {
-    let sent = |t: f64| &stream[stream.partition_point(|s| s.0 <= t).max(1) - 1].1;
+    let asked = |t: f64| {
+        let k = stream
+            .partition_point(|s| s.0 <= t)
+            .clamp(1, stream.len() - 1);
+        let ((t0, a), (t1, b)) = (&stream[k - 1], &stream[k]);
+        lerp(a, b, ((t - t0) / (t1 - t0)).clamp(0.0, 1.0))
+    };
     let miss = |w: &[(f64, P)], late: f64| -> f64 {
         w.iter()
             .map(|(t, x)| {
-                let s = sent(t - late);
+                let s = asked(t - late);
                 (x[3] - s[3]).powi(2) + (x[4] - s[4]).powi(2)
             })
             .sum()
     };
-    path.as_chunks::<800>()
-        .0
-        .iter()
+    path.chunk_by(|a, b| a.0.floor() == b.0.floor())
         .map(|w| {
-            (0..300)
-                .map(|k| f64::from(k) * 0.005)
+            (0..200)
+                .map(|k| f64::from(k) * 0.001)
                 .min_by(|a, b| miss(w, *a).total_cmp(&miss(w, *b)))
                 .unwrap()
         })
         .collect()
 }
 
-/// A balance is followed as it is commanded: on two REAL streams the plate stays within 0.1 s of the law's tilt from the first second to the last, and
-/// every pose it is sent to lies on the certified cone. (Aimed along the chain it fell behind by more every second, 0.7 s after seven.)
+/// The spacings the board can show (s, tick `k`), and the longest of each: the grid's, the least, the grid's with the greatest every quarter of a
+/// second, the least and the greatest in turn, and any between.
+type Spacing = (&'static str, f64, fn(usize) -> f64);
+fn spacings() -> [Spacing; 5] {
+    fn window() -> (f64, f64) {
+        filter_spacing_window(800.0)
+    }
+    [
+        ("the grid's", DT, |_| DT),
+        ("the least", window().0, |_| window().0),
+        ("the greatest now and then", window().1, |k| {
+            if k % 180 == 179 { window().1 } else { DT }
+        }),
+        ("the least and the greatest", window().1, |k| {
+            if k % 2 == 0 { window().0 } else { window().1 }
+        }),
+        ("any", window().1, |k| {
+            window().0 * (window().1 / window().0).powf((k as f64 * 0.618_034).fract())
+        }),
+    ]
+}
+
+/// The board never read more than the budget of the cranks sent, no frame turned a crank further than the cone's speed does in the longest one, and every
+/// step was one the crank check proved.
+fn within_the_budget(what: &str, b: &Bench, out: &TickOutput) {
+    assert!(
+        b.peak <= A_G * (1.0 + 1e-9),
+        "{what}: the board read {:.0} of {A_G:.0} deg/s^2",
+        b.peak
+    );
+    let longest = V_G * filter_spacing_window(800.0).1;
+    assert!(
+        b.stride <= longest,
+        "{what}: a frame turned a crank {:.3} of {longest:.3} deg",
+        b.stride
+    );
+    assert_eq!(
+        (out.crank_shortfalls, out.crank_unverified),
+        (0, 0),
+        "{what}"
+    );
+}
+
+/// `within_the_budget`, and the tube counts no exit.
+fn certified_within_the_budget(what: &str, b: &Bench, out: &TickOutput) {
+    within_the_budget(what, b, out);
+    assert_eq!((out.tube_exits, out.tube_overflow), (0, 0), "{what}");
+}
+
+/// What the tracker itself is late by (s): `2 / omega`, critically damped at 135 rad/s.
+const TRACKER_S: f64 = 2.0 / 135.0;
+
+/// A balance is followed as it is commanded, at every spacing the board can show: on two REAL streams the plate is late by the tracker's own time, the
+/// time to the next target and the longest tick, and by nothing the crank budget adds (#1906); the board reads no more than that budget, and every
+/// pose it is sent to lies on the certified cone. (Aimed along the chain it fell behind by more every second, 0.7 s after seven.)
 #[test]
 fn a_real_balance_stream_is_followed_without_falling_behind() {
     let tape = Tape::load();
     for name in ["a", "b"] {
         let stream = tape.stream(name);
-        let mut b = Bench::at(tape.ik, &stream[0].1);
-        b.say(Some(tape.region()));
-        let (path, out) = b.play(&stream);
-        let late = lags(&path, &stream);
-        assert!(
-            late.iter().all(|&s| s <= 0.1),
-            "{name}: s behind the stream, by the second: {late:?}"
-        );
-        assert_eq!((out.tube_exits, out.tube_overflow), (0, 0), "{name}");
-        assert_eq!(
-            (out.crank_shortfalls, out.crank_unverified),
-            (0, 0),
-            "{name}"
-        );
-        let off = path
-            .iter()
-            .map(|(_, x)| tape.off_cone(x))
-            .fold(0.0, f64::max);
-        assert!(
-            off < SAME_POSE_MM,
-            "{name}: {off} mm off the certified cone"
-        );
+        for (what, longest, spacing) in spacings() {
+            let what = format!("{name}, {what}");
+            let mut b = Bench::at(tape.ik, &stream[0].1);
+            b.say(Some(tape.region()));
+            let (path, out) = b.play_at(&stream, spacing);
+            let late = lags(&path, &stream);
+            let own = TRACKER_S + 1.0 / STREAM_HZ + longest;
+            assert!(
+                late.iter().all(|&s| s <= own),
+                "{what}: s behind the stream, by the second: {late:?}, over {own}"
+            );
+            certified_within_the_budget(&what, &b, &out);
+            let off = path
+                .iter()
+                .map(|(_, x)| tape.off_cone(x))
+                .fold(0.0, f64::max);
+            assert!(
+                off < SAME_POSE_MM,
+                "{what}: {off} mm off the certified cone"
+            );
+        }
+    }
+}
+
+/// The greatest tilt rate the law asks on this rig (deg/s), through level and at the cap (`control/feasible.py`, a golf ball): 64 deg/s of crank,
+/// 1.6 deg in the longest tick, where a frame may step 2.
+const LAW_DEG_S: [f64; 2] = [68.7, 52.6];
+
+/// Wherever on the cone a balance is and whichever way the cranks turn, the board reads within the budget at every spacing: swept through level along
+/// every direction and round the cap both ways as fast as the law goes, and stopped at speed.
+#[test]
+fn the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing() {
+    let tape = Tape::load();
+    let cap = tape.cap_deg;
+    let at = |lean: f64, turn: f64| tape.tilted(lean * turn.cos(), lean * turn.sin());
+    let across = (0..6).map(|k| {
+        let turn = f64::from(k) * std::f64::consts::PI / 6.0;
+        let sweep = move |t: f64| at(cap * (LAW_DEG_S[0] / cap * t).cos(), turn);
+        (
+            format!("across at {:.0} deg", turn.to_degrees()),
+            Box::new(sweep) as Box<dyn Fn(f64) -> P>,
+        )
+    });
+    let round = [1.0, -1.0].map(|way| {
+        let sweep = move |t: f64| at(cap, way * LAW_DEG_S[1] / cap * t);
+        (
+            format!("round, {way}"),
+            Box::new(sweep) as Box<dyn Fn(f64) -> P>,
+        )
+    });
+    // three quarters of a period across: to the far cap, and back to level at full speed
+    let end = 1.5 * std::f64::consts::PI * cap / LAW_DEG_S[0];
+    for (path, sweep) in across.chain(round) {
+        let stream: Vec<_> = (0..(end * STREAM_HZ) as u32)
+            .map(|k| f64::from(k) / STREAM_HZ)
+            .map(|t| (t, sweep(t)))
+            .collect();
+        for (what, _, spacing) in spacings() {
+            let mut b = Bench::at(tape.ik, &stream[0].1);
+            b.say(Some(tape.region()));
+            b.play_at(&stream, spacing);
+            assert!(b.eng.apply_cmd(EngineCmd::Stop));
+            assert!(
+                matches!(b.eng.mode, ControlMode::PoseBrake),
+                "{path}, {what}: it was not moving"
+            );
+            let mut k = 0;
+            let out = loop {
+                let out = b.tick_after(spacing(k), BoardState::On);
+                k += 1;
+                if matches!(b.eng.mode, ControlMode::Hold { .. }) {
+                    break out;
+                }
+                assert!(k < 800, "{path}, {what}: it does not stop");
+            };
+            certified_within_the_budget(&format!("{path}, {what}"), &b, &out);
+        }
     }
 }
 
@@ -350,12 +487,15 @@ fn a_region_no_stream_came_for_lapses() {
 }
 
 /// The next stream's word takes the region from under a balance in full motion: the filter goes on along the chain, with no jump, and off the way it
-/// takes while the region stands.
+/// takes while the region stands. (The stream goes on twice as fast: at its own pace the filter keeps up along the chain too, on the same way.)
 #[test]
 fn a_region_ended_in_motion_leaves_the_chain() {
     let tape = Tape::load();
     let (before, after): (Vec<_>, Vec<_>) = tape.stream("a").into_iter().partition(|s| s.0 < 4.0);
-    let after: Vec<_> = after.into_iter().map(|(t, p)| (t - 4.0, p)).collect();
+    let after: Vec<_> = after
+        .into_iter()
+        .map(|(t, p)| ((t - 4.0) / 2.0, p))
+        .collect();
     let run = |then: Option<TiltRegion>| {
         let mut b = Bench::at(tape.ik, &before[0].1);
         b.say(Some(tape.region()));
@@ -375,6 +515,50 @@ fn a_region_ended_in_motion_leaves_the_chain() {
         apart > 1.0,
         "still followed as a region: {apart} mm apart at most"
     );
+}
+
+/// A stream without a region takes over from a balance in full motion and goes over poses off the cone, along all six axes at once. Until it first stands
+/// still the filter follows it with the crank gains, budget and speed of the cone it came from (`take_stream`): off the cone too the board reads within that
+/// budget at every spacing it can show, every step is one the crank check proved, and no frame is a jump.
+#[test]
+fn a_stream_that_takes_over_in_motion_stays_within_the_budget_off_the_cone() {
+    let tape = Tape::load();
+    let times = |s: f64| (0..(s * STREAM_HZ) as u32).map(|k| f64::from(k) / STREAM_HZ);
+    let swing: Vec<_> = times(0.6)
+        .map(|t| (t, tape.tilted(16.0 * (4.0 * t).sin(), 0.0)))
+        .collect();
+    let level = tape.tilted(0.0, 0.0);
+    let ways: [(&str, fn(f64, f64) -> f64); 2] = [
+        ("smooth", |t, i| {
+            (std::f64::consts::TAU * (0.6 + 0.13 * i) * t).sin()
+        }),
+        ("a jump every 0.1 s", |t, i| {
+            let k = (10.0 * t).floor() + 1.0;
+            2.0 * (k * (0.618_034 + 0.137 * i)).fract() - 1.0
+        }),
+    ];
+    for (way, at) in ways {
+        let stream: Vec<_> = times(3.0)
+            .map(|t| {
+                let room = [25.0, 25.0, 12.0, 9.0, 9.0, 9.0];
+                let pose = std::array::from_fn(|i| level[i] + room[i] * at(t, i as f64));
+                (t, pose)
+            })
+            .collect();
+        for (spaced, _, spacing) in spacings() {
+            let what = format!("{way}, {spaced}");
+            let mut b = Bench::at(tape.ik, &level);
+            b.say(Some(tape.region()));
+            b.play_at(&swing, spacing);
+            b.say(None);
+            let (path, out) = b.play_at(&stream, spacing);
+            within_the_budget(&what, &b, &out);
+            assert!(
+                path.iter().any(|(_, x)| tape.off_cone(x) > 20.0),
+                "{what}: it stayed by the cone"
+            );
+        }
+    }
 }
 
 /// A balance whose targets stop coming brakes to rest on the certified cone.
@@ -407,8 +591,8 @@ fn a_brake_of_a_balance_stays_on_the_cone() {
     }
 }
 
-/// Eight target patterns at the cap, `(name, azimuth in turns at time t)`; not the worst: a search finds 6.7 mm. The law never jumps so; the
-/// filter meets each jump at its own full speed, along a chord of the disk whose far end is the edge.
+/// Eight target patterns at the cap, `(name, azimuth in turns at time t)`. The law never jumps so; the filter meets each jump at its own full speed,
+/// along a chord of the disk whose far end is the edge.
 type Edge = (&'static str, fn(f64) -> f64);
 const EDGES: [Edge; 8] = [
     ("round at 0.5 Hz", |t| 0.5 * t),
@@ -424,58 +608,83 @@ const EDGES: [Edge; 8] = [
         ((120.0 * t).floor() * 0.618_034).fract()
     }),
 ];
-/// Tick spacings (s): the grid's, one uneven within the loop's pacing, and the same with stalls of 5 and 12 ms. (The filter steps up to
-/// 25 ms, but at the speed these jumps give it, over 80 deg/s of crank, a step that long is a jump the guard trips on: `safety/accel.rs`, 2 deg.)
+/// Tick spacings (s): the grid's, one uneven within the loop's pacing, and the same with stalls of 5 ms and of the longest the board can show.
 const SPACINGS: [&[f64]; 3] = [
     &[DT],
     &[0.65e-3, 1.25e-3, 2.4e-3, 0.7e-3, 1.9e-3],
     &[
-        1.25e-3, 0.65e-3, 5.0e-3, 1.25e-3, 12.0e-3, 0.65e-3, 1.25e-3, 2.4e-3, 0.7e-3,
+        1.25e-3, 0.65e-3, 5.0e-3, 1.25e-3, 25.0e-3, 0.65e-3, 1.25e-3, 2.4e-3, 0.7e-3,
     ],
 ];
 
-/// The region is tested at three points of the filter's way (where it is, where it would stop, the target); this measures the rest of the way.
-/// The filter is driven round and across the very edge of the cone, at uneven spacings, and left without a target every second so that it brakes at
-/// speed: on these eight patterns and three spacings it stays within the certificate's ball and the tube counts no exit; other jumping targets
-/// take it farther.
-#[test]
-fn eight_edge_patterns_stay_in_the_ball() {
-    let tape = Tape::load();
+/// Drives a balance toward the tilts `to` gives at every target's time, tick `k` `spacing(k)` (s) after the one before, without a target in the last
+/// quarter of every second, so that it brakes at speed; and says how far it went from the cone (mm). Wherever the targets jump, it stays within the share
+/// of the certificate's ball the tube aims in, within the crank budget, and no frame is a jump.
+fn stays_on_the_cone(
+    tape: &Tape,
+    what: &str,
+    spacing: impl Fn(usize) -> f64,
+    to: impl Fn(f64) -> P,
+) {
     let region = tape.region();
     let mut coords = Tube::new();
     coords.enter(&ZERO_POSE, Some(region));
-    let mut worst = 0.0f64;
+    let mut b = Bench::at(tape.ik, &tape.tilted(0.0, 0.0));
+    b.say(Some(region));
+    let (t0, mut sent, mut far, mut out) = (b.t, -1.0, 0.0f64, None);
+    for k in 0.. {
+        let t = b.t - t0;
+        if t > 6.0 {
+            break;
+        }
+        let target = (t * STREAM_HZ).floor();
+        if target > sent && t.fract() < 0.75 {
+            sent = target;
+            b.send(to(t));
+        }
+        out = Some(b.tick_after(spacing(k), BoardState::On));
+        far = far.max(region.dist(&coords.coords(&b.eng.setpoint)));
+    }
+    println!("{what}: {far:.3} mm, {:.0} deg/s^2", b.peak);
+    assert!(far <= AIM_MM, "{what}: {far:.3} mm off the cone");
+    certified_within_the_budget(what, &b, &out.unwrap());
+}
+
+/// The filter driven round and across the very edge of the cone.
+#[test]
+fn eight_edge_patterns_stay_in_the_ball() {
+    let tape = Tape::load();
     for (name, turns) in EDGES {
         for (n, spacings) in SPACINGS.iter().enumerate() {
-            let mut b = Bench::at(tape.ik, &tape.tilted(0.0, 0.0));
-            b.say(Some(region));
-            let (t0, mut sent, mut far, mut out) = (b.t, -1.0, 0.0f64, None);
-            for k in 0.. {
-                let t = b.t - t0;
-                if t > 6.0 {
-                    break;
-                }
-                let target = (t * STREAM_HZ).floor();
-                if target > sent && t.fract() < 0.75 {
-                    sent = target;
-                    let (s, c) = (turns(t) * std::f64::consts::TAU).sin_cos();
-                    // (the lean at (roll, pitch) is at most their length, so this is the edge to 0.2 deg from inside)
-                    b.send(tape.tilted(tape.cap_deg * c, tape.cap_deg * s));
-                }
-                out = Some(b.tick_after(spacings[k % spacings.len()], BoardState::On));
-                far = far.max(region.dist(&coords.coords(&b.eng.setpoint)));
-            }
-            let out = out.unwrap();
-            println!(
-                "{name}, spacings {n}: {far:.3} mm, {} exits, {} shortfalls",
-                out.tube_exits, out.crank_shortfalls
-            );
-            assert_eq!(out.tube_exits, 0, "{name}, spacings {n}: {far:.3} mm");
-            worst = worst.max(far);
+            let spacing = |k: usize| spacings[k % spacings.len()];
+            stays_on_the_cone(&tape, &format!("{name}, spacings {n}"), spacing, |t| {
+                let (s, c) = (turns(t) * std::f64::consts::TAU).sin_cos();
+                // (the lean at (roll, pitch) is at most their length, so this is the edge to 0.2 deg from inside)
+                tape.tilted(tape.cap_deg * c, tape.cap_deg * s)
+            });
         }
     }
-    println!("worst {worst:.3} mm of {E_MM}");
-    assert!(worst <= E_MM);
+}
+
+/// Targets that jump anywhere on the edge (odd seeds) or in the cone, however often.
+#[test]
+fn targets_that_jump_anywhere_in_the_cone_stay_in_the_ball() {
+    let tape = Tape::load();
+    for hold in [0.05, 0.1, 0.15, 0.2, 0.3] {
+        for seed in 1..=10u32 {
+            let (spaced, _, spacing) = spacings()[seed as usize % 5];
+            let what = format!("a jump every {hold} s, seed {seed}, {spaced}");
+            stays_on_the_cone(&tape, &what, spacing, |t| {
+                let k = (t / hold).floor() + 1000.0 * f64::from(seed);
+                let inside = (k * 0.754_878).fract().sqrt();
+                let lean = tape.cap_deg * if seed % 2 == 1 { 1.0 } else { inside };
+                // (squared too: neighbours in time are not always the same turn apart)
+                let turn = (k * 0.618_034 + k * k * 0.414_214).fract();
+                let (s, c) = (turn * std::f64::consts::TAU).sin_cos();
+                tape.tilted(lean * c, lean * s)
+            });
+        }
+    }
 }
 
 /// The count against the region: a pose of the cone is certified however far it is from the target, one off the cone or past its cap is an exit; and
