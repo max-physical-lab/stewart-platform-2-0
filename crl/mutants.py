@@ -12,7 +12,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 V, C, U, S, R, RS = "vision/uvc.py", "vision/camd.py", "vision/camd_uds.py", "vision/camd_seconds.py", "vision/remote.py", "host/served/realsensor.py"
 OWN = [f"tests/test_{n}.py" for n in ("uvc", "camd_uds", "camd", "camd_wait", "remote_sensor", "realsensor", "sense_ball", "thread_qos", "cpuuse")]
-MINE = ["tests/test_beat_life.py", "-k", "not (any_order and (2 or 3 or 4 or 5)) and not (meanwhile and plate) and not film"]
+T = "tests/test_beat_life.py::test_"
+MINE = [T + x for x in (
+    "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[4-quiet-rest]", "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[3-slow-rest]",
+    "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[1-quiet-a trial]", "a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[0.4]",
+    "a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[1.3]", "camd_answers_the_hub_while_it_opens_again_and_again",
+    "what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/profile?name=calibration]", "what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/stop]",
+    "a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves", "no_thread_of_the_seconds_log_outlives_its_subscriber",
+    "any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[0]",
+)]
 MUTANTS = [
     ("CONTROL", V, "", ""),
     ("the bunched stream is not closed before the next is opened", V, "        src.close()\n        reopened += 1", "        reopened += 1"),
@@ -61,7 +69,8 @@ def run(tree, args, limit):
         return "TIMEOUT"
     last = [x for x in p.stdout.splitlines() if re.search(r"(passed|failed|error)", x)]
     failed = [x[:170] for x in p.stdout.splitlines() if x.startswith(("FAILED", "ERROR"))]
-    return "ok " + (last[-1] if last else "?") if p.returncode == 0 else f"KILLED {failed[:1] or p.stdout[-300:]}"
+    why = [x[:200] for x in p.stdout.splitlines() if x.startswith("E  ")]
+    return "ok " + (last[-1] if last else "?") if p.returncode == 0 else f"KILLED {failed[:1] or p.stdout[-300:]} {why[:2]}"
 
 
 def one(m):
@@ -86,5 +95,5 @@ if __name__ == "__main__":
     i, k = map(int, sys.argv[1].split("/"))
     for _, f, a, _b in MUTANTS:
         assert not a or (ROOT / f).read_text().count(a) == 1, (f, a)
-    with ThreadPoolExecutor(int(sys.argv[2]) if len(sys.argv) > 2 else 3) as ex:
+    with ThreadPoolExecutor(int(sys.argv[2]) if len(sys.argv) > 2 else 4) as ex:
         list(ex.map(one, MUTANTS[i - 1 :: k]))
