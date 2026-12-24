@@ -6,7 +6,7 @@
 
 `measure` reads each tape (a recorded run of either machine) into one record line; `report` pools the records of one or more files by ball, source
 and variant and prints the card (bench/card/render.py: the table, the A/A check, the front, the verdict over every ball) and writes it as JSON. `plan` says how many
-trials per arm tell a difference D on an axis (bench/card/plan.py). SIM trials come from `evals.randomballs`, whose json keeps each trial's raw record (a Trial). Axes and what they mean: bench/card/axes.py, bench/card/measure.py.
+trials per arm tell a difference D on an axis (bench/card/plan.py). SIM trials come from `evals.balltests`, whose json keeps each run's raw record (a Trial). Axes and what they mean: bench/card/axes.py, bench/card/measure.py.
 """
 
 from __future__ import annotations
@@ -28,11 +28,14 @@ from bench.card.trial import Trial
 
 
 def load(files: list[Path]) -> list[dict]:
-    """The records of the files: a `.jsonl` of `measure`'s lines, or `evals.randomballs`'s json (each trial's raw `trial`, scored now)."""
+    """The records of the files: a `.jsonl` of `measure`'s lines, or `evals.balltests`'s json (each run's raw `trial`, scored now; a void run is none)."""
     out: list[dict] = []
     for f in files:
         if f.suffix == ".json":
-            out += [measure(Trial.from_dict(t["trial"])) for t in json.loads(f.read_text())["trials"]]
+            levels = [level for ladder in json.loads(f.read_text())["ladders"] for level in ladder["levels"]]
+            out += [
+                measure(Trial.from_dict(v["trial"])) for level in levels for v in level["verdicts"] if v["void"] is None
+            ]
         else:
             out += [json.loads(line) for line in f.read_text().splitlines() if line.strip()]
     return out

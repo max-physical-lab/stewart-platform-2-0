@@ -77,19 +77,16 @@ def after(live, end, why: str | None, session=None) -> None:
         ended = "done" if trial_done else why or "stopped"
         loop = s.runner.since(mark)
         overrun = loop["overruns"] / max(1, loop["ticks"])
+        test = None if mt is None else mt.tested(ended)
         if rec is not None and mt is not None:
-            read = {} if bal is None or bal.read_mm is None else {"radius_mm": round(bal.read_mm, 2)}
-            rec.meta["ball"] = {
-                **mt.ball(),
-                **read,
-            }  # (before save_soon below: in the tape's header and the document's meta)
+            _keep_ball(rec, mt, bal, test)  # (before save_soon below)
         # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
         seen_mm = None if bal is None else bal.size.other
         realmodes.start_finisher(
             live,
             live.end.guarded(
-                lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm), "trial-finish"
+                lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm, test), "trial-finish"
             ),
         )
     if rec is not None:
@@ -97,6 +94,14 @@ def after(live, end, why: str | None, session=None) -> None:
     if why is not None:
         s.log.add("watchdog_hold", why=why)
         live._out({"type": "error", "hold": drives_on(s), "message": f"holding: {why}"})
+
+
+def _keep_ball(rec, mt, bal, test: dict | None) -> None:
+    """What the trial's meter `mt` has of the ball, and of its ball test, into the tape's header and the document's meta."""
+    read = {} if bal is None or bal.read_mm is None else {"radius_mm": round(bal.read_mm, 2)}
+    rec.meta["ball"] = {**mt.ball(), **read}
+    if test is not None:
+        rec.meta["test"] = test
 
 
 def drives_on(s) -> bool:
@@ -121,19 +126,22 @@ def mode_state(live, h) -> tuple:
         m, Hold
     )  # (a motion on a machine no longer driven: a script's progress stands still, it never ends)
     if tr is not None and live.trials.meter is not None and not tr.over(h.t):
-        live.trials.meter.sample(h.t, h.measured(), lost=h.lost is not None)
+        live.trials.meter.sample(h.t, h.measured(), lost=h.lost is not None, asked=h.setpoint)
     return by, lost, m, running, over, tr is not None and tr.over(h.t), cut
 
 
-def _level_first(h, lost: bool, running: bool, trial_over: bool) -> tuple[bool, bool]:
+def _level_first(s, meter, lost: bool, running: bool, trial_over: bool) -> tuple[bool, bool]:
     """(lease lost, trial over) as the watchdog is to act on them. A Balance that is to end (its trial's time is up, or its page
     left) first brings the plate level (#947: held where it was, the ball rolled off) and is neither until it is there: the
     watchdog comes back to it. Not with the pose lost (no tick asks a mode for a pose then); a Stop, a guard trip and a machine
-    that left `on` do not wait. Under the runner's lock."""
-    m = h.mode
+    that left `on` do not wait. The trial's `meter` scores nothing of it. Under the runner's lock."""
+    h, m = s.host, s.host.mode
     if not ((trial_over or (lost and not running)) and isinstance(m, Balance) and h.lost is None):
         return lost, trial_over
-    m.end()
+    if not m.ending:
+        m.end()
+        if meter is not None:
+            meter.close(h.t)
     return (lost, trial_over) if m.levelled else (False, False)
 
 
@@ -231,7 +239,7 @@ def watch(live) -> None:
             recovery_end, recovery_why = _recovery_hold_locked(live, s, sp, m)
             trip = _new_trip(s.runner)
             dropped = daemon_dropped(s.machine, s.runner, m)
-            lost, trial_over = _level_first(s.host, lost, running, trial_over)
+            lost, trial_over = _level_first(s, live.trials.meter, lost, running, trial_over)
             s.drive_hold.watch(s.host, s.clock.now())
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)

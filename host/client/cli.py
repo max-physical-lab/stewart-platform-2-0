@@ -55,7 +55,7 @@ from .help import (
     unsplit,
     usage_hint,
 )
-from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
+from .trials import claim_for, run_script, run_trial, timed_trial
 
 
 ARG_HELP = {  # what a value is (its unit), by the verb row's type
@@ -309,21 +309,19 @@ ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "ladder", "routines", 
 
 
 class Ctx:
-    """What one verb run needs: the client, the message, the command line's own timeout, disturb period and wait."""
+    """What one verb run needs: the client, the message, the command line's own timeout and wait."""
 
     def __init__(
         self,
         c: Client,
         msg: dict,
         timeout: float,
-        disturb: tuple[float, bool] | None = None,
         wait: bool = True,
         opts: dict | None = None,
     ):
         self.c = c
         self.msg = msg
         self.timeout = timeout
-        self.disturb = disturb
         self.wait = wait
         self.opts = opts or {}
 
@@ -410,8 +408,7 @@ def _readiness(x: Ctx) -> object:
 
 def _mode(x: Ctx) -> object:
     if timed_trial(x.msg):
-        every, stay = x.disturb or (None, False)
-        return run_trial(x.c, x.msg, x.timeout, every, stay)
+        return run_trial(x.c, x.msg, x.timeout)
     x.c.command(x.msg)
 
 
@@ -454,14 +451,13 @@ def _verb(
     c: Client,
     msg: dict,
     timeout: float,
-    disturb: tuple[float, bool] | None = None,
     wait: bool = True,
     opts: dict | None = None,
 ) -> object:
     """Run one verb; what it returns is `result` of the command's document (None: its effect is in the state). A verb with no handler is sent as it is."""
     if msg.get("target") == "home":  # (`move --target home`: the pose hello.home names)
         msg = {**msg, "target": c.hello()["home"]}
-    x = Ctx(c, msg, timeout, disturb, wait, opts)
+    x = Ctx(c, msg, timeout, wait, opts)
     if (handler := HANDLERS.get(msg["type"])) is not None:
         return handler(x)
     c.command(msg)
@@ -506,17 +502,6 @@ def joined(argv: list[str]) -> list[str]:
     return out
 
 
-def _disturb_period(ns: argparse.Namespace, msg: dict) -> tuple[float, bool] | None:
-    """`--disturb S` or `--steps S` as (S, stay) (None: neither), refused unless it goes with a timed balance trial and leaves time to measure."""
-    out, back = vars(ns).get("disturb"), vars(ns).get("steps")  # (they exist on some subcommands only)
-    every = back if out is None else out
-    if every is not None and not (timed_trial(msg) and every >= DISTURB_MIN and (out is None or back is None)):
-        raise Fail(
-            "refused", f"--disturb S or --steps S (one of them) goes with `mode balance --secs`, S >= {DISTURB_MIN:g}"
-        )
-    return None if every is None else (every, out is None)
-
-
 def _label(ns: argparse.Namespace, row) -> str:
     """The verb's name in the document: its command words (`power enable`, `mode`), or the built-in's."""
     if isinstance(row, (verbs.Verb, Route)) and row.cli:
@@ -557,9 +542,6 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
         if ns.cmd not in ("hello", "frame", "verbs"):
             envelope.emit(envelope.success(label, result, _state(c)))
         return
-    disturb = _disturb_period(
-        ns, msg
-    )  # (a refusal that needs no hub comes before anything is taken from it: before the claim)
     kind = kind_of(c.hello())[0]
     if why := verbs.allowed(row, kind):
         raise Fail("refused", why)
@@ -573,7 +555,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
                 min(ns.timeout, 5.0),
                 " ".join(filter(None, (label, msg.get("routine") or msg.get("mode")))),
             )
-    result = _verb(c, msg, ns.timeout, disturb, wait=not vars(ns).get("no_wait", False), opts=vars(ns))
+    result = _verb(c, msg, ns.timeout, wait=not vars(ns).get("no_wait", False), opts=vars(ns))
     envelope.emit(envelope.success(label, result, _state(c)))
 
 

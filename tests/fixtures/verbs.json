@@ -157,6 +157,20 @@
    },
    "ctl": {
     "type": "str"
+   },
+   "test": {
+    "type": "enum",
+    "choices": [
+     "G1",
+     "G2",
+     "G3",
+     "G4",
+     "G5",
+     "G6"
+    ]
+   },
+   "seed": {
+    "type": "int"
    }
   }
  },

@@ -1,15 +1,14 @@
 """A script run and a timed balance trial as the CLI runs them: waited for to their end, and what they did as the command's result (host/client/cli.py
-dispatches here). A run prints its state until it ends and returns its score and recording; a trial holds the lease until its verdict, with the
-client's own disturbances of the ball when asked."""
+dispatches here). A run prints its state until it ends and returns its score and recording; a trial holds the lease until its verdict."""
 
 from __future__ import annotations
 
 import json
-import math
 import sys
-from collections.abc import Callable
 
-from .api import SETTLE, Client, Refused
+from control.balltests import SECS, START_S
+
+from .api import Client, Refused
 from .digest import busy, way_out
 from .envelope import Fail
 from .reasons import counts_line, stale_reads
@@ -127,62 +126,19 @@ def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeo
 
 
 def timed_trial(msg: dict) -> bool:
-    return msg["type"] == "mode" and msg.get("mode") == "balance" and "secs" in msg
-
-
-DISTURB_OUT = 1.2  # s the target stays out before it comes back to the centre
-DISTURB_MIN = 4.0  # s: the shortest period (the way out, then a way back long enough to measure)
-DISTURB_RADII = (40.0, 60.0, 80.0)  # mm, in turn (the reach is 105: host/served/realtarget.py)
-GOLDEN_DEG = 137.508  # successive directions spread round the circle, the same sequence every run
-
-
-def disturbance(n: int) -> tuple[float, float]:
-    """Where the n-th disturbance sends the ball (mm, plate)."""
-    a, r = math.radians(n * GOLDEN_DEG), DISTURB_RADII[n % len(DISTURB_RADII)]
-    return round(r * math.cos(a), 1), round(r * math.sin(a), 1)
-
-
-def disturb_loop(
-    c: Client, every: float, over: Callable[[], bool], home: tuple[float, float] = (0.0, 0.0), stay: bool = False
-) -> None:
-    """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to `home` (the trial's own point, `at`; the centre when none). The law itself
-    takes the ball out and recovers it: nothing moves the plate but the running Balance. `stay`: each point is held till the next one (the step
-    test: host/base/tracking.py step_score reads each), no way back."""
-    n = 0
-    while not c.wait_until(over, every - (0.0 if stay else DISTURB_OUT)):
-        try:
-            x, y = disturbance(n)
-            c.command({"type": "target", "x": x, "y": y})  # (returns after SETTLE s without a refusal)
-            if not stay:
-                c.wait_until(over, DISTURB_OUT - SETTLE)
-                c.command({"type": "target", "x": home[0], "y": home[1]})
-        except Refused:
-            if not over():  # (the trial ended between the wait and the send: nothing to push any more)
-                raise
-        n += 1
+    return msg["type"] == "mode" and msg.get("mode") == "balance" and ("secs" in msg or "test" in msg)
 
 
 SETTLE_S = 5.0  # s the hub may take to let go of the balance mode after it has said the verdict
 
 
-def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None, stay: bool = False) -> dict:
-    """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks, the ball's score as the hub
-    measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked.
-    `disturb`: push the ball off and let the trial recover it, every `disturb` s (`disturb_loop`; `stay`: each point held, not brought back)."""
+def run_trial(c: Client, msg: dict, timeout: float) -> dict:
+    """A timed trial (`mode balance --secs`) or a ball test (`--test`): holds the lease until it ends, prints its verdict and checks, the ball's score as
+    the hub measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked."""
     mark, rec = len(c.trials), msg.get("record")
-    wait = float(msg["secs"]) + max(timeout, 180.0)  # (the way home is certified first)
-
-    def over() -> bool:
-        return len(c.trials) > mark
-
-    if disturb is None:
-        c.command(msg, over, wait)
-    else:
-        c.command(msg, lambda: over() or c.frame()["host"]["mode"] == "balance", wait)
-        at = msg.get("at") or (0.0, 0.0)
-        disturb_loop(c, disturb, over, (float(at[0]), float(at[1])), stay)
-        if not c.wait_until(over, wait):
-            raise TimeoutError(f"the trial did not end within {wait:g} s")
+    lasts = float(msg["secs"]) if "secs" in msg else START_S + SECS
+    wait = lasts + max(timeout, 180.0)  # (the way home is certified first)
+    c.command(msg, lambda: len(c.trials) > mark, wait)
     c.wait_for(
         lambda f: f["host"]["mode"] != "balance", SETTLE_S
     )  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)
@@ -194,6 +150,13 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
     ):  # (the verdict is in `trial` already: a recording that never comes does not take it away)
         out["recorded"] = plate_brief(recorded)
     if not trial["ok"]:
-        bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])
-        raise Fail("failed", f"the trial did not pass: {bad or 'no check says why'}", result=out)
+        raise Fail("failed", f"the trial did not pass: {_why(trial)}", result=out)
     return out
+
+
+def _why(trial: dict) -> str:
+    """Why a trial did not pass: a ball test's own line, else the checks that are not ok."""
+    if (test := trial.get("test")) is not None:
+        return test["said"]
+    bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])
+    return bad or "no check says why"

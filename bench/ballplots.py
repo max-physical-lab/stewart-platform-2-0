@@ -1,4 +1,4 @@
-"""The figures of bench/ballrun.py: one run's distance to its target, where the detector misses, and, over several runs, the whole session with
+"""The figures of bench/ballrun.py: what one run was asked and what the ball did, its distance to its target, where the detector misses, and, over several runs, the whole session with
 the host's stalls, every goal step and every push. A `Run` is what they are drawn from."""
 
 from __future__ import annotations
@@ -75,6 +75,29 @@ def gapped(t: np.ndarray, y: np.ndarray, max_gap: float = 0.1) -> tuple[np.ndarr
     return np.insert(t, i, t[i] - 1e-6), np.insert(y, i, np.nan)
 
 
+def asked(t: np.ndarray, xy: np.ndarray, goals: np.ndarray, path: Path) -> None:
+    """One run: where the ball was to be (`goals`, mm) and where it was, along each axis of the plate."""
+    plt = _plt()
+    from bench.plot_style import style_axes  # lazy: matplotlib (the plots only)
+
+    fig = plt.figure(figsize=(10.0, 5.6))
+    ts, last = t - t[0], None
+    for k, name in enumerate("xy"):
+        ax = last = fig.add_axes((0.08, 0.54 - 0.41 * k, 0.88, 0.38), sharex=last)
+        ax.plot(ts, goals[:, k], color="0.35", lw=1.2, ls="--", label="asked")
+        ax.plot(*gapped(ts[np.isfinite(xy[:, k])], xy[np.isfinite(xy[:, k]), k]), color="#1f4e79", lw=1.3, label="ball")
+        ax.set_ylim(-140, 140)
+        ax.set_ylabel(f"plate {name} (mm)")
+        ax.tick_params(labelbottom=k == 1)
+        style_axes(ax, grid=True)
+    assert last is not None
+    last.set_xlim(0, ts[-1])
+    last.set_xlabel("time (s)")
+    fig.axes[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False, fontsize=11)
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+
+
 def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Path) -> None:
     """One run: the ball's distance from its target and the plate's tilt; a number at each push, a dotted line where the target moved."""
     plt = _plt()
@@ -84,7 +107,7 @@ def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Pa
     ax.plot(ts, r, color="#1f4e79", lw=1.4, label="ball distance from target")
     for n, p in enumerate(doc["pushes"], 1):
         ax.annotate(f"{n}", (p["t_s"] + 0.3, min(p["peak_mm"] + 6, 150)), ha="center", fontsize=10)
-    for move in doc.get("steps", {}).get("each", []) + doc.get("returns", {}).get("each", []):
+    for move in doc.get("steps", {}).get("each", []):
         ax.axvline(move["t_s"], color="0.45", lw=0.7, ls=":")
     if doc.get("outside_s"):
         ax.plot(

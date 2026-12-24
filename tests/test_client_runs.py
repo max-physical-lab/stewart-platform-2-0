@@ -1,4 +1,4 @@
-"""host.client's runs and trials (host/client/cli.py, host/client/trials.py): a routine run, a trial's verdict, the disturbances, and how a command ends
+"""host.client's runs and trials (host/client/cli.py, host/client/trials.py): a routine run, a trial's verdict, and how a command ends
 (one document, one exit code). A fake Client: no server."""
 
 import json
@@ -9,7 +9,7 @@ import pytest
 from host.client import cli, trials
 from host.client.api import Client
 from host.client.envelope import Fail
-from tests.client_box import Runner, ended_with, install, refused
+from tests.client_box import Runner, ended_with, install
 
 
 @pytest.fixture
@@ -75,38 +75,31 @@ def test_a_trial_that_did_not_pass_is_a_failure_that_keeps_the_balls_score():
     assert kept["score"] == score and "score" not in kept["trial"] and "ball held at its target" in e.value.message
 
 
-def test_disturbances_stay_inside_the_reach_and_are_the_same_every_run():
-    from host.served.realtarget import APPROACH_MM
+def test_a_ball_tests_verdict_is_the_commands_and_says_why_it_did_not_pass():
+    """`mode balance --test` waits for the verdict (it names no secs), and its failure is the test's own line, not a list of checks."""
+    said = "G4 seed 1: at the rail at 7.5 s, 131 mm out"
 
-    points = [trials.disturbance(n) for n in range(24)]
-    assert points == [trials.disturbance(n) for n in range(24)]
-    assert max((x**2 + y**2) ** 0.5 for x, y in points) <= 140 - 20 - APPROACH_MM
-    assert len({(x > 0, y > 0) for x, y in points[:4]}) >= 3  # (the directions spread)
-
-
-def test_disturb_sends_the_target_out_and_back_until_the_trial_ends():
     class Trial:
-        def __init__(self):
-            self.sent, self.waits = [], 0
+        def __init__(self, ok):
+            self.trials, self.ok, self.waited = [], ok, 0.0
 
-        def wait_until(self, over, timeout):
-            self.waits += 1
-            return self.waits > 4  # (two rounds: the period, the way out; then the trial is over)
+        def let_go(self):
+            pass
 
-        def command(self, msg):
-            self.sent.append((msg["x"], msg["y"]))
+        def command(self, msg, until=None, timeout=5.0):
+            self.waited = timeout
+            self.trials.append({"type": "trial", "ok": self.ok, "checks": [], "test": {"said": said, "void": None}})
 
-    c = Trial()
-    trials.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4)
-    assert c.sent == [trials.disturbance(0), (0.0, 0.0), trials.disturbance(1), (0.0, 0.0)]
+        def wait_for(self, pred, timeout=20.0):
+            return True
 
-    c = Trial()  # a trial at a point is brought back to that point
-    trials.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4, (20.0, -10.0))
-    assert c.sent == [trials.disturbance(0), (20.0, -10.0), trials.disturbance(1), (20.0, -10.0)]
-
-    c = Trial()  # --steps: each point is held till the next, no way back
-    trials.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4, stay=True)
-    assert c.sent == [trials.disturbance(n) for n in range(4)]
+    msg = {"type": "mode", "mode": "balance", "test": "G4", "seed": 1}
+    assert trials.timed_trial(msg)
+    done, fake = trials.run_trial(cast(Client, c := Trial(True)), msg, 5.0), c
+    assert done["trial"]["test"]["said"] == said and fake.waited >= 180 + 24
+    with pytest.raises(Fail) as e:
+        trials.run_trial(cast(Client, Trial(False)), msg, 5.0)
+    assert said in e.value.message and cast(dict, e.value.result)["trial"]["ok"] is False
 
 
 def test_at_is_a_field_of_the_mode_request():
@@ -117,11 +110,12 @@ def test_at_is_a_field_of_the_mode_request():
         cli.parser().parse_args(["mode", "balance", "--at", "20"])
 
 
-def test_disturb_is_only_for_a_timed_balance_trial(fake, capsys):
-    assert "--disturb" in refused(capsys, ["mode", "idle", "--disturb", "8"])
-    assert (
-        fake.made[-1].claims == 0 and fake.made[-1].sent == []
-    )  # (#641: a refusal that needs no hub came before the claim)
+def test_a_ball_test_is_sent_by_name_and_seed_without_the_plain_trials_seconds(capsys):
+    msg = cli.message(cli.parser().parse_args(["mode", "balance", "--test", "G4", "--seed", "3"]))
+    assert msg == {"type": "mode", "mode": "balance", "test": "G4", "seed": 3}
+    with pytest.raises(SystemExit):
+        cli.parser().parse_args(["mode", "balance", "--test", "G9"])
+    assert "G9" in capsys.readouterr().out
 
 
 def test_a_pair_cannot_replace_the_verbs_own_fields(fake, capsys):

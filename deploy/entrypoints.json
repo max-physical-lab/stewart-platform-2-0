@@ -24,6 +24,7 @@
     "bench/detecteval.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/heldout/__main__.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/ballrun.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
+    "evals/balltests.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "bench/card/__main__.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/simreplay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_inertia.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},

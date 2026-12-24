@@ -16,8 +16,10 @@ import numpy as np
 
 from core import paths
 
+from control import balltests
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
+from host.base import balljudge
 from host.base.refused import is_number
 from host.cal import zerogate
 from host.session import leasing
@@ -27,6 +29,7 @@ from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
+from host.session.ballplay import Play
 from host.session.modes import Balance
 from . import realrecord, realsessionrec, seenball
 from .realtarget import check_reach
@@ -45,6 +48,7 @@ class Request:
         None  # balance only: where the trial rests the ball (mm, plate), from its first tick (None: the centre)
     )
     ctl: str = ""  # balance only: this trial's settings of the law, 'k=v,…' (control/balancer.py trial_overrides); "": the deploy's
+    test: balltests.Program | None = None  # balance only: the ball test this trial plays (`secs` is then its program's)
 
 
 @dataclass(frozen=True)
@@ -76,12 +80,28 @@ def ctl_of(ctl: object, mode: str) -> str:
     return ctl
 
 
+def test_of(msg: dict, mode: str) -> balltests.Program | None:
+    """A request's `test` and `seed` as the program they name, only on balance and with nothing that says otherwise where the ball goes or for how long."""
+    if msg.get("test") is None:
+        if msg.get("seed") is not None:
+            raise ValueError(f"mode {mode}: seed is a ball test's: name the test")
+        return None
+    if mode != "balance":
+        raise ValueError(f"mode {mode}: test is balance's: a ball test")
+    if both := [k for k in ("secs", "at") if msg.get(k) is not None]:
+        raise ValueError(
+            f"mode {mode}: test {msg['test']} says itself how long it is and where the ball goes: no {', '.join(both)}"
+        )
+    return balltests.program(msg["test"], msg.get("seed", 0))
+
+
 def parse(msg: dict) -> Request:
     """A mode request's fields, checked (what its stage allows is the gate's to say: host/session/modegate.py require)."""
     mode = msg.get("mode")
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
-    secs = msg.get("secs")
+    test = test_of(msg, mode)
+    secs = msg.get("secs") if test is None else test.secs
     if not is_number(secs) or not 0 < secs <= TRIAL_MAX_S:
         raise ValueError(f"mode {mode}: secs {secs!r}: want a number in (0, {TRIAL_MAX_S:g}] (a trial is bounded)")
     scale = scale_ok(msg.get("scale", TOP), TOP, f"mode {mode}")
@@ -96,7 +116,14 @@ def parse(msg: dict) -> Request:
             f"mode {mode}: base {base!r}: only 'home' is offered (the plan's bases are not on the real machine yet)"
         )
     return Request(
-        mode, float(secs), float(scale), record, base, at_of(msg.get("at"), mode), ctl_of(msg.get("ctl", ""), mode)
+        mode,
+        float(secs),
+        float(scale),
+        record,
+        base,
+        at_of(msg.get("at"), mode),
+        ctl_of(msg.get("ctl", ""), mode),
+        test,
     )
 
 
@@ -126,9 +153,10 @@ def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float)
 
 
 def start(live, page, msg: dict) -> None:
-    """{type: mode, mode: balance, secs, scale?, record?}: the real machine's trial. Refused (ValueError, nothing changed) unless the
-    readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter, and the
-    recording, if asked for. A trial whose time is up goes level and then holds (realhold.watch); its evidence is kept when it ended done."""
+    """{type: mode, mode: balance, secs, scale?, record?}, or a ball test ({…, test, seed}): the real machine's trial. Refused (ValueError, nothing
+    changed) unless the readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter,
+    and the recording, if asked for. A trial whose time is up goes level and then holds (realhold.watch); its evidence is kept when
+    it ended done (a test's is its own verdict, not the ladder's)."""
     snap = modegate.snapshot(live)
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
@@ -151,8 +179,8 @@ def start(live, page, msg: dict) -> None:
                 **leasing.owner_meta(live, page),
             },
             video_s=min(
-                p.request.secs + 30.0, 600.0
-            ),  # a trial is filmed: the trial and a margin (camd ends a video at 600 s at most)
+                p.request.secs + balltests.START_S + 30.0, 600.0
+            ),  # a trial is filmed: a test's start, the trial and a margin (camd ends a video at 600 s at most)
         )
         if p.request.record is not None
         else None
@@ -261,6 +289,7 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             ctl=p.request.ctl,
             seen_mm=known,
             law=law,
+            **({} if p.request.test is None else {"test": p.request.test.test, "seed": p.request.test.seed}),
         )
         if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
             s.log.add("target", x=p.request.at[0], y=p.request.at[1])
@@ -333,14 +362,28 @@ def join_finishers(threads) -> None:
         t.join(max(0.0, end - time.monotonic()))
 
 
-def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, seen_mm: float | None = None) -> None:
+def finish_trial(
+    live,
+    tr,
+    mt,
+    ended: str,
+    sig: str,
+    kind: str,
+    overrun: float,
+    seen_mm: float | None = None,
+    test: dict | None = None,
+) -> None:
     """(reallive.hold's finish thread) A finished trial's evidence (realmodes.finish: the judge and the ladder's write) and its message: on the
-    trial-finish thread (hold), never under the runner's lock. `seen_mm`: the other ball the trial saw, for the next one."""
+    trial-finish thread (hold), never under the runner's lock. `seen_mm`: the other ball the trial saw, for the next one. `test`: what the meter kept of
+    a ball test (host/safety/trialmeter.py `tested`); its verdict is the trial's, and the ladder of the tilt gets no evidence from it."""
     if seen_mm is not None:
         try:
             seenball.keep(kind, seen_mm)
         except OSError as e:
             live._out({"type": "error", "message": f"the ball size seen was not saved ({type(e).__name__}: {e})"})
+    if test is not None:
+        _test_told(live, tr, ended, test)
+        return
     try:
         ev = finish(
             tr, mt, ended, sig, kind, None if tr.ctl else store_path(kind), overrun
@@ -367,6 +410,25 @@ def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, 
     live._out({**out, **({"ctl": tr.ctl} if tr.ctl else {}), "score": score})
 
 
+def _test_told(live, tr, ended: str, test: dict) -> None:
+    """A ball test's `trial` message: the verdict without each step's row (the recording keeps them)."""
+    verdict = dict(test["verdict"])
+    if "steps" in verdict:
+        verdict["steps"] = {k: v for k, v in verdict["steps"].items() if k != "each"}
+    checks = verdict.pop("checks")
+    out = {
+        "type": "trial",
+        "stage": tr.stage,
+        "mode": tr.mode,
+        "ended": ended,
+        "ok": verdict["ok"],
+        "run": tr.record,
+        "checks": checks,
+    }
+    said = {"test": {**verdict, "start_s": test["start_s"], "said": balljudge.said(verdict)}}
+    live._out({**out, **({"ctl": tr.ctl} if tr.ctl else {}), **said})
+
+
 def refuse_second_tap(live, rec) -> None:
     """A script's or a trial's own recording while a session recording taps the host: refused (the tap is one; the session's tape holds the run).
     The automatic one is no refusal: it gives the tap to `rec` as `rec` attaches (realsessionrec.yield_auto, #1004)."""
@@ -374,6 +436,24 @@ def refuse_second_tap(live, rec) -> None:
         raise ValueError(
             f"record {rec.name}: the session recording {live.recs.session_rec.name} is on (its tape holds this run too): stop it first"
         )
+
+
+def _player(live, mode: Balance, tr: Trial, meter: Meter) -> Play:
+    """The player of the trial's test in the running Balance: its orders are logged as `target`'s are (bench/ballrun.py reads both), and the trial's clock
+    and meter begin where the program does (in the tick, so under the runner's lock)."""
+    test = tr.test
+    assert test is not None
+    if not isinstance(mode.policy, Targets):
+        raise ValueError(f"mode {tr.mode}: test: this mode has no target")
+    log = live.session.log
+
+    def start(t: float) -> None:
+        live.trials.trial = begun = tr.begin(t)
+        live.trials.meter = fresh = Meter(begun, meter.home, meter.cap_deg)
+        mode.on_sight = fresh.see
+        log.add("ball_test", test=test.test, seed=test.seed, start_s=begun.start_s)
+
+    return Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y))
 
 
 def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> None:
@@ -386,11 +466,14 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         live.stops.check(epoch)
         refuse_second_tap(live, rec)
         h = s.host
-        tr = Trial(req.mode, p.stage, p.scale, h.t, req.secs, req.record, req.ctl)
+        secs = req.secs if req.test is None else balltests.START_S
+        tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test)
         plant = s.ready()[0]
-        meter = Meter(tr, plant.home)
+        meter = Meter(tr, plant.home, automodes.limits(h.mode).get("cone_deg"))
         if isinstance(h.mode, Balance):
             h.mode.on_sight = meter.see
+            if req.test is not None:
+                h.mode.play = _player(live, h.mode, tr, meter)
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.trials.trial, live.trials.meter = tr, meter

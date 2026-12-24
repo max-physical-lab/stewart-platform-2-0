@@ -31,6 +31,7 @@ from hw.camera import Camera
 from host.base.policyhooks import Goals
 from control.ballgate import BallGate, BallSize, Nudge
 from control.estimator import BallKF, KFSpec, ball_accel
+from host.session.ballplay import Play
 from host.session.modectx import KF
 from kin.tilt import TiltCone
 
@@ -84,13 +85,14 @@ class Balance:
         )
         self.seen = None  # the last of them
         self.read_mm: float | None = None  # the ball radius the last one taken was read with
-        # a trial's meter: each frame that saw a ball, as (exposure s, its offset; None: the gate did not take it)
-        self.on_sight: Callable[[float, np.ndarray | None], None] | None = None
+        # a trial's meter: each frame that saw a ball, as (exposure s, where it was; None: the gate did not take it, where it was to be)
+        self.on_sight: Callable[[float, np.ndarray | None, np.ndarray], None] | None = None
+        self.play: Play | None = None  # a ball test's program, played by the ticks
 
     def end(self) -> None:
         """The balancing is over (a trial's time is up): from the next tick the law has no estimate, so the plate goes level at
-        its `level` rate (then `levelled`), and no frame is scored."""
-        self.ending, self.on_sight = True, None
+        its `level` rate (then `levelled`), no order of a test is played and no frame is scored."""
+        self.ending, self.on_sight, self.play = True, None, None
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
@@ -109,7 +111,7 @@ class Balance:
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
-        state = {"ok": False} if self.ending else self.est.state()
+        state = self._given(t)
         pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
         if self.cone is not None:
             pose = self.cone.place(pose)  # (the base's level is a tilt about the pivot too)
@@ -120,15 +122,20 @@ class Balance:
         self.levelled = self.ending and bool(np.abs(pose - self.base).max() < LEVEL_TOL)
         return pose
 
+    def _given(self, t: float) -> dict:
+        """What the law is given at t: the filter's estimate; none once ending."""
+        state = {"ok": False} if self.ending else self.est.state()
+        if self.play is not None:
+            self.play.tick(t, state)
+        return state
+
     def _advance(self, t: float) -> None:
         """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
         its time (the camera reads on its own thread): the filter is then past t already and stays there."""
         self.est.predict(max(t, self.est.t), ball_accel(self.expected - self.level, self.k))
 
-    def _off(self, t: float) -> np.ndarray:
-        assert self.ball is not None
-        pol = self.policy
-        return self.ball[1] - (pol.goal(t) if isinstance(pol, Goals) else 0.0)
+    def _goal(self, t: float) -> np.ndarray:
+        return self.policy.goal(t) if isinstance(self.policy, Goals) else np.zeros(2)
 
     def frame(self, f, host) -> None:
         """A frame (plant/sensor.py Frame): read, filtered, kept with its reading.
@@ -150,7 +157,7 @@ class Balance:
             if took:
                 self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
             if self.on_sight is not None:
-                self.on_sight(f.t, self._off(f.t) if took else None)
+                self.on_sight(f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t))
             if took:
                 f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
@@ -182,10 +189,8 @@ class Balance:
             out["bias"] = [float(st["bias"][0]), float(st["bias"][1])]
             out["sigma"] = float(st["sigma"]) if math.isfinite(float(st["sigma"])) else 0.0
             out["seen"] = None if not math.isfinite(st["seen"]) else float(st["seen"])
-        pol = self.policy
-        if isinstance(pol, Goals):
-            goal = pol.goal(t)
-            out["target"] = [float(goal[0]), float(goal[1])]
+        if isinstance(self.policy, Goals):
+            out["target"] = [float(v) for v in self._goal(t)]
         if self.read_mm is not None and math.isfinite(self.read_mm):
             out["radius"] = float(self.read_mm)
         out.update(self._camera_overlay(t))
