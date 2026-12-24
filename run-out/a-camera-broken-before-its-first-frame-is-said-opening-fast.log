@@ -1,0 +1,22 @@
+.................F
+=================================== FAILURES ===================================
+_____ test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening _____
+
+    def test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening():
+        camd = Camd(silent=0)
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        run = rs.hold()
+        assert until(lambda: rs.sensor.sock is not None) and rs.state == "opening"
+        camd.drop()
+>       assert until(lambda: rs.fault is not None) and rs.state == "dead"
+E       AssertionError: assert (True and 'opening' == 'dead'
+E        +  where True = until(<function test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening.<locals>.<lambda> at 0x7f830b6a67a0>)
+E         
+E         - dead
+E         + opening)
+
+tests/test_camera_hold.py:406: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 17 passed, 1 deselected in 7.38s

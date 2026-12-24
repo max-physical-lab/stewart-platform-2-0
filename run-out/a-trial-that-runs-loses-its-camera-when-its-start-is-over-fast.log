@@ -1,0 +1,26 @@
+........................................................F
+=================================== FAILURES ===================================
+___ test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7faebf912a50>
+
+    def test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera(monkeypatch):
+        """The command is refused and the trial it installed balances on: without its camera it would do so blind, with no loss to end it."""
+        live, cam = _with_camera(monkeypatch)
+        live.session.log.add = _refuse("the disk is full")
+        with pytest.raises(ValueError, match="the disk is full"):
+            realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+>       assert live.session.host.mode is not None and live.trials.camera is not None and "release" not in cam.events
+E       AssertionError: assert (('built', namespace(T=2.0, Tmin=1.0, binding='speed')) is not None and <host.served.realsensor.Hold object at 0x7faed2c53930> is not None and 'release' not in ['hold', 'way home', 'ready?', 'release'])
+E        +  where ('built', namespace(T=2.0, Tmin=1.0, binding='speed')) = namespace(mode=('built', namespace(T=2.0, Tmin=1.0, binding='speed')), setpoint=array([0., 0., 0., 0., 0., 0.])).mode
+E        +    where namespace(mode=('built', namespace(T=2.0, Tmin=1.0, binding='speed')), setpoint=array([0., 0., 0., 0., 0., 0.])) = <tests.livestub.SessionStub object at 0x7faed2e030e0>.host
+E        +      where <tests.livestub.SessionStub object at 0x7faed2e030e0> = <tests.livestub.LiveDouble object at 0x7faed2e027b0>.session
+E        +  and   <host.served.realsensor.Hold object at 0x7faed2c53930> = TrialState(trial=None, meter=None, sig='none', mark=None, camera=<host.served.realsensor.Hold object at 0x7faed2c53930>, finishers=[], finish_lock=<unlocked _thread.lock object at 0x7faec1786490>, finish_closed=False).camera
+E        +    where TrialState(trial=None, meter=None, sig='none', mark=None, camera=<host.served.realsensor.Hold object at 0x7faed2c53930>, finishers=[], finish_lock=<unlocked _thread.lock object at 0x7faec1786490>, finish_closed=False) = <tests.livestub.LiveDouble object at 0x7faed2e027b0>.trials
+E        +  and   ['hold', 'way home', 'ready?', 'release'] = <test_balance_start._Camera object at 0x7faec1b4be30>.events
+
+tests/test_balance_start.py:253: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_start.py::test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 56 passed, 1 deselected in 9.61s
