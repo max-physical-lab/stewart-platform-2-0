@@ -44,6 +44,7 @@ from core.rig import rig_of
 from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
 from evals.scenarios import run
 from host.base.balljudge import judge, said
+from host.base.ballmarks import precision, precision_said
 from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import is_unknown, resolve
@@ -204,22 +205,18 @@ def climb(
     mode: str, first: int, last: int, n: int, runs: Runs, *, stop_early: bool, say: Callable[[str], None] = print
 ) -> dict[str, Any]:
     """The levels `first` to `last` of `mode`, `n` runs each, until one fails: {mode, passed (the highest level passed; `first` - 1: none), voids, levels,
-    failure (the first, None), why (the ladder was ended by void runs)}. `stop_early`: a level's other runs are not made once one has failed."""
+    failure (the first, None), why (the ladder was ended by void runs), precision (F's: host/base/ballmarks.py)}. `stop_early`: a level's other runs are not
+    made once one has failed."""
     out: dict[str, Any] = {"mode": mode, "passed": first - 1, "voids": 0, "levels": [], "failure": None, "why": None}
     for level in range(first, last + 1):
         test = f"{mode}{level}"
         got, voids = _level(test, n, runs, stop_early, say)
         failed = [v for v in got if not v["ok"]]
         out["voids"] += len(voids)
-        each = [e for v in got for e in v.get("steps", {}).get("each", [])]
-        totals = (
-            step_totals(each) if each else None
-        )  # (a hub's verdict has each run's totals; the steps are in its recording)
-        row = {"test": test, "runs": len(got), "passed": len(got) - len(failed), "voids": len(voids), "steps": totals}
-        kept = [v["path"] for v in got if "path" in v]
-        off = path_totals(kept) if kept else None
-        out["levels"].append({**row, "path": off, "verdicts": got + voids})
-        say(f"{test}  {row['passed']}/{row['runs']} passed, {row['voids']} void" + (f", {_off(off)}" if off else ""))
+        row = _row(test, got, voids)
+        out["levels"].append(row)
+        off = f", {_off(row['path'])}" if row["path"] else ""
+        say(f"{test}  {row['passed']}/{row['runs']} passed, {row['voids']} void{off}")
         if failed:
             out["failure"] = failed[0]
             break
@@ -227,7 +224,23 @@ def climb(
             out["why"] = f"{test}: {len(voids)} void runs, the last: {voids[-1]['void']}"
             break
         out["passed"] = level
+    out["precision"] = precision([v for row in out["levels"] for v in row["verdicts"]])
     return out
+
+
+def _row(test: str, got: list[Verdict], voids: list[Verdict]) -> dict[str, Any]:
+    """One level's runs as one: how many, how many passed, and what they did together (`steps` None on a hub, whose verdicts have only their own totals)."""
+    each = [e for v in got for e in v.get("steps", {}).get("each", [])]
+    kept = [v["path"] for v in got if "path" in v]
+    return {
+        "test": test,
+        "runs": len(got),
+        "passed": sum(v["ok"] for v in got),
+        "voids": len(voids),
+        "steps": step_totals(each) if each else None,
+        "path": path_totals(kept) if kept else None,
+        "verdicts": got + voids,
+    }
 
 
 def _off(off: dict[str, Any]) -> str:
@@ -274,7 +287,7 @@ def _said(v: dict[str, Any]) -> str:
 
 
 def line(ladders: list[dict[str, Any]], first: int) -> str:
-    """For each ball there was: `G4 H3 F2` (0: not the first level; `from`: the levels below were not run), then each mode's first failure."""
+    """For each ball there was: `G4 H3 F2` (0: not the first level; `from`: the levels below were not run), then each mode's first failure and how precise F was."""
     out: list[str] = []
     for truth in dict.fromkeys(x.get("truth") for x in ladders):
         these = [x for x in ladders if x.get("truth") == truth]
@@ -285,6 +298,7 @@ def line(ladders: list[dict[str, Any]], first: int) -> str:
             for x in these
             if x["why"] or x["failure"]
         ]
+        out += [f"{x['mode']}: {precision_said(x['precision'])}" for x in these if x["precision"]]
     return "\n".join(out)
 
 
