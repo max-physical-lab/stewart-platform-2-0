@@ -365,7 +365,7 @@ struct Pending {
 /// The engine's moving-gyro alarm: the ESP's samples and the encoders' reads in, [`GyroState`] and an alarm out.
 #[derive(Debug, Clone)]
 pub struct GyroAlarm {
-    esp: ClockModel,
+    pub(super) esp: ClockModel,
     stamp: Option<(f64, f64, f64)>,
     range_dps: Option<u32>,
     last_rx: f64,
