@@ -1,4 +1,4 @@
-"""source/cloudgreen.py: what a cloud session ran green is not run again by tools/ship.sh, and everything it cannot vouch for is.
+"""source/cloudgreen.py: what a cloud session or an earlier ship ran green is not run again by tools/ship.sh, and everything they cannot vouch for is.
 A temp repo with its own bare origin; source/, tools/test-one.sh and git are the real ones, `uv` runs this interpreter."""
 
 import json
@@ -150,3 +150,24 @@ def test_uncommitted_changes_get_no_verdict(repo: Repo):
     repo.write("a.py", "A = 3\n")
     p = repo.tool("run", "feature")
     assert p.returncode != 0 and "uncommitted" in p.stderr
+
+
+def test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it(repo: Repo):
+    """12-22 to 12-24, a branch refused for one red file ran all its green ones again. Mutants: `left` without the kept ref (all run
+    again), the reach since the kept commit dropped (test_b is not run again)."""
+    assert repo.tool("note", "feature", "tests/test_a.py", "tests/test_b.py").returncode == 0
+    assert repo.left() == ["tests/test_part.py", "tests/test_red.py"]
+    repo.write("b.py", "B = 2  # the fix\n")
+    repo.commit("fix")
+    assert repo.left() == ["tests/test_b.py", "tests/test_part.py", "tests/test_red.py"]
+    assert repo.git("ls-remote", "origin", "refs/ship-green/*") == "", "the gate's own verdict stays on this machine"
+
+
+def test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped(repo: Repo):
+    repo.git("branch", "old")
+    repo.tool("note", "old", "tests/test_a.py")
+    repo.tool("note", "feature", "tests/test_a.py", "tests/test_b.py")
+    repo.git("branch", "-D", "old")
+    repo.tool("note", "feature", "tests/test_b.py")
+    assert repo.left() == ["tests/test_a.py", "tests/test_part.py", "tests/test_red.py"]
+    assert repo.git("for-each-ref", "--format=%(refname)", "refs/ship-green") == "refs/ship-green/feature/gate"
