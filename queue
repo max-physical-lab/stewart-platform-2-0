@@ -40,6 +40,10 @@ cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
 cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
 cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
 cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
+crl-v-stub cmd cloud/cr-life-train3 crl-v-stub sh crl/run.sh 4 tests/test_camera_life.py tests/test_camera_edges.py
+crl-v-train cmd cloud/cr-life-train3 crl-v-train sh crl/run.sh 4 tests/test_camera_train.py tests/test_camera_lost.py tests/test_camera_replaced.py tests/test_camera_hold.py tests/test_drive_gate.py
+crl-v-emu cmd cloud/cr-life-train3 crl-v-emu sh crl/run.sh 2 tests/test_camera_life_emu.py
+crl-v-emu2 cmd cloud/cr-life-train3 crl-v-emu2 sh crl/run.sh 2 tests/test_run_replaced_emu.py tests/test_real_modes_emu.py tests/test_real_camera_fault_emu.py
 crl-u-old cmd cloud/cr-life-train crl-u-old sh crl/run.sh 2 tests/test_camera_race.py
 crl-u-race cmd cloud/cr-life-train2 crl-u-race sh crl/run.sh 2 tests/test_camera_race.py
 crl-u-stub cmd cloud/cr-life-train2 crl-u-stub sh crl/run.sh 4 tests/test_camera_life.py tests/test_camera_edges.py
