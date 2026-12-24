@@ -8,6 +8,7 @@ of its own), and the runner is the product's."""
 from __future__ import annotations
 
 import math
+import threading
 from collections.abc import Callable
 from types import SimpleNamespace
 
@@ -16,6 +17,7 @@ import pytest
 
 from host.link.calmodel import IDENTITY
 from host.rtclient.protocol import FLAG_LINK_UP, TapeSample, Telemetry
+from host.served.realball import _plate
 from host.served.rtrun import RtRunner
 from host.session.brake import Brake, stop_mode
 from host.session.host import LAG, Follow, Host
@@ -200,3 +202,58 @@ def test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_broug
             speeds.append((float(brake.u0[2]), brake.T))
     assert [v for v, _ in speeds] == pytest.approx([30.0] * len(speeds), rel=1e-6)
     assert max(T for _, T in speeds) < 1.1 * min(T for _, T in speeds)
+
+
+def test_a_stop_of_a_move_that_speeds_up_brakes_from_the_speed_it_had_last():
+    d = Daemon(move=lambda t: np.array([0.0, 0.0, 100.0 * (t - 5.0) ** 2, 0.0, 0.0, 0.0]))
+    d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
+    d.run(0.2)
+    brake, last = stop_mode(d.host), d.host.ticks[-1][0]
+    assert isinstance(brake, Brake) and brake.u0[2] == pytest.approx(200.0 * (last - P / 2 - 5.0), rel=1e-6)
+
+
+def test_a_stop_with_one_tick_known_holds_the_setpoint():
+    d = Daemon()
+    d.tape = False
+    d.run(STRIDE * P)
+    d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
+    assert len(d.host.ticks) == 1
+    mode = stop_mode(d.host)
+    assert not isinstance(mode, Brake) and np.allclose(mode.target, d.host.setpoint)
+
+
+def test_once_the_link_time_is_back_the_tape_is_heard_again_and_nothing_from_before_it_was_lost():
+    d = Daemon()
+    d.run(0.2)
+    d.timed = False
+    d.run(0.1)
+    d.timed, back = True, d.clock.now()
+    d.run(0.05)
+    times = [t for t, _ in d.host.ticks]
+    assert times[0] >= back and len(times) > STRIDE and np.diff(times).max() < 1.5 * P
+
+
+def _waits_for(lock, step: Callable[[], object]) -> bool:
+    """Whether `step`, on a thread of its own, stands while this one holds `lock`; it ends once the lock is let go."""
+    other = threading.Thread(target=step, daemon=True)
+    with lock:
+        other.start()
+        other.join(0.2)
+        waited = other.is_alive()
+    other.join(5.0)
+    assert not other.is_alive()
+    return waited
+
+
+def test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop():
+    """A list is not changed while another thread goes through it: the tape's waiting ticks (the link's thread writes, the runner's takes), the history (the
+    runner's writes, a stop and the ball's read go through it). The link's thread holds up every message behind it, so it takes no lock a tick is worked under."""
+    d = Daemon(batch=4)
+    d.run(0.1)
+    for lock in (d.runner.lock, d.runner._rec_lock):
+        for _ in range(4):
+            d.tick()  # (a batch of the tape, no telemetry)
+        assert _waits_for(lock, d.runner.mirror_host)
+    session = SimpleNamespace(runner=d.runner, host=d.host)
+    assert d.host.power == "on" and _waits_for(d.runner.lock, lambda: _plate(session, d.clock.now()))
+    assert not _waits_for(d.runner.lock, lambda: d.runner.on_tape([]))
