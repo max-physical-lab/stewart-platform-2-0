@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:05:27.407+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=c393eca8b061]
+CUT {"q": [-0.28, 0.34, -0.37, 0.28, -0.33, 0.39], "qd": [-0.186, 0.206, -0.194, 0.182, -0.204, 0.228], "board": "on"}
+MOVE {"ok": true, "error": null}
+[EMU - rig=platform sha=c393eca8b061]
+FAULT {"tripped": "None", "power": "on"}
+STEPS {"n": 781, "steps": []}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 25.52s

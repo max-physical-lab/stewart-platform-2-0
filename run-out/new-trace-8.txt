@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:02:08.566+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=c393eca8b061]
+CUT {"q": [-0.36, 0.41, -0.46, 0.38, -0.41, 0.32], "qd": [-0.216, 0.235, -0.233, 0.221, -0.237, 0.227], "board": "on"}
+MOVE {"ok": false, "error": {"code": "failed", "message": "the move ended on stale reads: where it stands is not known: legs [2]: no reply 3× 150 ms (§6)"}}
+[EMU - rig=platform sha=c393eca8b061]
+FAULT {"tripped": "None", "power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+STEPS {"n": 825, "steps": [[303, 1, 5.05], [338, 0, -8.28], [430, 0, -5.39]]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 22.44s

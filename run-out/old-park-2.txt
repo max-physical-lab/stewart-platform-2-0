@@ -1,0 +1,54 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T19:59:25.143+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=c393eca8b061]
+CUT {"q": [-54.97, 55.11, -54.72, 54.94, -55.2, 54.67], "qd": [-1.063, 1.068, -1.08, 1.068, -1.066, 1.078], "board": "on"}
+MOVE {"ok": false, "error": {"code": "refused", "message": "park: legs [2]: no reply 3× 150 ms (§6) (stopped at [-0.843, 2.195, 134.636, 0.359, -0.246, -0.574], not released)", "re": "park"}}
+[EMU - rig=platform sha=c393eca8b061]
+FAULT {"tripped": "None", "power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+STEPS {"n": 1778, "steps": []}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STOPPED {"stop": true, "power": "stopped", "next": ["power release (once at rest)"], "lost": "the crank angles have no platform pose", "qd": [0.0, 0.0, -1.035, 0.0, 0.0, 0.0], "qok": "0b111011"}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power release => {"power": "stopped", "next": ["power release (once at rest)"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power release => {"power": "stopped", "next": ["power release (once at rest)"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power release => {"power": "stopped", "next": ["power release (once at rest)"], "lost": "the crank angles have no platform pose"}
+NOT BACK {"rule": "old", "what": "park", "ran": ["power release", "power release", "power release"], "end": {"power": "stopped", "next": ["power release (once at rest)"], "lost": "the crank angles have no platform pose"}, "why": "None", "moved": [-14.74, 7.7, NaN, 0.96, -15.45, 15.73]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 125.74s (0:02:05)

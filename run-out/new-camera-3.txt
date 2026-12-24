@@ -1,0 +1,266 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T19:58:36.535+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=c393eca8b061]
+CUT {"q": [-0.15, 0.16, -0.12, 0.14, -0.08, 0.09], "qd": [-0.118, 0.104, -0.101, 0.118, -0.084, 0.098], "board": "on"}
+MOVE {"ok": false, "error": {"code": "failed", "message": "the move ended on stale reads: where it stands is not known: the G474 read a whole turn under drive (leg 0 from -8.0 deg)"}}
+[EMU - rig=platform sha=c393eca8b061]
+FAULT {"tripped": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)"}
+STEPS {"n": 730, "steps": [[499, 1, 6.76], [634, 0, -13.36]]}
+ROW {"k": -4, "link": 17.278, "seq": 12513, "state": 3, "qok": "0b111111", "q": [-7.95, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [16.7655, 17.1327, 16.6877, 17.1299, 17.1348, 17.1361], "cmd": [-21.31, 14.42, -9.01, 7.5, -22.24, 21.99]}
+ROW {"k": -3, "link": 17.2793, "seq": 12514, "state": 3, "qok": "0b111111", "q": [-7.95, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [16.7655, 17.1327, 16.6877, 17.1299, 17.1348, 17.1361], "cmd": [-21.31, 14.42, -9.01, 7.5, -22.24, 21.99]}
+ROW {"k": -2, "link": 17.2805, "seq": 12515, "state": 3, "qok": "0b111111", "q": [-7.95, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [16.7655, 17.1327, 16.6877, 17.1419, 17.1348, 17.1361], "cmd": [-21.31, 14.42, -9.01, 7.5, -22.24, 21.99]}
+ROW {"k": -1, "link": 17.2818, "seq": 12516, "state": 3, "qok": "0b111111", "q": [-7.95, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [16.7655, 17.1327, 16.6877, 17.1419, 17.1438, 17.1361], "cmd": [-21.31, 14.42, -9.01, 7.5, -22.24, 21.99]}
+ROW {"k": 0, "link": 17.283, "seq": 12517, "state": 3, "qok": "0b111111", "q": [-7.95, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [16.7655, 17.1447, 16.6877, 17.1419, 17.1438, 17.1361], "cmd": [-21.31, 14.42, -9.01, 7.5, -22.24, 21.99]}
+ROW {"k": 1, "link": 17.2843, "seq": 12518, "state": 3, "qok": "0b111111", "q": [-21.31, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [17.1459, 17.1447, 16.6877, 17.1419, 17.1438, 17.1361], "cmd": [-15.41, 15.41, -15.41, 15.41, -15.41, 15.41]}
+ROW {"k": 2, "link": 17.2855, "seq": 12519, "state": 3, "qok": "0b111111", "q": [-21.31, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [17.1459, 17.1447, 16.6877, 17.1419, 17.1438, 17.1361], "cmd": [-15.41, 15.41, -15.41, 15.41, -15.41, 15.41]}
+ROW {"k": 3, "link": 17.2868, "seq": 12520, "state": 4, "qok": "0b111111", "q": [-21.31, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [17.1459, 17.1447, 16.6877, 17.1419, 17.1438, 17.1483], "cmd": [-15.54, 15.41, -0.83, 15.41, -15.41, 15.41]}
+ROW {"k": 4, "link": 17.288, "seq": 12521, "state": 4, "qok": "0b111111", "q": [-21.31, 14.43, 6.28, 7.5, -22.24, 21.99], "t": [17.1459, 17.1447, 16.6877, 17.1419, 17.1438, 17.1483], "cmd": [-15.59, 15.41, -0.83, 15.41, -15.41, 15.41]}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STOPPED {"stop": true, "power": "stopped", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)", "qd": [0.0, 0.0, -0.101, 0.0, 0.0, 0.0], "qok": "0b111011"}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power release => {"power": "off", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["power reboot 2"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)"}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power reboot 2 => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=c393eca8b061]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP cal vision-measure => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=c393eca8b061]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP cal vision-measure => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=c393eca8b061]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP cal vision-measure => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+NOT BACK {"rule": "new", "what": "camera", "ran": ["power release", "power reboot 2", "cal vision-measure", "cal vision-measure", "cal vision-measure"], "end": {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.0 deg)", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.0 deg)): calibrate from the camera (cal vision-apply)", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}, "why": "Waiting(legs=[2], why='legs [2] (no valid encoder read: is the motor power on?); leg 2: no fresh trusted camera pose', finish=None, heartbeat=True)", "moved": [-21.08, 14.18, NaN, 7.27, -22.08, 21.81]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+________________________________ test_way_back _________________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb929fff100>
+
+    def test_way_back(monkeypatch):
+        if RULE == "old":
+            monkeypatch.setattr(powerview, "fastest_crank", _old)
+            monkeypatch.setattr(ready, "fastest_crank", _old)
+    
+        async def go():
+            async with emu_server(booted=True, scale=1.0) as (c, _hub, live):
+                port, clock, s = c.port, live.session.clock, live.session
+                first = await settled(port, clock, 60.0, lambda x: healthy(x) or "power enable" in x["next"])
+                x, ran = await follow_next(port, clock, first)
+                assert healthy(x), (seen(x), ran)
+                await asyncio.sleep(3.0)
+                tape, theirs = deque(maxlen=20000), s.machine.on_tape_cb
+    
+                def tap(samples):
+                    theirs(samples)
+                    tape.extend(samples)
+    
+                s.machine.on_tape_cb = tap
+                if WHAT == "park":
+                    end, ok = s.host.ik.reach(np.asarray(PARK_POSE, float))
+                    move = asyncio.create_task(client(port, "park --speed 0.3"))
+                    q2 = lambda: s.host.enc.q[2] + s.calib.zero_error[2]  # noqa: E731
+                    await until(lambda: abs(q2() - end[2]) < math.radians(3.5) and abs(s.host.enc.qd[2]) > 0.03, 60)
+                else:
+                    move = asyncio.create_task(client(port, f"move --target 0,0,{float(HOME[2]) + 8},0,0,0 --speed 0.3"))
+                    await until(lambda: abs(s.host.enc.qd[2]) > 0.1, 60)
+                at = s.host.enc.q.copy()
+                if WHAT != "control":
+                    s.emulator.command("fault 2 mute")
+                say("CUT", q=deg(at), qd=np.round(s.host.enc.qd, 3).tolist(), board=s.machine.status().state)
+                await asyncio.sleep(1.5)
+                s.emulator.command("fault 2 mute off")
+                m = await move
+                say("MOVE", ok=m["ok"], error=m.get("error"))
+                x = await status(port)
+                say("FAULT", tripped=str(s.runner.tripped), **seen(x))
+                jumps(tape)
+                if WHAT in ("trace", "control"):
+                    return
+                doc = await client(port, "power stop")
+                await asyncio.sleep(3.0)
+                x = await status(port)
+                say("STOPPED", stop=doc["ok"], **seen(x), qd=np.round(s.host.enc.qd, 3).tolist(), qok=bin(s.machine.qok))
+                if WHAT == "supply":
+                    for cmd in ("power motor off", "power motor on"):
+                        doc = await client(port, cmd)
+                        say("SUPPLY", cmd=cmd, ok=doc["ok"], error=doc.get("error"))
+                        await asyncio.sleep(5.0)
+                    x = await settled(port, clock, 20.0, lambda x: healthy(x) or bool(x["next"]))
+                x, ran = await follow_next(port, clock, x)
+                say("BACK" if healthy(x) else "NOT BACK", rule=RULE, what=WHAT, ran=ran, end=seen(x), why=str(s.waiting), moved=deg(s.machine.status().q - at))
+                if WHAT == "camera" and not healthy(x):
+                    found = re.search(r"leg 2 ambiguous: Δ([+-][0-9.]+) deg", str(s.machine.status().fault))
+                    assert found, s.machine.status().fault
+                    q = s.machine.status().q.copy()
+                    q[2] = at[2] + math.radians(float(found[1]))  # the G474's own residue on the turn the other legs' sink names
+                    pose = np.asarray(s.host.ik.forward(q + s.calib.zero_error), float)
+                    say("CAMERA", q=deg(q), pose=np.round(pose, 2).tolist())
+                    stop = threading.Event()
+    
+                    def film():
+                        while not stop.is_set():
+                            s.host.camera.set(pose, s.host.t)
+                            time.sleep(0.05)
+    
+                    threading.Thread(target=film, daemon=True).start()
+                    x = await settled(port, clock, 30.0, lambda x: healthy(x) or not x.get("waiting"))
+                    say("SEEN", **seen(x))
+                    x, ran = await follow_next(port, clock, x)
+                    stop.set()
+                    say("BACK" if healthy(x) else "NOT BACK", rule=RULE, what="camera given", ran=ran, end=seen(x), why=str(s.waiting))
+                if healthy(x):
+                    m = await client(port, "move --target home --speed 0.3")
+                    say("MOVES", ok=m["ok"], error=m.get("error"))
+    
+>       run(go(), 900)
+
+tests/test_proof_silent2.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, scale=1.0) as (c, _hub, live):
+            port, clock, s = c.port, live.session.clock, live.session
+            first = await settled(port, clock, 60.0, lambda x: healthy(x) or "power enable" in x["next"])
+            x, ran = await follow_next(port, clock, first)
+            assert healthy(x), (seen(x), ran)
+            await asyncio.sleep(3.0)
+            tape, theirs = deque(maxlen=20000), s.machine.on_tape_cb
+    
+            def tap(samples):
+                theirs(samples)
+                tape.extend(samples)
+    
+            s.machine.on_tape_cb = tap
+            if WHAT == "park":
+                end, ok = s.host.ik.reach(np.asarray(PARK_POSE, float))
+                move = asyncio.create_task(client(port, "park --speed 0.3"))
+                q2 = lambda: s.host.enc.q[2] + s.calib.zero_error[2]  # noqa: E731
+                await until(lambda: abs(q2() - end[2]) < math.radians(3.5) and abs(s.host.enc.qd[2]) > 0.03, 60)
+            else:
+                move = asyncio.create_task(client(port, f"move --target 0,0,{float(HOME[2]) + 8},0,0,0 --speed 0.3"))
+                await until(lambda: abs(s.host.enc.qd[2]) > 0.1, 60)
+            at = s.host.enc.q.copy()
+            if WHAT != "control":
+                s.emulator.command("fault 2 mute")
+            say("CUT", q=deg(at), qd=np.round(s.host.enc.qd, 3).tolist(), board=s.machine.status().state)
+            await asyncio.sleep(1.5)
+            s.emulator.command("fault 2 mute off")
+            m = await move
+            say("MOVE", ok=m["ok"], error=m.get("error"))
+            x = await status(port)
+            say("FAULT", tripped=str(s.runner.tripped), **seen(x))
+            jumps(tape)
+            if WHAT in ("trace", "control"):
+                return
+            doc = await client(port, "power stop")
+            await asyncio.sleep(3.0)
+            x = await status(port)
+            say("STOPPED", stop=doc["ok"], **seen(x), qd=np.round(s.host.enc.qd, 3).tolist(), qok=bin(s.machine.qok))
+            if WHAT == "supply":
+                for cmd in ("power motor off", "power motor on"):
+                    doc = await client(port, cmd)
+                    say("SUPPLY", cmd=cmd, ok=doc["ok"], error=doc.get("error"))
+                    await asyncio.sleep(5.0)
+                x = await settled(port, clock, 20.0, lambda x: healthy(x) or bool(x["next"]))
+            x, ran = await follow_next(port, clock, x)
+            say("BACK" if healthy(x) else "NOT BACK", rule=RULE, what=WHAT, ran=ran, end=seen(x), why=str(s.waiting), moved=deg(s.machine.status().q - at))
+            if WHAT == "camera" and not healthy(x):
+                found = re.search(r"leg 2 ambiguous: Δ([+-][0-9.]+) deg", str(s.machine.status().fault))
+>               assert found, s.machine.status().fault
+E               AssertionError: the G474 read a whole turn under drive (leg 0 from -8.0 deg)
+E               assert None
+
+tests/test_proof_silent2.py:110: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_proof_silent2.py::test_way_back - AssertionError: the G474 ...
+1 failed in 43.08s

@@ -1,0 +1,71 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:00:08.096+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=c393eca8b061]
+CUT {"q": [-0.06, 0.09, -0.12, 0.06, -0.08, 0.12], "qd": [-0.074, 0.088, -0.107, 0.076, -0.094, 0.107], "board": "on"}
+MOVE {"ok": false, "error": {"code": "failed", "message": "the move ended on stale reads: where it stands is not known: legs [2]: no reply 3× 150 ms (§6)"}}
+[EMU - rig=platform sha=c393eca8b061]
+FAULT {"tripped": "None", "power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+STEPS {"n": 790, "steps": [[349, 1, 6.01]]}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STOPPED {"stop": true, "power": "stopped", "next": ["power release (once at rest)"], "lost": "the crank angles have no platform pose", "qd": [0.0, 0.0, -0.189, 0.0, 0.0, 0.0], "qok": "0b111011"}
+[EMU - rig=platform sha=c393eca8b061]
+SUPPLY {"cmd": "power motor off", "ok": true, "error": null}
+[EMU - rig=platform sha=c393eca8b061]
+SUPPLY {"cmd": "power motor on", "ok": true, "error": null}
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP cal vision-measure => {"power": "fault", "fault": "leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=c393eca8b061]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP cal vision-measure => {"power": "fault", "fault": "leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=c393eca8b061]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP cal vision-measure => {"power": "fault", "fault": "leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+NOT BACK {"rule": "old", "what": "supply", "ran": ["cal vision-measure", "cal vision-measure", "cal vision-measure"], "end": {"power": "fault", "fault": "leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}, "why": "Waiting(legs=[2], why='legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose', finish=None, heartbeat=True)", "moved": [-21.13, 14.21, NaN, 7.32, -22.04, 21.76]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+.
+1 passed in 44.44s

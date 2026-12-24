@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:02:17.949+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+[EMU - rig=platform sha=c393eca8b061]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=c393eca8b061]
+CUT {"q": [-0.36, 0.43, -0.31, 0.34, -0.43, 0.3], "qd": [-0.217, 0.217, -0.195, 0.219, -0.242, 0.201], "board": "on"}
+MOVE {"ok": false, "error": {"code": "failed", "message": "the move ended on stale reads: where it stands is not known: the G474 read a whole turn under drive (leg 0 from -9.8 deg)"}}
+[EMU - rig=platform sha=c393eca8b061]
+FAULT {"tripped": "the G474 read a whole turn under drive (leg 0 from -9.8 deg)", "power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -9.8 deg)", "next": ["power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -9.8 deg)): calibrate from the camera (cal vision-apply)"}
+STEPS {"n": 841, "steps": [[468, 1, 6.24], [487, 0, -11.35]]}
+ROW {"k": -4, "link": 16.9429, "seq": 12734, "state": 3, "qok": "0b111111", "q": [-9.75, 14.12, 5.93, 7.15, -21.93, 21.59], "t": [17.1857, 17.4152, 17.096, 17.4115, 17.414, 17.4084], "cmd": [-21.12, 14.23, -8.82, 7.31, -22.05, 21.81]}
+ROW {"k": -3, "link": 16.9452, "seq": 12736, "state": 3, "qok": "0b111111", "q": [-9.75, 14.12, 5.93, 7.15, -21.93, 21.72], "t": [17.1857, 17.4152, 17.096, 17.4115, 17.414, 17.4175], "cmd": [-21.14, 14.26, -8.85, 7.33, -22.08, 21.83]}
+ROW {"k": -2, "link": 16.9467, "seq": 12737, "state": 3, "qok": "0b111111", "q": [-9.75, 14.12, 5.93, 7.15, -21.93, 21.72], "t": [17.1857, 17.4152, 17.096, 17.4115, 17.414, 17.4175], "cmd": [-21.15, 14.27, -8.86, 7.35, -22.09, 21.84]}
+ROW {"k": -1, "link": 16.9477, "seq": 12738, "state": 3, "qok": "0b111111", "q": [-9.75, 14.12, 5.93, 7.27, -21.93, 21.72], "t": [17.1857, 17.4152, 17.096, 17.4205, 17.414, 17.4175], "cmd": [-21.16, 14.28, -8.87, 7.36, -22.1, 21.85]}
+ROW {"k": 0, "link": 16.9492, "seq": 12739, "state": 3, "qok": "0b111111", "q": [-9.75, 14.12, 5.93, 7.27, -21.93, 21.72], "t": [17.1857, 17.4152, 17.096, 17.4205, 17.414, 17.4175], "cmd": [-21.18, 14.29, -8.88, 7.37, -22.11, 21.86]}
+ROW {"k": 1, "link": 16.9502, "seq": 12740, "state": 3, "qok": "0b111111", "q": [-21.11, 14.12, 5.93, 7.27, -22.04, 21.72], "t": [17.4233, 17.4152, 17.096, 17.4205, 17.423, 17.4175], "cmd": [-15.28, 15.28, -15.28, 15.28, -15.28, 15.28]}
+ROW {"k": 2, "link": 16.9514, "seq": 12742, "state": 3, "qok": "0b111111", "q": [-21.11, 14.12, 5.93, 7.27, -22.04, 21.72], "t": [17.4233, 17.4152, 17.096, 17.4205, 17.423, 17.4175], "cmd": [-15.28, 15.28, -15.28, 15.28, -15.28, 15.28]}
+ROW {"k": 3, "link": 16.9527, "seq": 12743, "state": 3, "qok": "0b111111", "q": [-21.11, 14.26, 5.93, 7.27, -22.04, 21.82], "t": [17.4233, 17.4271, 17.096, 17.4205, 17.423, 17.4263], "cmd": [-15.28, 15.28, -15.28, 15.28, -15.28, 15.28]}
+ROW {"k": 4, "link": 16.9539, "seq": 12743, "state": 3, "qok": "0b111111", "q": [-21.11, 14.26, 5.93, 7.27, -22.04, 21.82], "t": [17.4233, 17.4271, 17.096, 17.4205, 17.423, 17.4263], "cmd": [-15.28, 15.28, -15.28, 15.28, -15.28, 15.28]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 22.60s
