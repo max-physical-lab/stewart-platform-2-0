@@ -1,0 +1,38 @@
+1.25 ms, +-10 deg at 1 Hz: lag 18.6 to 19.1 ms, peak 3299, far 0.000
+1.25 ms, +-5 deg at 2 Hz: lag 18.6 to 19.1 ms, peak 3274, far 0.000
+1.25 ms, +-2 deg at 3 Hz: lag 18.3 to 18.7 ms, peak 3224, far 0.000
+1.25 ms, +-8 deg at 1 Hz: lag 18.5 to 18.9 ms, peak 3224, far 0.000
+1.25 ms, +-10 deg at 2 Hz: lag 47.0 to 84.6 ms, peak 3480, far 0.000
+25 ms every 40, +-10 deg at 1 Hz: lag 30.8 to 34.6 ms, peak 3327, far 0.000
+25 ms every 40, +-5 deg at 2 Hz: lag 29.8 to 34.9 ms, peak 3301, far 0.000
+25 ms every 40, +-2 deg at 3 Hz: lag 26.8 to 30.8 ms, peak 3263, far 0.000
+25 ms every 40, +-8 deg at 1 Hz: lag 29.2 to 33.4 ms, peak 3322, far 0.000
+25 ms every 40, +-10 deg at 2 Hz: lag 63.1 to 88.1 ms, peak 3481, far 0.000
+0.65 to 2.4 ms, +-10 deg at 1 Hz: lag 18.5 to 19.2 ms, peak 3323, far 0.000
+0.65 to 2.4 ms, +-5 deg at 2 Hz: lag 18.5 to 19.2 ms, peak 3294, far 0.000
+0.65 to 2.4 ms, +-2 deg at 3 Hz: lag 18.1 to 18.6 ms, peak 3244, far 0.000
+0.65 to 2.4 ms, +-8 deg at 1 Hz: lag 18.3 to 18.7 ms, peak 3300, far 0.000
+0.65 to 2.4 ms, +-10 deg at 2 Hz: lag 48.2 to 84.4 ms, peak 3478, far 0.000
+sines: ticks 413280, median 19.2 us, p99 208.4, most 1948.3
+a: ticks 30025, median 12.9 us, p99 37.6, most 371.4
+b: ticks 26070, median 14.9 us, p99 39.0, most 538.4
+jumps: ticks 89865, median 38.9 us, p99 239.0, most 874.7
+1.25 ms, +-10 deg at 1 Hz: lag 18.6 to 19.1 ms, peak 3299, far 0.000
+1.25 ms, +-5 deg at 2 Hz: lag 18.6 to 19.1 ms, peak 3274, far 0.000
+1.25 ms, +-2 deg at 3 Hz: lag 18.3 to 18.7 ms, peak 3224, far 0.000
+1.25 ms, +-8 deg at 1 Hz: lag 18.5 to 18.9 ms, peak 3224, far 0.000
+1.25 ms, +-10 deg at 2 Hz: lag 47.0 to 84.7 ms, peak 3480, far 0.000
+25 ms every 40, +-10 deg at 1 Hz: lag 30.8 to 34.6 ms, peak 3327, far 0.000
+25 ms every 40, +-5 deg at 2 Hz: lag 29.8 to 34.9 ms, peak 3301, far 0.000
+25 ms every 40, +-2 deg at 3 Hz: lag 26.8 to 30.8 ms, peak 3263, far 0.000
+25 ms every 40, +-8 deg at 1 Hz: lag 29.2 to 33.4 ms, peak 3322, far 0.000
+25 ms every 40, +-10 deg at 2 Hz: lag 63.1 to 88.2 ms, peak 3480, far 0.000
+0.65 to 2.4 ms, +-10 deg at 1 Hz: lag 18.5 to 19.2 ms, peak 3323, far 0.000
+0.65 to 2.4 ms, +-5 deg at 2 Hz: lag 18.5 to 19.2 ms, peak 3294, far 0.000
+0.65 to 2.4 ms, +-2 deg at 3 Hz: lag 18.1 to 18.6 ms, peak 3244, far 0.000
+0.65 to 2.4 ms, +-8 deg at 1 Hz: lag 18.3 to 18.7 ms, peak 3300, far 0.000
+0.65 to 2.4 ms, +-10 deg at 2 Hz: lag 48.2 to 84.9 ms, peak 3479, far 0.000
+sines: ticks 413280, median 29.4 us, p99 380.3, most 3255.0
+a: ticks 30025, median 18.5 us, p99 62.9, most 1159.0
+b: ticks 26070, median 19.8 us, p99 46.1, most 198.1
+jumps: ticks 89865, median 52.1 us, p99 430.1, most 1659.1
