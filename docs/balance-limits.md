@@ -181,7 +181,7 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 
 球的目標是一條路線 r(τ)（`control/reference.py`：圓、8 字、不規則；起點與終點都靜止在中心，用 septic smoother-step 長大與縮小，r⃛ 全程連續）。控制律照路線的 ṙ、r̈ 走，r̈ 提前給（`control/balancer.py` `set_path`，推導見其模組說明〈The way〉）；和去新目標點的路是同一套機制。級數與及格線在 `control/balltests.py`，量法見 [workflow〈球的測試〉](workflow.md#球的測試)。
 
-下面是 #460 當時（圓與 8 字，半徑 20–60 mm，周期 2–4 s）有無前饋的成對比較，同一抽樣：before＝固定目標法則追移動點；after＝有前饋。無前饋的對照旗標已於 #1341 移除，抽樣程式 `evals/tracking.py` 在 git 歷史。
+下面是 #460 當時（圓與 8 字，半徑 20–60 mm，周期 2–4 s）有無前饋的成對比較，同一抽樣：before＝固定目標法則追移動點；after＝有前饋。無前饋的對照旗標已於 #1341 移除，抽樣程式（evals 的 tracking 模組）在 git 歷史。
 
 種子 0，n=60，兩模式各 60 筆全部可飛（refused 0/0），取 2 個週期（ramp 後）的 track_rms（球位置與 r(τ) 的均方根誤差）：
 
