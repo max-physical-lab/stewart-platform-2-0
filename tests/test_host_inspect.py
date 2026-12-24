@@ -1,19 +1,15 @@
-"""The pages' geometry questions (host/tools/inspect.py over space/report.py,
-space/heat.py): what the pages draw comes back from the host, and a wrong
+"""The pages' geometry questions (host/tools/inspect.py over space/report.py):
+what the pages draw comes back from the host, and a wrong
 question is the page's fault (400), not the host's."""
 
 import asyncio
-import base64
 import json
 
-import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.server import make_app
-from space.heat import FADE, Heat
 from space.report import Inspector
-from space.terms import CLEAR
 
 CLASH = [
     0,
@@ -62,17 +58,6 @@ def test_a_joint_turned_alone_meets_what_its_table_stops_it_at(ins):
         ins.joint(0, "R9", 0)
 
 
-def test_the_heat_field_is_the_parts_signed_distances_near_what_they_meet(ins):
-    out = Heat(ins).field(CLASH)
-    h = out["heat"]
-    assert h["fade"] == FADE and h["clear"] == CLEAR and h["facets"] > 10_000 and len(h["parts"]) == 16
-    for p in h["parts"]:
-        pos, d = (np.frombuffer(base64.b64decode(p[k]), np.float32) for k in ("pos", "d"))
-        assert len(pos) == 9 * len(d) // 3 and p["id"] in out["place"]  # 3 corners a facet, a distance each
-    d = np.concatenate([np.frombuffer(base64.b64decode(p["d"]), np.float32) for p in h["parts"]])
-    assert d.min() < 0 < d.max()  # inside a partner somewhere, clear somewhere
-
-
 def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
     async def go():
         async with TestClient(TestServer(make_app())) as c:
@@ -83,7 +68,7 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
             bad = [
                 ("report", {"pose": [0] * 5}),
                 ("report", {"pose": "zero"}),
-                ("heat", [0] * 6),
+                ("report", [0] * 6),
                 ("joint", {"leg": 0, "joint": "R1"}),
                 ("joint", {"leg": 0, "joint": "R9", "qDeg": 0}),
             ]
@@ -105,10 +90,10 @@ def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
 
     a = Answers()
     monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))
-    i1, _ = a._get()
-    assert a._get()[0] is i1
+    i1 = a._get()
+    assert a._get() is i1
     monkeypatch.setattr(space.scene, "stamp", lambda: ("b",))  # npm run build meanwhile
-    i2, _ = a._get()
+    i2 = a._get()
     assert i2 is not i1 and i2.scene is not i1.scene  # the scene read anew, not the process's cached one
 
 
@@ -180,18 +165,3 @@ def test_a_geometry_question_reaches_the_worker_through_the_module_name(monkeypa
 
     monkeypatch.setattr(mod, "Worker", FakeWorker, raising=True)
     assert mod.Remote().ask("joint", {"x": 1}) == {"asked": "joint", "body": {"x": 1}}
-
-
-def test_the_answer_body_is_json_dumps_byte_for_byte_though_written_in_pieces():
-    """The handler's body (host/tools/inspect.py encode) equals json.dumps's, byte for byte: a heat answer's base64 is megabytes, written BIG
-    characters at a time, and the escapes that fall on a piece's edge are the whole's."""
-    from host.tools import inspect as I
-
-    big = 'a"\\é+/=' * I.BIG  # escapes at every piece edge (the unit is 7 characters; BIG is not a multiple of it)
-    for case in (
-        {"pos": big, "d": "", "n": [1, "q", big]},
-        [big],
-        {"k": {"n": 1}, "m": [1, "q"]},
-        {"x": None, "y": True, 3: "z"},
-    ):
-        assert I.encode(case) == json.dumps(case, allow_nan=False).encode()
