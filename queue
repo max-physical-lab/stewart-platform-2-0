@@ -1,3 +1,4 @@
+path-rg cmd cloud/path-precise-lab path-rg PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_g.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 rc2-mut cmd cloud/rcalm1-tools rc2-mut sh review-scripts/rcalm1/run.sh mut 0:40
 rc2-emu cmd cloud/rcalm1-tools rc2-emu sh review-scripts/rcalm1/run.sh emu
 rc2-emu-main cmd cloud/rcalm1-main rc2-emu-main sh review-scripts/rcalm1/run.sh emu
