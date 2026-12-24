@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+closes  fault    60 of 60: ms after the last frame p0 1 p50 7 p95 12 max 14
+closes  stopped  60 of 60: ms after the last frame p0 1 p50 7 p95 12 max 14
+closes  over     60 of 60: ms after the last frame p0 6 p50 31 p95 55 max 58
+beats   fault    0 of 8: ms after the last frame never within 3 s
+beats   stopped  0 of 8: ms after the last frame never within 3 s
+beats   over     0 of 8: ms after the last frame never within 3 s
+silent  fault    60 of 60: ms after the last frame p0 501 p50 504 p95 505 max 506
+silent  stopped  60 of 60: ms after the last frame p0 501 p50 504 p95 505 max 506
+silent  over     60 of 60: ms after the last frame p0 507 p50 525 p95 551 max 552
