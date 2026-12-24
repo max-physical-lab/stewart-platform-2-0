@@ -1,0 +1,40 @@
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+    Finished `release` profile [optimized] target(s) in 3.30s
+     Running tests/trim_ramp.rs (rtcore/target/release/build/sp2-core/a7d481996d420e7f/out/trim_ramp-a7d481996d420e7f)
+
+running 3 tests
+test the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps ... FAILED
+test the_trim_and_the_switch_go_on_by_the_time_that_passed ... FAILED
+test a_trim_that_moves_under_a_balance_stays_in_its_share ... FAILED
+
+failures:
+
+---- the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps stdout ----
+
+thread 'the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps' (14308) panicked at crates/sp2-core/tests/trim_ramp.rs:40:13:
+step 74: went at 0.003001706669581564, said 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_trim_and_the_switch_go_on_by_the_time_that_passed stdout ----
+
+thread 'the_trim_and_the_switch_go_on_by_the_time_that_passed' (14309) panicked at crates/sp2-core/tests/trim_ramp.rs:69:9:
+trim at 0.01602932396859196: 184.57338999494257 deg/s^2
+
+---- a_trim_that_moves_under_a_balance_stays_in_its_share stdout ----
+
+thread 'a_trim_that_moves_under_a_balance_stays_in_its_share' (14307) panicked at crates/sp2-core/tests/common/cone_bench.rs:159:9:
+tripped: Some(Accel { leg: 5, accel_deg_s2: 5477.609803790206, t: 2.647149004485727 })
+
+
+failures:
+    a_trim_that_moves_under_a_balance_stays_in_its_share
+    the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps
+    the_trim_and_the_switch_go_on_by_the_time_that_passed
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p sp2-core --test trim_ramp`
+error: 1 target failed:
+    `-p sp2-core --test trim_ramp`
