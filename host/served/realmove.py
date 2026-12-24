@@ -184,7 +184,9 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
             go = Go(plan, park=park)
             digest = jobs.params_digest(target=target.tolist(), speed=msg.get("speed"), park=park)
             job = live.jobs.intent(go, jobs.by(live, page), target.tolist(), digest, park)
-            _install(live, page, go, job, since, epoch, action="move_home" if going_home else "move", rate_deg_s=rate)
+            _install(
+                live, page, go, job, watch, since, epoch, action="move_home" if going_home else "move", rate_deg_s=rate
+            )
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T, job=go.job)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
         live.planning = None
@@ -203,10 +205,13 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
         )
 
 
-def _install(live, page, go: Go, job: str, since, epoch: int | None, **gate) -> None:
-    """`go` installed (RealLive.drive); a refusal before its install is its job's end, not_sent (JobRefused, the refusal's words as a command's
-    refusal says them: host/served/reallive.py run_command). Raised after the install, the error stands and the job runs on."""
+def _install(live, page, go: Go, job: str, watch: certify.Watch, since, epoch: int | None, **gate) -> None:
+    """`go` installed (RealLive.drive), unless a command that came while its intent was saved ended its need (`watch`). A refusal before its install
+    is its job's end, not_sent (JobRefused, the refusal's words as a command's refusal says them: host/served/reallive.py run_command). Raised
+    after the install, the error stands and the job runs on."""
     try:
+        if watch.stopped:
+            raise ValueError(f"not run: {watch.why}")
         live.drive(page, go, None, since, epoch, **gate)
     except Exception as e:
         if live.jobs.is_placed(go):

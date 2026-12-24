@@ -48,7 +48,6 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
     monkeypatch.setattr(
         realmove, "ask", lambda worker, name, start, target, *a, **k: Plan(start, target, 1.0, 1.0, None)
     )
-    monkeypatch.setattr(realmove.certify, "Watch", lambda info: SimpleNamespace(cancel=lambda: None, worker=None))
 
     actions: list = []
 
