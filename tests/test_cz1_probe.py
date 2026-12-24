@@ -1,6 +1,7 @@
 """Probes of the zeros lens on 97fe445d8 and 6ea2b2650 (review, not for main). Each prints what it measured (PROBE lines)."""
 
 import contextlib
+import dataclasses
 import json
 import threading
 import time
@@ -268,3 +269,52 @@ def test_p5_a_stop_ends_the_wait(monkeypatch, how):
     got = w.end()
     print("PROBE P5", how, got["code"], "| s", round(time.monotonic() - t, 3), "| moves", len(w.moves), "| state", w.state, flush=True)
     assert got["code"] == "stopped" and not w.moves and time.monotonic() - t < 1.0
+
+
+@pytest.mark.parametrize("jitter", [0.0, 1e-3])
+def test_p6_how_often_the_hosts_zeros_differ_from_the_told_ones_while_off(jitter):
+    """Drives off, a backlash of 1.5 deg a leg: the share of looks at which `trim_target` is not what the daemon last confirmed, and the same for
+    `host.cal` alone. `jitter`: mm on the daemon's pose, for an encoder that reads one count to and fro (the emulator's stands still)."""
+    from kin.lash import LashIK, crank_ik
+
+    async def body():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, _ = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            await home_on(a, live)
+            s = live.session
+            r = s.runner
+            await until(lambda: isinstance(s.host.mode, Hold), 60)
+            await a.send_str(json.dumps({"type": "power", "action": "release"}))
+            await until(lambda: s.status().state == "off", 20)
+            late, was, n = Late(s.machine.client), r.machine.telemetry_cb, [0]
+
+            def shaken(snap):
+                n[0] += 1
+                pose = list(snap.pose)
+                pose[2] += jitter * (n[0] % 2)
+                was(dataclasses.replace(snap, pose=tuple(pose)))
+
+            r.machine.telemetry_cb = shaken
+            with r.lock:
+                s.host.lash = LashIK(crank_ik(s.host.ik), np.radians([1.5] * 6))
+            time.sleep(1.0)
+            sent, frames, told, t0, looks, differ, cal_differ = len(late.seen), n[0], None, time.monotonic(), 0, 0, 0
+            cal0 = None if s.host.cal is None else np.array(s.host.cal)
+            while time.monotonic() < t0 + 5.0:
+                with r.lock:
+                    want, told = s.host.trim_target(), r._last_cal
+                    z = r._z_geom()
+                    cal_differ += not np.array_equal(np.zeros(6) if s.host.cal is None else s.host.cal, np.zeros(6) if cal0 is None else cal0)
+                looks += 1
+                differ += told is None or tuple(float(x) for x in np.asarray(want) + z) != told
+                time.sleep(0.0007)
+            r.machine.telemetry_cb = was
+            print(
+                "PROBE P6 pose jitter mm", jitter, "| state", s.status().state, "| telemetry a second", round((n[0] - frames) / 5, 1),
+                "| zeros sent a second", round((len(late.seen) - sent) / 5, 1), "| looks", looks, "| zeros not the told ones, %:", round(100 * differ / looks, 1),
+                "| host.cal changed, %:", round(100 * cal_differ / looks, 1), "| failed", r.failed, flush=True,
+            )  # fmt: skip
+            await a.close()
+
+    run(body(), 280)
