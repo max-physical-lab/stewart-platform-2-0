@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unchanged ['tests/test_cal_sync.py', '-k', 'not still_for_a_second'] 0 9 passed, 1 deselected, 1 warning in 1.90s
+unchanged ['tests/test_stop_rests.py', '-k', 'not half_way and not runs_its_length'] 0 16 passed, 4 deselected in 30.77s
+unchanged ['tests/test_rtrun_host_died.py'] 0 9 passed, 8 warnings in 109.39s (0:01:49)
+unchanged ['tests/test_cal_sync.py', '-k', 'still_for_a_second'] 0 1 passed, 9 deselected in 22.92s
+unchanged ['tests/test_session_ready.py'] 0 18 passed in 44.29s
+unchanged ['tests/test_realpowerup.py'] 0 26 passed in 6.43s
+unchanged ['tests/test_supply_restore_dark_emu.py'] 0 3 passed in 50.44s
+unchanged ['tests/test_realpowerup_emu.py'] 5 3 deselected in 1.14s
+unchanged ['tests/test_powerview.py'] 0 6 passed in 0.68s
+MUTANT O1-any-leg-is-dark killed: [('tests/test_session_ready.py', 'FAILED tests/test_session_ready.py::test_a_drive_that_still_reads_is_not_a_dark_machine'), ('tests/test_realpowerup_emu.py', '3 deselected in 1.47s')]
+MUTANT O2-dark-whatever-else-lacks killed: [('tests/test_session_ready.py', 'FAILED tests/test_session_ready.py::test_a_dark_machine_is_still_waited_for_until_the_host_has_its_clock_map'), ('tests/test_realpowerup_emu.py', '3 deselected in 1.57s')]
+MUTANT O3-unknown-supply-is-off killed: [('tests/test_session_ready.py', 'FAILED tests/test_session_ready.py::test_a_first_status_that_is_not_ready_makes_open_wait'), ('tests/test_realpowerup_emu.py', '3 deselected in 1.62s')]
+MUTANT O4-dark-names-no-leg killed: [('tests/test_session_ready.py', 'FAILED tests/test_session_ready.py::test_a_supply_known_to_be_off_ends_the_wait_at_once'), ('tests/test_supply_restore_dark_emu.py', 'FAILED tests/test_supply_restore_dark_emu.py::test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads'), ('tests/test_realpowerup_emu.py', '3 deselected in 1.39s')]
+MUTANT O5-never-early killed: [('tests/test_session_ready.py', 'FAILED tests/test_session_ready.py::test_a_supply_known_to_be_off_ends_the_wait_at_once'), ('tests/test_realpowerup_emu.py', '3 deselected in 1.14s')]
+MUTANT O6-supply-read-once killed: [('tests/test_session_ready.py', 'FAILED tests/test_session_ready.py::test_a_supply_that_is_not_known_or_on_keeps_the_whole_wait[None]'), ('tests/test_realpowerup_emu.py', '3 deselected in 1.61s')]
+MUTANT O7-same-words-as-a-timeout killed: [('tests/test_session_ready.py', 'FAILED tests/test_session_ready.py::test_a_supply_known_to_be_off_ends_the_wait_at_once'), ('tests/test_realpowerup_emu.py', '3 deselected in 1.62s')]
