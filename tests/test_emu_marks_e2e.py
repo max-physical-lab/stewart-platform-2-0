@@ -9,9 +9,7 @@ import numpy as np
 from host.sense.marker import N_IDS, USABLE
 from host.session import machsel
 from host.served.realsession import Session
-from tests.emufix import powered
-
-SCALE = 0.25
+from tests.emufix import SCALE, powered
 
 
 def test_the_emulators_camera_sees_the_board_corners(monkeypatch):

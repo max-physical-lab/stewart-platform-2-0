@@ -1,7 +1,6 @@
 """sim.reset and sim.kind on the emulated machine (host/emu/emureset.py): a new emulator opened as the hub's opening says (host/rules/opening.py),
 the ball and the power changed, the speed kept; the old session closed through demote (absent until the new one is adopted, held)."""
 
-import os
 import time
 from types import SimpleNamespace
 
@@ -17,6 +16,7 @@ from host.served import reallive
 from host.rules.opening import Opening
 from hw.ball import BENCH
 from tests.livestub import live_stub
+from tests.emufix import SCALE
 
 
 def _live(state="on", k=0.5):
@@ -60,7 +60,7 @@ def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone
     built.fresh_delivery()
     live = reallive.build(
         machsel.parse("emu"),
-        Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25"))),
+        Opening(SCALE),
         out.append,
         Lease(verbs.policy_for("emu")),
     )

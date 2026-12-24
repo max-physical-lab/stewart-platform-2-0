@@ -176,7 +176,7 @@ def test_a_one_turn_relabel_is_a_motion_only_hold_on_both_stacks(tmp_path, monke
     from host.calrun import rezero
     from host.rules.opening import Opening
 
-    s = Session.opened(machsel.parse("emu"), Opening(scale=0.25, powered=True))
+    s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
     try:
         s.clock.sleep(5.0)
         assert s.keeper is not None and s.keeper.held is None
