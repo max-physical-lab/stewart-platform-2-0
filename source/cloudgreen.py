@@ -58,6 +58,7 @@ from .cloudwork import GATE, Share, at_gate, machine, names, origin, run, work
 
 TIMING = re.compile(r"^pytestmark = pytest\.mark\.timing", re.M)  # tools/ship.sh sends these files to `jobdesk timing`
 ASKED = 8  # commits the gate's branch lists at most, newest first
+GIVE_UP_S = 7200  # tools/cloud-runner.sh: what is still open so long after it was asked, no machine starts on any more
 SECONDS = "seconds.json"  # on the gate's branch: the table of source/cloudplan.py
 
 
@@ -136,6 +137,10 @@ class Asked:
         self.broken = [found[1] for name, share in mine if share.startswith("broken") and (found := read(name))]
         self.open = [share for share in self.shares if "parts" not in self.got.get(share, {})]
 
+    def goes_on(self, commit: str) -> bool:
+        """Whether `commit` was asked and machines still take what is open of it."""
+        return self.commit == commit and bool(self.open) and time.time() < self.plan["asked"] + GIVE_UP_S
+
 
 def planned(branch: str, seen: dict[str, dict], machines: int) -> list[list[Part]]:
     """The shares of what nothing has judged yet at HEAD; none when all of it is green."""
@@ -180,7 +185,7 @@ def ask(branch: str, machines: int) -> int:
         origin("fetch", "-q", "origin")
         files, was = gate(), tip(GATE)
         now = Asked(branch, files)
-        if now.commit == commit and now.open:
+        if now.goes_on(commit):
             print(f"cloudgreen: {branch} {commit[:9]} was asked before, {len(now.open)} shares are open: see status")
             return 0
         seen = seconds(files)
