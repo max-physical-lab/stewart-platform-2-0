@@ -1,0 +1,64 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_____ test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read ______
+
+    def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+        try:
+            with sent_with_status(s) as sent:
+                with s.runner.lock:
+                    s.host.cal = CAL
+                s.clock.sleep(6.0)  # off: the trim ramps to the calibration
+                s.drive_power("enable")
+                s.clock.sleep(3.0)
+            on = [(q, r) for q, r, state in sent if state == "on"]
+            assert len(on) > 100 and s.runner.failed is None
+>           assert max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: assert np.float64(0.16580629348754883) < np.float64(0.008726646259971648)
+E            +  where np.float64(0.16580629348754883) = max(<generator object test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read.<locals>.<genexpr> at 0x7f87e5ea8200>)
+E            +  and   np.float64(0.008726646259971648) = <ufunc 'radians'>(0.5)
+E            +    where <ufunc 'radians'> = np.radians
+
+tests/test_real_enable_emu.py:26: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T17:18:48.788+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+_________ test_enable_before_the_trim_ramp_has_finished_moves_no_crank _________
+
+    def test_enable_before_the_trim_ramp_has_finished_moves_no_crank():
+        """2026-11-27 on the real machine, 1 s after connect: the calibrated trim was still ramping (2.9°/s) when the drives came on, and the
+        ramp then carried on in what the cranks were sent: legs crept 2-6° after Enable. Nothing is driven while off: the trim is the calibration
+        at once (a frame, not a move), so what is sent at the first 'on' tick is what is sent at the last."""
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+        try:
+            with sent_with_status(s) as sent:
+                with s.runner.lock:
+                    s.host.cal = SMALL  # (a larger one is dropped by the judge at Enable: the creep needs a trim that still looks like the setpoint)
+                s.clock.sleep(0.4)  # (the ramp, 2.9°/s, needs 1.4 s for the largest leg)
+                s.drive_power("enable")
+                s.clock.sleep(4.0)
+            on = [q for q, _, state in sent if state == "on"]
+            assert len(on) > 100 and s.runner.failed is None
+>           assert max(np.abs(q - on[0]).max() for q in on) < np.radians(0.3)  # no crank crept
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: assert np.float64(0.06981317698955536) < np.float64(0.005235987755982988)
+E            +  where np.float64(0.06981317698955536) = max(<generator object test_enable_before_the_trim_ramp_has_finished_moves_no_crank.<locals>.<genexpr> at 0x7f87e043c8b0>)
+E            +  and   np.float64(0.005235987755982988) = <ufunc 'radians'>(0.3)
+E            +    where <ufunc 'radians'> = np.radians
+
+tests/test_real_enable_emu.py:49: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T17:18:59.677+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+=========================== short test summary info ============================
+FAILED tests/test_real_enable_emu.py::test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read
+FAILED tests/test_real_enable_emu.py::test_enable_before_the_trim_ramp_has_finished_moves_no_crank
+2 failed in 17.60s

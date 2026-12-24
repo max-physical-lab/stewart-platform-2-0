@@ -1,0 +1,24 @@
+old-recorder-unit: 0 green, 1 red       1 E       AssertionError: assert [('on', 0.0, ...', 0.25, 0.5)] == [('enabling',..., 0.25, 0.25)];
+old-recorder-rezero: 1 green, 3 red       1 E       AssertionError: assert (1559 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));      1 E       AssertionError: assert (1560 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));
+old-recorder-enable: 1 green, 3 red       3 E           AssertionError: assert np.float64(0.06981317698955536) < np.float64(0.005235987755982988);      1 E           AssertionError: assert np.float64(0.16580629348754883) < np.float64(0.008726646259971648);
+new-recorder-unit: 1 green, 0 red 
+new-recorder-rezero: 6 green, 0 red 
+new-recorder-rezero-file: 1 green, 0 red 
+new-recorder-enable: 4 green, 0 red 
+new-recorder-brake: 2 green, 0 red 
+parent: 3 green, 0 red 
+parent-at-rate-1: 1 green, 2 red       1 E       AssertionError: assert (1553 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));      1 E       AssertionError: assert (1557 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));
+rate-commit: 1 green, 2 red       1 E       AssertionError: assert (1556 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));      1 E       AssertionError: assert (1560 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));
+old-recorder-unit: 0 green, 1 red       1 E       AssertionError: assert [('on', 0.0, ...', 0.25, 0.5)] == [('enabling',..., 0.25, 0.25)];
+old-recorder-rezero: 1 green, 3 red       1 E       AssertionError: assert (1559 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));      1 E       AssertionError: assert (1560 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));
+old-recorder-enable: 1 green, 3 red       3 E           AssertionError: assert np.float64(0.06981317698955536) < np.float64(0.005235987755982988);      1 E           AssertionError: assert np.float64(0.16580629348754883) < np.float64(0.008726646259971648);
+new-recorder-unit: 1 green, 0 red 
+new-recorder-rezero: 6 green, 0 red 
+new-recorder-rezero-file: 1 green, 0 red 
+new-recorder-enable: 4 green, 0 red 
+new-recorder-brake: 2 green, 0 red 
+parent: 3 green, 0 red 
+ tests/emufix.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+parent-at-rate-1: 1 green, 2 red       1 E       AssertionError: assert (1553 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));      1 E       AssertionError: assert (1557 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));
+rate-commit: 1 green, 2 red       1 E       AssertionError: assert (1556 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));      1 E       AssertionError: assert (1560 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648));

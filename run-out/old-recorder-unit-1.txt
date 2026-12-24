@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_a_tick_before_the_board_is_on_is_not_kept_as_an_on_tick_when_the_newest_status_is_ahead_of_it _
+
+    def test_a_tick_before_the_board_is_on_is_not_kept_as_an_on_tick_when_the_newest_status_is_ahead_of_it():
+        machine = _Machine()
+        runner = RtRunner(host_stub(), cast(Any, machine), ManualClock(), rate=800.0)
+        machine.on_tape_cb = runner.on_tape
+        with sent_with_status(cast(Any, SimpleNamespace(machine=machine, runner=runner))) as rows:
+            machine.on_tape_cb([_tick(1.0, 0.0, 0.25, ENABLING), _tick(1.5, 0.25, 0.25, ON)])
+            machine.on_tape_cb([_tick(float("nan"), 0.0, 0.0, ON)])
+        machine.on_tape_cb([_tick(2.0, 0.0, 0.0, ON)])
+>       assert [(state, float(q[0]), float(read[0])) for q, read, state in rows] == [
+            ("enabling", 0.0, 0.25),
+            ("on", 0.25, 0.25),
+        ]
+E       AssertionError: assert [('on', 0.0, ...', 0.25, 0.5)] == [('enabling',..., 0.25, 0.25)]
+E         
+E         At index 0 diff: ('on', 0.0, 0.5) != ('enabling', 0.0, 0.25)
+E         Use -v to get more diff
+
+tests/test_emufix.py:41: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_emufix.py::test_a_tick_before_the_board_is_on_is_not_kept_as_an_on_tick_when_the_newest_status_is_ahead_of_it
+1 failed in 1.08s
