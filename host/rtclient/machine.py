@@ -24,17 +24,16 @@ from host.link import stopnote, wire
 from host.link.calmodel import Calib
 from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
-from host.base.linkvocab import AUX_KEEP, LinkError, Unanswered, board_refusal
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
-from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
+from host.base.linkvocab import AUX_KEEP, FanState, LinkError, MpwrState, Status, Unanswered, aux_lost, board_refusal
 from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
-from .protocol import ENGINE_COUNTS, GYRO_STATES, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry
+from .protocol import ENGINE_COUNTS, GYRO_STATES, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry, resume_params
 
 _DEFAULT_TTL_S = 0.05
 SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations is said in a row at most this often
@@ -895,16 +894,7 @@ class RtMachine:
         """A new motion's explicit request (SC3, #1199): the daemon writes the MOTION that ends the hold, naming the hold its latest HEALTH says
         (no hold: nothing is written). RtRpcRefused: the G474 refused it, so the hold stands. `cone`: the motion is a stream certified for that whole
         cone, which the daemon follows it in at once instead of along its chords (rtcore engine/region.rs, #1888)."""
-        said = (
-            None
-            if cone is None
-            else {
-                "home": [*map(float, cone.home[:3])],
-                "pivot": [*map(float, cone.pivot)],
-                "cap_deg": float(cone.cap_deg),
-            }
-        )
-        self._require_client().rpc("resume_motion", None if said is None else {"cone": said}, timeout_s=1.0)
+        self._require_client().rpc("resume_motion", resume_params(cone), timeout_s=1.0)
 
     def _require_client(self) -> RtClient:
         client = self.client

@@ -2,7 +2,10 @@
 #![allow(dead_code)]
 
 use sp2_core::LEGS;
+use sp2_core::engine::{PoseFilter, StatusSnapshot};
 use sp2_core::kin::{CrankIK, LegGeom};
+use sp2_core::tag_grid::filter_spacing_window;
+use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 use std::f64::consts::TAU;
 
 /// The symmetric toy rig (base radius 135, plate radius 110, crank 80, plate centre at z 180): its gain passes the fixed 0.50 deg/mm within ~25 mm of
@@ -48,4 +51,39 @@ pub fn symmetric_ik() -> CrankIK {
         };
     }
     CrankIK::new(center, legs)
+}
+
+/// The pose at `s` of the way from `a` to `b`.
+pub fn lerp(a: &[f64; LEGS], b: &[f64; LEGS], s: f64) -> [f64; LEGS] {
+    std::array::from_fn(|i| a[i] + s * (b[i] - a[i]))
+}
+
+/// The pose filter as the engine builds it for its 800 Hz loop.
+pub fn filter() -> PoseFilter {
+    let (lo, hi) = filter_spacing_window(800.0);
+    PoseFilter::with_spacing_window(lo, hi)
+}
+
+/// The board's STATUS at `t`: every drive read there, at `q`.
+pub fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+    StatusSnapshot {
+        seq,
+        board_state: state,
+        drives: [if state == BoardState::On {
+            DriveState::On
+        } else {
+            DriveState::Off
+        }; LEGS],
+        clearable: true,
+        now_s: t,
+        off_s: 0.0,
+        t_s: [t; LEGS],
+        q_rad: q,
+        qok: QOK_ALL,
+        tgt: seq,
+        ack: seq,
+        cfg: 1,
+        fw: 1,
+        back_mask: None,
+    }
 }
