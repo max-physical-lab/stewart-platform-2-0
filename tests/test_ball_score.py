@@ -106,13 +106,13 @@ def test_the_meters_seen_share_is_of_the_sightings_taken():
     assert m.summary("done", 0.0)["seen_frac"] == 0.5 and m.ball()["score"]["untracked_s"] == 5.0
 
 
-def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json):
+def test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did_not_take(rig_json):
     cam, golf = Camera(rig_json), BALLS["golf"]
     bal = Balance(lambda t, est: np.zeros(6), golf.k, golf.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
     R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
     host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), ticks=deque(), belief=lambda t: (R, x, 0.0))
     told: list = []
-    bal.on_sight = lambda t, xy, goal: told.append((round(t, 3), xy is not None))
+    bal.on_sight = lambda t, xy, goal, ball: told.append((round(t, 3), xy is not None, ball))
     bal.pose(0.0, host)
     for i, up in enumerate(
         [0.0] * 30 + [120.0, 0.0], start=1
@@ -121,8 +121,14 @@ def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json)
         bal.frame(
             Frame(i * 0.01, i * 0.01, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, golf.radius_mm)), host
         )
-    bal.frame(Frame(0.33, 0.33, None, np.zeros(2)), host)  # (no ball in the frame: nothing to tell)
-    assert [took for _, took in told[-3:]] == [True, False, True] and len(told) == 32
+    bal.frame(Frame(0.33, 0.33, None, np.zeros(2)), host)  # (no ball in the frame)
+    assert told[-4:] == [(0.3, True, True), (0.31, False, True), (0.32, True, True), (0.33, False, False)]
+    host.belief, host.unposed = (
+        lambda t: None,
+        0,
+    )  # (where the plate was then, nobody knows: the ball in it is not read)
+    bal.frame(Frame(0.34, 0.34, cam.project(p, R), np.zeros(2)), host)
+    assert told[-1] == (0.34, False, False) and len(told) == 34
 
 
 def test_the_short_help_states_the_band_the_score_is_judged_in():
