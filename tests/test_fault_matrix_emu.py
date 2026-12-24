@@ -58,6 +58,10 @@ def _command(argv: list[str]) -> tuple[str, int]:
     return out.getvalue(), 0
 
 
+# the cells of tests/test_fault_matrix_supply_emu.py: a file is what a lane or a cloud machine is given, and all thirteen are minutes too long
+SUPPLY = ("g474_reboot", "supply_cut_restored", "supply_left_off", "dark_start", "mute_6_legs", "mute_one_bus")
+
+
 async def client(port: int, command: str) -> dict:
     """`host.client --hub emu:<port> <command>`, its command line run in this process on a thread (a process of its own spends over a
     second importing, dozens of times a cell): the one document it ends with, and its exit code as `rc`."""
@@ -171,8 +175,8 @@ async def cell(name: str) -> dict:
 RESUMED = ("frozen_f5", "trip")
 
 
-@pytest.mark.parametrize("name", CELLS)
-def test_an_agent_that_follows_next_gets_the_machine_back(name):
+def comes_back(name: str) -> None:
+    """The cell `name`, judged."""
     row = run(cell(name), timeout=600)
     print("MATRIX " + json.dumps(row, ensure_ascii=False))
     assert row["back"], f"{name}: not back by `next`: ran {row['ran']}, ends {row['end']}"
@@ -186,3 +190,8 @@ def test_an_agent_that_follows_next_gets_the_machine_back(name):
                 f"{name}: no cause said: {s}"
             )
             assert s.get("next") or s["power"] in TRANSIENT, f"{name}: no command named: {s}"
+
+
+@pytest.mark.parametrize("name", [n for n in CELLS if n not in SUPPLY])
+def test_an_agent_that_follows_next_gets_the_machine_back(name):
+    comes_back(name)
