@@ -1,0 +1,121 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.{"ts": "2026-12-24T20:33:31.330+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+F{"ts": "2026-12-24T20:33:47.401+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:34:10.443+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:34:24.765+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:34:45.703+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:35:23.875+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+..{"ts": "2026-12-24T20:35:42.942+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+=================================== FAILURES ===================================
+_ test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home __
+
+    def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, me = await claimed_ws(c, hub)
+                cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
+                await a.send_str(json.dumps(cmd))
+                assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
+                await enable_on(a, live, 30)
+                assert away(live.session) is not None  # (a booted machine rests at pose 0: the run takes it home itself)
+                await a.send_str(json.dumps({"type": "script", "name": "nope"}))
+                assert "saved routine" in (await next_msg(a, "refused", re="script"))["message"]
+                await a.send_str(json.dumps({**cmd, "routine": "nothing-saved"}))
+                assert "no such routine" in (await next_msg(a, "refused", re="script"))["message"]
+                await a.send_str(json.dumps(cmd))
+                f = await next_msg(a, "frame", timeout=60, mode="script")
+                assert f["host"]["script"]["name"] == "routine" and f["host"]["script"]["T"] == pytest.approx(1.5, abs=0.02)
+                assert f["host"]["script"]["elapsed"] < 0, f["host"]["script"]  # (on its way home: s before the routine)
+                await a.send_str(json.dumps(cmd))
+                assert "running" in (await next_msg(a, "refused", re="script"))["message"]
+                await until(
+                    lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120
+                )  # it ran its length: held
+                f = await frame_where(
+                    a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None
+                )  # the label stays (a finished script is still Script)
+                assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
+                await a.send_str(json.dumps({"type": "stopScript"}))
+                assert "no script" in (await next_msg(a, "refused", re="stopScript"))["message"]
+                await a.close()
+    
+>       run(go(), 300)
+
+tests/test_real_scripts.py:78: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
+            await a.send_str(json.dumps(cmd))
+            assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
+            await enable_on(a, live, 30)
+            assert away(live.session) is not None  # (a booted machine rests at pose 0: the run takes it home itself)
+            await a.send_str(json.dumps({"type": "script", "name": "nope"}))
+            assert "saved routine" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps({**cmd, "routine": "nothing-saved"}))
+            assert "no such routine" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps(cmd))
+            f = await next_msg(a, "frame", timeout=60, mode="script")
+            assert f["host"]["script"]["name"] == "routine" and f["host"]["script"]["T"] == pytest.approx(1.5, abs=0.02)
+            assert f["host"]["script"]["elapsed"] < 0, f["host"]["script"]  # (on its way home: s before the routine)
+            await a.send_str(json.dumps(cmd))
+>           assert "running" in (await next_msg(a, "refused", re="script"))["message"]
+E           assert 'running' in "record name 't-c124399826-1224203343': a recording of that name is being taken or written: choose another"
+
+tests/test_real_scripts.py:66: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1926 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+FAILED tests/test_real_scripts.py::test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home
+1 failed, 8 passed in 179.62s (0:02:59)

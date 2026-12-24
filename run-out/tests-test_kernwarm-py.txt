@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....kernwarm: no hub started here, its kernels may be cold:
+why
+..
+6 passed in 0.79s
