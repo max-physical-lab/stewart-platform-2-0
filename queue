@@ -669,3 +669,6 @@ hb-mf-1 cmd cloud/law-held-b-mf hb-mf-1 export SP2_NO_JOBDESK='cloud session: no
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
 hb-mo-1 cmd cloud/law-held-b-mo hb-mo-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G1,G3,H3,F2 0-9 free,old,hold -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+crp3-quick0 cmd cloud/cr-prio2 crp3-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
+crp3-quick1 cmd cloud/cr-prio2 crp3-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
+crp3-tilt cmd cloud/cr-prio2 crp3-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
