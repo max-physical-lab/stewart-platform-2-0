@@ -144,13 +144,14 @@ def session(runs: list[Run], same_clock: bool, path: Path) -> None:
     first, end = min(r.t0 for r in runs), -5.0
     for run in runs:
         start = run.t0 - first if same_clock else end + 5.0
-        end = start + float(run.ts[-1])
+        last = float(run.ts[-1]) if len(run.ts) else 0.0  # (a run whose camera never saw the ball)
+        end = start + last
         ax.plot(
             *gapped(start + run.ts, run.r),
             color="tab:orange" if run.doc.get("steps", {}).get("n") else "tab:blue",
             lw=0.9,
         )
-        ax.text(start + run.ts[-1] / 2, 156, run.label, ha="center", va="top", fontsize=10)
+        ax.text(start + last / 2, 156, run.label, ha="center", va="top", fontsize=10)
         out = run.doc.get("outside_s", [])
         ax.plot(start + np.asarray(out, float), np.full(len(out), 138.0), marker="v", ms=5, color="black", ls="none")
         for stall in run.doc.get("stalls", []):
