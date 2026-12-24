@@ -1,0 +1,34 @@
+........F
+=================================== FAILURES ===================================
+_ test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection[True] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fda105f3790>
+by_run = True
+
+    @pytest.mark.parametrize("by_run", [True, False])
+    def test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection(monkeypatch, by_run):
+        with Hub(Camd(), monkeypatch) as hub:
+            assert hub.look() is None  # (the first of everything is loaded)
+            hub.rs.unlinger()
+            assert until(lambda: not readers() and hub.camd.subscribers == 0)
+            fds, n = len(os.listdir("/dev/fd")), 60
+            for k in range(n):
+                assert (hub.trial(k) if by_run else hub.look()) is None
+                hub.camd.drop()
+                assert until(lambda: hub.rs.state == "idle"), (k, hub.rs.report())
+            assert until(lambda: not readers() and hub.camd.subscribers == 0), readers()
+            assert until(lambda: len(os.listdir("/dev/fd")) <= fds), (fds, len(os.listdir("/dev/fd")))
+            assert hub.camd.opened == n + 1 and hub.camd.most == 1 and not hub.died
+>           assert hub.rs.sensor.wants == hub.rs.runs == 0 and hub.rs.lingering is None
+E           assert (0 == 60)
+E            +  where 0 = <vision.remote.RemoteSensor object at 0x7fda137ce650>.wants
+E            +    where <vision.remote.RemoteSensor object at 0x7fda137ce650> = <host.served.realsensor.RealSensor object at 0x7fda105f39b0>.sensor
+E            +      where <host.served.realsensor.RealSensor object at 0x7fda105f39b0> = <test_camera_life.Hub object at 0x7fda137bb380>.rs
+E            +  and   60 = <host.served.realsensor.RealSensor object at 0x7fda105f39b0>.runs
+E            +    where <host.served.realsensor.RealSensor object at 0x7fda105f39b0> = <test_camera_life.Hub object at 0x7fda137bb380>.rs
+
+tests/test_camera_life.py:173: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_life.py::test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection[True]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 8 passed, 5 deselected in 2.27s
