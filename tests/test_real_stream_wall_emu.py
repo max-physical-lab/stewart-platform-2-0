@@ -3,40 +3,32 @@ answer (they were SIM-only: no bands on the real machine, 11-30), a stream targe
 followed only to where the walk stopped (the frame's `limit` says why), never into a part."""
 
 import json
+import time
 
-import aiohttp
 import numpy as np
 
 from host.cal.calibrate import HOME
 
-from tests.realws import claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
-from tests.waiting import patient
+from tests.realws import claimed_ws, emu_server, enable_on, frame_where, fresh, next_msg, run, until
 
 
-async def start_stream(ws, target) -> None:
-    """A stream started toward `target`, once the frames say the host follows it. A start is certified from where the host rests and refused if
-    the plate moved meanwhile (host/served/reallive.py drive), as it does while `mode stream`'s hold settles: sent again then, as a page's
-    next target is. Any other refusal fails here in the hub's words."""
+STOOD = 0.2  # link s of frames with one setpoint: ten of the daemon's telemetry frames, the setpoint's own rate (a page's frames repeat it)
 
-    async def taken() -> bool:
-        while True:
-            f = await ws.receive()
-            assert f.type == aiohttp.WSMsgType.TEXT, f"the socket closed (code {f.data}) before the stream started"
-            m = json.loads(f.data)
-            if m.get("type") == "refused" and m.get("re") == "stream":
-                assert "the machine moved while it was certified" in m["message"], m["message"]
-                return False
-            if (
-                m.get("type") == "frame"
-                and (st := m["host"]["stream"]) is not None
-                and np.allclose(st["target"], target)
-            ):
-                return True
 
-    while True:
-        await ws.send_str(json.dumps({"type": "stream", "target": target}))
-        if await patient(taken(), 60):
-            return
+async def stands(ws) -> None:
+    """The plate at rest: from now on its setpoint is the same through STOOD, by the comparison a start is held to (host/served/reallive.py
+    drive). `mode stream` is said before its hold has settled, and a start certified meanwhile is refused as a machine that moved (#1833)."""
+    now, first = time.perf_counter(), None
+
+    def stood(f) -> bool:
+        nonlocal first
+        if not fresh(f, now):
+            return False
+        if first is None or not np.allclose(f["host"]["setpoint"], first["host"]["setpoint"]):
+            first = f
+        return f["t"] - first["t"] >= STOOD
+
+    await frame_where(ws, stood, 60)
 
 
 def test_ranges_answer_and_a_stream_stops_at_the_wall():
@@ -53,7 +45,9 @@ def test_ranges_answer_and_a_stream_stops_at_the_wall():
             await a.send_str(json.dumps({"type": "mode", "mode": "stream"}))
             await until(lambda: live.session.mode == "stream", 30)
             up = [home[0], home[1], home[2] + 5.0, 0, 0, 0]
-            await start_stream(a, up)
+            await stands(a)
+            await a.send_str(json.dumps({"type": "stream", "target": up}))
+            await frame_where(a, lambda f: (st := f["host"]["stream"]) and np.allclose(st["target"], up), 60)  # taken
             await until(lambda: abs(live.session.host.setpoint[2] - up[2]) < 0.05, 60)
             far = [home[0] + 500.0, home[1], home[2] + 5.0, 0, 0, 0]  # far past the wall in x
             await a.send_str(json.dumps({"type": "stream", "target": far}))
