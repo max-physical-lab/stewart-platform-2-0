@@ -26,7 +26,7 @@ rolls on from about 1 deg.
 It ends (`end`: a trial's time is up, its page has left) with the ball at rest on such a
 plate: a plate let go under a rolling ball rolls it off (#1923). The law first takes the
 ball to the centre; the plate goes to rest at the first tick after which the ball would be
-still there (`_at_rest`), when no ball is seen, or END_S after `end` at the latest.
+still there, its level learnt (`_at_rest`), when no ball is seen, or END_S after `end` at the latest.
 """
 
 from __future__ import annotations
@@ -118,14 +118,14 @@ class Balance:
             self.policy.set_target(CENTRE)
 
     def _at_rest(self, t: float, est: dict) -> bool:
-        """Whether an ending Balance may let the plate go to rest at t: no ball is seen or the wait is over, or the ball would then be still at
-        CENTRE (the law's `coast`; a policy that cannot say is not waited for)."""
+        """Whether an ending Balance may let the plate go to rest at t: no ball is seen or the wait is over, or the ball has shown the plate's level for
+        LEARN_S and would then be still at CENTRE (the law's `coast`; a policy that cannot say is not waited for)."""
         if self.end_by is None:
             self.end_by = t + END_S
         if t >= self.end_by or not est["ok"] or not isinstance(self.policy, Coasts):
             return True
         pos, vel = self.policy.coast({**est, "bias": self.lean})
-        return math.dist(pos, CENTRE) <= REST_MM and math.hypot(*vel) <= END_V
+        return self.learnt >= LEARN_S and math.dist(pos, CENTRE) <= REST_MM and math.hypot(*vel) <= END_V
 
     def _learn(self, bias: np.ndarray, dt: float) -> None:
         """The level the ball shows: the filter's bias (what the ball does that the tilt does not explain) averaged over the last LEARN_S, in which what comes

@@ -273,3 +273,14 @@ def test_what_is_learnt_of_the_level_is_bounded_by_what_the_filter_believes(rig_
     assert np.hypot(*b.law.a) > 700.0 and np.hypot(*b.p) < REST_MM, "the ball is held there"
     x, y = b.bal.lean
     assert math.hypot(x, y) == pytest.approx(b.bal.kf.b0) and x > y > 0
+
+
+@pytest.mark.parametrize("seen_s", [0.4, 0.8])
+def test_a_ball_seen_only_for_a_moment_is_not_left_on_the_level_of_the_base(rig_json, seen_s):
+    """The page leaves soon after the ball came: what it has shown of the plate counts for little beside the base's own level, which is 2.4 deg off."""
+    b = Bench(rig_json, xy=(60.0, 0.0), lean=(237.0, 178.0), drag=113.0)
+    b.run(seen_s)
+    took = b.end()
+    b.run(5.0)
+    r, speed = float(np.hypot(*b.p)), b.track[-1][3]
+    assert took <= END_S + 1.5 and r <= 2 * REST_MM and speed == 0.0, (took, r, speed, b.bal.lean)
