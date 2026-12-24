@@ -1,0 +1,144 @@
+F
+=================================== FAILURES ===================================
+___________ test_balance_without_secs_is_refused_and_nothing_starts ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-49/test_balance_without_secs_is_r0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7efd1e186c40>
+
+    def test_balance_without_secs_is_refused_and_nothing_starts(tmp_path, monkeypatch):
+        monkeypatch.setenv(
+            "SP2_CALIBRATION", str(tmp_path / "cal.json")
+        )  # the balance's readiness reads the calibration file: none of the checkout's
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                live.stage_max = "S1"
+                a = await _enabled(c, hub, live)
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance"}))
+                assert "secs" in (await next_msg(a, "refused", re="mode"))["message"]
+                assert live.trials.trial is None
+                await a.close()
+    
+>       run(go(), 300)
+
+tests/test_real_modes_emu.py:57: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_real_modes_emu.py:49: in go
+    async with emu_server(booted=True) as (c, hub, live):
+               ^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/contextlib.py:214: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+tests/realws.py:270: in emu_server
+    async with _served(app, dark, hello_s) as got:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/contextlib.py:214: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+tests/realws.py:329: in _served
+    await next_msg(ws, "hello", hello_s)
+tests/realws.py:96: in next_msg
+    return await patient(read(), loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def read():
+        reason = "no message yet"  # the server's last text message: what it said before the socket ended
+        while True:
+            f = await ws.receive()
+            if (
+                f.type != aiohttp.WSMsgType.TEXT
+            ):  # a close frame's data is its code (an int): the socket ended before the message came
+>               raise AssertionError(
+                    f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}"
+                )
+E               AssertionError: the socket closed (code None) before hello : the server's last message: no message yet; the event loop's longest stall: 0.0 s
+
+tests/realws.py:76: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T21:32:06.845+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+{"ts": "2026-12-24T21:32:14.620+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+------------------------------ Captured log call -------------------------------
+ERROR    asyncio:base_events.py:1890 Task exception was never retrieved
+future: <Task finished name='Task-3' coro=<Hub.prewarm() done, defined at /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/hwc/serve/app.py:183> exception=sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc 1; the daemon is /tmp/mut-ith2ai4i/t/rtcore/target/release/sp2-daemon, stale (key unknown: HEAD's key could not be read)): fatal: not a git repository (or any of the parent directories): .git
+build-rtcore: cannot resolve HEAD:rtcore>
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/hwc/serve/app.py", line 187, in prewarm
+    await self._ready()
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/hwc/serve/app.py", line 174, in _ready
+    live = await loop.run_in_executor(  # seconds (hwc.serve.warming): the server may go meanwhile
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        None, self.warming.build, lambda: self.config.build(emit), loop)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/hwc/serve/warming.py", line 47, in build
+    return builder()
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/hwc/serve/app.py", line 175, in <lambda>
+    None, self.warming.build, lambda: self.config.build(emit), loop)
+                                      ~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/mut-ith2ai4i/t/host/server.py", line 75, in build
+    last[:] = [reallive.build(spec, opening or Opening(), emit, cfg.lease)]
+               ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/mut-ith2ai4i/t/host/served/realbuild.py", line 164, in build
+    return _build(spec, opening, emit, lease, twin)
+  File "/tmp/mut-ith2ai4i/t/host/served/realbuild.py", line 200, in _build
+    s = Session.opened(spec, opening, twin)
+  File "/tmp/mut-ith2ai4i/t/host/served/realsession.py", line 344, in opened
+    s = cls.open(
+        spec,
+    ...<10 lines>...
+        boot_truth=emu,
+    )
+  File "/tmp/mut-ith2ai4i/t/tests/realws.py", line 264, in <lambda>
+    Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
+                                                    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/mut-ith2ai4i/t/host/served/realsession.py", line 245, in open
+    machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
+                        ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/mut-ith2ai4i/t/host/session/machsel.py", line 249, in open_machine
+    return _open_link(spec, calib, clock, log, device, link_timeout, adoptable), emulator
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/mut-ith2ai4i/t/host/session/machsel.py", line 293, in _open_link
+    found = rtenv.binary()  # the daemon this machine launches; its status reports this record (#1383)
+  File "/tmp/mut-ith2ai4i/t/tests/rtstub.py", line 117, in binary
+    sp2_daemon_binary()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/tmp/mut-ith2ai4i/t/tests/rtstub.py", line 45, in sp2_daemon_binary
+    pytest.fail(
+    ~~~~~~~~~~~^
+        f"sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc {ran.returncode}; the daemon is {found.path}, "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"{found.stale or 'missing'}): {ran.stderr.strip() or ran.stdout.strip()}"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/outcomes.py", line 162, in __call__
+    raise Failed(msg=reason, pytrace=pytrace)
+Failed: sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc 1; the daemon is /tmp/mut-ith2ai4i/t/rtcore/target/release/sp2-daemon, stale (key unknown: HEAD's key could not be read)): fatal: not a git repository (or any of the parent directories): .git
+build-rtcore: cannot resolve HEAD:rtcore
+=========================== short test summary info ============================
+FAILED tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 30.84s

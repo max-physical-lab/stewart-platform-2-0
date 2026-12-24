@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: KILLED by 'tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts' | mine: survived
