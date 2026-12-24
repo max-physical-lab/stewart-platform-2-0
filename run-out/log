@@ -1,0 +1,55 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 51 of the 203 parts of the 203 files train-1227 reaches, 4 at a time: 195 s
+ok  tests/test_applied.py 6.1 s 693 MB
+ok  tests/test_assets_pull_lock.py 7.5 s 274 MB
+ok  tests/test_ball_ladder.py 9.1 s 688 MB
+ok  tests/test_camera_authority_ws.py 16.1 s 1051 MB
+ok  tests/test_brake_emu.py 21.4 s 602 MB
+ok  tests/test_cloud_runner.py 33.4 s 273 MB
+ok  tests/test_command_age_emu.py 46.7 s 1329 MB
+ok  tests/test_debtreport.py 1.6 s 213 MB
+ok  tests/test_calrecord_emu.py 72.8 s 1237 MB
+ok  tests/test_deploy_info.py 17.2 s 1056 MB
+ok  tests/test_crashreport.py 42.7 s 262 MB
+ok  tests/test_emucam.py 12.4 s 598 MB
+ok  tests/test_envvars.py 1.8 s 243 MB
+ok  tests/test_emu_hang.py 27.3 s 882 MB
+ok  tests/test_follow_check_parity.py 7.3 s 283 MB
+ok  tests/test_fan.py 7.9 s 598 MB
+ok  tests/test_getattr_ratchet.py 1.4 s 172 MB
+ok  tests/test_g474c_provision.py 3.2 s 255 MB
+ok  tests/test_emuworld.py 18.2 s 609 MB
+ok  tests/test_hubenv.py 1.4 s 170 MB
+ok  tests/test_ident_latency.py 26.7 s 791 MB
+ok  tests/test_ident_suite.py 32.1 s 765 MB
+ok  tests/test_imports.py 7.7 s 742 MB
+ok  tests/test_lane_place.py 10.3 s 270 MB
+ok  tests/test_lint_node.py 1.8 s 226 MB
+ok  tests/test_homing_emu.py 64.5 s 1126 MB
+ok  tests/test_page_contract.py 25.8 s 1555 MB
+ok  tests/test_plat_sh.py 2.6 s 246 MB
+ok  tests/test_balance_ending_emu.py 229.1 s 1126 MB
+ok  tests/test_r_hold_all_writers.py 29.4 s 556 MB
+ok  tests/test_keeper_winddown.py 114.4 s 1330 MB
+ok  tests/test_real_emu.py 47.5 s 1234 MB
+ok  tests/test_realdiag_emu.py 23.1 s 1190 MB
+ok  tests/test_recalibrate.py 59.8 s 1092 MB
+ok  tests/test_removed_keys.py 6.5 s 252 MB
+ok  tests/test_rezero.py 23.5 s 558 MB
+ok  tests/test_move_job_emu.py 223.7 s 1573 MB
+ok  tests/test_real_modes_emu.py 161.8 s 1357 MB
+ok  tests/test_rotation_alarm.py 14.2 s 636 MB
+ok  tests/test_ship_set.py 2.0 s 272 MB
+ok  tests/test_single_source.py 3.0 s 361 MB
+ok  tests/test_real_scripts.py 147.6 s 1784 MB
+ok  tests/test_session_freed_emu.py 28.4 s 845 MB
+ok  tests/test_turn_recovery_emu.py 18.3 s 630 MB
+ok  tests/test_run_fault_emu.py 58.6 s 1554 MB
+ok  tests/test_web_scene.py 2.8 s 277 MB
+ok  tests/test_waiting_report.py 9.9 s 682 MB
+ok  tests/test_tickwarm.py 48.8 s 1086 MB
+ok  tests/test_zeros_frame_log.py 19.7 s 805 MB
+ok  tests/test_stop_rests.py 73.6 s 1100 MB
+ok  tests/test_zero_lock_hold.py 48.9 s 556 MB
+cloudgreen: 51 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1227-12eff804d-3of4
+cloudgreen: the cores were 88 % busy, memory peaked at 3.0 GB
