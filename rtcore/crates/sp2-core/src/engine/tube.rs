@@ -364,7 +364,8 @@ impl Tube {
     /// Whether the filter goes to `target` (coordinates) free in the region: that is in force, the target lies in it, and the filter stands within
     /// `AIM_MM` of it and would come to rest there (`PoseFilter::straight_stop`). From then on it takes no step after which it would not
     /// (`crank_check.rs` `check`), so it stays free, wherever in the region the targets jump and whatever the spacings are. That is for targets in the
-    /// region: one more than `SAME_MM` off it is followed along the chain, which keeps the filter within `E_MM`, not `AIM_MM`.
+    /// region: one more than `SAME_MM` off it is followed along the chain, which bounds nothing: it aims to keep the filter within `E_MM`, and `observe` counts
+    /// the ticks it does not.
     fn in_region(&self, f: &PoseFilter, target: &Pose) -> bool {
         let inside = |region: TiltRegion| {
             let near = |x: &Pose| region.dist(x) <= self.aim_mm;

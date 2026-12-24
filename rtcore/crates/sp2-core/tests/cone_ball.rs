@@ -1,8 +1,8 @@
-//! A balance goes to its newest target anywhere in the certified cone (`engine/region.rs`), and stays within the certificate's ball of the cone wherever the
-//! targets jump and however the ticks are spaced (`PoseFilter::straight_stop`).
+//! A balance goes to its newest target anywhere in the certified cone (`engine/region.rs`), and stays within 0.75 mm of the cone wherever the targets jump
+//! and however the ticks are spaced (`PoseFilter::straight_stop`).
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::engine::tube::{AIM_MM, Tube};
+use sp2_core::engine::tube::Tube;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::tag_grid::filter_spacing_window;
 use sp2_core::wire::BoardState;
@@ -38,8 +38,8 @@ const SPACINGS: [&[f64]; 3] = [
 ];
 
 /// Drives a balance from the tilt `from` toward the tilts `to` gives at every target's time, tick `k` `spacing(k)` (s) after the one before, without a target in the last
-/// quarter of every second, so that it brakes at speed; and says how far it went from the cone (mm). Wherever the targets jump, it stays within the share
-/// of the certificate's ball the tube aims in, within the crank budget, and no frame is a jump.
+/// quarter of every second, so that it brakes at speed; and says how far it went from the cone (mm). Wherever the targets jump, it stays within 0.75 mm
+/// (written out here: a wider `AIM_MM` is a wider bound), within the crank budget, and no frame is a jump.
 fn stays_on_the_cone(
     tape: &Tape,
     what: &str,
@@ -67,7 +67,7 @@ fn stays_on_the_cone(
         far = far.max(region.dist(&coords.coords(&b.eng.setpoint)));
     }
     println!("{what}: {far:.3} mm, {:.0} deg/s^2", b.peak);
-    assert!(far <= AIM_MM, "{what}: {far:.3} mm off the cone");
+    assert!(far <= 0.75, "{what}: {far:.3} mm off the cone");
     certified_within_the_budget(what, &b, &out.unwrap());
 }
 
