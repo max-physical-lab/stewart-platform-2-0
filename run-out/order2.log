@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:35:37.163+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-24T21:36:17.939+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+old session's last tick 22.78695975591312, new session's 7.718804533753619
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+stop: was Balance, now Brake, ticks 0.0012523701037263635 s apart, T 0.0034 s, 0.1320 from the setpoint
+stop: was Brake, now Brake, ticks 0.0012523701037263635 s apart, T 0.0034 s, 0.1320 from the setpoint
+stop: was Go, now Brake, ticks 0.0012530354635824636 s apart, T 0.0025 s, 0.0885 from the setpoint
+stop: was Balance, now Brake, ticks 0.0012512508609034967 s apart, T 0.0039 s, 0.1194 from the setpoint
+stop: was Balance, now Brake, ticks 0.0011980653691381349 s apart, T 0.0005 s, 0.0211 from the setpoint
+stop: was Brake, now Brake, ticks 0.0012551792292789798 s apart, T 0.0005 s, 0.0093 from the setpoint
+stop: was Brake, now Brake, ticks 0.0012551792292789798 s apart, T 0.0005 s, 0.0093 from the setpoint
+stop: was Hold, now Hold, ticks 0.0014403589999254507 s apart, T 0.0000 s, 0.0805 from the setpoint
+first session: 9691 looks, modes ['Balance', 'Brake', 'Go', 'Hold'], newest tick p50 2.4 p99 195.3 max 351.1 ms old, unposed 0, bad 0: []
+first session: past, 4992 poses worked out over 16..117 ms: tilt off p50 0.018 p99 0.055 max 0.073 deg, place max 0.147 mm; the last tick as it was: max 4.92 deg
+first session: hole, 6656 poses worked out over 101..118 ms: tilt off p50 0.007 p99 0.037 max 0.053 deg, place max 0.107 mm; the last tick as it was: max 0.00 deg
+first session: 8442 of 9691 looks with something asked, times two asks share 13, bad 0: []
+second session: 1295 looks, modes ['Hold'], newest tick p50 15.1 p99 336.1 max 484.1 ms old, unposed 0, bad 0: []
+second session: 0 of 1295 looks with something asked, times two asks share 0, bad 0: []
+.
+1 passed in 64.78s (0:01:04)

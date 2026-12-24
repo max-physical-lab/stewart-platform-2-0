@@ -1,0 +1,14 @@
+rc=0 first session: 9116 looks, modes ['Balance', 'Brake', 'Go', 'Hold'], newest tick p50 2.5 p99 150.9 max 306.4 ms old, unposed 1, bad 0: []
+first session: past, 4683 poses worked out over 16..122 ms: tilt off p50 0.021 p99 0.054 max 0.071 deg, place max 0.181 mm; the last tick as it was: max 4.96 deg
+first session: hole, 6244 poses worked out over 101..120 ms: tilt off p50 0.009 p99 0.036 max 0.050 deg, place max 0.133 mm; the last tick as it was: max 0.00 deg
+first session: 7930 of 9116 looks with something asked, times two asks share 0, bad 0: []
+second session: 1173 looks, modes ['Hold'], newest tick p50 15.0 p99 15.0 max 15.0 ms old, unposed 0, bad 0: []
+second session: 0 of 1173 looks with something asked, times two asks share 0, bad 0: []
+1 passed in 61.16s (0:01:01)
+rc=0 first session: 9691 looks, modes ['Balance', 'Brake', 'Go', 'Hold'], newest tick p50 2.4 p99 195.3 max 351.1 ms old, unposed 0, bad 0: []
+first session: past, 4992 poses worked out over 16..117 ms: tilt off p50 0.018 p99 0.055 max 0.073 deg, place max 0.147 mm; the last tick as it was: max 4.92 deg
+first session: hole, 6656 poses worked out over 101..118 ms: tilt off p50 0.007 p99 0.037 max 0.053 deg, place max 0.107 mm; the last tick as it was: max 0.00 deg
+first session: 8442 of 9691 looks with something asked, times two asks share 13, bad 0: []
+second session: 1295 looks, modes ['Hold'], newest tick p50 15.1 p99 336.1 max 484.1 ms old, unposed 0, bad 0: []
+second session: 0 of 1295 looks with something asked, times two asks share 0, bad 0: []
+1 passed in 64.78s (0:01:04)
