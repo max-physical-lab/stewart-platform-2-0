@@ -113,6 +113,37 @@ def test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command(mode:
     assert ended(mode, [2000.0] * 500) == (None, None)
 
 
+class _Way:
+    """A planned move of T s that stands still (a Balance's `approach`)."""
+
+    T = 3.0
+
+    def __call__(self, _t: float) -> np.ndarray:
+        return np.zeros(6)
+
+
+def test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances():
+    """One and the same mode goes to base and then balances (host/session/modes.py Balance.pose), so the span has to start with the balancing: a
+    plate that ends its way behind has half a turn to catch up, and the balance is ended only if it does not."""
+
+    def ended_after_the_way(behind_s: float) -> float | None:
+        """s from the end of the way to the rule's end of the balance, the plate behind on all its way and `behind_s` longer."""
+        mode, host, rule = balance(approach=(_Way(), 0.0)), host_stub(), CommandAge()
+        for i in range(int(2 * _Way.T * HZ)):
+            t = i / HZ
+            mode.pose(t, host)
+            rule.judge(mode, telemetry(link_s=t, aim_age_ms=812.0 if t < _Way.T + behind_s else 9.0))
+            if rule.take(mode) is not None:
+                return t - _Way.T
+        return None
+
+    margin = balance().loop_margin()
+    assert margin is not None
+    half = SWING * margin.period_s
+    assert ended_after_the_way(0.9 * half) is None
+    assert ended_after_the_way(math.inf) == pytest.approx(half, abs=2 / HZ)
+
+
 def test_a_law_not_bound_to_a_crank_yet_closes_no_loop():
     mode = balance()
     mode.policy.K = None
