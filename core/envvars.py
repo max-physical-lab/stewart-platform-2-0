@@ -74,6 +74,7 @@ REGISTRY: dict[str, str] = {
     "SP2_LANE_RESERVE": "GB kept for the system and the sessions when the lane is sized (default 4)",
     "SP2_ARCHIVE_LOCAL_H": "the name hw-console's backup tool reads for SP2_LINKS_LOCAL_H (either works; SP2_ARCHIVE_LOCAL_H wins)",
     "SP2_LINKS_LOCAL_H": "hours a closed raw link record stays in the state dir once the offload disk holds a checked copy (default 24)",
+    "SP2_LINT_AT_ONCE": "any nonempty value lets the memory-heavy groups of a lint tier run at once (a cloud machine, whose memory is its own)",
     "SP2_LINT_KEEP_GOING": "any nonempty value runs later lint tiers even after a failure",
     "SP2_LOCAL": "1 marks a timing measurement: it runs here, outside the lane and the move to felix",
     "SP2_LOG_MAX_MB": "size in MB at which a service's logs are rotated (default 50)",
