@@ -1,3 +1,4 @@
+holdend-silent2 cmd proof/1228-silent2 holdend-silent2 sh review-scripts/holdend/silent2.sh
 tbh-1 cmd train-balance2 tbh-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-2 cmd train-balance2 tbh-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-3 cmd train-balance2 tbh-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
