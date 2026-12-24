@@ -1,0 +1,21 @@
+GREEN
+   RAMP doubled
+   rc=0
+   uild/sp2-core/ea310d8264135f27/out/wire_tag_time-ea310d8264135f27)
+     Running tests/zz_tsl.rs (rtcore/target/debug/build/sp2-core/737348d519c6045c/out/zz_tsl-737348d519c6045c)
+   Doc-tests sp2_core
+
+RED  
+   RAMP doubled
+   rc=1
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+RED  
+   longest span 20 ms
+   rc=101
+     test tag_grid::tests::the_window_at_800_hz_is_half_a_period_to_the_longest_span ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --lib`
+     error: 1 target failed:
+RED  
+   longest span 20 ms
+   rc=1
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
