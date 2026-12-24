@@ -147,6 +147,13 @@ def test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing
 def test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on():
     """The daemon answers no command while the link's time stands still (here: the emulator's process stopped until the first `hold` went
     unanswered). Before, that ended the hub's session: its page lost the machine over one late answer."""
+    times: list[float] = []
+
+    def stands_still(clock) -> bool:
+        """The link's time the same over 5 polls: it runs on past a stopped emulator by up to AHEAD (host/base/clock.py) first, and the daemon
+        still answers meanwhile."""
+        times.append(clock.now())
+        return len(times) > 5 and times[-1] == times[-6]
 
     async def body():
         async with emu_server(booted=True) as (c, hub, live):
@@ -155,9 +162,11 @@ def test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and
             go = await _go_up(a, live)
             s = live.session
             await until(lambda: s.clock.now() > go.t0 + go.plan.T / 4, 60)
+            assert s.emulator is not None
             pid = s.emulator.proc.pid
             os.kill(pid, signal.SIGSTOP)
             try:
+                await until(lambda: stands_still(s.clock), 5)
                 await a.send_str(json.dumps({"type": "stopScript"}))
                 await until(lambda: s.runner.failed or s.log.events("hold_unanswered"), 10)
             finally:
@@ -227,6 +236,19 @@ def test_a_stop_that_lands_while_the_trajectory_is_being_started_is_held_at_the_
     runner.forward_mode()
     runner.forward_mode()
     assert client.sent == ["load_trajectory", "start_trajectory", "hold"]
+
+
+def test_a_stops_hold_is_told_while_the_stop_is_still_being_run():
+    """A Stop installs its Hold, freezes the trim and only then gives its token back (host/served/stopadmission.py run_stop): neither the freeze nor
+    the token keeps the hold from the daemon, which plays the Go on until it is told."""
+    host = host_stub(power="on", mode=Go(_Plan()))
+    runner, client = _runner(host)
+    runner.forward_mode()
+    runner.stop_pending = lambda: True
+    host.mode = Hold(np.zeros(6), "move")
+    runner.freeze_trim()
+    runner.forward_mode()
+    assert client.sent == ["load_trajectory", "start_trajectory", "freeze_trim", "hold"]
 
 
 UNHEARD = {
