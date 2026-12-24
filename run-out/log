@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798141884-11of33, 8 parts
+ok  tests/test_park_hub.py 19.3 s 1071 MB
+ok  tests/test_real_stream_wall_emu.py 22.3 s 1132 MB
+ok  tests/test_replug.py 5.3 s 634 MB
+ok  tests/test_rtclient_config_ref.py 4.0 s 341 MB
+ok  tests/test_relink_backoff.py 3.0 s 267 MB
+cloudgreen: took 1798141884-13of33, 9 parts
+ok  tests/test_kernwarm.py 4.3 s 174 MB
+ok  tests/test_real_scripts.py 42.5 s 1608 MB
+ok  tests/test_supply_restore_dark_emu.py 17.3 s 839 MB
+ok  tests/test_session_freed_emu.py 11.7 s 840 MB
+ok  tests/test_homing_emu.py 33.2 s 1101 MB
+ok  tests/test_waiting_report.py 10.5 s 688 MB
+ok  tests/test_rtclient_e2e.py 17.4 s 341 MB
+ok  tests/test_fw_pin_fail_closed.py 1.4 s 268 MB
+ok  tests/test_real_raw_log_required.py 2.4 s 242 MB
+cloudgreen: took 1798141884-22of33, 9 parts
+ok  tests/test_balance_start.py 6.0 s 316 MB
+ok  tests/test_machsel_serial.py 3.3 s 73 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-13of33
+ok  tests/test_follow_diag_record.py 28.6 s 631 MB
+ok  tests/test_wiring_motion_emu.py 107.3 s 1871 MB
+cloudgreen: 8 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-11of33
+ok  tests/test_real_move.py 54.5 s 1091 MB
+ok  tests/test_trim_freeze_owners.py 26.2 s 1079 MB
+ok  tests/test_camera_authority_ws.py 18.4 s 1049 MB
+ok  tests/test_enable_barrier.py 2.8 s 312 MB
+ok  tests/test_realsession_lifecycle.py 2.8 s 310 MB
+cloudgreen: took 1798141884-30of33, 9 parts
+ok  tests/test_rtclient_clock_offset.py 3.8 s 162 MB
+ok  tests/test_park_hub.py 65.0 s 1079 MB
+ok  tests/test_rezero_still.py 9.4 s 741 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-22of33
+ok  tests/test_calstatus_applied.py 31.7 s 1068 MB
+ok  tests/test_real_move.py 43.4 s 1116 MB
+ok  tests/test_report_next.py 12.8 s 793 MB
+ok  tests/test_landed_guard.py 9.7 s 316 MB
+ok  tests/test_calib.py 5.3 s 274 MB
+ok  tests/test_realsession_safety.py 2.6 s 247 MB
+ok  tests/test_relink_rtcore_gate.py 3.9 s 289 MB
+ok  tests/test_tickwarm.py 58.4 s 1086 MB
+ok  tests/test_stop_rests.py 63.5 s 1089 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-30of33
+cloudgreen: the cores were 86 % busy, memory peaked at 2.6 GB
