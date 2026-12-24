@@ -2,7 +2,7 @@
 
 use crate::LEGS;
 use crate::kin::CrankIK;
-use crate::tag_grid::{FILTER_DT_MAX_S, PD_SUBSTEP_S, a_cap, a_cap_at};
+use crate::tag_grid::{FILTER_DT_MAX_S, PD_SUBSTEP_S, a_cap_at};
 
 /// Maximum pre-allocated trajectory samples (60 s @ 800 Hz = 48,000 samples, ~2.3 MB).
 pub const MAX_TRAJ_SAMPLES: usize = 48_000;
@@ -250,10 +250,11 @@ pub fn spline_curvature(p: &[[f64; LEGS]]) -> Vec<[f64; LEGS]> {
 /// updates so 800 Hz execution stays C1-smooth and never trips the 5,000 deg/s² crank guard.
 ///
 /// The invariant that keeps it inside the space the wall gate certified: a stop planned on any tick can be carried out on every later tick.
-/// Each axis owes a deceleration `need` (the least constant one that stops it at its target); the crank-acceleration budget must cover
+/// Each axis owes a deceleration `need` (the least constant one that stops it at its target); the crank-acceleration budget (`budget`) must cover
 /// `sum(gain * need)` on every tick, so an axis that is braking keeps the deceleration it planned with, and an axis that starts, or speeds up,
-/// takes only what is left (`allowances`). The budget does not fall mid-stop: it is planned at the largest spacing ratio the tick stream can
-/// show (`rho_max`, 1 for a steady stream), the board's reading of a spacing that grew being `tag_grid::a_cap_at`.
+/// takes only what is left (`allowances`). It holds at any tick spacing, for the pose of a tick is where the axis stands at that tick's own time
+/// on a path of that acceleration: a stop owes the same on a late tick as on a regular one, and the board, whose reading is a mean of the
+/// acceleration between its frames, never reads more than was planned (`tag_grid`).
 #[derive(Debug, Clone, Copy)]
 pub struct PoseFilter {
     pub x: [f64; LEGS],
@@ -261,17 +262,12 @@ pub struct PoseFilter {
     /// The target of the last `step` (NaN: none): what `brake` stops short of.
     pub(super) tgt: [f64; LEGS],
     /// The spacings the tick stream declares it keeps within, `(least, greatest)` seconds (`with_spacing_window`); `None`: a steady stream, every
-    /// tick the spacing of the last. The stop is planned for the least (`need`) and the budget for their ratio (`a_cap_at`).
+    /// tick the spacing of the last. An axis that must stop within one step sheds what the least of them could ask (`need`), and the budget is what
+    /// their ratio leaves of it (`tag_grid::a_cap_at`).
     pub(super) window: Option<(f64, f64)>,
-    /// How many steps (and brakes) were taken at a spacing outside the declared window: the bound `need` proves holds for the window only, so a
-    /// nonzero count is a stream that broke what it declared. Such a step is planned at its own, shorter spacing (never more credit than it has).
+    /// How many steps (and brakes) were taken at a spacing outside the declared window: a nonzero count is a stream that broke what it declared.
     pub(super) spacing_violations: u64,
     pub(super) shortfalls: u64,
-    /// The spacing of the last step the board was sent (0: none yet). The board reads a step at `a * 2 rho / (1 + rho)`, `rho` this step's spacing
-    /// over this one (`tag_grid`), so a step is also held under `a_cap(dt, dt_prev)`: the safety net for a spacing outside the declared ratio. It
-    /// belongs to the tag stream, not to the filter's state: `reset` moves the pose and keeps it, and the engine tells it the spacing of the ticks the
-    /// filter did not step (`note_spacing`).
-    pub(super) dt_prev: f64,
     /// The crank angles of the last step (what `crank_check` reads the board's second difference against); `None` until the first `step_with`.
     pub(super) hist: Option<super::crank_check::Hist>,
     /// The steps `step_with` took although even the full brake of that step failed the check: the guarantee did not hold there (zero in any test).
@@ -292,15 +288,37 @@ pub struct PoseFilter {
     pub(super) crank_tail: u64,
     /// The tracker's bandwidth (rad/s): `STREAM_OMEGA`, the only bandwidth the daemon's stream runs at.
     omega: f64,
+    /// The crank acceleration its stops are planned within (deg/s^2): the gains near home are only an estimate of those on its way, so a stop verified at
+    /// one spacing can read higher at another, and is planned within what `a_cap_at` leaves for the widest change of spacing declared.
+    pub(super) budget: f64,
+}
+
+/// Where each axis stands and how fast it goes.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Motion {
+    pub x: [f64; LEGS],
+    pub v: [f64; LEGS],
 }
 
 /// One step of `PoseFilter` as `propose` plans it: the target of each axis after this step (`tgt`), the span `dt` it is taken over (clamped to
-/// `FILTER_DT_MAX_S`) and the acceleration each axis would take (`acc`).
+/// `FILTER_DT_MAX_S`) and the motion it ends in (`to`).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Proposal {
     pub tgt: [f64; LEGS],
     pub dt: f64,
-    pub acc: [f64; LEGS],
+    pub to: Motion,
+}
+
+/// How far an axis at speed `v` goes in `dt` of shedding at `a`, and how fast it still goes then: it rests from where it stops.
+pub(super) fn shed(v: f64, a: f64, dt: f64) -> (f64, f64) {
+    if v == 0.0 {
+        return (0.0, 0.0);
+    }
+    if v.abs() <= a * dt {
+        return (0.5 * v * v.abs() / a, 0.0);
+    }
+    let after = v - v.signum() * a * dt;
+    (0.5 * (v + after) * dt, after)
 }
 
 const STREAM_OMEGA: f64 = 135.0; // rad/s (~21 Hz bandwidth)
@@ -322,7 +340,6 @@ impl PoseFilter {
             window: None,
             spacing_violations: 0,
             shortfalls: 0,
-            dt_prev: 0.0,
             hist: None,
             crank_shortfalls: 0,
             crank_limited: 0,
@@ -333,21 +350,23 @@ impl PoseFilter {
             crank_work_max: 0,
             crank_tail: 0,
             omega: STREAM_OMEGA,
+            budget: a_cap_at(1.0),
         }
     }
 
-    /// A filter whose stops are planned for a stream whose every spacing lies in `[least, greatest]` seconds (`greatest` at most
-    /// `FILTER_DT_MAX_S`): the declaration the bound of `need` is proved for. The owner of the stream says it and the filter counts the steps
-    /// that break it (`spacing_violations`). A window that is not finite and ordered is a steady stream.
+    /// A filter for a stream whose every spacing lies in `[least, greatest]` seconds (`greatest` at most `FILTER_DT_MAX_S`). The owner of the
+    /// stream declares it and the filter counts the steps that break it (`spacing_violations`). A window that is not finite and ordered is a
+    /// steady stream.
     pub fn with_spacing_window(least: f64, greatest: f64) -> Self {
         let mut f = Self::new();
         if least.is_finite() && greatest.is_finite() && least > 0.0 && greatest >= least {
             f.window = Some((least, greatest.min(FILTER_DT_MAX_S)));
+            f.budget = a_cap_at(f.rho_max());
         }
         f
     }
 
-    /// The largest ratio of spacing declared (1 for a steady stream): the budget a stop is planned under is `a_cap_at` it.
+    /// The largest ratio of spacing declared (1 for a steady stream), for `tag_grid::a_cap_at`.
     pub(super) fn rho_max(&self) -> f64 {
         self.window.map_or(1.0, |(lo, hi)| (hi / lo).max(1.0))
     }
@@ -369,11 +388,10 @@ impl PoseFilter {
         }
     }
 
-    /// A tick the filter did not step (a Hold, a trajectory) was sent at spacing `dt`: the next step's ratio is to it.
+    /// A tick the filter did not step (a Hold, a trajectory) was sent at spacing `dt`.
     pub fn note_spacing(&mut self, dt: f64) {
         if dt.is_finite() && dt > 0.0 {
             self.count_spacing(dt);
-            self.dt_prev = dt.min(FILTER_DT_MAX_S);
         }
     }
 
@@ -393,11 +411,11 @@ impl PoseFilter {
         let Some(p) = self.propose(target, dt) else {
             return self.x;
         };
-        self.advance(&p, &p.acc)
+        self.advance(&p, &p.to)
     }
 
-    /// What a step would do at the budget the fixed gains and the window give: the targets and allowances, and the acceleration of each axis.
-    /// (Counts the spacing, the shortfalls and drops the dust of an axis at rest, as the step itself does.) `None`: the step is not taken.
+    /// What a step would do under the budget the gains share: the targets, and the motion of each axis at the end of it. (Counts the spacing and
+    /// the shortfalls, as the step itself does.) `None`: the step is not taken.
     pub(super) fn propose(&mut self, target: &[f64; LEGS], dt: f64) -> Option<Proposal> {
         if !dt.is_finite() || dt <= 0.0 {
             return None;
@@ -414,27 +432,36 @@ impl PoseFilter {
             }
         }
         let dt_min = self.dt_min(dt);
-        let lim = self.allowances(&tgt, &active, dt, dt_min);
+        let lim = self.allowances(&tgt, &active, dt_min);
         let lim = self.coordinated(&tgt, &active, &lim, dt_min);
-        let mut acc = [0.0; LEGS];
+        let mut to = Motion {
+            x: self.x,
+            v: self.v,
+        };
         for i in 0..LEGS {
             if !target[i].is_finite() {
+                to.x[i] += self.v[i] * dt;
                 continue;
             }
             if !active[i] {
                 // at its target and still (within `ACTIVE_EPS`): the dust of speed it has is dropped, not steered: it is allowed no acceleration
-                self.v[i] = 0.0;
+                to.v[i] = 0.0;
                 continue;
             }
             let a_max = lim[i];
             let e = target[i] - self.x[i];
             let v = self.v[i];
-            // The fastest speed after this step from which a stop at `a_max` is still feasible for every admissible spacing to come
-            // (`need` has B): B(v', a) <= e - v' dt, solved for v'.
-            let g = dt - 0.5 * dt_min;
-            let d = (e.abs() - a_max * dt_min * dt_min / 8.0).max(0.0);
-            let v_cap = -a_max * g + (a_max * a_max * g * g + 2.0 * a_max * d).sqrt();
-            let v_env = e.signum() * v_cap;
+            let ahead = e * v.signum();
+            if ahead > -AT_TARGET && 2.0 * ahead < v.abs() * dt {
+                // it meets its target before a stop at the end of this step: it stops there, inside it
+                let (by, after) = shed(v, self.need(i, target[i], dt_min).min(a_max), dt);
+                (to.x[i], to.v[i]) = (self.x[i] + by, after);
+                continue;
+            }
+            // The fastest speed `v'` after this step from which a stop at `a_max` still ends at the target: v'^2 / (2 a) <= |e| - (v + v') dt / 2.
+            let half = 0.5 * a_max * dt;
+            let left = 2.0 * e.abs() - e.signum() * v * dt;
+            let v_env = e.signum() * ((half * half + a_max * left).sqrt() - half);
             // (a step longer than `PD_SUBSTEP_S` takes the PD in equal parts: the explicit PD is stable only for `omega dt` < 1)
             let parts = (dt / PD_SUBSTEP_S).ceil().max(1.0);
             let h = dt / parts;
@@ -450,9 +477,10 @@ impl PoseFilter {
             } else {
                 v_pd.max(v_env)
             };
-            acc[i] = ((v_target - v) / dt).clamp(-a_max, a_max);
+            to.v[i] = v + (v_target - v).clamp(-a_max * dt, a_max * dt);
+            to.x[i] += 0.5 * (v + to.v[i]) * dt;
         }
-        Some(Proposal { tgt, dt, acc })
+        Some(Proposal { tgt, dt, to })
     }
 
     /// The allowances of a step, each axis's cut to the share that keeps the axes arriving together (phase synchronization, #1521). Each axis on its
@@ -461,7 +489,7 @@ impl PoseFilter {
     /// own time to go, `lim / |e|`, takes the least of those over the axes, `ratio`, so axis `i` is held to `|e_i| ratio`: remaining distances, speeds
     /// and accelerations stay in the proportion of the distances (the clamped axes of a critically damped tracker are linear in `e`), and the pose
     /// moves along the segment to its target. Never below the deceleration the axis owes (`need`) and never above what the budget allowed, so a
-    /// stop planned stays paid and the fixed-gain estimate of the crank acceleration stays within its budget; the board's own reading, which a cut
+    /// stop planned stays paid and the estimate of the crank acceleration stays within its budget; the board's own reading, which a cut
     /// of a different size on each axis can raise where terms that cancelled no longer do, is what `crank_check` verifies on every step.
     fn coordinated(
         &self,
@@ -522,14 +550,10 @@ impl PoseFilter {
         })
     }
 
-    /// Takes the step `p` with the accelerations `acc` (velocity first, then position).
-    pub(super) fn advance(&mut self, p: &Proposal, acc: &[f64; LEGS]) -> [f64; LEGS] {
-        for i in 0..LEGS {
-            self.v[i] += acc[i] * p.dt;
-            self.x[i] += self.v[i] * p.dt;
-        }
+    /// Takes the step `p`, to the motion `to`.
+    pub(super) fn advance(&mut self, p: &Proposal, to: &Motion) -> [f64; LEGS] {
+        (self.x, self.v) = (to.x, to.v);
         self.tgt = p.tgt;
-        self.dt_prev = p.dt;
         self.x
     }
 
@@ -553,7 +577,7 @@ impl PoseFilter {
         }
         let dt_min = self.dt_min(dt);
         let tgt = self.tgt;
-        let mut lim = self.allowances(&tgt, &active, dt, dt_min);
+        let mut lim = self.allowances(&tgt, &active, dt_min);
         if sigma < 1.0 {
             for i in 0..LEGS {
                 let need = self.need(i, tgt[i], dt_min).min(lim[i]);
@@ -563,71 +587,47 @@ impl PoseFilter {
         let lim = self.coordinated_brake(&tgt, &active, &lim, dt_min);
         let mut moving = false;
         for i in 0..LEGS {
-            let shed = (lim[i] * dt).min(self.v[i].abs());
-            let v = self.v[i] - self.v[i].signum() * shed;
+            let (by, v) = shed(self.v[i], lim[i], dt);
+            self.x[i] += by;
             if v.abs() <= STOPPED_V {
                 self.v[i] = 0.0;
             } else {
                 self.v[i] = v;
                 moving = true;
             }
-            self.x[i] += self.v[i] * dt;
         }
-        self.dt_prev = dt;
         (self.x, !moving)
     }
 
-    /// The least constant deceleration (mm/s^2, deg/s^2) with which axis `i`, at its pose and speed, is feasibly stopped at `target`,
-    /// for steps no shorter than `dt_min`: what the stop planned on an earlier tick owes this tick. Unknown, behind it, or beyond
-    /// `STREAM_A_MAX`: the whole of it, or the one step's stop `v / dt_min` where that is less.
-    ///
-    /// The bound of a stop. A stop at deceleration `a` is a run of steps `h_k` (velocity first, then position, as `step` and `brake` take it); every
-    /// step but the last sheds `a h_k`, and the last, shorter than a full one, sheds the `w < a h_N` that is left and moves nothing. The distance is
-    /// `(v^2 - w^2) / (2a) - (a / 2) * sum h_k^2` over the full steps, and they shed `sum h_k = (v - w) / a`. With every `h_k >= dt_min` the sum of
-    /// squares is at least `dt_min (v - w) / a`, so the distance is at most `f(w) = (v^2 - w^2) / (2a) - dt_min (v - w) / 2`, greatest at
-    /// `w = a dt_min / 2` (below `v`, as `need` keeps `a <= v / dt_min`): the supremum, reached by a run of steps all `dt_min` and a last one that leaves
-    /// that `w`, is
-    ///     B(v, a) = (v - a dt_min / 2)^2 / (2a) = v^2 / (2a) - v dt_min / 2 + a dt_min^2 / 8
-    /// whatever the steps in between are, long or short, in any order; no longest spacing enters. (Not a margin to spare: `B` is exact, so the
-    /// stop of a planned tick owes the next tick exactly the deceleration it was planned at, `need = lim`, and `allowances` must pay it whole.) A step `h >= dt_min` taken at deceleration `a` from a state with
-    /// `B(v, a) <= e` leaves one with `B(v', a) <= e'`, for `B(v) - B(v') = h (v + v') / 2 - a h dt_min / 2` and `e - e' = v' h`, so
-    /// `(B(v) - B(v')) - (e - e') = (v - v') (h - dt_min) / 2 >= 0`: a stop planned on one tick is feasible on every later tick, for every
-    /// sequence of spacings no shorter than `dt_min`. Its smaller root in `a` is returned.
+    /// The least constant deceleration (mm/s^2, deg/s^2) with which axis `i`, at its pose and speed, stops at `target`: `v^2 / (2 e)`, what the stop
+    /// planned on an earlier tick owes this tick. The pose sent on a tick is where that stop stands at the tick's own time, so it owes the same
+    /// whatever the spacings are. Unknown, behind it, or nearer than the axis can stop: the stop of one step, `v / dt_min`, up to
+    /// `STREAM_A_MAX`.
     fn need(&self, i: usize, target: f64, dt_min: f64) -> f64 {
         self.stop(i, target, dt_min).0
     }
 
     /// `need`, and whether that stop is feasible at all: `false` where no deceleration up to `STREAM_A_MAX` ends the axis at its target (it is at
-    /// or past the target at a speed one step cannot shed, or the target is nearer than `B(v, STREAM_A_MAX)`). `need` is capped, so on its own it
+    /// or past the target at a speed one step cannot shed, or nearer than its shortest stop). `need` is capped, so on its own it
     /// hides such a stop: whenever the budget pays the cap, `lim == need` and the axis still goes past (#1514). `shortfalls` counts it.
     pub(super) fn stop(&self, i: usize, target: f64, dt_min: f64) -> (f64, bool) {
         let v = self.v[i].abs();
         if v <= ACTIVE_EPS || !target.is_finite() {
             return (0.0, true);
         }
-        // Never more than one step's stop: at `v / dt_min` the speed is shed in any step no shorter than `dt_min`, moving nothing, so
-        // a speed that is dust (an axis at its target, left a tick behind by another's stop) is owed dust, not the whole of `STREAM_A_MAX`.
+        let e = (target - self.x[i]) * self.v[i].signum() + AT_TARGET;
+        let a = STREAM_A_MAX[i];
+        if v * v <= 2.0 * a * e {
+            return (v * v / (2.0 * e), true);
+        }
+        // a speed that is dust (an axis at its target, left a tick behind by another's stop) is owed dust, not the whole of `STREAM_A_MAX`
         let one_step = v / dt_min;
-        let a = STREAM_A_MAX[i].min(one_step);
-        let e = (target - self.x[i]) * self.v[i].signum();
-        // (a stop at `a` that is the one step's stop is feasible whatever `e` is; one capped at `STREAM_A_MAX` is, only if `B(v, a) <= e`)
-        let capped = STREAM_A_MAX[i] < one_step;
-        if e <= 0.0 {
-            return (a, !capped);
-        }
-        let e0 = e + 0.5 * v * dt_min;
-        let disc = e0 * e0 - 0.25 * dt_min * dt_min * v * v;
-        if disc < 0.0 {
-            return (a, !capped);
-        }
-        let root = v * v / (e0 + disc.sqrt());
-        // (a stop planned on the whole of `STREAM_A_MAX` is at equality by design, `root == a` to rounding: `BUDGET_EQUALITY`, as in `allowed`)
-        (root.min(a), !capped || root <= a * (1.0 + BUDGET_EQUALITY))
+        (one_step.min(a), one_step <= a)
     }
 
     /// The crank acceleration (deg/s^2) a pose acceleration `acc` (mm/s^2 for the three linear axes, deg/s^2 for the three angular) is estimated to
-    /// ask of any one crank: the fixed gains times `|acc|`, summed. An estimate of the first-order term at one pose; the board's own reading, which
-    /// holds the gain where the pose is and the curvature too, is what `crank_check` verifies.
+    /// ask of any one crank: the gains times `|acc|`, summed. An estimate of the first-order term; the board's own reading, which holds the gain
+    /// where the pose is and the curvature too, is what `crank_check` verifies.
     pub(super) fn crank_accel_est(&self, acc: &[f64; LEGS]) -> f64 {
         (0..LEGS).map(|j| GAINS_FIXED[j] * acc[j].abs()).sum()
     }
@@ -653,7 +653,7 @@ impl PoseFilter {
         for i in 0..LEGS {
             active[i] = self.v[i].abs() > ACTIVE_EPS || (tgt[i] - self.x[i]).abs() > ACTIVE_EPS;
         }
-        let lim = self.allowed(tgt, &active, self.budget(dt, self.dt_prev), dt_min);
+        let lim = self.allowed(tgt, &active, dt_min);
         // the acceleration along `dir` the allowances give: axis `i` takes `a |dir_i| / scale_i`
         let mut a = f64::INFINITY;
         for i in 0..LEGS {
@@ -670,13 +670,6 @@ impl PoseFilter {
         t.max(own)
     }
 
-    /// The crank-acceleration budget of a step of spacing `dt` after one of `dt_prev` (deg/s^2).
-    pub(super) fn budget(&self, dt: f64, dt_prev: f64) -> f64 {
-        QDD_BUDGET
-            .min(a_cap_at(self.rho_max()))
-            .min(a_cap(dt, dt_prev))
-    }
-
     /// The deceleration of each axis in the gentlest stop that still ends at the last target (`need`; for an axis with no target, the one step's stop).
     pub(super) fn planned_stop(&self, tgt: &[f64; LEGS], dt_min: f64) -> [f64; LEGS] {
         std::array::from_fn(|i| {
@@ -691,15 +684,8 @@ impl PoseFilter {
     /// Per-axis acceleration allowances (mm/s^2, deg/s^2) such that, with each axis allowed at least its `need`, the `active` axes together stay
     /// within the crank-acceleration budget: the rest of the budget is shared by the active axes in one proportion of what they could use above
     /// their need. An axis that starts or speeds up gets only that; one that is braking is never taken below what it owes.
-    fn allowances(
-        &mut self,
-        tgt: &[f64; LEGS],
-        active: &[bool; LEGS],
-        dt: f64,
-        dt_min: f64,
-    ) -> [f64; LEGS] {
-        let budget = self.budget(dt, self.dt_prev);
-        let lim = self.allowed(tgt, active, budget, dt_min);
+    fn allowances(&mut self, tgt: &[f64; LEGS], active: &[bool; LEGS], dt_min: f64) -> [f64; LEGS] {
+        let lim = self.allowed(tgt, active, dt_min);
         for i in 0..LEGS {
             if active[i] {
                 let (need, feasible) = self.stop(i, tgt[i], dt_min);
@@ -711,13 +697,7 @@ impl PoseFilter {
         lim
     }
 
-    fn allowed(
-        &self,
-        tgt: &[f64; LEGS],
-        active: &[bool; LEGS],
-        budget: f64,
-        dt_min: f64,
-    ) -> [f64; LEGS] {
+    fn allowed(&self, tgt: &[f64; LEGS], active: &[bool; LEGS], dt_min: f64) -> [f64; LEGS] {
         let mut need = [0.0; LEGS];
         let mut room = [0.0; LEGS];
         for i in 0..LEGS {
@@ -727,19 +707,19 @@ impl PoseFilter {
             }
         }
         let owed = self.crank_accel_est(&need);
-        if owed > budget * (1.0 + BUDGET_EQUALITY) {
-            // not payable (a target that jumped, a budget that fell): all the budget goes to the stops, in proportion to what they owe
-            return need.map(|n| n * (budget / owed));
+        if owed > self.budget * (1.0 + BUDGET_EQUALITY) {
+            // not payable (a target that jumped): all the budget goes to the stops, in proportion to what they owe
+            return need.map(|n| n * (self.budget / owed));
         }
-        if owed >= budget {
-            // A stop planned at the whole budget owes the next tick the whole budget: `B` is exact (see `need`), so `owed == budget` is the
-            // design, and rounding puts it on either side. Cutting the stop by the rounding (`budget / owed`, one part in 1e-12) leaves
+        if owed >= self.budget {
+            // A stop planned at the whole budget owes the next tick the whole budget (`need` is exact), so `owed == budget` is the design, and
+            // rounding puts it on either side. Cutting the stop by the rounding (`budget / owed`, one part in 1e-12) leaves
             // the next tick a little more to stop, which cuts it more: the cut grew from 1e-12 to 7e-4 over one stop (#1495). Paid whole.
             return need;
         }
         let pool = self.crank_accel_est(&room);
-        let s = if pool > budget - owed {
-            (budget - owed) / pool
+        let s = if pool > self.budget - owed {
+            (self.budget - owed) / pool
         } else {
             1.0
         };
@@ -755,20 +735,19 @@ impl PoseFilter {
     }
 }
 
-/// The Jacobian gains the budget shares by (deg/mm for x, y, z, deg/deg for roll, pitch, yaw): those near home, not a bound over the motion space.
+/// The gains the budget is shared by (deg/mm for x, y, z, deg/deg for roll, pitch, yaw): those near home, not a bound over the motion space.
 const GAINS_FIXED: [f64; LEGS] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60];
-
-/// The combined crank-acceleration budget of a stream step (deg/s^2): 72% of the guard, the margin the filter's own estimate needs.
-const QDD_BUDGET: f64 = 3600.0;
 
 /// How far (relative) the crank acceleration the planned stops owe may stand above the budget and still be paid whole: rounding, not a change
 /// in the budget (the stops' arithmetic has errors of 1e-15 per tick; 1e-9 is six orders above, and nothing real changes the budget by that
-/// little: the guard stands 40% over it).
+/// little: the guard stands 14% over it).
 pub(super) const BUDGET_EQUALITY: f64 = 1e-9;
 
-/// A braking axis at or under this speed (`PoseFilter::is_moving`'s threshold) has stopped: a brake held under `a_cap` sheds a fraction of the
-/// speed a step and would otherwise approach zero for ever.
+/// A braking axis at or under this speed (`PoseFilter::is_moving`'s threshold) has stopped.
 pub(super) const STOPPED_V: f64 = 1e-3;
+
+/// How near its target (mm, deg) a stop ends that ends at it: above what the arithmetic of a pose rounds, under anything a crank follows.
+const AT_TARGET: f64 = 1e-10;
 
 /// An axis with a speed or a distance to its target above this (mm, deg, per second) counts as one the acceleration budget is shared among.
 const ACTIVE_EPS: f64 = 1e-6;
