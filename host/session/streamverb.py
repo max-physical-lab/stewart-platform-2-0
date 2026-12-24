@@ -18,7 +18,7 @@ def stream(live, page, msg: dict) -> None:
     stream budget holds where it rests. Every target is walked on the simulation's wall (host/served/realwall.py: the same Safety) and the host
     follows only what the walk certified, through the simulation's filter (its budget at the setpoint's own pose, as the simulation's: a
     target past what it holds is stopped short there, never refused whole). A running stream takes the new target; otherwise it is anchored
-    where the host rests (outside the wall: refused, as the simulation's) and installed (live.drive)."""
+    where the host rests (outside the wall: refused, as the simulation's), installed (live.drive), and only then fed by the wall."""
     if (why := zerogate.drive_gate(live)) is not None:  # (a running stream's next target too)
         raise ValueError(f"stream: {why}")
     target = as_pose(msg.get("target"))
@@ -54,11 +54,11 @@ def stream(live, page, msg: dict) -> None:
     if omega is not None:
         filt.omega = omega
     mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
-    wall.anchor(mode, since)
+    wall.anchor(since)
     live.drive(
         page, mode, None, since, epoch
     )  # (the mode's own label: the frames say Stream, and a Hold after it keeps it)
-    wall.stream(target)
+    wall.feed(mode, target)
 
 
 def _filter(session, since):
