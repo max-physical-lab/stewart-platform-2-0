@@ -531,13 +531,26 @@ def jobs(v: dict, total: int, per: int = 4, **kw) -> list[dict]:
     return [{"v": v, "seed": s, "first": s * per, "n": per, **kw} for s in range(math.ceil(total / per))]
 
 
+FROM_MM = 10.0
+
+
+def valid(m: dict) -> bool:
+    """Whether the move began with the ball where it belongs, the middle. After a loss the bench puts the ball back on a plate that may still be tilted,
+    and it can be gone again before the next move: that is the loss before once more, no move of its own."""
+    return math.hypot(*m["from"]) <= FROM_MM
+
+
 def summary(moves: list[dict]) -> dict:
-    """Contacts first, then the overshoot."""
+    """Contacts first, then the overshoot; over the moves that are `valid`."""
+    told, moves = len(moves), [m for m in moves if valid(m)]
+    if not moves:
+        return {"moves": 0, "left_out": told}
     c = [m for m in moves if m["contact"]]
     by = {R: [m for m in moves if m["R"] == R] for R in sorted({m["R"] for m in moves})}
     pc = lambda key, q: round(float(np.percentile([m[key] for m in moves], q)), 1)
     return {
         "moves": len(moves),
+        "left_out": told - len(moves),  # (began away from the middle: `valid`)
         "contacts": len(c),
         "lost": sum(m["lost"] for m in moves),
         "on_the_way_out": sum(m["leg"] == "out" for m in c),
