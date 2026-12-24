@@ -175,19 +175,31 @@ fn reach_edge(ik: &CrankIK) -> f64 {
 /// was made anew toward the target of the tick, the ladder's levels of two ticks were not the same steps, and from 0.26 mm of the edge on no stop
 /// held: the reading climbed to 5357 deg/s^2 and tripped the guard (the engine-level case of `pose_filter_edges`).
 fn edge_approach(spacing: Spacing) -> Run {
-    edge_approach_within(spacing, WORK_IK)
+    edge_approach_within(spacing, 0.002, WORK_IK)
 }
 
-/// `edge_approach` with the tick's verification work set to `work_ik` solves.
-fn edge_approach_within(spacing: Spacing, work_ik: u64) -> Run {
+/// `edge_approach` that ends `short` mm from the edge, with the tick's verification work set to `work_ik` solves.
+fn edge_approach_within(spacing: Spacing, short: f64, work_ik: u64) -> Run {
     let ik = symmetric_ik();
-    let near = reach_edge(&ik) - 0.002;
+    let near = reach_edge(&ik) - short;
     let (least, greatest) = filter_spacing_window(800.0);
     let (f, dt_at): (_, Box<dyn Fn(usize) -> f64>) = match spacing {
         Spacing::Steady => (PoseFilter::new(), Box::new(|_| 1.0 / 800.0)),
         Spacing::Fixed(dt) => (
             PoseFilter::with_spacing_window(least, greatest),
             Box::new(move |_| dt),
+        ),
+        Spacing::Any(lo, hi) => (
+            PoseFilter::with_spacing_window(least, greatest),
+            Box::new(move |k| lo + (hi - lo) * (k as f64 * 0.618_034).fract()),
+        ),
+        Spacing::Stalls(dt) => (
+            PoseFilter::with_spacing_window(least, greatest),
+            Box::new(move |k| match k % 50 {
+                48 => dt,
+                49 => least,
+                _ => 1.0 / 800.0,
+            }),
         ),
     };
     // the stream's time is its own: the same 2.25 s of smoothstep and 0.5 s of rest at any spacing
@@ -204,12 +216,16 @@ fn edge_approach_within(spacing: Spacing, work_ik: u64) -> Run {
 }
 
 /// The spacings an approach is streamed at.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 enum Spacing {
     /// 800 Hz, no declared window.
     Steady,
     /// The window, one spacing (s).
     Fixed(f64),
+    /// The window, every tick another spacing between the two (s).
+    Any(f64, f64),
+    /// The window, 800 Hz with a tick this late (s) every 50, and the next at the least spacing.
+    Stalls(f64),
 }
 
 #[test]
@@ -249,7 +265,7 @@ fn an_approach_to_the_edge_of_the_reach_never_loses_its_stop_plan() {
         0,
         "a step's stop was not verified at 800 Hz"
     );
-    let free = edge_approach_within(Spacing::Steady, 1_000_000);
+    let free = edge_approach_within(Spacing::Steady, 0.002, 1_000_000);
     assert_eq!(
         free.filter.crank_budget_out(),
         0,
@@ -281,7 +297,7 @@ fn an_approach_to_the_edge_of_the_reach_never_loses_its_stop_plan() {
 #[test]
 fn a_tick_whose_work_runs_out_takes_the_plans_step_and_stays_under_the_guard() {
     const SMALL: u64 = 200;
-    let r = edge_approach_within(Spacing::Steady, SMALL);
+    let r = edge_approach_within(Spacing::Steady, 0.002, SMALL);
     eprintln!(
         "work {SMALL}: x {:.3} mm, budget out {}, work max {}, tail {}",
         r.filter.x[0],
@@ -372,6 +388,26 @@ fn an_approach_to_the_edge_at_every_steady_spacing_of_the_window_never_trips() {
     }
 }
 
+/// Nor at spacings that change from tick to tick, or stall, up to the margin the certified space keeps from the edge. (Within half a millimetre of
+/// the edge a spacing that changes can still trip, #1518: a crank's acceleration there varies too much within one step.)
+#[test]
+fn an_approach_to_the_certified_margin_at_changing_spacings_never_trips() {
+    let any = [(1.2, 1.3), (0.9, 1.7), (0.7, 2.5), (0.63, 25.0)];
+    let any = any.map(|(lo, hi)| Spacing::Any(lo * 1e-3, hi * 1e-3));
+    let stalls = [2.5, 5.0, 12.5, 25.0].map(|ms| Spacing::Stalls(ms * 1e-3));
+    for spacing in any.into_iter().chain(stalls) {
+        let r = edge_approach_within(spacing, CERTIFIED_MARGIN, WORK_IK);
+        assert_eq!(r.trip, None, "{spacing:?}: the guard tripped");
+        assert!(
+            r.peak <= A_G * (1.0 + 1e-9),
+            "{spacing:?}: read {:.0}",
+            r.peak
+        );
+        assert_eq!(r.filter.crank_shortfalls(), 0, "{spacing:?}");
+        assert_eq!(r.left, 0, "{spacing:?}: the stream left the reach");
+    }
+}
+
 /// A brake (the stream expired or was held) taken at any tick of the approach stops the filter under the guard, short of the target, whichever
 /// of the plan's steps it is made of.
 #[test]
@@ -429,11 +465,11 @@ fn a_brake_from_any_tick_of_the_edge_approach_stops_under_the_guard() {
 /// The error ball E of the certified space (`space/error.py` `ERR`, 1.5 mm of tip): a certified pose is feasible with every pose within E of it.
 const CERTIFIED_MARGIN: f64 = 1.5;
 
-/// A stream toward a target across the edge of the reach, from a rest at some distance from it: the filter (the runtime spacing window: its plans
-/// are read under the cap of the widest ratio any spacing can raise a reading to) stops short of the edge and holds still, with no trip and no
-/// crossing, where main's first step from 10 um or more away landed in the edge's steep band and tripped the guard (#1504). The band it will not
-/// enter is under E, the margin the certified space keeps from the edge, so a certified pose is never one it cannot reach. Measured on this rig
-/// (800 Hz, the window of `filter_spacing_window`): from 3 mm it goes on to 0.994 mm and stops; from 1 mm or less it hardly moves.
+/// A stream toward a target across the edge of the reach, from a rest at some distance from it: the filter (the runtime spacing window) stops short of
+/// the edge and holds still, with no trip and no crossing, where main's first step from 10 um or more away landed in the edge's steep band and tripped
+/// the guard (#1504). The band it will not enter is under E, the margin the certified space keeps from the edge, so a certified pose is never one it
+/// cannot reach. Measured on this rig (800 Hz, the window of `filter_spacing_window`): from 3 mm it goes on to 0.138 mm and stops, from 1 mm to 0.113,
+/// from 0.5 to 0.103.
 #[test]
 fn the_filter_stops_short_of_the_edge_by_less_than_the_certified_margin() {
     let ik = symmetric_ik();

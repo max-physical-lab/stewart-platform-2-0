@@ -1,9 +1,9 @@
 //! What the board reads of the pose filter when the tag spacing changes (max-physical-lab/stewart-platform-2-0#1309, #1485).
 //!
 //! The board (`accel_check`, `firmware/g474/core/fw_admit.c`) takes `v = dq / s` over the spacing `s` of the tags it is sent and reads
-//! `|v2 - v1| / ((s1 + s2) / 2)`. The pose filter steps `v += a dt; x += v dt`, so the board reads `a * 2 rho / (1 + rho)`, `rho = s / s_prev`: twice the
-//! filter's own acceleration when a spacing grows without bound. `PoseFilter::step` and `brake` plan under `tag_grid::a_cap`, which divides that
-//! factor out; this file holds them to it.
+//! `|v2 - v1| / ((s1 + s2) / 2)`: of poses that are samples of one path, a mean of that path's acceleration, whatever the spacings are. (Of a filter that
+//! steps `v += a dt; x += v dt` it reads `a * 2 rho / (1 + rho)`, `rho = s / s_prev`: up to twice its acceleration when a spacing grows.) `PoseFilter::step`
+//! and `brake` send samples of the path they plan; this file holds them to it.
 //!
 //! The plant is the one the filter's own budget is written against: a crank whose angle is the worst-case Jacobian row on the pose (0.50 deg/mm on each
 //! linear axis, 2.60 deg/deg on each angular, all the same sign), so that a pose acceleration read through it is the filter's estimate of it, and a
@@ -27,7 +27,7 @@ fn crank_deg(pose: &[f64; LEGS]) -> f64 {
 #[derive(Debug)]
 struct Reading {
     peak: f64,
-    /// The reading at the steps whose spacing grew by `rho >= 2`: where the cap binds.
+    /// The reading at the steps whose spacing grew by `rho >= 2`.
     at_rise: f64,
 }
 
@@ -60,7 +60,7 @@ const TARGET: [f64; LEGS] = [400.0, 400.0, 400.0, 80.0, 80.0, 80.0];
 const TARGET_UNEQUAL: [f64; LEGS] = [400.0, 400.0, 400.0, 100.0, 100.0, 100.0];
 const WARM: usize = 8;
 
-/// A spacing sequence: `WARM` tags at its first spacing (the board's reference and the filter's `dt_prev`), then the sequence.
+/// A spacing sequence: `WARM` tags at its first spacing (the board's reference), then the sequence.
 fn with_warmup(seq: &[f64]) -> Vec<f64> {
     let mut s = vec![seq[0]; WARM];
     s.extend_from_slice(seq);
@@ -195,10 +195,10 @@ fn a_brake_never_reads_over_the_budget_at_any_spacing_change() {
     }
 }
 
-/// The cap is what holds, not a budget so small that nothing could exceed it: a spacing that grows 2x or more is read AT `A_G`, because the
-/// filter plans every axis at its limit (13770 deg/s^2 of estimate against a cap of at most `A_G`), and the 16x rise reads there too.
+/// The budget is what holds, not one so small that nothing could exceed it: a spacing that grows 2x or more is read AT `A_G`, because the
+/// filter plans every axis at its limit (13770 deg/s^2 of estimate against a budget of `A_G`), and the 16x rise reads there too.
 #[test]
-fn the_cap_binds_where_the_spacing_grows() {
+fn the_budget_binds_where_the_spacing_grows() {
     for (name, seq) in sequences()
         .into_iter()
         .filter(|(n, _)| n.starts_with("rise") || n.starts_with("alternating"))
@@ -206,27 +206,25 @@ fn the_cap_binds_where_the_spacing_grows() {
         for (kind, r) in [("step", step_reading(&seq)), ("brake", brake_reading(&seq))] {
             assert!(
                 r.at_rise >= 0.99 * A_G,
-                "{kind}, {name}: the rise reads {:.1}, the cap is A_G {A_G:.1}",
+                "{kind}, {name}: the rise reads {:.1}, the budget is A_G {A_G:.1}",
                 r.at_rise
             );
         }
     }
 }
 
-/// The reading of a steady spacing is the filter's own budget: 3600 deg/s^2 for a step (`QDD_BUDGET`), under `A_G`, so the cap costs a steady
-/// stream nothing.
+/// A steady spacing reads the whole of the budget too, at any spacing: what the filter plans is what the board reads.
 #[test]
-fn a_steady_spacing_is_not_slowed_by_the_cap() {
+fn a_steady_spacing_reads_the_whole_budget() {
     for s in [312.5 * US, 1250.0 * US, 5000.0 * US] {
         let r = step_reading(&repeat(s, 60));
-        assert!((r.peak - 3600.0).abs() < 1.0, "steady {s}: {:.1}", r.peak);
+        assert!((r.peak - A_G).abs() < 1.0, "steady {s}: {:.1}", r.peak);
     }
 }
 
-/// A spacing the filter was not stepped over (a hold, a trajectory) is the one the next step's ratio is to: the board's previous spacing, whatever
-/// produced the angle.
+/// The first step after a stretch the filter was not stepped over (a hold, a trajectory), at whatever spacing, is read within the budget.
 #[test]
-fn a_spacing_noted_between_streams_is_the_one_the_next_step_is_capped_against() {
+fn the_first_step_after_a_held_stretch_reads_within_the_budget() {
     let lo = 312.5 * US;
     let hi = 5000.0 * US;
     let mut f = PoseFilter::new();
@@ -255,8 +253,7 @@ fn a_spacing_noted_between_streams_is_the_one_the_next_step_is_capped_against() 
         r.peak
     );
     assert!(
-        r.at_rise >= 0.99 * A_G,
-        "the rise (16x) reads {:.1}",
-        r.at_rise
+        r.at_rise > 0.0,
+        "premise: the spacing rises at the first step"
     );
 }
