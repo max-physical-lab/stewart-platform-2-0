@@ -119,20 +119,20 @@ KF_TUNABLE = (
     "bias_walk",
     "bias_max",
     "roll_max",
-    "gain_max",
+    "answer_max",
     "adapt_scale",
 )  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
 
 def trial_overrides(text: str) -> dict[str, float]:
     """A trial's `ctl` ('k=v,…') as overrides of ControlSpec (TUNABLE) and KFSpec (KF_TUNABLE). ValueError: not one of those,
-    or not a positive number (rest, rest_lean, plan and roll_max may be 0: off; share is below 1)."""
+    or not a positive number (rest, rest_lean, plan, roll_max and answer_max may be 0: off; share is below 1)."""
     out = overrides(text)
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
         if not (
-            math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan", "roll_max", "gain_max")))
+            math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan", "roll_max", "answer_max")))
         ):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
         if k == "share" and not v < 1:
@@ -318,20 +318,20 @@ class Balancer:
 
     def _want(self, t: float, est: dict) -> np.ndarray:
         """u, the tilt the law wants from an estimate (inside the cap's disk)."""
-        b, r, rd, f0, f1, f2 = est["bias"], self.r, 0.0, 0.0, 0.0, 0.0
+        r, rd, f0, f1, f2 = self.r, 0.0, 0.0, 0.0, 0.0
         self._way(t, est)
+        b, roll, answer = est.get("led") or (est["bias"], 0.0, 1.0)
         if (way := self.way) is not None:
-            tau, (roll, gain) = t - self.way_t0, est.get("told", (0.0, 0.0))
+            tau = t - self.way_t0
             r, rd = way.at(tau)[:2]
-            ahead = (way.at(tau + self.lag + n / self.omega) for n in range(3))
-            f0, f1, f2 = ((at[2] - resistance(at[1], roll)) / (1 + gain) for at in ahead)
-            b = (b - resistance(est["vel"], roll)) / (1 + gain)
+            f0, f1, f2 = (at[2] - resistance(at[1], roll) for at in (way.at(tau + self.lag + n / self.omega) for n in range(3)))
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
         if way is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
-        u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
+        x1, a = self.x1 * answer, self.a * answer
+        u = (f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (x1 + b - f1) + K[3] * (a + b - f0))) / answer
         return _clip(u, self.a_cap)
 
     def __call__(self, t: float, est: dict) -> np.ndarray:

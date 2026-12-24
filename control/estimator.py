@@ -20,14 +20,15 @@ hw/ballsample.py), so |bias| ≤ `bias_max`, their sum. What the frames show bey
 A ball that sticks can need more: its breakaway (`roll_s`) and the lean are up to 860 mm/s². There the law ends at a finite tilt, and the
 ball rests farther off its target, 0.073 mm for each mm/s² past the bound (19 mm for the worst ball of the range): a slow offset, not a lost ball.
 
-**The resistance of a rolling ball is learnt.** It always points against the motion, so in the bias it turns with the ball and is always late: a
-tennis ball (113 mm/s²) going round a path stays 6–8 mm off it for that alone (docs/balance-limits.md). The base's lean does not turn. So while
-the ball rolls (ROLLS), a least-squares fit over its last ROLL_S of rolling splits what the tilt does not explain into a lean and a resistance,
-`roll`. In a ball that has rolled only one way the two cannot be told apart: all of it counts as lean. Nothing is known of a ball beforehand: `roll`
-starts at 0 with each new one. On a circle a plate later than the input model reads as less resistance, and what is learnt there stands for both.
-Along a path (`predict`'s `rolls`) the input is told the resistance (`told`, `resistance`) and b holds the rest; `state` gives their sum as the bias, and
-`told`, with which the law looks ahead. Off a path nothing is told, and the filter is the one that learns none: a move to a point or a push is over
-in a second, too short to gain by it, and on a plate that is 40 ms late the first guess of a new ball's resistance made a push a fifth too slow.
+**What of the bias is the ball's own.** Its resistance to rolling turns with its motion, and what it answers the tilt more or less than the model says
+turns with the tilt. In b both are always late: a tennis ball going round a path stays 6–8 mm off it for its resistance alone (docs/balance-limits.md).
+So the filter fits the two and the plate's level to what it saw of the rolling ball (control/ballfit.py; `state`'s `fit`), at all times and with nothing
+known of a ball beforehand. The bias answers a change LAG later, and is held against the motion and the tilt of that long ago. On a circle a plate
+later than the input model reads as less resistance, and what is learnt there stands for both.
+
+Along a path (`predict`'s `led`) b is turned with the motion and the tilt as the fit says, so only what the fit does not know is late; `state`'s `led` tells
+the law b without these two parts, which the law reckons for the way ahead. b goes on where it was when a path begins or is left, and when the fit changes.
+Off a path b is the bias alone: a move to a point or a push is over in a second, too short to gain by it.
 
 Frames come `latency` s after their exposure. The filter keeps its history
 over the last HISTORY s of host ticks; a frame rewinds to its exposure time,
@@ -46,16 +47,16 @@ from operator import itemgetter
 import numpy as np
 
 from control import kfkernel
+from control.ballfit import BallFit, Fit
 from core.angle import DEG
 from core.units import G_MM
 
 HISTORY = 0.15  # s of ticks kept (> the camera latency)
 NOISE_GAP = 0.1  # s without a frame: the noise estimate starts again from the next ones
 NOISE_CLIP = 4.0  # × r: the most one frame's scatter counts (a Gaussian one is clipped past 2σ, 4.6 % of them; the mean it keeps is 0.92 of σ²)
-ROLLS = 60.0  # mm/s: a ball this fast rolls for certain: its resistance counts in full, and is learnt; at half of it and less it counts for nothing
-ROLL_S = 8.0  # s of rolling that the resistance is learnt from
-ROLL_FREE_S = 0.3  # s of rolling as the model has it that count as seen of a new ball: its first turn does not swing what is learnt
-ROLL_FREE_A = 500.0  # mm/s², the tilt it is taken to have rolled on then
+ROLLS = 60.0  # mm/s: a ball this fast rolls for certain, and its resistance counts in full; at half of it and less it counts for nothing
+LAG = 0.12  # s from a change of what the tilt does not explain to the bias' answer (half of it: a frame's age, and the filter's three poles)
+SETTLES = 0.15  # s of free rolling before the bias tells of it alone
 _TIME = itemgetter(0)
 
 
@@ -69,9 +70,8 @@ class KFSpec:
     #   level error and a steady load go there; control/balancer.py)
     bias_max: float = 600.0  # mm/s², the most the bias may hold (the module docstring)
     roll_max: float = 400.0  # mm/s², the most resistance that is learnt (the worst ball's, hw/ballsample.py; 0: none)
-    gain_max: float = (
-        0.35  # the most that a ball is learnt to answer the tilt more or less than the model says, a share (0: none)
-    )
+    answer_max: float = 0.35  # the most a ball is learnt to answer the tilt more or less than the model says (0: none)
+    free_mm: float = 112.0  # mm: a ball farther from the plate's centre may touch its rail (host/base/tracking.py RAIL_MM), and teaches nothing
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
     adapt: float = (
@@ -101,8 +101,9 @@ def resistance(v, roll: float) -> np.ndarray:
     return np.asarray(v, float) * (-roll * min(1.0, 2 * s / ROLLS - 1) / s)
 
 
-def _dot(p: complex, q: complex) -> float:
-    return p.real * q.real + p.imag * q.imag
+def _own(fit: Fit, v, a) -> np.ndarray:
+    """(2,) mm/s²: what the ball's own two numbers add to the input a at the velocity v."""
+    return resistance(v, fit.roll) + (fit.answer - 1) * a
 
 
 class BallKF:
@@ -111,25 +112,16 @@ class BallKF:
         self.x: np.ndarray | None = None  # (2 axes, 3 states)
         self.P = np.zeros((3, 3))
         self.t = 0.0
-        self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
+        self.hist: deque = deque()  # (t, x, P, a over the step that starts at t, d: what x's bias was turned by at t)
+        self.led: tuple | None = None  # along a path: the (velocity, input) that the bias was turned to last
+        self.fit, self.free = BallFit(spec.roll_max, spec.answer_max), 0.0  # s the ball has been rolling freely
         self.seen = -np.inf  # exposure time of the last frame with the ball
         self._r0 = (
             spec.meas_mm**2 / spec.adapt_scale**2
         )  # mm²: where r rests, so the gain starts at meas_mm's (adapt_scale² · r0)
         self.r = self._r0  # mm², the noise the frames show (spec.adapt); the gain uses _noise_var
         self._z: deque = deque(maxlen=3)  # the last three frames (t, xy)
-        self._forget_roll()
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
-
-    def _forget_roll(self) -> None:
-        self.learnt = (
-            0.0,
-            0.0,
-        )  # mm/s², the resistance; a share, how much more than the model says the ball answers the tilt
-        self.told = 0.0, 0.0  # what of them the input is told
-        # integrals over the last ROLL_S of rolling: of 1, m, u, a, m·u, m·a, u·a, a·a (m: what the tilt does not explain; u: the unit vector
-        # against the motion; a: the tilt's acceleration; the vectors as complex numbers)
-        self._sums = np.zeros(8, complex)
 
     @property
     def recent_frames(self) -> int:
@@ -162,42 +154,45 @@ class BallKF:
         s = self.spec
         return kfkernel.step(x, P, a, float(dt), s.accel**2, s.bias_walk**2, np.empty((2, 3)), np.empty((3, 3)))
 
-    def predict(self, t: float, a: np.ndarray, rolls: bool = False) -> None:
-        """Advance to t with the input acceleration `a` (2,) held since self.t; `rolls`: the ball is led along a path, so the input is told its
-        resistance. Before the first frame only the inputs are kept (x is None)."""
+    def predict(self, t: float, a: np.ndarray, led: bool = False) -> None:
+        """Advance to t with the input acceleration `a` (2,) held since self.t; `led`: the ball is led along a path.
+        Before the first frame only the inputs are kept (x is None)."""
         if t < self.t - 1e-12:
             raise ValueError(f"predict to {t} s: the filter is already at {self.t} s")
         if t > self.t:
+            d = np.zeros(2)
             if self.x is not None:
-                self._learn(self.x, a, t - self.t)
-                self.told = roll, gain = self.learnt if rolls else (0.0, 0.0)
-                a = a * (1 + gain) + resistance(self.x[:, 1], roll)
-            self.hist.append(
-                (self.t, None if self.x is None else self.x.copy(), None if self.x is None else self.P.copy(), a.copy())
-            )
+                self._learn(t - self.t)
+                now = (self.x[:, 1].copy(), a.copy()) if led else None
+                if now is not None and self.led is not None:
+                    d = _own(self.fit.now, *now) - _own(self.fit.now, *self.led)
+                    self.x[:, 2] += d
+                self.led = now
+            x, P = (None, None) if self.x is None else (self.x.copy(), self.P.copy())
+            self.hist.append((self.t, x, P, a.copy(), d))
             if self.x is not None:
                 self.x, self.P = self._step(self.x, self.P, a, t - self.t)
             while self.hist and self.hist[0][0] < t - HISTORY:
                 self.hist.popleft()
         self.t = t
 
-    def _learn(self, x: np.ndarray, a: np.ndarray, dt: float) -> None:
-        """`learnt` after dt s more in the state x under the input a: least squares of m = lean + roll·u + gain·a (`_sums`)."""
-        v = complex(x[0, 1], x[1, 1])
-        if (s := abs(v)) < ROLLS:
+    def _learn(self, dt: float) -> None:
+        """dt s more of what the bias says of the ball, held against how it rolled LAG ago; nothing where the bias is at its bound or no frame tells it."""
+        i = bisect_right(self.hist, self.t - LAG, key=_TIME) - 1
+        then = self.hist[i] if i >= 0 else None
+        if then is None or then[1] is None or not self._rolls(then[1]) or not self._rolls(self.x):
+            self.free = 0.0
             return
-        u, z = -v / s, complex(a[0], a[1])
-        m = complex(x[0, 2], x[1, 2]) + self.told[0] * u + self.told[1] * z
-        self._sums *= math.exp(-dt / ROLL_S)
-        self._sums += dt * np.array([1.0, m, u, z, _dot(m, u), _dot(m, z), _dot(u, z), _dot(z, z)])
-        n, sm, su, sa, mu, ma, ua, aa = self._sums.tolist()
-        n, aa = n.real, aa.real + ROLL_FREE_S * ROLL_FREE_A**2 - abs(sa) ** 2 / n.real
-        mu, ma, ua = (p.real - _dot(b, c) / n for p, b, c in ((mu, sm, su), (ma, sm, sa), (ua, su, sa)))
-        uu = ROLL_FREE_S + n - abs(su) ** 2 / n
-        # (each within its bound, the other the best with it)
-        roll = min(max((mu * aa - ma * ua) / (uu * aa - ua * ua), 0.0), self.spec.roll_max)
-        gain = min(max((ma - roll * ua) / aa, -self.spec.gain_max), self.spec.gain_max)
-        self.learnt = min(max((mu - gain * ua) / uu, 0.0), self.spec.roll_max), gain
+        self.free += dt
+        v, a, b = then[1][:, 1], then[3], self.x[:, 2]
+        if self.free < SETTLES or self.t - self.seen > NOISE_GAP or math.hypot(b[0], b[1]) >= 0.99 * self.spec.bias_max:
+            return
+        if self.led is not None:  # (b was turned at once with what the fit knows)
+            b = b - _own(self.fit.now, *self.led) + _own(self.fit.now, v, a)
+        self.fit.add(dt, -v / math.hypot(v[0], v[1]), a, b)
+
+    def _rolls(self, x: np.ndarray) -> bool:
+        return math.hypot(x[0, 1], x[1, 1]) >= ROLLS and math.hypot(x[0, 0], x[1, 0]) <= self.spec.free_mm
 
     def _noise(self, t: float, xy: np.ndarray) -> None:
         """R from the frames themselves: a frame's miss from the parabola through the three before it is noise alone (a ball
@@ -220,12 +215,13 @@ class BallKF:
         s = self.spec
         return max(s.meas_mm**2, s.adapt_scale**2 * self.r) if s.adapt > 0 else s.meas_mm**2
 
-    def _bounded(self, x: np.ndarray) -> np.ndarray:
-        """x with its bias (both axes together; the resistance told is part of it) shortened to `bias_max` where it is longer."""
-        told = resistance(x[:, 1], self.told[0])
-        b = math.hypot(x[0, 2] + told[0], x[1, 2] + told[1])
+    def _bounded(self, x: np.ndarray, a: np.ndarray) -> np.ndarray:
+        """x with its bias (both axes together) shortened to `bias_max` where it is longer; along a path without what the ball is known to answer the
+        tilt a more or less."""
+        known = (self.fit.now.answer - 1) * a if self.led is not None else np.zeros(2)
+        b = math.hypot(x[0, 2] - known[0], x[1, 2] - known[1])
         if b > self.spec.bias_max:
-            x[:, 2] = (x[:, 2] + told) * (self.spec.bias_max / b) - told
+            x[:, 2] = (x[:, 2] - known) * (self.spec.bias_max / b) + known
         return x
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
@@ -253,40 +249,50 @@ class BallKF:
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
             P = np.diag([s.meas_mm**2, s.v0**2, s.b0**2])
         else:
-            t0, x, P, _ = hist[i]
+            t0, x, P, _, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
             K = P[:, 0] / (P[0, 0] + self._noise_var())
-            x = self._bounded(x + np.outer(xy - x[:, 0], K))
+            x = self._bounded(x + np.outer(xy - x[:, 0], K), a)
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (control/kfkernel.py replay: `_step` after
         # `_step` into one array; the entries hold its rows)
         later = hist[i + 1 :] if i is not None else hist
-        ts, aa = [t_meas, *(h[0] for h in later)], [a, *(h[3] for h in later)]
+        ts, aa, dd = [t_meas, *(h[0] for h in later)], [a, *(h[3] for h in later)], [np.zeros(2), *(h[4] for h in later)]
         m = len(ts)
         X, PP = np.empty((m + 1, 2, 3)), np.empty((m + 1, 3, 3))
         X[0], PP[0] = x, P
-        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel**2, s.bias_walk**2, X, PP)
+        turned = np.cumsum(dd, axis=0)  # (a bias turned by d is one that stays, and an input more by d from then on)
+        kfkernel.replay(np.array([*ts, self.t]), np.array(aa) + turned, s.accel**2, s.bias_walk**2, X, PP)
+        X[:m, :, 2] += turned
+        X[m, :, 2] += turned[-1]
         new = hist[: i + 1] if i is not None else []
-        new.extend(zip(ts, X[:m], PP[:m], aa, strict=True))
+        new.extend(zip(ts, X[:m], PP[:m], aa, dd, strict=True))
         self.x, self.P, self.hist = X[m], PP[m], deque(new)
 
     def restart(self) -> None:
         """What was followed was not this ball: forget its state, keep the inputs; the next frame starts anew."""
         self.x = None
-        self.hist = deque((t, None, None, a) for t, _, _, a in self.hist)
+        self.hist = deque((t, None, None, a, np.zeros(2)) for t, _, _, a, _ in self.hist)
         self._z.clear()
-        self._forget_roll()
+        self.led, self.free = None, 0.0
+        self.fit.forget()
 
     def state(self) -> dict:
-        """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s², |bias| ≤ bias_max; `resistance(vel, told)` of it is the ball's resistance), 1σ position."""
+        """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s², |bias| ≤ bias_max), 1σ position; `fit` (control/ballfit.py Fit); `led`, along a path:
+        (the bias without what is the ball's own, its resistance, its answer to the tilt), else None."""
         if self.x is None:
             return {"ok": False}
+        fit, led = self.fit.now, None
+        if self.led is not None:
+            rest, most = self.x[:, 2] - _own(fit, *self.led), self.spec.bias_max - fit.roll
+            led = rest * min(1.0, most / max(math.hypot(rest[0], rest[1]), 1e-9)), fit.roll, fit.answer
         return {
             "ok": True,
             "pos": self.x[:, 0].copy(),
             "vel": self.x[:, 1].copy(),
-            "bias": self.x[:, 2] + resistance(self.x[:, 1], self.told[0]),
-            "told": self.told,
+            "bias": self.x[:, 2].copy(),
             "sigma": float(np.sqrt(self.P[0, 0])),
             "seen": self.seen,
+            "fit": fit,
+            "led": led,
         }

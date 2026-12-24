@@ -197,8 +197,8 @@ class Balance:
 
     def _predict(self, t: float, pose: np.ndarray) -> None:
         """The filter to t, the plate at `pose` until then."""
-        rolls = isinstance(self.policy, Follows) and self.policy.path is not None
-        self.est.predict(t, ball_accel(pose - self.level, self.k), rolls)
+        led = isinstance(self.policy, Follows) and self.policy.path is not None
+        self.est.predict(t, ball_accel(pose - self.level, self.k), led)
 
     def _goal(self, t: float) -> np.ndarray:
         return self.policy.goal(t) if isinstance(self.policy, Goals) else np.zeros(2)

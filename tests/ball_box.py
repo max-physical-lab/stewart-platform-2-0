@@ -32,10 +32,12 @@ def run(
     late=LATE,
     path=None,
     roll=ROLL,
+    answer=1.0,
     kf=None,
 ):
     """The ball's path (n, 2), its bias (n, 2) and the tilt (n, 2) a tick, the ball at rest at `start`, told each
-    target (s, (x, y)) in turn: the centre until the first; or told to follow `path` from the start. `kf`: the filter, to look into after."""
+    target (s, (x, y)) in turn: the centre until the first; or told to follow `path` from the start. `answer`:
+    how strongly the ball answers the tilt. `kf`: the filter, to look into after."""
     kf, law = kf or BallKF(K), Balancer(K, (0.0, 0.0, 60.0), 19.5)
     law.shape(OMEGA, RATE)
     if path is not None:
@@ -54,7 +56,7 @@ def run(
             law.set_target(told.popleft()[1])
         law(t, kf.state())
         plate.append(law.a.copy())
-        v = np.zeros(2) if held(t) else _slowed(v + (plate[0] + load(t)) * DT, roll * DT)
+        v = np.zeros(2) if held(t) else _slowed(v + (plate[0] * answer + load(t)) * DT, roll * DT)
         p = p + v * DT
         rows.append((p, kf.state().get("bias", np.zeros(2)), law.a))
     return (np.array(c) for c in zip(*rows, strict=True))
