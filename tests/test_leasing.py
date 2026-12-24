@@ -2,6 +2,7 @@
 fake sessions: no plant, no server."""
 
 import errno
+import os
 import threading
 from types import SimpleNamespace
 
@@ -400,7 +401,11 @@ def test_a_disk_that_takes_no_write_does_not_keep_a_person_from_the_machine(monk
             raise OSError(errno.ENOSPC, "No space left on device", str(path))
         return write(path, data, *a, **k)
 
+    def no_room(fd, length):  # (APFS: a file is not even cut to nothing on a full disk)
+        raise OSError(errno.ENOSPC, "No space left on device")
+
     monkeypatch.setattr(holding.durable, "replace_file", full)
+    monkeypatch.setattr(os, "ftruncate", no_room)
     assert say(PERSON, TAKE) == "ok" and live.lease.holder == PERSON
     [told] = [m for m in out if m["type"] == "error"]
     assert told["to"] == PERSON and "No space left" in told["message"], told
