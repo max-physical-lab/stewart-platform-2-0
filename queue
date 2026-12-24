@@ -1,3 +1,4 @@
+tb-lint8 cmd train-balance tb-lint8 npm run lint
 lad-g0-4 cmd cloud/path-ladder-give lad-g0-4 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-g14 cmd cloud/path-ladder-give lad-g14 uv run python -m evals.balltests F14 F15 F16 F17 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-g5-9 cmd cloud/path-ladder-give lad-g5-9 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 5-9 -j 4 > $OUT/lad.jsonl 2> $OUT/err
