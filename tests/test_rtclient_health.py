@@ -6,6 +6,9 @@ import dataclasses
 import inspect
 import json
 import math
+import socket
+import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -22,7 +25,17 @@ from host.link.calmodel import IDENTITY
 from host.machine import silence
 from host.machine.silence import HostSilence
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import PROTOCOL, Telemetry
+from host.rtclient.protocol import (
+    KIND_BIN_TAPE,
+    KIND_BIN_TELEMETRY,
+    KIND_JSON_EVENT,
+    PROTOCOL,
+    TAPE_SAMPLE_BYTES,
+    TELEMETRY_BYTES,
+    Telemetry,
+    pack_frame,
+    read_frame,
+)
 from host.served import realturn
 from host.session import hostframe
 from tests.rtstub import rt_machine
@@ -482,7 +495,10 @@ def test_a_stamp_after_the_read_is_no_fresh_health_and_the_bound_holds_at_its_ed
     assert silence.current([(1.0, msg)], 1.0) == (1.0, msg)  # age 0: current
 
 
-@pytest.mark.parametrize("pong", ["pong", "pong sp2.rt/0", f"pong sp2.rt/{int(PROTOCOL.rsplit('/', 1)[1]) + 1}"])
+VERSION = int(PROTOCOL.rsplit("/", 1)[1])
+
+
+@pytest.mark.parametrize("pong", ["pong", "pong sp2.rt/0", *(f"pong sp2.rt/{VERSION + n}" for n in (-1, 1))])
 def test_a_daemon_that_speaks_another_protocol_is_refused_at_open_naming_both_versions(
     monkeypatch: pytest.MonkeyPatch, pong: str
 ):
@@ -494,3 +510,43 @@ def test_a_daemon_that_speaks_another_protocol_is_refused_at_open_naming_both_ve
     theirs = pong.removeprefix("pong").strip() or "sp2.rt/1"
     with pytest.raises(LinkError, match=f"speaks {theirs}, this host {PROTOCOL}"):
         m.open()
+
+
+@pytest.mark.parametrize(
+    "kind, size", [(KIND_BIN_TELEMETRY, TELEMETRY_BYTES - 16), (KIND_BIN_TAPE, 32 * (TAPE_SAMPLE_BYTES - 4))]
+)
+def test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read(
+    monkeypatch: pytest.MonkeyPatch, kind: int, size: int
+):
+    """The daemon streams from the moment it is connected, so the ping's answer may come second: sp2.rt/15's telemetry was 16 B shorter than /16's, its
+    tape sample 4 B (32 samples at most in a batch: rtcore ipc.rs TAPE_BATCH_MAX)."""
+    path = Path(tempfile.mkdtemp()) / "rt.sock"  # short: AF_UNIX paths are capped near 104 bytes
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(str(path))
+    listener.listen(1)
+
+    def old_daemon() -> None:
+        sock, _ = listener.accept()
+        with sock:
+            ping = read_frame(sock)
+            assert ping is not None
+            sock.sendall(pack_frame(kind, bytes(size)))
+            reply = {
+                "event": "reply",
+                "id": json.loads(ping[1])["id"],
+                "ok": True,
+                "text": f"pong sp2.rt/{VERSION - 1}",
+            }
+            sock.sendall(pack_frame(KIND_JSON_EVENT, json.dumps(reply).encode()))
+            read_frame(sock)  # until the host closes
+
+    threading.Thread(target=old_daemon, daemon=True).start()
+    monkeypatch.setattr(machine_mod, "RtDaemonProcess", type("_Old", (_NoDaemon,), {"sock_path": path}))
+    _, _, m = _machine()
+    read: list = []
+    monkeypatch.setattr(m, "handle_telemetry", read.append)
+    m.on_tape_cb = read.append
+    with pytest.raises(LinkError, match=f"{PROTOCOL}\\): the daemon speaks another protocol version"):
+        m.open()
+    listener.close()
+    assert not read
