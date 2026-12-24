@@ -12,7 +12,7 @@ runs once more, alone, as in the gate. On the Mac, in ship.sh:
 
 prints the files still to run here: those with no green in any shard, those with a test the session skipped (macOS only, a tool it lacks),
 and those that what changed since the tested commit reaches. A verdict is about code, not about a commit's name: after a rebase
-the same tree needs nothing, and a main that moved on needs only what its changes reach."""
+the same tree needs nothing, a main that moved on needs only what its changes reach, and one that changed the daemon or the firmware needs all."""
 
 from __future__ import annotations
 
@@ -31,6 +31,10 @@ from pathlib import Path
 
 from .affected import DEPTH, git, select
 from .closure import ROOT
+
+# What the emulated machine runs besides Python: sp2-daemon and the G474 core. source/affected.py has no edge from a test to them (#1925), so a
+# change here may reach any file and nothing tested before it stays green.
+BUILT = ("rtcore/", "firmware/g474/", "rust-toolchain.toml")
 
 SCHEMA = "sp2.cloudgreen/1"
 FILE = "GREEN.json"
@@ -153,14 +157,21 @@ def verdicts(branch: str) -> list[tuple[str, dict]]:
     return found
 
 
+def reached_since(tested: str, tests: list[str]) -> set[str]:
+    """Those of `tests` that what changed between the tested commit and HEAD can reach."""
+    moved = git("diff", "--name-only", "--no-renames", f"{tested}..HEAD").splitlines()
+    if any(f.startswith(BUILT) for f in moved):
+        return set(tests)
+    return set(select(f"{tested}..HEAD", depth=DEPTH)) if moved else set()
+
+
 def left(branch: str, tests: list[str]) -> list[str]:
     """`tests` without those a cloud session ran green and nothing since has touched."""
     done: set[str] = set()
     since: dict[str, set[str]] = {}
     for tested, v in verdicts(branch):
         if tested not in since:
-            same = git("rev-parse", f"{tested}^{{tree}}") == git("rev-parse", "HEAD^{tree}")
-            since[tested] = set() if same else set(select(f"{tested}..HEAD", depth=DEPTH))
+            since[tested] = reached_since(tested, tests)
         done |= {f for f, r in v["files"].items() if green(r)} - since[tested]
     return [t for t in tests if t not in done]
 
