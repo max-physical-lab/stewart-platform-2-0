@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.deploy_harness import ops_sh
+from tests.deploy_harness import MODES_HOLD, ops_sh
 from tests.lane_harness import FAKE_JOBDESK
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -102,7 +102,7 @@ case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; es
 
     def run(self, *args: str, **extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["sh", str(self.t / "tools" / "run.sh"), *args],
+            [*MODES_HOLD, "sh", str(self.t / "tools" / "run.sh"), *args],
             cwd=self.repo,
             env=self.env | extra,
             capture_output=True,

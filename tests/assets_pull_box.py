@@ -4,13 +4,14 @@ its transfer. Used by tests/test_assets_pull.py and tests/test_assets_pull_lock.
 import subprocess
 from pathlib import Path
 
+from tests.deploy_harness import MODES_HOLD
 from tests.lane_box import Box
 from tests.waiting import path_appears
 
 
 def pull(b: Box, *args: str, source: str = "felix", **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["sh", str(b.t / "tools" / "assets-pull.sh"), *args, source],
+        [*MODES_HOLD, "sh", str(b.t / "tools" / "assets-pull.sh"), *args, source],
         cwd=b.repo,
         env=b.env | env,
         capture_output=True,

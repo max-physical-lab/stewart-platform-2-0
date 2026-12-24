@@ -6,7 +6,6 @@ import subprocess
 
 import pytest
 
-from tests.allowance import allowed
 from tests.assets_pull_box import LOCKF, hold_pull_lock, pull, release_pull_lock, staged
 from tests.lane_box import Box, is_stale, mark_stale, remote_copy
 from tests.waiting import path_appears
@@ -44,12 +43,9 @@ def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
     assert "waiting (up to 600 s)" in err, err
 
 
-@allowed(premise="the process is root: mode bits and read-only directories do not bind it")
 def test_a_lock_error_other_than_busy_stops_at_once(tmp_path):
     """The lock helper's status 73 (its lock file cannot be opened) is not busy: the helper's own message, then exit 73 (the copy was not judged) with no
-    wait. A mode-000 lock file is the real case on every platform (root opens it: skipped)."""
-    if os.geteuid() == 0:
-        pytest.skip("root opens a mode-000 file")
+    wait. A mode-000 lock file is the real case on every platform."""
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)
@@ -160,12 +156,9 @@ def test_a_fresh_local_copy_is_judged_without_taking_the_lock(tmp_path):
     )
 
 
-@allowed(premise="the process is root: mode bits and read-only directories do not bind it")
 def test_a_run_whose_lock_file_cannot_be_opened_is_refused_with_exit_73_and_no_job(tmp_path):
     """A lock file lockf cannot open (mode 000): not busy, so the other Mac's copy is not judged. tools/run.sh refuses the job with exit 73,
     dry or not, and the job never runs (no marker, nothing placed)."""
-    if os.geteuid() == 0:
-        pytest.skip("root opens a mode-000 file")
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)

@@ -15,7 +15,6 @@ import numpy as np
 import pytest
 
 from source import arrays
-from tests.allowance import allowed
 
 
 @pytest.fixture
@@ -103,19 +102,13 @@ def test_a_file_system_without_locks_builds_in_memory(cache, monkeypatch):
     assert len(calls) == 1 and not got[0].flags.writeable and not any(d.is_dir() for d in cache.glob("t-*"))
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through mode 0o500")
-@allowed(premise="the process is root: root writes through mode 0o500")
 def test_a_cache_that_cannot_be_written_builds_in_memory(tmp_path, monkeypatch):
-    locked = tmp_path / "locked"
-    locked.mkdir()
-    locked.chmod(0o500)
-    try:
-        monkeypatch.setenv("SP2_ARRAY_CACHE", str(locked / "arrays"))
-        build, calls = _counted(np.ones(3))
-        got = arrays.shared("t", OWNER, [np.ones(3)], build)
-        assert len(calls) == 1 and np.array_equal(got[0], np.ones(3)) and not got[0].flags.writeable
-    finally:
-        locked.chmod(0o700)
+    """A file stands where the cache's directory goes: nobody writes there, root neither."""
+    (tmp_path / "file").touch()
+    monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "file" / "arrays"))
+    build, calls = _counted(np.ones(3))
+    got = arrays.shared("t", OWNER, [np.ones(3)], build)
+    assert len(calls) == 1 and np.array_equal(got[0], np.ones(3)) and not got[0].flags.writeable
 
 
 def test_unknown_code_builds_in_memory_and_writes_nothing(cache, monkeypatch):
