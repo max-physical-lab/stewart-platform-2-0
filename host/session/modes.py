@@ -255,6 +255,13 @@ class Balance:
             out["bias"] = [float(st["bias"][0]), float(st["bias"][1])]
             out["sigma"] = float(st["sigma"]) if math.isfinite(float(st["sigma"])) else 0.0
             out["seen"] = None if not math.isfinite(st["seen"]) else float(st["seen"])
+            fit = st["fit"]
+            out["fit"] = {
+                **fit._asdict(),
+                "level": [float(fit.level[0]), float(fit.level[1])],
+                "level_sd": fit.level_sd if math.isfinite(fit.level_sd) else None,
+                "led": st["led"] is not None,
+            }
         if isinstance(self.policy, Goals):
             out["target"] = [float(v) for v in self._goal(t)]
         if self.read_mm is not None and math.isfinite(self.read_mm):

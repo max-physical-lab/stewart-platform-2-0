@@ -23,7 +23,7 @@ ball rests farther off its target, 0.073 mm for each mm/s² past the bound (19 m
 **What of the bias is the ball's own.** Its resistance to rolling turns with its motion, and what it answers the tilt more or less than the model says
 turns with the tilt. In b both are always late: a tennis ball going round a path stays 6–8 mm off it for its resistance alone (docs/balance-limits.md).
 So the filter fits the two and the plate's level to what it saw of the rolling ball (control/ballfit.py; `state`'s `fit`), at all times and with nothing
-known of a ball beforehand. The bias answers a change LAG later, and is held against the motion and the tilt of that long ago. On a circle a plate
+known of a ball beforehand. The bias answers a change `_lag` later, and is held against the motion and the tilt of that long ago. On a circle a plate
 later than the input model reads as less resistance, and what is learnt there stands for both.
 
 Along a path (`predict`'s `led`) b is turned with the motion and the tilt as the fit says, so only what the fit does not know is late; `state`'s `led` tells
@@ -31,7 +31,7 @@ the law b without these two parts, which the law reckons for the way ahead. b go
 Off a path b is the bias alone: a move to a point or a push is over in a second, too short to gain by it.
 
 Frames come `latency` s after their exposure. The filter keeps its history
-over the last HISTORY s of host ticks; a frame rewinds to its exposure time,
+over the last KEPT s of host ticks; a frame rewinds to its exposure time,
 updates there, and replays the stored inputs back to now. So the estimate
 the controller reads is for this instant, not for the frame's.
 """
@@ -51,11 +51,12 @@ from control.ballfit import BallFit, Fit
 from core.angle import DEG
 from core.units import G_MM
 
-HISTORY = 0.15  # s of ticks kept (> the camera latency)
+HISTORY = 0.15  # s: a frame older than this comes too late to be used (> the camera latency)
+KEPT = 0.3  # s of ticks kept: for such a frame, and for what the bias answers to (`_lag`)
 NOISE_GAP = 0.1  # s without a frame: the noise estimate starts again from the next ones
 NOISE_CLIP = 4.0  # × r: the most one frame's scatter counts (a Gaussian one is clipped past 2σ, 4.6 % of them; the mean it keeps is 0.92 of σ²)
 ROLLS = 60.0  # mm/s: a ball this fast rolls for certain, and its resistance counts in full; at half of it and less it counts for nothing
-LAG = 0.12  # s from a change of what the tilt does not explain to the bias' answer (half of it: a frame's age, and the filter's three poles)
+FRAME_S, FRAME_AGE = 1 / 120, 0.03  # s from a frame to the next, and until the filter has it (hw/camera.py)
 SETTLES = 0.15  # s of free rolling before the bias tells of it alone
 _TIME = itemgetter(0)
 
@@ -172,13 +173,18 @@ class BallKF:
             self.hist.append((self.t, x, P, a.copy(), d))
             if self.x is not None:
                 self.x, self.P = self._step(self.x, self.P, a, t - self.t)
-            while self.hist and self.hist[0][0] < t - HISTORY:
+            while self.hist and self.hist[0][0] < t - KEPT:
                 self.hist.popleft()
         self.t = t
 
+    def _lag(self) -> float:
+        """s from a change of what the tilt does not explain to the bias' answer: a frame's age, and 2/w, w the radius of the filter's three poles (a
+        Butterworth filter's: the noisier the frames, the slower)."""
+        return min(FRAME_AGE + 2 * (self._noise_var() * FRAME_S / self.spec.bias_walk**2) ** (1 / 6), KEPT)
+
     def _learn(self, dt: float) -> None:
-        """dt s more of what the bias says of the ball, held against how it rolled LAG ago; nothing where the bias is at its bound or no frame tells it."""
-        i = bisect_right(self.hist, self.t - LAG, key=_TIME) - 1
+        """dt s more of what the bias says of the ball, held against how it rolled `_lag` ago; nothing where the bias is at its bound or no frame tells it."""
+        i = bisect_right(self.hist, self.t - self._lag(), key=_TIME) - 1
         then = self.hist[i] if i >= 0 else None
         if then is None or then[1] is None or not self._rolls(then[1]) or not self._rolls(self.x):
             self.free = 0.0
@@ -237,7 +243,7 @@ class BallKF:
         hist = list(self.hist)
         i = bisect_right(hist, t_meas, key=_TIME) - 1  # the last entry at or before t_meas (they are in time order)
         i = i if i >= 0 else None
-        if i is None and self.x is not None:  # older than the history: too late to use
+        if self.x is not None and (i is None or t_meas < self.t - HISTORY):
             return
         self.seen = max(self.seen, t_meas)
         if s.adapt > 0:

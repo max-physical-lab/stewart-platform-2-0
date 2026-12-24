@@ -17,7 +17,8 @@ the two at one place in the middle; `stop` into the point it is at, and from the
 fade, the sharper the turn. A `Kick` is a push: a run-up off the path that comes back through it at a speed of its own, and there the path goes on
 without it, so the ball leaves the path as if it had been pushed.
 
-`check` holds a path to what the plate can give, before the ball is sent along it."""
+`eased` is the path that a plate can lead a ball along where `p` turns sharper than the plate can tilt. `check` holds a path to what the plate can give,
+before the ball is sent along it."""
 
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ import math
 import random
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import Any
 
 import numpy as np
@@ -34,6 +35,7 @@ from numpy.typing import ArrayLike, NDArray
 
 TURNS = 4
 GRID_S = 2e-3  # s between the samples `check` takes (a path's own times are tenths of a second)
+EASE = 1.05  # a change is drawn out by this at a time (`eased`)
 OVER_S = 20 * GRID_S  # s: the shortest ramp, change or kick: `check` sees the most of one to 2 %, of five to 9 %
 
 
@@ -222,6 +224,31 @@ def asks(p: Path) -> dict[str, float]:
     r, v, a = p.at(t)
     of = {"reach": r, "speed": v, "accel": a, "jerk": np.gradient(a, GRID_S, axis=0)}
     return {name: float(np.hypot(x[:, 0], x[:, 1]).max()) for name, x in of.items()}
+
+
+def eased(p: Path, rate: float) -> Path:
+    """`p`, each change drawn out about its middle until it asks for no more than `rate` mm/s³ of tilt, or meets the next one. A ball led along a change
+    the plate is too slow for falls behind and then goes past; led along this, it is off `p` by what the plate cannot give alone. Some 10 ms the first
+    time, kept after."""
+    return _eased(p, rate) if p.changes else p
+
+
+@lru_cache(maxsize=16)
+def _eased(p: Path, rate: float) -> Path:
+    ats = [0.0, *(c.at for c in p.changes), p.duration]
+    for i, c in enumerate(p.changes):
+        room = min(ats[i + 1] - ats[i], ats[i + 2] - ats[i + 1])
+        while _turns(p, c) > rate and c.over * EASE <= room:
+            c = replace(c, over=c.over * EASE)
+            p = replace(p, changes=(*p.changes[:i], c, *p.changes[i + 1 :]))
+    return p
+
+
+def _turns(p: Path, c: Change) -> float:
+    """mm/s³: the fastest the tilt has to change over the change `c` of `p`."""
+    a = p.at(np.arange(max(c.at - c.over / 2, 0.0), min(c.at + c.over / 2, p.duration), GRID_S), kicked=False)[2]
+    j = np.gradient(a, GRID_S, axis=0)
+    return float(np.hypot(j[:, 0], j[:, 1]).max())
 
 
 def check(p: Path, a_cap: float, reach: float) -> None:

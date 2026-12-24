@@ -131,17 +131,21 @@ def test_a_path_begins_when_the_ball_has_rested_at_home_and_the_ball_follows_it_
     assert b.law.path is None and off[-1] < 2.0
 
 
-def test_the_filter_is_told_the_balls_resistance_on_a_path_and_nowhere_else(rig_json):
+def test_the_ball_shows_itself_at_all_times_and_is_led_with_it_on_a_path_alone(rig_json):
     b = Bench(rig_json, drag=113.0)
     p = program("F4", 0)
     told = played(b, p)
     b.run(START_S, lambda: bool(told))
-    assert b.bal.est.told == 0.0
+    first = b.bal.state(b.t)["fit"]
+    assert not first["led"] and first["roll_sd"] > 100.0
     b.run(p.secs - 3.0)
-    assert b.bal.est.told == b.bal.est.roll == pytest.approx(113.0, rel=0.25)
+    shown = b.bal.state(b.t)["fit"]
+    assert shown["led"] and shown["roll"] == pytest.approx(113.0, rel=0.25) and shown["roll_sd"] < 20.0
+    assert shown["answer"] == pytest.approx(1.0, abs=0.1) and shown["level_sd"] < 20.0
     b.law.set_target((60.0, 0.0))
     b.run(0.2)
-    assert b.bal.est.roll > 80.0 and b.bal.est.told == 0.0
+    after = b.bal.state(b.t)["fit"]
+    assert not after["led"] and after["roll"] == pytest.approx(113.0, rel=0.25)
 
 
 def test_a_push_off_the_path_is_told_as_the_ball_leaves_it_and_the_law_brings_it_back(rig_json):

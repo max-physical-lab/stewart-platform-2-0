@@ -993,6 +993,51 @@
             "sigma": {
               "type": "number"
             },
+            "fit": {
+              "description": "What the rolling ball has shown of itself and of the plate (control/ballfit.py Fit): the plate's level and the ball's resistance to rolling (mm/s²), how strongly it answers the tilt (1: as the model says), each with its standard deviation (level_sd null: not known yet); led: the law leads the ball with them now (along a path).",
+              "type": "object",
+              "required": [
+                "level",
+                "level_sd",
+                "roll",
+                "roll_sd",
+                "answer",
+                "answer_sd",
+                "led"
+              ],
+              "properties": {
+                "level": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "level_sd": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "roll": {
+                  "type": "number"
+                },
+                "roll_sd": {
+                  "type": "number"
+                },
+                "answer": {
+                  "type": "number"
+                },
+                "answer_sd": {
+                  "type": "number"
+                },
+                "led": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
             "seen": {
               "type": [
                 "number",

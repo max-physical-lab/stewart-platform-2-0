@@ -61,7 +61,7 @@ from control.ctlkernel import tilt_pose
 from control.estimator import resistance
 from control.feasible import crank_limits
 from control.pointplan import PointPlan, onward, plan, throw
-from control.reference import Path, check
+from control.reference import Path, check, eased
 from core.angle import DEG
 from core.units import G_MM
 
@@ -238,13 +238,14 @@ class Balancer:
 
     def check_path(self, path: Path, reach: float) -> None:
         """Infeasible (control/reference.py check), with the numbers, where `path` leaves `reach` mm or needs more tilt than the cone. Milliseconds:
-        before the run, not in a tick."""
-        check(path, self.a_cap, reach)
+        before the run, not in a tick (`set_path` then finds `eased`'s answer)."""
+        check(eased(path, self.w_cap), self.a_cap, reach)
 
     def set_path(self, path: Path, t0: float) -> None:
-        """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), then rest the ball where it ends."""
+        """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), its sharp changes `eased` to the
+        rate bound, then rest the ball where it ends."""
         self.r = path.at(path.duration)[0]
-        self.way, self.way_t0, self.way_due = path, float(t0), False
+        self.way, self.way_t0, self.way_due = eased(path, self.w_cap), float(t0), False
         self.walked = self.thrown = None
 
     @property

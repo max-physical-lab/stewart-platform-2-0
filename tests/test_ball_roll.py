@@ -1,16 +1,17 @@
-"""The resistance of a rolling ball, learnt by the filter (control/estimator.py) and used by the law on the ball's way (control/balancer.py). The plate and
-the ball are the filter's own model (tests/ball_box.py)."""
+"""What the filter learns of a rolling ball (control/estimator.py, control/ballfit.py), and what the law makes of it on a path (control/balancer.py). The
+plate and the ball are the filter's own model (tests/ball_box.py)."""
 
 import math
 
 import numpy as np
 import pytest
 
-from control.estimator import ROLLS, BallKF, KFSpec, resistance
+from control.ballfit import UNKNOWN
+from control.estimator import NOISE_GAP, ROLLS, BallKF, KFSpec, resistance
 from control.reference import path
-from tests.ball_box import DT, FRAME, ROLL, K, run, toward
+from tests.ball_box import DT, FRAME, ROLL, SEEN, K, run, toward
 
-OFF = KFSpec(roll_max=0.0)
+OFF = KFSpec(roll_max=0.0, answer_max=0.0)
 LEAN = 150.0  # mm/s²
 LATE = 0.015  # s, the plate behind what the law reckons with, as REAL's is
 SETTLED = round(4 / DT)  # ticks: the path has grown, and the ball gone round once
@@ -21,34 +22,38 @@ def _circle(duration=12.0, size=60.0, lap=3.0):
 
 
 class Told(BallKF):
-    """A filter that was told a resistance and learns none."""
+    """A filter that was told a resistance and an answer to the tilt, and learns none."""
 
-    def __init__(self, roll):
+    def __init__(self, roll, answer):
         super().__init__(K)
-        self.roll = roll
+        self.fit.now = UNKNOWN._replace(roll=roll, answer=answer)
 
-    def _learn_roll(self, x, dt):
+    def _learn(self, dt):
         pass
 
 
-def _off(way, kf, **kw):
+def _off(way, kf, begins=0.0, **kw):
     """rms and most mm off the path once the ball goes round it."""
-    p, _, _ = run(way.duration, path=way, kf=kf, late=LATE, **kw)
+    p, _, _ = run(begins + way.duration, path=way, begins=begins, kf=kf, **{"late": LATE, **kw})
+    p = p[round(begins / DT) :]
     r = np.hypot(*(p - way.at(np.arange(len(p)) * DT)[0]).T)[SETTLED : -round(way.ramp / DT)]
     return float(np.sqrt(np.mean(r**2))), float(r.max())
 
 
-def _rolled(kf, v_of, missing, t0=0.0, secs=4.0, rolls=True):
-    """`kf` shown a ball on a level plate at the velocity v_of(t), the plate told what makes it go so but for `missing`(v) mm/s²; the bias after."""
-    p = kf.state()["pos"] if kf.x is not None else np.zeros(2)
+def _rolled(kf, v_of, missing, t0=0.0, secs=4.0, led=True, answer=1.0, start=(0.0, 0.0), late=0.0, frames=lambda t: True, each=lambda t: None):
+    """`kf` shown a ball at the velocity v_of(t) on a plate told what makes it go so but for `missing`(v) mm/s² and its `answer`; `each`(t) after every tick;
+    frames `late` s after they were taken, where `frames`(t)."""
+    p, sent = kf.state()["pos"] if kf.x is not None else np.array(start), []
     for i in range(round(secs / DT)):
         t = i * DT
         v, w = v_of(t), v_of(t + DT)
-        if i % FRAME == 0:
-            kf.correct(t0 + t, p)
-        kf.predict(t0 + t + DT, (w - v) / DT - missing(v), rolls)
+        if i % FRAME == 0 and frames(t):
+            sent.append((t0 + t, p))
+        while sent and sent[0][0] + late <= t0 + t + 1e-9:
+            kf.correct(*sent.pop(0))
+        kf.predict(t0 + t + DT, ((w - v) / DT - missing(v)) / answer, led)
         p = p + (v + w) / 2 * DT
-    return kf.state()["bias"]
+        each(t + DT)
 
 
 def _turning(speed, lap=2.0):
@@ -56,96 +61,129 @@ def _turning(speed, lap=2.0):
 
 
 def _resisted(roll, lean=(0.0, 0.0)):
-    return lambda v: np.array(lean) - roll * v / math.hypot(*v)
+    return lambda v: np.array(lean) - roll * v / max(math.hypot(*v), 1e-9)
 
 
-@pytest.mark.parametrize("roll", [0.0, ROLL, 300.0])
-@pytest.mark.parametrize("lean", [(0.0, 0.0), (LEAN, 0.0), (0.0, -LEAN)])
-def test_the_resistance_and_the_lean_of_a_ball_that_goes_round_are_told_apart(roll, lean):
+@pytest.mark.parametrize("led", [False, True])
+@pytest.mark.parametrize(
+    ("roll", "answer", "lean"),
+    [(0.0, 1.0, (0.0, 0.0)), (ROLL, 1.0, (LEAN, 0.0)), (300.0, 0.74, (0.0, -LEAN)), (30.0, 1.1, (0.0, 0.0))],
+)
+def test_the_resistance_the_answer_and_the_level_are_told_apart_on_a_path_and_off_it(roll, answer, lean, led):
     kf, v_of = BallKF(K), _turning(150.0)
-    bias = _rolled(kf, v_of, _resisted(roll, lean))
-    assert 0.85 * roll - 1.0 < kf.roll < roll + 5.0  # (4 s of it against ROLL_FREE_S, and its first moments)
-    now = v_of(4.0)
-    assert bias == pytest.approx(
-        lean - roll * now / math.hypot(*now), abs=25.0
-    )  # (the whole of it, as if nothing were learnt)
+    _rolled(kf, v_of, _resisted(roll, lean), led=led, answer=answer)
+    now = kf.state()["fit"]
+    assert now.roll == pytest.approx(roll, abs=max(12.0, 2 * now.roll_sd)) and now.roll_sd < 25.0
+    assert now.answer == pytest.approx(answer, abs=0.03) and now.answer_sd < 0.06
+    assert now.level == pytest.approx(np.array(lean), abs=25.0) and now.level_sd < 25.0
 
 
-def test_the_resistance_of_a_ball_that_goes_to_and_fro_is_learnt():
-    kf = BallKF(K)
-    _rolled(
-        kf,
-        lambda t: 300.0 * math.sin(2 * math.pi * t / 2.0) * toward(30),
-        _resisted_or_still(ROLL, LEAN * toward(80)),
-        secs=6.0,
-    )
-    assert kf.roll == pytest.approx(ROLL, abs=25.0)
+def test_the_bias_is_the_whole_of_what_the_tilt_does_not_explain_and_on_a_path_is_told_the_law_without_the_balls_own():
+    kf, v_of, lean = BallKF(K), _turning(150.0), np.array([LEAN, 0.0])
+    _rolled(kf, v_of, _resisted(ROLL, lean), secs=6.0, answer=0.74)
+    s, v = kf.state(), v_of(6.0)
+    a = ((v_of(6.0) - v_of(6.0 - DT)) / DT - _resisted(ROLL, lean)(v)) / 0.74
+    assert s["bias"] == pytest.approx(_resisted(ROLL, lean)(v) + (0.74 - 1) * a, abs=20.0)
+    rest, roll, answer = s["led"]
+    assert (roll, answer) == (s["fit"].roll, s["fit"].answer)
+    assert rest == pytest.approx(lean, abs=20.0)
 
 
-def _resisted_or_still(roll, lean):
-    return lambda v: lean - roll * v / max(math.hypot(*v), 1.0)
-
-
-@pytest.mark.parametrize("against", [-250.0, 0.0, 250.0])
-def test_a_ball_that_rolls_one_way_only_teaches_no_resistance(against):
-    """A lean and a resistance do the same to it."""
-    kf = BallKF(K)
-    bias = _rolled(kf, lambda t: 150.0 * toward(20), lambda v: against * toward(20), secs=2.0)
-    assert kf.roll < 1.0
-    assert bias == pytest.approx(against * toward(20), abs=5.0)
-
-
-def test_a_ball_too_slow_to_roll_for_certain_teaches_nothing():
-    kf = BallKF(K)
+def _still_or_slow(kf):
     _rolled(kf, _turning(0.9 * ROLLS), _resisted(ROLL))
-    assert kf.roll == 0.0
 
 
-def test_no_more_than_the_bound_is_learnt_and_none_where_it_is_0():
-    kf = BallKF(K, KFSpec(roll_max=80.0))
-    _rolled(kf, _turning(150.0), _resisted(ROLL))
-    assert kf.roll == 80.0
-    kf = BallKF(K, OFF)
-    _rolled(kf, _turning(150.0), _resisted(ROLL))
-    assert kf.roll == 0.0
+def _at_the_rail(kf):
+    """Round the rail, which takes the tilt's push outward from it."""
+    v_of = _turning(2 * math.pi * 116.0 / 2.0)
+    _rolled(kf, v_of, lambda v: 300.0 * toward(math.degrees(math.atan2(v[1], v[0])) + 90), start=(0.0, -116.0))
 
 
-def test_a_ball_that_is_driven_on_reads_as_one_without_resistance():
+def _under_a_load(kf):
+    """More is missing than the bias may hold."""
+    _rolled(kf, _turning(150.0), lambda v: 900.0 * toward(40))
+
+
+def _unseen(kf):
+    _rolled(kf, _turning(150.0), _resisted(ROLL), secs=0.25)
+    seen = kf.fit.now
+    _rolled(kf, _turning(150.0), _resisted(ROLL), t0=0.25, secs=NOISE_GAP, frames=lambda t: False)
+    kf.fit.now = UNKNOWN if kf.fit.now is not seen else kf.fit.now
+    now = kf.fit.now
+    _rolled(kf, _turning(150.0), _resisted(ROLL), t0=0.25 + NOISE_GAP, secs=0.5, frames=lambda t: False)
+    assert kf.fit.now is now
+    kf.fit.now = UNKNOWN
+
+
+@pytest.mark.parametrize("ball", [_still_or_slow, _at_the_rail, _under_a_load, _unseen])
+def test_a_ball_that_does_not_roll_freely_teaches_nothing(ball):
     kf = BallKF(K)
-    _rolled(kf, _turning(150.0), _resisted(-100.0))
-    assert kf.roll == 0.0
+    ball(kf)
+    assert kf.fit.now is UNKNOWN
 
 
-def test_what_was_learnt_long_ago_is_forgotten():
-    kf = BallKF(K)
-    _rolled(kf, _turning(150.0), _resisted(300.0), secs=20.0)
-    _rolled(kf, _turning(150.0), _resisted(ROLL), t0=20.0, secs=16.0)
-    assert ROLL < kf.roll < ROLL + 0.2 * (300.0 - ROLL)
-
-
-def test_another_ball_starts_without_resistance_and_teaches_its_own():
-    kf = BallKF(K)
-    _rolled(kf, _turning(150.0), _resisted(300.0))
+def test_another_ball_starts_as_with_a_new_filter():
+    kf, new, v_of = BallKF(K), BallKF(K), _turning(150.0)
+    _rolled(kf, v_of, _resisted(300.0), answer=0.74)
     kf.restart()
-    assert kf.roll == 0.0
-    _rolled(kf, _turning(150.0), _resisted(ROLL), t0=4.0)
-    assert kf.roll == pytest.approx(ROLL, rel=0.15)
+    new.t = kf.t
+    new.hist.extend((t, None, None, a, np.zeros(2)) for t, _, _, a, _ in kf.hist)
+    new.r = kf.r  # (the camera's noise is no matter of the ball)
+    assert kf.state() == {"ok": False} and kf.fit.now is UNKNOWN
+    for f in (kf, new):
+        _rolled(f, v_of, _resisted(ROLL), t0=4.0, secs=1.0)
+    assert np.array_equal(kf.x, new.x) and np.array_equal(kf.P, new.P)
 
 
-@pytest.mark.parametrize("roll", [0.0, 300.0])
-def test_the_bound_of_the_bias_holds_for_the_resistance_learnt_and_the_rest_together(roll):
+def test_off_a_path_the_filter_goes_on_as_one_that_learns_nothing():
+    kf, none = BallKF(K), BallKF(K, OFF)
+    for f in (kf, none):
+        _rolled(f, _turning(150.0), _resisted(ROLL), led=False, late=SEEN)
+    assert np.array_equal(kf.x, none.x) and np.array_equal(kf.P, none.P)
+    assert kf.state()["led"] is None
+
+
+def test_the_bias_goes_on_when_a_path_begins_or_is_left_on_the_way():
+    """The ball rolls on: no tick turns the bias by more than the motion does, and it stays right."""
+    kf, v_of, missing = BallKF(K), _turning(150.0), _resisted(300.0)
+    _rolled(kf, v_of, missing, secs=6.0)
+    last, most, off = [kf.state()["bias"]], [], []
+
+    def each(t, t0):
+        b = kf.state()["bias"]
+        most.append(np.hypot(*(b - last.pop())))
+        last.append(b)
+        off.append(np.hypot(*(b - missing(v_of(t0 + t)))))
+
+    for n, led in enumerate((False, True, False, True)):
+        t0 = 6.0 + 0.5 * n
+        _rolled(kf, lambda t, t0=t0: v_of(t0 + t), missing, t0=t0, secs=0.5, led=led, each=lambda t, t0=t0: each(t, t0))
+    assert max(most) < 4 * 300.0 * math.pi * DT  # (a frame moves it too)
+    assert max(off) < 0.4 * 300.0  # (late off a path; on it, right again)
+
+
+@pytest.mark.parametrize("answer", [1.0, 0.74])
+def test_frames_that_come_late_leave_the_bias_where_frames_at_once_do(answer):
+    """A late frame plays the turns of the bias since it was taken again, once each."""
+    now, late = BallKF(K), BallKF(K)
+    for f, by in ((now, 0.0), (late, 0.04)):
+        _rolled(f, _turning(200.0, lap=1.0), _resisted(300.0), answer=answer, late=by)
+    assert late.state()["bias"] == pytest.approx(now.state()["bias"], abs=10.0)
+    assert late.state()["vel"] == pytest.approx(now.state()["vel"], abs=2.0)
+
+
+@pytest.mark.parametrize(("roll", "answer"), [(0.0, 1.0), (300.0, 1.0), (300.0, 0.74)])
+def test_a_ball_held_on_its_path_is_leant_against_no_more_than_without_what_was_learnt(roll, answer):
     spec, kf, v_of = KFSpec(), BallKF(K), _turning(150.0)
-    _rolled(kf, v_of, _resisted(roll))
-    most, t = 0.0, 4.0
-    p, v = kf.state()["pos"], v_of(4.0)
-    for _ in range(round(0.4 / DT)):  # 900 mm/s² on top, along the motion or against it: a push
-        kf.predict(t := t + DT, np.zeros(2), True)
-        v = v - 900.0 * toward(0) * DT
-        p = p + v * DT
-        kf.correct(t, p)
-        most = max(most, np.hypot(*(kf.x[:, 2] + resistance(kf.x[:, 1], kf.told))))
-        assert np.hypot(*kf.state()["bias"]) <= 1.05 * spec.bias_max  # (a tick's speed may have turned since the frame)
-    assert most > 0.95 * spec.bias_max
+    _rolled(kf, v_of, _resisted(roll), answer=answer)
+    p, t, a, most = kf.state()["pos"], 4.0, 1500.0 * toward(10), 0.0
+    for i in range(round(0.6 / DT)):  # (the hand holds it, the plate leans under it)
+        kf.predict(t := t + DT, a, True)
+        if i % FRAME == 0:
+            kf.correct(t, p)
+        rest, r, _ = kf.state()["led"]
+        most = max(most, np.hypot(*rest) + r)
+    assert 0.9 * spec.bias_max < most <= spec.bias_max + 1e-6
 
 
 @pytest.mark.parametrize(
@@ -156,40 +194,55 @@ def test_the_resistance_pulls_against_the_motion_and_not_at_all_on_a_ball_that_m
         assert resistance(speed * toward(deg), ROLL) == pytest.approx(-share * ROLL * toward(deg), abs=1e-9)
 
 
-@pytest.mark.parametrize("lean", [0.0, LEAN])
-def test_a_ball_goes_round_its_path_far_closer_once_its_resistance_is_learnt(lean):
-    load = {"load": lambda t: lean * toward(100)}
-    today, learnt = _off(_circle(), BallKF(K, OFF), **load), _off(_circle(), kf := BallKF(K), **load)
-    assert kf.roll == pytest.approx(ROLL, rel=0.2)
-    assert today[0] > 3.0
+@pytest.mark.parametrize(("answer", "lean"), [(1.0, 0.0), (1.0, LEAN), (0.74, LEAN), (1.1, 0.0)])
+def test_a_ball_goes_round_its_path_far_closer_once_it_has_shown_itself(answer, lean):
+    ball = {"load": lambda t: lean * toward(100), "answer": answer}
+    today, learnt = _off(_circle(), BallKF(K, OFF), **ball), _off(_circle(), kf := BallKF(K), **ball)
+    assert kf.fit.now.roll == pytest.approx(ROLL, rel=0.1) and kf.fit.now.answer == pytest.approx(answer, abs=0.03)
+    assert learnt[0] < 1.2
     assert learnt[0] < 0.4 * today[0]
 
 
-@pytest.mark.parametrize("wrong", [0.5, 1.5, 2.0])
+@pytest.mark.parametrize("noise", [1.0, 2.0])
+def test_noisy_frames_make_the_filter_slower_and_teach_it_no_wrong_numbers(noise):
+    way = _circle(lap=1.8)
+    _off(way, kf := BallKF(K), noise=noise, answer=0.74)
+    assert kf.fit.now.roll == pytest.approx(ROLL, abs=2 * kf.fit.now.roll_sd) and kf.fit.now.answer == pytest.approx(0.74, abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("roll", "answer"), [(0.5, 1.0), (1.5, 1.0), (2.0, 1.0), (1.0, 0.8), (1.0, 1.2), (2.0, 0.8), (0.5, 1.2)]
+)
 @pytest.mark.parametrize(
     "way",
     [_circle(), _circle(size=90.0, lap=2.2), path("figure8", 80.0, 4.0, 1.5, 12.0)],
     ids=["slow", "fast", "eight"],
 )
-def test_a_resistance_that_is_wrong_by_half_or_by_two_keeps_the_ball_no_farther_off_its_path_than_none(way, wrong):
-    none, told = _off(way, BallKF(K, OFF)), _off(way, Told(wrong * ROLL))
+def test_numbers_that_are_wrong_keep_the_ball_no_farther_off_its_path_than_none(way, roll, answer):
+    none, told = _off(way, BallKF(K, OFF)), _off(way, Told(roll * ROLL, answer))
     assert told[0] <= 1.05 * none[0]
     assert told[1] <= 1.1 * none[1]
 
 
-def test_off_a_path_the_resistance_is_learnt_and_the_filter_goes_on_as_without_it():
-    kf, none = BallKF(K), BallKF(K, OFF)
-    for f in (kf, none):
-        _rolled(f, _turning(150.0), _resisted(ROLL), rolls=False)
-    assert kf.roll == pytest.approx(ROLL, rel=0.25)  # (the bias it learns from turns with the ball, and is late)
-    assert np.array_equal(kf.x, none.x) and np.array_equal(kf.P, none.P)
-    assert all(np.array_equal(kf.state()[c], none.state()[c]) for c in ("pos", "vel", "bias", "told"))
+@pytest.mark.parametrize("answer", [0.65, 1.35])
+@pytest.mark.parametrize("late", [LATE, 0.04])
+def test_an_answer_as_wrong_as_can_be_learnt_shakes_nothing(answer, late):
+    """The plate's own tilt goes through the bias, and must not come back larger."""
+    way = _circle(size=90.0, lap=2.2)
+    assert _off(way, Told(ROLL, answer), late=late)[1] < 20.0
 
 
-def test_the_bias_goes_on_when_a_path_begins_or_is_left_on_the_way():
-    """The ball rolls on; from one tick to the next the bias told of changes by no more than the resistance, and is right again within a quarter second."""
-    kf, v_of, missing = BallKF(K), _turning(150.0), _resisted(ROLL)
-    _rolled(kf, v_of, missing, secs=6.0)
-    for t0, rolls in ((6.0, False), (6.25, True), (6.5, False)):
-        b = _rolled(kf, lambda t, t0=t0: v_of(t0 + t), missing, t0=t0, secs=0.25, rolls=rolls)
-        assert b == pytest.approx(missing(v_of(t0 + 0.25)), abs=60.0)
+@pytest.mark.parametrize(
+    "hand",
+    [
+        lambda t: 150.0 * toward(90 + math.degrees(150.0 / 60.0 * t)),
+        lambda t: 150.0 * math.cos(3 * t) * toward(20),
+        lambda t: 300.0 * math.cos(6 * t) * toward(20),
+    ],
+    ids=["round", "to and fro", "fast"],
+)
+def test_a_ball_rolled_by_a_hand_follows_its_path_after_no_worse_than_without_learning(hand):
+    way = _circle(lap=1.8)
+    hands = {"begins": 3.5, "start": (60.0, 0.0), "hand": lambda t: hand(t) if t < 3.0 else None}
+    none, learnt = _off(way, BallKF(K, OFF), **hands), _off(way, BallKF(K), **hands)
+    assert learnt[0] <= none[0] and learnt[1] <= none[1]
