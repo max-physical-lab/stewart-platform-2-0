@@ -1,0 +1,160 @@
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_cl1_probe.py:376: in body
+    await until(lambda: s.runner.cal_late is not None, 5)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_idle_park_pinned.<locals>.body.<locals>.<lambda> at 0x7f622d81ac00>
+timeout = 5
+
+    async def until(pred, timeout=10.0):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:151: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_cl1_probe.py::test_idle_park_pinned - AssertionError: timed...
+1 failed, 43 deselected in 18.76s
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_cl1_probe.py:346: in body
+    await asyncio.sleep(0.3) if not late else await until(lambda: lossy.lost, 20)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_stop_latency.<locals>.body.<locals>.<lambda> at 0x7f9e75986c00>
+timeout = 20
+
+    async def until(pred, timeout=10.0):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:151: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_cl1_probe.py::test_stop_latency[True-stopScript] - Assertio...
+1 failed, 43 deselected in 33.73s
+------------------------------ Captured log call -------------------------------
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.00 s of the 3.00 s dwell (link s)
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.10 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.19 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.29 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.38 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.48 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.57 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.67 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.75 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.86 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 0.95 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.05 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.14 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.23 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.32 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.40 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.46 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.55 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.64 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.73 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.82 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 1.91 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.00 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.09 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.17 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.28 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.36 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.45 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.54 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.62 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.70 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.78 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.87 s of the 3.00 s dwell (link s)
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply has read off for 2.95 s of the 3.00 s dwell (link s)
+WARNING  host.session.powerverb:jsonlog.py:44 the motor supply was off with `on` asked last: sent ON again
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_dark_open
+1 passed, 43 deselected in 16.72s
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_cl1_probe.py:279: in body
+    "stream", fault=fault, certified_ball_mm=mode.followed.e, worst_off_path_mm=round(float(off.max()), 3), ticks=int(on.sum()),
+                                                                                            ^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+a = array([], dtype=float64), axis = None, out = None, keepdims = False
+initial = <no value>, where = True
+
+    def _amax(a, axis=None, out=None, keepdims=False,
+              initial=_NoValue, where=True):
+>       return umr_maximum(a, axis, None, out, keepdims, initial, where)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: zero-size array to reduction operation maximum which has no identity
+
+.venv/lib/python3.13/site-packages/numpy/_core/_methods.py:41: ValueError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1251 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+FAILED tests/test_cl1_probe.py::test_stream[host-still] - ValueError: zero-si...
+1 failed, 43 deselected in 42.32s
