@@ -1,0 +1,1 @@
+rand   main                                         G1  33/40  G2  30/40  H1  31/40  H6  35/40  F1  40/40  rail  1 err 0 | swing    8% late>10   5% rate still  0.2 wobble 0.9 | rest: swing   0% rate  0.0 far   4 | knock 40: far  4.2/11.2 | 300: far   72/  87 back 0.86/1.39 over 120: 0
