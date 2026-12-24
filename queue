@@ -533,3 +533,4 @@ sj-3 cmd cloud/served-joined3 sj-3 export SP2_NO_JOBDESK='cloud session: no jobd
 ilc-3 cmd cloud/ilc-lab ilc-3 export SP2_NO_JOBDESK="cloud session: no jobdesk"; uv run python lab/selfcheck.py > $OUT/table.txt 2>&1; uv run python lab/laps.py lab/j4.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl >> $OUT/table.txt 2>&1; tail -5 $OUT/err
 pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv1/p3.py carried,left; uv run python pv1/p4.py leantime) > $OUT/out.txt 2>&1; cat $OUT/out.txt
 cz1-p6 cmd cloud/cz1-probe cz1-p6 sh tools/cz1.sh probe p6
+ilc-4 cmd cloud/ilc-lab ilc-4 export SP2_NO_JOBDESK="cloud session: no jobdesk"; uv run python lab/laps.py lab/j5.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl > $OUT/table.txt 2>&1; tail -5 $OUT/err
