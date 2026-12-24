@@ -1,0 +1,42 @@
+............F
+=================================== FAILURES ===================================
+_ test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one _
+
+    def test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one():
+        """#1970, REAL 12-25: camd sent nothing for 0.5 s in a ball trial. The trial ended, and every look and Balance after it was refused until the
+        hub was started again, with camd up all along."""
+        camd, balance = Camd(), Balancing()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        runner, rows, look = tick(rs, balance)
+        run = rs.hold()
+        assert until(lambda: look() or balance.seen > 3)
+        camd.drop()  # (camd itself is up: it answers the next subscriber)
+        assert until(lambda: look() or runner.host.mode is not balance), "the mode that drove on the frames is stopped"
+        why = "camd closed the socket"
+        assert isinstance(runner.host.mode, HoldMode) and rows == [("camera_fault", {"why": why})]
+        seen, end = balance.seen, time.monotonic() + 0.2
+        runner.host.mode = (
+            balance  # (a mode put in while the run still holds the broken view gets nothing from it and is stopped too)
+        )
+        while time.monotonic() < end:
+            look()
+        assert isinstance(runner.host.mode, HoldMode) and len(rows) == 2 and balance.seen == seen
+        assert rs.state == "dead" and rs.report()["fault"] == why
+        reader = rs.hold(run=False)  # (a look meanwhile is told why, at once, and opens nothing beside the run)
+        assert rs.wait_ready() == why
+        reader.release()
+        assert rs.state == "dead" and camd.opened == 1
+    
+        run.release()
+        look()
+>       assert rs.state == "idle" and rs.fault is None and rs.report()["fault"] is None and camd.opened == 1
+E       AssertionError: assert ('dead' == 'idle'
+E         
+E         - idle
+E         + dead)
+
+tests/test_camera_hold.py:318: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 12 passed, 1 deselected in 6.53s
