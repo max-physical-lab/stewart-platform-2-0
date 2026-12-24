@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the hub waits 3 s for the answer
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 20.15s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[0.4]'] ["E       AssertionError: assert 'TimeoutError: timed out' is None", "E        +  where 'TimeoutError: timed out' = wait_ready(12.0)"]
+a reopening that fails is tried for ever
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 20.34s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves[no 1280x960 camera]'] ["E                   subprocess.TimeoutExpired: Command '['/home/user/stewart-platform-2-0/.venv/bin/python', '/tmp/pytest-of-root/pytest-358/test_a_camera_that_does_not_co0/daemon.py', '/tmp/pytest-of"]
+a subscriber that failed is still counted
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 20.17s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_no_thread_of_the_seconds_log_outlives_its_subscriber'] ['E       AssertionError: (1, 5)', 'E       assert False']
