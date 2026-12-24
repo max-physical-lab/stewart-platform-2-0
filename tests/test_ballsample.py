@@ -67,6 +67,8 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
         and b.name == "tennis:roll_s=3e-3,mass=0.05"
         and is_unknown(b.name)
     )
+    for one in ("tennis", "golf"):  # (without a breakaway of its own: roll_s 0)
+        assert resolve(f"{one}:mass=0.05").breakaway == BALLS[one].roll
 
 
 @pytest.mark.parametrize(

@@ -171,7 +171,7 @@ def check(b: Ball) -> None:
         damping_ratio(b.restitution)
     if not (b.mu > 0 and b.mu_s >= b.mu):
         bad.append(f"friction: mu {b.mu:g} must be positive and at most mu_s {b.mu_s:g}")
-    if not (b.roll >= 0 and b.roll_s >= b.roll):
+    if not (b.roll >= 0 and (b.roll_s == 0 or b.roll_s >= b.roll)):
         bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
     if not 0 <= b.prompt <= 1:
         bad.append(f"prompt {b.prompt:g} is a share: 0 to 1")
