@@ -1,0 +1,88 @@
+EVENT stop state stopped trips 0 ticks 394 mode Brake
+EVENT stop-again state stopped trips 0 ticks 392 mode Brake
+EVENT stop state stopped trips 0 ticks 399 mode Brake
+EVENT stop-again state stopped trips 0 ticks 387 mode Brake
+STATS {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 4, 'tube_exits': 0, 'stream_expiries': 0, 'overruns': 21, 'trips': 0, 'aim_age_ms': None, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'engine': {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 4, 'tube_exits': 0, 'stream_expiries': 0}, 'overruns': 21, 'spacing_violations': 0, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired []
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+TICKS 7843 driven 6155 dt ms 1.284 25.151
+READ driven max 311423.0 p99.9 203564.0 speed max 1572.7 step max deg 7.908 | at or off the edge of driven: step max deg 7.908
+TOP 311423.0 at 17.1146 dt [5.041, 5.028] v [5.55, 1572.73] age [1.3, 0.0, nan]
+TOP 310509.0 at 17.1158 dt [5.028, 5.102] v [1572.73, 0.0] age [0.0, nan, nan]
+TOP 259011.0 at 14.6566 dt [5.45, 5.544] v [2.65, 1426.35] age [0.0, 0.0, nan]
+TOP 256931.0 at 14.6579 dt [5.544, 5.559] v [1426.35, 0.0] age [0.0, nan, nan]
+CUT {"what": "stop", "v0": 1426.4, "vmax_driven": 1426.4, "last_move_ms": -1.0, "off_ms": 1.5, "read_max": 259011.0, "host_ms": 11.1}
+CUT {"what": "stop-again", "v0": 1572.7, "vmax_driven": 1572.7, "last_move_ms": -0.7, "off_ms": 1.8, "read_max": 311423.0, "host_ms": 16.2}
+CUT {"what": "stop", "v0": 1398.1, "vmax_driven": 1398.1, "last_move_ms": -0.9, "off_ms": 1.6, "read_max": 248663.0, "host_ms": 13.8}
+CUT {"what": "stop-again", "v0": 1264.4, "vmax_driven": 1264.4, "last_move_ms": -1.1, "off_ms": 2.6, "read_max": 203660.0, "host_ms": 15.2}
+1 passed, 3 deselected in 67.08s (0:01:07)
+EVENT idle state on trips 0 ticks 532 mode Brake
+EVENT again state on trips 0 ticks 462 mode Balance
+EVENT idle-again state on trips 0 ticks 630 mode Balance
+EVENT again state on trips 0 ticks 467 mode Balance
+STATS {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 1, 'tube_exits': 0, 'stream_expiries': 0, 'overruns': 16, 'trips': 0, 'aim_age_ms': 0.0, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'engine': {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 1, 'tube_exits': 0, 'stream_expiries': 0}, 'overruns': 16, 'spacing_violations': 0, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired []
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+TICKS 7701 driven 7701 dt ms 1.408 32.974
+READ driven max 2711.0 p99.9 2108.0 speed max 24.8 step max deg 0.105 | at or off the edge of driven: step max deg 0.0
+TOP 2711.0 at 14.7124 dt [6.23, 3.008] v [10.33, 22.85] age [1.3, 0.0, 0.0]
+TOP 2540.0 at 14.6721 dt [3.439, 5.865] v [24.82, 13.01] age [1.3, 0.0, 0.0]
+TOP 2417.0 at 14.6921 dt [3.612, 4.774] v [20.17, 10.04] age [1.0, 0.0, 0.0]
+TOP 2414.0 at 14.6702 dt [3.627, 3.439] v [16.29, 24.82] age [0.0, 1.3, 0.0]
+CUT {"what": "idle", "v0": 4.7, "vmax_driven": 4.7, "last_move_ms": 4.0, "off_ms": null, "read_max": 140.0, "host_ms": 160.1}
+CUT {"what": "again", "v0": 5.5, "vmax_driven": 7.4, "last_move_ms": 449.6, "off_ms": null, "read_max": 726.0, "host_ms": 83.1}
+CUT {"what": "idle-again", "v0": 3.0, "vmax_driven": 7.6, "last_move_ms": 449.1, "off_ms": null, "read_max": 125.0, "host_ms": 160.0}
+CUT {"what": "again", "v0": 1.9, "vmax_driven": 2.1, "last_move_ms": 449.2, "off_ms": null, "read_max": 25.0, "host_ms": 82.3}
+1 passed, 3 deselected in 66.68s (0:01:06)
+EVENT release state on trips 0 ticks 1629 mode Brake
+EVENT silence state on trips 0 ticks 519 mode Balance
+EVENT release state on trips 0 ticks 1033 mode Brake
+EVENT silence state on trips 0 ticks 438 mode Balance
+STATS {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 3, 'tube_exits': 0, 'stream_expiries': 2, 'overruns': 25, 'trips': 0, 'aim_age_ms': 0.0, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'engine': {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 3, 'tube_exits': 0, 'stream_expiries': 2}, 'overruns': 25, 'spacing_violations': 0, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired [{'total': 1, 'aim_age_ms': 61.2581769737055}, {'total': 2, 'aim_age_ms': 1.2471565924982997}]
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+TICKS 9517 driven 9408 dt ms 0.057 35.155
+READ driven max 117083.0 p99.9 1512.0 speed max 237.7 step max deg 0.115 | at or off the edge of driven: step max deg 7.908
+TOP 117083.0 at 17.4541 dt [3.948, 0.057] v [3.25, 237.71] age [1.3, 0.0, 1.3]
+TOP 59166.0 at 17.4554 dt [0.057, 7.871] v [237.71, 3.17] age [0.0, 1.3, 0.0]
+TOP 2968.0 at 19.2969 dt [1.87, 5.608] v [17.17, 6.07] age [0.0, 0.0, 0.0]
+TOP 2337.0 at 14.8429 dt [2.683, 2.859] v [19.72, 13.25] age [0.0, 1.2, 0.0]
+CUT {"what": "release", "v0": 3.7, "vmax_driven": 5.6, "last_move_ms": 450.0, "off_ms": null, "read_max": 486.0, "host_ms": 1545.2}
+CUT {"what": "silence", "v0": 5.3, "vmax_driven": 17.2, "last_move_ms": 448.8, "off_ms": null, "read_max": 2968.0, "host_ms": 150.1}
+CUT {"what": "release", "v0": 6.6, "vmax_driven": 6.6, "last_move_ms": 449.2, "off_ms": null, "read_max": 397.0, "host_ms": 768.2}
+CUT {"what": "silence", "v0": 3.9, "vmax_driven": 11.9, "last_move_ms": 449.8, "off_ms": null, "read_max": 721.0, "host_ms": 59.5}
+1 passed, 3 deselected in 73.95s (0:01:13)
+EVENT move state on trips 0 ticks 529 mode Brake
+EVENT again state on trips 0 ticks 461 mode Balance
+EVENT stop-again state stopped trips 0 ticks 403 mode Brake
+EVENT move state on trips 0 ticks 499 mode Brake
+STATS {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 2, 'tube_exits': 0, 'stream_expiries': 0, 'overruns': 24, 'trips': 0, 'aim_age_ms': None, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'engine': {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 2, 'tube_exits': 0, 'stream_expiries': 0}, 'overruns': 24, 'spacing_violations': 0, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired []
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+TICKS 8289 driven 7888 dt ms 1.151 34.007
+READ driven max 280586.0 p99.9 1255.0 speed max 1490.9 step max deg 7.908 | at or off the edge of driven: step max deg 7.908
+TOP 280586.0 at 19.5435 dt [5.304, 5.323] v [1490.89, 0.0] age [0.0, nan, nan]
+TOP 280115.0 at 19.5423 dt [5.306, 5.304] v [5.32, 1490.89] age [0.0, 0.0, nan]
+TOP 2197.0 at 21.9363 dt [8.88, 3.534] v [6.93, 20.57] age [0.0, 0.0, 0.0]
+TOP 1885.0 at 21.9199 dt [5.102, 4.112] v [9.12, 17.8] age [0.0, 0.0, 0.0]
+CUT {"what": "move", "v0": 3.5, "vmax_driven": 3.5, "last_move_ms": -1.2, "off_ms": null, "read_max": 177.0, "host_ms": 164.1}
+CUT {"what": "again", "v0": 6.2, "vmax_driven": 6.6, "last_move_ms": 449.9, "off_ms": null, "read_max": 483.0, "host_ms": 77.0}
+CUT {"what": "stop-again", "v0": 1490.9, "vmax_driven": 1490.9, "last_move_ms": -4.1, "off_ms": 0.9, "read_max": 280586.0, "host_ms": 16.2}
+CUT {"what": "move", "v0": 8.1, "vmax_driven": 8.1, "last_move_ms": 6.8, "off_ms": null, "read_max": 382.0, "host_ms": 175.7}
+1 passed, 3 deselected in 66.14s (0:01:06)

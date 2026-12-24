@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:17:49.580+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+EVENT move state on trips 0 ticks 529 mode Brake
+EVENT again state on trips 0 ticks 461 mode Balance
+EVENT stop-again state stopped trips 0 ticks 403 mode Brake
+EVENT move state on trips 0 ticks 499 mode Brake
+STATS {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 2, 'tube_exits': 0, 'stream_expiries': 0, 'overruns': 24, 'trips': 0, 'aim_age_ms': None, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'engine': {'crank_shortfalls': 0, 'crank_unverified': 0, 'crank_budget_out': 0, 'abandons': 0, 'resynced': 2, 'tube_exits': 0, 'stream_expiries': 0}, 'overruns': 24, 'spacing_violations': 0, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired []
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+TICKS 8289 driven 7888 dt ms 1.151 34.007
+READ driven max 280586.0 p99.9 1255.0 speed max 1490.9 step max deg 7.908 | at or off the edge of driven: step max deg 7.908
+TOP 280586.0 at 19.5435 dt [5.304, 5.323] v [1490.89, 0.0] age [0.0, nan, nan]
+TOP 280115.0 at 19.5423 dt [5.306, 5.304] v [5.32, 1490.89] age [0.0, 0.0, nan]
+TOP 2197.0 at 21.9363 dt [8.88, 3.534] v [6.93, 20.57] age [0.0, 0.0, 0.0]
+TOP 1885.0 at 21.9199 dt [5.102, 4.112] v [9.12, 17.8] age [0.0, 0.0, 0.0]
+CUT {"what": "move", "v0": 3.5, "vmax_driven": 3.5, "last_move_ms": -1.2, "off_ms": null, "read_max": 177.0, "host_ms": 164.1}
+CUT {"what": "again", "v0": 6.2, "vmax_driven": 6.6, "last_move_ms": 449.9, "off_ms": null, "read_max": 483.0, "host_ms": 77.0}
+CUT {"what": "stop-again", "v0": 1490.9, "vmax_driven": 1490.9, "last_move_ms": -4.1, "off_ms": 0.9, "read_max": 280586.0, "host_ms": 16.2}
+CUT {"what": "move", "v0": 8.1, "vmax_driven": 8.1, "last_move_ms": 6.8, "off_ms": null, "read_max": 382.0, "host_ms": 175.7}
+.
+1 passed, 3 deselected in 66.14s (0:01:06)
