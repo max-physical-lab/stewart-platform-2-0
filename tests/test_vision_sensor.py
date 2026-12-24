@@ -223,7 +223,7 @@ FRAME = 1 / 120  # s
     "gaps, script, searched, told",
     [
         ((0.2, 0.2, 0.2), (60.0, 62.0, 64.0, 66.0), (0,), (1, 2, 3)),  # every frame slow: followed, and told
-        ((FRAME, 0.1, FRAME), (60.0, 61.0, 73.0, 74.0), (0,), (1, 2, 3)),  # one slow frame: the next is not a search
+        ((FRAME, 0.1, FRAME), (60.0, 65.0, 125.0, 130.0), (0,), (1, 2, 3)),  # one slow frame: followed all the way
         ((FRAME, HOLD + 0.1, FRAME), (60.0, 61.0, 61.0, 61.0), (0, 2), (1, 3)),  # too long to say where it went
         ((FRAME,) * 10, (60.0, 61.0, *(None,) * 8, 71.0), (0, 9, 10), (1, 10)),  # frames without it for 67 ms: gone
     ],
