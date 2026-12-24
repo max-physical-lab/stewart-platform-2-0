@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from hw.ball import BALLS
+from plant.apart import Apart
 from plant.plant import Plant
 from plant.rolling import AX, AY, SLIDING, STATE, STUCK
 from tests.helpers import bits
@@ -24,9 +25,16 @@ def tilt(p: Plant, deg: float) -> None:
     p.m.opt.gravity[:] = [9.81 * math.sin(math.radians(deg)), 0, -9.81 * math.cos(math.radians(deg))]
 
 
-def resting(**kw) -> Plant:
-    p = Plant("tennis", **kw)
+def held() -> Plant:
+    """The machine holding pose 0, its parts apart: it stands still in every test here, so their contacts are not searched for."""
+    p = Plant("tennis")
     p.advance(0.3)
+    Apart(p).look()
+    return p
+
+
+def resting() -> Plant:
+    p = held()
     p.place_ball((0, 0))
     p.advance(p.t + 0.5)
     return p
@@ -58,8 +66,7 @@ def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope():
 
 @pytest.mark.parametrize("deg,v0", [(0.5, 120.0), (HOLDS - 0.6, 40.0), (HOLDS + 0.5, 0.0)])
 def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
-    p = Plant("tennis")
-    p.advance(0.3)
+    p = held()
     tilt(p, deg)
     p.place_ball((0, 0), 0.0, (v0, 0, 0))
     _, a = along(p, 0.1)
