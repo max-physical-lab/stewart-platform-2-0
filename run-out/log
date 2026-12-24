@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798142117-5of33, 9 parts
+ok  tests/test_repo_rules.py 12.6 s 317 MB
+ok  tests/test_zero_lock_hold.py 35.3 s 553 MB
+ok  tests/test_real_hub_routes.py 23.5 s 841 MB
+ok  tests/test_real_no_sim_imports.py 5.7 s 504 MB
+ok  tests/test_rtclient_stop_rows.py 7.1 s 344 MB
+ok  tests/test_realtwin.py 4.1 s 284 MB
+cloudgreen: took 1798142117-13of33, 9 parts
+ok  tests/test_platform_enable_command_path.py 6.5 s 317 MB
+ok  tests/test_session_freed_emu.py 16.8 s 820 MB
+ok  tests/test_fault_pairs_emu.py 81.0 s 1286 MB
+ok  tests/test_playground_emu.py 43.9 s 1082 MB
+ok  tests/test_wiring_emu.py 63.4 s 1210 MB
+ok  tests/test_sense_emu.py 34.9 s 1072 MB
+ok  tests/test_relabel_origin.py 6.6 s 344 MB
+ok  tests/test_session_calib_one_store.py 5.1 s 312 MB
+ok  tests/test_calgeom_gate.py 11.9 s 521 MB
+cloudgreen: took 1798142117-25of33, 9 parts
+ok  tests/test_release_patience.py 5.4 s 212 MB
+ok  tests/test_frame_builders.py 3.1 s 66 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-13of33
+ok  tests/test_calrecord_emu.py 135.9 s 1233 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-5of33
+ok  tests/test_unknown_ball_emu.py 31.0 s 533 MB
+ok  tests/test_zerocheck.py 45.4 s 553 MB
+ok  tests/test_rezero_settle.py 6.8 s 520 MB
+ok  tests/test_recalibrate_boot.py 6.1 s 319 MB
+ok  tests/test_rtclient_ref_race.py 4.1 s 311 MB
+ok  tests/test_balance_ending_emu.py 65.8 s 1085 MB
+ok  tests/test_realframe_mode.py 4.9 s 315 MB
+ok  tests/test_emureset.py 25.5 s 1071 MB
+ok  tests/test_command_age_emu.py 72.4 s 1321 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-25of33
+cloudgreen: the cores were 89 % busy, memory peaked at 2.7 GB
