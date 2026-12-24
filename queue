@@ -28,6 +28,22 @@ cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
 cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
 cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
 cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
+crl-t-new cmd cloud/cr-life-train crl-t-new sh crl/run.sh 4 tests/test_camera_train.py tests/test_camera_replaced.py tests/test_run_replaced.py
+crl-t-stub cmd cloud/cr-life-train crl-t-stub sh crl/run.sh 4 tests/test_camera_edges.py tests/test_camera_life.py
+crl-t-emu cmd cloud/cr-life-train crl-t-emu sh crl/run.sh 4 tests/test_camera_life_emu.py
+crl-t-emu2 cmd cloud/cr-life-train crl-t-emu2 sh crl/run.sh 4 tests/test_run_replaced_emu.py tests/test_real_modes_emu.py tests/test_real_camera_fault_emu.py
+crl-t-m1 cmd cloud/cr-life-train crl-t-m1 uv run python crl/mutants.py 1/12
+crl-t-m2 cmd cloud/cr-life-train crl-t-m2 uv run python crl/mutants.py 2/12
+crl-t-m3 cmd cloud/cr-life-train crl-t-m3 uv run python crl/mutants.py 3/12
+crl-t-m4 cmd cloud/cr-life-train crl-t-m4 uv run python crl/mutants.py 4/12
+crl-t-m5 cmd cloud/cr-life-train crl-t-m5 uv run python crl/mutants.py 5/12
+crl-t-m6 cmd cloud/cr-life-train crl-t-m6 uv run python crl/mutants.py 6/12
+crl-t-m7 cmd cloud/cr-life-train crl-t-m7 uv run python crl/mutants.py 7/12
+crl-t-m8 cmd cloud/cr-life-train crl-t-m8 uv run python crl/mutants.py 8/12
+crl-t-m9 cmd cloud/cr-life-train crl-t-m9 uv run python crl/mutants.py 9/12
+crl-t-m10 cmd cloud/cr-life-train crl-t-m10 uv run python crl/mutants.py 10/12
+crl-t-m11 cmd cloud/cr-life-train crl-t-m11 uv run python crl/mutants.py 11/12
+crl-t-m12 cmd cloud/cr-life-train crl-t-m12 uv run python crl/mutants.py 12/12
 crl-r2-m12 cmd cloud/cr-life-r2 crl-r2-m12 env CRL_ONLY=loses uv run python crl/mutants.py 1/1
 crl-r2-edge2 cmd cloud/cr-life-r2 crl-r2-edge2 sh crl/run.sh 4 tests/test_camera_edges.py tests/test_camera_life.py
 crl-r2-m2 cmd cloud/cr-life-r2 crl-r2-m2 uv run python crl/mutants.py 2/10
