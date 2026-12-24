@@ -1,0 +1,22 @@
+[
+ {
+  "case": "c",
+  "seed": 0,
+  "start": [
+   -59.74,
+   -108.37
+  ],
+  "ended": "done",
+  "ok": true,
+  "settle_s": 2.328,
+  "rms_mm": 5.256,
+  "max_mm": 18.58,
+  "tilt_deg": 9.1,
+  "sway_deg": 6.06,
+  "sway_hz": 0.0,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.173,
+  "late": false
+ }
+]
