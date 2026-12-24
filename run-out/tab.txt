@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F4   rand     late   0 today          ok 9/10 rms med   6.3 worst  17.7 | max med  11.6 worst  26.3 | lag [77, 24, 15, 6, 36] crank 45.8 1148 th [[0], [0], [0]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F4   rand     late   0 learnt         ok 10/10 rms med   3.0 worst   7.2 | max med  11.6 worst  24.0 | lag [18, -21, 8, -9, 10] crank 45.8 1148 th [[203], [174], [29]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F6   rand     late   0 today          ok 7/10 rms med  10.8 worst  31.6 | max med  15.5 worst 153.3 | lag [72, 71, 15, 19, 36] crank 53.2 1203 th [[0], [0], [0]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F6   rand     late   0 learnt         ok 7/10 rms med   5.3 worst  34.5 | max med  15.4 worst 158.9 | lag [20, 73, 11, -5, 12] crank 56.3 1155 th [[182], [0], [18]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
