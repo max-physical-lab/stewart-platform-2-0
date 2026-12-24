@@ -25,7 +25,7 @@ def delete(live, page, msg: dict) -> None:
 
     if not isinstance(name, str) or not paths.RECORD_NAME.fullmatch(name):
         raise ValueError(f"runs delete: name {name!r}: a recording's name (letters, digits, '_', '.', '-')")
-    if name in {r.name for r in (live.recs.session_rec, live.recs.recording) if r is not None} | live.recs.saving:
+    if name in live.recs.names():
         raise ValueError(f"runs delete: {name} is being recorded or written")
     try:
         runbundle.trash(name)
