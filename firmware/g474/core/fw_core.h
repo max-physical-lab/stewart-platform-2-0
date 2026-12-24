@@ -15,7 +15,7 @@ typedef enum { WANT_NONE, WANT_EN, WANT_TRIP } fw_want;
 typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED, TS_DIAG } fw_ts;
 /* a follow fault's diagnosis: the step a leg waits for, in the order asked (0: none). 0x39 first: the lag it shows is the key datum and a hold ends it */
 enum { DG_NONE, DG_ERR, DG_ORIGIN, DG_SPD, DG_STAT, DG_IO, DG_HOME, DG_END };
-/* how a diagnosis ended, and what its end did with the leg: the codes FDIAG carries (host/link/wire.py), so a new one goes last */
+/* how a diagnosis ended, and what its end ordered for the leg (the F5 itself waits for its bus): the codes FDIAG carries (host/link/wire.py), so a new one goes last */
 typedef enum { DE_NONE, DE_COMPLETE, DE_CAP, DE_SECOND_FAULT, DE_POWER_COMMAND, DE_SUPPLY_OFF } fw_dend;
 typedef enum { DH_NOT_HELD, DH_HELD, DH_READ_TOO_OLD } fw_dhold;
 
