@@ -1,14 +1,17 @@
-"""host/safety/powerview.py: the View's crank speed is the fastest of the legs that read, so one unread leg cannot hide a moving one."""
+"""host/safety/powerview.py: the View's crank speed is the fastest of the legs that read: one unread leg neither hides a moving one
+nor reads as one."""
 
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
+import pytest
 
 from host.base.linkvocab import Status
 from host.safety import powerrules as R
 from host.safety import powerview
 from host.session.host import Reading
+from host.session.ready import missing
 from tests.livestub import host_stub, resting_machine
 
 
@@ -69,3 +72,26 @@ def test_a_leg_read_once_is_not_known_to_be_at_rest_so_enable_and_release_wait_f
     one_new = Reading(first.t, first.q, np.array([0.0, 0.0, np.nan, 0.0, 0.0, 0.0]))
     assert R.verdict("enable", seen(one_new), ctx).code == "moving"
     assert R.verdict("enable", seen(one_new.update(Status(first.t + 0.01, first.q))), ctx).ok
+
+
+def test_a_leg_that_falls_silent_while_it_turns_does_not_read_as_moving_for_ever():
+    """#1968: a leg with no read keeps the rate of its last two, so after a Stop Enable and Release were refused as `moving` for good; the
+    leg's reboot, the one way to read it again, waits for the Release."""
+    t, q, turning = np.full(6, 1.0), np.zeros(6), np.eye(6)[2]
+    enc = Reading.first(t, q).update(Status(t + 0.02, q + 0.02 * turning))  # leg 2 at 1 rad/s, the others at rest
+
+    def after(st: Status) -> R.View:
+        return powerview.view(host_stub(enc=enc), resting_machine(status=lambda: st, qok=0b111011))
+
+    v = after(Status(t + 0.02, q, state="stopped", drives=("on",) * 6))
+    ctx = R.Ctx("real")
+    assert v.crank_speed == pytest.approx(1.0) and R.verdict("release", v, ctx).code == "moving"
+    gone = np.where(turning, np.nan, 0.0)
+    silent = Status(t + 0.04 + gone, q + gone, state="stopped", drives=("on",) * 6)
+    enc = enc.update(silent)
+    v = after(silent)
+    assert R.verdict("release", v, ctx).ok and R.verdict("enable", v, ctx).code == "qok_bad"
+    assert R.next_steps(v, ctx) == ["power release"]
+    assert missing(silent, enc, None) == ["legs [2] (no valid encoder read: is the motor power on?)"]
+    enc = enc.update(Status(t + 0.06, q))  # it answers again: one read is no speed
+    assert R.verdict("release", after(Status(t + 0.06, q, state="stopped", drives=("on",) * 6)), ctx).code == "moving"
