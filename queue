@@ -486,3 +486,7 @@ cost2 cmd ball-give cost2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; git
 le8-tr cmd cloud/law-edge-lab-8 le8-tr export PYTHONPATH=$PWD; for a in 'rand G2 10 1,3' 'rand G2 28 3,4' 'rand G2 0 1,2' 'tennis G1 6 0,1,2' 'tennis G1 13 0,1' 'tennis G1 18 0,1' 'tennis G1 7 0,1' 'rand G2 21 0,1'; do uv run python lab/gt.py p $a; done > $OUT/tr.txt 2>&1; tail -3 $OUT/tr.txt
 hb-o-1 cmd cloud/law-held-b-lab hb-o-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main;pv|main;b|main;b,k|main;b,tau=-0.06|main;b,k,tau=-0.06|main' G1,G2 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-oh-1 cmd cloud/law-held-b-lab hb-oh-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main;pv|main;b|main;b,k|main;b,k,tau=-0.06|main' H1,H3,H6,F1,F3,F6 0-9 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
+cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
+cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
+cbm-suite cmd cone-bound cbm-suite sh tools/rust-test.sh --release -p sp2-core
