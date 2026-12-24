@@ -33,6 +33,13 @@ CAL_ZERO = "set_cal_zero"  # the daemon's command that takes the crank zeros it 
 _USB_QUIET_MS = const("USB_QUIET") * 1e3
 
 
+def _late(why: str) -> Reason:
+    return Reason(
+        f"the realtime daemon has not confirmed the calibrated zeros ({why}): the host tells it by itself, try again in a moment",
+        CAL_LATE,
+    )
+
+
 class _RtLoopStats:
     def __init__(self, rate: float) -> None:
         self.rate = rate
@@ -74,6 +81,8 @@ class RtRunner:
     _traj: Any = None
     _stream: Any = None  # the pose-stream mode the board was last asked to move for (SC3, #1199: one resume_motion per mode, never per tick)
     _last_cal: tuple[float, ...] | None = None
+    # the host's calibration (`host.cal`) in the zeros the daemon took last; (): it has changed since, and the daemon has not said it took the new one
+    _told_cal: tuple[float, ...] | None = None
     _pending_snap: Telemetry | None = None
 
     def __init__(
@@ -294,29 +303,36 @@ class RtRunner:
         if (client := self.machine.client) is None or not client.connected:
             return
         with self.lock:
-            base, z = self.host.trim_target(), self._z_geom()
+            base, z, cal = self.host.trim_target(), self._z_geom(), self._calibration()
             cur = (
                 None
                 if (base is None and not np.any(z))
                 else tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
             )
-        # (after a lost answer the daemon may hold either zero: it is told again, though the host's be back at what it last took)
-        if (cur != self._last_cal or CAL_ZERO in self._unheard) and self._tell(
-            client, CAL_ZERO, "cal_sync_late", {"cal": list(cur) if cur is not None else None}
-        ):
-            self._last_cal = cur
+            # (after a lost answer the daemon may hold either zero: it is told again, though the host's be back at what it last took)
+            tell = cur != self._last_cal or CAL_ZERO in self._unheard
+            if tell and cal != self._told_cal:
+                self._told_cal = ()
+        if not tell or self._tell(client, CAL_ZERO, "cal_sync_late", {"cal": None if cur is None else list(cur)}):
+            self._last_cal, self._told_cal = cur, cal
+
+    def _calibration(self) -> tuple[float, ...] | None:
+        return None if self.host.cal is None else tuple(map(float, self.host.cal))
 
     @property
     def cal_late(self) -> Reason | None:
-        """Why the zeros the daemon drives by are not known to be the host's; None: it took the last ones it was told. Until it takes them no motion is
-        forwarded (`decide_forward_mode`), and no motion or Enable is let start (host/cal/zerogate.py drive_gate, Session.power_rules): the
-        zeros that arrive on a machine that is on turn its cranks to them. A trajectory the daemon plays already runs on, by the zeros it began with."""
-        if (why := self._unheard.get(CAL_ZERO)) is None:
-            return None
-        return Reason(
-            f"the realtime daemon has not confirmed the calibrated zeros ({why}): the host tells it again by itself, try again in a moment",
-            CAL_LATE,
-        )
+        """Why the zeros the daemon drives by are not known to be the host's: it did not answer the last ones it was told; None: it took them. Until it
+        does no motion is forwarded (`decide_forward_mode`), and no motion or Enable is let start (host/cal/zerogate.py drive_gate, `enable_late`).
+        A trajectory the daemon plays already runs on, by the zeros it began with."""
+        return None if (why := self._unheard.get(CAL_ZERO)) is None else _late(why)
+
+    @property
+    def enable_late(self) -> Reason | None:
+        """`cal_late`, or a calibration the daemon has yet to take: zeros that arrive on a machine that is on turn its cranks to them, with nobody asking
+        for a motion. The part of the trim that follows the drives' backlash (`Host.trim_target`) is not waited for: with the drives off it
+        changes with every count of their encoders. Under the lock."""
+        late = self.cal_late
+        return late if late is not None or self._calibration() == self._told_cal else _late("they have just changed")
 
     def _tell(self, client: Any, cmd: str, row: str, *params: dict[str, Any]) -> bool:
         """Whether the daemon took `cmd`. One it did not take (no answer in 1 s, or its queue full) is said (`row`) and is the caller's to send again in
