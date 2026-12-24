@@ -604,16 +604,16 @@ class Session:
 
 
 def stood(host, since: float | None, now: float) -> bool:
-    """The host's setpoint the same in every tick known of the last STOOD_S (host.ticks) of the hold it is in, all stamped after the daemon took that hold
+    """The host's setpoint the same in the tick in force STOOD_S ago and every one known since (host.ticks), all stamped after the daemon took the hold it is in
     (`since`, link s: RtRunner.held_since): the ticks before it say nothing of where it comes to rest. The history is the last HISTORY s before `now`,
     whether ticks still come or not: a setpoint seen last before they stopped is not known to stand. Ticks of a shorter time than that (also: a history
     cleared for ticks with no link time) are not enough. Under the runner's lock."""
     if since is None:
         return False
     known = [(t, p) for t, p in host.ticks if t > max(since, now - HISTORY)]
-    if not known or known[-1][0] - known[0][0] < STOOD_S - 1e-9:
-        return False
-    return np.allclose([p for t, p in known if t >= known[-1][0] - STOOD_S - 1e-9], host.setpoint)
+    # (of the ticks to that time, the last was the one in force then)
+    before = sum(t <= known[-1][0] - STOOD_S + 1e-9 for t, _ in known)
+    return before > 0 and np.allclose([p for _, p in known[before - 1 :]], host.setpoint)
 
 
 def _quietly(undo, *args) -> None:
