@@ -268,6 +268,21 @@ def test_a_command_the_session_refuses_does_not_take_the_lease(hub):
     assert hub.lease.holder is None, "a page whose only command was refused leads"
 
 
+def test_a_persons_take_ends_what_the_page_before_it_had_queued(hub, monkeypatch, tmp_path):
+    """`claim.take` hands the lease over at once, over a holder that is not silent. What that holder had waiting stays ended when the person
+    leaves and it leads again."""
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    hub.join(B, role="gui")
+    hub.send(A, dict(ENABLE))
+    hub.send(B, {"type": "claim", "action": "take"})
+    assert hub.lease.holder == B
+    hub.leave(B)
+    hub.send(A, dict(CLAIM))
+    assert hub.lease.holder == A
+    hub.turn()
+    assert hub.ran == [] and "another page took the lease" in hub.refusals(A)[0]
+
+
 def test_a_free_command_in_the_queue_runs_for_a_page_that_never_led(hub):
     hub.send(A, dict(ENABLE))
     hub.send(B, dict(RECORD))

@@ -292,6 +292,19 @@ def test_a_person_who_only_leads_does_not_keep_a_job_from_its_hold(monkeypatch, 
     assert say(PERSON, {"type": "claim"}) == say(JOB, HOLD) == "ok"
 
 
+@pytest.mark.parametrize("scope, answer", [("motion", "outside_scope"), ("bench", "ok")])
+def test_a_motion_hold_keeps_its_own_connection_from_the_calibration_that_needs_no_lease(
+    monkeypatch, tmp_path, scope, answer
+):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    _, say, _ = _bench()
+    assert say(JOB, HOLD | {"scope": scope}) == "ok"
+    for msg in ({"action": "vision.live", "on": True}, {"action": "vision.measure"}, {"action": "vision.still"}):
+        assert say(JOB, {"type": "cal", **msg}) == answer, msg
+        assert say(PERSON, {"type": "cal", **msg}) == "ok"  # (the scope is that hold's own limit, nobody else's)
+    assert say(JOB, {"type": "readiness", "action": "get"}) == "ok"
+
+
 def _runs_out(live) -> None:
     """The job's computer slept: its hold ran out, its lease lapsed."""
     holding.renew(holding.record_path(), "h1", ttl_s=-1.0)
