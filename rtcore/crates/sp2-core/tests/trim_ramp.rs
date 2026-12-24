@@ -55,57 +55,51 @@ fn the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps() {
     assert_eq!((trim, speed), (want, [0.0; LEGS]), "at rest on its target");
 }
 
-/// The trim and the switch between two sources go on their ramps by the time that passed, up to the longest tick, so what they add to the cranks keeps to
-/// `A_TRIM` at every spacing. (Moved by less than a long tick, they lose speed on it that the board reads.)
+/// Reads what `add` puts on a crank (rad; `from` before the first tick) as the board does, at spacings drawn from all it can show: no more than `A_TRIM`.
+fn keeps_to_its_share(what: &str, from: f64, mut add: impl FnMut(f64) -> f64) {
+    let (least, longest) = filter_spacing_window(800.0);
+    let mut draw = draws(3);
+    let (mut t, mut at, mut speed) = (0.0, from, 0.0);
+    while t < 2.0 {
+        let dt = least * (longest / least).powf(draw());
+        t += dt;
+        let to = add(t);
+        let went = (to - at) / dt;
+        let read = ((went - speed) / dt).to_degrees().abs();
+        assert!(
+            read <= A_TRIM * (1.0 + 1e-6),
+            "{what} at {t}: {read} deg/s^2"
+        );
+        (at, speed) = (to, went);
+    }
+}
+
+/// The trim and the switch between two sources go on their ramps by the time that passed, up to the longest tick. (Moved by less than a long tick, they lose
+/// speed on it that the board reads.)
 #[test]
 fn the_trim_and_the_switch_go_on_by_the_time_that_passed() {
-    let (least, longest) = filter_spacing_window(800.0);
-    let source = |is_mode| SourceLabel {
-        is_mode,
-        pose_known: true,
-    };
     let still = [0.0; LEGS];
     let mut trim = TrimState::new(800.0);
     trim.cal = Some(still);
     trim.update(0.0, false, false, &still, None);
     trim.cal = Some([0.02; LEGS]);
+    keeps_to_its_share("trim", 0.0, |t| {
+        trim.update(t, true, false, &still, None);
+        trim.cur.unwrap()[0]
+    });
+    let source = |is_mode| SourceLabel {
+        is_mode,
+        pose_known: true,
+    };
     let mut switch = SourceSwitch::new(800.0);
     switch.step([SWITCH_MAX; LEGS], source(false), true, 0.0);
-    let mut adds: [(&str, f64, Box<dyn FnMut(f64) -> f64>); 2] = [
-        (
-            "trim",
-            0.0,
-            Box::new(move |t| {
-                trim.update(t, true, false, &still, None);
-                trim.cur.unwrap()[0]
-            }),
-        ),
-        (
-            "switch",
-            SWITCH_MAX,
-            Box::new(move |t| switch.step(still, source(true), true, t)[0]),
-        ),
-    ];
-    for (what, from, add) in &mut adds {
-        let mut draw = draws(3);
-        let (mut t, mut at, mut speed) = (0.0, *from, 0.0);
-        while t < 2.0 {
-            let dt = least * (longest / least).powf(draw());
-            t += dt;
-            let to = add(t);
-            let went = (to - at) / dt;
-            let read = ((went - speed) / dt).to_degrees().abs();
-            assert!(
-                read <= A_TRIM * (1.0 + 1e-6),
-                "{what} at {t}: {read} deg/s^2"
-            );
-            (at, speed) = (to, went);
-        }
-    }
+    keeps_to_its_share("switch", SWITCH_MAX, |t| {
+        switch.step(still, source(true), true, t)[0]
+    });
 }
 
-/// A balance takes its whole crank budget while the trim ramps to one zero after another (`SetCalZero`): the board reads the two within what the budget
-/// keeps back for the trim, at every spacing.
+/// A balance takes its whole crank budget while the trim ramps to one zero after another (`SetCalZero`), most of them just ahead of it: the board reads the
+/// two within what the budget keeps back for the trim, at every spacing.
 #[test]
 fn a_trim_that_moves_under_a_balance_stays_in_its_share() {
     let tape = Tape::load();
@@ -124,7 +118,12 @@ fn a_trim_that_moves_under_a_balance_stays_in_its_share() {
             }
             if t >= zero {
                 zero = t + 0.02 + 0.28 * draw();
-                let cal = std::array::from_fn(|_| 0.02 * (2.0 * draw() - 1.0));
+                let ahead = draw() < 0.7;
+                let (at, speed) = (b.eng.trim.cur, b.eng.trim.vel);
+                let cal = std::array::from_fn(|i| match (at, speed) {
+                    (Some(at), Some(speed)) if ahead => at[i] + speed[i] * least * 4.0 * draw(),
+                    _ => 0.03 * (2.0 * draw() - 1.0),
+                });
                 assert!(b.eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
             }
             if (t * STREAM_HZ).floor() > sent {
