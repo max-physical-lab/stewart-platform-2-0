@@ -146,10 +146,12 @@ def test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed(m
 
 
 class _Source:
-    """camd's side of a held camera (host/served/realsensor.py Holdable): `why` is the subscription's refusal, None a frame flowing."""
+    """camd's side of a held camera (host/served/realsensor.py Holdable): `why` is the subscription's refusal, None a frame flowing; `error` is
+    why an open one broke."""
 
     def __init__(self, events: list[str], why: str | None):
         self.events, self.open_error, self.phase = events, why, "idle"
+        self.error: str | None = None
 
     def acquire(self):
         self.events.append("hold")
@@ -157,7 +159,7 @@ class _Source:
 
     def release(self):
         self.events.append("release")
-        self.phase = "idle"
+        self.phase, self.error = "idle", None
 
 
 class _Camera(RealSensor):
@@ -197,6 +199,27 @@ def test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go(monkeypatch):
     with pytest.raises(ValueError, match="camera: camd refused the subscription: recording: the trial is not run"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
+
+
+def test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the_next_one_runs(monkeypatch):
+    """#1970: a camera that broke is this start's to refuse, with its reason, and no later one's."""
+    live, cam = _with_camera(monkeypatch)
+    plan, install, started = live.session.way_home, live.start_trial, []
+
+    def lost(f=None):
+        cam.sensor.error = "no line from camd for 0.5 s"
+        return plan(f)
+
+    live.session.way_home = lost
+    live.start_trial = lambda *a, **k: (started.append(1), install(*a, **k))[1]
+    with pytest.raises(ValueError, match="camera: no line from camd for 0.5 s: the trial is not run$"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
+    assert not started and cam.state == "idle"
+
+    live.session.way_home = plan
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert started and live.trials.camera is not None
 
 
 def test_a_dark_picture_refuses_the_trial_and_lets_go(monkeypatch):

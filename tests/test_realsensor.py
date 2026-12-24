@@ -66,6 +66,8 @@ def test_a_read_that_raises_is_the_fault_kept_and_not_read_again():
     f.raises = None
     f.frames = ["late"]
     assert s.poll() == [] and f.calls == 1 and s.fault == "OSError: camera unplugged"
+    s.hold().release()  # (nothing opens such a camera again: a run's end does not make it whole)
+    assert s.state == "dead" and s.poll() == [] and f.calls == 1 and s.fault == "OSError: camera unplugged"
 
 
 def test_report_is_the_sensors_with_the_state_and_fault():

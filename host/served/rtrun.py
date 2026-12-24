@@ -68,7 +68,6 @@ class _RtLoopStats:
 
 
 class RtRunner:
-    sensor_fault: str | None = None
     failed: str | None = None
     tripped: str | None = None
     sent_log: Any = None

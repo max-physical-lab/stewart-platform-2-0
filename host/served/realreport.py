@@ -69,7 +69,7 @@ def report(s: Session) -> dict:
         **hostframe.silence_fields(silence),
         "next": realturn.next_commands(steps, waiting, st.back),
         "waiting": waiting,
-        "mode": s.mode if s.runner.sensor_fault is None else "idle",
+        "mode": s.mode,
         "pose": np.round(pose, 3).tolist(),
         "lost": s.host.lost,
         "q_deg": np.round(np.degrees(st.q), 3).tolist(),
@@ -78,5 +78,4 @@ def report(s: Session) -> dict:
         "failed": s.runner.failed,
         "tripped": s.runner.tripped,
         "camera": None if s.runner.sensor is None else s.runner.sensor.report(),
-        "camera_fault": s.runner.sensor_fault,
     }
