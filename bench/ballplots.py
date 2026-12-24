@@ -5,23 +5,32 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
 STYLE_STEPS = ("-", "--", ":")
 
 
+class Lag(NamedTuple):
+    """The age of the command the plate was following, per tick: s since the first frame, ms, and the most the law allows (None: not kept)."""
+
+    t: np.ndarray
+    ms: np.ndarray
+    allowed: float | None
+
+
 @dataclass
 class Run:
     """One run's analysed samples (seen frames only): `t0` the first frame's host time (s), `ts` s since it, `r` mm from the target in force;
-    `doc` bench/ballrun.py's report of it (pushes, steps, outside_s, stalls)."""
+    `doc` bench/ballrun.py's report of it (pushes, steps, outside_s, stalls); `lag`, where the tape kept it."""
 
     name: str
     t0: float
     ts: np.ndarray
     r: np.ndarray
     doc: dict[str, Any]
+    lag: Lag | None = None
 
     @property
     def label(self) -> str:
@@ -75,12 +84,18 @@ def gapped(t: np.ndarray, y: np.ndarray, max_gap: float = 0.1) -> tuple[np.ndarr
     return np.insert(t, i, t[i] - 1e-6), np.insert(y, i, np.nan)
 
 
-def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Path) -> None:
-    """One run: the ball's distance from its target and the plate's tilt; a number at each push, a dotted line where the target moved."""
+def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Path, lag: Lag | None = None) -> None:
+    """One run: the ball's distance from its target and the plate's tilt; a number at each push, a dotted line where the target moved. Below, on the
+    same time, the age of the command the plate was following and the most the law allows (`lag`; None: the tape kept none, and no panel)."""
     plt = _plt()
-    fig = plt.figure(figsize=(10.0, 4.35))
-    ax = fig.add_axes((0.08, 0.18, 0.84, 0.72))
     ts = t - t[0]
+    if lag is None:
+        fig = plt.figure(figsize=(10.0, 4.35))
+        ax = fig.add_axes((0.08, 0.18, 0.84, 0.72))
+    else:
+        fig = plt.figure(figsize=(10.0, 6.4))
+        ax = fig.add_axes((0.08, 0.44, 0.84, 0.51))
+        _lag_panel(fig.add_axes((0.08, 0.11, 0.84, 0.24)), lag, float(ts[-1]))
     ax.plot(ts, r, color="#1f4e79", lw=1.4, label="ball distance from target")
     for n, p in enumerate(doc["pushes"], 1):
         ax.annotate(f"{n}", (p["t_s"] + 0.3, min(p["peak_mm"] + 6, 150)), ha="center", fontsize=10)
@@ -108,6 +123,19 @@ def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Pa
     ax.legend([*h1, *h2], [*l1, *l2], loc="upper left", frameon=False, fontsize=10)
     fig.savefig(path, dpi=300)
     plt.close(fig)
+
+
+def _lag_panel(ax: Any, lag: Lag, end: float) -> None:
+    ax.plot(*gapped(lag.t, lag.ms), color="#1f4e79", lw=1.0, label="age of the command the plate follows")
+    top = float(lag.ms.max())
+    if lag.allowed is not None:
+        ax.axhline(lag.allowed, color="0.3", ls="--", lw=1.0, label=f"allowed: {lag.allowed:.0f} ms")
+        top = max(top, lag.allowed)
+    ax.set_xlim(0, end)
+    ax.set_ylim(0, 1.5 * max(top, 1.0))
+    ax.set_xlabel("time (s)")
+    ax.set_ylabel("lag (ms)")
+    ax.legend(loc="upper left", frameon=False, fontsize=10, ncol=2)
 
 
 def session(runs: list[Run], same_clock: bool, path: Path) -> None:
