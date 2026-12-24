@@ -50,7 +50,7 @@ import re
 import subprocess
 import sys
 
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import PurePosixPath
 
 from .closure import ROOT
@@ -100,14 +100,18 @@ def files() -> frozenset[str]:
     return frozenset(f for f in listed if (ROOT / f).is_file()) | frozenset(products())
 
 
-def _strings(tree: ast.AST) -> list[str]:
-    """String constants, docstrings and bare string statements left out (prose, not reads)."""
-    prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
-    return [
-        n.value
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose
-    ]
+@lru_cache(maxsize=1)  # the walks are most of what a selection costs, and a test's tree is asked for both
+def _said(tree: ast.AST) -> tuple[frozenset[str], frozenset[str]]:
+    """The strings of a module, docstrings and bare string statements left out (prose, not reads), and its parameters."""
+    prose, strings, args = set(), set(), set()
+    for n in ast.walk(tree):  # (a statement comes before what it holds)
+        if isinstance(n, ast.Expr):
+            prose.add(id(n.value))
+        elif isinstance(n, ast.arg):
+            args.add(n.arg)
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose:
+            strings.add(n.value)
+    return frozenset(strings), frozenset(args)
 
 
 def _text(f: str) -> str | None:
@@ -134,7 +138,7 @@ def edges(f: str, ix: Index, tree: ast.Module | None = None) -> set[str]:
         if tree is None:
             tree = ast.parse(text)
         out = ix.imports(f, tree)
-        for s in _strings(tree):
+        for s in _said(tree)[0]:
             out |= ix.string(s)
         for js in [g for g in out if g.endswith(JS)]:  # node runs it with all it imports: one step, not a chain
             todo = [js]
@@ -155,7 +159,7 @@ def fixtures(ix: Index) -> dict[str, set[str]]:
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and any("fixture" in ast.unparse(d) for d in node.decorator_list):
             body = ast.Module(body=node.body, type_ignores=[])
-            reads[node.name] = ix.imports("tests/conftest.py", body).union(*(ix.string(s) for s in _strings(body)))
+            reads[node.name] = ix.imports("tests/conftest.py", body).union(*(ix.string(s) for s in _said(body)[0]))
             takes[node.name] = [a.arg for a in node.args.args]
     out = {}
     for name in reads:
@@ -168,9 +172,10 @@ def fixtures(ix: Index) -> dict[str, set[str]]:
     return out
 
 
-def _names(tree: ast.Module) -> set[str]:
+def _names(tree: ast.Module) -> frozenset[str]:
     """Identifiers a test file could name a fixture by: parameters, and strings (usefixtures)."""
-    return {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)} | set(_strings(tree))
+    strings, args = _said(tree)
+    return strings | args
 
 
 def declared(tree: ast.Module) -> tuple[str, ...]:
@@ -182,11 +187,12 @@ def declared(tree: ast.Module) -> tuple[str, ...]:
     return ()
 
 
-def deps(test: str, tree: ast.Module, ix: Index, fx: dict[str, set[str]], memo: dict[str, set[str]]) -> dict[str, int]:
+def deps(
+    test: str, tree: ast.Module, names: frozenset[str], ix: Index, fx: dict[str, set[str]], memo: dict[str, set[str]]
+) -> dict[str, int]:
     """Every repo file `test` reaches -> its distance (the test 0, what it imports or names 1, …;
     a fixture's reads count as the test's own). A third-party package (`PKG` + name) counts as the module that imports it, a
-    build (`BUILT` + name) as the module it is run through: when it changes, that module did. `tree`: the test's parse."""
-    names = _names(tree)
+    build (`BUILT` + name) as the module it is run through: when it changes, that module did. `tree`: the test's parse, `names`: its _names."""
     dist, ring, d = {test: 0}, edges(test, ix, tree).union(*(fx[n] for n in names if n in fx)) - {test}, 1
     while ring:
         for f in ring:
@@ -281,18 +287,31 @@ def _dep_impact(base: str, touched: set[str], tests: list[str], why: bool) -> tu
     return False, change.touched(files()), [t for t in SMOKE if change.smoke and t in tests]
 
 
-def _near(t: str, touched: set[str], takes: set[str], ix, fx, memo) -> dict[str, int]:
-    """The changed files test `t` is near, with its distance to each (1 for a named glob or a conftest fixture it takes)."""
-    tree = ast.parse(
-        (ROOT / t).read_text()
-    )  # one parse per test: deps, the declared globs and the fixture names all read it
-    dist = deps(t, tree, ix, fx, memo)
+def test_files() -> list[str]:
+    return sorted(f for f in files() if re.fullmatch(r"tests/test_[^/]*\.py", f))
+
+
+@cache
+def reaches(gone: frozenset[str]) -> dict[str, tuple[dict[str, int], tuple[str, ...], frozenset[str]]]:
+    """test file -> (what it reaches and how far that is, the globs it declares, the names it could take a fixture by). Read once in a process,
+    however many diffs it asks about (source/cloudverdict.py: one for each commit that was judged)."""
+    ix, memo, out = Index(files() | gone), {}, {}
+    fx = fixtures(ix)
+    for t in test_files():
+        tree = ast.parse((ROOT / t).read_text())
+        names = _names(tree)
+        out[t] = (deps(t, tree, names, ix, fx, memo), declared(tree), names)
+    return out
+
+
+def _near(
+    reach: tuple[dict[str, int], tuple[str, ...], frozenset[str]], touched: set[str], takes: set[str]
+) -> dict[str, int]:
+    """The changed files a test (its `reaches`) is near, with its distance to each (1 for a named glob or a conftest fixture it takes)."""
+    dist, decl, names = reach
     near = {f: dist[f] for f in touched if f in dist}
-    decl = declared(tree)
     near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
-    if takes & _names(
-        tree
-    ):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
+    if takes & names:  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
         near[GLOBAL[0]] = 1
     return near
 
@@ -302,21 +321,20 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     changed test files; 1: those that import or name a changed file; … ; 0 > depth: any)."""
     now, gone = changed(base)
     now |= set(extra) | products_changed()
-    ix = Index(files() | gone)
-    tests = sorted(f for f in files() if re.fullmatch(r"tests/test_[^/]*\.py", f))
+    tests = test_files()
     every, takes = _global_reach(base, now, gone, extra, why)
     if every:
         return tests
     touched = now | gone
     touched |= builds(touched)
-    fx, memo, out, deeper, smoke = fixtures(ix), {}, [], 0, []
+    out, deeper, smoke = [], 0, []
     if touched & set(DEPFILES):
         every, added, smoke = _dep_impact(base, touched, tests, why)
         if every:
             return tests
         touched |= added
-    for t in tests:
-        near = _near(t, touched, takes, ix, fx, memo)
+    for t, reach in reaches(frozenset(gone)).items():
+        near = _near(reach, touched, takes)
         if not near:
             continue
         d = min(near.values())
