@@ -1,16 +1,17 @@
-"""A ball test through the real host on the emulator (`mode balance --test`): the host plays the program, judges it, and the tape read back says the same,
-and a run whose page leaves in the middle is void."""
+"""A ball test through the real host on the emulator (`mode balance --test`): the host plays the program, judges it, and the tape read back says the same;
+and a Balance whose page leaves in the middle puts the ball down before it lets go of the plate (#1923)."""
 
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 import pytest
 
 from bench import ballrun, inputs
 from control import balltests
-from control.balltests import program
+from control.balltests import REST_MM, program
 from host import client as hc
 from host.client.trials import run_trial
 from host.served import runbundle
@@ -43,6 +44,15 @@ async def on_the_plate(c, live) -> hc.Client:
     return cl
 
 
+async def left(live) -> tuple[float, float]:
+    """The emulator's own ball once the plate has been held for 2 s of the machine's time: how far out it is (mm) and how fast (mm/s)."""
+    clock = live.session.clock
+    t0 = clock.now()
+    await until(lambda: clock.now() >= t0 + 2.0, 120)
+    ball = live.session.emulator.world["ball"]
+    return math.hypot(*ball["pos"][:2]), math.hypot(*ball["vel"][:2])
+
+
 def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
@@ -51,6 +61,8 @@ def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
                 out: dict[str, Any] = await off_loop(
                     run_trial, cl, {"type": "mode", "mode": "balance", "test": "G1", "seed": 4, "record": "bt"}, 60.0
                 )
+                r, speed = await left(live)
+                assert r <= 2 * REST_MM and speed < 1.0
             finally:
                 await off_loop(cl.close)
         got = out["trial"]["test"]
@@ -64,10 +76,10 @@ def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
     assert kept["program"] == json.loads(json.dumps(p.to_dict())) and len(kept["plate"]) > 40
     read = ballrun.analyse(str(file), cam, rig, BALLS["tennis"].radius * 1000)[0].doc
     assert read["test"]["ok"] and read["test"]["hub_said"] == "G1 seed 4: passed", read["test"]
-    assert read["steps"]["n"] == len(p.targets) == 2
+    assert read["steps"]["n"] == len(p.targets) == 2, "going home at the end is no step"
 
 
-def test_a_run_whose_page_leaves_in_the_middle_is_void():
+def test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest():
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
             cl = await on_the_plate(c, live)
@@ -77,6 +89,8 @@ def test_a_run_whose_page_leaves_in_the_middle_is_void():
             await until(lambda: live.session.clock.now() >= t0 + 0.4, 60)  # (the ball is on its way to the first point)
             await off_loop(cl.close)
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.trials.trial is None, 120)
+            r, speed = await left(live)
+            assert r <= 2 * REST_MM and speed < 1.0
             await until(lambda: runbundle.tape_file("gone") is not None, 60)
 
     run(go(), 500)

@@ -186,7 +186,7 @@ _ROWS: tuple[Verb, ...] = (
             "- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n"
             "- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n"
             f"- --secs under {BALANCE_MIN_S:g} runs but never passes. --record NAME is used up even by a failed trial.\n"
-            "- when its time is up the plate goes level, then holds there (mode idle); the stream target is dropped.\n"
+            "- when its time is up the ball is brought to 0,0 and left at rest there on a level plate (5 s at most), which then holds (mode idle).\n"
             "- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points for "
             f"{SECS:g} s; a contact with the rail fails it, a run the camera did not see is void (`trial.test`). "
             "`uv run python -m evals.balltests G` climbs the levels.\n"

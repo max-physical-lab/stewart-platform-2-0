@@ -31,7 +31,8 @@ for, so its lag is not a surprise to it. b is also the integral action: a ball h
 error reads as a missing acceleration, and the tilt keeps moving until the ball arrives, or b is at the filter's `bias_max`.
 So does a ball that static friction holds a few mm off: the tilt winds up until it breaks loose and goes past, every few
 seconds (REAL and SIM, 2026-12-14); a ball slow under a leaning plate is held so, and `rest` leaves it where it is (at_rest).
-Without an estimate (no ball yet, or a lost one forgotten) u = 0: the plate goes level at up to `level` deg/s.
+Without a ball (none yet, or a lost one forgotten) u = −b with the b the caller has learnt of the plate, 0 when it has learnt none: the plate goes to
+where a ball put on it stays, at up to `level` deg/s.
 
 **Following a path** (set_reference, control/reference.py): e = p − r(τ) and the velocity relative to ṙ. The feedforward is
 the path's acceleration r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u
@@ -61,6 +62,7 @@ from core.angle import DEG
 from core.units import G_MM
 
 
+REST_DEG = 0.02  # deg: a plate this near the tilt it goes to without a ball is there (`rests`)
 ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push takes it farther: the next way then starts from the ball)
 
 
@@ -70,7 +72,7 @@ class ControlSpec:
     v: float = 100.0  # mm/s
     u: float = 100.0  # mm/s² of tilt (≈ 0.9° for a solid ball)
     share: float = 0.04  # of the crank's acceleration budget, on the tilt rate's own term (control/feasible.py); the rest sets the shaper's ω
-    level: float = 10.0  # deg/s, the rate back to level without an estimate (no faster than the rate bound)
+    level: float = 10.0  # deg/s, the rate back to rest without an estimate (no faster than the rate bound)
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     rest: float = 8.0  # mm: a ball this close to its target that is slow under a leaning plate is left where it is (at_rest; 0: off)
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
@@ -242,6 +244,24 @@ class Balancer:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
         tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
+    def _rest(self, est: dict) -> NDArray[np.float64]:
+        """The tilt of a plate with no ball to balance: the one that holds a ball still by the `bias` in `est`, else its base's level (inside the cap's disk)."""
+        return _clip(-np.asarray(est.get("bias", (0.0, 0.0)), float), self.a_cap)
+
+    def coast(self, est: dict) -> tuple[np.ndarray, np.ndarray]:
+        """Where the ball of `est` is, and how fast (mm, mm/s), once the plate has gone to rest from now on (a call with no ball, `_rest`). As the ball feels
+        them (+ bias), the tilt a stands for what the drives and the second stage lag; then the first stage x1 falls to 0 at `level` deg/s within
+        T = |x1|/w_level: ∫x1 = x1·T/2, ∬x1 = x1·T²/3."""
+        rest = self._rest(est)
+        a, x1 = self.a - rest, self.x1 - rest
+        T, late = math.hypot(x1[0], x1[1]) / min(self.w_level, self.w_cap), self.lag + 1 / self.omega
+        v = est["vel"] + a * late
+        return est["pos"] + est["vel"] * late + a * late * late / 2 + v * T + x1 * T * T / 3, v + x1 * T / 2
+
+    def rests(self, est: dict) -> bool:
+        """Whether the plate has gone to rest, as a call with no ball (`est`) asks."""
+        return math.dist(self.a, self._rest(est)) <= G_MM / (1 + self.k) * REST_DEG * DEG
+
     def _way(self, t: float, est: dict) -> None:
         """A way to the rest point, where one is due (a new target, a ball (re)found) and `plan` asks for it: on from the way being walked or the end
         of the one walked last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball is more
@@ -291,7 +311,7 @@ class Balancer:
         r = self.rate_at(math.hypot(self.a[0], self.a[1]), h)
         if not est["ok"]:
             self.way, self.walked, self.way_due = None, None, True  # (a ball found again: from where it is found)
-        u, rate = (self._want(t, est), r) if est["ok"] else (np.zeros(2), min(self.w_level, r))
+        u, rate = (self._want(t, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(
             self.x1 - self.a, r / self.omega
