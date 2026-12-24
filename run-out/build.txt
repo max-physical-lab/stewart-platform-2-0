@@ -1,0 +1,127 @@
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+   Compiling adv v0.1.0 (/home/user/stewart-platform-2-0/review/budget-math)
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+warning: unused imports: `A_G` and `V_G`
+ --> src/bin/../common.rs:8:26
+  |
+8 | use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
+  |                          ^^^  ^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `std::collections::BTreeMap`
+  --> src/bin/../common.rs:10:5
+   |
+10 | use std::collections::BTreeMap;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `enable` is never used
+  --> src/bin/../common.rs:25:8
+   |
+23 | impl Judge {
+   | ---------- method in this implementation
+24 |     fn new(q: &P) -> Self { unsafe { let j = Self(judge_new()); judge_enable(j.0, q.as_ptr()); j } }
+25 |     fn enable(&self, q: &P) { unsafe { judge_enable(self.0, q.as_ptr()) } }
+   |        ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `k` is never used
+  --> src/bin/../common.rs:41:8
+   |
+32 | impl Rng {
+   | -------- method in this implementation
+...
+41 |     fn k(&mut self, n: usize) -> usize { (self.n() * n as f64) as usize }
+   |        ^
+
+warning: struct `Gaps` is never constructed
+  --> src/bin/../common.rs:66:8
+   |
+66 | struct Gaps { kind: usize, k: usize, a: f64, b: f64, every: usize }
+   |        ^^^^
+
+warning: constant `KINDS` is never used
+  --> src/bin/../common.rs:67:7
+   |
+67 | const KINDS: usize = 9;
+   |       ^^^^^
+
+warning: associated items `new` and `next` are never used
+  --> src/bin/../common.rs:69:8
+   |
+68 | impl Gaps {
+   | --------- associated items in this implementation
+69 |     fn new(r: &mut Rng) -> Self { Self { kind: r.k(KINDS), k: 0, a: r.r(6.3e-4, 5e-3), b: r.r(5e-3, 25e-3), every: 2 + r.k(200) } }
+   |        ^^^
+70 |     /// `fast`: the plate is at its fastest (an adversary's cue)
+71 |     fn next(&mut self, r: &mut Rng, fast: bool) -> f64 {
+   |        ^^^^
+
+warning: fields `peak_nt` and `what` are never read
+  --> src/bin/../common.rs:88:25
+   |
+88 | struct End { peak: f64, peak_nt: f64, stride: f64, what: String, trip: Option<String>, lost: Option<String>, far: f64, short: u64, u...
+   |        ---              ^^^^^^^                    ^^^^
+   |        |
+   |        fields in this struct
+   |
+   = note: `End` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: fields `trim` and `fake` are never read
+  --> src/bin/../common.rs:89:173
+   |
+89 | ...ct Bench { rig: Rig, eng: ControlEngine, t: f64, seq: u16, q: P, j: Judge, jl: Judge, lossy: f64, g: AccelGuard, e: End, prev_sent: Option<P>, out: Option<TickOutput>, trim: bool, tube: Tube, fake: b...
+   |       ----- fields in this struct                                                                                                                                          ^^^^                    ^^^^
+
+warning: method `dead` is never used
+   --> src/bin/../common.rs:100:8
+    |
+ 90 | impl Bench {
+    | ---------- method in this implementation
+...
+100 |     fn dead(&self) -> bool { self.e.trip.is_some() }
+    |        ^^^^
+
+warning: struct `Cone` is never constructed
+   --> src/bin/../common.rs:134:8
+    |
+134 | struct Cone { kind: usize, hold: f64, next: f64, tgt: (f64, f64), w: f64, dir: f64, was: P, vpk: f64, amp: f64, edge: bool }
+    |        ^^^^
+
+warning: associated items `new` and `at` are never used
+   --> src/bin/../common.rs:136:8
+    |
+135 | impl Cone {
+    | --------- associated items in this implementation
+136 |     fn new(r: &mut Rng) -> Self { Self { kind: r.k(7), hold: 0.008 * 40f64.powf(r.n()), next: 0.0, tgt: (0.0, 0.0), w: r.r(0.3, 12....
+    |        ^^^
+137 |     fn at(&mut self, t: f64, x: &P, dt: f64, r: &mut Rng, cap: f64) -> (P2, bool) {
+    |        ^^
+
+warning: type alias `P2` is never used
+   --> src/bin/../common.rs:164:6
+    |
+164 | type P2 = (f64, f64);
+    |      ^^
+
+warning: function `run` is never used
+   --> src/bin/../common.rs:165:4
+    |
+165 | fn run(fam: &str, seed: u64, rig: Rig, trace: bool) -> End {
+    |    ^^^
+
+warning: function `judge_slewed` is never used
+  --> src/bin/../common.rs:19:8
+   |
+19 |     fn judge_slewed(p: *mut std::ffi::c_void) -> u32;
+   |        ^^^^^^^^^^^^
+
+warning: `adv` (bin "lag") generated 15 warnings (run `cargo fix --bin "lag" -p adv` to apply 2 suggestions)
+warning: `adv` (bin "min") generated 2 warnings (2 duplicates)
+warning: `adv` (bin "evo") generated 12 warnings (12 duplicates)
+    Finished `release` profile [optimized] target(s) in 5.33s
