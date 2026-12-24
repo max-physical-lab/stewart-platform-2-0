@@ -1,0 +1,8 @@
+              settle_s    rms_mm    max_mm  tilt_deg  sway_deg   sway_hz     exits      over  late_pct
+c0        ok     2.345     1.223     19.95       5.5      0.26      3.95         0         0     0.139  done
+c med   1/1     2.345     1.223     19.95       5.5      0.26      3.95         0         0     0.139
+{"truth": "tennis:give=0,relief=0,roll=1e-4,roll_s=0", "ctl": null, "rows": [{"case": "c", "seed": 0, "start": [-59.74, -108.37], "ended": "done", "ok": true, "settle_s": 2.345, "rms_mm": 1.223, "max_mm": 19.954, "tilt_deg": 5.5, "sway_deg": 0.26, "sway_hz": 3.95, "exits": 0, "over": 0, "late_pct": 0.139, "late": false}]}
+              settle_s    rms_mm    max_mm  tilt_deg  sway_deg   sway_hz     exits      over  late_pct
+c0        ok     2.844     7.035     40.89      12.2      0.22      3.95         0         0     0.176  done
+c med   1/1     2.844     7.035     40.89      12.2      0.22      3.95         0         0     0.176
+{"truth": "tennis:give=0,relief=0,roll_s=2.3e-3", "ctl": null, "rows": [{"case": "c", "seed": 0, "start": [-59.74, -108.37], "ended": "done", "ok": true, "settle_s": 2.844, "rms_mm": 7.035, "max_mm": 40.888, "tilt_deg": 12.2, "sway_deg": 0.22, "sway_hz": 3.95, "exits": 0, "over": 0, "late_pct": 0.176, "late": false}]}
