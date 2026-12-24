@@ -443,6 +443,8 @@ class RealLive:
             return False
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
+        else:
+            leasing.stamp(self, msg, page)
         try:
             self.waiting.queued(msg, self.policy, self.planning)
             dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
