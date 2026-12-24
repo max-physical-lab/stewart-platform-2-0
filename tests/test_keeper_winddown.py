@@ -13,6 +13,7 @@ import signal
 import sys
 import threading
 
+import psutil
 import pytest
 
 from host.client import keeper as keepermod
@@ -78,6 +79,20 @@ async def held(tmp_path):
     await until(lambda: (tmp_path / holding.FILE).exists() and (tmp_path / "started").exists(), 90)
 
 
+def as_it_stands(live) -> dict:
+    """What says why the idle park did or did not do its work."""
+    s, idle = live.session, live.idle
+    return {
+        "park": idle.view(s),
+        "pinned": idle.pinned,
+        "hold": idle.hold_id,
+        "stops": live.stops.epoch,
+        "mode": type(s.host.mode).__name__,
+        "status": s.status(),
+        "failed": s.runner.failed,
+    }
+
+
 async def wound_down(live):
     """The idle park's own move is under way within START_S of the hold's end, and ends with the machine at the park pose, off."""
 
@@ -85,12 +100,7 @@ async def wound_down(live):
         mode = live.session.host.mode
         return live.session.status().state == "off" or (isinstance(mode, realmove.Go) and mode.park)
 
-    try:
-        await until(parking, START_S)
-    except AssertionError:
-        raise AssertionError(
-            f"the machine was not wound down within {START_S:g} s: the park says {live.idle.view(live.session)}"
-        ) from None
+    await until(parking, START_S, lambda: as_it_stands(live))
     await until(lambda: live.session.status().state == "off", PARKED_S)
     assert realpark.at_park(live.session.host.measured())
 
@@ -159,9 +169,11 @@ def test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it(monke
 
 
 @pytest.mark.usefixtures("patient_emulator")
-def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_path, monkeypatch):
+@pytest.mark.parametrize("starved", [False, True], ids=["link up", "link lost"])
+def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_path, monkeypatch, starved):
     """kill -9 of the keeper and its command: nothing runs after it. The hold running out is a fault (#953), not an end of work: no wind-down, the drives
-    stay on where they stand, and `park.why_not` says why."""
+    stay on where they stand, and `park.why_not` says why. A daemon that got no CPU for 0.4 s on the way lost the link, and the board stopped with the
+    drives on (#1964): that is then what `park.why_not` says, and the fault stands behind it."""
     released = []
     real_power = powerverb.power
     monkeypatch.setattr(powerverb, "power", lambda live, msg, *a: (released.append(msg), real_power(live, msg, *a))[1])
@@ -169,18 +181,28 @@ def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_
     async def go():
         async with emu_server(booted=True) as (c, hub, _):
             live = await machine_on(c, hub)
+            losses = lambda: len(live.session.machine.log.events("lost"))
+            before = losses()
             k = await keeper(c, HOLD_WINDOW, tmp_path)
             await held(tmp_path)
+            if starved:
+                path = str(live.session.machine.binary.path)
+                (daemon,) = [p for p in psutil.Process().children(recursive=True) if p.cmdline()[:1] == [path]]
+                daemon.send_signal(signal.SIGSTOP)
+                await asyncio.sleep(1.0)
+                daemon.send_signal(signal.SIGCONT)
+                await until(lambda: losses() > before, 30)
             released.clear()
             os.killpg(k.pid, signal.SIGKILL)
             await k.wait()
-            await until(lambda: "ran out" in ((live.idle.view(live.session) or {}).get("why_not") or ""), EXPIRY_S)
+            await until(lambda: "ran out" in (live.idle.pinned or ""), EXPIRY_S, lambda: as_it_stands(live))
             await asyncio.sleep(5.0)  # (the watchdog's passes: a wind-down would have begun)
-            mode = live.session.host.mode
+            mode, st = live.session.host.mode, live.session.status()
             assert not (isinstance(mode, realmove.Go) and mode.park), mode
-            assert live.session.status().state == "on"
             assert not [m for m in released if m.get("action") == "release"], released
-            assert "ran out" in live.idle.view(live.session)["why_not"]
+            state, says = ("stopped", "stopped with the drives on") if losses() > before else ("on", "ran out")
+            assert st.state == state and set(st.drives) == {"on"}, as_it_stands(live)
+            assert says in live.idle.view(live.session)["why_not"], as_it_stands(live)
 
     run(go(), 400)
 
