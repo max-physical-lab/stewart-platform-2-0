@@ -66,6 +66,7 @@ def test_with_no_reference_a_leg_not_named_or_not_seen_is_refused(delta, camera,
 def test_with_no_reference_a_camera_crank_the_constant_cannot_name_is_refused():
     p = pick(3, reference=None, delta=0.1, camera=QREF_MAX + 0.05)
     assert not p.accepted and "beyond what a CONFIG can name" in p.why
+    assert pick(3, reference=None, delta=0.1, camera=QREF_MAX - 0.05).accepted
 
 
 def test_no_fresh_camera_pose_is_refused():

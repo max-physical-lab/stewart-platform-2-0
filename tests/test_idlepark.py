@@ -342,6 +342,13 @@ def test_a_resume_that_waited_for_the_pass_which_ends_a_paused_script_finds_no_s
     assert isinstance(found[0], Hold) and "paused" in f.held_still[0]
 
 
+def test_a_recording_over_a_plain_hold_is_not_cut_by_a_park(monkeypatch):
+    """Only a paused script's tape is the script's own."""
+    f = Fake(monkeypatch)
+    f.live.recs.recording = object()
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.since is None
+
+
 def test_the_idle_parks_own_move_gives_way_to_whoever_takes_the_machine(monkeypatch):
     f = Fake(monkeypatch)
     f.s.host.mode = go = realmove.Go.__new__(realmove.Go)

@@ -383,6 +383,7 @@ def test_a_leg_that_stays_silent_ends_it_naming_the_leg(monkeypatch):
     got = w.run()
     assert got["code"] == "no_leg" and "[2]" in got["why"]
     assert w.live.vision.calls == 0 and w.moves == []
+    assert w.boots == 1  # (this G474 reports no drive back, so no try is counted or paced: it is asked the once)
 
 
 def test_a_leg_the_g474_refused_to_boot_ends_it_with_the_g474s_words(monkeypatch):
@@ -397,6 +398,16 @@ def test_a_leg_the_g474_refused_to_boot_ends_it_with_the_g474s_words(monkeypatch
     assert got["code"] == "no_leg" and "[2, 4]" in got["why"]
     assert "leg 2: reboot: the drive holds torque" in got["why"]
     assert "leg 4: no fresh trusted camera pose" in got["why"]
+
+
+def test_the_end_gives_no_reason_for_a_leg_that_reads_or_whose_boot_was_taken(monkeypatch):
+    w = World(monkeypatch)
+    monkeypatch.setattr(recalibrate, "BOOT_S", 0.2)
+    w.machine.qok, w.answers, w.back = QOK_ALL & ~(1 << 2), False, (2,)
+    boots, turns = w.session.turns.boots, w.session.turns
+    w.session.reprobe = lambda: boots.tried(2, w.session.clock.now())
+    turns.refused[4] = "leg 4: no fresh trusted camera pose"  # (it reads by now)
+    assert w.run()["why"] == "legs [2] give no angle"
 
 
 def test_a_leg_the_g474_did_not_boot_at_once_is_tried_again_while_the_job_waits(monkeypatch):
