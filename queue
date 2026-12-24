@@ -40,6 +40,7 @@ cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
 cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
 cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
 cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
+crl-v-r3 cmd cloud/cr-life-train3 crl-v-r3 env CRL_ONLY=stale_frame_of_a_closed uv run python crl/mutants.py 1/1
 crl-v-train2 cmd cloud/cr-life-train3 crl-v-train2 sh crl/run.sh 4 tests/test_camera_train.py
 crl-v-r1 cmd cloud/cr-life-train3 crl-v-r1 env CRL_ONLY=zero_pose+end_leaves_the_connection+end_leaves_the_socket+last_frame+is_not_counted uv run python crl/mutants.py 1/2
 crl-v-r2 cmd cloud/cr-life-train3 crl-v-r2 env CRL_ONLY=zero_pose+end_leaves_the_connection+end_leaves_the_socket+last_frame+is_not_counted uv run python crl/mutants.py 2/2
