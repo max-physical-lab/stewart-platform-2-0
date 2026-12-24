@@ -58,8 +58,10 @@ def test_legs_away_from_home_wait_for_camera_even_when_imu_agrees(monkeypatch):
             camera["q"] = first_reads
             after = await settled(port, s.clock, 30.0, lambda _st: s.waiting is None)
             assert s.waiting is None, (after, s.turns.unconfirmed)
-            ready = await settled(port, s.clock, 30.0, lambda st: st["power"] in ("off", "stopped", "on"))
-            assert ready["power"] in ("off", "stopped", "on"), ready
+            # The reset left the supply off: the host switches it on after the off-dwell, which boots the G474 again. `off` alone may be before
+            # that boot; `next` names Enable only with the supply on.
+            ready = await settled(port, s.clock, 30.0, lambda st: st["power"] == "on" or "power enable" in st["next"])
+            assert ready["power"] == "on" or "power enable" in ready["next"], ready
             if ready["power"] != "on":
                 doc = await client(port, "power enable")
                 assert doc["ok"], (doc, await status(port))
