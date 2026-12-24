@@ -10,3 +10,20 @@ The parts: the crank budget and the plate filter's samples (`fix-budget`: e4056d
 - **Lens `host`** (`control/balancer.py`, `control/` planner and path, `host/session/ballplay.py`, `host/session/modes.py`, `host/served/`, `evals/`, `bench/ballrun*`, the client's verbs, the page if it shows a balance): the ending and the path together (a path under way when the time is up, when the page leaves, when `target` is sent during a path, when a path is asked for during an ending); the push of mode H and the ball filter's bound (the push must not be learnt as a lean and kept); the push and the ending; a trial with `--ctl` or `--kf` beside a test's own options; the verdict and score of each test when the run was void, short, or ended by a fault; a client of the version before this one. Run each of G, H and F at levels 1, 3 and 6 on the emulated hub the way an operator will on the real one: `power enable`, the test, `power release`; read every line it prints and every record it saves, and say what an operator would see that is wrong, stale or silent. A bad request must never move the machine: at least 30 of them.
 
 Verdict, one line first: SHIP, or FIX FIRST with the faults. A fault counts only when you made it happen or can show the exact path. Report on `review/balance-<lens>`; tests and small certain fixes on `cloud/balance-<lens>`, cut from the tip you read, each test red without its fix, one commit per fault. Aim at a verdict within 60 minutes: push a first `REPORT.md` with the verdict so far after 40, and complete it after.
+
+## The joints made by hand (tip f334b48a6)
+
+1. `rtcore/crates/sp2-core/src/engine/tube.rs` `aim` (b75771088): the command's age meets the brake inside the cone. While the filter brakes it goes to no target, so the age runs on from the last target it went to. Test in `engine/tube/age_tests.rs`; words in `host/served/cmdage.py`, `docs/pitfalls.md`.
+2. `host/session/modes.py` `loop_margin` (36de733ce): the age rule stays in force while the ball is put down and ends when the plate is let go. Consequence: a put-down on stale commands ends in a hold with the lag as its reason, and a ball test is void.
+3. `host/served/realhold.py` `watch`: the late-command check stands beside `_level_first(s, meter, ...)`.
+4. `host/served/realmodes.py` `_start`: `ballplay.check(test, policy)` right after `size.recall`, before the camera wait and the install.
+5. `host/contract/verbtable.py`, the `mode` row: `only_ends` together with `test`/`seed`.
+6. `rtcore/crates/sp2-core/tests/tube_region.rs` with `tests/common/cone_bench.rs`: the bench carries the age; the age is asserted at every spacing.
+7. `rtcore/crates/sp2-core/tests/command_age.rs` (4de4b1495): threshold off the cone 0.1 s -> 0.05 s (measured 0.0925 s joined, 0.0675 s without a cone).
+8. `bench/ballrun.py`, `bench/ballplots.py`, `evals/servedbalance.py` (35c1346b9): lag line and test verdict together; the sway of a held ball is read only up to where it is put down.
+9. `control/estimator.py`, `tests/test_ball_push.py` (e186d8743): words only.
+10. `control/balltests.py` (68f202b2c): the table of levels loads the path code only where a path is made.
+11. `rtcore/crates/sp2-core/src/engine/tube/region_tests.rs` (f334b48a6): four tests moved unchanged.
+12. `docs/balance-limits.md`, `docs/workflow.md`, the docstring of `control/balancer.py`.
+
+Lens `engine` takes 1, 6, 7, 11 and the engine side of 2; lens `host` takes 2 to 5, 8 to 10, 12. **Known and on its way** (do not report again): the four faults of `review/modes-life` in how a Balance ends; their fix (a75e884, 8340174) changes joint 3 and is joined next. Read it too when it arrives.
