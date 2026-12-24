@@ -486,3 +486,52 @@ def test_a_row_written_but_not_synced_is_written_again_and_shown_once(monkeypatc
     assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "outcome", "outcome", "intent"]
     after = jobs.Journal(tmp_path / "jobs.jsonl").record(_id(go))
     assert [r["event"] for r in after["evidence"]] == ["intent", "outcome"]
+
+
+def _shut_down(live, s) -> None:
+    s.close = lambda stop: None
+    live.end.shutdown()
+
+
+def test_an_orderly_shutdown_ends_every_open_job_with_its_reason_and_its_rows_are_on_disk(monkeypatch, tmp_path):
+    go, s, live = _running(tmp_path)
+    cut, dropped, waiting = (_intent(live.jobs) for _ in range(3))
+    live.jobs.placed(cut, s)
+    live.jobs.placed(dropped, s)
+    cut.cut, dropped.dropped = "power release", "trajectory_refused: discontinuous start"
+    real = calhist.append_log
+    monkeypatch.setattr(calhist, "append_log", lambda path, row: (time.sleep(0.05), real(path, row)))
+    _shut_down(live, s)
+    after = jobs.Journal(tmp_path / "jobs.jsonl")  # (the hub restarted: what is on disk as the shutdown returns)
+    ends = {name: after.record(_id(g))["evidence"][-1] for name, g in (("run", go), ("cut", cut), ("dropped", dropped))}
+    assert {name: (e["event"], e.get("outcome"), e.get("why")) for name, e in ends.items()} == {
+        "run": ("outcome", "stale", "the hub shut down: where the plate stopped is not known"),
+        "cut": ("outcome", "stale", "power release"),
+        "dropped": ("outcome", "dropped", "trajectory_refused: discontinuous start"),
+    }
+    never = after.record(_id(waiting))
+    assert (never["status"], never["reason"]) == ("not_sent", "not run: the hub shut down")
+
+
+def test_an_end_told_just_before_the_shutdown_is_on_disk_when_it_returns(monkeypatch, tmp_path):
+    go, s, live = _running(tmp_path)
+    real = calhist.append_log
+    monkeypatch.setattr(calhist, "append_log", lambda path, row: (time.sleep(0.2), real(path, row)))
+    live.jobs.ended(go, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
+    _shut_down(live, s)
+    record = jobs.Journal(tmp_path / "jobs.jsonl").record(_id(go))
+    assert (record["status"], record.get("outcome")) == ("ended", "done")
+
+
+def test_a_wedged_disk_holds_the_shutdown_no_longer_than_its_bound_and_is_said(monkeypatch, tmp_path, caplog):
+    go, s, live = _running(tmp_path)
+    gate, real = threading.Event(), calhist.append_log
+    monkeypatch.setattr(calhist, "append_log", lambda path, row: (gate.wait(20.0), real(path, row)))
+    monkeypatch.setattr(jobs, "CLOSE_WAIT_S", 0.1)
+    t0 = time.monotonic()
+    try:
+        _shut_down(live, s)
+        assert time.monotonic() - t0 < 5.0
+        assert any("not done within 0.1 s" in r.getMessage() for r in caplog.records)
+    finally:
+        gate.set()

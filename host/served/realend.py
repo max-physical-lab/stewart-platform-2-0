@@ -116,6 +116,7 @@ class SessionEnd:
                     c.request_stop()
             if first:
                 self._close_once()
+                self._end_jobs()
             realmodes.join_finishers(
                 realmodes.close_finishers(self.o)
             )  # the trial finishes still running: their evidence first (bounded); none starts after
@@ -174,6 +175,18 @@ class SessionEnd:
                         self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
                     finally:
                         self.close_twin()
+
+    def _end_jobs(self) -> None:
+        """The Moves' jobs still open end with their reason, and the journal's rows are on disk (bounded: host/served/jobs.py close) before the longer
+        waits of the shutdown, which launchd may cut short."""
+        why = self.o.jobs.close("the hub ended on a fatal error" if self.o.fatal else "the hub shut down")
+        if why is not None:
+            jsonlog.event(
+                _LOG,
+                logging.ERROR,
+                "job_rows_unsaved",
+                f"shutdown: the last rows of the job journal may be lost: {why}",
+            )
 
     def close_twin(self) -> None:
         """The hub's twin (its wall's process) goes with the last of what used it: the session closed and the companions stopped."""
