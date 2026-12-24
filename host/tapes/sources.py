@@ -51,11 +51,16 @@ SETPOINT = Field("setpoint", (6,), "mm, deg", "pose setpoint")
 STAMP = Field("stamp", (6,), "s", "G474 clock")
 THETA = Field("theta", unit="s", frame="G474 minus host")
 READ_Q = Field("read_q", (6,), "rad", "crank (read, raw encoder)")
+AIM_AGE = Field(
+    "aim_age_ms",
+    unit="ms",
+    frame="since the daemon received the command the plate is following (null: no pose stream is followed; absent: a tape from before it was kept)",
+)
 
 ENCODER = Source("encoder", "tick", "each drive's last read as the host had it at the tick", (T, STAMP, THETA, READ_Q))
-COMMAND = Source("command", "tick", "what the tick commanded", (T, SENT, SETPOINT))
+COMMAND = Source("command", "tick", "what the tick commanded", (T, SENT, SETPOINT, AIM_AGE))
 # the tick line's fields in the order the tape header has always listed them
-TICK_FIELDS = (T, SENT, SETPOINT, STAMP, THETA, READ_Q)
+TICK_FIELDS = (T, SENT, SETPOINT, STAMP, THETA, READ_Q, AIM_AGE)
 
 CAMERA = Source(
     "camera",
