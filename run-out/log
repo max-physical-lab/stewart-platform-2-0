@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798142117-9of33, 10 parts
+ok  tests/test_emuworld.py 22.7 s 608 MB
+ok  tests/test_require_on_settle.py 14.2 s 556 MB
+ok  tests/test_cloudgreen.py 43.2 s 390 MB
+ok  tests/test_affected.py 7.3 s 291 MB
+ok  tests/test_recalibrate.py 5.1 s 321 MB
+ok  tests/test_single_source.py 4.1 s 272 MB
+ok  tests/test_vision_still.py 2.5 s 268 MB
+ok  tests/test_envvars.py 2.5 s 245 MB
+cloudgreen: took 1798142117-15of33, 10 parts
+ok  tests/test_queued_lease.py 63.6 s 1270 MB
+ok  tests/test_motor_supply_emu.py 101.6 s 642 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-9of33
+ok  tests/test_fault_matrix_supply_emu.py 54.8 s 1082 MB
+ok  tests/test_homing_emu.py 50.5 s 1106 MB
+ok  tests/test_espaux.py 14.3 s 600 MB
+ok  tests/test_real_camera_fault_emu.py 20.8 s 876 MB
+ok  tests/test_g474c_provision.py 4.1 s 281 MB
+ok  tests/test_rezero_handshake.py 4.1 s 279 MB
+ok  tests/test_balance_score_emu.py 80.7 s 1350 MB
+cloudgreen: took 1798142117-28of33, 10 parts
+ok  tests/test_g474c_app.py 33.1 s 293 MB
+ok  tests/test_machine_view.py 4.8 s 247 MB
+ok  tests/test_regression_test_check.py 3.9 s 228 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-15of33
+ok  tests/test_session_freed_emu.py 22.6 s 843 MB
+ok  tests/test_emu_marks_e2e.py 23.6 s 892 MB
+ok  tests/test_move_jobs_emu.py 51.3 s 1092 MB
+ok  tests/test_reboot_limit.py 10.2 s 289 MB
+ok  tests/test_vision_sensor.py 6.1 s 350 MB
+ok  tests/test_tape_route.py 3.9 s 333 MB
+ok  tests/test_emu_reply_bus.py 3.5 s 277 MB
+ok  tests/test_heldout_gate.py 2.2 s 156 MB
+ok  tests/test_sim_enable_gate_emu.py 63.7 s 878 MB
+ok  tests/test_recalibrate.py 73.9 s 1090 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-28of33
+cloudgreen: the cores were 84 % busy, memory peaked at 2.2 GB
