@@ -1,0 +1,75 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (0 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (5 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (5 s)
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+lint: rust ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 595B  cpu 21s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 595B  cpu 60s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 595B  cpu 14s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 199 of 199 listed paths unchanged since their pass, not checked
+strict: tests/test_emufix.py has type errors (1):
+  45: Cannot access attribute "times" for class "list[Unknown]" (reportAttributeAccessIssue)
+strict: tests/test_sense_emu.py has type errors (1):
+  42: "set" is not a known attribute of "None" (reportOptionalMemberAccess)
+strict: 199 listed paths, 38 of 240 candidates checked (failed)
+lint: basedpyright FAILED (59 s)
+lint: vulture ok (8 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........................................F............................ [ 21%]
+........................................................................ [ 42%]
+........................................................................ [ 63%]
+........................................................................ [ 84%]
+......................................................                   [100%]
+=================================== FAILURES ===================================
+______________________ test_no_hand_written_session_stubs ______________________
+
+    def test_no_hand_written_session_stubs() -> None:
+        """A test's session fake is session_stub, or a function or class of the tests that builds on it. One written by hand drifts from the
+        served Session (#171, #172: a missing `runner` failed three tests and hid a real demote check)."""
+        facts = scan(__file__, [f"tests/{p.name}" for p in sorted((ROOT / "tests").glob("*.py"))], _stub_facts)
+        built = {"session_stub"} | {name for v in facts.values() for name in v["stubbers"]}
+        bad = {
+            f.removeprefix("tests/"): lines
+            for f, v in facts.items()
+            if (lines := sorted({n for n, callee in v["candidates"] if callee is None or callee not in built}))
+        }
+>       assert not bad, (
+            f"hand-written session stubs (use tests/livestub.py session_stub and runner_stub), file: lines: {bad}"
+        )
+E       AssertionError: hand-written session stubs (use tests/livestub.py session_stub and runner_stub), file: lines: {'test_emufix.py': [37]}
+E       assert not {'test_emufix.py': [37]}
+
+tests/test_session_stub_ratchet.py:72: AssertionError
+============================ missing build products ============================
+/tmp/tmp.XJcL33YJYA/no-assets lacks rig.json, stewart.xml, motion_space.json, servo.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+FAILED tests/test_session_stub_ratchet.py::test_no_hand_written_session_stubs
+1 failed, 341 passed in 32.23s
+lint: rules FAILED (34 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright rules (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 106s  (01-sh-tools-lint-sh.log)
