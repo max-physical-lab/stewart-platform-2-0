@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+seed 5: 560 trials, ended {'the camera stopped': 342, 'stopped': 144, 'done': 74}, refused {'camd closed the socket': 5599}, looks {'ok': 2754, 'camd closed the socket': 106}, opened 405, most at once 2
+.
+1 passed in 26.61s
