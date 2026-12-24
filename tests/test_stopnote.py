@@ -8,6 +8,7 @@ from tests.livestub import double_live, freeze_ack_client, host_stub, live_stub,
 import threading
 from tests.realws import emu_server, run
 from tests.test_fault_matrix_emu import client, settled, status
+from tests.waiting import holds_within
 from tests.machinestub import MachineStub
 
 STOPPED = {"state": "stopped", "why": None, "legs": []}
@@ -321,7 +322,9 @@ def test_stop_never_confirms_hold_of_a_replacement_session():
         finally:
             proceed.set()
     thread.join(2)
-    assert not thread.is_alive() and not live.stops.pending()
+    assert not thread.is_alive()
+    # (the hold's own thread gives the Stop's token back after it has told how the hold ended)
+    assert holds_within(lambda: not live.stops.pending(), 2)
 
 
 def test_stop_does_not_confirm_a_session_replaced_while_board_reply_waits():
