@@ -1,6 +1,6 @@
 //! The certified tilt cone as the pose filter moves in it (`control/cone.py`): every pose of the plate turned about the ball's pivot, from level to
 //! the certified cap, at any azimuth. The host certifies it as one region, so any path inside it is certified, not only the chords between the targets.
-//! The filter's own path is kept inside by the tube (`Tube::in_region`).
+//! The filter's own path is kept inside by the tube and the crank check (`Tube::in_region`, `PoseFilter::straight_stop`).
 //!
 //! The coordinates. The filter's `coords` of a pose are its angles, and where the plate would stand with those angles taken out about the pivot:
 //! `xyz - (c - R c)`. In them the cone is `xyz = home`, yaw 0 and (roll, pitch) in the tilt disk. A target of the cone moves roll and pitch alone, so a
@@ -80,7 +80,11 @@ impl TiltRegion {
     /// The most any one crank turns per unit of each coordinate (deg per mm, deg per deg) at a pose of the cone: read by differences at level and
     /// round the cap, where the gains of a tilt are greatest. `None`: the cranks do not reach one of those poses.
     pub(super) fn gains(&self, ik: &dyn CrankMap) -> Option<Pose> {
-        let map = InRegion { ik, region: self };
+        let map = InRegion {
+            ik,
+            region: self,
+            free: false,
+        };
         let round = (0..GAIN_AZIMUTHS).map(|k| {
             let turn = f64::from(k) / f64::from(GAIN_AZIMUTHS) * std::f64::consts::TAU;
             (self.cap_deg * turn.cos(), self.cap_deg * turn.sin())
@@ -120,24 +124,32 @@ fn lean_deg(roll: f64, pitch: f64) -> f64 {
         / DEG
 }
 
-/// The kinematics as the filter in a region's coordinates asks it: the cranks of the pose the coordinates stand for.
+/// The kinematics as the filter in a region's coordinates asks it: the cranks of the pose the coordinates stand for, and how far they are from the region
+/// while the filter is free in it (`free`).
 pub(super) struct InRegion<'a> {
     pub ik: &'a dyn CrankMap,
     pub region: &'a TiltRegion,
+    pub free: bool,
 }
 
 impl CrankMap for InRegion<'_> {
     fn cranks(&self, coords: &Pose) -> Option<Pose> {
         self.ik.cranks(&self.region.pose(coords))
     }
+
+    fn off_region(&self, coords: &Pose) -> Option<f64> {
+        self.free.then(|| self.region.dist(coords))
+    }
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use super::super::modes::PoseFilter;
     use super::super::tube::ball_dist;
     use super::*;
     use crate::kin::{CrankIK, LegGeom};
+    use crate::tag_grid::{A_G, V_G};
 
     const HOME: [f64; 3] = [0.0, 0.0, 32.5];
     const PIVOT: [f64; 3] = [0.0, 0.0, 94.925];
@@ -206,6 +218,7 @@ mod tests {
         let map = InRegion {
             ik: &ik,
             region: &region,
+            free: false,
         };
         let mut most = [0.0f64; LEGS];
         for ring in 0..=20 {
@@ -233,6 +246,72 @@ mod tests {
         }
     }
 
+    /// A straight stop from the greatest speed the cranks may have (`V_G`, every axis in full), whichever way, asks no more than the budget of any crank at any
+    /// instant, so the board reads no more at any spacing: over cones of pivots 40 mm apart, with caps from 8 to 24 deg.
+    #[test]
+    fn a_straight_stop_stays_within_the_budget_all_the_way() {
+        const H: f64 = 1e-3; // s, small beside a stop (10 to 40 ms)
+        let (ik, rig) = real();
+        let mut most = 0.0f64;
+        for (pivot, cap) in [
+            (0.0, 21.2),
+            (-20.0, 21.2),
+            (20.0, 21.2),
+            (0.0, 12.0),
+            (0.0, 8.0),
+            (15.0, 24.0),
+        ] {
+            let mut about = rig.pivot;
+            about[2] += pivot;
+            let region = TiltRegion::new(rig.home, about, cap).unwrap();
+            let map = InRegion {
+                ik: &ik,
+                region: &region,
+                free: true,
+            };
+            let turned = |x: &Pose| map.cranks(x).unwrap().map(|q| q / DEG);
+            let mut f = PoseFilter::new();
+            f.follow_with(region.gains(&ik));
+            for k in 0..9 * 24 * 24 {
+                let (ring, turn, way) = (k / 576, k / 24 % 24, k % 24);
+                let round = |k: u32, of: u32| {
+                    (f64::from(k) / f64::from(of) * std::f64::consts::TAU).sin_cos()
+                };
+                let (lean, (s, c)) = (cap * f64::from(ring) / 8.0, round(turn, 24));
+                f.reset(region.nearest(&[0.0, 0.0, 0.0, lean * c, lean * s, 0.0]));
+                let (pitch, roll) = round(way, 24);
+                let q = turned(&f.x);
+                let mut full = [0.0; LEGS];
+                for (axis, by) in [(3, roll), (4, pitch)] {
+                    let mut to = f.x;
+                    to[axis] += 1e-3 * by;
+                    let at = turned(&to);
+                    for leg in 0..LEGS {
+                        full[leg] += (at[leg] - q[leg]).abs() / 1e-3;
+                    }
+                }
+                let speed = V_G / full.iter().fold(0.0, |m: f64, v| m.max(*v));
+                (f.v[3], f.v[4]) = (roll * speed, pitch * speed);
+                let end = f.straight_stop();
+                let lasts = 2.0 * (end[3] - f.x[3]).hypot(end[4] - f.x[4]) / speed;
+                let at = |t: f64| {
+                    let s = t - 0.5 * t * t / lasts;
+                    let mut x = f.x;
+                    (x[3], x[4]) = (x[3] + f.v[3] * s, x[4] + f.v[4] * s);
+                    turned(&x)
+                };
+                for k in 0..=4 {
+                    let t = lasts * f64::from(k) / 4.0;
+                    let (a, b, c) = (at(t - H), at(t), at(t + H));
+                    for leg in 0..LEGS {
+                        most = most.max((a[leg] - 2.0 * b[leg] + c[leg]).abs() / (H * H));
+                    }
+                }
+            }
+        }
+        assert!((0.95 * A_G..=A_G).contains(&most), "{most} of {A_G}");
+    }
+
     /// The crank check asks for the cranks of the pose the coordinates stand for.
     #[test]
     fn the_kinematics_are_asked_for_the_pose_of_the_coordinates() {
@@ -247,6 +326,7 @@ mod tests {
         let map = InRegion {
             ik: &Told,
             region: &region,
+            free: false,
         };
         assert_eq!(map.cranks(&x), Some(region.pose(&x)));
         assert!(

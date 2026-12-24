@@ -1,14 +1,16 @@
 //! A balance goes to its newest target anywhere in the certified cone (`engine/region.rs`), and stays within the certificate's ball of the cone wherever the
-//! targets jump: eight patterns at its edge, and jumps anywhere in it.
+//! targets jump and however the ticks are spaced (`PoseFilter::straight_stop`).
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::engine::tube::{AIM_MM, Tube};
 use sp2_core::kin::ZERO_POSE;
+use sp2_core::tag_grid::filter_spacing_window;
 use sp2_core::wire::BoardState;
 
 mod common;
 #[path = "common/cone_bench.rs"]
 mod cone_bench;
+use common::draws;
 use cone_bench::{Bench, DT, P, STREAM_HZ, Tape, certified_within_the_budget, spacings};
 
 /// Eight target patterns at the cap, `(name, azimuth in turns at time t)`. The law never jumps so; the filter meets each jump at its own full speed,
@@ -43,8 +45,8 @@ const SPACINGS: [&[f64]; 3] = [
 fn stays_on_the_cone(
     tape: &Tape,
     what: &str,
-    spacing: impl Fn(usize) -> f64,
-    to: impl Fn(f64) -> P,
+    mut spacing: impl FnMut(usize) -> f64,
+    mut to: impl FnMut(f64) -> P,
 ) {
     let region = tape.region();
     let mut coords = Tube::new();
@@ -104,5 +106,35 @@ fn targets_that_jump_anywhere_in_the_cone_stay_in_the_ball() {
                 tape.tilted(lean * c, lean * s)
             });
         }
+    }
+}
+
+/// Targets that jump at any time to anywhere in the cone, most of them to its edge, with every tick spacing, or one in ten, drawn on its own from all the
+/// board can show: a stop planned at one spacing is taken at others.
+#[test]
+fn targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball() {
+    let tape = Tape::load();
+    let (least, longest) = filter_spacing_window(800.0);
+    for seed in 0..200 {
+        let mut draw = draws(2 * seed);
+        let (mut next, mut target) = (0.0, tape.tilted(0.0, 0.0));
+        let to = |t: f64| {
+            if t >= next {
+                next = t + 0.02 + 0.28 * draw();
+                let out = if draw() < 0.7 { 1.0 } else { draw().sqrt() };
+                target = tape.leaned(out * tape.cap_deg, draw());
+            }
+            target
+        };
+        let mut draw = draws(2 * seed + 1);
+        let spacing = |_| {
+            let any = least * (longest / least).powf(draw());
+            if seed % 2 == 0 || draw() < 0.1 {
+                any
+            } else {
+                DT
+            }
+        };
+        stays_on_the_cone(&tape, &format!("seed {seed}"), spacing, to);
     }
 }
