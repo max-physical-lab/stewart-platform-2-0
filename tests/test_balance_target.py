@@ -18,6 +18,7 @@ from host.served.realtarget import plate_radius_mm
 from host.session.ballplay import Play
 from host.session.modes import Balance
 from host.session.simtrial import lag
+from hw.ballsample import resolve
 from hw.camera import Camera
 from plant.ballbody import pivot
 from plant.plant import Plant
@@ -124,6 +125,6 @@ def test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_
     def bench(nominal, p, control, cone):
         return Balancer(nominal.k, pivot(p), 19.511, control, lag=lag("tennis"))
 
-    _, log = run(case, "tennis", seed=0, perturb=Perturb(stamp_ms=10.0), policy=bench)
+    _, log = run(case, "tennis", seed=0, perturb=Perturb(stamp_ms=10.0), policy=bench, truth=resolve("tennis:relief=0"))
     out = float(np.hypot(*log["pos"].T).max())
     assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out
