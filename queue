@@ -1,3 +1,4 @@
+tb-lint4 cmd train-balance tb-lint4 npm run lint
 path-core cmd cloud/mode-path-check path-core sh review-scripts/path/files.sh $OUT test_balance_ending_emu test_balltest_emu test_ball_ladder test_ballplay test_balance_target test_repo_rules test_verbs test_balance_reference test_pointplan test_balltests test_balljudge test_ballrun test_power_verb
 tb-lint3 cmd train-balance tb-lint3 npm run lint
 lad-a cmd path-ladder lad-a uv run python -m evals.balltests F7 F8 F9 F10 F11 --seeds 0-3 -j 4 > $OUT/lad.jsonl 2> $OUT/err
