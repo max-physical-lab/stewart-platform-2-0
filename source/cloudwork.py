@@ -24,6 +24,7 @@ from .cloudverdict import FETCHED, FILE, is_red, push, ref, verdict
 
 GATE = "cloud/gate"
 WAITS = (0, 2, 8, 30)  # s before each try of something origin has to answer
+AWAY = 4  # the exit code when origin never did: not 1, which says that something is red
 LOOK_S = 60.0  # s between two looks at the gate's branch
 GRACE_S, SLOW = (
     120.0,
@@ -217,12 +218,17 @@ def names(plan: dict) -> dict[str, list[dict]]:
 
 
 def origin(*args: str) -> str:
-    """git() for a command that talks to origin: a network that is away for a moment ends no run."""
+    """git() for a command that talks to origin: a network that is away for a moment, or another fetch in this repository that holds a ref,
+    ends no run. When it stays so, one line says why and the exit code is AWAY."""
+    said = ""
     for wait in WAITS:
         time.sleep(wait)
-        with suppress(subprocess.CalledProcessError):
+        try:
             return git(*args)
-    return git(*args)
+        except subprocess.CalledProcessError as err:
+            said = " ".join(err.stderr.split())
+    print(f"cloudgreen: `git {' '.join(args)}` failed {len(WAITS)} times: {said}", file=sys.stderr)
+    sys.exit(AWAY)
 
 
 class Taker:
@@ -288,7 +294,12 @@ class Taker:
 
 def work(branch: str, commit: str, jobs: int, again: Path) -> int:
     """Runs shares of the plan the gate holds for `commit`, the one checked out, until none is free. `again` gets the time at which a share
-    that another machine still runs may be taken over; it is left empty when every share has its verdict."""
+    that another machine still runs may be taken over; it is left empty when every share has its verdict, or nothing is asked."""
+    origin("fetch", "-q", "origin", f"+refs/heads/{GATE}:{FETCHED}{GATE}")
+    if [branch, commit] not in [line.split()[:2] for line in at_gate("list").splitlines()]:
+        print(f"cloudgreen: nothing is asked for {branch} {commit[:9]}", flush=True)
+        again.write_text("")
+        return 0
     taker = Taker(branch, commit)
     base = taker.plan["base"]
     done = Bench(jobs, base, taker.take, lambda s: give(branch, commit, base, s)).work(taker.outdated)

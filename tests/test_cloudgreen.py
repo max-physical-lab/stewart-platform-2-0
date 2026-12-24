@@ -2,7 +2,9 @@
 vouch for is (in tests/cloud_box.py's repo)."""
 
 import json
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -242,6 +244,28 @@ def test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only(
     repo.write("tools/lint.sh", "exit 5\n")
     repo.commit("no test to run (pytest's 5) is a green test file, never a green gate")
     assert repo.tool("run", "feature", "--shard", "lint").returncode == 1
+
+def test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line(repo: Repo):
+    """12-25: `status` died with a traceback when two worktrees of one repository fetched at once. Mutant: git() in place of origin()."""
+    repo.tool("ask")
+    bin_, fail = repo.dir.parent / "bin", repo.dir.parent / "fail"
+    (bin_ / "git").write_text(
+        f'#!/bin/sh\nif [ "$1" = fetch ] && [ -s "{fail}" ]; then sed -i.old 1d "{fail}"; echo "error: cannot lock ref" >&2; exit 1; fi\n'
+        f'exec "{shutil.which("git")}" "$@"\n'
+    )
+    (bin_ / "git").chmod(0o755)
+    fail.write_text("once\n")
+    p = repo.tool("status")
+    assert (p.returncode, p.stderr, fail.read_text()) == (3, "", ""), "not finished, as asked"
+    fail.write_text("again\n" * 9)
+    code = "import sys\nfrom source import cloudgreen, cloudwork\ncloudwork.WAITS = (0, 0)\nsys.exit(cloudgreen.main(sys.argv[1:]))\n"
+    for verb in ("status", "ask"):
+        p = subprocess.run(
+            [sys.executable, "-c", code, verb], cwd=repo.dir, env=repo.env, capture_output=True, text=True
+        )
+        said = "cloudgreen: `git fetch -q origin` failed 2 times: error: cannot lock ref\n"
+        assert (p.returncode, p.stdout, p.stderr) == (4, "", said)
+
 
 
 def test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch(repo: Repo):

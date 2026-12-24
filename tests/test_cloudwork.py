@@ -52,6 +52,20 @@ def test_a_checkout_that_changed_while_it_ran_gets_no_verdict(repo: Repo, how: s
     assert repo.verdicts() == []
 
 
+def test_a_machine_learns_what_is_asked_by_itself(repo: Repo):
+    """Mutant: the gate's branch taken as the clone has it (a machine that was given only the branch dies on its first look)."""
+    repo.git("push", "-q", "origin", "feature")
+    m = repo.machine("m1")
+    repo.tool("ask")
+    p = repo.tool("work", "feature", "--again", str(repo.dir.parent / "again"), at=m)
+    assert p.returncode == 0 and "took" in p.stdout, p.stdout + p.stderr
+    repo.write("a.py", "A = 3\n")
+    repo.commit("not asked")
+    repo.git("push", "-q", "origin", "feature")
+    p, again = repo.work("m2")
+    assert (p.returncode, again) == (0, "") and "nothing is asked for feature" in p.stdout, p.stdout + p.stderr
+
+
 def test_two_machines_run_each_share_once(repo: Repo):
     slow_file(repo, tests=12)
     repo.tool("ask", "--machines", "2")

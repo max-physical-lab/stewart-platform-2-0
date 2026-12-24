@@ -2,6 +2,7 @@
 The machine is a clone of a temp origin; npm is a stub, `sleep` is short, `uv` runs this interpreter, the rest is real (tests/cloud_box.py Repo)."""
 
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -71,6 +72,50 @@ def test_a_serving_machine_judges_each_commit_asked_and_ends_when_nothing_comes(
     assert "ENDED rc=0" in session("wait")
     said = session("report")
     assert "main " in said and "feature" not in said, "it gets warm on main, not ready for a commit it has no share of"
+
+
+def test_a_machine_with_other_work_is_kept_only_while_a_share_has_no_machine(session: CloudSession):
+    """Mutants: a share another machine runs, or one that is judged, taken for work (the machine gets ready for nothing); a machine that is
+    overdue waited for for ever."""
+    repo = session.repo
+    session("judge", rc=1)
+    repo.tool("ask")
+    code = (
+        "import sys\nfrom source import cloudwork as w\nfrom source.cloudverdict import push, ref, verdict\n"
+        "t = w.Taker('feature', w.git('rev-parse', 'HEAD').strip())\n[name] = t.names\n"
+        "claim = {'by': 'other', 'until': int(sys.argv[1])}\n"
+        "assert push(verdict(t.commit, 'claim', claim=claim), ref('feature', t.commit, name))\n"
+    )
+    other = repo.machine("other")
+    env = repo.env | {"PYTHONPATH": str(other)}
+    later = int(time.time()) + 3600
+    subprocess.run([sys.executable, "-c", code, str(later)], cwd=other, env=env, check=True)
+    session("judge", rc=1)
+    assert not session.boots.exists(), "it got ready for a commit it had no share of"
+    [mark] = (session.run_dir / "judged").iterdir()
+    assert mark.read_text() == f"{later}\n", "when the other machine is overdue it looks again"
+    subprocess.run([sys.executable, "-c", code, "1"], cwd=other, env=env, check=True)
+    mark.write_text("1\n")
+    assert "1 red ['tests/test_red.py']" in session("judge")
+    session("judge", rc=1)
+    assert session.boots.read_text().count("booted") == 1
+
+
+def test_the_oldest_ask_is_judged_first_and_a_branch_that_is_gone_never(session: CloudSession):
+    """Mutants: the newest first (what is to land next waits for what was asked last); the ask of a branch that has landed taken for open."""
+    repo = session.repo
+    for branch in ("landed", "feature", "second"):
+        if branch != "feature":
+            repo.git("switch", "-q", "-C", branch, "feature")
+            repo.write("b.py", f"B = 2  # {branch}\n")
+            repo.commit(branch)
+        repo.git("switch", "-q", branch)
+        assert repo.tool("ask").returncode == 0
+    repo.git("push", "-q", "origin", "--delete", "landed")
+    said = [session("judge"), session("judge")]
+    assert [s.split()[2] for s in said] == ["feature", "second"], said
+    session("judge", rc=1)
+    assert not [v for v in repo.verdicts() if "landed" in v]
 
 
 def test_a_machine_that_cannot_get_ready_says_so_where_the_asker_looks(session: CloudSession):
