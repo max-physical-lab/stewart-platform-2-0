@@ -1,0 +1,59 @@
+UNCHANGED rc 0 25 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 23.09s
+UNCHANGED rc 0 25 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 23.52s
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.63s
+UNCHANGED rc 0 26 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 24.10s
+UNCHANGED rc 0 1 s tests/replay_kinds.test.mjs -- ok 7 - a session kind lists its event log beside the playhead: the last event the playhead has passed is marked, one panel per run | # Subtest: a failed stat is named as failed, not as a run too slow for a delay | ok 11 - a failed stat is named as failed, not as a run too slow for a delay
+UNCHANGED rc 0 29 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 26.51s
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.65s
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.62s
+UNCHANGED rc 0 10 s tests/test_threadqos_role.py tests/test_camd.py -- 32 passed, 2 deselected, 1 warning in 9.28s
+UNCHANGED rc 0 17 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py tests/test_daemon_dropped.py -- 129 passed in 15.58s
+killed lost-no-fault -- E        +    where <function camera_lost at 0x7fd2b42e84a0> = realhold.camera_lost | FAILED tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but4-False] | 1 failed, 112 passed in 15.42s
+UNCHANGED rc 0 3 s tests/test_modegate.py tests/test_modegate_reads.py -- 29 passed in 1.45s
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.63s
+killed lost-no-trial -- E        +    where <function camera_lost at 0x7fc7070244a0> = realhold.camera_lost | FAILED tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but1-False] | 1 failed, 109 passed in 15.47s
+killed lost-any-mode -- E        +    where <function camera_lost at 0x7f7272a244a0> = realhold.camera_lost | FAILED tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but5-False] | 1 failed, 113 passed in 14.88s
+killed watch-camera-before-trip -- E         Use -v to get more diff) | FAILED tests/test_camera_lost.py::test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass | 1 failed, 115 passed in 14.66s
+killed lost-only-in-time -- E         Use -v to get more diff) | FAILED tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True] | 1 failed, 107 passed in 14.64s
+killed watch-one-hz -- E        +  where 0.5 = remote.DEAD_AFTER_S | FAILED tests/test_camera_lost.py::test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate | 1 failed, 105 passed in 14.67s
+killed watch-never-short -- E           ValueError: camera is dead: camd closed the socket | FAILED tests/test_camera_replaced.py::test_a_trial_that_replaces_one_whose_camera_broke_gets_a_camera_the_old_ones_end_leaves_open | 1 failed, 67 passed in 13.17s
+killed tick-stops-once -- E        +      where <tests.livestub.host_stub.<locals>.Still object at 0x7f308882c590> = <host.served.rtrun.RtRunner object at 0x7f30888ac050>.host | FAILED tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one | 1 failed, 93 passed in 14.12s
+killed cut-no-dropped -- E         Use -v to get more diff) | FAILED tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped] | 1 failed, 116 passed in 14.82s
+killed tick-logs-a-mode-only -- E            +  where False = until(<function test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once.<locals>.<lambda> at 0x7f21d0244720>) | FAILED tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True] | 1 failed, 98 passed in 19.31s
+killed tick-logs-each-pass -- E        +  and   106701 = len([('camera_fault', {'why': 'camd closed the socket'}), ('camera_fault', {'why': 'camd closed the socket'}), ('camera_fa...cket'}), ('camera_fault', {'why': 'camd closed the socket'}), ('came | FAILED tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one | 1 failed, 93 passed in 14.52s
+killed fault-of-open-forgotten -- E         + live) | FAILED tests/test_realsensor.py::test_a_read_that_raises_is_the_fault_kept_and_not_read_again | 1 failed, 22 passed in 6.90s
+killed fault-the-open-cameras -- E            +  where False = holds_within(<function test_camd_lost_while_only_readers_look_leaves_the_camera_usable.<locals>.<lambda> at 0x7fa2b33f6fc0>) | FAILED tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable | 1 failed, 35 passed in 15.84s
+killed open-flag-kept -- E         + opening) | FAILED tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again | 1 failed, 1 passed in 3.45s
+killed tick-never-stops -- E        +  where False = until(<function Hub.broke.<locals>.<lambda> at 0x7f4f485aa0c0>) | FAILED tests/test_camera_replaced.py::test_a_trial_that_replaces_one_whose_camera_broke_gets_a_camera_the_old_ones_end_leaves_open | 1 failed, 67 passed in 18.47s
+killed poll-reads-a-dead-one -- E         Use -v to get more diff) | FAILED tests/test_realsensor.py::test_a_read_that_raises_is_the_fault_kept_and_not_read_again | 1 failed, 22 passed in 6.73s
+killed fault-of-held-never -- E            +  where False = holds_within(<function test_camd_lost_while_only_readers_look_leaves_the_camera_usable.<locals>.<lambda> at 0x7f3449ffa2a0>) | FAILED tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable | 1 failed, 35 passed in 15.79s
+killed start-forgets-its-camera -- E        +    where TrialState(trial=None, meter=None, sig='none', mark=None, camera=None, finishers=[], finish_lock=<unlocked _thread.lock object at 0x7fe0f1194e10>, finish_closed=False) = <tests.livestub.LiveDouble obj | FAILED tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after | 1 failed, 53 passed in 12.39s
+killed page-not-a-fault -- ok 7 - a session kind lists its event log beside the playhead: the last event the playhead has passed is marked, one panel per run | # Subtest: a failed stat is named as failed, not as a run too slow for a delay | ok 11 - a failed stat is named as failed, not as a run too slow for a delay
+killed held-anything -- E       AttributeError: 'Always' object has no attribute 'phase' | FAILED tests/test_camera_hold.py::test_a_camera_that_is_always_open_is_held_for_nothing | 1 failed, 14 passed in 6.12s
+killed raise-on-linux-too -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_another_system_is_asked_for_nothing | 1 failed, 3 passed in 0.70s
+killed warn-as-info -- E        +  and   30 = logging.WARNING | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.61s
+quick 3/8: 9 of 9 killed; survived []; not judged []
+part 3 rc 0
+killed tick-keeps-look -- E            +  where False = holds_within(<function test_camd_lost_while_only_readers_look_leaves_the_camera_usable.<locals>.<lambda> at 0x7f02cfa228e0>) | FAILED tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable | 1 failed, 35 passed in 15.40s
+killed replaced-not-ended -- E         Use -v to get more diff | FAILED tests/test_camera_replaced.py::test_a_trial_that_replaces_one_whose_camera_is_well_goes_on_with_the_same_one | 1 failed, 68 passed in 13.59s
+killed start-frees-the-new-camera -- E        +  and   ['hold', 'way home', 'ready?', 'release'] = <test_balance_start._Camera object at 0x7fb7ab28a0f0>.events | FAILED tests/test_balance_start.py::test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera | 1 failed, 58 passed in 12.87s
+killed wait-ignores-refusal -- E        +      where wait_ready = <host.served.realsensor.RealSensor object at 0x7f661f1df360>.wait_ready | FAILED tests/test_camera_hold.py::test_wait_ready_says_why_it_is_not - Assert... | 1 failed, 17 passed in 12.51s
+killed start-ignores-camera -- E   Failed: a trial must not start | FAILED tests/test_balance_start.py::test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go | 1 failed, 54 passed in 12.21s
+killed raise-never -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.63s
+killed hook-every-call -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_the_hook_raises_a_thread_once_as_it_begins | 1 failed, 8 passed in 0.65s
+killed read-current-not-base -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.68s
+quick 1/8: 10 of 10 killed; survived []; not judged []
+part 1 rc 0
+killed replaced-keeps-its-camera -- E         Use -v to get more diff) | FAILED tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera | 1 failed, 19 passed in 6.90s
+killed look-no-reason -- E                 Use -v to get more diff | FAILED tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why | 1 failed, 36 passed in 11.03s
+killed gate-dead-is-live -- E         Use -v to get more diff | FAILED tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason | 1 failed, 28 passed in 1.59s
+killed raise-for-every-kind -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_another_kind_asks_for_nothing[emu] | 1 failed, 1 passed in 0.62s
+killed role-no-count -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.62s
+killed warn-silent -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.65s
+killed hook-dropped -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.60s
+killed read-before-raise -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.68s
+quick 0/8: 10 of 10 killed; survived []; not judged []
+part 0 rc 0
+SURVIVED status-no-priority -- 32 passed, 2 deselected, 1 warning in 9.75s
+quick 2/8: 9 of 10 killed; survived ['status-no-priority']; not judged []
+part 2 rc 0
