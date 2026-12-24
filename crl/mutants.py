@@ -18,7 +18,7 @@ S, R, H, M, G, B, P = (
 )  # fmt: skip
 FAST = [f"tests/test_{n}.py" for n in ("camera_hold", "balance_start", "realsensor", "sense_ball", "remote_sensor", "modegate", "modegate_reads", "hold_finish_thread", "trial_finish", "move_end_verdict", "watch_session_swap")]
 EMU = ["tests/test_real_modes_emu.py", "tests/test_real_camera_fault_emu.py"]
-MINE = ["tests/test_camera_life.py", "-k", os.environ.get("CRL_K", "not taken and not replaces")]
+MINE = ["tests/test_camera_edges.py", "tests/test_camera_life.py", "-k", os.environ.get("CRL_K", "not taken and not replaces")]
 MUTANTS = [
     ("CONTROL", S, "", ""),
     # the fault and who is stopped for it
@@ -42,6 +42,7 @@ MUTANTS = [
     ("a closed connection's frames wait for the next holder", R, "            self.queue.clear()\n            self.anchor", "            self.anchor"),
     ("a new connection is live before its first frame", R, "self.sock, None, None, False\n", "self.sock, None, None, self.flowing\n"),
     ("a new connection is live before its first frame (at the connect)", R, 'sock, rd, ok["info"], False\n', 'sock, rd, ok["info"], self.flowing\n'),
+    ("a new connection is live before its first frame (both)", R, ["self.sock, None, None, False\n", 'sock, rd, ok["info"], False\n'], ["self.sock, None, None, self.flowing\n", 'sock, rd, ok["info"], self.flowing\n']),
     ("an open nobody waits for any more stays", R, "            if self.stopped or self.wants == 0:", "            if self.stopped:"),
     ("an open that failed is never tried again", R, "        finally:\n            with self.lock:\n                self.opening = False", "        else:\n            with self.lock:\n                self.opening = False"),
     ("the next open says the last one's failure", R, "            self.opening, self.open_error = True, None", "            self.opening = True"),
@@ -86,8 +87,9 @@ def one(m) -> str:
     shutil.copytree(ROOT, tree, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".git", "run-out", ".venv"))
     try:
         f = tree / path
-        if old:
-            f.write_text(f.read_text().replace(old, new))
+        for a, b in zip(*(([x] if isinstance(x, str) else x) for x in (old, new))):
+            if a:
+                f.write_text(f.read_text().replace(a, b))
         said = [f"{'':2}{name}"]
         fast = pytest(tree, FAST, 400, f"{name} fast")
         said.append(f"fast: {fast}")
@@ -100,7 +102,7 @@ def one(m) -> str:
 
 
 if __name__ == "__main__":
-    bad = [(n, (ROOT / p).read_text().count(o)) for n, p, o, _ in MUTANTS if o and (ROOT / p).read_text().count(o) != 1]
+    bad = [(n, c) for n, p, o, _ in MUTANTS for a in ([o] if isinstance(o, str) else o) if a and (c := (ROOT / p).read_text().count(a)) != 1]
     if bad:
         sys.exit(f"do not apply once: {bad}")
     if len(sys.argv) < 2:
