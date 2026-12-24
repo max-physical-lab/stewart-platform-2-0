@@ -65,6 +65,15 @@ impl Tape {
         [at(0), at(1), at(2), roll, pitch, 0.0]
     }
 
+    /// The plate leaning `lean` deg, whichever way: `turn` of a whole turn round.
+    pub fn leaned(&self, lean: f64, turn: f64) -> P {
+        let (s, c) = (turn * std::f64::consts::TAU).sin_cos();
+        // (the lean along a ray of (roll, pitch) is linear but for a third-order term)
+        let is = ((lean * c).to_radians().cos() * (lean * s).to_radians().cos()).acos();
+        let k = lean / is.to_degrees().max(1e-9);
+        self.tilted(k * lean * c, k * lean * s)
+    }
+
     pub fn region(&self) -> TiltRegion {
         TiltRegion::new(self.home, self.pivot, self.cap_deg).unwrap()
     }

@@ -1,4 +1,4 @@
-//! The filter in a certified cone (`Tube::in_region`): when it goes straight to its target, when it brakes, and where the chain goes on once it is out.
+//! The filter in a certified cone (`Tube::in_region`): when it goes straight to its target, how it stops, and where the chain goes on once it is out.
 #[cfg(test)]
 use super::*;
 
@@ -48,72 +48,49 @@ fn the_filter_goes_straight_only_inside_the_region() {
         ("target past the cap", false, to, REST, at(0.0, 20.1)),
         ("stops inside", true, at(0.0, 19.9), rate(-60.0), to),
         ("stops outside", false, at(0.0, 19.9), rate(60.0), to),
-        ("no stop known", false, at(0.0, 0.0), rate(-5000.0), to),
+        ("stops far out", false, at(0.0, 0.0), rate(-5000.0), to),
     ];
-    let dt = 1.0 / 800.0;
     for (what, straight, x, v, target) in cases {
         let mut f = PoseFilter::with_spacing_window(lo, hi);
         f.reset(x);
         f.v = v;
-        let aim = tube.in_region(&f, dt, &target);
-        assert_eq!(aim == Some(target), straight, "{what}: {aim:?}");
+        assert_eq!(tube.in_region(&f, &target), straight, "{what}");
     }
     let mut f = PoseFilter::with_spacing_window(lo, hi);
     f.reset(at(0.0, 0.0));
     for (what, said) in [("none", None), ("another cone", Some(cone(10.0)))] {
         tube.certify(said);
-        assert!(tube.in_region(&f, dt, &to).is_none(), "in force: {what}");
+        assert!(!tube.in_region(&f, &to), "in force: {what}");
     }
 }
 
-/// Along the cap toward a target a quarter round it: the filter speeds up as long as the brake after its next step ends in the region, then brakes to
-/// where it still can, and has no way in the region at a speed it cannot shed there.
+/// The straight stop is one path at every spacing, that of the closest ticks, the longest or any in turn: planned from any speed it goes along the line of
+/// that speed and ends where it was said to, also where the axes go at speeds of their own.
 #[test]
-fn a_step_after_which_the_brake_would_leave_the_region_is_not_taken() {
+fn the_straight_stop_ends_where_it_was_planned_at_every_spacing() {
     let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
-    let region = TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], 20.0).unwrap();
-    let at = |roll: f64, pitch: f64| [0.0, 0.0, 32.5, roll, pitch, 0.0];
-    let (dt, target) = (1.0 / 800.0, at(0.0, 20.0));
-    let mut tube = Tube::new();
-    tube.enter(&region.pose(&at(20.0, 0.0)), Some(region));
-    let mut seen = Vec::new();
-    for rate in 0..200 {
-        let mut f = PoseFilter::with_spacing_window(lo, hi);
-        f.reset(at(20.0, 0.0));
-        f.v[4] = f64::from(rate);
-        let brakes_to = stops_at(&f, dt, |x| region.dist(x) <= AIM_MM);
-        let way = match tube.in_region(&f, dt, &target) {
-            Some(aim) if aim == target => "to the target",
-            Some(aim) => {
-                assert_eq!(Some(aim), brakes_to, "{rate} deg/s");
-                "brakes"
+    let spacings: [&[f64]; 4] = [&[1.0 / 800.0], &[lo], &[hi], &[lo, 0.007, hi, 0.0021]];
+    for v in [
+        [0.0, 0.0, 0.0, 60.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, -50.0, 3.0, 0.0],
+        [0.0, 0.0, 0.0, 30.0, 45.0, 0.0],
+        [20.0, 0.0, -5.0, 12.0, -40.0, 2.0],
+    ] {
+        for spacing in spacings {
+            let mut f = PoseFilter::with_spacing_window(lo, hi);
+            f.v = v;
+            let end = f.straight_stop();
+            f.tgt = end;
+            for dt in spacing.iter().cycle() {
+                let off = dist_to_segment(&f.x, &[0.0; LEGS], &end);
+                assert!(off < 1e-5, "{v:?} at {spacing:?}: {off} mm off the line");
+                if f.brake_scaled(*dt, 0.0).1 {
+                    break;
+                }
             }
-            None => {
-                assert_eq!(brakes_to, None, "{rate} deg/s");
-                "none"
-            }
-        };
-        if seen.last() != Some(&way) {
-            seen.push(way);
+            let miss = ball_dist(&f.x, &end);
+            assert!(miss < 1e-5, "{v:?} at {spacing:?}: {miss} mm from its end");
         }
-    }
-    assert_eq!(seen, ["to the target", "brakes", "none"]);
-}
-
-/// `stops_at` is where the brake ends, at the greatest rate a chord of the cone gives (195 deg/s: 42 deg at 900 deg/s^2) and the closest spacing.
-#[test]
-fn the_stop_is_followed_to_its_end() {
-    let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
-    for (rate, dt) in [(60.0, 1.0 / 800.0), (195.0, 1.0 / 800.0), (195.0, lo)] {
-        let mut f = PoseFilter::with_spacing_window(lo, hi);
-        f.v[3] = rate;
-        let said = stops_at(&f, dt, |_| true);
-        let mut ticks = 0;
-        while !f.brake(dt).1 {
-            ticks += 1;
-            assert!(ticks < 5000, "the brake does not end");
-        }
-        assert_eq!(said, Some(f.x), "{rate} deg/s: {ticks} ticks at {dt} s");
     }
 }
 
