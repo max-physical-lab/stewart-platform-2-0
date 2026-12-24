@@ -1,0 +1,33 @@
+UNCHANGED rc 1 3 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp0/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 3 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_command_age.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp1/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.60s
+UNCHANGED rc 1 4 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_command_age.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp2/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 4 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_command_age.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp3/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 3 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp1/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 0 1 s tests/replay_kinds.test.mjs -- ok 7 - a session kind lists its event log beside the playhead: the last event the playhead has passed is marked, one panel per run | # Subtest: a failed stat is named as failed, not as a run too slow for a delay | ok 11 - a failed stat is named as failed, not as a run too slow for a delay
+UNCHANGED rc 1 4 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp2/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 3 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp3/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.60s
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.59s
+killed page-not-a-fault -- ok 7 - a session kind lists its event log beside the playhead: the last event the playhead has passed is marked, one panel per run | # Subtest: a failed stat is named as failed, not as a run too slow for a delay | ok 11 - a failed stat is named as failed, not as a run too slow for a delay
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.64s
+killed role-throttled -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.61s
+killed raise-on-linux-too -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_another_system_is_asked_for_nothing | 1 failed, 3 passed in 0.62s
+killed role-background -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.62s
+killed class-interactive -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.61s
+killed warn-as-info -- E        +  and   30 = logging.WARNING | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.61s
+quick 5/8: 3 of 8 killed; survived []; not judged ['cut-short-circuit', 'dead-after-5s', 'tick-told-never-cleared', 'error-outlives-connection', 'leave-keeps-frames']
+part 1 rc 1
+killed class-default -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.61s
+killed warn-raises -- E           OSError: this process's threads run at priority 31, not 37: under other programs' load on this Mac its camera frames and its answers come late. Start it again; if this line comes again, macOS refuses it (task | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.61s
+quick 6/8: 3 of 8 killed; survived []; not judged ['cut-camera-first', 'stale-after-5s', 'tick-told-cleared-without-frames', 'state-phase-first', 'leave-same-generation']
+part 2 rc 1
+killed warn-on-refusal-only -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[0-31-0-words1] | 1 failed, 5 passed in 0.60s
+quick 7/8: 3 of 8 killed; survived []; not judged ['cut-no-late', 'tick-stops-any-mode', 'tick-told-not-kept', 'wait-ignores-fault', 'close-no-shutdown']
+part 3 rc 1
+UNCHANGED rc 0 11 s tests/test_threadqos_role.py tests/test_camd.py -- 32 passed, 2 deselected, 1 warning in 10.11s
+killed raise-for-every-kind -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_another_kind_asks_for_nothing[emu] | 1 failed, 1 passed in 0.62s
+killed warn-silent -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.62s
+SURVIVED status-no-priority -- 32 passed, 2 deselected, 1 warning in 9.72s
+quick 4/8: 2 of 9 killed; survived ['status-no-priority']; not judged ['lost-never', 'sync-five-hz', 'tick-logs-each-loss-once', 'fault-kept-for-held', 'open-failure-keeps-flag', 'look-no-reason']
+part 0 rc 1
