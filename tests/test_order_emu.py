@@ -90,13 +90,17 @@ class Looks:
 
     def _asked(self, name: str) -> None:
         """What was asked is in order and of the stream now on; and with ticks hidden, the pose worked out from it against the daemon's own."""
-        since, was, bad, off = {}, None, [], {"past": [], "hole": []}
+        since, was, bad, same, off = {}, None, [], set(), {"past": [], "hole": []}
         for k, ((now, mode, power, asked), (_, kind, ticks)) in enumerate(zip(self.asks, self.looks, strict=True)):
             if mode is not was:
                 since[id(mode)], was = now, mode
             t = [t for t, _ in asked]
-            if any(b <= a for a, b in zip(t, t[1:])) or (t and t[-1] > now + 1e-3):
-                bad.append((now, kind, "order"))
+            pairs = {(a, b) for a, b in zip(t, t[1:]) if b <= a}
+            same |= {a for a, b in pairs if a == b}
+            if any(b < a for a, b in pairs):
+                bad.append((now, kind, "goes back", min(b - a for a, b in pairs)))
+            if t and t[-1] > now + 1e-3:
+                bad.append((now, kind, "ahead of now", t[-1] - now))
             if t and (isinstance(mode, Hold) or power != "on") and now - since[id(mode)] > 0.1:
                 bad.append((now, kind, power, "asked in a hold", len(t)))
             if t and isinstance(mode, Balance) and now - since[id(mode)] > 0.1 and t[0] < since[id(mode)] - 0.02:
@@ -115,7 +119,7 @@ class Looks:
             if rows:
                 r = np.array(rows)
                 print(f"{name}: {what}, {len(r)} poses worked out over {r[:, 0].min() * 1e3:.0f}..{r[:, 0].max() * 1e3:.0f} ms: tilt off p50 {np.median(r[:, 1]):.3f} p99 {np.percentile(r[:, 1], 99):.3f} max {r[:, 1].max():.3f} deg, place max {r[:, 2].max():.3f} mm; the last tick as it was: max {r[:, 3].max():.2f} deg")
-        print(f"{name}: {sum(bool(a) for *_, a in self.asks)} of {len(self.asks)} looks with something asked, bad {len(bad)}: {bad[:5]}")
+        print(f"{name}: {sum(bool(a) for *_, a in self.asks)} of {len(self.asks)} looks with something asked, times two asks share {len(same)}, bad {len(bad)}: {bad[:5]}")
         assert not bad
 
     @staticmethod
