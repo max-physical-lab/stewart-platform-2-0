@@ -66,6 +66,7 @@ from core.angle import DEG
 from core.units import G_MM
 
 
+E_MAX, JOIN_MM = 1e9, 50.0
 REST_DEG = 0.02  # deg: a plate this near the tilt it goes to without a ball is there (`rests`)
 ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push takes it farther: the next way then starts from the ball)
 
@@ -297,6 +298,8 @@ class Balancer:
         elif self.way_due:
             self._planned(t, est)
         self.way_due = False
+        if self.path is not None and math.dist(est["pos"], self.goal(t)) > JOIN_MM:
+            self.way = self.path.join(t - self.way_t0, *map(float, est["pos"]))
         if self.way is not None and t - self.way_t0 > self.way.duration:
             self.way, self.walked = None, None if self.way.thrown else self.way
 
@@ -331,6 +334,8 @@ class Balancer:
         e = est["pos"] - r
         if way is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
+        elif isinstance(way, Path):
+            e = _clip(e, E_MAX)
         x1, a = self.x1 * answer, self.a * answer
         u = (f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (x1 + b - f1) + K[3] * (a + b - f0))) / answer
         return _clip(u, self.a_cap)

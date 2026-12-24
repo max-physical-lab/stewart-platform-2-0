@@ -28,6 +28,7 @@ MEMORY_S = 8.0  # s of rolling that count
 ROLL_SD, ANSWER_SD = 200.0, 0.2  # of all balls about the model's (hw/ballsample.py: roll 16–385 mm/s², answer 0.73–1.11)
 MISSED_SD = 60.0  # mm/s² that a first second of rolling is taken to leave unexplained
 MISSED_S = 0.2  # s: readings of `missed` nearer than this are one (the filter's own time)
+ODD, ODD_S = 3.5, 0.5  # deviations: a reading farther from the fit than this is not the ball's own; s of them, and it is another ball
 
 
 class Fit(NamedTuple):
@@ -59,10 +60,20 @@ class BallFit:
         self._m = self._u = self._a = 0j
         self._mm = self._mu = self._ma = self._ua = self._aa = 0.0
         self._noise = MISSED_SD**2 * MISSED_S  # (mm/s²)² s
+        self._odd = 0.0  # s
 
     def add(self, dt: float, against, tilt, missed) -> None:
-        """`dt` s more of a ball that rolls."""
+        """`dt` s more of a ball that rolls. What is far from what the fit expects (a hand takes the ball, a push) is left out, and when that goes on for ODD_S
+        the ball is another: the fit starts again."""
         u, a, m, k = complex(*against), complex(*tilt), complex(*missed), math.exp(-dt / MEMORY_S)
+        f = self.now
+        odd = abs(m - complex(*f.level) - f.roll * u - (f.answer - 1) * a)
+        if odd**2 > ODD**2 * (max(self._noise / MISSED_S, MISSED_SD**2) + f.level_sd**2 + f.roll_sd**2 + (f.answer_sd * abs(a)) ** 2):
+            self._odd += dt
+            if self._odd < ODD_S:
+                return
+            self.forget()
+        self._odd = max(self._odd - dt, 0.0)
         self._n = n = self._n * k + dt
         self._m, self._u, self._a = self._m * k + m * dt, self._u * k + u * dt, self._a * k + a * dt
         self._mm, self._mu, self._ma = (

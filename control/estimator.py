@@ -183,7 +183,7 @@ class BallKF:
         return min(FRAME_AGE + 2 * (self._noise_var() * FRAME_S / self.spec.bias_walk**2) ** (1 / 6), KEPT)
 
     def _learn(self, dt: float) -> None:
-        """dt s more of what the bias says of the ball, held against how it rolled `_lag` ago; nothing where the bias is at its bound or no frame tells it."""
+        """dt s more of what the bias says of the ball, held against how it rolled `_lag` ago; nothing while no frame tells it."""
         i = bisect_right(self.hist, self.t - self._lag(), key=_TIME) - 1
         then = self.hist[i] if i >= 0 else None
         if then is None or then[1] is None or not self._rolls(then[1]) or not self._rolls(self.x):
@@ -191,7 +191,7 @@ class BallKF:
             return
         self.free += dt
         v, a, b = then[1][:, 1], then[3], self.x[:, 2]
-        if self.free < SETTLES or self.t - self.seen > NOISE_GAP or math.hypot(b[0], b[1]) >= 0.99 * self.spec.bias_max:
+        if self.free < SETTLES or self.t - self.seen > NOISE_GAP:
             return
         if self.led is not None:  # (b was turned at once with what the fit knows)
             b = b - _own(self.fit.now, *self.led) + _own(self.fit.now, v, a)

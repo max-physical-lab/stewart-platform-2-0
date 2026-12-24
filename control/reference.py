@@ -74,6 +74,7 @@ class Path:
     duration: float  # s
     changes: tuple[Change, ...] = ()  # in the order of their times
     kicks: tuple[Kick, ...] = ()
+    joined: tuple[float, float, float] | None = None  # (s, mm, mm): from there and then on, as from the centre at its start
     target = None  # (a way to a point has one, control/pointplan.py: a path's end is not what it is for)
     thrown = False
 
@@ -141,9 +142,12 @@ class Path:
         t = np.minimum(np.maximum(tau, 0.0), self.duration)
         p, v, a = self._curve(t, kicked)
         left = self.duration - t
-        s, ds, dds = _smooth(np.minimum(np.minimum(t, left) / self.ramp, 1.0))
-        ds, dds = np.copysign(ds, left - t) / self.ramp, dds / self.ramp**2
-        return _plane(s * p), _plane(ds * p + s * v), _plane(dds * p + 2 * ds * v + s * a)
+        p, v, a = _grown(t, left, self.ramp, p, v, a)
+        if self.joined is not None:
+            at, x, y = self.joined
+            p, v, a = _grown(np.maximum(t - at, 0.0), math.inf, self.ramp, p - complex(x, y), v, a)
+            p = p + complex(x, y)
+        return _plane(p), _plane(v), _plane(a)
 
     def change(self, at: float, over: float, terms: Terms, lap: float) -> Path:
         """This path, and from `at` s on another curve."""
@@ -165,6 +169,10 @@ class Path:
         """This path, and at `at` s a push."""
         return replace(self, kicks=(*self.kicks, Kick(at, over, vx, vy)))
 
+    def join(self, at: float, x: float, y: float) -> Path:
+        """This path for a ball that is at rest at (x, y) mm at `at` s: led onto it from there over `ramp` s, never farther out than the two."""
+        return replace(self, joined=(at, x, y))
+
     @property
     def _last(self) -> Path | Change:
         return self.changes[-1] if self.changes else self
@@ -174,6 +182,13 @@ def _later(terms: Iterable[tuple[int, float, float]], lap: float, by: float) -> 
     """The vectors of the curve that is at t where this one is at t + `by`."""
     turned = ((k, complex(x, y) * cmath.exp(2j * math.pi * k * by / lap)) for k, x, y in terms)
     return tuple((k, round(z.real, 4), round(z.imag, 4)) for k, z in turned)
+
+
+def _grown(t: Any, left: Any, ramp: float, p: Any, v: Any, a: Any) -> tuple[Any, Any, Any]:
+    """(z, ż, z̈) grown from nothing over the first `ramp` s of t, and shrunk again over the last of what is `left`."""
+    s, ds, dds = _smooth(np.minimum(np.minimum(t, left) / ramp, 1.0))
+    ds, dds = np.copysign(ds, left - t) / ramp, dds / ramp**2
+    return s * p, ds * p + s * v, dds * p + 2 * ds * v + s * a
 
 
 def _smooth(x: NDArray[np.float64]) -> tuple[Any, Any, Any]:
