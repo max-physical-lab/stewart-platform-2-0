@@ -38,7 +38,14 @@ class Machine(MachineStub):
 
 def host(reads=None, lost=None):
     return SimpleNamespace(
-        t=0.0, enc=None, lost=lost, reads=lambda t, z: reads, mode=Hold(label="script"), ticks=(), setpoint=np.zeros(6)
+        t=0.0,
+        enc=None,
+        cal=None,
+        lost=lost,
+        reads=lambda t, z: reads,
+        mode=Hold(label="script"),
+        ticks=(),
+        setpoint=np.zeros(6),
     )
 
 
@@ -47,7 +54,7 @@ def platform(machine, h) -> Any:
         machine, IDENTITY, Clock(), EventLog()
     )  # (its own constructor: a field it adds is there; the machine and host are the test's)
     s.host, s.waiting = h, None
-    s.runner = runner_stub()
+    s.runner = runner_stub(host=h)
     return s
 
 

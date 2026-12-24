@@ -140,7 +140,7 @@ def resting_machine(**fields: Any) -> Any:
 
 def session_stub(**fields: Any) -> Any:
     """A served Session (host/served/realsession.py), built by its own constructor, so every field the product reads is there, at rest:
-    `runner` (runner_stub), `log` (`add`), `machine`, `host`, `calib`, `geom`, `waiting`, `keeper`, `supply` (none), `clock` (the wall's).
+    `runner` (runner_stub, on the test's `host`), `log` (`add`), `machine`, `host`, `calib`, `geom`, `waiting`, `keeper`, `supply` (none), `clock` (the wall's).
     A test passes its own fields and methods beside them. The constructor builds no host and reads no rig file: a test that needs one passes it."""
     from unittest import mock  # lazy: only the stub needs it
 
@@ -156,7 +156,7 @@ def session_stub(**fields: Any) -> Any:
         mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)),
     ):
         session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), cast(Any, clock), cast(Any, log))
-    base = {"runner": runner_stub(), "machine": resting_machine(), "host": None, "calib": None}
+    base = {"runner": runner_stub(host=fields.get("host")), "machine": resting_machine(), "host": None, "calib": None}
     for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)
         setattr(session, name, value)
     return session
