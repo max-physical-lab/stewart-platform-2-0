@@ -374,6 +374,8 @@ rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no
 rc6-odd0 cmd cloud/rcalm1-tools4 rc6-odd0 sh review-scripts/rcalm1/run.sh odd 1 3
 rc6-odd1 cmd cloud/rcalm1-tools4 rc6-odd1 sh review-scripts/rcalm1/run.sh odd 4 6
 rc6-odd2 cmd cloud/rcalm1-tools4 rc6-odd2 sh review-scripts/rcalm1/run.sh odd 7 9
+le16-tennis cmd cloud/law-edge-lab-16 le16-tennis export SP2_NO_JOBDESK='cloud session: no jobdesk'; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast,fast:mNOISE=.03,fast:mOM=31.5+mR0=73+mR1=52,fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 tennis G1,G2,H1 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
+le16-rand cmd cloud/law-edge-lab-16 le16-rand export SP2_NO_JOBDESK='cloud session: no jobdesk'; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast,fast:mNOISE=.03,fast:mOM=31.5+mR0=73+mR1=52,fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 rand G1,G2,H1 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
 crp6-quick0 cmd cloud/cr-prio4 crp6-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
 crp6-quick1 cmd cloud/cr-prio4 crp6-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
 crp6-tilt cmd cloud/cr-prio4 crp6-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
