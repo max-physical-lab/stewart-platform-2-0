@@ -3,6 +3,7 @@
 pub mod cmd;
 pub mod crank_check;
 pub mod gyro;
+mod limits;
 pub mod modes;
 pub mod region;
 pub mod state;
