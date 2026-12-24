@@ -74,7 +74,7 @@ MUTANTS = [
     # where a run is replaced, fails half way or goes with its session
     ("train: what makes way for a trial with no recording is not ended", H, "    return live.trials.trial is not None or live.recs.recording is not None\n", "    return live.recs.recording is not None\n"),
     ("train: a stream over a trial does not end it", "host/served/reallive.py", "            self.make_way(s, why, given)\n", ""),
-    ("train: a trial over a trial does not end it", M, "        live.make_way(s, why := f", "        cut(s.host, why := f"),
+    ("train: a trial over a trial does not end it", M, "        live.make_way(s, why := f\"a {p.request.mode} trial took its place\", given)\n", "        why = f\"a {p.request.mode} trial took its place\"\n"),
     ("train: the old trial's end lets the new one's camera go", M, "        refuse_second_tap(live, rec)\n        live.make_way", "        refuse_second_tap(live, rec)\n        live.trials.camera = hold\n        live.make_way"),
     ("train: a start that fails half way is not ended", M, '            live.make_way(s, f"its start failed: {e}", given)  # (what of the trial was on already)\n', ""),
     ("train: a session that goes leaves its trial", H, "    for part in (lambda: realsessionrec.finish(live, CLOSED), lambda: _close_run(live, s)):", "    for part in (lambda: realsessionrec.finish(live, CLOSED),):"),
@@ -130,7 +130,7 @@ if __name__ == "__main__":
         print(len(MUTANTS), "apply")
         sys.exit()
     i, k = map(int, sys.argv[1].split("/"))
-    only = os.environ.get("CRL_ONLY", "").split("|")
+    only = os.environ.get("CRL_ONLY", "").replace("_", " ").split("+")
     mine = [MUTANTS[0], *[m for m in MUTANTS[1:] if any(o in m[0] for o in only)][i - 1 :: k]]
     with ThreadPoolExecutor(4) as ex:
         for line in ex.map(one, mine):
