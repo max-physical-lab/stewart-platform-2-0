@@ -1,4 +1,4 @@
-"""The verbs that touch only data, not the machine (the routines' compile, get, save, delete; the runs' list and delete) take no lease and need no power state,
+"""The verbs that touch only data, not the machine (the routines' compile, get, save, delete; the runs' list and delete; the job journal's lookup) take no lease and need no power state,
 and are taken while the simulation is paused: the routines page plans and manages run data with no one driving (docs/entrypoints.md). The verbs that do
 move the machine keep the lease."""
 
@@ -14,6 +14,7 @@ DATA = [
     ("routines", "list"),
     ("runs", "list"),
     ("runs", "delete"),
+    ("job", None),
 ]
 MOVES = [("script", None), ("stopScript", None), ("mode", None), ("power", "enable")]
 
