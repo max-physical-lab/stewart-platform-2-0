@@ -14,7 +14,7 @@ trial, then one a case:
   tilt    deg, the steepest the plate was told to lean
   exits   the daemon's tube excursions; over: the targets its chain had no room for
   late    % of the host's ticks that ran late; marked `late` past the emulator's ceiling (host/safety/ladder.py loop_health): the computer was
-          loaded, and the row says that, not what the code does
+          loaded, and the row says that, not what the code does. It is run again, up to TRIES times, and is in no case's line
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ from space import shard
 from space.cores import count
 
 START_SD = 1.0  # mm: what a seed moves the start by, per axis
+TRIES = 3  # runs of a seed until one is not late
 TRIAL_WAIT_S = (
     600.0  # wall s a trial's command may take (its way down certified, 20 s at half speed, the recording written)
 )
@@ -120,6 +121,14 @@ def trial(job: Job) -> dict[str, Any]:
         return row | {"error": str(e)[:400]}
 
 
+def attempts(job: Job) -> list[dict[str, Any]]:
+    """The seed's runs, the late ones first: the last is the one that counts, unless it is late too."""
+    rows: list[dict[str, Any]] = []
+    while len(rows) < TRIES and (not rows or rows[-1].get("late")):
+        rows.append(trial(job))
+    return rows
+
+
 def read(file: Path, secs: float) -> dict[str, Any]:
     """A trial's numbers from its recording."""
     run, doc = RunLog.read_tape(file)
@@ -159,10 +168,11 @@ def line(r: dict[str, Any]) -> str:
 
 
 def pooled(case: str, rows: list[dict[str, Any]]) -> str:
-    """A case's line: how many ended well of those that ran, and each column's median over them."""
-    ran = [r for r in rows if r["case"] == case and "error" not in r]
+    """A case's line: how many ended well of those that ran in time, and each column's median over them."""
+    ran = [r for r in rows if r["case"] == case and "error" not in r and not r["late"]]
     med = {k: float(np.median(v)) for k in COLUMNS if (v := [r[k] for r in ran if r[k] is not None])}
-    return f"{case} med {sum(r['ok'] for r in ran):>3}/{len(ran)}{_cells(med)}"
+    late = sum(bool(r.get("late")) for r in rows if r["case"] == case)
+    return f"{case} med {sum(r['ok'] for r in ran):>3}/{len(ran)}{_cells(med)}{f'  ({late} late runs left out)' if late else ''}"
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -195,9 +205,9 @@ def main(argv: list[str] | None = None) -> None:
     print(f"{'':6}{'':>6}" + "".join(f"{k:>10}" for k in COLUMNS), flush=True)
     rows = []
     with ThreadPoolExecutor(a.jobs) as pool:
-        for r in pool.map(trial, shard.take(jobs, a.shard)):
-            rows.append(r)
-            print(line(r), flush=True)
+        for runs in pool.map(attempts, shard.take(jobs, a.shard)):
+            rows += runs
+            print(*map(line, runs), sep="\n", flush=True)
     print(*(pooled(c, rows) for c in cases), sep="\n", flush=True)
     if a.out is not None:
         (a.out / shard.name("rows", a.shard)).write_text(json.dumps(rows, indent=1) + "\n")
