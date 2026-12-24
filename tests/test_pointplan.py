@@ -11,7 +11,7 @@ from ruckig import Ruckig, RuckigError
 
 from control.balancer import ON_WAY_MM, Balancer, ControlSpec
 from control.pointplan import OUT_MM, THROW_JERK, onward, plan, throw
-from control.reference import Path
+from control.reference import path
 from host.base.tracking import RAIL_MM
 from tests.test_balancer import K_BALL, PIVOT, RATE, adversarial
 
@@ -361,7 +361,7 @@ def test_what_ends_a_walked_way(ends: str) -> None:
     elif ends == "the ball lost":
         law(t + 0.01, {"ok": False})
     elif ends == "a path":
-        law.set_reference(Path("circle", 40.0, 4.0, 4.0), t)
+        law.set_path(path("circle", 40.0, 4.0, 4.0, 12.0), t)
     elif ends == "a reset":
         law.reset(t)
     else:  # (one is due and none found, the ball on its target; then the ball where the walked way began, were its clock begun again)
