@@ -121,8 +121,7 @@ def test_a_log_moved_to_the_offload_disk_is_read_there_once(tmp_path, monkeypatc
     state, offload = tmp_path / "state", tmp_path / "offload"
     _session_hours_2(offload)
     _session_hours_2(state)  # (both disks hold it while retention checks the copy)
-    monkeypatch.setattr(linkstall.storage, "offload_root", lambda: offload)
-    monkeypatch.setattr(linkstall.storage.paths, "state_dir", lambda: state)
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(offload))
     assert [p.parent.parent for p in linkstall.logs(state)] == [state]
     (state / "links" / "link-20261214-000000.jsonl").unlink()
     assert [p.parent.parent for p in linkstall.logs(state)] == [offload]

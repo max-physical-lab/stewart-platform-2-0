@@ -76,7 +76,6 @@ def test_a_catalog_id_is_a_log_under_the_state_dir_and_its_head_is_read(tmp_path
     (state / "links").mkdir(parents=True)
     elsewhere.mkdir()
     monkeypatch.setenv("SP2_STATE_DIR", str(state))
-    monkeypatch.setenv("SP2_BACKUP_DEST", str(tmp_path / "offload"))
     monkeypatch.chdir(elsewhere)
     log = state / "links" / "link-20261214-000542.jsonl"
     log.write_text(

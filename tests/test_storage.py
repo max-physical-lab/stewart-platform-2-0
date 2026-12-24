@@ -10,8 +10,12 @@ import time
 import pytest
 
 from bench import catalog
-from core import storage
+from core import paths, storage
+from host.analysis import linkstall
+from host.served.runlocations import RunLocations
 from host.tapes import mcaptape, tape
+
+LOG = "links/link-20261214-000000.jsonl"
 
 
 def _sha(data: bytes) -> str:
@@ -93,3 +97,47 @@ def test_the_catalog_says_where_each_record_is_and_finds_it_on_the_drive_once_it
     assert {n: r["where"] for n, r in got.items()} == {"here-1": "local", "both-1": "both", "moved-1": "offload"}
     assert got["moved-1"]["rel"] == "tapes/moved-1.tape.mcap" and got["moved-1"]["sha256"] == sha
     assert got["both-1"]["path"].startswith(str(state))  # one row, the local file
+
+
+@pytest.fixture
+def deployed(tmp_path, monkeypatch):
+    """(state dir, offload copy) of a deployment like felix's: a table of its own, the drive mounted, a REAL log moved there."""
+    state, offload = tmp_path / "deployed", tmp_path / "drive"
+    table = json.loads((paths.ROOT / "deploy" / "ops.json").read_text())
+    table |= {"state_dir": str(state), "backup": table["backup"] | {"dest": str(offload)}}
+    (state / "links").mkdir(parents=True)
+    _put(offload, LOG, b"r")
+    _put(offload, "RETAINED.sha256", f"{_sha(b'r')}  {LOG}\n".encode())
+    monkeypatch.delenv("SP2_BACKUP_DEST", raising=False)
+    monkeypatch.setenv("SP2_ENDPOINTS", str(_put(tmp_path, "ops.json", json.dumps(table).encode())))
+    paths.endpoints.cache_clear()
+    yield state, offload
+    paths.endpoints.cache_clear()
+
+
+def test_the_deployed_state_dir_is_read_with_its_offload_copy_and_sims_with_its_own_part(deployed):
+    state, offload = deployed
+    assert storage.locate(LOG, state) == storage.Location(LOG, "offload", offload / LOG, _sha(b"r"))
+    assert storage.twins(state / "links", state) == [offload / "links"]
+    assert storage.twins(offload / "links", state) == [state / "links"]
+    assert storage.moved(state / "links", state) == {"link-20261214-000000.jsonl"}
+    assert linkstall.logs(state) == [offload / LOG] and RunLocations(state).archive == offload
+    sim = state / "sim"
+    assert storage.twins(sim / "links", sim) == [] and linkstall.logs(sim) == []  # never REAL's links/
+    _put(offload, f"sim/{LOG}", b"s")
+    assert linkstall.logs(sim) == [offload / "sim" / LOG] and RunLocations(sim).archive == offload / "sim"
+
+
+def test_a_root_that_is_not_the_deployed_one_never_reads_the_drive(deployed, tmp_path, monkeypatch, capsys):
+    """#1878: on felix every test's temporary root was read together with the real machine's offloaded logs."""
+    _, offload = deployed
+    scratch = tmp_path / "scratch"
+    (scratch / "links").mkdir(parents=True)
+    monkeypatch.setenv("SP2_STATE_DIR", str(scratch))
+    assert storage.locate(LOG) == storage.Location(LOG, "missing", None, None)
+    assert storage.twins(scratch / "links") == [] and storage.moved(scratch / "links") == set()
+    assert linkstall.logs(scratch) == [] and RunLocations().archive is None
+    catalog.main(["--json"])
+    assert capsys.readouterr().out == ""
+    monkeypatch.setenv("SP2_BACKUP_DEST", str(offload))  # named by the caller: the copy of the root in use
+    assert storage.twins(scratch / "links") == [offload / "links"]
