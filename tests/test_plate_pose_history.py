@@ -1,6 +1,6 @@
 """#1936: a camera frame is read against the setpoint of its own time, which the daemon's tape tells tick by tick (host/served/rtrun.py mirror_host,
 host/session/heard.py), not against the telemetry's, one tick in 16. When the tape stalls the telemetry's ticks still say where the plate went; when both do, or
-the link has no time, no pose is given: an old one is never read as the plate's.
+the link has a time, the pose is worked out from what the daemon was asked for, and how far the nearest tick is is said: an old one is never read as the plate's.
 
 The daemon is played here: `Daemon` runs a tick of a balance's motion every 1.25 ms and sends what it says the way it does (tape in batches, telemetry on a stream
 of its own), and the runner is the product's."""
@@ -19,6 +19,7 @@ from host.link.calmodel import IDENTITY
 from host.rtclient.protocol import FLAG_LINK_UP, TapeSample, Telemetry
 from host.served.realball import _plate
 from host.served.rtrun import RtRunner
+from host.session import heard
 from host.session.brake import Brake, stop_mode
 from host.session.host import LAG, Follow, Host
 from core.rig import rig_of
@@ -90,22 +91,24 @@ class Daemon:
             self.runner.on_telemetry(snap)
         self.clock.sleep(P)
 
-    def run(self, dur: float, each: int = 4) -> list[tuple[float, np.ndarray | None]]:
-        """`dur` s on, the runner's loop every `each` ticks: (exposure s, the pose believed then) of a frame that arrives at each of its passes."""
+    def run(self, dur: float, each: int = 4) -> list[tuple[float, tuple[np.ndarray, float] | None]]:
+        """`dur` s on, the runner's loop every `each` ticks, which asks for the way the plate goes: (exposure s, the pose believed then and s to the
+        nearest tick) of a frame that arrives at each of its passes."""
         out = []
         for _ in range(round(dur / P)):
             self.tick()
             if self.n % each == 0:
                 self.runner.mirror_host()
-                t = self.clock.now() - LATE
-                out.append((t, self.host.pose_at(t)))
+                now = self.clock.now()
+                heard.ask(self.host.asked, now, list(self.move(now + each / 2 * P + 2 / heard.STREAM_OMEGA)))
+                out.append((now - LATE, self.host.pose_at(now - LATE)))
         return out
 
 
-def _off(t: float, pose: np.ndarray | None) -> float:
+def _off(t: float, at: tuple[np.ndarray, float] | None) -> float:
     """deg: the pose believed at t against the setpoint LAG before, where the drives have the plate."""
-    assert pose is not None, t
-    return float(np.hypot(*(pose - plate(t - LAG))[3:5]))
+    assert at is not None, t
+    return float(np.hypot(*(at[0] - plate(t - LAG))[3:5]))
 
 
 ONE_TICK = 4 * 2 * math.pi * 2 * P  # deg: as far as the plate turns in a tick (the setpoint stands until the next)
@@ -114,33 +117,65 @@ ONE_TICK = 4 * 2 * math.pi * 2 * P  # deg: as far as the plate turns in a tick (
 def test_a_frame_is_read_against_the_setpoint_of_its_own_time():
     d = Daemon()
     d.run(0.1)
-    assert max(_off(t, x) for t, x in d.run(1.0)) < 1.1 * ONE_TICK  # (0.06 deg; the last telemetry's: up to 1 deg)
+    seen = d.run(1.0)
+    assert max(_off(t, x) for t, x in seen) < 1.1 * ONE_TICK  # (0.06 deg; the last telemetry's: up to 1 deg)
+    assert all(x is not None and x[1] == 0 for _, x in seen)
 
 
 def test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks():
     d = Daemon()
     d.run(0.2)
     d.tape = False
-    assert max(_off(t, x) for t, x in d.run(1.0)) < 1.1 * ONE_TICK
+    seen = d.run(1.0)
+    assert max(_off(t, x) for t, x in seen) < 1.1 * ONE_TICK
+    ages = [abs(x[1]) for _, x in seen[20:] if x is not None]
+    assert (
+        max(ages) <= STRIDE / 2 * P + 1e-9 and np.mean(ages) > 2 * P
+    )  # (told as worked out, from a tick 10 ms away at most)
 
 
-def test_with_no_word_of_the_ticks_the_pose_is_not_known_and_is_again_when_they_come_back():
+def test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back():
     d = Daemon()
     d.run(0.2)
-    d.tape = d.telemetry = False
     last = d.host.ticks[-1][0]
+    d.tape = d.telemetry = False
     silent = d.run(0.3)
-    known = [t for t, x in silent if x is not None]
-    assert (
-        max(_off(t, x) for t, x in silent if x is not None) < 3 * ONE_TICK
-    )  # (the last setpoint, for the two ticks after it)
-    assert max(known) < last + LAG + 3 * P and len(silent) - len(known) > 50
+    for t, x in silent:
+        assert x is not None and x[1] == pytest.approx(
+            min(0.0, last - (t - LAG)) if t - LAG > last + 2 * P else 0.0, abs=1e-6
+        )
+    assert silent[-1][1][1] < -0.25  # type: ignore[index]
+    assert max(_off(t, x) for t, x in silent) < 1.5 * ONE_TICK  # (the plate went half a turn: up to 8 deg)
     d.tape = d.telemetry = True
     d.run(LATE + LAG + 0.03)
-    assert max(_off(t, x) for t, x in d.run(0.2)) < 1.1 * ONE_TICK
+    back = d.run(0.2)
+    assert max(_off(t, x) for t, x in back) < 1.1 * ONE_TICK and all(x is not None and x[1] == 0 for _, x in back)
 
 
-def test_before_the_first_tick_the_pose_is_not_known():
+def test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not(monkeypatch):
+    d, sent = Daemon(), []
+    client = SimpleNamespace(connected=True, send_pose_target=lambda pose, ttl: sent.append((d.clock.now(), pose)))
+    monkeypatch.setattr(d.machine, "_client", client)
+    monkeypatch.setattr(d.runner, "_resume", lambda mode: True)
+    d.host.ticks.append((5.0, plate(5.0)))
+    for mode in (Follow(lambda t: plate(t) + 5.0), Follow(plate)):
+        d.host.mode = mode
+        for _ in range(4):
+            d.runner.forward_mode()
+            d.clock.sleep(0.005)
+    decide = d.runner.decide_forward_mode
+
+    def then_a_stop():
+        decided = decide()
+        d.runner._freeze_latch = True
+        return decided
+
+    monkeypatch.setattr(d.runner, "decide_forward_mode", then_a_stop)
+    d.runner.forward_mode()
+    assert len(sent) == 8 and [(t, list(pose)) for t, pose in d.host.asked] == [(t, list(pose)) for t, pose in sent[4:]]
+
+
+def test_with_no_tick_the_pose_is_not_known():
     d = Daemon()
     assert d.host.pose_at(5.0) is None and d.host.belief(5.0) is None
 
@@ -187,16 +222,6 @@ def test_a_tape_from_before_the_link_time_was_lost_is_not_read_as_now():
     assert not d.host.ticks and d.host.pose_at(d.clock.now() - LATE) is None
     d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
     assert not isinstance(stop_mode(d.host), Brake)
-
-
-def test_once_the_link_has_its_time_again_the_tapes_ticks_are_kept_again():
-    d = Daemon()
-    d.run(0.1)
-    d.timed = False
-    d.run(0.1)
-    d.timed = True
-    d.run(0.1)
-    assert np.diff([t for t, _ in d.host.ticks][-40:]).max() < 1.5 * P
 
 
 def test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them():

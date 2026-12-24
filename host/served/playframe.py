@@ -122,6 +122,7 @@ def one(doc: dict, i: int, window, kind: str, hz: int) -> dict:
         "trim": None,
         "trimDropped": 0,
         "resynced": 0,
+        "unposed": 0,
         "target": sp,
         "targetJoints": sj,
         **hostframe.no_mode(script=script),

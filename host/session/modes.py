@@ -6,9 +6,12 @@ Balancer, or any (t, estimate) -> pose) picks the next pose from the
 estimate, and the estimator learns what that pose will do to the ball.
 Frames update the estimator whenever they reach the host: the ball's pixel
 read back onto the plate through the host's belief of the plate pose at the
-exposure (host/session/host.py belief; hw/camera.py backproject). A frame of
-a time that pose is not known for is not read (host.unposed counts them): the
-ball is then as unseen as if the camera had missed it.
+exposure (host/session/host.py belief; hw/camera.py backproject). Where no tick
+of the daemon tells that pose (host.unposed counts the frames) it is worked out,
+and the filter is told how far off the reading may be for it (`_read`): the more
+the plate was asked to move since the last tick, the less such a frame counts.
+Before the first tick the frame is not read: the ball is then as unseen as if the
+camera had missed it.
 
 The input model: the ball's acceleration on a plate at the pose the host
 expects the platform to have, the setpoint through a first-order lag `lag`
@@ -45,6 +48,7 @@ from control.ballgate import BallGate, BallSize, Nudge
 from control.balltests import CENTRE, REST_MM
 from control.estimator import BallKF, KFSpec, ball_accel
 from control.loopmargin import LoopMargin, loop_margin
+from host.session import heard
 from host.session.ballplay import Play
 from host.session.modectx import KF
 from kin.tilt import TiltCone
@@ -61,10 +65,11 @@ END_V = (
 )
 
 
-def _told(host) -> np.ndarray:
-    """The newest setpoint the host knows of: its last tick's (Host.ticks). On the served machine `host.setpoint` is the telemetry's, up to 20 ms older; it is
-    what is left while no tick has a time."""
-    return host.ticks[-1][1] if host.ticks else host.setpoint
+def _told(host, t: float) -> np.ndarray:
+    """The setpoint in force at t, as far as the host knows (host/session/heard.py `at`). On the served machine `host.setpoint` is the telemetry's, up to 20 ms
+    older than the last tick; it is what is left while no tick has a time."""
+    at = heard.at(host.ticks, host.asked, t, 1 / host.rate) if host.ticks else None
+    return host.setpoint if at is None else at[0]
 
 
 class Balance:
@@ -158,16 +163,16 @@ class Balance:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
             plan, t0 = self.approach
             if t - t0 < plan.T:
-                self.expected, self.last = _told(host).copy(), t
+                self.expected, self.last = _told(host, t).copy(), t
                 self._advance(t)
                 return plan(t - t0)
             self.approach = None
         dt = 0.0 if self.last is None else t - self.last
         if self.lag <= 0:
-            self.expected = _told(host).copy()
+            self.expected = _told(host, t).copy()
         self._advance(t)
         if self.lag > 0 and dt > 0:
-            self.expected += (_told(host) - self.expected) * (1 - np.exp(-dt / self.lag))
+            self.expected += (_told(host, t) - self.expected) * (1 - np.exp(-dt / self.lag))
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
@@ -214,18 +219,25 @@ class Balance:
         the pose the encoders read; lost: the last one there was).
         (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
-            self.est.predict(f.t, ball_accel(_told(host) - self.level, self.k))
+            self.est.predict(f.t, ball_accel(_told(host, f.t) - self.level, self.k))
         if f.px is not None:
             if (at := host.belief(f.t)) is None:
-                host.unposed += 1
+                host.unposed, host.unposed_s = host.unposed + 1, None
             else:
-                f = self._read(f, *at)
+                R, x, to = at
+                if to:
+                    host.unposed, host.unposed_s = host.unposed + 1, abs(to)
+                f = self._read(
+                    f, R, x, host.belief(f.t + to + 1e-6) if to else None
+                )  # (1 µs past that tick, however the sum is rounded)
         self.seen = f
         if self.log:
             self.frames.append(f)
 
-    def _read(self, f, R: np.ndarray, x: np.ndarray):
-        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading."""
+    def _read(self, f, R: np.ndarray, x: np.ndarray, known=None):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading. Where that pose was
+        worked out, `known` is the plate's (R, x) at the nearest tick: as nothing moves the plate but what is asked of it, and whatever stops it leaves
+        it standing on its way, the reading is off by no more than it differs from the one on `known`, and the filter is told so."""
         radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
         xy = self.cam.backproject(f.px, R, x, radius)[:2]
         seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
@@ -238,7 +250,8 @@ class Balance:
             self.on_sight(f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t))
         if not took:
             return f
-        self.est.correct(f.t, xy)
+        blur = 0.0 if known is None else float(((self.cam.backproject(f.px, *known[:2], radius)[:2] - xy) ** 2).sum())
+        self.est.correct(f.t, xy, blur)
         return replace(f, xy=xy)
 
     def resting_radius(self, f, R: np.ndarray, x: np.ndarray) -> float | None:

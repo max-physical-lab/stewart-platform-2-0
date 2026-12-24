@@ -78,6 +78,7 @@ def test_a_playback_frame_has_every_key_of_a_live_frame_and_of_its_host_block():
         "trim",
         "trimDropped",
         "resynced",
+        "unposed",
         "target",
         "targetJoints",
         "move",
