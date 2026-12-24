@@ -1,3 +1,4 @@
+path-limP cmd cloud/path-ladder-check path-limP PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F6 F8 F13 --seeds 4 --only 'as it is,tilt rate x2,no rolling resistance,camera at once and exact,plate level' > $OUT/lim.txt 2> $OUT/err
 lad-lint2 cmd path-ladder lad-lint2 npm run lint > $OUT/lint.txt 2>&1
 path-lmut cmd cloud/path-ladder-check path-lmut sh review-scripts/ladder/mutants.sh $OUT
 cb-min cmd cone-bound-search cb-min sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 min
