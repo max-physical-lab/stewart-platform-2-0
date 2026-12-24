@@ -1,4 +1,4 @@
-"""Every thread a REAL hub starts is user-interactive unless it asks for less; a SIM hub's stay at the default class (host/base/threadqos.py; #1111: a GIL holder at the default class stalls the link reader)."""
+"""Every thread a REAL hub or the camera daemon starts is user-interactive unless it asks for less; a SIM hub's stay at the default class (core/threadqos.py; #1111: a GIL holder at the default class stalls the link reader)."""
 
 import ctypes
 import sys
@@ -9,8 +9,10 @@ import pytest
 
 from hwc.serve.qos import set_class
 
-from host.base import lowthread, threadqos
+from core import threadqos
+from host.base import lowthread
 from tests.allowance import allowed
+from vision import camd
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="QoS classes are macOS's")
 pytestmark = [pytestmark, allowed(premise="QoS classes are macOS's: this host is not darwin")]
@@ -57,3 +59,26 @@ def test_after_install_threads_and_pool_workers_are_interactive_a_low_one_keeps_
         stop.set()
         early.join()
     assert got == {"before": 0x15, "sim": 0x15, "main": 0x21, "thread": 0x21, "low": 0x15, "pool": 0x21}
+
+
+def test_camd_opens_the_camera_with_every_thread_interactive(monkeypatch):
+    """12-24, 22:33: felix throttled by its heat, camd at the default class shared the slow cores with the background jobs: the detector took
+    up to 846 ms a frame and the balance went blind."""
+    got, main = {}, _mine()
+
+    def opened(_open):  # (wait_for_camera makes Camd, which starts its threads)
+        got["main"] = _mine()
+        _go(lambda: got.__setitem__("thread", _mine())).join()
+        raise SystemExit
+
+    monkeypatch.setattr(camd, "wait_for_camera", opened)
+    monkeypatch.setattr(camd, "configure", lambda: None)
+    monkeypatch.setattr(camd.cv2, "setNumThreads", lambda n: None)
+    monkeypatch.setattr(sys, "argv", ["camd"])
+    try:
+        with pytest.raises(SystemExit):
+            camd.main()
+    finally:
+        set_class(main)
+        threading.setprofile(None)
+    assert got == {"main": 0x21, "thread": 0x21}
