@@ -31,6 +31,7 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+pk-m1 cmd train-balance3 pk-m1 git fetch -q origin cloud/runner-pack && git show FETCH_HEAD:run.sh > /tmp/pk.sh && git show FETCH_HEAD:facts.sh > /tmp/pkfacts.sh && sh /tmp/pkfacts.sh > $OUT/facts 2>&1; mkdir -p /tmp/pk; RUN_DIR=/tmp/pk sh /tmp/pk.sh do cmd train-balance3 pk-in1 'npm run lint'; cp -R /tmp/pk/pk-in1 $OUT/inner
 srec-red-unit cmd cloud/served-record-red srec-red-unit sh probe.sh $OUT unit
 srec-green-emu cmd cloud/served-record-green srec-green-emu sh probe.sh $OUT emu
 srec-green-r0 cmd cloud/served-record-green srec-green-r0 sh probe.sh $OUT reach 0 2
