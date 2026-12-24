@@ -1,0 +1,24 @@
+== whole | seed 1 | est off rms 2.45 max 8.4 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.1; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== both late by 0-60 ms | seed 1 | est off rms 2.27 max 7.6 mm, none 0%; ball farthest 68 mm, gone None; tilt max 7.5; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== both held 150 ms twice a second | seed 1 | est off rms 2.29 max 7.6 mm, none 0%; ball farthest 66 mm, gone None; tilt max 7.9; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== tape cut | seed 1 | est off rms 2.02 max 7.1 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.0; unposed 0; ended done ok False not ok: {'overrun': 0.9446}; holds True trips 0
+== tape cut, telemetry 10% lost | seed 1 | est off rms 2.33 max 8.2 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.0; unposed 0; ended done ok False not ok: {'overrun': 1.2242}; holds True trips 0
+== tape cut, telemetry 30% lost | seed 1 | est off rms 2.45 max 8.0 mm, none 0%; ball farthest 67 mm, gone None; tilt max 8.1; unposed 0; ended done ok False not ok: {'overrun': 1.5656}; holds True trips 0
+== tape cut, telemetry 70% lost | seed 1 | est off rms 2.91 max 9.4 mm, none 0%; ball farthest 81 mm, gone None; tilt max 8.6; unposed 0; ended done ok True not ok: {}; holds True trips 0
+7 passed in 285.30s (0:04:45)
+== whole | seed 2 | est off rms 2.29 max 7.8 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.1; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== both late by 0-60 ms | seed 2 | est off rms 2.46 max 8.0 mm, none 0%; ball farthest 68 mm, gone None; tilt max 7.9; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== both held 150 ms twice a second | seed 2 | est off rms 2.35 max 7.9 mm, none 0%; ball farthest 68 mm, gone None; tilt max 7.9; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== tape cut | seed 2 | est off rms 2.10 max 7.1 mm, none 0%; ball farthest 64 mm, gone None; tilt max 8.5; unposed 0; ended done ok False not ok: {'overrun': 1.6119}; holds True trips 0
+== tape cut, telemetry 10% lost | seed 2 | est off rms 2.25 max 7.7 mm, none 0%; ball farthest 65 mm, gone None; tilt max 7.8; unposed 0; ended done ok False not ok: {'overrun': 1.0185}; holds True trips 0
+== tape cut, telemetry 30% lost | seed 2 | est off rms 2.42 max 9.1 mm, none 0%; ball farthest 69 mm, gone None; tilt max 8.2; unposed 0; ended done ok False not ok: {'overrun': 1.4858}; holds True trips 0
+== tape cut, telemetry 70% lost | seed 2 | est off rms 2.86 max 8.9 mm, none 0%; ball farthest 75 mm, gone None; tilt max 7.9; unposed 0; ended done ok False not ok: {'overrun': 1.0025}; holds True trips 0
+7 passed in 284.65s (0:04:44)
+== whole | seed 3 | est off rms 2.25 max 7.4 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.2; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== both late by 0-60 ms | seed 3 | est off rms 2.13 max 7.0 mm, none 0%; ball farthest 68 mm, gone None; tilt max 7.7; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== both held 150 ms twice a second | seed 3 | est off rms 2.18 max 6.8 mm, none 0%; ball farthest 67 mm, gone None; tilt max 8.6; unposed 0; ended done ok True not ok: {}; holds True trips 0
+== tape cut | seed 3 | est off rms 2.30 max 7.8 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.1; unposed 0; ended done ok False not ok: {'overrun': 1.4103}; holds True trips 0
+== tape cut, telemetry 10% lost | seed 3 | est off rms 2.33 max 8.3 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.5; unposed 0; ended done ok False not ok: {'overrun': 2.0177}; holds True trips 0
+== tape cut, telemetry 30% lost | seed 3 | est off rms 2.30 max 7.9 mm, none 0%; ball farthest 67 mm, gone None; tilt max 8.0; unposed 0; ended done ok False not ok: {'overrun': 3.2365}; holds True trips 0
+== tape cut, telemetry 70% lost | seed 3 | est off rms 2.50 max 7.2 mm, none 0%; ball farthest 80 mm, gone None; tilt max 7.0; unposed 0; ended done ok False not ok: {'overrun': 0.9572}; holds True trips 0
+7 passed in 282.52s (0:04:42)
