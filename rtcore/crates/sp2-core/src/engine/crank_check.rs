@@ -6,8 +6,9 @@
 //! difference of the cranks it is sent (`safety::accel::guard_reading`). `PoseFilter::step_with` takes a step only if that reading, over this step and
 //! over the stop the filter could then make (`brake_step`, repeated: each step sheds as hard as the allowance gives, less where the reading over the
 //! cap wants it, never less than what the stop at the target owes, `need`, and ending at rest), stays under the budget; where it would not, it takes
-//! the largest part of the step's acceleration for which it does. A balance's step also turns no crank faster than `V_G`, so that no frame is a jump to
-//! the engine's own guard however late it comes (`tag_grid`). `brake_with` is that same `brake_step` for a brake.
+//! the largest part of the step's acceleration for which it does. A balance's step also ends at a speed at which the longest frame turns no crank further
+//! than `V_G` does, so that no frame is a jump to the engine's own guard however late it comes (`tag_grid`). `brake_with` is that same `brake_step` for
+//! a brake.
 //!
 //! The invariant (recursive feasibility): once a stop plan holds, some verified plan holds on every later tick. A plan is the filter's own braking
 //! steps toward the target it was made for (`plan_tgt`), every one read under the cap, ending at rest. Its next step does not depend on where
@@ -301,6 +302,7 @@ impl PoseFilter {
         inner: &dyn CrankMap,
         work_ik: u64,
     ) -> [f64; LEGS] {
+        LIMITED.store(self.speed.is_finite(), std::sync::atomic::Ordering::Relaxed);
         let Some(p) = self.propose(target, dt) else {
             return self.x;
         };
@@ -549,8 +551,29 @@ impl PoseFilter {
         }
     }
 
-    /// The crank angles (deg) after taking `p` to `to`, if that step turns no crank faster than the stream may and the board's reading of it and of the
-    /// stop after it stays under the budget.
+    /// Whether this filter, at the cranks `q` (deg), goes too fast for the longest frame the board can show: every axis going on as it does for that long,
+    /// each counted in full, would turn a crank further than `speed` does. In full, because in a stop one axis may rest before another, and then no
+    /// longer takes from a crank what the other adds. (The frame just made tells less: one of 25 ms can end at twice the speed it had on the way.)
+    fn too_fast(&self, q: &[f64; LEGS], map: &dyn CrankMap) -> bool {
+        if self.speed.is_infinite() {
+            return false;
+        }
+        let mut turned = [0.0; LEGS];
+        for axis in (0..LEGS).filter(|&axis| self.v[axis] != 0.0) {
+            let mut ahead = self.x;
+            ahead[axis] += self.v[axis] * FILTER_DT_MAX_S;
+            let Some(then) = map.cranks(&ahead).map(degrees) else {
+                return true;
+            };
+            for (sum, (a, b)) in turned.iter_mut().zip(then.iter().zip(q)) {
+                *sum += (a - b).abs();
+            }
+        }
+        turned.iter().any(|&t| t > self.speed * FILTER_DT_MAX_S)
+    }
+
+    /// The crank angles (deg) after taking `p` to `to`, if that step ends no faster than the stream may go and the board's reading of it and of the stop
+    /// after it stays under the budget.
     fn check(
         &self,
         p: &Proposal,
@@ -562,9 +585,7 @@ impl PoseFilter {
         at.advance(p, to);
         let q = degrees(map.cranks(&at.x)?);
         let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
-        if dq.iter().any(|d| d.abs() > self.speed * p.dt)
-            || over(&guard_reading(&dq, p.dt, &hist.v_deg_s, hist.dt), A_G)
-        {
+        if over(&guard_reading(&dq, p.dt, &hist.v_deg_s, hist.dt), A_G) || at.too_fast(&q, map) {
             return None;
         }
         at.stop_holds(&q, &dq.map(|d| d / p.dt), p.dt, map)
@@ -607,3 +628,5 @@ fn next_hist(prior: &Hist, q: [f64; LEGS], dt: f64) -> Hist {
         dt,
     }
 }
+
+pub static LIMITED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

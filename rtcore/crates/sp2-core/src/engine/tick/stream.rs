@@ -15,8 +15,9 @@ pub(super) const REGION_IDLE_S: f64 = 1.0;
 
 impl ControlEngine {
     /// A target of a stream was accepted, good until `expires_at`: the filter and the tube start with the stream, and take the region it is certified
-    /// for. A stream that starts while the last is still under way (no hold between) takes its region where the filter stands still at the end of the
-    /// chain: there the coordinates change with no speed to convert. Until then it is aimed along the chain.
+    /// for, with the crank gains, budget and speed that go with it. A stream that starts while the last is still under way (no hold between) takes them
+    /// where the filter stands still at the end of the chain: there the coordinates change with no speed to convert. Until then it is aimed along the
+    /// chain, at the gains the last stream had: they are proved at the pose of every step (`crank_check.rs`), on the cone or off it.
     pub(super) fn take_stream(&mut self, expires_at: f64) {
         self.stream_region = self
             .stream_region
