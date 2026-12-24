@@ -97,7 +97,11 @@ fn fly_corner(ik: &CrankIK, leg_s: f64, end: &P, end2: &P, use_tube: bool) -> Ru
     for k in 0..1800usize {
         let t = (k as f64 + 1.0) * DT;
         let tg = path((t * STREAM_HZ).floor() / STREAM_HZ, leg_s, &home, end, end2);
-        let aim = if use_tube { tube.aim(&f, DT, &tg) } else { tg };
+        let aim = if use_tube {
+            tube.aim(&f, DT, &tg, t)
+        } else {
+            tg
+        };
         let x = f.step_with(&aim, DT, ik);
         if ik.reach(&x, None, None).1.iter().any(|ok| !ok) {
             left += 1;
@@ -166,12 +170,12 @@ fn fly_stale(ik: &CrankIK, end: &P, frac: f64, use_tube: bool) -> (f64, u64, f64
     let dd: f64 = d.iter().map(|v| v * v).sum();
     let mut braking = false;
     let mut worst = 0.0f64;
-    for _ in 0..4000usize {
+    for k in 0..4000usize {
         let x = if braking {
             f.brake(DT).0
         } else {
             let aim = if use_tube {
-                tube.aim(&f, DT, end)
+                tube.aim(&f, DT, end, k as f64 * DT)
             } else {
                 *end
             };
@@ -230,7 +234,7 @@ fn a_straight_stream_is_aimed_at_its_latest_target() {
             &end,
             ((t * STREAM_HZ).floor() / STREAM_HZ / 1.0).min(1.0),
         );
-        let aim = tube.aim(&with, DT, &tg);
+        let aim = tube.aim(&with, DT, &tg, t);
         assert_eq!(
             aim, tg,
             "tick {k}: the tube aimed away from the latest target"
@@ -251,7 +255,7 @@ fn the_tube_counts_ticks_outside_and_tells_each_excursion_once() {
     tube.reset(&o);
     let f = filter();
     let end = [20.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-    let _ = tube.aim(&f, DT, &end);
+    let _ = tube.aim(&f, DT, &end, 0.0);
     assert!(
         tube.observe(&[10.0, 0.5 * E_MM, 0.0, 0.0, 0.0, 0.0])
             .is_none()
@@ -386,8 +390,8 @@ fn a_chord_is_not_taken_while_the_filter_carries_speed_across_it() {
         f.v = v;
         let mut tube = Tube::new();
         tube.reset(&ZERO_POSE);
-        let _ = tube.aim(&f, DT, &p1);
-        tube.aim(&f, DT, &p2)
+        let _ = tube.aim(&f, DT, &p1, 0.0);
+        tube.aim(&f, DT, &p2, DT)
     };
     // 0.5 mm across 20 mm: p1 is 0.25 mm from the chord home -> p2, inside the chord radius
     assert_eq!(chain([0.0; LEGS]), p2, "at rest the chord is taken");
@@ -418,7 +422,7 @@ fn a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall() {
                         let mut tg = ZERO_POSE;
                         tg[axis] = amp * (std::f64::consts::TAU * hz * t).sin();
                         let before = f.x;
-                        let aim = tube.aim(&f, DT, &tg);
+                        let aim = tube.aim(&f, DT, &tg, k as f64 * DT);
                         let x = f.step_with(&aim, DT, &ik);
                         tube.observe(&x);
                         let still = (x[axis] - before[axis]).abs() < 1e-6;
@@ -473,7 +477,7 @@ fn a_reversal_of_all_axes_stays_on_the_certified_line_without_a_stall() {
                             line.push(tg);
                         }
                         let before = f.x;
-                        let aim = tube.aim(&f, DT, &tg);
+                        let aim = tube.aim(&f, DT, &tg, k as f64 * DT);
                         let x = f.step_with(&aim, DT, &ik);
                         tube.observe(&x);
                         worst = worst.max(polyline_dist(&x, &line));

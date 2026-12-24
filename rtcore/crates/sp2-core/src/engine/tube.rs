@@ -102,9 +102,13 @@ pub struct TubeExit {
 #[derive(Debug, Clone)]
 pub struct Tube {
     pts: [Pose; CHAIN_CAP],
+    /// When each vertex was received (s, the clock of `aim`'s `rx_s`): a target sent again at the same place is the newer one.
+    rx_s: [f64; CHAIN_CAP],
     len: usize,
     /// The vertex the filter was aimed at on the last tick: the aim never falls back behind it (a stop planned for it cannot be unplanned).
     aim_idx: usize,
+    /// When the vertex `aim` last returned was received: kept beside `aim_idx`, which moves on when the chain behind the filter is cut.
+    aimed_rx_s: f64,
     aim_mm: f64,
     margin: f64,
     exits: u64,
@@ -123,8 +127,10 @@ impl Tube {
     pub fn new() -> Self {
         Self {
             pts: [[0.0; LEGS]; CHAIN_CAP],
+            rx_s: [f64::NAN; CHAIN_CAP],
             len: 0,
             aim_idx: 1,
+            aimed_rx_s: f64::NAN,
             aim_mm: AIM_MM,
             margin: TURN_SHARE,
             exits: 0,
@@ -139,6 +145,7 @@ impl Tube {
         self.pts[0] = *x;
         self.len = 1;
         self.aim_idx = 1;
+        self.aimed_rx_s = f64::NAN;
         self.outside = false;
     }
 
@@ -157,7 +164,18 @@ impl Tube {
         self.overflow
     }
 
-    fn push(&mut self, target: &Pose) {
+    /// How old the command the filter follows is at `now` (s, the clock of `aim`'s `rx_s`): the time since the vertex it is aimed at was
+    /// received, so it grows both when the aim falls behind on the chain and when no newer target comes. NaN before a target is aimed at.
+    pub fn aim_age_s(&self, now: f64) -> f64 {
+        now - self.aimed_rx_s
+    }
+
+    fn push(&mut self, target: &Pose, rx_s: f64) {
+        self.push_vertex(target);
+        self.rx_s[self.len - 1] = rx_s;
+    }
+
+    fn push_vertex(&mut self, target: &Pose) {
         if self.len == 0 {
             self.pts[0] = *target;
             self.len = 1;
@@ -173,6 +191,7 @@ impl Tube {
         }
         if self.len == CHAIN_CAP {
             self.pts.copy_within(1..CHAIN_CAP, 0);
+            self.rx_s.copy_within(1..CHAIN_CAP, 0);
             self.len -= 1;
             self.aim_idx = self.aim_idx.saturating_sub(1).max(1);
             self.overflow += 1;
@@ -221,6 +240,7 @@ impl Tube {
     /// The chain from vertex `s` on.
     fn drop_before(&mut self, s: usize) {
         self.pts.copy_within(s..self.len, 0);
+        self.rx_s.copy_within(s..self.len, 0);
         self.len -= s;
         self.aim_idx = self.aim_idx.saturating_sub(s).max(1);
     }
@@ -257,14 +277,16 @@ impl Tube {
     }
 
     /// The pose the filter is aimed at on this tick: `target` (the latest) if the chord to it holds, else the farthest vertex that does.
-    pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose) -> Pose {
+    /// `rx_s` is when `target` was received (s), what `aim_age_s` counts from.
+    pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose, rx_s: f64) -> Pose {
         let x = &f.x;
-        self.push(target);
+        self.push(target, rx_s);
         self.advance(x);
         self.rejoin(f, dt);
         let last = self.len - 1;
         if last < 2 || self.chord_holds(f, dt, last) {
             self.aim_idx = last.max(1);
+            self.aimed_rx_s = rx_s;
             return *target;
         }
         // the aim goes on from the vertex it was at (the filter is stopping for it); vertex `lo` is taken as it stands, the ones past it each
@@ -279,6 +301,7 @@ impl Tube {
             }
         }
         self.aim_idx = lo;
+        self.aimed_rx_s = self.rx_s[lo];
         self.pts[lo]
     }
 
@@ -323,7 +346,7 @@ mod tests {
         for i in 1..=(CHAIN_CAP + 44) as u32 {
             let mut target = [0.0; LEGS];
             target[0] = f64::from(i) * 10.0;
-            tube.aim(&f, 1.0 / 800.0, &target);
+            tube.aim(&f, 1.0 / 800.0, &target, 0.0);
         }
         assert_eq!(
             tube.overflow(),
@@ -331,6 +354,53 @@ mod tests {
             "every target past CHAIN_CAP is counted"
         );
         assert_eq!(tube.exits(), 0, "overflow alone is no excursion");
+    }
+
+    /// The age by hand, from the times handed in. Aimed at the latest target it is that target's own age. A filter at rest before a right-angle
+    /// corner cannot be aimed past it (the chord would cut it), so its age goes on from when the corner was received. The age stays with its vertex
+    /// when the chain is cut behind the filter and when the oldest targets are dropped for want of room.
+    #[test]
+    fn the_age_of_the_aim_counts_from_when_its_vertex_was_received() {
+        const DT: f64 = 1.0 / 800.0;
+        let xy = |x: f64, y: f64| [x, y, 0.0, 0.0, 0.0, 0.0];
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+        let mut f = PoseFilter::new();
+        f.reset(xy(0.0, 0.0));
+        let mut tube = Tube::new();
+        assert!(tube.aim_age_s(5.0).is_nan(), "no chain");
+        tube.reset(&f.x);
+        assert!(tube.aim_age_s(5.0).is_nan(), "no target yet");
+
+        let (a, b, c) = (xy(20.0, 0.0), xy(20.0, 20.0), xy(0.0, 20.0));
+        assert_eq!(tube.aim(&f, DT, &a, 10.0), a);
+        assert!(near(tube.aim_age_s(10.4), 0.4), "no newer target came");
+        assert_eq!(tube.aim(&f, DT, &a, 11.0), a);
+        assert!(
+            near(tube.aim_age_s(11.0), 0.0),
+            "the same place, sent again"
+        );
+        for t in [11.25, 12.0] {
+            assert_eq!(tube.aim(&f, DT, &b, t), a);
+            assert!(near(tube.aim_age_s(t), t - 11.0), "aimed at a, at {t}");
+        }
+        f.reset(xy(20.0, 10.0));
+        assert_eq!(tube.aim(&f, DT, &c, 13.0), b, "past a, before b");
+        assert!(near(tube.aim_age_s(13.5), 1.5), "aimed at b");
+        assert_eq!(tube.observe(&xy(10.0, 20.0)), None, "on the way to c");
+        assert!(near(tube.aim_age_s(13.5), 1.5), "b is cut, the aim was b");
+
+        f.reset(xy(0.0, 0.0));
+        tube.reset(&f.x);
+        assert!(tube.aim_age_s(14.0).is_nan(), "the chain starts over");
+        let up = |k: usize| xy(20.0, 10.0 * k as f64);
+        let mut aimed = f.x;
+        for k in 0..CHAIN_CAP + 10 {
+            aimed = tube.aim(&f, DT, &up(k), k as f64);
+        }
+        let dropped = tube.overflow() as usize;
+        assert_eq!(dropped, 11, "the start and the targets 0 to 9");
+        assert_eq!(aimed, up(dropped));
+        assert!(near(tube.aim_age_s(300.0), 300.0 - dropped as f64));
     }
 
     /// The branch already taken is let go only for one the filter can take as it moves: each case is refused by one gate alone, and taken at rest.
@@ -365,8 +435,8 @@ mod tests {
                 f.v = v;
                 let mut tube = Tube::new();
                 tube.reset(&[0.0; LEGS]);
-                tube.push(&apex);
-                tube.push(&back);
+                tube.push(&apex, 0.0);
+                tube.push(&back, 0.0);
                 tube.rejoin(&f, 1.0 / 800.0);
                 assert_eq!(tube.len, len, "{what}, at {v:?}");
             }

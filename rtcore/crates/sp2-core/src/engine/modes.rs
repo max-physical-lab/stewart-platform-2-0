@@ -32,6 +32,8 @@ pub enum ControlMode {
     PoseStream {
         target: [f64; LEGS],
         expires_at: f64,
+        /// Link time (s) of the tick that took the target.
+        rx_s: f64,
     },
     /// Braking a trajectory in crank space (`tick.rs`): a trajectory has no pose-filter velocity to brake
     /// with, so a Hold that froze its setpoint dropped the commanded crank speed to zero in one tick and the

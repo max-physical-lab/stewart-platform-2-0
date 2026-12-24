@@ -254,6 +254,8 @@ impl ControlEngine {
                 self.mode = ControlMode::PoseStream {
                     target: pose,
                     expires_at,
+                    // the daemon observes a tick's link time before it applies that tick's commands (`observe_clock`)
+                    rx_s: self.last_t,
                 };
                 true
             }
@@ -654,13 +656,19 @@ impl ControlEngine {
                 }
                 q
             }
-            ControlMode::PoseStream { target, expires_at } => {
+            ControlMode::PoseStream {
+                target,
+                expires_at,
+                rx_s,
+            } => {
                 if !expires_at.is_finite() || link_t > expires_at {
                     self.stream_expired = true;
                     self.brake_pose_stream()
                 } else {
                     // the filter is aimed along the chain of certified targets, not at the latest of them (`Tube::aim`)
-                    let aim = self.tube.aim(&self.pose_filter, self.filter_dt(), &target);
+                    let aim = self
+                        .tube
+                        .aim(&self.pose_filter, self.filter_dt(), &target, rx_s);
                     let pose = self.pose_filter.step_with(&aim, self.filter_dt(), &self.ik);
                     let q = self.command_pose(pose);
                     if self.unreachable {
