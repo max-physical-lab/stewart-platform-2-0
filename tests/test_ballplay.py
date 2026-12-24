@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
-import types
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -137,7 +137,7 @@ def test_a_program_the_law_may_not_run_is_refused_with_the_numbers(rig_json):
         check(far, law)
     with pytest.raises(ValueError, match="test G1: this Balance takes no target"):
         check(program("G1", 0), lambda t, est: np.zeros(6))
-    aims = types.SimpleNamespace(r=np.zeros(2), set_target=print, check_path=print, set_path=print)
+    aims = SimpleNamespace(r=np.zeros(2), set_target=print, check_path=print, set_path=print)
     check(program("G1", 0), aims)
     with pytest.raises(ValueError, match="test H1: this Balance takes no push"):
         check(program("H1", 0), aims)
@@ -185,6 +185,51 @@ def test_a_ball_that_does_not_rest_where_a_push_starts_is_not_pushed(rig_json):
         b.v = np.array([60.0, 0.0])  # (something keeps it rolling)
     b.run(1.0)
     assert [x[0] for x in told if x[0] == "push"] == [] and len(told) == 2
+
+
+@pytest.mark.parametrize(
+    "off",
+    [{"ok": False}, {"vel": np.array([0.0, 40.0])}, {"pos": np.array([-30.0, 0.0])}],
+    ids=["not seen", "rolling", "elsewhere"],
+)
+def test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts(off):
+    law = SimpleNamespace(r=np.zeros(2), set_target=lambda xy: None, throw=lambda xy, v: pushes.append(v))
+    pushes: list[tuple] = []
+    program = Program("wait", 0, 10.0, ((0.0, -60.0, 0.0),), ((1.0, 100.0, 0.0),))
+    play = Play(program, law, lambda t: None, lambda x, y: None, lambda t, v: pushes.append((t, v)))
+    at_home = {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2)}
+    there = {**at_home, "pos": np.array([-60.0, 0.0])}
+    play.tick(0.0, at_home)
+    play.tick(REST_S, at_home)
+    for t in np.arange(0.1, 1.4, 0.1):
+        play.tick(REST_S + t, {**there, **off} if t < 1.25 else there)
+    assert pushes == [(100.0, 0.0), (pytest.approx(REST_S + 1.3), (100.0, 0.0))]
+
+
+@pytest.mark.parametrize("then", ["another target", "the ball lost"])
+def test_a_push_called_off_before_the_law_begins_it_is_not_made(rig_json, then):
+    b = Bench(rig_json, drag=113.0)
+    b.run(1.0)
+    b.law.throw(CENTRE, (200.0, 0.0))
+    if then == "another target":
+        b.law.set_target((40.0, 0.0))
+    else:
+        b.law(b.t, {"ok": False})
+    b.step()
+    assert b.law.way is None or not b.law.way.thrown
+    b.run(2.0)
+    assert max(speed for *_, speed in b.track) < 150.0
+
+
+def test_a_target_told_after_a_push_is_gone_to_from_the_ball_not_from_the_push(rig_json):
+    b = Bench(rig_json, drag=113.0)
+    pushed(b, "H6", PUSH_EVERY_S - 0.1)
+    assert float(np.hypot(*b.p)) < REST_MM and b.law.way is None and b.law.walked is None
+    b.law.set_target((40.0, 0.0))
+    b.step()
+    assert b.law.way is not None
+    (x, y), v, *_ = b.law.way.at(0.0)
+    assert math.dist((x, y), b.p) < 3.0 and math.hypot(*v) < 30.0
 
 
 def test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again(rig_json):
