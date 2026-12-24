@@ -1,0 +1,97 @@
+t 0.004339 dt 0.004339 roll -5.1683 pitch 14.1609 v -7.89 1.12 off 0.0000 far 0.0000 arc 0.0000 play 0.0000 read 1393 inst 1795 direct false unver 0 short 0 cut 0 exits 0
+t 0.005352 dt 0.001014 roll -5.1772 pitch 14.1622 v -9.74 1.38 off 0.0000 far 0.0000 arc 0.0000 play 0.0000 read 1795 inst 1796 direct false unver 0 short 0 cut 0 exits 0
+t 0.018189 dt 0.012836 roll -5.4522 pitch 14.2010 v -33.10 4.68 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1799 inst 1808 direct false unver 0 short 0 cut 0 exits 0
+t 0.020910 dt 0.002721 roll -5.5490 pitch 14.2147 v -38.08 5.38 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1806 inst 1823 direct false unver 0 short 0 cut 0 exits 0
+t 0.023184 dt 0.002275 roll -5.6404 pitch 14.2277 v -42.26 5.97 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1825 inst 1831 direct false unver 0 short 0 cut 0 exits 0
+t 0.024339 dt 0.001155 roll -5.6904 pitch 14.2347 v -44.39 6.28 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1832 inst 1837 direct false unver 0 short 0 cut 0 exits 0 *
+t 0.025496 dt 0.001156 roll -5.7430 pitch 14.2422 v -46.52 6.58 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1839 inst 1842 direct false unver 0 short 0 cut 0 exits 0
+t 0.027459 dt 0.001964 roll -5.8379 pitch 14.2556 v -50.14 7.09 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1844 inst 1848 direct false unver 0 short 0 cut 0 exits 0
+t 0.031253 dt 0.003793 roll -6.0414 pitch 14.2843 v -57.16 8.08 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1853 inst 1861 direct false unver 0 short 0 cut 0 exits 0
+t 0.032716 dt 0.001464 roll -6.1270 pitch 14.2965 v -59.88 8.47 off 0.0000 far 0.0000 arc 0.0000 play 0.0010 read 1862 inst 1874 direct false unver 0 short 0 cut 0 exits 0
+t 0.039090 dt 0.006374 roll -6.5466 pitch 14.3558 v -71.76 10.15 off 0.0000 far 0.0000 arc 0.0000 play 0.0013 read 1883 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.051151 dt 0.012061 roll -7.4207 pitch 14.4793 v -73.19 10.35 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 755 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.055325 dt 0.004175 roll -7.7262 pitch 14.5225 v -73.19 10.35 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 212 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.058019 dt 0.002694 roll -7.9234 pitch 14.5504 v -73.19 10.35 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 213 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.063941 dt 0.005922 roll -8.3557 pitch 14.6115 v -72.84 10.30 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 211 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.067498 dt 0.003557 roll -8.6148 pitch 14.6482 v -72.84 10.30 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 212 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.077805 dt 0.010307 roll -9.3623 pitch 14.7539 v -72.22 10.21 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 211 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.079349 dt 0.001544 roll -9.4741 pitch 14.7697 v -72.50 10.25 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 213 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.081285 dt 0.001936 roll -9.6144 pitch 14.7895 v -72.50 10.25 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 228 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.087173 dt 0.005888 roll -10.0402 pitch 14.8497 v -72.14 10.20 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 212 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.088759 dt 0.001585 roll -10.1547 pitch 14.8659 v -72.24 10.21 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 214 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.092999 dt 0.004241 roll -10.4605 pitch 14.9091 v -71.98 10.18 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 215 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.096116 dt 0.003117 roll -10.6848 pitch 14.9408 v -71.98 10.18 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 214 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.097219 dt 0.001102 roll -10.7642 pitch 14.9520 v -71.98 10.18 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 220 inst 1895 direct false unver 0 short 0 cut 0 exits 0 *
+t 0.099906 dt 0.002688 roll -10.9574 pitch 14.9794 v -71.81 10.15 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 213 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.106362 dt 0.006456 roll -11.4197 pitch 15.0447 v -71.41 10.10 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 209 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.109756 dt 0.003395 roll -11.6621 pitch 15.0790 v -71.41 10.10 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 213 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.112202 dt 0.002446 roll -11.8368 pitch 15.1037 v -71.41 10.10 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 222 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.113855 dt 0.001652 roll -11.9548 pitch 15.1204 v -71.41 10.10 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 223 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.115468 dt 0.001614 roll -12.0699 pitch 15.1367 v -71.31 10.08 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 216 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.119614 dt 0.004146 roll -12.3650 pitch 15.1784 v -71.04 10.04 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 208 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.128392 dt 0.008778 roll -12.9871 pitch 15.2663 v -70.70 10.00 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 211 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.131638 dt 0.003246 roll -13.2166 pitch 15.2988 v -70.70 10.00 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 216 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.135369 dt 0.003731 roll -13.4803 pitch 15.3361 v -70.70 10.00 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 225 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.138837 dt 0.003468 roll -13.7211 pitch 15.3701 v -68.14 9.63 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 418 inst 1895 direct false unver 0 short 0 cut 0 exits 0
+t 0.141915 dt 0.003077 roll -13.9294 pitch 15.3859 v -67.21 0.61 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 1692 inst 3628 direct true unver 0 short 0 cut 0 exits 0
+t 0.143008 dt 0.001094 roll -14.0012 pitch 15.3861 v -64.21 0.00 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 2962 inst 3628 direct true unver 0 short 0 cut 0 exits 0
+t 0.143708 dt 0.000700 roll -14.0464 pitch 15.3857 v -64.87 -1.07 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 1832 inst 3628 direct false unver 0 short 0 cut 0 exits 0
+t 0.145941 dt 0.002233 roll -14.1936 pitch 15.3795 v -66.97 -4.48 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 1680 inst 3628 direct false unver 0 short 0 cut 0 exits 0
+t 0.147408 dt 0.001467 roll -14.2928 pitch 15.3713 v -68.31 -6.71 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 1681 inst 3628 direct false unver 0 short 0 cut 0 exits 0
+t 0.151192 dt 0.003784 roll -14.5534 pitch 15.3377 v -69.39 -11.04 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 1403 inst 3628 direct false unver 0 short 0 cut 0 exits 0
+t 0.155670 dt 0.004478 roll -14.8592 pitch 15.2820 v -67.22 -13.86 off 0.0000 far 0.0000 arc 0.0000 play 0.0371 read 1015 inst 3628 direct false unver 0 short 0 cut 0 exits 0
+t 0.158963 dt 0.003294 roll -15.0779 pitch 15.2331 v -65.56 -15.80 off 0.4652 far 0.4652 arc 0.3829 play 0.0850 read 899 inst 3628 direct false unver 0 short 0 cut 0 exits 0 *
+t 0.166165 dt 0.007202 roll -15.5377 pitch 15.1041 v -62.15 -20.04 off 1.4736 far 1.4736 arc 1.3146 play 1.1455 read 872 inst 3628 direct false unver 0 short 0 cut 0 exits 0 *
+t 0.168339 dt 0.002174 roll -15.6719 pitch 15.0591 v -61.24 -21.31 off 1.7528 far 1.7528 arc 1.3146 play 1.1455 read 850 inst 3628 direct false unver 0 short 0 cut 0 exits 1 *
+t 0.170183 dt 0.001844 roll -15.7841 pitch 15.0189 v -60.46 -22.35 off 1.9810 far 1.9810 arc 1.3146 play 1.1455 read 803 inst 3628 direct false unver 0 short 0 cut 0 exits 2 *
+t 0.175070 dt 0.004888 roll -16.0744 pitch 14.9031 v -58.35 -25.02 off 2.5487 far 2.5487 arc 2.4578 play 2.2649 read 794 inst 3628 direct false unver 0 short 0 cut 0 exits 3 *
+t 0.182132 dt 0.007062 roll -16.4762 pitch 14.7131 v -55.46 -28.80 off 3.2763 far 3.2763 arc 3.1624 play 3.0368 read 773 inst 3628 direct false unver 0 short 0 cut 0 exits 4 *
+t 0.187562 dt 0.005430 roll -16.7716 pitch 14.5493 v -53.32 -31.54 off 3.7652 far 3.7652 arc 3.6878 play 3.5467 read 762 inst 3628 direct false unver 0 short 0 cut 0 exits 5 *
+t 0.188513 dt 0.000951 roll -16.8221 pitch 14.5190 v -53.11 -32.17 off 3.8448 far 3.8448 arc 3.6878 play 3.5467 read 778 inst 3628 direct false unver 0 short 0 cut 0 exits 6 *
+t 0.192066 dt 0.003553 roll -17.0085 pitch 14.4016 v -51.77 -33.88 off 4.1274 far 4.1274 arc 4.0820 play 3.9309 read 773 inst 3628 direct false unver 0 short 0 cut 0 exits 7 *
+t 0.194470 dt 0.002405 roll -17.1319 pitch 14.3187 v -50.93 -35.06 off 4.3056 far 4.3056 arc 4.0820 play 3.9309 read 739 inst 3628 direct false unver 0 short 0 cut 0 exits 8 *
+t 0.196140 dt 0.001669 roll -17.2165 pitch 14.2595 v -50.39 -35.92 off 4.4232 far 4.4232 arc 4.0820 play 3.9309 read 759 inst 3628 direct false unver 0 short 0 cut 0 exits 9 *
+t 0.198723 dt 0.002583 roll -17.3456 pitch 14.1651 v -49.55 -37.20 off 4.5958 far 4.5958 arc 4.0820 play 4.4289 read 765 inst 3628 direct false unver 0 short 0 cut 0 exits 10 *
+t 0.206427 dt 0.007704 roll -17.7174 pitch 13.8644 v -46.97 -40.84 off 5.0444 far 5.0444 arc 4.9764 play 4.9198 read 743 inst 3628 direct false unver 0 short 0 cut 0 exits 11 *
+t 0.210674 dt 0.004247 roll -17.9143 pitch 13.6867 v -45.77 -42.88 off 5.2517 far 5.2517 arc 5.2190 play 5.1327 read 746 inst 3628 direct false unver 0 short 0 cut 0 exits 12 *
+t 0.219368 dt 0.008694 roll -18.2912 pitch 13.3048 v -40.93 -44.97 off 5.5816 far 5.5816 arc 5.5361 play 5.5357 read 631 inst 3628 direct false unver 0 short 0 cut 0 exits 13 *
+t 0.224710 dt 0.005342 roll -18.5037 pitch 13.0632 v -38.62 -45.49 off 5.7277 far 5.7277 arc 5.7054 play 5.6621 read 573 inst 3628 direct false unver 0 short 0 cut 0 exits 14 *
+t 0.229040 dt 0.004331 roll -18.6669 pitch 12.8658 v -36.76 -45.70 off 5.8250 far 5.8250 arc 5.8100 play 5.7676 read 440 inst 3628 direct false unver 0 short 0 cut 0 exits 15 *
+t 0.233156 dt 0.004116 roll -18.8150 pitch 12.6769 v -35.19 -46.10 off 5.9011 far 5.9011 arc 5.8895 play 5.8564 read 420 inst 3628 direct false unver 0 short 0 cut 0 exits 16 *
+t 0.242094 dt 0.008938 roll -19.1053 pitch 12.2610 v -29.77 -46.97 off 5.9787 far 5.9787 arc 5.9757 play 6.0001 read 532 inst 3628 direct false unver 0 short 0 cut 0 exits 17 *
+t 0.243151 dt 0.001057 roll -19.1366 pitch 12.2113 v -29.47 -47.07 off 5.9791 far 5.9791 arc 5.9757 play 6.0001 read 566 inst 3628 direct false unver 0 short 0 cut 0 exits 18 *
+t 0.248910 dt 0.005759 roll -19.3001 pitch 11.9393 v -27.28 -47.36 off 5.9639 far 5.9791 arc 5.9786 play 6.0001 read 364 inst 3628 direct false unver 0 short 0 cut 0 exits 19
+t 0.253738 dt 0.004828 roll -19.4278 pitch 11.7101 v -25.63 -47.59 off 5.9294 far 5.9791 arc 5.9786 play 6.0001 read 353 inst 3628 direct false unver 0 short 0 cut 0 exits 20
+t 0.255495 dt 0.001756 roll -19.4724 pitch 11.6263 v -25.23 -47.85 off 5.9125 far 5.9791 arc 5.9786 play 6.0001 read 344 inst 3628 direct false unver 0 short 0 cut 0 exits 21
+t 0.269671 dt 0.014176 roll -19.7806 pitch 10.9430 v -18.24 -48.56 off 5.6293 far 5.9791 arc 5.9786 play 6.0001 read 431 inst 3628 direct false unver 0 short 0 cut 0 exits 22
+t 0.271965 dt 0.002295 roll -19.8222 pitch 10.8307 v -18.01 -49.25 off 5.5590 far 5.9791 arc 5.9786 play 6.0001 read 420 inst 3628 direct false unver 0 short 0 cut 0 exits 23
+t 0.276500 dt 0.004535 roll -19.9021 pitch 10.6069 v -17.26 -49.48 off 5.4157 far 5.9791 arc 5.9786 play 6.0001 read 303 inst 3628 direct false unver 0 short 0 cut 0 exits 24
+t 0.278441 dt 0.001941 roll -19.9353 pitch 10.5108 v -16.95 -49.57 off 5.3530 far 5.9791 arc 5.9786 play 6.0001 read 254 inst 3628 direct false unver 0 short 0 cut 0 exits 25
+t 0.282814 dt 0.004372 roll -20.0077 pitch 10.2935 v -16.16 -49.79 off 5.2086 far 5.9791 arc 5.9786 play 6.0001 read 257 inst 3628 direct false unver 0 short 0 cut 0 exits 26
+t 0.292098 dt 0.009285 roll -20.1450 pitch 9.8291 v -13.41 -50.26 off 4.8654 far 5.9791 arc 5.9786 play 6.0001 read 282 inst 3628 direct false unver 0 short 0 cut 0 exits 27
+t 0.295745 dt 0.003647 roll -20.1931 pitch 9.6451 v -12.98 -50.63 off 4.7174 far 5.9791 arc 5.9786 play 6.0001 read 285 inst 3628 direct false unver 0 short 0 cut 0 exits 28
+t 0.296995 dt 0.001250 roll -20.2092 pitch 9.5818 v -12.84 -50.70 off 4.6663 far 5.9791 arc 5.9786 play 6.0001 read 260 inst 3628 direct false unver 0 short 0 cut 0 exits 29
+t 0.298245 dt 0.001250 roll -20.2252 pitch 9.5183 v -12.70 -50.76 off 4.6153 far 5.9791 arc 5.9786 play 6.0001 read 232 inst 3628 direct false unver 0 short 0 cut 0 exits 30
+t 0.299495 dt 0.001250 roll -20.2410 pitch 9.4549 v -12.53 -50.82 off 4.5641 far 5.9791 arc 5.9786 play 6.0001 read 236 inst 3628 direct false unver 0 short 0 cut 0 exits 31
+t 0.300745 dt 0.001250 roll -20.2565 pitch 9.3913 v -12.29 -50.89 off 4.5126 far 5.9791 arc 5.9786 play 6.0001 read 248 inst 3628 direct false unver 0 short 0 cut 0 exits 32
+t 0.301995 dt 0.001250 roll -20.2717 pitch 9.3276 v -12.01 -50.95 off 4.4605 far 5.9791 arc 5.9786 play 6.0001 read 260 inst 3628 direct false unver 0 short 0 cut 0 exits 33
+t 0.303245 dt 0.001250 roll -20.2865 pitch 9.2639 v -11.73 -51.02 off 4.4077 far 5.9791 arc 5.9786 play 6.0001 read 264 inst 3628 direct false unver 0 short 0 cut 0 exits 34
+t 0.304495 dt 0.001250 roll -20.3010 pitch 9.2001 v -11.44 -51.08 off 4.3541 far 5.9791 arc 5.9786 play 6.0001 read 265 inst 3628 direct false unver 0 short 0 cut 0 exits 35
+t 0.305745 dt 0.001250 roll -20.3151 pitch 9.1362 v -11.17 -51.21 off 4.2998 far 5.9791 arc 5.9786 play 6.0001 read 283 inst 3628 direct false unver 0 short 0 cut 0 exits 36
+t 0.306995 dt 0.001250 roll -20.3289 pitch 9.0721 v -10.88 -51.27 off 4.2446 far 5.9791 arc 5.9786 play 6.0001 read 283 inst 3628 direct false unver 0 short 0 cut 0 exits 37
+t 0.308245 dt 0.001250 roll -20.3423 pitch 9.0080 v -10.61 -51.34 off 4.1888 far 5.9791 arc 5.9786 play 6.0001 read 263 inst 3628 direct false unver 0 short 0 cut 0 exits 38
+t 0.309495 dt 0.001250 roll -20.3554 pitch 8.9438 v -10.34 -51.40 off 4.1323 far 5.9791 arc 5.9786 play 6.0001 read 261 inst 3628 direct false unver 0 short 0 cut 0 exits 39
+t 0.310745 dt 0.001250 roll -20.3682 pitch 8.8795 v -10.08 -51.53 off 4.0750 far 5.9791 arc 5.9786 play 6.0001 read 278 inst 3628 direct false unver 0 short 0 cut 0 exits 40
+t 0.311995 dt 0.001250 roll -20.3806 pitch 8.8150 v -9.81 -51.59 off 4.0171 far 5.9791 arc 5.9786 play 6.0001 read 277 inst 3628 direct false unver 0 short 0 cut 0 exits 41
+t 0.313245 dt 0.001250 roll -20.3927 pitch 8.7505 v -9.56 -51.66 off 3.9586 far 5.9791 arc 5.9786 play 6.0001 read 256 inst 3628 direct false unver 0 short 0 cut 0 exits 42
+t 0.314495 dt 0.001250 roll -20.4045 pitch 8.6859 v -9.31 -51.72 off 3.8995 far 5.9791 arc 5.9786 play 6.0001 read 254 inst 3628 direct false unver 0 short 0 cut 0 exits 43
+t 0.315745 dt 0.001250 roll -20.4160 pitch 8.6211 v -9.07 -51.85 off 3.8397 far 5.9791 arc 5.9786 play 6.0001 read 272 inst 3628 direct false unver 0 short 0 cut 0 exits 44
+t 0.316995 dt 0.001250 roll -20.4272 pitch 8.5563 v -8.83 -51.92 off 3.7794 far 5.9791 arc 5.9786 play 6.0001 read 271 inst 3628 direct false unver 0 short 0 cut 0 exits 45
+t 0.318245 dt 0.001250 roll -20.4381 pitch 8.4913 v -8.59 -51.98 off 3.7185 far 5.9791 arc 5.9786 play 6.0001 read 250 inst 3628 direct false unver 0 short 0 cut 0 exits 46
+t 0.319495 dt 0.001250 roll -20.4486 pitch 8.4263 v -8.36 -52.05 off 3.6572 far 5.9791 arc 5.9786 play 6.0001 read 248 inst 3628 direct false unver 0 short 0 cut 0 exits 47
+t 0.320745 dt 0.001250 roll -20.4590 pitch 8.3612 v -8.14 -52.11 off 3.5954 far 5.9791 arc 5.9786 play 6.0001 read 247 inst 3628 direct false unver 0 short 0 cut 0 exits 48
+t 0.321995 dt 0.001250 roll -20.4690 pitch 8.2960 v -7.92 -52.24 off 3.5332 far 5.9791 arc 5.9786 play 6.0001 read 266 inst 3628 direct false unver 0 short 0 cut 0 exits 49
+t 0.323245 dt 0.001250 roll -20.4788 pitch 8.2307 v -7.70 -52.31 off 3.4704 far 5.9791 arc 5.9786 play 6.0001 read 265 inst 3628 direct false unver 0 short 0 cut 0 exits 50
+t 0.324495 dt 0.001250 roll -20.4883 pitch 8.1652 v -7.49 -52.37 off 3.4073 far 5.9791 arc 5.9786 play 6.0001 read 244 inst 3628 direct false unver 0 short 0 cut 0 exits 51
+t 0.325745 dt 0.001250 roll -20.4975 pitch 8.0997 v -7.28 -52.44 off 3.3438 far 5.9791 arc 5.9786 play 6.0001 read 242 inst 3628 direct false unver 0 short 0 cut 0 exits 52
+Seen { far: 5.979059650193413, arc: 5.978609039194931, play: 6.000143652449884, read: 2961.714585546306, inst: 3627.960888498273, stride: 0.8981924208921509, next: 3366.914167932144, next_dt: 0.012, unver: 0, short: 0, cut: 0, exits: 52, trip: None, chained: 5.979059650193413, ticks: 100 }
