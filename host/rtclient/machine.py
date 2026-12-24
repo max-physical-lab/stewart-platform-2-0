@@ -192,8 +192,6 @@ class RtMachine:
     hold_enable: str | None = None
     zeros_unverified: str | None = None
     zeros_injected: str | None = None
-    # Enable admits the turns-proven state here (host/rules/zeros.py); the frozen Python machine does not
-    admits_turns_proven: bool = True
     turns_proven: bool = (
         False  # in memory only (a hub restart clears it): the camera's whole-turn proof (host/rules/zeros.py)
     )
@@ -644,7 +642,7 @@ class RtMachine:
         client's send timeout (conn.py SO_SNDTIMEO, 2 s) and that wait is what the ender sees. Await the reply after the block, not inside it:
         the reply is read on the rx thread, which may end the state."""
         with self.turns_lock:
-            if not (self.admits_turns_proven and self.turns_proven and self.turns_epoch == epoch):
+            if not (self.turns_proven and self.turns_epoch == epoch):
                 raise RtRpcRefused("the camera's whole-turn proof ended")
             client = self.client
             if client is None or not client.connected:

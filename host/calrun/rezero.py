@@ -370,10 +370,10 @@ def rezero(
     never written at another — and plans from `still_read` in that one round, never from a newer read: a read-back miss after ORIGIN refuses
     and rolls back (the caller measures again) rather than planning a fresher still. `still_at` (wall s, the still row's own time) is then
     required: its age is measured against STILL_WRITE_MAX_S, the latency the match bound assumes, and an unmeasured or over-budget age
-    refuses (`_ready`). `turns_epoch_before`: the caller's turns epoch captured before the write (#1690 round 3): an external end during
-    staging changes it before the round, and the result then says "voided" (its proof is void) and carries "epoch", the epoch after this
-    write's own ends, for the caller to prove against. Ungiven (a fixture, a direct re-zero), the
-    machine is settled as before and the rounds plan from fresh stills.
+    refuses (`_ready`). `still_read` ungiven (a fixture, a direct re-zero), the machine is settled first and the rounds plan from fresh stills.
+    `turns_epoch_before`: the caller's turns epoch captured before the write (#1690 round 3): an external end during staging changes it before
+    the round, and the result then says "voided" (its proof is void) and carries "epoch", the epoch after this write's own ends, for the
+    caller to prove against.
     ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from the settled STATUS sent after ORIGIN (`read_after`); a leg that reads wrong is asked again — three times, or once for a
     camera-still write; then ORIGIN is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
