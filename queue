@@ -34,6 +34,11 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+bt-1 shard ball-give 1 4
+bt-2 shard ball-give 2 4
+bt-3 shard ball-give 3 4
+bt-4 shard ball-give 4 4
+bt-red cmd ball-give bt-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; git fetch -q --depth 1 origin d32340ea5a2c >/dev/null 2>&1; git checkout d32340ea5fb63a1a401a7eb3d73558bb6335d2cc -- plant hw bench || exit 9; echo tests/test_rolling.py tests/test_ballsample.py tests/test_ballreplay.py tests/test_impact_step.py | tr ' ' '\n' | grep . | xargs -P4 -I{} sh -c 'sh tools/test-one.sh {} > $OUT/$(basename {}).txt 2>&1; echo $? {} >> $OUT/rc.txt'
 srec-tear cmd cloud/served-record-tear srec-tear sh probe.sh $OUT
 srec-fin-emu cmd cloud/served-record-fold srec-fin-emu sh probe.sh $OUT emu
 srec-fin-unit cmd cloud/served-record-fold srec-fin-unit sh probe.sh $OUT unit
