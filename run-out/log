@@ -1,0 +1,80 @@
+served = <tests.test_run_replaced.Served object at 0x7fbcfb9d2900>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fbcfb898770>
+why = 'time up'
+
+    @pytest.mark.parametrize("why", ["time up", "lease lost"])
+    def test_a_start_that_waited_for_the_pass_that_ends_the_first_trial_stands(served, monkeypatch, why):
+        live = served.live
+        served.trial("one")
+        monkeypatch.setattr(realhold, "mode_state", lambda live_, h: (1, why == "lease lost", h.mode, False, False, why == "time up", False))
+        monkeypatch.setattr(realhold, "_recovery_hold_locked", lambda *a: (None, None))
+        monkeypatch.setattr(realhold, "_new_trip", lambda run: None)
+        monkeypatch.setattr(realhold, "daemon_dropped", lambda *a: None)
+        monkeypatch.setattr(realhold, "_level_first", lambda s, mt, lost, running, over: (lost, over))
+        monkeypatch.setattr(realhold, "broken", lambda *a, **k: None)
+        monkeypatch.setattr(realhold, "_journal_unjudged", lambda *a: None)
+        monkeypatch.setattr(realsessionrec, "watch", lambda live_: None)
+        live.session.runner.command_age = type("A", (), {"take": staticmethod(lambda m: None)})()
+        live.session.drive_hold = type("D", (), {"watch": staticmethod(lambda *a: None)})()
+        real, came = live.hold, []
+    
+        def hold(*a, **k):
+            if not came:
+                came.append(1)
+                served.trial("two")
+            return real(*a, **k)
+    
+        monkeypatch.setattr(live, "hold", hold)
+        realhold.watch(live)
+        print("PROBE stale hold", why, served.ends, "said", [m.get("message") for m in served.said if m.get("type") == "error"])
+        assert came
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL)]
+E       AssertionError: assert [('one', 'ver...', 'stopped')] == [('one', 'ver...k its place')]
+E         
+E         Left contains 2 more items, first extra item: ('two', 'verdict', 'stopped')
+E         Use -v to get more diff
+
+tests/test_probe_stale_hold.py:42: AssertionError
+_ test_a_start_that_waited_for_the_pass_that_ends_the_first_trial_stands[lease lost] _
+
+served = <tests.test_run_replaced.Served object at 0x7fbcfb8ba850>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fbcfb8c4830>
+why = 'lease lost'
+
+    @pytest.mark.parametrize("why", ["time up", "lease lost"])
+    def test_a_start_that_waited_for_the_pass_that_ends_the_first_trial_stands(served, monkeypatch, why):
+        live = served.live
+        served.trial("one")
+        monkeypatch.setattr(realhold, "mode_state", lambda live_, h: (1, why == "lease lost", h.mode, False, False, why == "time up", False))
+        monkeypatch.setattr(realhold, "_recovery_hold_locked", lambda *a: (None, None))
+        monkeypatch.setattr(realhold, "_new_trip", lambda run: None)
+        monkeypatch.setattr(realhold, "daemon_dropped", lambda *a: None)
+        monkeypatch.setattr(realhold, "_level_first", lambda s, mt, lost, running, over: (lost, over))
+        monkeypatch.setattr(realhold, "broken", lambda *a, **k: None)
+        monkeypatch.setattr(realhold, "_journal_unjudged", lambda *a: None)
+        monkeypatch.setattr(realsessionrec, "watch", lambda live_: None)
+        live.session.runner.command_age = type("A", (), {"take": staticmethod(lambda m: None)})()
+        live.session.drive_hold = type("D", (), {"watch": staticmethod(lambda *a: None)})()
+        real, came = live.hold, []
+    
+        def hold(*a, **k):
+            if not came:
+                came.append(1)
+                served.trial("two")
+            return real(*a, **k)
+    
+        monkeypatch.setattr(live, "hold", hold)
+        realhold.watch(live)
+        print("PROBE stale hold", why, served.ends, "said", [m.get("message") for m in served.said if m.get("type") == "error"])
+        assert came
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL)]
+E       AssertionError: assert [('one', 'ver...lease is 1)')] == [('one', 'ver...k its place')]
+E         
+E         Left contains 2 more items, first extra item: ('two', 'verdict', 'page #1 no longer leads (the lease is 1)')
+E         Use -v to get more diff
+
+tests/test_probe_stale_hold.py:42: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_probe_stale_hold.py::test_a_start_that_waited_for_the_pass_that_ends_the_first_trial_stands[time up]
+FAILED tests/test_probe_stale_hold.py::test_a_start_that_waited_for_the_pass_that_ends_the_first_trial_stands[lease lost]
+2 failed, 15 passed in 123.82s (0:02:03)
