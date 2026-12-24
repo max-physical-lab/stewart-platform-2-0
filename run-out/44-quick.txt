@@ -1,0 +1,25 @@
+..................F
+=================================== FAILURES ===================================
+_ test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back _
+
+    def test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back():
+        d = Daemon()
+        d.run(0.2)
+        last = d.host.ticks[-1][0]
+        d.tape = d.telemetry = False
+        silent = d.run(0.3)
+        for t, x in silent:
+            assert x is not None and x[1] == pytest.approx(
+                min(0.0, last - (t - LAG)) if t - LAG > last + 2 * P else 0.0, abs=1e-6
+            )
+        assert silent[-1][1] is not None and silent[-1][1][1] < -0.25
+>       assert max(_off(t, x) for t, x in silent) < 1.5 * ONE_TICK  # (the plate went half a turn: up to 8 deg)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 7.999127937599139 < (1.5 * 0.06283185307179587)
+E        +  where 7.999127937599139 = max(<generator object test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back.<locals>.<genexpr> at 0x7f716f5c03c0>)
+
+tests/test_plate_pose_history.py:150: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 18 passed in 10.66s

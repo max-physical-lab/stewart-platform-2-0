@@ -1,0 +1,25 @@
+..........................................F
+=================================== FAILURES ===================================
+_ test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it(rig_json):
+        s = Rolling(rig_json)
+        s.run(0.5)
+        s.d.timed = False  # the link time is lost: no tick is known
+        s.run(0.03)
+        s.read.clear()
+        last, unposed = s.bal.ball, s.d.host.unposed
+        s.run(0.2)
+>       assert s.d.host.unposed > unposed + 15 and not s.read and s.bal.ball is last is not None
+E       assert (0 > (0 + 15))
+E        +  where 0 = <host.session.host.Host object at 0x7f8a1f7651d0>.unposed
+E        +    where <host.session.host.Host object at 0x7f8a1f7651d0> = <tests.test_plate_pose_history.Daemon object at 0x7f8a1ef6cf50>.host
+E        +      where <tests.test_plate_pose_history.Daemon object at 0x7f8a1ef6cf50> = <test_balance_heard.Rolling object at 0x7f8a1ef6d5e0>.d
+
+tests/test_balance_heard.py:199: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 42 passed in 15.96s

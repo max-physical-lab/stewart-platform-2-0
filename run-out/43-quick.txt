@@ -1,0 +1,35 @@
+....................................F
+=================================== FAILURES ===================================
+____ test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked _____
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked(rig_json):
+        s = Rolling(rig_json)
+        s.run(0.5)
+        s.silent()
+        s.run(0.3)
+        assert len(s.read) > 30 and max(s.read) < 0.2, max(s.read)  # (asked every 6th tick)
+>       assert float(np.sqrt(np.mean(np.square(s.sped)))) < 3.0, np.percentile(s.sped, [50, 100])
+E       AssertionError: array([   48.65550467, 29121.95783328])
+E       assert 6540.090578821538 < 3.0
+E        +  where 6540.090578821538 = float(np.float64(6540.090578821538))
+E        +    where np.float64(6540.090578821538) = <ufunc 'sqrt'>(np.float64(42772784.77919024))
+E        +      where <ufunc 'sqrt'> = np.sqrt
+E        +      and   np.float64(42772784.77919024) = <function mean at 0x7f5be17669f0>(array([1.38156690e+00, 1.37619755e+00, 1.38618789e+00, 1.41122027e+00,\n       1.83583971e+00, 2.09190661e+00, 2.382035...8.48088428e+08, 4.63914570e+06, 3.37662547e+06,\n       2.43163244e+06, 1.76452866e+06, 1.31565079e+06, 1.02666238e+06]))
+E        +        where <function mean at 0x7f5be17669f0> = np.mean
+E        +        and   array([1.38156690e+00, 1.37619755e+00, 1.38618789e+00, 1.41122027e+00,\n       1.83583971e+00, 2.09190661e+00, 2.382035...8.48088428e+08, 4.63914570e+06, 3.37662547e+06,\n       2.43163244e+06, 1.76452866e+06, 1.31565079e+06, 1.02666238e+06]) = <ufunc 'square'>([1.1754007393521895, 1.1731144661009358, 1.1773648087609763, 1.1879479247321099, 1.3549316262024933, 1.446342493501126, ...])
+E        +          where <ufunc 'square'> = np.square
+E        +          and   [1.1754007393521895, 1.1731144661009358, 1.1773648087609763, 1.1879479247321099, 1.3549316262024933, 1.446342493501126, ...] = <test_balance_heard.Rolling object at 0x7f5b98593bf0>.sped
+
+tests/test_balance_heard.py:145: AssertionError
+=============================== warnings summary ===============================
+tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked
+  /tmp/rcalm-copy-2/control/estimator.py:225: RuntimeWarning: invalid value encountered in sqrt
+    "sigma": float(np.sqrt(self.P[0, 0])),
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 36 passed, 1 warning in 11.48s

@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT  every frame counts as one no tick told | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]' | 48 s
+CAUGHT  no frame counts as one no tick told | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]' | 51 s
+CAUGHT  the age kept is signed | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[the last long ago]' | 60 s
+CAUGHT  a frame with no pose at all is not counted | quick rc 1 'FAILED tests/test_balance_heard.py::test_a_frame_from_before_the_first_tick_is_not_read_and_the_filter_goes_on_without_it' | 54 s
+CAUGHT  a frame worked out is not taken | quick rc 1 'FAILED tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked' | 17 s
+CAUGHT  the blur is not in the gain | quick rc 1 'FAILED tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames' | 266 s
+CAUGHT  the blur is not in the first frame's | quick rc 1 'FAILED tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames' | 262 s
+CAUGHT  the blur is taken off | quick rc 1 'FAILED tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked' | 16 s
+CAUGHT  the pose is read without what was asked | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back' | 15 s
+CAUGHT  the belief says no age | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]' | 17 s
+CAUGHT  the drives' lateness counts twice | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time' | 17 s
+CAUGHT  sense does not say the pose's age | quick rc 1 'FAILED tests/test_sense_ball.py::test_sense_says_how_far_the_nearest_command_is_where_the_plates_pose_is_worked_out_from_it' | 148 s
+SURVIVED  sense says an age off the drives too | 697 s
+SURVIVED  sense says the age off the plate not | 587 s
+CAUGHT  the state says no count | quick rc 1 'FAILED tests/test_host_trim.py::test_the_frame_says_the_trim_and_what_the_host_did_to_the_frame' | 217 s
+CAUGHT  a hold stands when the ticks inside the 40 ms do | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 28 s
+CAUGHT  the link time never counts as back | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_once_the_link_time_is_back_the_tape_is_heard_again_and_nothing_from_before_it_was_lost' | 15 s
+CAUGHT  the telemetry's tick at the time it came | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_with_no_word_of_the_ticks_the_pose_goes_as_what_was_asked_and_its_age_is_said_until_they_come_back' | 14 s

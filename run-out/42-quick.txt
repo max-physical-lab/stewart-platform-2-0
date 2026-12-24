@@ -1,0 +1,31 @@
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 61%]
+........................................................................ [ 81%]
+.....F
+=================================== FAILURES ===================================
+____________ test_the_blur_of_a_frame_is_noise_beyond_every_frames _____________
+
+    def test_the_blur_of_a_frame_is_noise_beyond_every_frames():
+        one, other = BallKF(0.4, KFSpec(meas_mm=3.0, adapt=0.0)), BallKF(0.4, KFSpec(meas_mm=5.0, adapt=0.0))
+        for n in range(1, 40):
+            for kf, blur in ((one, 16.0), (other, 0.0)):
+                kf.predict(n * 0.01, np.array([200.0, -50.0]))
+                kf.correct(n * 0.01 - 0.004, np.array([np.sin(n), 0.1 * n]), blur)
+            assert one.x is not None and other.x is not None
+>           assert np.allclose(one.x, other.x, rtol=1e-12) and np.allclose(one.P, other.P, rtol=1e-12)
+E           assert (True and False)
+E            +  where True = <function allclose at 0x7f2b97371930>(array([[ 0.84307098,  0.8       ,  0.        ],\n       [ 0.0996    , -0.2       ,  0.        ]]), array([[ 0.84307098,  0.8       ,  0.        ],\n       [ 0.0996    , -0.2       ,  0.        ]]), rtol=1e-12)
+E            +    where <function allclose at 0x7f2b97371930> = np.allclose
+E            +    and   array([[ 0.84307098,  0.8       ,  0.        ],\n       [ 0.0996    , -0.2       ,  0.        ]]) = <control.estimator.BallKF object at 0x7f2b4412ebd0>.x
+E            +    and   array([[ 0.84307098,  0.8       ,  0.        ],\n       [ 0.0996    , -0.2       ,  0.        ]]) = <control.estimator.BallKF object at 0x7f2b4412e510>.x
+E            +  and   False = <function allclose at 0x7f2b97371930>(array([[1.30000202e+01, 1.00001008e+03, 7.20000000e-01],\n       [1.00001008e+03, 2.50005040e+05, 3.60000000e+02],\n       [7.20000000e-01, 3.60000000e+02, 9.10000000e+04]]), array([[2.90000202e+01, 1.00001008e+03, 7.20000000e-01],\n       [1.00001008e+03, 2.50005040e+05, 3.60000000e+02],\n       [7.20000000e-01, 3.60000000e+02, 9.10000000e+04]]), rtol=1e-12)
+E            +    where <function allclose at 0x7f2b97371930> = np.allclose
+E            +    and   array([[1.30000202e+01, 1.00001008e+03, 7.20000000e-01],\n       [1.00001008e+03, 2.50005040e+05, 3.60000000e+02],\n       [7.20000000e-01, 3.60000000e+02, 9.10000000e+04]]) = <control.estimator.BallKF object at 0x7f2b4412ebd0>.P
+E            +    and   array([[2.90000202e+01, 1.00001008e+03, 7.20000000e-01],\n       [1.00001008e+03, 2.50005040e+05, 3.60000000e+02],\n       [7.20000000e-01, 3.60000000e+02, 9.10000000e+04]]) = <control.estimator.BallKF object at 0x7f2b4412e510>.P
+
+tests/test_balance_sensing.py:159: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 293 passed in 256.83s (0:04:16)

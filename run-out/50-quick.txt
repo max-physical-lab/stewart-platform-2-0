@@ -1,0 +1,37 @@
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 61%]
+........................................................................ [ 81%]
+.....................F
+=================================== FAILURES ===================================
+_______ test_the_frame_says_the_trim_and_what_the_host_did_to_the_frame ________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_the_frame_says_the_trim_and_what_the_host_did_to_the_frame(rig_json):
+        """#627: a stuck machine could not be judged after the fact, the trim and its drop counter were in no frame. The block carries the
+        trim now (null: the machine's own frame), the ticks it was dropped, and the holds re-aimed after a loss."""
+        from types import SimpleNamespace
+    
+        from host.session import hostframe
+    
+        h = Host(rig_json)
+        raw = np.array([-1.0, 1, -1, 1, -1, 1]) * np.radians(45.0)
+        st = SimpleNamespace(state="off", drives=("off",) * 6, fault=None, clearable=False)
+        h.cal = np.radians(np.array([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6]))
+        for i in range(int(5 * h.rate)):
+            h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="off"))
+        b = hostframe.block(h, st, silence=hostframe.NO_SILENCE)
+        assert b["trim"] == pytest.approx(h.cal.tolist()) and b["trimDropped"] == 0 and b["resynced"] == 0 == b["unposed"]
+        h.trim_dropped, h.resynced, h.unposed = 3, 2, 4
+        b = hostframe.block(h, st, silence=hostframe.NO_SILENCE)
+>       assert (
+            b["trimDropped"] == 3 and b["resynced"] == 2 and b["unposed"] == 4
+        )  # (the counters themselves, not constants)
+E       assert (3 == 3 and 2 == 2 and 0 == 4)
+
+tests/test_host_trim.py:92: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_host_trim.py::test_the_frame_says_the_trim_and_what_the_host_did_to_the_frame
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 309 passed in 212.04s (0:03:32)
