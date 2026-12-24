@@ -28,10 +28,10 @@ filter's bias, control/estimator.py):
 
 u = −b − K·[e, v, δ1, δ2]: LQR (continuous Riccati) with Bryson weights, the shaper part of the plant the gain is designed
 for, so its lag is not a surprise to it. b is also the integral action: a ball held off the target by friction or a level
-error reads as a missing acceleration, and the tilt keeps moving until the ball arrives. So does a ball that static
-friction holds a few mm off: the tilt winds up until it breaks loose and goes past, every few seconds (REAL and SIM,
-2026-12-14); a ball slow under a leaning plate is held so, and `rest` leaves it where it is (at_rest). Without an estimate
-(no ball yet, or a lost one forgotten) u = 0: the plate goes level at up to `level` deg/s.
+error reads as a missing acceleration, and the tilt keeps moving until the ball arrives, or b is at the filter's `bias_max`.
+So does a ball that static friction holds a few mm off: the tilt winds up until it breaks loose and goes past, every few
+seconds (REAL and SIM, 2026-12-14); a ball slow under a leaning plate is held so, and `rest` leaves it where it is (at_rest).
+Without an estimate (no ball yet, or a lost one forgotten) u = 0: the plate goes level at up to `level` deg/s.
 
 **Following a path** (set_reference, control/reference.py): e = p − r(τ) and the velocity relative to ṙ. The feedforward is
 the path's acceleration r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u
@@ -111,6 +111,7 @@ TUNABLE = (
 KF_TUNABLE = (
     "accel",
     "bias_walk",
+    "bias_max",
     "adapt_scale",
 )  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
