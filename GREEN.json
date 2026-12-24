@@ -1,0 +1,326 @@
+{
+ "commit": "ffe85ff71d6108c937e2a6d24e7ee9a4f28d7d4b",
+ "files": {
+  "tests/test_agentbench_report.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_backup_sh.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 6.4,
+   "skipped": 0
+  },
+  "tests/test_balancer.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 5.0,
+   "skipped": 0
+  },
+  "tests/test_brake_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 27.5,
+   "skipped": 0
+  },
+  "tests/test_caljobs_stop_report.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_camd_age.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_camtrack.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 16.0,
+   "skipped": 0
+  },
+  "tests/test_cli_machine_reads.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_client_stop_result.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 3.8,
+   "skipped": 0
+  },
+  "tests/test_config_ref_reboot_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 128.6,
+   "skipped": 0
+  },
+  "tests/test_currentsweep.py": {
+   "ran": 22,
+   "rc": 0,
+   "s": 11.2,
+   "skipped": 0
+  },
+  "tests/test_deploy_info.py": {
+   "ran": 29,
+   "rc": 0,
+   "s": 114.6,
+   "skipped": 0
+  },
+  "tests/test_emu_fifo.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 19.1,
+   "skipped": 0
+  },
+  "tests/test_emureset.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 126.0,
+   "skipped": 0
+  },
+  "tests/test_f5_limits.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.8,
+   "skipped": 0
+  },
+  "tests/test_follow_window.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 3.8,
+   "skipped": 0
+  },
+  "tests/test_g474c_app.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 91.9,
+   "skipped": 0
+  },
+  "tests/test_geomjudge.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_hold_takeover.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 122.5,
+   "skipped": 0
+  },
+  "tests/test_host_lost.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_ident_from_tape.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_imu_level_one_writer.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 4.3,
+   "skipped": 0
+  },
+  "tests/test_imurest.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_kernwarm.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_legmap_pose.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_machine_view.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_model.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 10.4,
+   "skipped": 0
+  },
+  "tests/test_move_speed.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_park_hub.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 91.4,
+   "skipped": 0
+  },
+  "tests/test_pointplan.py": {
+   "ran": 50,
+   "rc": 0,
+   "s": 17.6,
+   "skipped": 0
+  },
+  "tests/test_prune_deploys.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_real_client.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 68.6,
+   "skipped": 0
+  },
+  "tests/test_real_server.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 61.8,
+   "skipped": 0
+  },
+  "tests/test_realrecord_attach.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.1,
+   "skipped": 0
+  },
+  "tests/test_reboot_refused.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 3.9,
+   "skipped": 0
+  },
+  "tests/test_relabel_origin.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 5.2,
+   "skipped": 0
+  },
+  "tests/test_rezero.py": {
+   "ran": 20,
+   "rc": 0,
+   "red_once": "pect == s.calib.config().crc  # the G474 holds the new turns\n        saved = C.load(tmp_path / \"cal.json\")\n        assert saved.turns == s.calib.turns and saved.zero == s.calib.zero and out[\"legs\"] == [0, 1, 4]\n        assert saved.rev == 2 and [e.rev for e in CalStore(tmp_path / \"cal.json\").history()] == [\n            1,\n            2,\n        ]  # begin, then commit\n        assert s.host.cal is not None and np.allclose(s.host.cal, s.calib.zero_error)\n        rezero.rezero(\n            s, before, [0, 1, 4]\n        )  # back to the pose the platform really has (a pose of the rig: Enable needs one)\n        s.clock.sleep(0.3)\n        assert np.allclose((s.machine.status().q + s.calib.zero_error)[[0, 1, 4]], before[[0, 1, 4]], atol=1e-3)\n        now = s.machine.status().q\n        assert s.machine.zeros_unverified is not None  # a re-zero's zeros wait for a still (host/calrun/zerocheck.py)\n        _verify_zeros(s, monkeypatch)\n        with sent_with_status(s) as sent:\n            s.drive_power(\"enable\")  # holds where it is: in the new frame, no leg is sent anywhere\n            s.clock.sleep(2.0)\n        assert s.machine.status().state == \"on\" and s.runner.failed is None\n        on = [(q, r) for q, r, state in sent if state == \"on\"]\n>       assert len(on) > 100 and max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       AssertionError: assert (1514 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648))\nE        +  where 1514 = len([(array([-0.11164507, -0.00891626, -0.00350783, -0.00325485, -0.11245991,\\n        0.00148756]), array([-0.11164504, -0...      0.11643873]), array([-0.11164504, -0.00891626,  0.10809771, -0.14127004, -0.11245997,\\n        0.11643873])), ...])\nE        +  and   np.float64(0.13801518897525966) = max(<generator object test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration.<locals>.<genexpr> at 0x7fd638169380>)\nE        +  and   np.float64(0.008726646259971648) = <ufunc 'radians'>(0.5)\nE        +    where <ufunc 'radians'> = np.radians\n\ntests/test_rezero.py:153: AssertionError\n---------------------------- Captured stderr setup -----------------------------\n{\"ts\": \"2026-12-24T16:53:05.682+00:00\", \"level\": \"INFO\", \"event\": \"geometry\", \"logger\": \"__main__\", \"msg\": \"emulator geometry: CAD\"}\nsp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held\nsp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held\nsp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded\n=========================== short test summary info ============================\nFAILED tests/test_rezero.py::test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration\n1 failed, 19 passed in 21.52s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n",
+   "s": 23.5,
+   "skipped": 0
+  },
+  "tests/test_routine_generators_signals.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 4.9,
+   "skipped": 0
+  },
+  "tests/test_rtclient_health.py": {
+   "ran": 30,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_rtrun_trip_doubt.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_scriptmath.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 7.9,
+   "skipped": 0
+  },
+  "tests/test_setpoint_reversal.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 3.7,
+   "skipped": 0
+  },
+  "tests/test_slab.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_space_depth.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 45.7,
+   "skipped": 0
+  },
+  "tests/test_space_tracked_platform.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_stop_hung_camd.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_stream_chain.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 25.2,
+   "skipped": 0
+  },
+  "tests/test_tapestat.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_trip_doubt_daemon_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 25.8,
+   "skipped": 0
+  },
+  "tests/test_vision_detect.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 10.0,
+   "skipped": 2
+  },
+  "tests/test_visionzero.py": {
+   "ran": 19,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_wire_golden_frames.py": {
+   "ran": 54,
+   "rc": 0,
+   "s": 1.8,
+   "skipped": 0
+  },
+  "tests/test_zerofix.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 5.2,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
