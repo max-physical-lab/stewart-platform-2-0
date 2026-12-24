@@ -87,8 +87,8 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
     seen = {}
     wall = SimpleNamespace(
         mode=None,
-        anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()),
-        stream=lambda t: seen.update(walked=np.asarray(t).tolist()),
+        anchor=lambda pose: seen.update(anchor=np.asarray(pose).tolist()),
+        feed=lambda mode, t: seen.update(fed=mode, walked=np.asarray(t).tolist()),
     )
     live = live_stub(
         session=session_at(since),
@@ -99,6 +99,7 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
     assert seen["anchor"] == since.tolist() and seen["walked"] == [2.0, 0, 30, 0, 0, 0]
     assert isinstance(seen["mode"], Stream) and np.allclose(seen["mode"].filter.x, since)
+    assert seen["fed"] is seen["mode"]
 
 
 def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():

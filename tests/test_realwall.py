@@ -9,10 +9,15 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.rules import streambudget
+from host.rules.setpoint import StreamFilter
+from host.rules.streamparts import CrankBudget
+from host.session import streamverb
 from host.session.host import Hold
+from host.session.streammode import Stream
 from host.served.realwall import RealWall
 from host.safety.guard import wire_of
-from tests.livestub import session_stub
+from tests.livestub import live_stub, resting_machine, session_stub
 
 
 class FakeSafety:
@@ -60,16 +65,37 @@ def _live(safety):
     return SimpleNamespace(session=session, _out=out.append), out
 
 
-def _tick(w):
-    w._follow()
-    got = []
-    while (p := w.safety.poll()) is not None:
-        got.append(p)
-    replies = w.safety.drain()
-    for p in got:
-        w._hand(p)
-    for m in replies:
-        w._reply(m)
+class Between:
+    """The runner's lock, with what another thread did just `before` the nth time it is taken, or just `after` it is let go."""
+
+    def __init__(self, act, before=0, after=0):
+        self.act, self.before, self.after, self.n = act, before, after, 0
+
+    def __enter__(self):
+        self.n += 1
+        if self.n == self.before:
+            self.act()
+
+    def __exit__(self, *exc):
+        if self.n == self.after:
+            self.act()
+
+
+def _streaming(sf):
+    """(the wall feeding a stream the host runs, its mode, the host, a new stream's mode, what starts that one, the words to the pages)."""
+    live, out = _live(sf)
+    w, old, new = RealWall(live), Mode(), Mode()
+    host = live.session.host
+    host.mode = old
+    w.anchor(np.zeros(6))
+    w.feed(old, np.ones(6))
+
+    def restart():  # a Stop, then a new stream
+        w.anchor(np.zeros(6))
+        host.mode = new
+        w.feed(new, np.ones(6))
+
+    return w, old, host, new, restart, out
 
 
 def test_certified_poses_reach_the_stream_in_order_and_a_target_goes_to_the_wall():
@@ -77,13 +103,13 @@ def test_certified_poses_reach_the_stream_in_order_and_a_target_goes_to_the_wall
     live, out = _live(sf)
     w, mode = RealWall(live), Mode()
     live.session.host.mode = mode
-    w.anchor(mode, np.zeros(6))
-    w.stream([1, 0, 0, 0, 0, 0])
+    w.anchor(np.zeros(6))
+    w.feed(mode, [1, 0, 0, 0, 0, 0])
     assert [list(x) for x in sf.sent] == [
         [1, 0, 0, 0, 0, 0]
     ] and mode.got == []  # nothing followed before the wall answers
     sf.chain.extend([np.array([0.5, 0, 0, 0, 0, 0]), np.array([1.0, 0, 0, 0, 0, 0])])
-    _tick(w)
+    w.turn()
     assert mode.got == [[0.5, 0, 0, 0, 0, 0], [1.0, 0, 0, 0, 0, 0]]
 
 
@@ -92,7 +118,9 @@ def test_a_start_outside_the_wall_is_refused_as_the_simulation_refuses_it():
     live, _ = _live(sf)
     w = RealWall(live)
     with pytest.raises(ValueError, match="outside the motion space"):
-        w.anchor(Mode(), np.array([0, 0, -200.0, 0, 0, 0]))
+        w.anchor(np.array([0, 0, -200.0, 0, 0, 0]))
+    with pytest.raises(ValueError, match="no start"):
+        w.feed(Mode(), np.zeros(6))
     assert w.mode is None
     with pytest.raises(ValueError, match="no start"):
         w.stream(np.zeros(6))
@@ -105,7 +133,7 @@ def test_ranges_go_to_the_page_that_asked():
     w.ranges(7, np.zeros(6), [np.full(6, -1.0), np.full(6, 1.0)])
     assert sf.ranged[0][0] == 7
     sf.replies.append(("ranges", 7, {"lo": [0] * 6, "hi": [1] * 6}))
-    _tick(w)
+    w.turn()
     assert out == [{"type": "ranges", "to": 7, "lo": [0] * 6, "hi": [1] * 6}]
 
 
@@ -114,12 +142,22 @@ def test_a_failed_walk_ends_the_stream_where_the_host_is_and_every_page_hears_it
     live, out = _live(sf)
     w, mode = RealWall(live), Mode()
     live.session.host.mode = mode
-    w.anchor(mode, np.zeros(6))
+    w.anchor(np.zeros(6))
+    w.feed(mode, np.ones(6))
     sf.anchored = False  # Safety.poll left the stream (its walk failed)
     sf.replies.append(("error", "stream", "ValueError: boom", 1, 3))
-    _tick(w)
+    w.turn()
     assert isinstance(live.session.host.mode, Hold) and w.mode is None
     assert out == [{"type": "error", "message": "the wall (stream): ValueError: boom"}]
+
+
+def test_an_error_that_is_not_the_streams_leaves_it_running():
+    sf = FakeSafety()
+    w, old, host, _, _, out = _streaming(sf)
+    sf.replies.append(("error", "ranges", "ValueError: boom", 1, 3))  # (the stream still has its anchor)
+    w.turn()
+    assert host.mode is old and w.mode is old and sf.anchored
+    assert out == [{"type": "error", "message": "the wall (ranges): ValueError: boom"}]
 
 
 def test_a_pose_after_the_host_left_the_stream_is_dropped():
@@ -127,11 +165,104 @@ def test_a_pose_after_the_host_left_the_stream_is_dropped():
     live, _ = _live(sf)
     w, mode = RealWall(live), Mode()
     live.session.host.mode = mode
-    w.anchor(mode, np.zeros(6))
+    w.anchor(np.zeros(6))
+    w.feed(mode, np.ones(6))
     live.session.host.mode = Hold(np.zeros(6))  # a Stop
     sf.chain.append(np.ones(6))
-    _tick(w)
+    w.turn()
     assert mode.got == [] and w.mode is None and not sf.anchored
+
+
+def _verb(monkeypatch, sf, install):
+    """(the wall, the host) after the `stream` verb started one toward z 5 mm; `install(host, mode, wall)` stands in for live.drive."""
+    monkeypatch.setattr(
+        streambudget, "stream_filter", lambda rig, rate, start: StreamFilter(CrankBudget(30.0, 5000.0), start)
+    )
+    session = _live(sf)[0].session
+    session.machine, session.require_on = resting_machine(), lambda *a, **k: None
+    session.ready = lambda: (SimpleNamespace(rig={}), sf)
+    live = live_stub(session=session)
+    live.wall = w = RealWall(live)
+    w.mode = Mode()  # a stream the host has left, which the wall's thread has not looked at yet
+    live.drive = lambda page, mode, *a: install(session.host, mode, w)
+    streamverb.stream(live, 1, {"type": "stream", "target": [0, 0, 5.0, 0, 0, 0]})
+    sf.chain.append(np.array([0, 0, 5.0, 0, 0, 0]))
+    w.turn()
+    return w, session.host
+
+
+@pytest.mark.parametrize("look", ["before the install", "after the install"])
+def test_a_new_stream_keeps_its_start_and_target_when_the_walls_thread_looks_around_its_install(monkeypatch, look):
+    """The wall's thread looks every POLL_S and the install takes about as long: a look before the host has the mode took it for a stream the
+    host had left, dropped its start, and the target was refused ("the stream has no start") with the host left in Stream."""
+    sf = FakeSafety()
+
+    def install(host, mode, wall):
+        if look == "before the install":
+            wall.turn()
+        host.mode = mode
+        if look == "after the install":
+            wall.turn()
+
+    w, host = _verb(monkeypatch, sf, install)
+    assert [list(x) for x in sf.sent] == [[0, 0, 5.0, 0, 0, 0]]
+    assert isinstance(host.mode, Stream) and w.mode is host.mode
+    assert host.mode.filter.goal.tolist() == [0, 0, 5.0, 0, 0, 0]
+
+
+def test_a_stop_between_the_install_and_the_first_feed_wins(monkeypatch):
+    sf, stop, installed = FakeSafety(), Hold(np.zeros(6)), []
+
+    def install(host, mode, wall):
+        installed.append(mode)
+        host.mode = stop
+
+    w, host = _verb(monkeypatch, sf, install)
+    assert host.mode is stop and w.mode is None and not sf.anchored
+    assert installed[0].filter.goal.tolist() == [0] * 6  # the walk's pose went nowhere
+
+
+def test_a_look_at_a_stream_the_host_left_does_not_end_the_one_started_since():
+    sf = FakeSafety()
+    w, _, host, new, restart, _ = _streaming(sf)
+    host.mode = Hold(np.zeros(6))  # a Stop
+    w.live.session.runner.lock = Between(restart, after=1)  # (the look)
+    w.turn()
+    assert w.mode is new and sf.anchored
+
+
+def test_a_pose_walked_for_one_stream_never_reaches_the_next():
+    """The way from the new stream's start to that pose was never certified."""
+    sf = FakeSafety()
+    w, old, host, new, restart, _ = _streaming(sf)
+    sf.chain.append(np.full(6, 9.0))
+    w.live.session.runner.lock = Between(restart, before=2)  # (the look, then the pose handed on)
+    w.turn()
+    assert old.got == [] and new.got == [] and w.mode is new and host.mode is new
+
+
+def test_a_pose_and_a_failed_walk_leave_what_the_host_took_up_since():
+    """A move between the poll and the hand: neither the pose nor the error touches it."""
+    sf = FakeSafety()
+    w, old, host, _, _, _ = _streaming(sf)
+    move = Mode()
+    sf.chain.append(np.full(6, 9.0))
+    sf.anchored = False  # Safety.poll left the stream (its walk failed)
+    sf.replies.append(("error", "stream", "ValueError: boom", 1, 3))
+    w.live.session.runner.lock = Between(lambda: setattr(host, "mode", move), before=2)
+    w.turn()
+    assert host.mode is move and move.got == [] and old.got == [] and w.mode is None
+
+
+def test_a_failed_walk_of_one_stream_does_not_end_the_next():
+    sf = FakeSafety()
+    w, _, host, new, restart, out = _streaming(sf)
+    sf.anchored = False  # Safety.poll left the stream (its walk failed)
+    sf.replies.append(("error", "stream", "ValueError: boom", 1, 3))
+    w.live.session.runner.lock = Between(restart, before=2)  # (the look, then the stream ended)
+    w.turn()
+    assert host.mode is new and w.mode is new and sf.anchored
+    assert out == [{"type": "error", "message": "the wall (stream): ValueError: boom"}]
 
 
 def test_the_wall_thread_runs_under_the_sessions_guard_and_its_death_ends_the_session():

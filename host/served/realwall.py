@@ -49,10 +49,18 @@ class RealWall:
         with self.lock:
             return self.mode is not None and self.safety.walking
 
-    def anchor(self, mode, pose) -> None:
-        """A new stream where the host rests (`pose`), feeding `mode`; ValueError (the simulation's): the pose is outside the wall."""
+    def anchor(self, pose) -> None:
+        """A new stream's walks start where the host rests (`pose`), feeding no mode until `feed`; ValueError (the simulation's): the pose is
+        outside the wall."""
         with self.lock:
+            self.mode = None
             self.safety.start(np.asarray(pose, float))
+
+    def feed(self, mode, target) -> None:
+        """`mode`, the host's by now (one the host has not taken reads as a stream it left: `_follow`), is fed from the anchor on, walking
+        toward `target`; ValueError: no anchor stands, and `mode` is not fed."""
+        with self.lock:
+            self.safety.send(target)
             self.mode = mode
 
     def stream(self, target) -> None:
@@ -68,48 +76,51 @@ class RealWall:
         while not self._stop.wait(POLL_S):
             if self.live.session.machine is None or self.live.session._twin is None:
                 continue  # no twin yet: nothing was asked of the wall
-            self._follow()
-            with self.lock:
-                got = []
-                while (p := self.safety.poll()) is not None:
-                    got.append(p)
-                replies = (
-                    self.safety.drain()
-                )  # the wire's messages (host/safety/guard.py drain): the same words as the simulated session's
-            for p in got:
-                self._hand(p)
-            for msg in replies:
-                self._reply(msg)
+            self.turn()
+
+    def turn(self) -> None:
+        """One turn of the thread: a stream the host left is ended, and what the wall said since the last turn is handed on to the mode it was
+        said for. A stream started meanwhile gets none of it: the way from its start to an earlier stream's pose was never walked."""
+        self._follow()
+        with self.lock:
+            mode, got = self.mode, []
+            while (p := self.safety.poll()) is not None:
+                got.append(p)
+            replies = (
+                self.safety.drain()
+            )  # the wire's messages (host/safety/guard.py drain): the same words as the simulated session's
+        for p in got:
+            self._hand(mode, p)
+        for msg in replies:
+            self._reply(mode, msg)
 
     def _follow(self) -> None:
         """The stream is over once the host left its mode (a Stop, a move, Release): its walks still on the way are dropped."""
-        if self.mode is None:
+        if (mode := self.mode) is None:
             return
         s = self.live.session
         with s.runner.lock:
-            gone = s.host.mode is not self.mode
+            gone = s.host.mode is not mode
         if gone:
             with self.lock:
-                self.safety.leave()
-                self.mode = None
+                if self.mode is mode:  # (else a new stream was anchored since the look)
+                    self.safety.leave()
+                    self.mode = None
 
-    def _hand(self, pose) -> None:
-        if pose is None:
-            return
+    def _hand(self, mode, pose) -> None:
         s = self.live.session
         with s.runner.lock:
-            if self.mode is not None and s.host.mode is self.mode:
-                self.mode.set(pose)
+            if s.host.mode is mode:
+                mode.set(pose)
 
-    def _reply(self, msg: dict) -> None:
-        """A wall reply, already in its wire form (Safety.drain): an error also ends a stream the gate left (the host holds)."""
+    def _reply(self, mode, msg: dict) -> None:
+        """A wall reply, already in its wire form (Safety.drain): an error also ends the stream of `mode` if the gate left it (the host holds)."""
         if msg["type"] == "error":
             s = self.live.session
-            if (
-                not self.safety.anchored and self.mode is not None
-            ):  # Safety.poll left the stream: the host holds where it is
-                with s.runner.lock:
-                    if s.host.mode is self.mode:
+            with s.runner.lock, self.lock:  # (the runner's first, as host/session/streamverb.py takes them)
+                # Safety.poll left the stream: the host holds where it is
+                if self.mode is mode and not self.safety.anchored:
+                    if s.host.mode is mode:
                         s.host.mode = stop_mode(s.host)
-                self.mode = None
+                    self.mode = None
         self.live._out(msg)
