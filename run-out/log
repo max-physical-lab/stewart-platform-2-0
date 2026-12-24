@@ -1,0 +1,20 @@
+pivot cap past | gain over (max J / (g/1.03)) | straight stop: most, of A_G, leg, lean, V_G it holds to | any step: most, of A_G, leg, lean, V_G it holds to | fastest crank deg/s
+-22.0546 23.6 +0 | 1.0092 | 4364 0.9921 leg 0 lean 23.6 V_G 93.9 | 4657 1.0588 leg 0 lean 23.6 V_G 37.5 | 77.0 | lost 0
+-22.0546 23.6 +0.75 | 1.0149 | 4386 0.9973 leg 1 lean 23.8 V_G 82.3 | 4682 1.0646 leg 0 lean 23.8 V_G 32.0 | 77.0 | lost 0
+-22.0546 23.6 +1.5 | 1.0205 | 4409 1.0024 leg 1 lean 24.0 V_G 66.1 | 4708 1.0704 leg 1 lean 24.0 V_G 25.3 | 77.0 | lost 0
+(A_G 4398.3, V_G 74.27)
+pivot cap past | gain over (max J / (g/1.03)) | straight stop: most, of A_G, leg, lean, V_G it holds to | any step: most, of A_G, leg, lean, V_G it holds to | fastest crank deg/s
+pivot cap past | gain over (max J / (g/1.03)) | straight stop: most, of A_G, leg, lean, V_G it holds to | any step: most, of A_G, leg, lean, V_G it holds to | fastest crank deg/s
+pivot cap past | gain over (max J / (g/1.03)) | straight stop: most, of A_G, leg, lean, V_G it holds to | any step: most, of A_G, leg, lean, V_G it holds to | fastest crank deg/s
+-18.8548 23.2 +0 | 1.0081 | 4359 0.9910 leg 0 lean 23.2 V_G 97.0 | 4639 1.0548 leg 0 lean 23.2 V_G 39.2 | 76.9 | lost 0
+-18.8548 12.0 +0 | 1.0005 | 4325 0.9834 leg 0 lean 12.0 V_G 99.9 | 4523 1.0283 leg 3 lean 3.0 V_G 56.2 | 76.7 | lost 0
+-22.0546 12.0 +0 | 1.0003 | 4322 0.9826 leg 1 lean 12.0 V_G 114.7 | 4541 1.0324 leg 3 lean 2.0 V_G 53.2 | 76.7 | lost 0
+-18.8548 23.2 +0.75 | 1.0136 | 4381 0.9960 leg 0 lean 23.4 V_G 85.9 | 4664 1.0604 leg 1 lean 23.4 V_G 33.9 | 76.9 | lost 0
+-18.8548 12.0 +0.75 | 1.0039 | 4339 0.9865 leg 1 lean 12.2 V_G 93.6 | 4523 1.0284 leg 4 lean 3.0 V_G 56.2 | 76.6 | lost 0
+-22.0546 12.0 +0.75 | 1.0036 | 4335 0.9856 leg 0 lean 12.2 V_G 109.1 | 4540 1.0323 leg 3 lean 2.0 V_G 53.2 | 76.7 | lost 0
+-18.8548 23.2 +1.5 | 1.0191 | 4403 1.0010 leg 0 lean 23.6 V_G 71.0 | 4689 1.0660 leg 0 lean 23.6 V_G 27.7 | 76.9 | lost 0
+(A_G 4398.3, V_G 74.27)
+-18.8548 12.0 +1.5 | 1.0072 | 4353 0.9896 leg 1 lean 12.4 V_G 86.8 | 4539 1.0321 leg 0 lean 12.4 V_G 56.0 | 76.6 | lost 0
+(A_G 4398.3, V_G 74.27)
+-22.0546 12.0 +1.5 | 1.0068 | 4348 0.9887 leg 0 lean 12.4 V_G 103.2 | 4540 1.0323 leg 4 lean 2.1 V_G 53.3 | 76.7 | lost 0
+(A_G 4398.3, V_G 74.27)
