@@ -9,33 +9,17 @@
 
 ## 快速開始
 
-前置需求：`uv`（管理 Python 3.13 與 venv）、Node（`npm ci`）、`jq`（`tools/felix-lib.sh` 必需，缺它會 exit 2）、C 編譯器（`make -C firmware/g474 test`），以及能讀取私有 repo `hw-console`（`uv sync` 以 git rev 取得 hwc）。
+前置需求（版本各由所列的檔案宣告）：`uv`（Python 版本：`.python-version`）、Node（`package.json` 的 `engines`）、Rust（`rustup`；工具鏈：`rust-toolchain.toml`；建 `sp2-daemon` 用）、C 編譯器（G474 韌體核心的主機單元測試與 emu 的 `libg474sim`）、`jq`（hw-console 的 ops 殼工具讀 `deploy/ops.json`）、[`jobdesk`](https://github.com/max-physical-lab/jobdesk)（測試與重工作的佇列，CLAUDE.md 規則 3）。Python 依賴宣告在 `pyproject.toml`（hw-console 的 `hwc` 以 git rev 釘在 `[tool.uv.sources]`）、鎖在 `uv.lock`；前端依賴鎖在 `package-lock.json`。
 
 ```bash
-npm run bootstrap      # 一條指令：uv sync --frozen + npm ci + 生成物（先從公開 release `products` 下載、sha256 驗證、判定新鮮；再從 felix 取；取不到就停下 rc=1 並印修法，bootstrap 不自建（#891））；tools/bootstrap.sh，發布見 `.github/workflows/products.yml`
-uv sync --frozen       # （bootstrap 已做）Python 3.13 環境，照 uv.lock 不解析新版本
-npm ci                 # （bootstrap 已做）前端／viewer 依賴，照 package-lock.json
-make -C firmware/g474 test  # G474 韌體 core 的主機單元測試（C99，無 HAL；build/fwtest）
-npm run fw:build       # 建置 DRG ST-10 韌體（PlatformIO 6.1.19 由 uvx 取得，平台與工具鏈版本鎖在 platformio.ini；tools/pio.sh）；燒錄見 firmware/g474/flash.sh（DFU 本身）；有 hub 在跑的燒錄走 `sh tools/fw-flash.sh <bin>`：先（驅動器開著時）`move --target home`，再 `fw settle`（放開、等靜止、寫下靜止姿態；沒有 hub 就報 NOT SETTLED 照燒），再停 hub、燒、起 hub（#938：每次重置都斷驅動器的電，下垂中的腿事後整圈無法判定）；停 hub 到起 hub 這段在自己的 session 跑、忽略 HUP/INT/TERM/PIPE、輸出寫 `$SP2_STATE_DIR/fw-flash/last.log`，呼叫端被殺也會燒完並起 hub（#954）；被 SIGKILL／斷電切斷時留下 `fw-flash/pending`，之後不帶參數跑 `sh tools/fw-flash.sh` 會重燒記下的映像並起 hub
-npm run assets         # 全部生成物：build（STEP → model.glb／collision.npz／stewart.xml…）→ display（model_display.glb）→ servo → space → delivery；重運算一律送 felix：`sh tools/run.sh 6 npm run assets`（[`docs/compute.md`](docs/compute.md)）
-npm run test:changed   # 合併後範圍檢查（不擋合併）：node 全部 + 距離 2 的 pytest（送 felix）；全套 npm test 不跑，除非使用者要求（規則 8）
-npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/script.html（Routine 規劃頁）、/（轉到操作頁）、/agent.html（agent 的唯讀頁）
+npm run bootstrap          # uv sync --frozen、npm ci、取得新鮮的生成物；來源的順序與取不到時的修法見 tools/bootstrap.sh 檔頭
+sh deploy/build-rtcore.sh  # sp2-daemon（hub 唯一的執行器）；快取已有同一 key 的建置就不重建
+npm run serve              # 本機 hub（emu）；啟動行印出網址，操作頁是 /control.html
 ```
 
-其他入口（指令全表見 [`docs/workflow.md`](docs/workflow.md)）：
+之後的指令（跑測試、lint、推進 main、部署、實機）在 [`CLAUDE.md`](CLAUDE.md) §4；每個指令的完整說明（生成物、動作空間、Balance 評估、錄製、預覽）在 [`docs/workflow.md`](docs/workflow.md)；韌體建置在 [`docs/hardware/controller-g474.md`](docs/hardware/controller-g474.md) §8，燒錄只經 `tools/fw-flash.sh`（用法在檔頭）。
 
-- **Balance**：`uv run python -m evals.scenarios`（五種擾動）、`uv run python -m evals.montecarlo -n 200`（隨機擾動；[`docs/balance-limits.md`](docs/balance-limits.md)）。
-- **動作空間認證**：`npm run space`（`motion_space.json`；認證規則見 [`docs/decisions.md`](docs/decisions.md) ADR-0006）。
-- **F5 送達**：`npm run delivery`（模擬機器上量抖動 → web/assets/delivery.json（生成物）；韌體規格 [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md)）。
-- **找球（相機）**：`vision/detect.py`（[`docs/hardware/camera.md`](docs/hardware/camera.md)）。
-- **崩潰回報**：`deploy/crashreport.sh`，由 `deploy/sp2-host.sh` 在非停止的異常結束時呼叫（[`docs/entrypoints.md`](docs/entrypoints.md)）。
-
-四個頁面，操作分開，各自一份場景：
-
-- **`/control.html`：Playground（使用者操作頁，`/` 也轉到這裡）**。打開時只觀看，按下命令才取得租約；上方可切換 SIM／REAL。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/ops.json`）。主機 hub（`npm run serve`，Python＋`sp2-daemon`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形、`sp2-daemon` 以 800 Hz 送曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
-- **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`<state>/runs/`，預設 `design/out/runs/`），UI 只加在這頁與另兩個操作頁。
-- **`/script.html`：Routine 規劃頁**。選生成器（`sweep`／`waypoints`／`brown`／`wave`／`excite`）與參數，主機編譯成不可變的動作（取樣表＋雜湊 id），看預覽與曲柄檢查，存檔；此頁只規劃，不下令給機器。動作是不可改的「編譯檔」：另一個幅度就編譯成另一個動作（id 涵蓋編譯時的條件）。要跑：操作頁 Script 卡選已存的動作、Run（沒有參數；主機先帶平台回 home，條件不符就先重判一次）；每次執行都錄製並掛在該動作底下，Recorder 也列出尚未執行的動作。與操作頁同一個 hub 與租約。
-- **`/agent.html`：agent 頁**，純觀看，沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
+四個頁面，操作分開，各自一份場景：`/control.html`（操作頁，`/` 也轉到這裡）、`/replay.html`（回放）、`/script.html`（Routine 規劃）、`/agent.html`（agent 唯讀）。各頁的角色、常駐的 hub 與埠見 [`docs/entrypoints.md`](docs/entrypoints.md)，行為與 agent 頁的 API 見 [`docs/architecture.md`](docs/architecture.md)。
 
 ## 現況
 

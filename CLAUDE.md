@@ -4,11 +4,11 @@
 
 ## 0. 三分鐘上手
 
-- **專案**：第二代 Stewart 平台（6-RSS）。Shapr3D STEP → Python CAD pipeline → MuJoCo 模擬 → 主機 `host/`（唯一擁有機器的行程）→ 四個瀏覽器頁面。機構從零設計，**不照搬 1.0**（`~/project/max-physical-lab/stewart-platform`，無程式碼相依；知識在 [`docs/hardware/`](docs/hardware/README.md)）。
+- **專案**：第二代 Stewart 平台（腿的關節拓撲只寫在 [`docs/mechanism.md`](docs/mechanism.md)〈拓撲〉）。Shapr3D STEP → Python CAD pipeline → MuJoCo 模擬 → 主機 `host/`（唯一擁有機器的行程）→ 四個瀏覽器頁面。機構從零設計，**不照搬 1.0**（`~/project/max-physical-lab/stewart-platform`，無程式碼相依；知識在 [`docs/hardware/`](docs/hardware/README.md)）。
 - **先讀**：[`docs/architecture.md`](docs/architecture.md)、[`docs/mechanism.md`](docs/mechanism.md)；頁面與埠：[`docs/entrypoints.md`](docs/entrypoints.md)。
 - **幾何**：建置曲柄 108.6 mm（真相源 `cad/hardware.json` `crank_len`，經 rig JSON 實現）；CAD 原為 68.8 mm，幾何從 CAD 量、不照搬 1.0 的 73 mm。
 - **馬達已定**：MKS SERVO42D（使用者 2026-10-18）；模擬用 42D 實測擬合模型。
-- **瀏覽器 viewer、FK、服務骨架在 hw-console**（`hwc`，git rev pin 在 `pyproject.toml`）：改它要在 hw-console 做、過它的閘、commit 進它的 main，再升 pin（流程：[`docs/workflow.md`](docs/workflow.md#推送閘)）。
+- **瀏覽器 viewer、FK、服務骨架在 hw-console**（`hwc`；依賴宣告在 `pyproject.toml`，git rev 釘在它的 `[tool.uv.sources]`）：改它要在 hw-console 做、過它的閘、commit 進它的 main，再升 pin（流程：[`docs/workflow.md`](docs/workflow.md#推送閘)）。
 
 ## 1. 目前計畫（12-17 起，依序）
 
