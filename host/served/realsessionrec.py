@@ -82,7 +82,8 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
         raise ValueError("rec start: no device is plugged in: there is nothing to record")
     name = name or realrecord.stamp_name(str(live.spec), "session")
     label = label or f"{live.spec} machine: session"
-    rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec), **(owner or {})})
+    meta = {"kind": "session", "machine": str(live.spec), **(owner or {})}
+    rec = realrecord.ServedRecording(name, label, meta, taken=live.recs.names())
     rec.await_kind = "rec_start"  # the tape begins at the marker logged after the attach (#557)
     # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
     with handover(live, s) as given, live.swap, s.runner.lock:
@@ -244,7 +245,7 @@ def roll_auto(live, last) -> None:
 def _free_name(live) -> str:
     """A stamped name no recording has (the stamp is to the second: a segment that follows a short explicit one can fall in the same second)."""
     base = realrecord.stamp_name(str(live.spec), AUTO)
-    taken = live.recs.saving | {r.name for r in (live.recs.session_rec, live.recs.recording) if r is not None}
+    taken = live.recs.names()
     name, k = base, 1
     while name in taken or realrecord.doc_path(name).exists():
         k += 1

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from host.served import realhold, realmodes, realrecord, realsessionrec, runfiles
+from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec, runfiles
 from host.served.realmodes import Plan, Request
 from host.served.realmove import Go
 from host.session.host import Hold
@@ -190,6 +190,38 @@ def test_a_trial_refused_for_the_session_recording_ends_nothing(served):
     with pytest.raises(ValueError, match="the session recording session is on"):
         served.trial("two")
     assert not served.ends and served.live.trials.trial is first
+
+
+def test_a_trial_under_the_name_of_the_one_it_would_replace_is_refused_and_ends_nothing(served):
+    """One name is one tape: the first run's would be written under it, and the second's lost at its end."""
+    served.trial("one")
+    first = served.live.trials.trial
+    with pytest.raises(ValueError, match="one.*being taken or written"):
+        served.trial("one")
+    assert not served.ends and served.live.trials.trial is first and served.tapped() == "one"
+
+
+def _a_trial(served) -> None:
+    served.trial("one")
+
+
+def _a_session(served) -> None:
+    realsessionrec.start(served.live, "one", None)
+
+
+def _a_routine(served) -> None:
+    loaded = SimpleNamespace(name="r", params={}, meta={}, script=lambda: SimpleNamespace(label="a routine"))
+    served.patch.setattr(realcmd.routinerun, "resolve", lambda msg: loaded)
+    realcmd.record(served.live, 1, {"type": "script", "routine": "r", "record": "one"})
+
+
+@pytest.mark.parametrize("start", [_a_trial, _a_session, _a_routine])
+def test_a_name_whose_tape_is_being_written_is_refused(served, start):
+    """Its files are not there yet: only the host knows that it is taken."""
+    served.live.recs.saving.add("one")
+    with pytest.raises(ValueError, match="one.*being taken or written"):
+        start(served)
+    assert served.live.recs.session_rec is None and served.tapped() is None
 
 
 def test_a_session_that_goes_during_a_move_leaves_its_end_to_the_watchdog(served):
