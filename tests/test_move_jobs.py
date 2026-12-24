@@ -26,7 +26,7 @@ from tests.built import home, rig
 from tests.livestub import LeaseStub, host_stub, live_stub, real_live, resting_machine, session_stub, stops_for
 
 BY = {"page": 1, "role": "agent"}
-TARGET = [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]
+TARGET = [0.0, 0.0, 30.0, 0.0, 0.0, 0.0]
 
 
 def _intent(j: jobs.Journal, go=None, target=TARGET) -> Go:
