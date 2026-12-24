@@ -8,7 +8,7 @@ import pytest
 
 from bench import ballrun
 from control.balancer import Balancer
-from evals import scenarios
+from evals import scenarios, servedbalance
 from host.session.simtrial import lag
 from host.tapes.runlog import Health, RunLog
 from host.tapes.tape import TapeFile
@@ -48,3 +48,20 @@ def test_a_run_counts_the_rail_by_where_the_ball_is_on_the_plate_in_the_frames_t
     rig = {"platform": {"center": [0.0, 0.0, 0.0], "radius": 140.0}}
     got = ballrun.analyse("x", cast(Camera, None), rig, 33.5)[0].doc["rail"]
     assert got["contacts"] == 1 and got["secs"] == pytest.approx(1.15, abs=0.05), got
+
+
+@pytest.mark.parametrize("told", [True, False], ids=["put down", "an older tape"])
+def test_a_served_trials_sway_is_the_held_balls_and_not_of_the_ball_being_put_down(monkeypatch, told: bool) -> None:
+    """The plate sways by 1 deg at 2 Hz for 20 s, then goes to rest under the ball for 5 s: without the tape's `put_down` those 5 s count as held."""
+    t = np.arange(0.0, 25.0, 0.005)
+    setpoint = np.zeros((len(t), 6))
+    setpoint[:, 3] = np.where(t < 20.0, np.sin(2 * np.pi * 2.0 * t), 0.0)
+    none, six = np.zeros(0), np.zeros((0, 6))
+    run = RunLog(t, six, setpoint, six, none, six, none, [], Health.absent())
+    ball = {"off": [[0.0, 0.0, 0.0]], "secs": 20.0, "score": {"settle_s": 0.0}}
+    down = [{"type": "log", "what": "put_down", "t": 20.0, "fields": {}}] if told else []
+    file = TapeFile("x.tape", {"meta": {"ball": ball}}, end={"ended": "done"}, events=down)
+    monkeypatch.setattr(RunLog, "read_tape", lambda _: (run, file))
+    got = servedbalance.read(Path("x.tape"), 20.0)
+    held = got["sway_deg"] == pytest.approx(1.0, abs=0.02) and got["sway_hz"] == pytest.approx(2.0, abs=0.05)
+    assert got["ok"] and held is told, got
