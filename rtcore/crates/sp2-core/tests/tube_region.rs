@@ -769,3 +769,138 @@ fn the_region_s_distance_bounds_the_distance_to_a_certified_pose() {
         assert!(best <= d + 0.6, "{x:?}: {best} mm away, said {d}");
     }
 }
+
+fn zz_search() {
+    let tape = Tape::load();
+    let level = tape.tilted(0.0, 0.0);
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut fastest = 0.0f64;
+    let mut worst: Vec<(f64, String)> = Vec::new();
+    let mut ends: std::collections::BTreeMap<String, u32> = Default::default();
+    for seed in zz_seeds() {
+        let u = |n: u32| {
+            let z = u64::from(seed) * 0x9E37_79B9_7F4A_7C15 ^ u64::from(n).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            let z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let hold = [0.0, 0.0, 0.05, 0.1, 0.15][(u(90) * 5.0) as usize];
+        let (dir, lean, rate, last) = (u(91) * std::f64::consts::TAU, 6.0 + 14.0 * u(92), 2.0 + 4.0 * u(93), 0.3 + 0.6 * u(94));
+        let which = (u(95) * 5.0) as usize;
+        let swing: Vec<_> = (0..(last * STREAM_HZ) as u32).map(|k| f64::from(k) / STREAM_HZ)
+            .map(|t| { let l = lean * (rate * t).sin(); (t, tape.tilted(l * dir.cos(), l * dir.sin())) }).collect();
+        let stream: Vec<_> = (0..(2.0 * STREAM_HZ) as u32).map(|k| f64::from(k) / STREAM_HZ).map(|t| {
+            let room = [25.0, 25.0, 12.0, 9.0, 9.0, 9.0];
+            let n = if hold > 0.0 { (t / hold).floor() as u32 } else { 0 };
+            (t, std::array::from_fn(|i| level[i] + room[i] * if hold > 0.0 { 2.0 * u(100 + 10 * n + i as u32) - 1.0 }
+                else { (std::f64::consts::TAU * ((0.3 + 1.3 * u(10 + i as u32)) * t + u(20 + i as u32))).sin() }))
+        }).scan(level, |last, (t, p): (f64, P)| { if tape.ik.solve(&p, None, None).is_ok() { *last = p; } Some((t, *last)) }).collect();
+        let (spaced, _, spacing) = spacings()[which];
+        let what = format!("seed {seed}, hold {hold}, {spaced}");
+        let mut b = Bench::at(tape.ik, &level);
+        b.say(Some(tape.region()));
+        b.play_at(&swing, spacing);
+        b.say(None);
+        b.peak = 0.0;
+        let (mut stood, mut fast) = (false, 0.0f64);
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let (t0, mut next, mut out) = (b.t, 0, None);
+            let mut k = 0;
+            while next < stream.len() {
+                let dt = spacing(k);
+                while next < stream.len() && stream[next].0 <= b.t + dt - t0 { b.send(stream[next].1); next += 1; }
+                let (was, q) = (b.eng.setpoint, b.q);
+                out = Some(b.tick_after(dt, BoardState::On));
+                k += 1;
+                let turned = b.q.iter().zip(&q).map(|(a, b)| (a - b).abs().to_degrees() / dt).fold(0.0, f64::max);
+                let _ = was;
+                if !zz_limited() { stood = true; }
+                if !stood { fast = fast.max(turned * dt); }
+            }
+            out.unwrap()
+        }));
+        fastest = fastest.max(fast);
+        let end = match r {
+            Ok(o) => format!("ran, short {} unverified {}", o.crank_shortfalls, o.crank_unverified),
+            Err(e) => format!("stood {stood}, {spaced}, hold {hold}: {}", e.downcast_ref::<String>().map_or("?", |s| &s[..s.len().min(60)])),
+        };
+        *ends.entry(end).or_default() += 1;
+        worst.push((b.peak, what));
+    }
+    worst.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for w in &worst[..12] { println!("{:.0} {}", w.0, w.1); }
+    println!("longest step before it first stood: {fastest:.4} deg of {:.4}", sp2_core::tag_grid::V_G * filter_spacing_window(800.0).1);
+    println!("over the budget: {}", worst.iter().filter(|w| w.0 > A_G).count());
+    for (e, n) in ends { println!("{n} {e}"); }
+}
+
+fn zz_cone() {
+    let tape = Tape::load();
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut ends: std::collections::BTreeMap<String, u32> = Default::default();
+    let (mut fastest, mut read) = ((0.0f64, 0u32), (0.0f64, 0u32));
+    let mut late = 0.0;
+    for seed in zz_seeds() {
+        let u = |n: u32| {
+            let z = u64::from(seed) * 0x9E37_79B9_7F4A_7C15 ^ u64::from(n).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            let z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let hold = 0.03 * 12f64.powf(u(90));
+        let edge = u(91) < 0.6;
+        let (_, _, spacing) = spacings()[(u(95) * 5.0) as usize];
+        let mut b = Bench::at(tape.ik, &tape.tilted(0.0, 0.0));
+        b.say(Some(tape.region()));
+        let (mut fast, mut out, mut sent, mut k, t0) = (0.0f64, None, -1.0, 0, b.t);
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            while b.t - t0 < 2.5 {
+                let t = b.t - t0;
+                if (t * STREAM_HZ).floor() > sent {
+                    sent = (t * STREAM_HZ).floor();
+                    let n = (t / hold).floor() as u32;
+                    let lean = tape.cap_deg * if edge { 1.0 } else { u(200 + 2 * n).sqrt() };
+                    let turn = u(201 + 2 * n) * std::f64::consts::TAU;
+                    b.send(tape.tilted(lean * turn.cos(), lean * turn.sin()));
+                }
+                let (was, dt) = (b.q, spacing(k));
+                out = Some(b.tick_after(dt, BoardState::On));
+                k += 1;
+                fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+            }
+            out.unwrap()
+        }));
+        if fast > fastest.0 { fastest = (fast, seed); }
+        if b.peak > read.0 { read = (b.peak, seed); }
+        late += fast;
+        let end = match r {
+            Ok(o) => format!("ran, short {} unverified {} exits {}", o.crank_shortfalls, o.crank_unverified, o.tube_exits),
+            Err(e) => format!("seed {seed}, {}", e.downcast_ref::<String>().map_or("?", |s| &s[..s.len().min(60)])),
+        };
+        *ends.entry(end).or_default() += 1;
+    }
+    println!("in the cone: longest step {:.4} deg (seed {}), mean of the longest {:.3}, reading {:.0} (seed {})", fastest.0, fastest.1, late / zz_seeds().count() as f64, read.0, read.1);
+    for (e, n) in ends { println!("{n} {e}"); }
+}
+/// ZZ=from,count
+fn zz_seeds() -> std::ops::Range<u32> {
+    let z = std::env::var("ZZ").unwrap();
+    let (from, n) = z.split_once(',').unwrap();
+    let from: u32 = from.parse().unwrap();
+    from..from + n.parse::<u32>().unwrap()
+}
+fn zz_limited() -> bool {
+    sp2_core::engine::crank_check::LIMITED.load(std::sync::atomic::Ordering::Relaxed)
+}
+#[test]
+fn zz_run_cone() {
+    if std::env::var("ZZ").is_ok() {
+        zz_cone();
+    }
+}
+#[test]
+fn zz_run_takeover() {
+    if std::env::var("ZZ").is_ok() {
+        zz_search();
+    }
+}

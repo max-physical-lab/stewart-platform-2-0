@@ -302,6 +302,7 @@ impl PoseFilter {
         inner: &dyn CrankMap,
         work_ik: u64,
     ) -> [f64; LEGS] {
+        LIMITED.store(self.speed.is_finite(), std::sync::atomic::Ordering::Relaxed);
         let Some(p) = self.propose(target, dt) else {
             return self.x;
         };
@@ -630,3 +631,5 @@ fn next_hist(prior: &Hist, q: [f64; LEGS], dt: f64) -> Hist {
         dt,
     }
 }
+
+pub static LIMITED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
