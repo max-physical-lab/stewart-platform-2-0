@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.base.refused import HOST_STALLED, LOOK_STALE, refused_for
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
 from host.rtclient.protocol import TELEMETRY_BYTES, decode_telemetry
@@ -43,6 +44,7 @@ def _stall_live(monkeypatch, kind: str, ago: float, ms: float):
 def test_a_300_ms_stall_refuses_a_driving_verb_and_says_when_it_is_over(monkeypatch):
     why = zerogate.drive_gate(_stall_live(monkeypatch, "real", 10.0, 300.0))
     assert why is not None and "300 ms (sp2-daemon)" in why and "10 s ago" in why and "until 50 s from now" in why
+    assert refused_for("move", why).code == HOST_STALLED
 
 
 @pytest.mark.parametrize("ago, ms", [(10.0, 240.0), (61.0, 8850.0)])
@@ -99,6 +101,7 @@ def test_what_a_refusal_and_the_tilt_watch_say_of_motion_is_so():
     live.session.machine.zeros_unverified = "zeros unverified: a test"
     why = zerogate.drive_gate(live)
     assert why is not None and "nothing moves" in why and "moves each leg" not in why
+    assert refused_for("move", why).code is None  # (a doubted zero does not pass by itself)
     assert "# moves the platform" in tiltwatch.REMEASURE
 
 
@@ -120,6 +123,7 @@ def test_a_motion_from_rest_needs_a_fresh_verdict_and_asks_for_the_look(monkeypa
     now[0] += consistency.FRESH_S + 1.0
     why = live.consistency.refusal(live)
     assert why is not None and "31 s old" in why and "again in a moment" in why and asked == [1]
+    assert refused_for("move", why).code == LOOK_STALE
 
 
 def test_nothing_is_refused_where_no_watch_can_look_or_while_something_drives(monkeypatch):

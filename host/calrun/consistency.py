@@ -19,6 +19,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from host.base.refused import LOOK_STALE, Reason
 from host.session.basicmodes import at_rest
 
 CAMERA, IMU = "camera", "imu"
@@ -82,7 +83,10 @@ class Consistency:
         if not installing:
             kick(live)
         age = "no watch has agreed yet" if v["age_s"] is None else f"the last agreeing look is {v['age_s']:.0f} s old"
-        return f"the encoders, IMU and camera are not freshly checked ({age}, at most {FRESH_S:.0f} s); a look is asked for: send it again in a moment"
+        return Reason(
+            f"the encoders, IMU and camera are not freshly checked ({age}, at most {FRESH_S:.0f} s); a look is asked for: send it again in a moment",
+            LOOK_STALE,
+        )
 
 
 def blind(live: Any) -> str | None:

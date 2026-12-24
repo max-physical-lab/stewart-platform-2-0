@@ -19,7 +19,7 @@ import numpy as np
 from host.base import tracking
 from host.base.linkvocab import LinkError
 from host.base.poseio import as_pose
-from host.base.refused import Refused
+from host.base.refused import Refused, refused_for
 from host.base.rigdata import MOVE_SPEED, PLATFORM
 from host.cal import zerogate
 from host.link.reads import READ_FRESH
@@ -162,7 +162,7 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
         if (
             not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
         ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
-            raise ValueError(f"move: {why}")
+            raise refused_for("move", why)
         with s.runner.lock:
             since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
         walks = watch.worker = certify.planner(p.signature)
