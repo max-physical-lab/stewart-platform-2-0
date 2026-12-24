@@ -222,6 +222,32 @@ cbl-pair1 cmd cloud/cbl-probe cbl-pair1 sh review/cbl2.sh cc94cacef old:ends 0 2
 cbl-pair2 cmd cloud/cbl-probe cbl-pair2 sh review/cbl2.sh cc94cacef old:ends 2400 2400 old:take 2000 2000
 cbl-fam1 cmd cloud/cbl-probe cbl-fam1 sh review/cbl2.sh cc94cacef into 0 1100 leave 0 900 lean 0 900
 cbl-fam2 cmd cloud/cbl-probe cbl-fam2 sh review/cbl2.sh cc94cacef drop 0 1100 hop 0 700 frames 0 1100
+cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
+cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
+cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
+cbm-suite cmd cone-bound cbm-suite sh tools/rust-test.sh --release -p sp2-core
+cbm-b2 cmd cloud/cbm-probe cbm-b2 sh review/cbm/cbm.sh here bound curvature -22.0546 23.61 & sleep 60; ./review/cbm/target/release/bound curvature -18.8548 23.22 & ./review/cbm/target/release/bound curvature -22.0546 12 & ./review/cbm/target/release/bound curvature -18.8548 12 & wait
+cbm-h2 cmd cloud/cbm-probe cbm-h2 sh review/cbm/cbm.sh here hunt arc 120 2; ./review/cbm/target/release/hunt read 120 2
+cbm-h3 cmd cloud/cbm-probe cbm-h3 sh review/cbm/cbm.sh here hunt inst 120 3; ./review/cbm/target/release/hunt work 120 3
+cbm-h4 cmd cloud/cbm-probe cbm-h4 sh review/cbm/cbm.sh here hunt chain 120 4; ./review/cbm/target/release/hunt chain 120 5
+cbm-h5 cmd cloud/cbm-probe cbm-h5 sh review/cbm/cbm.sh 30e447837 hunt far 70 1; ./review/cbm/target/release/hunt play 100 1; ./review/cbm/target/release/hunt read 70 2
+cbm-h6 cmd cloud/cbm-probe cbm-h6 export PIV=-22.0546 CAP=23.61; sh review/cbm/cbm.sh here hunt far 70 6; ./review/cbm/target/release/hunt read 80 6; ./review/cbm/target/release/hunt work 80 6
+cbm-mh1 cmd cloud/cbm-probe cbm-mh1 python3 review/cbm/mutants.py run hand 1 4; python3 review/cbm/mutants.py run hand 2 4; python3 review/cbm/mutants.py run hand 3 4
+cbm-mo0 cmd cloud/cbm-probe cbm-mo0 python3 review/cbm/mutants.py run ops 0 10
+cbm-mo1 cmd cloud/cbm-probe cbm-mo1 python3 review/cbm/mutants.py run ops 1 10
+cbm-mo2 cmd cloud/cbm-probe cbm-mo2 python3 review/cbm/mutants.py run ops 2 10
+cbm-mo3 cmd cloud/cbm-probe cbm-mo3 python3 review/cbm/mutants.py run ops 3 10
+cbm-mo4 cmd cloud/cbm-probe cbm-mo4 python3 review/cbm/mutants.py run ops 4 10
+cbm-mo5 cmd cloud/cbm-probe cbm-mo5 python3 review/cbm/mutants.py run ops 5 10
+cbm-mo6 cmd cloud/cbm-probe cbm-mo6 python3 review/cbm/mutants.py run ops 6 10
+cbm-mo7 cmd cloud/cbm-probe cbm-mo7 python3 review/cbm/mutants.py run ops 7 10
+cbm-mo8 cmd cloud/cbm-probe cbm-mo8 python3 review/cbm/mutants.py run ops 8 10
+cbm-mo9 cmd cloud/cbm-probe cbm-mo9 python3 review/cbm/mutants.py run ops 9 10
+cbm-a-cone cmd cone-bound-search cbm-a-cone sh review/judge.sh b7ee6d3ec adv cone 700000 1500
+cbm-a-law cmd cone-bound-search cbm-a-law sh review/judge.sh b7ee6d3ec adv law 700000 1200
+cbm-a-late cmd cone-bound-search cbm-a-late sh review/judge.sh b7ee6d3ec adv late 700000 1200
+cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
+cbm-a-nudge cmd cone-bound-search cbm-a-nudge sh review/judge.sh b7ee6d3ec adv nudge 700000 800
 cb2-lint cmd camera-beat cb2-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; npm run lint > $OUT/lint.txt 2>&1; echo lint rc $?; tail -5 $OUT/lint.txt; sh tools/node-test.sh tests/*.test.mjs > $OUT/node.txt 2>&1; echo node rc $?; tail -9 $OUT/node.txt
 cb2-mut0 cmd camera-beat-x cb2-mut0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 3 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
 cb2-mut1 cmd camera-beat-x cb2-mut1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 1 3 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
@@ -363,32 +389,6 @@ hb-p1-3 cmd cloud/law-held-b-p1 hb-p1-3 export SP2_NO_JOBDESK='cloud session: no
 hb-p1-4 cmd cloud/law-held-b-p1 hb-p1-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main H,F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-p1-5 cmd cloud/law-held-b-p1 hb-p1-5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main G1,G3,H3,F2 0-9 free,old,hold -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-p1-6 cmd cloud/law-held-b-p1 hb-p1-6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main F7,F8,F9,F10,F11,F12,F13,F15 0-9 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
-cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
-cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
-cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
-cbm-suite cmd cone-bound cbm-suite sh tools/rust-test.sh --release -p sp2-core
-cbm-b2 cmd cloud/cbm-probe cbm-b2 sh review/cbm/cbm.sh here bound curvature -22.0546 23.61 & sleep 60; ./review/cbm/target/release/bound curvature -18.8548 23.22 & ./review/cbm/target/release/bound curvature -22.0546 12 & ./review/cbm/target/release/bound curvature -18.8548 12 & wait
-cbm-h2 cmd cloud/cbm-probe cbm-h2 sh review/cbm/cbm.sh here hunt arc 120 2; ./review/cbm/target/release/hunt read 120 2
-cbm-h3 cmd cloud/cbm-probe cbm-h3 sh review/cbm/cbm.sh here hunt inst 120 3; ./review/cbm/target/release/hunt work 120 3
-cbm-h4 cmd cloud/cbm-probe cbm-h4 sh review/cbm/cbm.sh here hunt chain 120 4; ./review/cbm/target/release/hunt chain 120 5
-cbm-h5 cmd cloud/cbm-probe cbm-h5 sh review/cbm/cbm.sh 30e447837 hunt far 70 1; ./review/cbm/target/release/hunt play 100 1; ./review/cbm/target/release/hunt read 70 2
-cbm-h6 cmd cloud/cbm-probe cbm-h6 export PIV=-22.0546 CAP=23.61; sh review/cbm/cbm.sh here hunt far 70 6; ./review/cbm/target/release/hunt read 80 6; ./review/cbm/target/release/hunt work 80 6
-cbm-mh1 cmd cloud/cbm-probe cbm-mh1 python3 review/cbm/mutants.py run hand 1 4; python3 review/cbm/mutants.py run hand 2 4; python3 review/cbm/mutants.py run hand 3 4
-cbm-mo0 cmd cloud/cbm-probe cbm-mo0 python3 review/cbm/mutants.py run ops 0 10
-cbm-mo1 cmd cloud/cbm-probe cbm-mo1 python3 review/cbm/mutants.py run ops 1 10
-cbm-mo2 cmd cloud/cbm-probe cbm-mo2 python3 review/cbm/mutants.py run ops 2 10
-cbm-mo3 cmd cloud/cbm-probe cbm-mo3 python3 review/cbm/mutants.py run ops 3 10
-cbm-mo4 cmd cloud/cbm-probe cbm-mo4 python3 review/cbm/mutants.py run ops 4 10
-cbm-mo5 cmd cloud/cbm-probe cbm-mo5 python3 review/cbm/mutants.py run ops 5 10
-cbm-mo6 cmd cloud/cbm-probe cbm-mo6 python3 review/cbm/mutants.py run ops 6 10
-cbm-mo7 cmd cloud/cbm-probe cbm-mo7 python3 review/cbm/mutants.py run ops 7 10
-cbm-mo8 cmd cloud/cbm-probe cbm-mo8 python3 review/cbm/mutants.py run ops 8 10
-cbm-mo9 cmd cloud/cbm-probe cbm-mo9 python3 review/cbm/mutants.py run ops 9 10
-cbm-a-cone cmd cone-bound-search cbm-a-cone sh review/judge.sh b7ee6d3ec adv cone 700000 1500
-cbm-a-law cmd cone-bound-search cbm-a-law sh review/judge.sh b7ee6d3ec adv law 700000 1200
-cbm-a-late cmd cone-bound-search cbm-a-late sh review/judge.sh b7ee6d3ec adv late 700000 1200
-cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
-cbm-a-nudge cmd cone-bound-search cbm-a-nudge sh review/judge.sh b7ee6d3ec adv nudge 700000 800
 cb1-lint cmd camera-beat cb1-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; npm run lint > $OUT/lint.txt 2>&1; echo lint rc $?; tail -5 $OUT/lint.txt
 cb1-core0 cmd camera-beat cb1-core0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' balance_start caljobs_pure camd camd_clock camd_png camd_video camdrecord camera_owner camtape deploy_gate deploy_launcher frozen_consumers hubenv ident_boardcal imurec_wide judge_lazy one_implementation readhist_clock recalibrate remote_sensor sense_emu thread_qos verbs vision_latency vision_plate visioncal visiontrim | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
 cb1-core1 cmd camera-beat cb1-core1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' ballrun caljobs_stop camd_age camd_lazy camd_uds camd_wait camera_hold camproxy deploy_felix deploy_info deploy_scripts geomjudge_stickers hubs import_cycles job_stopped_contract modegate_reads paths real_camera_fault_emu recvideo sense_ball stop_hung_camd uvc verbs_parity vision_markers vision_still visionstream zerocheck | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
