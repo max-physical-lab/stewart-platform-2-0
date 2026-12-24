@@ -31,6 +31,10 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+srec-red-unit cmd cloud/served-record-red srec-red-unit sh probe.sh $OUT unit
+srec-green-emu cmd cloud/served-record-green srec-green-emu sh probe.sh $OUT emu
+srec-green-r0 cmd cloud/served-record-green srec-green-r0 sh probe.sh $OUT reach 0 2
+srec-green-r1 cmd cloud/served-record-green srec-green-r1 sh probe.sh $OUT reach 1 2
 calm-loss2 cmd cloud/calm-loss calm-loss2 sh review-scripts/calm/loss.sh 6 c6fc8a416 "now,last 150,aged,sent,sent-in,sent-in 0,sent0-in"
 cj1-mut cmd cloud-judge-proof cj1-mut uv run python mut6.py
 calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
