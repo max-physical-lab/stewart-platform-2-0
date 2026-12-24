@@ -1,5 +1,5 @@
 """LAB. Ball tests on the served emulated machine (host, sp2-daemon's engine, the board's own firmware), one hub a ball, several tests on it.
-python lab/hub.py LAW TESTS SEED TRUTH [--scale 0.5] -o FILE    LAW as lab/tilt.py's; R: 20 s of balance at the centre"""
+python lab/hub.py LAW TESTS SEED TRUTH [--scale 0.5] -o FILE    LAW as lab/tilt.py's; R, R2, ..: 20 s of balance at the centre; TRUTH a ball of hw/ball.py, more of it after a colon (tennis:relief=0)"""
 import argparse, json, os, sys, time
 from collections import Counter
 from pathlib import Path
@@ -37,7 +37,7 @@ def read(file, test, keep):
     np.savez_compressed(keep, t=t[::4].astype(np.float64), pose=sp[::4, 3:5].astype(np.float32), ball=np.array([[x if x is not None else np.nan for x in q[:3]] for q in off], float) if off else np.zeros((0, 3)))
     w = (tt > tt[-1] - 14) & (tt < tt[-1] - 4) if len(tt) else []
     return {"ended": end.get("ended"), "events": dict(ev), "tilt_v": [float(np.sqrt(np.mean(tv**2))), float(np.percentile(tv, 99)), float(tv.max())],
-            "crank_v": [float(np.sqrt(np.mean(qd**2))), float(np.abs(qd).max())], "clip_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.985 * 74.3)), "near_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.9 * 74.3)), "crank_v_mid": float(np.sqrt(np.mean(qd[w] ** 2))) if test == "R" else None,
+            "crank_v": [float(np.sqrt(np.mean(qd**2))), float(np.abs(qd).max())], "clip_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.985 * 74.3)), "near_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.9 * 74.3)), "crank_v_mid": float(np.sqrt(np.mean(qd[w] ** 2))) if test[0] == "R" else None,
             "lean": max(float(lean(p)) for p in sp[::8]), "late_pct": round(100 * loop["overruns"] / loop["ticks"], 3) if loop else None, "late": not loop.get("valid", False)}
 
 
@@ -53,7 +53,8 @@ def main():
         os.environ["TILT_LAB"] = nums
     build_daemon()
     seed = int(a.seed)
-    truth = f"rand:{seed}" if a.truth == "rand" else f"{a.truth}:relief_seed={seed}"
+    head, _, more = a.truth.partition(":")
+    truth = f"rand:{seed}" if head == "rand" else f"{head}:relief_seed={seed}" + (f",{more}" if more else "")
     out = open(a.o, "a")
     t0 = time.time()
     with Hub(free_port(), a.scale, ("--truth-ball", truth)) as hub:
@@ -64,14 +65,14 @@ def main():
             name = f"lab-{test}-{seed}"
             try:
                 told(hub, "sim", "place", "xy=0,0")
-                words = ["--secs", "20"] if test == "R" else ["--test", test, "--seed", str(seed)]
+                words = ["--secs", "20"] if test[0] == "R" else ["--test", test, "--seed", str(seed)]
                 said = hub.cli("mode", "balance", *words, "--record", name, *(["--ctl", ctl] if ctl else []), timeout=400)
                 res = said.get("result") or {}
                 trial = res.get("trial") or {}
                 v = trial.get("test") or {}
                 row |= {"said": {k: x for k, x in v.items() if k not in ("checks",)}, "err": said.get("error"), "limits": res.get("limits") or trial.get("limits")}
                 file = tape_file(name, hub.state_dir / "tapes")
-                row |= read(file, test, f"{os.path.dirname(a.o)}/{a.law.replace(chr(124), chr(43))}-{test}-{a.truth}-{seed}") if file.is_file() else {"error": "no recording"}
+                row |= read(file, test, f"{os.path.dirname(a.o)}/{a.law.replace(chr(124), chr(43))}-{test}-{a.truth.replace(":", "+").replace(",", "+")}-{seed}") if file.is_file() else {"error": "no recording"}
             except (RuntimeError, TimeoutError, OSError, ValueError, KeyError) as e:
                 row["error"] = f"{type(e).__name__}: {e}"[:400]
             out.write(json.dumps(row, default=float) + "\n")
