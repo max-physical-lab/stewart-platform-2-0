@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798141884-14of33, 8 parts
+ok  tests/test_session_freed_emu.py 11.7 s 814 MB
+ok  tests/test_real_live.py 15.4 s 1054 MB
+ok  tests/test_enable_after_stop.py 3.7 s 315 MB
+ok  tests/test_gate_rows.py 3.0 s 313 MB
+ok  tests/test_calgeom_gate.py 10.6 s 515 MB
+cloudgreen: took 1798141884-21of33, 10 parts
+ok  tests/test_boardstate.py 3.3 s 72 MB
+ok  tests/test_r_hold_all_writers.py 30.6 s 546 MB
+ok  tests/test_real_safety.py 39.9 s 1095 MB
+cloudgreen: 8 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-14of33
+ok  tests/test_sim_restart_enable_emu.py 31.2 s 839 MB
+ok  tests/test_g474c_scenarios.py 34.0 s 311 MB
+ok  tests/test_zero_lock_hold.py 27.2 s 545 MB
+ok  tests/test_rtclient_rawlog_e2e.py 5.3 s 319 MB
+ok  tests/test_espaux.py 11.4 s 591 MB
+ok  tests/test_deploy_info.py 19.7 s 1066 MB
+ok  tests/test_entrypoints.py 2.4 s 266 MB
+cloudgreen: took 1798141884-27of33, 10 parts
+ok  tests/test_vision_usb.py 5.0 s 282 MB
+ok  tests/test_balance_ending_emu.py 87.7 s 1080 MB
+ok  tests/test_real_scripts.py 37.7 s 1476 MB
+ok  tests/test_rtrun_host_died.py 39.7 s 597 MB
+ok  tests/test_client_power_wait.py 16.5 s 1054 MB
+ok  tests/test_write_path_guard.py 10.5 s 397 MB
+ok  tests/test_idlepark.py 74.9 s 1356 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-21of33
+ok  tests/test_rtclient_link_counts.py 6.0 s 322 MB
+ok  tests/test_emu_hang.py 36.0 s 871 MB
+ok  tests/test_hub_startup_heavy_imports.py 3.9 s 444 MB
+ok  tests/test_regression_test_check.py 3.0 s 227 MB
+ok  tests/test_machsel_sn.py 2.2 s 160 MB
+ok  tests/test_stop_rests.py 49.3 s 1080 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-27of33
+cloudgreen: the cores were 88 % busy, memory peaked at 2.3 GB
