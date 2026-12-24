@@ -172,6 +172,30 @@ def test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_a
     )
 
 
+def test_the_verdict_of_a_trial_this_one_replaced_is_not_taken_for_its_own():
+    """The hub says every trial's end to every client: the one that made way says its own while this one is starting."""
+    heard: list[bool] = []
+
+    class Two:
+        trials: list = [{"type": "trial", "id": None, "run": "old", "ok": True, "checks": []}]
+
+        def let_go(self):
+            assert heard == [False, True]  # (the lease is this trial's until its own verdict)
+
+        def command(self, msg, until=None, timeout=5.0):
+            assert until is not None
+            one = {"type": "trial", "id": "another client's", "run": "one", "ended": "a balance trial took its place"}
+            for said in ({**one, "ok": False, "checks": []}, {**one, "id": msg["id"], "run": "two", "ended": "done"}):
+                self.trials.append({"ok": True, "checks": [], **said})
+                heard.append(until())
+
+        def wait_for(self, pred, timeout=20.0):
+            return True
+
+    done = trials.run_trial(cast(Client, Two()), {"type": "mode", "mode": "balance", "secs": 10}, 5.0)
+    assert (done["trial"]["run"], done["trial"]["ended"]) == ("two", "done")
+
+
 class _NoRecording:
     """A trial whose recording never comes (#636): its verdict is already in `trials`, `wait_recorded` times out."""
 
