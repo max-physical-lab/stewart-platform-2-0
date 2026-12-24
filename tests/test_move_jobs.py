@@ -231,6 +231,26 @@ def test_an_unknown_id_is_not_found_with_the_journals_coverage_never_a_guess(tmp
     assert "1 jobs since " in refusal["message"] and _id(near) not in refusal["message"].replace(_id(near) + "0", "")
 
 
+@pytest.mark.parametrize("own", [0, 1])
+def test_a_not_found_says_that_the_earlier_rows_were_not_read_and_why(monkeypatch, tmp_path, own):
+    path = tmp_path / "jobs.jsonl"
+    old = jobs.Journal(path)
+    earlier = _intent(old)
+    _flushed(old)
+    now = jobs.Journal(path)
+    for _ in range(own):
+        _intent(now)
+
+    def refuses(path):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(calhist, "read_log", refuses)
+    with pytest.raises(ValueError, match="^not_found: ") as e:
+        now.record(_id(earlier))
+    assert "the rows of earlier hub runs were not read" in str(e.value) and "Permission denied" in str(e.value)
+    assert (f"{own} jobs since " if own else "holds no job") in str(e.value)
+
+
 def test_the_list_is_newest_first_and_bounded(tmp_path):
     j = jobs.Journal(tmp_path / "jobs.jsonl")
     made = [_intent(j, target=[0.0, 0.0, 30.0 + i, 0.0, 0.0, 0.0]) for i in range(12)]

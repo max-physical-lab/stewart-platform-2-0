@@ -275,17 +275,17 @@ class Journal:
         }
 
     def record(self, job: str) -> dict:
-        """The job's record; ValueError `not_found` (with how far back the journal goes) when no row names it."""
+        """The job's record; ValueError `not_found` when no row names it, with how far back the journal goes and, when the earlier hub runs' rows
+        were not read, that they were not and why (the job may be one of theirs)."""
         rows, unread, boot = self._rows()
         by_job = _grouped(rows)
         if job not in by_job:
             c = self._coverage(by_job, unread, boot)
-            held = (
-                f"no job (unread: {unread})"
-                if unread is not None and not by_job
-                else f"{c['jobs']} jobs since {c['since']}"
+            held = f"{c['jobs']} jobs since {c['since']}" if by_job else "no job"
+            blind = (
+                "" if unread is None else f"; the rows of earlier hub runs were not read ({unread}): it may be there"
             )
-            raise ValueError(f"not_found: no job {job!r} in the job journal {c['file']}, which holds {held}")
+            raise ValueError(f"not_found: no job {job!r} in the job journal {c['file']}, which holds {held}{blind}")
         return {**_record(job, by_job[job], boot), **({"journal": {"unread": unread}} if unread is not None else {})}
 
     def recent(self, n: int) -> dict:
