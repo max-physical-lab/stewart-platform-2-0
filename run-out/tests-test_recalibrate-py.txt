@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F......................{"ts": "2026-12-24T20:31:03.579+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+=================================== FAILURES ===================================
+_ test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f18f950a450>
+why = 'cal_late'
+
+    @pytest.mark.parametrize("why", ["moving", "cal_late"])
+    def test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again(monkeypatch, why):
+        """`cal_late`: the zeros the look just wrote are not yet the daemon's (host/served/rtrun.py)."""
+        w = World(monkeypatch)
+        w.settling, w.unsettled = 3, why
+>       assert w.run()["ok"] and w.settling == 0
+E       assert (False)
+
+tests/test_recalibrate.py:204: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: no_power: not now
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again[cal_late]
+1 failed, 27 passed in 61.51s (0:01:01)

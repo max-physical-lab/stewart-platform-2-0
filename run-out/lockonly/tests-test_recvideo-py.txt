@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F.
+=================================== FAILURES ===================================
+____________ test_a_run_that_is_over_before_its_film_began_has_none ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fc93ce2c8d0>
+
+    def test_a_run_that_is_over_before_its_film_began_has_none(monkeypatch):
+        """Three runs in a row, the second taken off while the first film still ran."""
+        said: list[str] = []
+    
+        def post(path: str, timeout: float = 5.0) -> dict:
+            said.append(path.split("&")[0])
+            return {"ok": True}
+    
+        monkeypatch.setattr(camdctl, "camd_post", post)
+        one = recvideo.Video("one", 40.0)
+        wait_until(lambda: said, 2.0, "the first film")
+        two = recvideo.Video("two", 40.0)
+        two.stop()
+        three = recvideo.Video("three", 40.0)
+        one.stop()
+        wait_until(lambda: "/record?name=three" in said, 2.0, "the third film")
+        three.stop()
+        for v in (one, two, three):
+            v.thread.join(2.0)
+            assert not v.thread.is_alive()
+>       assert said == ["/record?name=one", "/stop?mode=video", "/record?name=three", "/stop?mode=video"]
+E       AssertionError: assert ['/record?nam...p?mode=video'] == ['/record?nam...p?mode=video']
+E         
+E         At index 2 diff: '/record?name=two' != '/record?name=three'
+E         Left contains 2 more items, first extra item: '/record?name=three'
+E         Use -v to get more diff
+
+tests/test_recvideo.py:83: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recvideo.py::test_a_run_that_is_over_before_its_film_began_has_none
+1 failed, 3 passed in 1.73s

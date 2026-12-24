@@ -1,0 +1,126 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F.........FFFF...
+=================================== FAILURES ===================================
+_________________________ test_a_park_is_named_as_one __________________________
+
+served = <test_run_replaced.Served object at 0x7fb82e733e10>
+
+    def test_a_park_is_named_as_one(served):
+        served.trial("one")
+        served.live.drive(1, Go(SimpleNamespace(T=60.0, end=[0.0] * 6), park=True))
+>       assert {why for _, _, why in served.ends} == {"a park took its place"}
+E       AssertionError: assert {'a move took its place'} == {'a park took its place'}
+E         
+E         Extra items in the left set:
+E         'a move took its place'
+E         Extra items in the right set:
+E         'a park took its place'
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:104: AssertionError
+_ test_a_trial_under_the_name_of_the_one_it_would_replace_is_refused_and_ends_nothing _
+
+served = <test_run_replaced.Served object at 0x7fb82dd71090>
+
+    def test_a_trial_under_the_name_of_the_one_it_would_replace_is_refused_and_ends_nothing(served):
+        """One name is one tape: the first run's would be written under it, and the second's lost at its end."""
+        served.trial("one")
+        first = served.live.trials.trial
+>       with pytest.raises(ValueError, match="one.*being taken or written"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_run_replaced.py:205: Failed
+_________ test_a_name_whose_tape_is_being_written_is_refused[_a_trial] _________
+
+served = <test_run_replaced.Served object at 0x7fb82e7c1910>
+start = <function _a_trial at 0x7fb82e779f80>
+
+    @pytest.mark.parametrize("start", [_a_trial, _a_session, _a_routine])
+    def test_a_name_whose_tape_is_being_written_is_refused(served, start):
+        """Its files are not there yet: only the host knows that it is taken."""
+        served.live.recs.saving.add("one")
+>       with pytest.raises(ValueError, match="one.*being taken or written"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_run_replaced.py:228: Failed
+________ test_a_name_whose_tape_is_being_written_is_refused[_a_session] ________
+
+served = <test_run_replaced.Served object at 0x7fb82e7c22d0>
+start = <function _a_session at 0x7fb82e77a020>
+
+    @pytest.mark.parametrize("start", [_a_trial, _a_session, _a_routine])
+    def test_a_name_whose_tape_is_being_written_is_refused(served, start):
+        """Its files are not there yet: only the host knows that it is taken."""
+        served.live.recs.saving.add("one")
+>       with pytest.raises(ValueError, match="one.*being taken or written"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_run_replaced.py:228: Failed
+________ test_a_name_whose_tape_is_being_written_is_refused[_a_routine] ________
+
+served = <test_run_replaced.Served object at 0x7fb82f7bbc20>
+start = <function _a_routine at 0x7fb82e77a0c0>
+
+    @pytest.mark.parametrize("start", [_a_trial, _a_session, _a_routine])
+    def test_a_name_whose_tape_is_being_written_is_refused(served, start):
+        """Its files are not there yet: only the host knows that it is taken."""
+        served.live.recs.saving.add("one")
+        with pytest.raises(ValueError, match="one.*being taken or written"):
+>           start(served)
+
+tests/test_run_replaced.py:229: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_run_replaced.py:221: in _a_routine
+    realcmd.record(served.live, 1, {"type": "script", "routine": "r", "record": "one"})
+host/served/realcmd.py:321: in record
+    realscripts.start(live, page, loaded, rec)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <tests.livestub.LiveDouble object at 0x7fb82e7a1400>, page = 1
+loaded = namespace(name='r', params={}, meta={}, script=<function _a_routine.<locals>.<lambda> at 0x7fb82dd19260>)
+recording = <host.served.realrecord.ServedRecording object at 0x7fb82e7336f0>
+
+    def start(live, page, loaded: routinerun.Loaded, recording) -> None:
+        """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine's
+        verdict on this machine a pass (never slowed: routinerun.refuse), the way home certified when the plate is not there. Then it is
+        the host's from the next tick, under `page`'s lease, and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only
+        while a session recording is on, whose tape holds the run) taps the host. From home, with a verdict that stands, nothing here waits for a worker;
+        else the frames say `certifying` meanwhile and a Stop cancels it.
+        `loaded` is read once by the command (routinerun.resolve)."""
+        s = live.session
+        if isinstance(s.host.mode, ScriptRun):
+            raise ValueError("a script is running: Stop it first")
+        script = loaded.script()
+        watch = certify.Watch({"kind": "script", "name": script.label, "mode": "script"})
+        with certify.certifying(live, watch):
+            s.require_on(settle=True, still=watch)
+            if (
+                why := zerogate.drive_gate(live)
+            ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
+                raise ValueError(f"script: {why}")
+            p = s.ready()[0]
+            epoch = (
+                live.admitted_epoch()
+            )  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
+            with s.runner.lock:
+                since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
+            loaded = judged(s, p, loaded, watch)
+            routinerun.refuse(loaded)
+            way = way_home(s, p, since, watch)
+            run = ScriptRun(ROUTINE, way, s.runner.next, script=script)  # (its start is the install's: `drive` rebases it)
+            live.drive(page, run, recording, since, epoch)
+>       assert loaded.stamp is not None  # (`judged` gave it one)
+               ^^^^^^^^^^^^
+E       AttributeError: 'types.SimpleNamespace' object has no attribute 'stamp'
+
+host/served/realscripts.py:127: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_park_is_named_as_one - AssertionErr...
+FAILED tests/test_run_replaced.py::test_a_trial_under_the_name_of_the_one_it_would_replace_is_refused_and_ends_nothing
+FAILED tests/test_run_replaced.py::test_a_name_whose_tape_is_being_written_is_refused[_a_trial]
+FAILED tests/test_run_replaced.py::test_a_name_whose_tape_is_being_written_is_refused[_a_session]
+FAILED tests/test_run_replaced.py::test_a_name_whose_tape_is_being_written_is_refused[_a_routine]
+5 failed, 16 passed in 1.44s

@@ -1,0 +1,47 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F...F
+=================================== FAILURES ===================================
+__ test_a_failed_evidence_write_is_said_to_the_page_and_the_trial_still_ends ___
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c2148d350>
+
+    def test_a_failed_evidence_write_is_said_to_the_page_and_the_trial_still_ends(monkeypatch):
+        """The review's probe: realmodes.finish raises ENOSPC. The page is told (an error, and the trial message with ok false): before, it got
+        nothing, and only stderr had it."""
+        emitted: list[dict] = []
+    
+        def full_disk(*a, **k):
+            raise OSError(28, "No space left on device")
+    
+        monkeypatch.setattr(realmodes, "finish", full_disk)
+        monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
+        live = _live(emitted)
+        tr = SimpleNamespace(stage="S1", mode="balance", record="r9", ctl="", asked="cli-7")
+        realmodes.finish_trial(live, tr, None, "stopped", "sig", "real", 0.0)
+        errors = [m for m in emitted if m["type"] == "error"]
+        assert errors and "No space left on device" in errors[0]["message"], "the page was not told the evidence was lost"
+        trials = [m for m in emitted if m["type"] == "trial"]
+        assert trials and trials[0]["ok"] is False, "the trial did not end on the page"
+>       assert trials[0]["id"] == "cli-7"  # (its client's own, told from another trial's: host/client/trials.py run_trial)
+               ^^^^^^^^^^^^^^^
+E       KeyError: 'id'
+
+tests/test_trial_finish.py:56: KeyError
+_ test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c212d8350>
+
+    def test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it(monkeypatch):
+        monkeypatch.setattr(
+            realmodes, "finish", lambda *a, **k: pytest.fail("a ball test wrote evidence for the tilt's ladder")
+        )
+        p = program("G4", 2)
+>       tr = Trial("balance", "S2", 1.0, 10.0, START_S, "t", test=p, asked="cli-8").begin(12.5)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Trial.__init__() got an unexpected keyword argument 'asked'
+
+tests/test_trial_finish.py:115: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_trial_finish.py::test_a_failed_evidence_write_is_said_to_the_page_and_the_trial_still_ends
+FAILED tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it
+2 failed, 3 passed in 1.43s

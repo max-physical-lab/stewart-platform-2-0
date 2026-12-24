@@ -1,0 +1,74 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.FF.
+=================================== FAILURES ===================================
+______________ test_a_run_that_takes_anothers_place_is_filmed_too ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa834f1dc70>
+
+    def test_a_run_that_takes_anothers_place_is_filmed_too(monkeypatch):
+        """camd films one run at a time and refuses a second; the first film's stop and the next one's record are sent by two threads."""
+        tried = threading.Event()
+        filming: list[str] = []
+        refused: list[str] = []
+    
+        def post(path: str, timeout: float = 5.0) -> dict:
+            if path.startswith("/stop"):
+                tried.wait(0.3)  # (the next film's record, when it does not wait for this answer, comes first)
+                filming.clear()
+            elif filming:
+                refused.append(path)
+                tried.set()
+                return {"ok": False, "msg": "a video is being recorded"}
+            else:
+                filming.append(path)
+            return {"ok": True}
+    
+        monkeypatch.setattr(camdctl, "camd_post", post)
+        one = recvideo.Video("one", 40.0)
+        wait_until(lambda: filming, 2.0, "the first film")
+        one.stop()
+        two = recvideo.Video("two", 40.0)
+        one.thread.join(2.0)
+        wait_until(lambda: filming or refused, 2.0, "the second film's answer")
+>       assert not refused and filming == ["/record?name=two&mode=video&seconds=40"]
+E       AssertionError: assert (not ['/record?name=two&mode=video&seconds=40'])
+
+tests/test_recvideo.py:57: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recvideo:jsonlog.py:44 video two: record: a video is being recorded
+____________ test_a_run_that_is_over_before_its_film_began_has_none ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa834f5c7c0>
+
+    def test_a_run_that_is_over_before_its_film_began_has_none(monkeypatch):
+        """Three runs in a row, the second taken off while the first film still ran."""
+        said: list[str] = []
+    
+        def post(path: str, timeout: float = 5.0) -> dict:
+            said.append(path.split("&")[0])
+            return {"ok": True}
+    
+        monkeypatch.setattr(camdctl, "camd_post", post)
+        one = recvideo.Video("one", 40.0)
+        wait_until(lambda: said, 2.0, "the first film")
+        two = recvideo.Video("two", 40.0)
+        two.stop()
+        three = recvideo.Video("three", 40.0)
+        one.stop()
+        wait_until(lambda: "/record?name=three" in said, 2.0, "the third film")
+        three.stop()
+        for v in (one, two, three):
+            v.thread.join(2.0)
+            assert not v.thread.is_alive()
+>       assert said == ["/record?name=one", "/stop?mode=video", "/record?name=three", "/stop?mode=video"]
+E       AssertionError: assert ['/record?nam...p?mode=video'] == ['/record?nam...p?mode=video']
+E         
+E         At index 1 diff: '/record?name=two' != '/stop?mode=video'
+E         Left contains 2 more items, first extra item: '/stop?mode=video'
+E         Use -v to get more diff
+
+tests/test_recvideo.py:83: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recvideo.py::test_a_run_that_takes_anothers_place_is_filmed_too
+FAILED tests/test_recvideo.py::test_a_run_that_is_over_before_its_film_began_has_none
+2 failed, 2 passed in 0.77s

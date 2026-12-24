@@ -1,0 +1,63 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"elapsed": 1.0}
+{"elapsed": 1.0}
+.{"elapsed": 1.0}
+...usage: host.client mode [-h] [--secs SECS] [--scale SCALE] [--record RECORD]
+                        [--base BASE] [--at AT] [--ctl CTL]
+                        [--test {G1,G2,G3,G4,G5,G6,H1,H2,H3,H4,H5,H6,F1,F2,F3,F4,F5,F6}]
+                        [--seed SEED]
+                        {idle,stream,move,script,balance}
+{"ok": false, "verb": "mode", "error": {"code": "usage", "message": "argument --at: '20': 2 comma-separated numbers"}}
+..{"ok": true, "verb": "sim place", "state": {"t": 1.0, "power": "off", "mode": "idle", "pose": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "next": ["power enable"]}}
+[EMU - rig=platform sha=0123456789ab]
+...F.{"elapsed": 1.0}
+.{"elapsed": 1.0}
+.
+=================================== FAILURES ===================================
+____ test_the_verdict_of_a_trial_this_one_replaced_is_not_taken_for_its_own ____
+
+    def test_the_verdict_of_a_trial_this_one_replaced_is_not_taken_for_its_own():
+        """The hub says every trial's end to every client: the one that made way says its own while this one is starting."""
+        heard: list[bool] = []
+    
+        class Two:
+            trials: list = [{"type": "trial", "id": None, "run": "old", "ok": True, "checks": []}]
+    
+            def let_go(self):
+                assert heard == [False, True]  # (the lease is this trial's until its own verdict)
+    
+            def command(self, msg, until=None, timeout=5.0):
+                assert until is not None
+                one = {"type": "trial", "id": "another client's", "run": "one", "ended": "a balance trial took its place"}
+                for said in ({**one, "ok": False, "checks": []}, {**one, "id": msg["id"], "run": "two", "ended": "done"}):
+                    self.trials.append({"ok": True, "checks": [], **said})
+                    heard.append(until())
+    
+            def wait_for(self, pred, timeout=20.0):
+                return True
+    
+>       done = trials.run_trial(cast(Client, Two()), {"type": "mode", "mode": "balance", "secs": 10}, 5.0)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_client_runs.py:195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/client/trials.py:171: in run_trial
+    c.command(msg, lambda: len(c.trials) > mark, wait)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_client_runs.test_the_verdict_of_a_trial_this_one_replaced_is_not_taken_for_its_own.<locals>.Two object at 0x7f14151c06e0>
+msg = {'type': 'mode', 'mode': 'balance', 'secs': 10}
+until = <function run_trial.<locals>.<lambda> at 0x7f1415027ce0>
+timeout = 200.0
+
+    def command(self, msg, until=None, timeout=5.0):
+        assert until is not None
+        one = {"type": "trial", "id": "another client's", "run": "one", "ended": "a balance trial took its place"}
+>       for said in ({**one, "ok": False, "checks": []}, {**one, "id": msg["id"], "run": "two", "ended": "done"}):
+                                                                       ^^^^^^^^^
+E       KeyError: 'id'
+
+tests/test_client_runs.py:188: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_client_runs.py::test_the_verdict_of_a_trial_this_one_replaced_is_not_taken_for_its_own
+1 failed, 12 passed in 1.19s
