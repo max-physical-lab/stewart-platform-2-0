@@ -19,6 +19,8 @@ t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 cb2-lint cmd camera-beat cb2-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1; echo lint rc $?; grep -E '^(lint:|FAILED|ERROR)' $OUT/lint.txt
+cb2-mut2 cmd camera-beat-x cb2-mut2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 1 vision/uvc.py host/base/balljudge.py host/safety/trialmeter.py > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
+cb2-t4 cmd camera-beat cb2-t4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' uvc balljudge trialmeter ballrun ball_score trial_finish balltests ballplay ball_ladder vision_sensor camd_uds | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
 cbr-look cmd cloud/cbr-rule cbr-look sh -c 'PYTHONPATH=. uv run python review-scripts/cbr/probe.py look'
 cbr-judge cmd cloud/cbr-rule cbr-judge sh -c 'PYTHONPATH=. uv run python review-scripts/cbr/probe.py judge'
 cbr-mut0 cmd cloud/cbr-rule cbr-mut0 sh review-scripts/cbr/run.sh quick 0/2
