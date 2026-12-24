@@ -1,0 +1,25 @@
+.F
+=================================== FAILURES ===================================
+_ test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame _
+
+    def test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame():
+        camd = Camd(_first_then(frames, silent_after(0)))
+        rs = _sensor(camd)
+        hold = rs.hold()
+        assert rs.sensor.wait(3)
+        rs.still = object()
+        camd.drop()
+        assert until(lambda: rs.fault is not None)
+        hold.release()
+        assert rs.sensor.update() == [], "frames nobody had taken"
+        again = rs.hold()
+>       assert rs.still is None, "a new detector knows no spot yet"
+E       AssertionError: a new detector knows no spot yet
+E       assert <object object at 0x7f7e87b09dd0> is None
+E        +  where <object object at 0x7f7e87b09dd0> = <host.served.realsensor.RealSensor object at 0x7f7e82015a90>.still
+
+tests/test_camera_edges.py:50: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_edges.py::test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed, 5 deselected in 1.04s

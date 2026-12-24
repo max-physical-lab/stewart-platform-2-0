@@ -1,0 +1,25 @@
+..........F
+=================================== FAILURES ===================================
+___ test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f363c5caa50>
+
+    def test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages(monkeypatch):
+        with Hub(Camd(), monkeypatch) as hub:
+            assert hub.trial(1) is None
+            hub.camd.drop()
+            assert until(lambda: bool(hub.ends))
+            why = f"the camera stopped: {BROKE}"
+            assert hub.ends == [(1, why)] and hub.rows == [("camera_fault", {"why": BROKE}), ("watchdog_hold", {"why": why})]
+            assert [m["message"] for m in hub.said if m.get("type") == "error"] == [f"holding: {why}"]
+>           assert hub.mode.label == "idle" and hub.rs.state == "idle"
+E           AssertionError: assert ('balance' == 'idle'
+E             
+E             - idle
+E             + balance)
+
+tests/test_camera_life.py:186: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_life.py::test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 10 passed, 5 deselected in 3.63s

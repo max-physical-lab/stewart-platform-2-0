@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: survived
+  a new connection keeps the old one's still outlines | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_edges.py::test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame'
+  an open given up is said to be over in a later step | fast: KILLED by 'tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]'
+  an open nobody waits for any more stays | fast: KILLED by 'tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open'
+  the end for the camera keeps the balance's label | fast: survived | emu: KILLED by 'tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so' | mine: KILLED by 'tests/test_camera_life.py::test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages'
