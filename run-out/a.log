@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/simreal.py", line 59, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/simreal.py", line 28, in main
+    with Hub(free_port(), a.scale, ("--truth-ball", a.ball)) as hub:
+         ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 161, in __enter__
+    return self.start()
+           ~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 82, in start
+    self._wait_up()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 99, in _wait_up
+    raise TimeoutError(
+        f"no answer from the hub within {START_S:g} s: {(self.state_dir / 'hub.log').read_text()[-600:]}"
+    )
+TimeoutError: no answer from the hub within 120 s: home/user/stewart-platform-2-0/host/emu/emulator.py", line 513, in main
+    lash = np.full(6, np.radians(float(play[0])))
+           ^^
+NameError: name 'np' is not defined
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/host/emu/emulator.py", line 598, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/host/emu/emulator.py", line 513, in main
+    lash = np.full(6, np.radians(float(play[0])))
+           ^^
+NameError: name 'np' is not defined
+
