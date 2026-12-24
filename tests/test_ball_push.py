@@ -109,6 +109,25 @@ def test_a_push_fills_the_bias_to_its_bound_whichever_way_it_goes_and_the_rest_r
     assert np.hypot(*s["bias"]) < 60.0
 
 
+def test_a_trials_own_bound_holds_in_place_of_the_default_and_after_the_filter_starts_anew():
+    """A push over the bound, then `restart` (another ball: host/session/modes.py) and the same push again."""
+    for bias_max in (300.0, 900.0):
+        kf, p, v = BallKF(K, KFSpec(bias_max=bias_max)), np.zeros(2), np.zeros(2)
+        most = [0.0, 0.0]
+        for i in range(1440):
+            t, again = i * DT, i >= 720
+            kf.predict(t, np.zeros(2))
+            if i == 720:
+                kf.restart()
+                v = np.zeros(2)
+            if i % FRAME == 0:
+                kf.correct(t, p)
+            v = v + (_push(300.0, 45, 0.5)(t) + _push(300.0, 45, 1.4)(t)) * DT
+            p = p + v * DT
+            most[again] = max(most[again], np.hypot(*kf.state()["bias"]))
+        assert most == pytest.approx([bias_max, bias_max], rel=1e-9)
+
+
 def test_the_bias_still_learns_the_lean_of_the_base():
     """A lean as large as REAL's: what the bias reads is off it by the ball's resistance and little more, and the ball stays by its target."""
     for deg in (0, 135, 250):
