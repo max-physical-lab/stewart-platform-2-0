@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the look takes a second
+    own: KILLED ['FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps1]'] ['E       StopIteration']
+    mine: -
+the bunched stream is not closed before the next is opened
+    own: KILLED ['FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]'] ["E       AssertionError: assert ['open', 'exp..., 'look', ...] == ['open', 'exp...xposure', ...]", 'E         ']
+    mine: -
+the old stream's end ends camd
+    own: KILLED ['FAILED tests/test_camd_uds.py::test_a_video_keeps_the_ball_profile_when_its_subscriber_leaves_and_board_returns_when_it_ends'] ['E       assert not True', 'E        +  where True = holds_within(<function test_a_video_keeps_the_ball_profile_when_its_subscriber_leaves_and_board_returns_when_it_ends.<locals>.<lambda> at 0x7fc08f1a76a0>, 1.0)']
+    mine: -
+the tap stays
+    own: KILLED ['FAILED tests/test_camd.py::test_a_color_frame_is_normalized_once_before_detection'] ['E           assert [3, 2] == [3]', 'E             ']
+    mine: -
