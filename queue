@@ -336,6 +336,7 @@ pg-lint2 cmd push-given pg-lint2 export SP2_NO_JOBDESK='cloud session: no jobdes
 pg-t3 cmd push-given pg-t3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu balancer pointplan ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-m0 cmd cloud/pg-mut pg-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 0 20
 pg-hat0 cmd cloud/push-hb-after pg-hat0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
+pg-hbt0 cmd cloud/push-hb-before pg-hbt0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
 ck-suite cmd cone-bound ck-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
 ck-lint cmd cone-bound ck-lint SP2_LINT_KEEP_GOING=1 npm run lint
 ck-py cmd cone-bound ck-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
