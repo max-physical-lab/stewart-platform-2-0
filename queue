@@ -435,3 +435,4 @@ cl1-r1 cmd cloud/cl1-probe cl1-r1 sh tools/cl1.sh probe test_ready_meets_rest
 cz1-m4 cmd cloud/cz1-probe cz1-m4 sh tools/cz1.sh mut enable-no-code reason-plain not-passing
 let2a cmd cloud/law-edge-t2 let2a export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in balance_held pointplan kfkernel balancer repo_rules estimate; do sh tools/test-one.sh tests/test_$t.py > $OUT/$t.txt 2>&1; echo $t $? >> $OUT/rc.txt; done; npm run lint > $OUT/lint.txt 2>&1; echo lint $? >> $OUT/rc.txt
 let2b cmd cloud/law-edge-t2 let2b export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in ballplay balance_target ball_push ballgate; do sh tools/test-one.sh tests/test_$t.py > $OUT/$t.txt 2>&1; echo $t $? >> $OUT/rc.txt; done
+sj-2 cmd cloud/served-joined2 sj-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/joined2.sh
