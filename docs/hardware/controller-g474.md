@@ -206,7 +206,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | `npm run fw:build` | PlatformIO 編譯 `firmware/g474/platformio.ini` 的每個 env（`tools/fw-build.sh`；Flash／RAM 用量看建置輸出） |
 | `sh tools/fw-flash.sh <image>` | 燒錄只走這一條（#938）：settle、停 hub、燒、起 hub，並以 `<image>.fw_id` 驗映像（#1564）；用法與續燒在檔頭。`firmware/g474/flash.sh` 是它呼叫的 DFU 寫入器 |
 
-**建置工具鏈（釘版，issue #168）**：PlatformIO Core **6.1.19**，由 `tools/pio.sh` 經 `uvx --from platformio==6.1.19 pio` 執行（不再用 `~/.platformio/penv`）；平台 `ststm32@20.0.0`，框架 `framework-stm32cubeg4@1.6.3`，編譯器 `toolchain-gccarmnoneeabi@1.70201.0`（三者在 `firmware/g474/platformio.ini` 的 `platform`／`platform_packages` 釘死）。升版：改 `tools/pio.sh` 的 `PIO_VERSION` 或 ini 的版本，跑 `npm run fw:build`，此行一起改。
+**建置工具鏈（釘版，issue #168）**：PlatformIO Core **6.1.19**，由 `tools/pio.sh` 經 `uvx --from platformio==6.1.19 pio` 執行（不再用 `~/.platformio/penv`）；平台 `ststm32@20.0.0`，框架 `framework-stm32cubeg4@1.6.3`，編譯器 `toolchain-gccarmnoneeabi@1.70201.0`（三者在 `firmware/g474/platformio.ini` 的 `platform`／`platform_packages` 釘死）。升版：改 `tools/pio.sh` 的 `PIO_VERSION` 或 ini 的版本，跑 `npm run fw:build`，此行一起改。每個 env 都連結得過；`.github/workflows/firmware.yml` 在動到韌體的 push 進 main 時全部重編，RAM 溢出就在那裡失敗。最緊的是 `drg_st10_trace*`（餘 8560 B）與 `drg_st10_prof*`（餘 7500 B），共 131072 B（該 workflow 2026-12-22 在 `90de93feb` 的輸出）。
 
 **已驗證（主機端，逐位元）**：核心與 Python 韌體（E4 前的規格，12-01 退役）在同一組真實 `Drive`／`Bus` 模型上鎖步共模擬，逐步比對驅動器收到的命令、匯流排上的幀、內部狀態（`-ffp-contract=off`，連加法結合順序都照抄）；退役時各情境錄成每平台 golden（`tests/test_g474c_scenarios.py`、`tests/test_g474c_app.py`），改了送出內容要以 `--force-regen` 重錄並審查；線上格式與 `host/link/wire.py` 的編解碼器逐位元組互比；`fw_bittime`、`fw_canbits` 對獨立的第二實作。**未驗證（無法在主機端驗證）＝下列 bench 項**；每項寫了怎麼驗。
 
