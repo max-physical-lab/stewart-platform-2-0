@@ -121,7 +121,19 @@ def test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cann
     with _driving(tmp_path, monkeypatch) as s:
         assert isinstance(s.machine, RtMachine)
         [daemon] = [c for c in psutil.Process().children(recursive=True) if _runs(c, s.machine.binary.path)]
+        machine, mirror, held, gone = s.machine, s.runner.mirror_host, threading.Event(), threading.Event()
+
+        # a killed daemon's socket closes before its process can be reaped: the sync loop is held here until both are done, then looks
+        def held_mirror() -> None:
+            held.set()
+            gone.wait(10.0)
+            mirror()
+
+        monkeypatch.setattr(s.runner, "mirror_host", held_mirror)
+        assert held.wait(10.0)
         daemon.kill()
+        wait_until(lambda: "exited" in str(machine.reader_failed), 10.0, "the daemon's exit")
+        gone.set()
         wait_until(lambda: _host_stop_rows(s), 10.0, "the host's stop_failed row", clock=s.clock)
         [died] = [r.get("why") for r in s.log.events("host_died")]
         assert str(died).startswith("RuntimeError: sp2-daemon exited unexpectedly"), died
