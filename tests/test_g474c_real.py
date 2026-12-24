@@ -15,11 +15,11 @@ from host.base.eventlog import DOWN, UP, EventLog
 from host.emu.process import launch
 from host.link import wire
 from host.rtclient.machine import RtMachine
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 from tests.rawreplay import replay
 from tests.rtstub import daemon_binary
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))
+
 TIMEOUT = 0.5
 
 
