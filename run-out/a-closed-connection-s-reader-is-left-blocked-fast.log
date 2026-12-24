@@ -1,0 +1,21 @@
+..F
+=================================== FAILURES ===================================
+______ test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line ______
+
+    def test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line():
+        """Its reader is blocked in a read then: the camera would stay at the ball rate until that one gives up."""
+        camd = Camd(silent=0)
+        s = lazy(camd)
+        s.dead_after = 10 * WAIT_S
+        s.acquire()
+        assert until(lambda: s.sock is not None)
+        s.release()
+>       assert until(lambda: camd.left == 1)
+E       assert False
+E        +  where False = until(<function test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line.<locals>.<lambda> at 0x7f76d41b8fe0>)
+
+tests/test_camera_hold.py:171: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 2 passed, 1 deselected in 7.96s

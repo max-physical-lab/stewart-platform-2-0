@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]'
+  a loss with no mode on it is said nowhere | fast: KILLED by 'tests/test_camera_hold.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]'
+  the session's end leaves the connection | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]'
+  a closed connection's reader is left blocked | fast: KILLED by 'tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line'
+  the end for the camera keeps the balance's label | fast: survived | emu: KILLED by 'tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so' | mine: KILLED by 'tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]'
+  the readiness says live of a dead camera | fast: KILLED by 'tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason'
