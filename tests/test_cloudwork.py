@@ -205,6 +205,22 @@ def test_a_page_test_file_has_a_verdict_of_its_own_tests(repo: Repo):
     assert repo.tool("left", "feature", *files).stdout.split() == files[1:]
 
 
+def part(repo: Repo, file: str, want: dict) -> dict:
+    """What tests/part.py says of a run of `want` of `file`."""
+    spec = repo.dir.parent / "part.json"
+    spec.write_text(json.dumps(want))
+    command = ["sh", "tools/test-one.sh", file, "-p", "tests.part", "--part", str(spec)]
+    subprocess.run(command, cwd=repo.dir, env=repo.env, check=True, capture_output=True)
+    return json.loads(Path(f"{spec}.out").read_text())
+
+
+def test_a_test_that_failed_as_expected_has_run(repo: Repo):
+    """Mutant: counted with the skipped ones, so ship runs it again on a Mac (12-25: fourteen plants)."""
+    repo.write("tests/test_later.py", "import pytest\n\n\ndef test_later():\n    pytest.xfail('not yet')\n")
+    ran = part(repo, "tests/test_later.py", {})
+    assert list(ran["tests"]) == ["tests/test_later.py::test_later"] and not ran["skipped"]
+
+
 def test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost(repo: Repo):
     repo.write(
         "tests/test_w.py",
@@ -212,14 +228,7 @@ def test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost(repo: Rep
         "    return request.param\n\n\ndef test_w(world):\n    pass\n\n\ndef test_free():\n    time.sleep(0.1)\n\n\n"
         "def test_skip():\n    pytest.importorskip('no_such_tool')\n\n\n@pytest.mark.timing\ndef test_timed():\n    pass\n",
     )
-    spec = repo.dir.parent / "part.json"
-
-    def run(want: dict) -> dict:
-        spec.write_text(json.dumps(want))
-        command = ["sh", "tools/test-one.sh", "tests/test_w.py", "-p", "tests.part", "--part", str(spec)]
-        subprocess.run(command, cwd=repo.dir, env=repo.env, check=True, capture_output=True)
-        return json.loads(Path(f"{spec}.out").read_text())
-
+    run = lambda want: part(repo, "tests/test_w.py", want)
     f = "tests/test_w.py::"
     whole = run({})
     assert set(whole["tests"]) == {f + "test_w[x]", f + "test_w[y]", f + "test_free"} and whole["skipped"] == [
