@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F1   tennis:roll_s=0.0041 late   0 today          ok 3/3 rms med   3.7 worst   4.3 | max med  18.0 worst  22.2 | lag [43, 34, 35] crank 52.1 1113 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F1   tennis:roll_s=0.0041 late   0 learnt         ok 3/3 rms med   3.4 worst   3.9 | max med  18.0 worst  22.2 | lag [43, 33, 36] crank 52.1 1107 th [[79], [93], [33]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis:roll_s=0.0041 late   0 today          ok 3/3 rms med   6.4 worst   6.6 | max med  19.0 worst  20.9 | lag [40, 37, 35] crank 54.7 1055 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis:roll_s=0.0041 late   0 learnt         ok 3/3 rms med   3.3 worst   3.7 | max med  19.0 worst  20.8 | lag [8, 8, 7] crank 54.7 1060 th [[108], [109], [109]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis:roll_s=0.0041 late   0 today          ok 3/3 rms med   8.4 worst   9.0 | max med  26.8 worst  29.2 | lag [42, 39, 38] crank 52.3 1280 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis:roll_s=0.0041 late   0 learnt         ok 3/3 rms med   4.8 worst   4.8 | max med  26.5 worst  29.0 | lag [11, 10, 10] crank 52.3 1296 th [[108], [109], [109]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
