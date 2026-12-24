@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+today-R-tennis-5.npz swing 0.01 deg at 0.82 Hz, ball 5.1 / 4.9 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+today-R-tennis-6.npz swing 0.00 deg at 0.45 Hz, ball 7.6 / 7.4 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+today-R2-tennis-5.npz swing 0.00 deg at 0.45 Hz, ball 3.1 / 2.9 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+today-R2-tennis-6.npz swing 0.00 deg at 0.45 Hz, ball 5.5 / 5.3 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+today-R3-tennis-5.npz swing 0.01 deg at 0.73 Hz, ball 2.3 / 2.1 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+today-R3-tennis-6.npz swing 0.00 deg at 0.45 Hz, ball 9.4 / 9.2 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+today-R4-tennis-5.npz swing 0.01 deg at 0.73 Hz, ball 2.2 / 2.0 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numpy/lib/_nanfunctions_impl.py:1592: RuntimeWarning: Mean of empty slice
+  return np.nanmean(a, axis, out=out, keepdims=keepdims)
+/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numpy/lib/_nanfunctions_impl.py:1213: RuntimeWarning: Mean of empty slice
+  return np.nanmean(a, axis, out=out, keepdims=keepdims)
+today-R4-tennis-6.npz swing 0.00 deg at 0.45 Hz, ball nan / nan mm, 1 s pieces over 1 deg rms 0 %, tilt rate 0.0 deg/s rms
+swinging (over 20 % of the pieces): 0 of 8; tilt rate of the others p50 0.00 deg/s
+runs 8: swing > 2 deg in 0, > 1 deg in 0, > 0.5 deg in 0; swing p50 0.00 max 0.01 deg; ball 99 % p50 nan max nan mm, median off p50 nan max nan mm
