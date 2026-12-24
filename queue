@@ -2,16 +2,11 @@
 t1225a-lint cmd train-1225 lint-train-1225 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
 t1225a-15 shard train-1225 15 16
 t1225a-16 shard train-1225 16 16
-budget-cone-fix cmd fix-budget-search budget-cone-fix sh tools/zz_sweep.sh cone-fix here zz_run_cone 1 1500
-budget-takeover-fix cmd fix-budget-search budget-takeover-fix sh tools/zz_sweep.sh takeover-fix here zz_run_takeover 1 1000
 push-moves0 cmd cloud/push-bias-sim push-moves0 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 0 --of 3 -j 4 -o $OUT/moves.0.json
 push-moves1 cmd cloud/push-bias-sim push-moves1 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 1 --of 3 -j 4 -o $OUT/moves.1.json
 push-moves2 cmd cloud/push-bias-sim push-moves2 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 2 --of 3 -j 4 -o $OUT/moves.2.json
 push-mutants cmd cloud/push-bias-sim push-mutants uv run python review-scripts/push/mutants.py -o $OUT/mutants.json
 mut-modes-ending cmd three-modes mut-modes-ending git fetch -q origin cloud/briefs && git show FETCH_HEAD:mutants/modes_ending.py > /tmp/m.py && uv run python /tmp/m.py > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
-budget-suite cmd fix-budget-search budget-suite sh tools/rust-test.sh > $OUT/suite.txt 2>&1; r=$?; echo rc=$r >> $OUT/suite.txt; exit $r
-budget-cone-before cmd fix-budget-search budget-cone-before sh tools/zz_sweep.sh cone-before e52118b4b zz_run_cone 1 1500
-budget-cone-main cmd fix-budget-search budget-cone-main sh tools/zz_sweep.sh cone-main c363112f4 zz_run_cone 1 1500
 push-levels cmd cloud/push-bias-sim push-levels PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set levels --part 3 --of 4 -j 4 -o $OUT/late.json; PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set levels --late 0 --part 0 --of 1 -j 4 -o $OUT/ontime.json
 f12 cmd mode-path f12 uv run python -m evals.balltests F1 F2 --seeds 0-19 -j 4 > $OUT/f12.jsonl 2> $OUT/f12.err
 f34 cmd mode-path f34 uv run python -m evals.balltests F3 F4 --seeds 0-19 -j 4 > $OUT/f34.jsonl 2> $OUT/f34.err
