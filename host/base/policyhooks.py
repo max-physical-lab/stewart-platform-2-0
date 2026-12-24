@@ -35,7 +35,10 @@ class Targets(Protocol):
 
 @runtime_checkable
 class Throws(Protocol):
-    """A policy that can take the ball through a point at a velocity (mm, mm/s) and let go of it there."""
+    """A policy that can take the ball through a point at a velocity (mm, mm/s) and let go of it there: `thrown_at`, the host time (s) it did (None: not
+    yet, or the last throw told was called off)."""
+
+    thrown_at: float | None
 
     def throw(self, xy, v) -> None: ...
 

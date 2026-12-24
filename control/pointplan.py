@@ -18,6 +18,10 @@ anew from the ball drops the motion in progress; the feedback then has all of it
 take the ball off the plate that way (SIM 12-24). So does one told just after a way has ended, on a plate that follows 40 ms late: it still leans to
 stop the ball. Such a way can leave the segment while it turns: one that would go farther out than OUT_MM is not walked.
 
+**A ball that is thrown** (`throw`) is to have a speed at a place, and no way planned beforehand gives it one: a ball at rest holds to a lean that is
+its own, and one that is not round goes faster and slower by tens of mm/s as it rolls (REAL 12-25: 21 and 30 mm/s of 50 asked; SIM, 160 such pushes: 0.4 to
+2.3 of the speed). So the ball leads its run-up, and the law lets go of it by what it sees it do.
+
 The planner is Ruckig (jerk-limited online trajectory generation, the robotics community's standard; Berscheid & Kröger, RSS 2021): in the one
 dimension along the line, and onward in both axes. An axis's bounds there are its part, cos θ or sin θ, of the plan's, so the vector stays within
 them at any angle, and of a few θ the quickest way is walked: an even split alone leaves a way along one axis too little to stop with where the one
@@ -32,20 +36,26 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from ruckig import ControlInterface, InputParameter, Result, Ruckig, RuckigError, Trajectory
 
-THROW_JERK = 3500.0  # mm/s³ (32 deg/s of tilt): 0.74 of the law's rate bound in SIM, 0.69 on REAL
+THROW_JERK = 3500.0  # mm/s³ (32 deg/s of tilt): 0.65 of the law's rate bound in SIM
+LET_GO = (0.97, 1.1)  # of the speed asked: a thrown ball is let go of between these
+LET_GO_MM = 20.0  # past the point it is thrown through: there at the latest
+HELD_MM, HELD_S = 1.0, 0.2  # a ball on its run-up that has not come this much farther for this long is held
+HELD_JERK = 600.0  # mm/s³: how fast the plate then leans more, until it goes
 OUT_MM = 115.0  # mm from the plate's centre: 5 inside the rail (host/base/tracking.py RAIL_MM), for the ball's error from the way
 SPLITS_DEG = (15.0, 30.0, 45.0, 60.0, 75.0)  # θ: how `onward` shares the bounds between the axes
 
 
 class Way(Protocol):
-    """What the ball is led along: a PointPlan, or a path (control/reference.py)."""
+    """What the ball is led along: a PointPlan, a RunUp, or a path (control/reference.py)."""
 
     def at(self, tau: float) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]: ...
 
 
 class PointPlan:
     """A planned way to the rest point: `at(τ)` gives (r, ṙ, r̈) at τ s from the plan's start (mm, mm/s, mm/s²); past `duration` it is
-    at rest on the target (`thrown`: past the target at speed, and of no use after)."""
+    at rest on the target."""
+
+    thrown = False
 
     def __init__(
         self,
@@ -53,15 +63,50 @@ class PointPlan:
         start: NDArray[np.float64],
         axes: NDArray[np.float64],
         target: NDArray[np.float64],
-        on: float | None = None,
     ):
-        """`axes`: the plate direction of each of `traj`'s dimensions (n, 2), from `start`; `on`: a throw, which goes on that many s at `traj`'s last speed."""
-        self._traj, self._start, self._axes, self.target, self.thrown = traj, start, axes, target, on is not None
-        self.duration = float(traj.duration) + (on or 0.0)
+        """`axes`: the plate direction of each of `traj`'s dimensions (n, 2), from `start`."""
+        self._traj, self._start, self._axes, self.target = traj, start, axes, target
+        self.duration = float(traj.duration)
 
     def at(self, tau: float) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
         s, v, a = self._traj.at_time(min(max(tau, 0.0), self.duration))
         return self._start + s @ self._axes, v @ self._axes, a @ self._axes
+
+
+class RunUp:
+    """The way of a ball that is thrown: along the velocity `vel` asked, up to its speed as `traj` has it and on at it, until the law lets go of the ball
+    (`lead`). It is where the ball is along that line, so the law corrects the ball's speed and what it is off the line, and never hurries it after a
+    point that has gone ahead. It ends without a throw after twice the time that a ball which rolls freely takes."""
+
+    target, thrown = None, True
+
+    def __init__(
+        self, traj: Trajectory, start: NDArray[np.float64], past: NDArray[np.float64], vel: NDArray[np.float64]
+    ):
+        self._traj, self._start, self._speed = traj, start, math.hypot(vel[0], vel[1])
+        self._u = vel / self._speed
+        self._n = float(self._u @ (past - start))  # mm along the line to the point it is thrown through
+        self.duration = 2 * (float(traj.duration) + max(self._n, 0.0) / self._speed)
+        self._s = 0.0  # mm along the line that the ball has come
+        self._far, self._far_at = 0.0, 0.0  # the farthest it has come, in steps of HELD_MM, and when (s)
+        self._lean = 0.0  # mm/s²: what the plate leans to a ball that is held, over what the speed asks
+        self._fast: bool | None = None  # whether it was as fast as asked (None: not seen yet)
+
+    def lead(self, pos: ArrayLike, vel: ArrayLike, tau: float) -> bool:
+        """The ball is at `pos` with `vel` at `tau`: the way goes on from there. Whether it is to be let go of now: past the point, with the speed asked or
+        as it goes through it, and with any speed once it is LET_GO_MM past."""
+        self._s = float(self._u @ (np.asarray(pos) - self._start))
+        share = float(self._u @ np.asarray(vel)) / self._speed
+        if self._s >= self._far + HELD_MM:
+            self._far, self._far_at = self._s, tau
+        self._lean = HELD_JERK * max(tau - self._far_at - HELD_S, 0.0)
+        crossed, self._fast = self._fast is not None and self._fast != (share >= 1), share >= 1
+        past = self._s - self._n
+        return past >= 0 and (LET_GO[0] <= share <= LET_GO[1] or crossed or past >= LET_GO_MM)
+
+    def at(self, tau: float) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+        _, v, a = self._traj.at_time(max(tau, 0.0))
+        return self._start + self._s * self._u, v[0] * self._u, (a[0] + self._lean) * self._u
 
 
 def _stops_within(n: float, a_max: float, j_max: float) -> float:
@@ -91,20 +136,14 @@ def plan(
     return None if traj is None else PointPlan(traj, start, u[None], to)
 
 
-def throw(pos: ArrayLike, past: ArrayLike, v: ArrayLike, a_max: float) -> PointPlan | None:
-    """The way that takes a ball at rest at `pos` past `past` at the velocity `v`: along v, up to its speed at once (within THROW_JERK and a_max) and on
-    at it. It never backs up: a run-up too short for the speed ends past `past`. None where there is none."""
-    start, to, vel = np.asarray(pos, float), np.asarray(past, float), np.asarray(v, float)
-    speed = math.hypot(vel[0], vel[1])
-    u = vel / speed
-    n = float(u @ (to - start))
+def throw(pos: ArrayLike, past: ArrayLike, v: ArrayLike, a_max: float) -> RunUp | None:
+    """The run-up that takes a ball at rest at `pos` past `past` at the velocity `v`, within THROW_JERK and `a_max`. None where there is none."""
+    vel = np.asarray(v, float)
     inp = InputParameter(1)
     inp.control_interface = ControlInterface.Velocity
-    inp.target_velocity, inp.max_acceleration, inp.max_jerk = [speed], [a_max], [THROW_JERK]
-    if (traj := _solved(inp)) is None:
-        return None
-    left = n - traj.at_time(traj.duration)[0][0]
-    return PointPlan(traj, start, u[None], start + n * u, on=max(left / speed, 0.0))
+    inp.target_velocity, inp.max_acceleration, inp.max_jerk = [math.hypot(vel[0], vel[1])], [a_max], [THROW_JERK]
+    traj = _solved(inp)
+    return None if traj is None else RunUp(traj, np.asarray(pos, float), np.asarray(past, float), vel)
 
 
 def onward(way: Way, tau: float, target: ArrayLike, a_max: float, j_max: float, v_max: float) -> PointPlan | None:

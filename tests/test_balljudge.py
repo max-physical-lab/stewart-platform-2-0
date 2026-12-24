@@ -264,6 +264,15 @@ def test_a_push_that_was_not_the_levels_makes_the_run_void(weak):
     assert judge(p, s, p.secs, pushed=made)["ok"], "a push that waited for the ball to rest is that push"
 
 
+@pytest.mark.parametrize(("early", "counts"), [(0.02, True), (-0.02, False)], ids=["just in time", "too late"])
+def test_a_push_made_too_late_for_the_whole_of_the_time_to_come_back_was_not_made(early, counts):
+    p = program("H4", 1)
+    s, made = thrown(p, late=6.0 - 1.8 - 1.5 - 0.45 - early)  # (let go of after 0.45 s, 1.5 s before the next order)
+    v = judge(p, s, p.secs, pushed=[(t + 0.45, vx, vy) for t, vx, vy in made])
+    assert v["ok"] is counts and (v["void"] is None) is counts
+    assert counts or "push 1 was not made" in v["void"]
+
+
 def test_a_pushed_ball_at_the_rail_has_failed_whatever_the_push_gave_it():
     p = program("H4", 1)
     s, made = thrown(p, given=0.7, out=126.0)
