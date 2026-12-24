@@ -1,0 +1,1 @@
+cbm-lean cmd cloud/cbm-probe 10f7d9c601dc8f7534f95368ded75665ec9f2a06 rc=0 ready_s=6 run_s=89 host=vm ended=23:13:15Z cpu_s=262 cores=2.95 mem_mb=245
