@@ -18,6 +18,8 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+te-s1 cmd cloud/tilt-speed-lab sh -c "(for s in 3 4 5 6 7; do uv run python lab/hub.py today R \$s tennis --scale 1 -o \$OUT/a.jsonl; done) >\$OUT/a.log 2>&1 & (sleep 12; for s in 3 4 5 6 7; do uv run python lab/hub.py step1 R \$s tennis --scale 1 -o \$OUT/b.jsonl; done) >\$OUT/b.log 2>&1; wait"
+te-s2 cmd cloud/tilt-speed-lab sh -c "(for s in 8 9 10 11 12; do uv run python lab/hub.py today R \$s tennis --scale 1 -o \$OUT/a.jsonl; done) >\$OUT/a.log 2>&1 & (sleep 12; for s in 8 9 10 11 12; do uv run python lab/hub.py step1 R \$s tennis --scale 1 -o \$OUT/b.jsonl; done) >\$OUT/b.log 2>&1; wait"
 cl1-s1 cmd cloud/cl1-probe cl1-s1 sh tools/cl1.sh probe test_pause+go+1.3 test_go_waiting+1.3+True test_stream+one-late test_every_other
 cl1-s2 cmd cloud/cl1-probe cl1-s2 sh tools/cl1.sh probe test_stop_latency+True+stopScript test_idle_park_pinned test_dark_open test_stream+host-still
 cl1-r1 cmd cloud/cl1-probe cl1-r1 sh tools/cl1.sh probe test_ready_meets_rest
@@ -74,13 +76,6 @@ crl-mut3 cmd cloud/cr-life crl-mut3 uv run python crl/mutants.py 3/4
 crl-mut4 cmd cloud/cr-life crl-mut4 uv run python crl/mutants.py 4/4
 crl-stub1 cmd cloud/cr-life crl-stub1 sh crl/run.sh 4 tests/test_camera_life.py
 crl-emu1 cmd cloud/cr-life crl-emu1 sh crl/run.sh 4 tests/test_camera_life_emu.py
-crp2-quick0 cmd cloud/cr-prio2 crp2-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
-crp2-quick1 cmd cloud/cr-prio2 crp2-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
-crp2-timers cmd cloud/cr-prio2 crp2-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
-crp2-tilt cmd cloud/cr-prio2 crp2-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1; r=$?; tail -160 $OUT/out.txt; exit $r
-crp3-quick0 cmd cloud/cr-prio2 crp3-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
-crp3-quick1 cmd cloud/cr-prio2 crp3-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
-crp3-tilt cmd cloud/cr-prio2 crp3-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
 crp4-quick0 cmd cloud/cr-prio3 crp4-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
 crp4-quick1 cmd cloud/cr-prio3 crp4-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
 crp4-tilt cmd cloud/cr-prio3 crp4-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
@@ -207,8 +202,6 @@ le14-tennis-G6H1 cmd cloud/law-edge-lab-14 le14-tennis-G6H1 export PYTHONPATH=$P
 le14-rand-G6H1 cmd cloud/law-edge-lab-14 le14-rand-G6H1 export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=0+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=0+mFRZ=6+mFRZ_V=40,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=2,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=2,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=2+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52 rand G6,H1 0-39 > $OUT/gl.txt
 le14-tennis-H3H6 cmd cloud/law-edge-lab-14 le14-tennis-H3H6 export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=0+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=0+mFRZ=6+mFRZ_V=40,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=2,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=2,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=2+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52 tennis H3,H6 0-39 > $OUT/gl.txt
 le14-rand-H3H6 cmd cloud/law-edge-lab-14 le14-rand-H3H6 export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=0+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=0+mFRZ=6+mFRZ_V=40,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0,p:mOM=31.5+mR0=73+mR1=52+mHELD=0+mSTRAY=2,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=2,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=2+mFRZ=6,p:mOM=31.5+mR0=73+mR1=52 rand H3,H6 0-39 > $OUT/gl.txt
-te-s1 cmd cloud/tilt-speed-lab sh -c "(for s in 3 4 5 6 7; do uv run python lab/hub.py today R \$s tennis --scale 1 -o \$OUT/a.jsonl; done) >\$OUT/a.log 2>&1 & (sleep 12; for s in 3 4 5 6 7; do uv run python lab/hub.py step1 R \$s tennis --scale 1 -o \$OUT/b.jsonl; done) >\$OUT/b.log 2>&1; wait"
-te-s2 cmd cloud/tilt-speed-lab sh -c "(for s in 8 9 10 11 12; do uv run python lab/hub.py today R \$s tennis --scale 1 -o \$OUT/a.jsonl; done) >\$OUT/a.log 2>&1 & (sleep 12; for s in 8 9 10 11 12; do uv run python lab/hub.py step1 R \$s tennis --scale 1 -o \$OUT/b.jsonl; done) >\$OUT/b.log 2>&1; wait"
 te-1 cmd cloud/tilt-speed-lab te-1 uv run python lab/hub.py 'today' R,G3,H4 0 tennis -o $OUT/a.jsonl > $OUT/a.log 2>&1 & sleep 20; uv run python lab/hub.py 'step1' R,G3,H4 0 tennis -o $OUT/b.jsonl > $OUT/b.log 2>&1; wait
 te-2 cmd cloud/tilt-speed-lab te-2 uv run python lab/hub.py 'today' R,G3,H4 1 tennis -o $OUT/a.jsonl > $OUT/a.log 2>&1 & sleep 20; uv run python lab/hub.py 'step1' R,G3,H4 1 tennis -o $OUT/b.jsonl > $OUT/b.log 2>&1; wait
 te-3 cmd cloud/tilt-speed-lab te-3 uv run python lab/hub.py 'today' G6,H6,F6 0 tennis -o $OUT/a.jsonl > $OUT/a.log 2>&1 & sleep 20; uv run python lab/hub.py 'step1' G6,H6,F6 0 tennis -o $OUT/b.jsonl > $OUT/b.log 2>&1; wait
@@ -309,6 +302,13 @@ rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no
 rc6-odd0 cmd cloud/rcalm1-tools4 rc6-odd0 sh review-scripts/rcalm1/run.sh odd 1 3
 rc6-odd1 cmd cloud/rcalm1-tools4 rc6-odd1 sh review-scripts/rcalm1/run.sh odd 4 6
 rc6-odd2 cmd cloud/rcalm1-tools4 rc6-odd2 sh review-scripts/rcalm1/run.sh odd 7 9
+crp2-quick0 cmd cloud/cr-prio2 crp2-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
+crp2-quick1 cmd cloud/cr-prio2 crp2-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
+crp2-timers cmd cloud/cr-prio2 crp2-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
+crp2-tilt cmd cloud/cr-prio2 crp2-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1; r=$?; tail -160 $OUT/out.txt; exit $r
+crp3-quick0 cmd cloud/cr-prio2 crp3-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
+crp3-quick1 cmd cloud/cr-prio2 crp3-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
+crp3-tilt cmd cloud/cr-prio2 crp3-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
 cb2-lint cmd camera-beat cb2-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; npm run lint > $OUT/lint.txt 2>&1; echo lint rc $?; tail -5 $OUT/lint.txt; sh tools/node-test.sh tests/*.test.mjs > $OUT/node.txt 2>&1; echo node rc $?; tail -9 $OUT/node.txt
 cb2-mut0 cmd camera-beat-x cb2-mut0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 3 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
 cb2-mut1 cmd camera-beat-x cb2-mut1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 1 3 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
