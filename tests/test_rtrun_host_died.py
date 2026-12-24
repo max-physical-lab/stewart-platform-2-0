@@ -18,6 +18,7 @@ from host.rtclient.machine import RtMachine
 from host.served.realsession import Session
 from host.served.rtrun import RtRunner
 from host.session import machsel
+from host.session.host import Hold
 from tests.emufix import SCALE, powered
 from tests.rtstub import sp2_daemon_binary, trip_jump_guard
 from tests.waiting import wait_until
@@ -81,6 +82,27 @@ def test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives(
     with _driving(tmp_path, monkeypatch) as s:
         monkeypatch.setattr(s.runner, "mirror_host", _raise(RtError("the daemon did not answer")))
         _dies_with_row_and_stop(s, "RtError: the daemon did not answer")
+
+
+def test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One is sent again in the next round (tests/test_stop_rests.py); after two the drives are told stop, by the same words as any other death."""
+    with _driving(tmp_path, monkeypatch) as s:
+        assert isinstance(s.machine, RtMachine) and s.machine.client is not None
+        rpc, asked = s.machine.client.rpc, []
+
+        def unheard(cmd: str, *a, **kw) -> str:
+            if cmd != "hold":
+                return rpc(cmd, *a, **kw)
+            asked.append(cmd)
+            raise RtError("no answer to the hold")
+
+        monkeypatch.setattr(s.machine.client, "rpc", unheard)
+        with s.runner.lock:
+            s.host.mode = Hold(s.host.setpoint.copy(), "idle")
+        _dies_with_row_and_stop(s, "RtError: no answer to the hold")
+        assert asked == ["hold", "hold"]
 
 
 def test_a_failed_link_reader_logs_host_died_and_stops_the_drives(
