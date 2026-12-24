@@ -82,6 +82,11 @@ tsw-p8 cmd review/tsw-n2 tsw-p8 uv run python lab/mutants.py $OUT/m.jsonl age_ne
 tsw-p9 cmd review/tsw-n2 tsw-p9 uv run python lab/mutants.py $OUT/m.jsonl hold_at_once_at_end camera_dead_goes_on
 tsw-en cmd review/tsw-n2 tsw-en sh lab/age.sh
 tsw-eo cmd review/tsw-o2 tsw-eo sh lab/age.sh
+crl-w-why cmd cloud/cr-life-train3 crl-w-why sh crl/run.sh 4 tests/test_camera_train.py
+crl-w-once cmd cloud/cr-life-train3 crl-w-once env CRL_SEEDS=8 CRL_LATE_MS=50 CRL_READ=once sh crl/run.sh 8 tests/test_camera_train.py
+crl-w-late cmd cloud/cr-life-train3 crl-w-late env CRL_SEEDS=8 CRL_LATE_MS=50 sh crl/run.sh 8 tests/test_camera_train.py
+crl-w-many cmd cloud/cr-life-train3 crl-w-many env CRL_SEEDS=24 sh crl/run.sh 6 tests/test_camera_train.py
+crl-w-r1 cmd cloud/cr-life-train3 crl-w-r1 env CRL_ONLY=zero_pose uv run python crl/mutants.py 1/1
 crl-v-r3 cmd cloud/cr-life-train3 crl-v-r3 env CRL_ONLY=stale_frame_of_a_closed uv run python crl/mutants.py 1/1
 crl-v-train2 cmd cloud/cr-life-train3 crl-v-train2 sh crl/run.sh 4 tests/test_camera_train.py
 crl-v-r1 cmd cloud/cr-life-train3 crl-v-r1 env CRL_ONLY=zero_pose+end_leaves_the_connection+end_leaves_the_socket+last_frame+is_not_counted uv run python crl/mutants.py 1/2
