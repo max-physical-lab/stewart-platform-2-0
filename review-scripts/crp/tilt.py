@@ -36,7 +36,7 @@ async def go(case: str, at: float) -> None:
 
         def place(frames) -> None:
             for f in frames:
-                R, x = s.host.belief(f.t)
+                R, x, _ = s.host.belief(f.t)  # (three values since calm-ball: two raised in here, taken for a broken camera)
                 xy = None if f.px is None else np.round(cam.backproject(f.px, R, x, radius)[:2], 1).tolist()
                 places.append((f.t, xy))
 
