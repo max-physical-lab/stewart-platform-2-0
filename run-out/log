@@ -1,0 +1,38 @@
+18
+rc=1 2s test_a_trial_that_replaces_a_trial_leaves_no_hold_of_the_first
+rc=0 3s test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection-True-
+rc=1 4s test_a_hold_taken_while_the_last_one_lets_go_gets_a_camera
+rc=1 4s test_a_hold_taken_as_an_abandoned_open_gives_up_gets_a_camera
+rc=0 4s test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection-False-
+rc=0 3s test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages
+rc=0 3s test_a_silence_of_half_a_second_is_the_end_and_the_next_look_opens_anew
+rc=0 6s test_a_camera_that_gives_nothing_while_camd_answers_is_said_stale_and_ends_no_trial
+rc=0 10s test_a_slow_camera_ends_nothing
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-0-
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-1-
+rc=0 27s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-2-
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-3-
+rc=0 7s test_trials_of_an_unbroken_camera_never_end_for_it
+rc=0 3s test_a_look_under_a_broken_trial_keeps_no_camera_from_the_next
+rc=0 2s test_a_session_closed_with_a_broken_camera_and_its_trial_lets_go_of_everything
+rc=0 27s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-4-
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-5-
+== prints
+states {'live': 1565} frames 382
+seed 0: 560 trials, ended {'the camera stopped': 342, 'stopped': 149, 'done': 69}, refused {'camd closed the socket': 6417}, looks {'ok': 2797, 'camd closed the socket': 90}, opened 409, most at once 2
+seed 1: 573 trials, ended {'the camera stopped': 357, 'done': 72, 'stopped': 144}, refused {'camd closed the socket': 7398}, looks {'ok': 2827, 'camd closed the socket': 77}, opened 410, most at once 2
+seed 2: 552 trials, ended {'the camera stopped': 350, 'stopped': 139, 'done': 63}, refused {'camd closed the socket': 8413}, looks {'ok': 2812, 'camd closed the socket': 84}, opened 420, most at once 2
+seed 3: 536 trials, ended {'the camera stopped': 336, 'stopped': 131, 'done': 69}, refused {'camd closed the socket': 8020}, looks {'camd closed the socket': 119, 'ok': 2775}, opened 419, most at once 2
+seed 4: 552 trials, ended {'stopped': 138, 'done': 72, 'the camera stopped': 342}, refused {'camd closed the socket': 3932}, looks {'ok': 2828, 'camd closed the socket': 76}, opened 400, most at once 2
+seed 5: 530 trials, ended {'the camera stopped': 345, 'done': 55, 'stopped': 130}, refused {'camd closed the socket': 8471}, looks {'ok': 2825, 'camd closed the socket': 93}, opened 405, most at once 2
+== failures
+E       AssertionError: held by 1, phase idle, open_error None
+E       assert False
+E        +  where False = until(<function test_a_hold_taken_as_an_abandoned_open_gives_up_gets_a_camera.<locals>.<lambda> at 0x7f9fc611f4c0>, 2.0)
+E       AssertionError: held by 1, state idle, fault None: no camera and no reason
+E       assert False
+E           AssertionError: (1, 'live')
+E           assert (1 == 0)
+E            +  where 1 = <vision.remote.RemoteSensor object at 0x7f2cc81de660>.wants
+E            +    where <vision.remote.RemoteSensor object at 0x7f2cc81de660> = <host.served.realsensor.RealSensor object at 0x7f2cc81de900>.sensor
+E            +      where <host.served.realsensor.RealSensor object at 0x7f2cc81de900> = <test_camera_life.Hub object at 0x7f2cc81de510>.rs

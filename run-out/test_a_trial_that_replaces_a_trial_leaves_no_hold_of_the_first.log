@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F
+=================================== FAILURES ===================================
+________ test_a_trial_that_replaces_a_trial_leaves_no_hold_of_the_first ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f2cc7d4d6e0>
+
+    def test_a_trial_that_replaces_a_trial_leaves_no_hold_of_the_first(monkeypatch):
+        """A Balance asked for while one runs on a still plate is installed over it (host/served/realmodes.py start: no gate asks for a trial)."""
+        with Hub(Camd(), monkeypatch) as hub:
+            assert hub.trial(1) is None and hub.trial(2) is None
+            hub.live.hold("the end of the second")
+            assert until(lambda: len(hub.ends) == 1)
+>           assert hub.rs.sensor.wants == 0 and hub.rs.state == "idle", (hub.rs.sensor.wants, hub.rs.state)
+E           AssertionError: (1, 'live')
+E           assert (1 == 0)
+E            +  where 1 = <vision.remote.RemoteSensor object at 0x7f2cc81de660>.wants
+E            +    where <vision.remote.RemoteSensor object at 0x7f2cc81de660> = <host.served.realsensor.RealSensor object at 0x7f2cc81de900>.sensor
+E            +      where <host.served.realsensor.RealSensor object at 0x7f2cc81de900> = <test_camera_life.Hub object at 0x7f2cc81de510>.rs
+
+tests/test_camera_life.py:163: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_life.py::test_a_trial_that_replaces_a_trial_leaves_no_hold_of_the_first
+1 failed in 0.96s
