@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from host.base.linkvocab import LinkError
 from host.calrun import calcurrent
 from host.rules import zeros
+from host.session.basicmodes import Ends
 from host.session.brake import stop_mode
 from host.session.host import Hold
 from host.session.modes import Balance
@@ -40,6 +41,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None
+    _keep_why(m, why)
     s.host.mode, live.started_by = (
         stop_mode(s.host, label),
         None,
@@ -51,8 +53,14 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     moved = _moved(s, m, stopped)
     if moved is not None:
         live.idle.moved = moved
-    _job_ended(live, s, m, moved, stopped, why)
+    _job_ended(live, s, m, moved, stopped)
     return played, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
+
+
+def _keep_why(mode, why: str | None) -> None:
+    """The hold's `why` kept on the motion it ends, unless the command that ends it has said its own (host/session/basicmodes.py cut)."""
+    if why is not None and isinstance(mode, Ends) and mode.cut is None:
+        mode.cut = why
 
 
 def _moved(s, m, stopped: bool) -> dict | None:
@@ -64,28 +72,31 @@ def _moved(s, m, stopped: bool) -> dict | None:
 
 
 def _verdict(s, go: realmove.Go, stopped: bool) -> dict:
-    """realmove.ended's verdict on `go`, `stopped` (a Stop ended it) and `job` (host/served/jobs.py) when it has them."""
+    """realmove.ended's verdict on `go`, with `stopped` (a Stop ended it), `job` (host/served/jobs.py) and `why` when it has them: what ended it, the
+    verdict's own reason, else `Go.cut`; none when its time was up."""
     try:
         verdict = realmove.ended(s, go)
     except Exception as e:  # noqa: BLE001 whatever the read raises: the hold is already in, so `after` (the trial's finish, the recording, the pin) must still run
         s.log.add("move_end_unread", error=repr(e))
         verdict = {"outcome": "stale", "t": round(s.runner.clock.now(), 6)}
-    return {**verdict, **({"stopped": True} if stopped else {}), **({"job": go.job} if go.job is not None else {})}
+    why = verdict.get("why") or go.cut
+    return {
+        **verdict,
+        **({"why": why} if why else {}),
+        **({"stopped": True} if stopped else {}),
+        **({"job": go.job} if go.job is not None else {}),
+    }
 
 
-def _job_ended(
-    live, s, m, moved: dict | None, stopped: bool, why: str | None = None, judged: str | None = None
-) -> None:
-    """How the Go `m`'s job ended (its verdict: `moved`, or a park's read here) and why (the verdict's own reason, else what cut it, `Go.cut`,
-    else the hold's, `why`; none when its time was up), handed to the job journal (host/served/jobs.py: no disk access, so under the runner's
-    lock). Nothing for a mode with no job; a failure is logged, never raised: the hold is in, and the rest of it must run."""
+def _job_ended(live, s, m, moved: dict | None, stopped: bool, judged: str | None = None) -> None:
+    """How the Go `m`'s job ended and why (its verdict: `moved`, or a park's read here), handed to the job journal (host/served/jobs.py: no disk
+    access, so under the runner's lock). Nothing for a mode with no job; a failure is logged, never raised: the hold is in, and the rest of it must run."""
     if not isinstance(m, realmove.Go) or m.job is None:
         return
     try:
         verdict = _verdict(s, m, stopped) if moved is None else moved
         pose = [round(float(x), 4) for x in s.host.measured()] if verdict["outcome"] in ("done", "short") else None
-        why = verdict.get("why") or m.cut or why
-        live.jobs.ended(m, {**verdict, "why": why}, stopped=stopped, pose=pose, judged=judged)
+        live.jobs.ended(m, verdict, stopped=stopped, pose=pose, judged=judged)
     except Exception as e:  # noqa: BLE001 the journal's row is evidence, not the hold: its loss is logged, the hold goes on
         s.log.add("job_end_unrecorded", job=m.job, error=repr(e))
 

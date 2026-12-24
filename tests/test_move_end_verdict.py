@@ -7,16 +7,20 @@ import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
-from host.served import realmodes, realmove, reallive
-from tests.livestub import real_live, session_stub
+from host.base.linkvocab import Status
+from host.served import realhold, realmodes, realmove, reallive
+from host.session.basicmodes import cut
+from host.session.host import Hold
+from tests.livestub import LeaseStub, real_live, session_stub
+from tests.test_move_jobs import running
 
 
 def _live(monkeypatch, log: list):
     live: Any = real_live(None, lambda m: None)
-    go: Any = object.__new__(realmove.Go)
-    go.park = False
+    go: Any = realmove.Go(SimpleNamespace(T=1.0))
     live.session = session_stub(
         host=SimpleNamespace(ticks=(), mode=go, setpoint=None, t=1.0, trim=None),
         runner=SimpleNamespace(
@@ -59,3 +63,62 @@ def test_what_the_pin_says_of_park_is_what_the_gate_refuses():
     assert "short" in said and "park" in said
     for cause in ("doubted zero", "Enable hold", "stalled host"):
         assert cause in said, f"{cause!r} is a cause the driving gate refuses a move for, and the pin does not say it"
+
+
+FAULT = "leg 1: drive does not follow F5 (reads within 0.16 deg for 300 ms, target moved 1.72 deg)"
+
+
+def _faulted(s):
+    s.host.power = "fault"
+    s.machine.status = lambda: Status(np.zeros(6), np.zeros(6), state="fault", fault=FAULT)
+
+
+def _host_silence(s):
+    s.machine.motion_hold = lambda: 3
+
+
+def _guard_trip(s):
+    s.runner.trips, s.runner.tripped = 1, "leg 2: stall trip (0x9D)"
+
+
+def _leader_left(s):
+    s.host.t = 5.0  # (the certified move ran on to its end)
+
+
+@pytest.mark.parametrize(
+    "happens, why",
+    [
+        (_faulted, FAULT),
+        (_host_silence, "the G474 holds after a host silence (hold 3)"),
+        (_guard_trip, "guard trip: leg 2: stall trip (0x9D)"),
+        (_leader_left, "page #1 no longer leads"),
+    ],
+    ids=["fault", "G474 hold", "guard trip", "leader left"],
+)
+def test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared(tmp_path, happens, why):
+    """#1864: a client that was not connected read `short` with no reason once `power enable` had cleared the board's fault. Through the watchdog's
+    own pass (realhold.watch)."""
+    go, s, live = running(tmp_path)
+    live.started_by = 1
+    live.lease = LeaseStub(holder=None if happens is _leader_left else 1)
+    s.host.t = 0.5  # (under way)
+    happens(s)
+    realhold.watch(live)
+    assert isinstance(s.host.mode, Hold) and why in live.idle.moved["why"]
+    assert live.idle.moved["why"] == live.jobs.record(go.job)["evidence"][-1]["why"]
+    s.machine.status = lambda: Status(np.zeros(6), np.zeros(6), state="on")
+    realhold.watch(live)
+    assert why in live.idle.moved["why"]
+
+
+def test_the_reason_a_command_gave_stands_over_the_hold_that_follows_it(tmp_path):
+    _go, s, live = running(tmp_path)
+    cut(s.host, "recalibrate: stopped: job stop by page #3")
+    live.hold("the hold on the bench ran out")
+    assert live.idle.moved["why"] == "recalibrate: stopped: job stop by page #3"
+
+
+def test_a_move_that_ran_its_length_gives_no_reason(tmp_path):
+    _go, _s, live = running(tmp_path)
+    live.hold()
+    assert live.idle.moved["outcome"] == "done" and "why" not in live.idle.moved
