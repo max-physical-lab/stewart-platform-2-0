@@ -506,7 +506,6 @@ h1-zc cmd cloud/health-lab h1-zc bash lab/run.sh 200 6 3 none tests/test_zeroche
 h1-kw cmd cloud/health-lab h1-kw bash lab/run.sh 200 4 3 none tests/test_keeper_winddown.py -k left_to_run_out
 h1-tap cmd cloud/health-lab h1-tap bash lab/run.sh 200 4 2 tap tests/test_session_rec.py -k powered_time
 bt-reda cmd ball-give bt-reda export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo tests/test_balance_plant.py tests/test_balance_target.py tests/test_ballplay.py tests/test_balltest_emu.py | tr ' ' '\n' | grep . | xargs -P4 -I{} sh -c 'sh tools/test-one.sh {} > $OUT/$(basename {}).txt 2>&1; echo $? {} >> $OUT/rc.txt'; npm run lint > $OUT/lint.txt 2>&1; echo $? lint >> $OUT/rc.txt
-lf-mut cmd land-faster-proof lf-mut uv run python mut7.py
 ilc-3 cmd cloud/ilc-lab ilc-3 export SP2_NO_JOBDESK="cloud session: no jobdesk"; uv run python lab/selfcheck.py > $OUT/table.txt 2>&1; uv run python lab/laps.py lab/j4.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl >> $OUT/table.txt 2>&1; tail -5 $OUT/err
 pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv1/p3.py carried,left; uv run python pv1/p4.py leantime) > $OUT/out.txt 2>&1; cat $OUT/out.txt
 ilc-4 cmd cloud/ilc-lab ilc-4 export SP2_NO_JOBDESK="cloud session: no jobdesk"; uv run python lab/laps.py lab/j5.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl > $OUT/table.txt 2>&1; tail -5 $OUT/err
@@ -537,5 +536,4 @@ calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0
 calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
 calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
 calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
-lf-eq cmd land-faster-proof lf-eq uv run python eq7.py
 calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
