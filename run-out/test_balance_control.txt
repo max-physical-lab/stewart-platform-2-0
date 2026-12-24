@@ -1,0 +1,43 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...FF..                                                                  [100%]
+=================================== FAILURES ===================================
+________________ test_the_balancer_catches_the_ball[offset-1.0] ________________
+
+name = 'offset', settle_s = 1.0
+
+    @pytest.mark.parametrize(("name", "settle_s"), [("offset", 1.0), ("flick", 1.5)])
+    def test_the_balancer_catches_the_ball(name, settle_s):
+        m, log = run(
+            NAMED[name], "golf", seed=1, duration=3.5
+        )  # the flick comes at 0.5 s; final_rms (the last 0.5 s) is a ball at rest
+        assert not m["lost"] and m["settle"] is not None and m["settle"] < settle_s
+        cap = Plant("golf").tilt_cap  # about home (as the live machine), the ball's certified cap there
+        assert cap is not None
+>       assert (
+            m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= cap + 0.05
+        )  # (the certified cone is the one tilt limit, user 2026-12-14)
+E       assert (1.2833411485425579 < 0.5)
+
+tests/test_balance_control.py:89: AssertionError
+________________ test_the_balancer_catches_the_ball[flick-1.5] _________________
+
+name = 'flick', settle_s = 1.5
+
+    @pytest.mark.parametrize(("name", "settle_s"), [("offset", 1.0), ("flick", 1.5)])
+    def test_the_balancer_catches_the_ball(name, settle_s):
+        m, log = run(
+            NAMED[name], "golf", seed=1, duration=3.5
+        )  # the flick comes at 0.5 s; final_rms (the last 0.5 s) is a ball at rest
+        assert not m["lost"] and m["settle"] is not None and m["settle"] < settle_s
+        cap = Plant("golf").tilt_cap  # about home (as the live machine), the ball's certified cap there
+        assert cap is not None
+>       assert (
+            m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= cap + 0.05
+        )  # (the certified cone is the one tilt limit, user 2026-12-14)
+E       assert (1.4507935474463156 < 0.5)
+
+tests/test_balance_control.py:89: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_control.py::test_the_balancer_catches_the_ball[offset-1.0]
+FAILED tests/test_balance_control.py::test_the_balancer_catches_the_ball[flick-1.5]
+2 failed, 5 passed in 44.51s
