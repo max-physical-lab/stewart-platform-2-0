@@ -4,6 +4,7 @@
 use crate::LEGS;
 
 use super::level::ramp;
+use crate::tag_grid::FILTER_DT_MAX_S;
 
 /// Maximum residual absorbed by source-switch ramp (0.46 deg in rad).
 pub const SWITCH_MAX: f64 = 0.46 * std::f64::consts::PI / 180.0;
@@ -70,7 +71,7 @@ impl SourceSwitch {
         let dt = match self.t {
             None => 1.0 / safe_rate,
             Some(prev_t) if t.is_finite() && prev_t.is_finite() => {
-                (t - prev_t).clamp(0.0, 4.0 / safe_rate)
+                (t - prev_t).clamp(0.0, FILTER_DT_MAX_S)
             }
             Some(_) => 0.0,
         };
