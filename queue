@@ -1,3 +1,7 @@
+path-l1 shard path-ladder 1 4
+path-l2 shard path-ladder 2 4
+path-l3 shard path-ladder 3 4
+path-l4 shard path-ladder 4 4
 sh55-mut cmd cloud/served-mutants sh55-mut uv run python tools/mutants_served.py > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
 sh55-lint cmd served-host sh55-lint npm run lint
 sh55-1 cmd served-host sh55-1 uv run python -m source.cloudgreen run served-host --shard 1/3 -j 4
