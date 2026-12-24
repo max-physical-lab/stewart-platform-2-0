@@ -14,6 +14,13 @@ Two reviewers worked apart: pass A read and proved, pass B planted mistakes. A c
 
 **Recommended with it:** T1, T2, T3 and T5, which close eight gaps in the tests.
 
+**Points 1 and 2 are done**, on branch `claude/determined-thompson-cxfzuw`: four commits on top of a1e3f081f, for the owner of `fix-1866` to take. It holds the A1 fix, F1, F1b, T1 to T5, and the wording fixes of A2, A3 and A4. A5 is left as it is. Take the tests from that branch, not from this file: F1b as printed below calls a private helper of another test, which `tests/test_private_reach_ratchet.py` refuses; the branch makes the helper public. RAN on 2026-12-24, after the review:
+
+- `tools/lint.sh`: all stages ok. The C tests: 371785 checks, 0 failed; without the fix, 1 failed.
+- The 45 G474 scenario, app and DSP tests equal recordings made from the merge base.
+- Merged with main f5337802e: 63 of the 64 test files the four commits reach pass. `tests/test_delivery_version.py` fails, and fails the same on main alone in this container (9th digit).
+- Not run: the other test files `fix-1866` itself reaches (344 in all, against main), and any build for the board. **Point 3 is still open.**
+
 **What holds:** the claim that matters most for safety. What the board does with the leg and on the buses during a fault is unchanged, bit for bit, in every scenario generated.
 
 UTC, 2026-12-24: start 12:07:38, environment ready 12:12:42, end 13:40:42.
