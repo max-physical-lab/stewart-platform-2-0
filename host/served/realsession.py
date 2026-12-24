@@ -33,14 +33,14 @@ from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
 from ..link.calmodel import IDENTITY, Calib
 from ..cal.calstore import CalStore
-from host.session.host import Hold, Host
+from host.session.host import HISTORY, Hold, Host
 from ..safety.lastpose import Keeper
 from ..safety.lampwant import LampWant
 from ..safety.supplywant import SupplyWant
 from host.base.clock import Clock, shared_clock
 from host.base.eventlog import EventLog
 from host.base.rate import HOST_HZ
-from host.base.refused import Refused
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.session.ready import NotReady, await_ready
 from .rtrun import RtRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
@@ -498,8 +498,8 @@ class Session:
             return True
 
     def wait_still(self, watch: certify.Watch, timeout: float = ON_SETTLE_S) -> bool:
-        """The setpoint a start is certified from at rest (False after `timeout` link s): the host holds and its setpoint stood through the last
-        STILL_FRAMES telemetry frames, by the comparison a start's install makes (np.allclose: reallive.drive, realmodes). A hold's setpoint
+        """The setpoint a start is certified from at rest (False after `timeout` link s): the host holds and its setpoint stood through STILL_FRAMES
+        telemetry frames of that hold (stood), by the comparison a start's install makes (np.allclose: reallive.drive, realmodes). A hold's setpoint
         goes on moving after the hold is installed: the daemon brakes what drove (sp2-core brake.rs), and its pose filter closes on a streamed
         run's end (1e-4 mm a frame after a routine); a start certified from it meanwhile is refused at its install as a machine that moved
         (#1833). A mode that drives is not waited for: the start's own checks refuse it. `watch`: the start's; cancelled (a
@@ -509,7 +509,8 @@ class Session:
         while True:
             watch.check()
             with self.runner.lock:
-                if not isinstance(self.host.mode, Hold) or _stood(self.host):
+                mode = self.host.mode
+                if not isinstance(mode, Hold) or stood(self.host, self.runner.held_since(mode), self.clock.now()):
                     return True
             if self.clock.now() >= end:
                 return False
@@ -531,8 +532,9 @@ class Session:
         if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):
             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
         if still is not None and not self.wait_still(still):
-            raise ValueError(
-                f"the setpoint did not come to rest within {ON_SETTLE_S:g} s of the hold: again in a moment (a start is certified from where it rests)"
+            raise Refused(
+                f"the setpoint was not seen at rest in the {ON_SETTLE_S:g} s this start waited for it: ask again once it rests (a start is certified from there)",
+                code=SETPOINT_MOVED,
             )
 
     def plan_start(self) -> np.ndarray:
@@ -597,11 +599,16 @@ class Session:
                     self.twin.close()
 
 
-def _stood(host) -> bool:
-    """The host's setpoint the same in each of its last STILL_FRAMES timed frames (host.ticks, mirrored per telemetry frame: host/served/rtrun.py
-    mirror_host). Fewer frames than that (a history cleared for frames with no link time) is not yet known to stand. Under the runner's lock."""
-    last = list(host.ticks)[-STILL_FRAMES:]
-    return len(last) == STILL_FRAMES and all(np.allclose(p, host.setpoint) for _, p in last)
+def stood(host, since: float | None, now: float) -> bool:
+    """The host's setpoint the same in the last STILL_FRAMES timed frames (host.ticks, mirrored per telemetry frame: host/served/rtrun.py mirror_host)
+    of the hold it is in, all stamped after the daemon took that hold (`since`, link s: RtRunner.held_since): the frames before it say nothing of where
+    it comes to rest. The history is the last HISTORY s before `now`, whether frames still come or not: a setpoint seen last before telemetry stopped is
+    not known to stand. Fewer frames than that (also: a history cleared for frames with no link time) are not enough. Under the runner's lock."""
+    if since is None:
+        return False
+    oldest = max(since, now - HISTORY)
+    last = [p for t, p in host.ticks if t > oldest][-STILL_FRAMES:]
+    return len(last) == STILL_FRAMES and all(np.allclose(p, host.setpoint) for p in last)
 
 
 def _quietly(undo, *args) -> None:

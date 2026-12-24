@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from functools import partial
 from pathlib import Path
 
 from core import durable
@@ -182,12 +183,15 @@ class IdlePark:
             self.unfit = None
             working = self._in_use(s.host)
             act = self._working(s.host) if working else self._due(s)
+            epoch = self._stops  # what `_due` decided at: a Stop since voids the park, even one before its thread runs
         if not act:
             return
         if working:
             live.hold(f"the idle park gives way: {self.waits_for}")
             return
-        self.worker = threading.Thread(target=live.end.guarded(self._park, "idle-park"), name="idle-park", daemon=True)
+        self.worker = threading.Thread(
+            target=live.end.guarded(partial(self._park, epoch), "idle-park"), name="idle-park", daemon=True
+        )
         self.worker.start()  # (its own thread: the certification takes seconds at worst, and the watchdog's passes must go on)
 
     def _working(self, host) -> bool:
@@ -224,9 +228,9 @@ class IdlePark:
         self.since = self.after = None
         return True
 
-    def _park(self) -> None:
+    def _park(self, epoch: int) -> None:
         try:
-            realpark.start(self.live, None, {})
+            realpark.start(self.live, None, {}, epoch)
         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
             if (
                 leasing.holder(self.live) is not None
