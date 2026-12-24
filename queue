@@ -1,3 +1,4 @@
+path-ladlint cmd path-ladder path-ladlint npm run lint > $OUT/lint.txt 2>&1
 tb-lint5 cmd train-balance tb-lint5 npm run lint
 path-ship cmd three-modes path-ship export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_ship_set.py > $OUT/test_ship_set.txt 2>&1
 path-limA cmd cloud/path-ladder-check path-limA PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F14 > $OUT/lim.txt 2> $OUT/err
