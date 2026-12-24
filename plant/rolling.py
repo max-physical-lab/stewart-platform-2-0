@@ -44,7 +44,7 @@ W = 100.0  # rad/s: the hold's natural frequency (W·dt ≤ 0.05)
 GIVES = ((0.30, 0.2), (0.55, 1.0))
 WAVES = 16  # in a relief
 V_LAID = 0.010  # m/s: a ball that touches the plate slower than this was laid on it, and has lain
-# s, and the powers of ten of it that make f_s: 279 rests of the REAL tennis ball (docs/simulation.md)
+# s, and the powers of ten of it that make f_s, of a hold that grows (docs/simulation.md)
 AGE_S, AGE_DECADES = 0.036, 4.1
 ONCE_S = 1e-3  # s: a rest this long is one
 WAY = 3e-4  # m: how far a ball rolls until it has lost the hold of its rest (docs/simulation.md)

@@ -37,10 +37,10 @@ class Range:
 
 RANGES: dict[str, Range] = {
     "breakaway_deg": Range(
-        1.5,
+        1.0,
         7.5,
-        "MEASURED, REAL tennis ball on the PMMA plate: 1.7° to over 5° by spot (#644: bench/ballreplay.py, 30 tapes, rim excluded), 6.6–7.2° for the ball "
-        "laid on the plate before the trial of 12-24. The bounds add margin on both sides. roll_s = radius·tan(angle).",
+        "MEASURED, REAL tennis ball: 1.0°, no more than its rolling resistance (docs/simulation.md). ASSUMED above it: a surface that holds by itself as the "
+        "tennis ball did where it held most, 1.7° to over 5° by spot (#644) and 6.6–7.2° laid on the plate (12-24). roll_s = radius·tan(angle).",
     ),
     "radius": Range(
         0.020,
@@ -75,8 +75,8 @@ RANGES: dict[str, Range] = {
     ),
     "roll_over_s": Range(
         0.1,
-        0.6,
-        "ASSUMED: rolling resistance over the breakaway length (tennis, measured: 6e-4 / 4.2e-3 = 0.14)",
+        1.0,
+        "ASSUMED: rolling resistance over the breakaway length (tennis: 1)",
     ),
     "cd": Range(
         0.47,
@@ -99,8 +99,8 @@ RANGES: dict[str, Range] = {
     ),
     "relief_deg": Range(
         -0.5,
-        2.2,
-        "MEASURED, REAL tennis ball (docs/simulation.md): 0.9 on the tapes with the least, 1.8 to 2.2 on its moves; 1.35 for all of them. A draw below 0 is a "
+        2.4,
+        "MEASURED, REAL tennis ball (docs/simulation.md): 0.9 on the tapes with the least, up to 2.2 on its moves, 1.6 for all. A draw below 0 is a "
         "round ball, none (golf and ping-pong: ASSUMED)",
     ),
     "relief_mm": Range(

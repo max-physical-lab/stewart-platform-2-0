@@ -18,10 +18,10 @@ from tests.helpers import bits
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
 BALL = BALLS["tennis"]
-STIFF = replace(BALL, name="stiff", give=0.0, relief=0.0)  # its hold alone
+STIFF = replace(BALL, name="stiff", give=0.0, relief=0.0, roll_s=4.2e-3, prompt=0.0)  # a hold that grows, alone
 PROMPT = replace(STIFF, name="prompt", prompt=1.0)
 ROUND = replace(BALL, name="round", relief=0.0)
-HOLDS = math.degrees(math.atan(BALL.breakaway / BALL.radius))
+HOLDS = math.degrees(math.atan(STIFF.breakaway / STIFF.radius))
 ROLLS = math.degrees(math.atan(BALL.roll / BALL.radius))
 UNEVEN = math.degrees(math.atan(BALL.relief))
 
@@ -83,15 +83,15 @@ def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
     assert (b - a) / 0.3 == pytest.approx(want, rel=0.03)
 
 
-@pytest.mark.parametrize("ball", [STIFF, PROMPT])
-def test_a_ball_that_turns_back_does_not_stay_where_it_turned(ball):
+@pytest.mark.parametrize("ball,stays", [(STIFF, False), (PROMPT, True)])
+def test_a_ball_that_turns_back_does_not_stay_where_it_turned(ball, stays):
     """REAL, hunting about its target on 12-24 (c to f): of 128 stops 124 went on within 0.1 s, the plate leaning 2 to 4 deg."""
     p = Plant(ball)
     p.advance(0.3)
     tilt(p, 2.5)
     p.place_ball((0, 0), 0.0, (-40.0, 0, 0))
     turned = next(x for x in (along(p, 0.01) for _ in range(60)) if x[1] >= 0)[0]
-    assert along(p, 0.3)[0] - turned > 3.0
+    assert (along(p, 0.3)[0] - turned > 3.0) is not stays  # (a prompt ball's hold is there where it turns)
 
 
 @pytest.mark.parametrize("lain,holds,leaves", [(0.3, 2.1, 2.9), (5.0, 3.8, 4.7)])

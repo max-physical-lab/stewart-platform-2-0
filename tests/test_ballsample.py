@@ -36,11 +36,8 @@ def test_the_draws_cover_their_ranges_and_the_catalogs_balls_lie_inside_them():
     for name, b in BALLS.items():
         assert RANGES["radius"].lo <= b.radius <= RANGES["radius"].hi, name
         assert RANGES["density"].lo <= b.mass / (4 / 3 * math.pi * b.radius**3) <= RANGES["density"].hi, name
-    assert (
-        RANGES["breakaway_deg"].lo
-        < math.degrees(math.atan(BALLS["tennis"].roll_s / BALLS["tennis"].radius))
-        < RANGES["breakaway_deg"].hi
-    )
+    held = math.degrees(math.atan(BALLS["tennis"].breakaway / BALLS["tennis"].radius))
+    assert RANGES["breakaway_deg"].lo < held < RANGES["breakaway_deg"].hi
 
 
 def test_some_balls_are_smooth_some_round_and_some_softer_and_more_uneven_than_the_tennis_ball():
