@@ -224,5 +224,5 @@ def check(p: Path, a_cap: float, reach: float) -> None:
         ("reach", reach, "mm", "from the centre, past the reach"),
         ("accel", a_cap, "mm/s²", "of acceleration, more than the tilt cap gives"),
     ):
-        if most[name] > cap:
+        if round(most[name], 2) > cap:  # (its vectors are rounded: a path of `reach` may come out a hair past it)
             raise Infeasible(f"the path asks {most[name]:.4g} {unit} {what} ({cap:.4g})")
