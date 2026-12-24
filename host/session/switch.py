@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 
 from host.base.linkvocab import Status
-from host.rules.level import ramp
+from host.rules.level import ramp, tick_s
 
 # rad: a switch whose difference is larger is not a held tracking residual. A switch happens while the cranks are held (lost: the last
 # command; power on: the reads), so its bound is the held one, T_hold = 2 x q99 of the held per-run max |e| (host/base/rigdata.py, 196 runs:
@@ -52,9 +52,7 @@ class SourceSwitch:
             self.reset()
             self.label, self.last, self.t = label, np.array(q, float), t
             return q
-        dt = (
-            1 / self.rate if self.t is None else min(max(t - self.t, 0.0), 4 / self.rate)
-        )  # (a stall is not a leap: as the trim's ramp)
+        dt = tick_s(t, self.t, self.rate)
         if self.last is None:  # nothing sent yet: nothing to be continuous with
             self.label, self.last, self.t = label, np.array(q, float), t
             return q

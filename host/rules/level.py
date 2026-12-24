@@ -18,6 +18,14 @@ RAMP_ACC = float(
 # A_TRIM; plans get A_PLAN, the rest), so a trim under any mode's motion stays within the guard (11-30, real machine: a trim that started at full speed
 # in one tick, stepped per tick rather than per second, read 8,015 deg/s² through the ticks' jitter and the host stopped)
 
+TICK_MAX_S = 0.025  # s: the longest span one tick moves the trim by, the daemon's (rtcore sp2-core tag_grid.rs FILTER_DT_MAX_S)
+
+
+def tick_s(t: float, last: float | None, rate: float) -> float:
+    """The span (s) a tick at t moves the trim by: the time since the last tick (None: the first, a period of `rate`), at most TICK_MAX_S
+    (a stall is not a leap)."""
+    return 1 / rate if last is None else min(max(t - last, 0.0), TICK_MAX_S)
+
 
 def ramp(cur, want, dt: float, v=None):
     """cur moved toward want (None: zero) over dt s at most RAMP fast and RAMP_ACC quick, stopping on it (v: the trim's speed per crank,
