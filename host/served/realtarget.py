@@ -10,6 +10,7 @@ import math
 
 from core.units import MM
 from host.base.policyhooks import Policed, Targets
+from host.session.modes import Balance
 
 
 EDGE_MARGIN_MM = 20.0  # mm the ball stays inside the plate over an approach (under one ball radius; chosen)
@@ -40,7 +41,7 @@ def check_reach(plant, x: float, y: float, what: str) -> None:
 
 def target(live, page, msg: dict) -> None:
     """{type: target, x, y} (mm, plate): the running Balance's target, from its next tick; ValueError (refused, nothing changed) when no
-    Balance runs or the point is out of reach."""
+    Balance runs, the one that runs is ending, or the point is out of reach."""
     s = live.session
     x, y = float(msg.get("x", math.nan)), float(msg.get("y", math.nan))
     if not (math.isfinite(x) and math.isfinite(y)):
@@ -51,5 +52,7 @@ def target(live, page, msg: dict) -> None:
         mode = s.host.mode
         if s.mode != "balance" or not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
             raise ValueError("target: Balance is not running")
+        if isinstance(mode, Balance) and mode.ending:
+            raise ValueError("target: Balance is ending: it brings the ball to the centre and leaves it there")
         mode.policy.set_target((x, y))
     s.log.add("target", x=x, y=y)  # (in the trial's tape: bench/ballrun.py reads the returns from these)
