@@ -507,6 +507,10 @@ def main(argv=None) -> None:
     ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]
     lash = None if ident is None else ident["lash"]
+    import os as _os  # LAB
+    play = _os.environ.get("LAB_PLAY", "").split(",")  # LAB: deg of play of every drive[,load: the side by the gearbox's own torque, not by the pose]
+    if play[0]:
+        lash = np.full(6, np.radians(float(play[0])))
     jsonlog.event(
         logging.getLogger(__name__),
         logging.INFO,
@@ -535,6 +539,10 @@ def main(argv=None) -> None:
             lx, ly = (math.radians(float(x)) for x in os.environ["LAB_LEVEL"].split(","))
             lab.flush()
             lab.m.opt.gravity[:] = [9.80665 * math.sin(lx), 9.80665 * math.sin(ly), -9.80665 * math.sqrt(1 - math.sin(lx) ** 2 - math.sin(ly) ** 2)]
+        if len(play) > 1:
+            from lab.playload import by_load
+
+            by_load(lab, float(np.radians(float(play[0]))))
         if os.environ.get("LAB_SERVO"):
             set_servo(lab, *(float(x) for x in os.environ["LAB_SERVO"].split(",")))
     clock = Clock(args.timescale, args.clock)
