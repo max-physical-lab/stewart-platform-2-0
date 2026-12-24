@@ -1,3 +1,6 @@
+tb2-lint cmd train-balance2 tb2-lint npm run lint
+tb2-r cmd train-balance2 tb2-r uv run python -m source.cloudgreen run train-balance2 --base 8dedca522
+tb2-emu cmd train-balance2 tb2-emu uv run pytest -q tests/test_command_age_emu.py tests/test_real_modes_emu.py tests/test_balance_score_emu.py tests/test_emucam.py tests/test_real_camera_fault_emu.py tests/test_real_emu.py tests/test_balance_ending_emu.py tests/test_balltest_emu.py
 tb-lint8 cmd train-balance tb-lint8 npm run lint
 lad-g0-4 cmd cloud/path-ladder-give lad-g0-4 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-g14 cmd cloud/path-ladder-give lad-g14 uv run python -m evals.balltests F14 F15 F16 F17 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
