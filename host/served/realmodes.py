@@ -18,7 +18,7 @@ from core import paths
 
 from control import balltests
 from control.balancer import trial_overrides
-from host.base.policyhooks import Policed, Targets
+from host.base.policyhooks import Policed, Targets, Throws
 from host.base import balljudge
 from host.base.refused import is_number
 from host.cal import zerogate
@@ -439,12 +439,14 @@ def refuse_second_tap(live, rec) -> None:
 
 
 def _player(live, mode: Balance, tr: Trial, meter: Meter) -> Play:
-    """The player of the trial's test in the running Balance: its orders are logged as `target`'s are (bench/ballrun.py reads both), and the trial's clock
-    and meter begin where the program does (in the tick, so under the runner's lock)."""
+    """The player of the trial's test in the running Balance: its orders are logged as `target`'s are (bench/ballrun.py reads both), a push also in the
+    meter, and the trial's clock and meter begin where the program does (in the tick, so under the runner's lock)."""
     test = tr.test
     assert test is not None
-    if not isinstance(mode.policy, Targets):
-        raise ValueError(f"mode {tr.mode}: test: this mode has no target")
+    if not isinstance(mode.policy, Targets) or (test.pushes and not isinstance(mode.policy, Throws)):
+        raise ValueError(
+            f"mode {tr.mode}: test: this mode has no {'push' if isinstance(mode.policy, Targets) else 'target'}"
+        )
     log = live.session.log
 
     def start(t: float) -> None:
@@ -453,7 +455,11 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter) -> Play:
         mode.on_sight = fresh.see
         log.add("ball_test", test=test.test, seed=test.seed, start_s=begun.start_s)
 
-    return Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y))
+    def pushed(t: float, v: tuple[float, float]) -> None:
+        live.trials.meter.push(t, v)
+        log.add("push", vx=v[0], vy=v[1])
+
+    return Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y), pushed)
 
 
 def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> None:

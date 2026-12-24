@@ -78,6 +78,7 @@ class Meter:
         self.plate: list[
             tuple[float, float, float]
         ] = []  # a test's: (s from t0, the tilt asked, the plate's off it) deg, per sample
+        self.pushed: list[tuple[float, float, float]] = []  # a test's: (s from t0, vx, vy mm/s asked) of each push made
         self.end = trial.t0 + trial.secs  # link s the ball is scored up to (`close`: earlier when it was stopped)
         self._ball: dict[str, Any] | None = None
 
@@ -93,6 +94,10 @@ class Meter:
         self.off.append((when, round(float(x - gx), 2), round(float(y - gy), 2)))
         self.at.append((when, round(float(x), 2), round(float(y), 2)))
 
+    def push(self, t: float, v: tuple[float, float]) -> None:
+        """At link time t the ball's run-up to a push of `v` (mm/s) began."""
+        self.pushed.append((round(t - self.trial.t0, 3), *v))
+
     def close(self, t: float) -> None:
         """The ball is scored up to link time t (the first of several calls holds: a Balance goes on after it to put the ball down)."""
         self.end = min(t, self.end)
@@ -106,8 +111,8 @@ class Meter:
         return self._ball
 
     def tested(self, ended: str) -> dict[str, Any] | None:
-        """What the recording keeps of a ball test (`meta.test`): its program, when its clock began (link s; None: never), what `judge` read of the plate, and
-        the verdict; None: the trial runs no test."""
+        """What the recording keeps of a ball test (`meta.test`): its program, when its clock began (link s; None: never), what `judge` read of the plate and
+        the pushes, and the verdict; None: the trial runs no test."""
         tr = self.trial
         if tr.test is None:
             return None
@@ -118,6 +123,7 @@ class Meter:
             round(self.end - tr.t0, 4),
             started=began,
             ended=ended,
+            pushed=self.pushed,
             plate=self.plate,
             cap_deg=self.cap_deg,
         )
@@ -126,6 +132,7 @@ class Meter:
             "t0": tr.t0 if began else None,
             "start_s": tr.start_s,
             "ended": ended,
+            "pushed": self.pushed,
             "plate": self.plate,
             "cap_deg": self.cap_deg,
             "verdict": verdict,

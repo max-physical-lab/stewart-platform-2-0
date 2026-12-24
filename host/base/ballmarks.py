@@ -1,0 +1,151 @@
+"""What each mode of the ball tests (control/balltests.py) measures of a run, from the camera's sightings, and its pass marks:
+
+    G  every point reached within `arrive_s` and kept to the next order.
+    H  after every push the ball within BACK_MM of CENTRE inside BACK_S, and there until the next order. A push that was not made, or that gave the ball
+       less than PUSH_MIN of the speed asked, as the camera measured it, does not ask what the level is to ask: the run is void.
+
+The words are those of robot testing: ISO 9283's pose stabilisation time and overshoot (`settle_s` counts from the order, not from the first entry as ISO's
+does, so that it holds the way there too; `reach_s` is the first entry); of push recovery, the speed given, the farthest out, the time back.
+host/base/balljudge.py asks the rail and the camera first."""
+
+from __future__ import annotations
+
+import math
+from typing import Any, NamedTuple
+
+import numpy as np
+
+from control.balltests import BACK_MM, BACK_S, CENTRE, PUSH_WAIT_S, Program
+
+from . import tracking
+
+PUSH_MIN = 0.75  # of the speed asked: a push that gave the ball less was not the level's
+SPEED_S = 0.12  # s of sightings a push's speed is read over (15 frames: their 0.5 mm of noise is 4 mm/s of it)
+
+
+class Asked(NamedTuple):
+    """What the program asked and got: a mark an order ({ok, mark, why, at_s, …}; none: the level judges only the rail), the verdict's own fields of the
+    mode, and why the program did not ask what the level is to (None: it did)."""
+
+    marks: list[dict[str, Any]]
+    more: dict[str, Any]
+    void: str | None = None
+
+
+def read(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> Asked:
+    """The marks of the run whose ball was seen at `t` (s from the program's start), `xy` (mm), `pushed`: [(t, vx, vy)] of each push made."""
+    if p.pushes:
+        return _pushes(p, t, xy, pushed)
+    return _goals(p, t, xy) if p.targets else Asked([], {})
+
+
+def _goals(p: Program, t: np.ndarray, xy: np.ndarray) -> Asked:
+    """G: host/base/tracking.py step_score of the points the program told."""
+    score = tracking.step_score(t, xy, list(p.targets), p.arrive_mm)
+    if p.arrive_s is None:
+        return Asked([], {"steps": score})
+    name = f"points kept within {p.arrive_mm:g} mm from {p.arrive_s:g} s on"
+    first = float(t[0]) if len(t) else 0.0
+    marks = []
+    for when, x, y in p.targets:
+        e = next((e for e in score["each"] if abs(e["t_s"] + first - when) < 0.02), None)
+        ok = e is not None and e["settle_s"] is not None and e["settle_s"] <= p.arrive_s
+        since = (t >= when + p.arrive_s) & (t < min([m[0] for m in p.targets if m[0] > when], default=math.inf))
+        far = np.hypot(*(xy[since] - [x, y]).T)
+        marks.append(
+            {
+                "ok": ok,
+                "mark": name,
+                "why": "late",
+                "at_s": when,
+                "out_mm": round(float(far.max()), 1) if len(far) else None,
+                "reach_s": e and e["reach_s"],
+                "settle_s": e and e["settle_s"],
+            }
+        )
+    return Asked(marks, {"steps": score})
+
+
+def _pushes(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> Asked:
+    """H: one mark a push the program asked."""
+    marks, void = [], None
+    for n, (when, vx, vy) in enumerate(p.pushes, 1):
+        made = [q for q in pushed if when - 0.01 <= q[0] <= when + PUSH_WAIT_S + 0.1]
+        if not made:
+            void = void or f"push {n} was not made: the ball did not rest where it was to start"
+            continue
+        until = min((m[0] for m in p.targets if m[0] > when), default=p.secs)
+        one = _push(t, xy, float(made[0][0]), np.array([vx, vy]), until)
+        marks.append(one)
+        if one["mm_s"] is None or one["mm_s"] < PUSH_MIN * one["asked_mm_s"]:
+            void = void or f"push {n} gave the ball {one['mm_s']} mm/s of the {one['asked_mm_s']:g} asked"
+    keep = ("at_s", "asked_mm_s", "mm_s", "out_mm", "back_s")
+    return Asked(marks, {"pushes": [{k: m[k] for k in keep} for m in marks]}, void)
+
+
+def _push(t: np.ndarray, xy: np.ndarray, at: float, v: np.ndarray, until: float) -> dict[str, Any]:
+    """The push ordered at `at` to send the ball through CENTRE at `v`, and what the ball did until the next order: `mm_s` the most speed it had that way as
+    it went through; from there on `out_mm` the farthest from CENTRE and `back_s` when it was back for good. None of them: it did not go through."""
+    asked = math.hypot(*v)
+    way = (xy - CENTRE) @ (v / asked)
+    past = (t >= at) & (t < until) & (way >= 0)
+    out: dict[str, Any] = {
+        "ok": False,
+        "mark": f"back within {BACK_MM:g} mm from {BACK_S:g} s on",
+        "why": "away",
+        "at_s": round(at, 2),
+        "asked_mm_s": round(asked),
+        "mm_s": None,
+        "out_mm": None,
+        "back_s": None,
+    }
+    if not past.any():
+        return out
+    through = float(t[past.argmax()])
+    given = [
+        float(np.polyfit(t[w], way[w], 1)[0])
+        for s in t[(t >= through - SPEED_S) & (t <= through + SPEED_S)]
+        if (w := (t >= s) & (t <= s + SPEED_S)).sum() > 2
+    ]
+    after = (t >= through) & (t < until)
+    r = np.hypot(*(xy[after] - CENTRE).T)
+    back = tracking.settle_at(t[after] - through, r, BACK_MM)
+    return {
+        **out,
+        "ok": back is not None and back <= BACK_S,
+        "mm_s": round(max(given)) if given else None,
+        "out_mm": round(float(r.max()), 1),
+        "back_s": back,
+    }
+
+
+def last_order(p: Program, at: float) -> dict[str, Any]:
+    """What the program had asked last by `at` s, and how long before (`told_s`); empty: nothing yet."""
+    if p.pushes:
+        due = [(t, {"push": n, "asked_mm_s": round(math.hypot(x, y))}) for n, (t, x, y) in enumerate(p.pushes, 1)]
+    else:
+        points = [CENTRE, *((x, y) for _, x, y in p.targets)]
+        due = [
+            (m[0], {"point": n, "step_mm": round(math.dist(points[n], points[n - 1]), 1)})
+            for n, m in enumerate(p.targets, 1)
+        ]
+    due = [(t, what) for t, what in due if t <= at]
+    return {"told_s": round(at - due[-1][0], 2), **due[-1][1]} if due else {}
+
+
+def ordered(f: dict[str, Any]) -> str:
+    """`last_order` in words."""
+    if "push" in f:
+        return f"{f['told_s']:g} s after push {f['push']}, of {f['asked_mm_s']} mm/s"
+    return f"{f['told_s']:g} s after point {f['point']} was told, {f['step_mm']:g} mm from the one before"
+
+
+def said(f: dict[str, Any]) -> str:
+    """A mark that was missed, in words."""
+    if f["why"] == "late":
+        kept = "never reached"
+        if f["reach_s"] is not None:
+            kept = f"reached after {f['reach_s']:g} s, {f['out_mm']:g} mm off after that"
+        return f"the point told at {f['at_s']:g} s was {kept}"
+    back = "was not back" if f["back_s"] is None else f"was back after {f['back_s']:g} s"
+    return f"pushed at {f['at_s']:g} s, to {f['mm_s']} mm/s, the ball went {f['out_mm']:g} mm out and {back}"

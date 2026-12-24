@@ -19,6 +19,7 @@ from bench.ballrun import (
     pushes,
     summary,
     judged,
+    pushed,
 )
 from bench.ballvideo import clock_offset
 from control.balltests import Program, program
@@ -63,6 +64,25 @@ def test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program():
     other = judged(meta, t + 100.0, off)  # (the camera read again says the ball was at the rail)
     assert not other["ok"] and other["fail"]["at_s"] == pytest.approx(7.21, abs=0.02)
     assert other["fail"]["tilt_deg"] == 11.9 and "at the rail" in other["said"] and other["hub_said"].endswith("passed")
+
+
+def test_the_pushes_a_test_made_are_read_from_its_tape():
+    p = program("H2", 3)
+    t = np.arange(0.0, p.secs, 0.01)
+    xy = np.zeros((len(t), 2))
+    for when, vx, vy in p.pushes:  # (through the centre 0.6 s after the push, and back there 0.5 s later)
+        s = t - when - 0.6
+        xy += np.outer(
+            np.interp(s, [-0.9, 0.0, 0.25, 0.5], [-0.9, 0.0, 0.25, 0.0]) * ((s > -0.9) & (s < 0.5)), [vx, vy]
+        )
+    sightings = np.column_stack([t, xy])
+    meta = {**kept(p, sightings), "pushed": [list(x) for x in p.pushes]}
+    got = judged(meta, t + 100.0, xy)
+    assert got["ok"] and [round(x["mm_s"], -1) for x in got["pushes"]] == [100] * 4, got
+    del meta["pushed"]
+    assert "push 1 was not made" in judged(meta, t + 100.0, xy)["void"]
+    line = {"type": "log", "what": "push", "t": 3.0, "fields": {"vx": 30.0, "vy": -40.0}}
+    assert pushed([line, {**line, "what": "target"}]) == [(3.0, 50.0)]
 
 
 def test_a_test_that_never_began_is_void_on_its_tape_too():

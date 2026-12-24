@@ -4,6 +4,7 @@ The model is an arm's pose control: the ball is the tool, the plate is the arm. 
 to look at:
 
     G  goals    the point the ball is to rest at jumps; nothing pushes the ball
+    H  hold     the point stays; the ball is thrown through it, as a hand's push there would send it, as fast as the level says
 
 Each mode has levels, each harder than the one before. A test (`G4`) with a seed is a `Program`: the same orders at the same times on every machine.
 
@@ -20,9 +21,10 @@ from typing import Any
 
 CENTRE = (0.0, 0.0)  # mm, plate: where every run starts and ends
 REACH_MM = 100.0  # a point's farthest from the centre: 20 inside the rail (host/base/tracking.py RAIL_MM), for the approach's overshoot
-SECS = 24.0  # s a program lasts: six pushes or points at the slowest rate, a 30 s run with its start and end
+SECS = 24.0  # s a program lasts: four pushes, or six points at the slowest rate; a 30 s run with its start and end
 
 REST_MM, REST_S = 20.0, 0.5  # the ball rests at CENTRE: within this of it, for this long
+REST_V = 30.0  # mm/s: a ball slower than this is at rest (a push then gives it the speed it is to)
 START_S = (
     10.0  # s the start may take (a ball at the rail is home in 2.3 s, REAL 12-24); past it there is nothing to judge
 )
@@ -40,9 +42,21 @@ class Goals:
     arrive_s: float | None = None
 
 
-ARRIVE_S, ARRIVE_MM = 1.5, 10.0  # G: a point is reached within this long, and kept, to this distance
+@dataclass(frozen=True)
+class Pushes:
+    """A level of H: every PUSH_EVERY_S the ball goes through CENTRE at `speed` (mm/s), on a bearing the seed draws, and is to stay there."""
 
-LEVELS: dict[str, tuple[Goals, ...]] = {
+    speed: float
+
+
+ARRIVE_S, ARRIVE_MM = 1.5, 10.0  # G: a point is reached within this long, and kept, to this distance
+BACK_S, BACK_MM = 1.5, 20.0  # H: this long after a push the ball is within this of CENTRE again, and stays
+PUSH_EVERY_S = 6.0  # H: s from one push to the next
+PUSH_FROM_MM = 90.0  # its run-up: from a point this far before CENTRE (at 300 mm/s the ball needs 88 to come to speed: control/pointplan.py `throw`)
+PUSH_AT_S = 1.8  # s from the order to that point to the push
+PUSH_WAIT_S = 0.6  # s the push then waits for the ball to rest there
+
+LEVELS: dict[str, tuple[Goals | Pushes, ...]] = {
     "G": (
         Goals((40.0, 40.0), 4.0, arrive_s=ARRIVE_S),
         Goals((40.0, 80.0), 3.0, arrive_s=ARRIVE_S),
@@ -51,8 +65,12 @@ LEVELS: dict[str, tuple[Goals, ...]] = {
         Goals((80.0, 100.0), 0.6),
         Goals((200.0, 200.0), 0.45),  # from one side of the reach to the other
     ),
+    "H": tuple(Pushes(v) for v in (50.0, 100.0, 150.0, 200.0, 250.0, 300.0)),
 }
 TESTS = tuple(f"{mode}{n}" for mode, levels in LEVELS.items() for n in range(1, len(levels) + 1))
+
+
+Rows = tuple[tuple[float, float, float], ...]
 
 
 @dataclass(frozen=True)
@@ -62,17 +80,19 @@ class Program:
     test: str
     seed: int
     secs: float
-    targets: tuple[tuple[float, float, float], ...] = ()  # (t, x, y), increasing in t
+    targets: Rows = ()  # (t, x, y), increasing in t
+    pushes: Rows = ()  # (t, vx, vy mm/s), increasing in t: CENTRE is the target from each on
     arrive_s: float | None = None
     arrive_mm: float = ARRIVE_MM
 
     def to_dict(self) -> dict[str, Any]:
         """As a tape keeps it: what was asked of that run, whatever the table says later."""
-        return {**asdict(self), "targets": [list(x) for x in self.targets]}
+        return {**asdict(self), "targets": [list(x) for x in self.targets], "pushes": [list(x) for x in self.pushes]}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Program:
-        return cls(**{**d, "targets": tuple((float(t), float(x), float(y)) for t, x, y in d["targets"])})
+        rows = {k: tuple((float(t), float(x), float(y)) for t, x, y in d.get(k, ())) for k in ("targets", "pushes")}
+        return cls(**{**d, **rows})
 
 
 def program(test: str, seed: int) -> Program:
@@ -83,10 +103,13 @@ def program(test: str, seed: int) -> Program:
         raise ValueError(f"seed {seed!r}: a whole number from 0")
     level = LEVELS[test[0]][int(test[1:]) - 1]
     rng = random.Random(f"{test}/{seed}")  # (a string seed: the same draws in every process and on every machine)
-    return Program(test, seed, SECS, _points(rng, level), level.arrive_s)
+    if isinstance(level, Pushes):
+        targets, pushes = _pushes(rng, level.speed)
+        return Program(test, seed, SECS, targets, pushes)
+    return Program(test, seed, SECS, _points(rng, level), arrive_s=level.arrive_s)
 
 
-def _points(rng: random.Random, level: Goals) -> tuple[tuple[float, float, float], ...]:
+def _points(rng: random.Random, level: Goals) -> Rows:
     out: list[tuple[float, float, float]] = []
     at = CENTRE
     for n in range(round(SECS / level.every)):
@@ -97,6 +120,17 @@ def _points(rng: random.Random, level: Goals) -> tuple[tuple[float, float, float
             out.append((round(when + level.back, 3), *CENTRE))
             at = CENTRE
     return tuple(out)
+
+
+def _pushes(rng: random.Random, speed: float) -> tuple[Rows, Rows]:
+    """(the points the pushes start from, the pushes)."""
+    targets, pushes = [], []
+    for n in range(round(SECS / PUSH_EVERY_S)):
+        a, when = rng.uniform(-math.pi, math.pi), n * PUSH_EVERY_S
+        x, y = math.cos(a), math.sin(a)
+        targets.append((round(when, 3), round(-PUSH_FROM_MM * x, 1), round(-PUSH_FROM_MM * y, 1)))
+        pushes.append((round(when + PUSH_AT_S, 3), round(speed * x, 1), round(speed * y, 1)))
+    return tuple(targets), tuple(pushes)
 
 
 def _step(rng: random.Random, at: tuple[float, float], d: float) -> tuple[float, float]:
