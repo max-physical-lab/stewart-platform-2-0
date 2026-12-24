@@ -4,10 +4,17 @@
 old guards said (tests match their substrings); `check` raises `Refused` (a ValueError: every `except ValueError` stays);
 `can_all` is what the pages draw (frame.power_can). The View is built by host/safety/powerview.py alone. `wait_refusal` is the turn-wait
 rule (host/served/realreprobe.py's Waiting): the session's power path and `can_all` both ask it, so the page never offers a verb the hub
-refuses while a wait holds. Stop is never refused
-here (the firmware may answer "not while off"). The state sets are fw_power.c's (pinned by
+refuses while a wait holds. The state sets are fw_power.c's (pinned by
 tests/test_powerrules.py::test_state_sets_match_the_firmware); reboot's legs mirror firmware/g474/core/fw_power.c
 fw_reboot. Order matters: the first rule that fails is the answer.
+
+Who may Stop and Release, and when each is refused (the one statement: CLAUDE.md, the docs and the verb table's summaries follow it):
+- Stop is every page's, in any state: the hub refuses it only with no G474 connected (`no_device`, host/served/realcmd.py: nothing to
+  brake). With the drives off the firmware has nothing to brake either, and the call is a success.
+- Release is safe at any pose, and the lease holder's: refused like any driving verb while another page leads or another holds the bench,
+  and by a hold of scope `motion` (host/session/leasing.py, verbtable.BENCH_ONLY). Then by `verdict`: only in STATES["release"], and outside
+  a fault not while a crank moves (`moving`, asked again for a moment first: Session.drive_power). With the drives or their supply off
+  already it is a success that sends nothing (`check`).
 """
 
 from __future__ import annotations
@@ -193,7 +200,7 @@ def wait_refusal(
     reads_all: bool = False,
 ) -> Verdict | None:
     """The turn-wait refusal of `action` while `waiting` (host/served/realreprobe.py Waiting: `.legs`, `.why`) is set; None: the wait lets it
-    go. Release is never refused (CLAUDE.md §5: the wait's own reprobe also releases, and a release leaves the wait in place); an Enable with
+    go. A release goes (the wait's own reprobe also releases, and a release leaves the wait in place); an Enable with
     every leg reading (`reads_all`) goes, the turn proof then deciding motion (Session.require_on); a reboot of a leg whose drive answers
     (`back`: the G474's Status.back) goes. Every other action, a reboot without its leg or without the heartbeat report included, is refused.
     The one predicate: Session.power_rules raises it (host/served/realreprobe.py refuse_while_waiting) and can_all draws it."""

@@ -111,7 +111,7 @@ _ROWS: tuple[Verb, ...] = (
         "release",
         urgent=True,
         paused_ok=True,
-        summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); with the drives already off (after `park`, say) it is refused `not while off`: the machine is as released as it gets",
+        summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); the lease holder's, and outside a fault not while a crank moves (`moving`); with the drives already off (after `park`, say) it is a success that sends nothing",
     ),
     _power(
         "stop",
@@ -120,7 +120,7 @@ _ROWS: tuple[Verb, ...] = (
         stop_now=True,
         stop=True,
         paused_ok=True,
-        summary="brake and hold (every page's, never refused here)",
+        summary="brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)",
     ),
     _power("clear", summary="clear stall trips"),
     Verb(  # an agent's way to rehearse the recovery (#953): no widget: no page draws it
@@ -231,7 +231,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("speed?:num[0,1] dry?:bool after?:num[0,86400]"),
         widget="power.park",
         cli="park [--speed S] [--dry|--no-dry] [--after S]",
-        summary="Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable` and go on (a trial and a script go home first). Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
+        summary="Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (a `power release` then is a success that sends nothing); to use it again `power enable` and go on (a trial and a script go home first). Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
     ),
     Verb(
         "script",
