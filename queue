@@ -568,3 +568,4 @@ cbm-mo7 cmd cloud/cbm-probe cbm-mo7 python3 review/cbm/mutants.py run ops 7 10
 cbm-mo8 cmd cloud/cbm-probe cbm-mo8 python3 review/cbm/mutants.py run ops 8 10
 cbm-mo9 cmd cloud/cbm-probe cbm-mo9 python3 review/cbm/mutants.py run ops 9 10
 cbm-a-cone cmd cone-bound-search cbm-a-cone sh review/judge.sh b7ee6d3ec adv cone 700000 1500
+cbm-a-law cmd cone-bound-search cbm-a-law sh review/judge.sh b7ee6d3ec adv law 700000 1200
