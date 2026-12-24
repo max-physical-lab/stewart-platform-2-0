@@ -1,0 +1,51 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:19:42.372+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 3889 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== whole | seed 2 | est off rms 2.12 max 7.5 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.4 rms 3.03, off goal in the last 0.7 s rms 4.4 mm; told -; read on off rms 0.184 max 1.00 deg (as it was: 0.184, 1.00), age median 0.0 max 0 ms, n 900; unposed 0; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T21:20:35.408+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== both late by 0-60 ms | seed 2 | est off rms 2.26 max 7.0 mm, none 0%; ball farthest 67 mm, gone None; tilt max 7.4 rms 2.92, off goal in the last 0.7 s rms 6.6 mm; told -; read on off rms 0.200 max 3.10 deg (as it was: 0.200, 3.10), age median 0.0 max 0 ms, n 901; unposed 0; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T21:21:25.731+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== both held 150 ms twice a second | seed 2 | est off rms 2.19 max 7.2 mm, none 0%; ball farthest 66 mm, gone None; tilt max 8.2 rms 2.96, off goal in the last 0.7 s rms 5.4 mm; told -; read on off rms 0.309 max 2.67 deg (as it was: 0.309, 2.67), age median 0.0 max 0 ms, n 900; unposed 0; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T21:22:14.343+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== both held 400 ms every 2 s | seed 2 | est off rms 2.24 max 7.9 mm, none 0%; ball farthest 67 mm, gone None; tilt max 9.2 rms 2.87, off goal in the last 0.7 s rms 5.7 mm; told -; read on off rms 0.586 max 3.61 deg (as it was: 0.586, 3.61), age median 0.0 max 0 ms, n 900; unposed 0; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T21:23:15.204+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 702 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut | seed 2 | est off rms 2.13 max 7.0 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.3 rms 3.01, off goal in the last 0.7 s rms 4.4 mm; told -; read on off rms 0.185 max 0.96 deg (as it was: 0.185, 0.96), age median 0.0 max 0 ms, n 900; unposed 0; ended done ok False not ok: {'overrun': 2.5243}; holds True trips 0
+.{"ts": "2026-12-24T21:24:08.105+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 10% lost | seed 2 | est off rms 2.25 max 8.4 mm, none 0%; ball farthest 66 mm, gone None; tilt max 8.3 rms 3.06, off goal in the last 0.7 s rms 4.9 mm; told -; read on off rms 0.239 max 1.71 deg (as it was: 0.239, 1.71), age median 0.0 max 0 ms, n 900; unposed 0; ended done ok False not ok: {'overrun': 2.2092}; holds True trips 0
+.{"ts": "2026-12-24T21:25:17.984+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 30% lost | seed 2 | est off rms 2.37 max 7.4 mm, none 0%; ball farthest 67 mm, gone None; tilt max 7.9 rms 2.96, off goal in the last 0.7 s rms 5.9 mm; told -; read on off rms 0.392 max 2.95 deg (as it was: 0.392, 2.95), age median 0.0 max 0 ms, n 900; unposed 0; ended done ok False not ok: {'overrun': 2.082}; holds True trips 0
+.{"ts": "2026-12-24T21:26:37.416+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 2691 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 70% lost | seed 2 | est off rms 2.77 max 8.6 mm, none 0%; ball farthest 85 mm, gone None; tilt max 7.0 rms 3.45, off goal in the last 0.7 s rms 7.2 mm; told -; read on off rms 2.097 max 9.52 deg (as it was: 2.097, 9.52), age median 0.0 max 0 ms, n 900; unposed 0; ended done ok False not ok: {'overrun': 2.3764}; holds True trips 0
+.
+8 passed in 488.19s (0:08:08)
