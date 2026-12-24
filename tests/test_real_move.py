@@ -126,6 +126,47 @@ def test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold
     run(go(), 300)
 
 
+def test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned():
+    """`mode move` installs a hold of its own. The frames of the rest before it were the same, so a Go pressed at once took its start from them, and
+    the setpoint the hold then moved had its install refused (5 of 5)."""
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            await a.send_str(json.dumps({"type": "mode", "mode": "move"}))
+            await a.send_str(json.dumps(_move(float(HOME[2]) + 6, speed=0.3)))
+            got = await _planned_or_refused(a)
+            assert got["type"] == "planned", got
+            await a.close()
+
+    run(go(), 300)
+
+
+async def _rested(live) -> np.ndarray:
+    """The setpoint once it is the same over half a second."""
+    seen: list[np.ndarray] = []
+
+    def stands() -> bool:
+        seen.append(live.session.host.setpoint.copy())
+        return len(seen) > 25 and all(np.array_equal(p, seen[-1]) for p in seen[-25:])
+
+    await until(stands, 20)
+    return seen[-1]
+
+
+def _hold_that_does_not_stand(monkeypatch) -> tuple[threading.Event, threading.Event]:
+    """(a start waits for the hold to stand; the hold may stand from now on)."""
+    waits, stands, real = threading.Event(), threading.Event(), realsession.stood
+
+    def stood(*judged) -> bool:
+        waits.set()
+        return stands.is_set() and real(*judged)
+
+    monkeypatch.setattr(realsession, "stood", stood)
+    return waits, stands
+
+
 @pytest.mark.parametrize(
     "ending, why",
     [
@@ -138,19 +179,13 @@ def test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold
 def test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended(monkeypatch, ending, why):
     """The Hold and the Release waited behind that start, which was certified and began to move before their turn came; the stop-script, which had
     ended it, was refused with `no script is running`."""
-    waits, stands, real = threading.Event(), threading.Event(), realsession._stood
-
-    def stood(host) -> bool:
-        waits.set()
-        return stands.is_set() and real(host)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
-            await until(lambda: real(live.session.host), 10)
-            at = live.session.host.setpoint.copy()
-            monkeypatch.setattr(realsession, "_stood", stood)
+            at = await _rested(live)
+            waits, stands = _hold_that_does_not_stand(monkeypatch)
             await a.send_str(json.dumps(_move(float(HOME[2]) + 6, speed=0.3)))
             await until(waits.is_set, 10)
             await a.send_str(json.dumps(ending))
@@ -160,9 +195,37 @@ def test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended(monkeypa
             if ending["type"] == "power":
                 await until(lambda: live.session.status().state == "off", 20)
             await asyncio.sleep(1.0)
-            assert isinstance(live.session.host.mode, Hold) and np.allclose(live.session.host.setpoint, at)
+            off = np.abs(live.session.host.setpoint - at).max()  # (released, the setpoint is the measured pose)
+            assert isinstance(live.session.host.mode, Hold) and off < (0.1 if ending["type"] == "power" else 1e-6), off
             assert live.session.log.events("move") == [] and not live.fatal
             await a.close()
+
+    run(go(), 300)
+
+
+def test_a_stop_from_another_page_while_the_idle_park_waits_for_the_setpoint_ends_that_park(monkeypatch):
+    """The idle park's thread runs no command, and it read the Stop count after its wait: the Stop was counted as one before it, and the plate drove
+    108 mm by itself and was released (3 of 3)."""
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            at = await _rested(live)
+            waits, stands = _hold_that_does_not_stand(monkeypatch)
+            await a.send_str(json.dumps({"type": "park", "after": 0}))
+            await a.close()  # (nobody has the machine: the idle park starts)
+            await until(waits.is_set, 60)
+            b = await c.ws_connect("/ws")
+            await b.send_str(json.dumps({"type": "stopScript"}))
+            await until(lambda: live.stops.epoch > 0 and not live.stops.pending(), 10)
+            stands.set()
+            await until(lambda: live.idle.pinned is not None or not isinstance(live.session.host.mode, Hold), 60)
+            await asyncio.sleep(1.0)
+            assert isinstance(live.session.host.mode, Hold) and np.allclose(live.session.host.setpoint, at, atol=1e-6)
+            assert live.session.status().state == "on" and live.session.log.events("move") == [] and not live.fatal
+            assert "a Stop" in (live.idle.pinned or ""), live.idle.pinned
+            await b.close()
 
     run(go(), 300)
 

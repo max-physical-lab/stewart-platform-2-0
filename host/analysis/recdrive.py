@@ -9,25 +9,24 @@ import sys
 import time
 from collections.abc import Callable
 
+from host.base.refused import SETPOINT_MOVED, Refused
+
 SPEED, FRAMES = 0.5, 24  # the moves' share of the fastest; frames a still is made of (~1.6 s at 15 fps)
 
 
 def space_refusal(e: Exception) -> bool:
     """The hub refused the move for the motion space (host/safety/guard.py: "... the motion space ..."), not for anything else."""
-    from host.client.api import Refused  # lazy: defers aiohttp
-
     return isinstance(e, Refused) and "motion space" in str(e)
 
 
-MOVE_TRIES = 3  # a move the hub refused for what happened while it was certified (a link loss re-aims the hold): asked again, 1 s apart
+# a move the hub refused for a setpoint that did not stand (a link loss re-aims the hold): asked again, 1 s apart
+MOVE_TRIES = 3
 
 
 def _retryable(e: Exception) -> bool:
-    """A refusal for the moment, not the move (host/served/reallive.py drive: the setpoint moved, or a Stop came, while it was certified:
-    12-01, a record stopped at still 13 when a link loss on the loaded felix resynced the hold)."""
-    from host.client.api import Refused  # lazy: defers aiohttp
-
-    return isinstance(e, Refused) and "while it was certified" in str(e)
+    """A refusal for the moment, not the move: the setpoint it starts from did not stand, before or while it was certified (12-01, a record stopped at
+    still 13 when a link loss on the loaded felix resynced the hold). Not a Stop's: nothing moves by itself after one."""
+    return isinstance(e, Refused) and e.code == SETPOINT_MOVED
 
 
 def _stderr(line: str) -> None:
@@ -70,8 +69,6 @@ def still(c, frames: int = FRAMES, *, log: Callable[[str], None] | None = None) 
     """The hub's `cal.vision.still`. Refused while the vision thread is busy with the hub's own job (the zero check every gate asks for while
     the zeros are doubted, host/cal/zerogate.py kick; 12-05 c1205e stopped at its first hold on "busy (zerocheck)"): asked again,
     0.5 s apart, for up to BUSY_WAIT_S, each retry said once (`log`, else stderr) with the refusal and its try count."""
-    from host.client.api import Refused  # lazy: defers aiohttp
-
     say = _said(log)
     end = time.monotonic() + BUSY_WAIT_S
     tries = 0
@@ -93,8 +90,6 @@ RELEASE_TRIES = 5  # a release the G474 refused for a leg whose last position re
 def release(c, *, log: Callable[[str], None] | None = None) -> None:
     """`power release`, asked again while the refusal is only a leg's late position read (`not known to be at rest`), each retry said
     once (`log`, else stderr) with the refusal and its try count."""
-    from host.client.api import Refused  # lazy: defers aiohttp
-
     say = _said(log)
     for k in range(RELEASE_TRIES):
         try:

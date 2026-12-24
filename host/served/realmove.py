@@ -133,7 +133,8 @@ def _speed(msg: dict) -> float:
 def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -> None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
-    the move is planned and told only. `epoch`: the Stop count a job that runs no command was admitted under (None: this thread's command's)."""
+    the move is planned and told only. `epoch`: the Stop count a job that runs no command was admitted under (None: this thread's command's): a Stop
+    after it voids this Go, even after an Enable (`drive`)."""
     speed = _speed(msg)
     target = as_pose(msg.get("target"))
     dry = (
@@ -142,6 +143,7 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
     s = live.session
     if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
+    epoch = live.admitted_epoch() if epoch is None else epoch  # (before the waits below)
     watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
     with certify.certifying(live, watch):
         s.require_on(
@@ -154,9 +156,6 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
             not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
         ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
             raise ValueError(f"move: {why}")
-        epoch = (
-            live.admitted_epoch() if epoch is None else epoch
-        )  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
         with s.runner.lock:
             since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
         walks = watch.worker = certify.planner(p.signature)
