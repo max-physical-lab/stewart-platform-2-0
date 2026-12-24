@@ -19,7 +19,8 @@ def say(text: str) -> None:
             out.write(text + "\n")
 
 
-def by_load(plant, beta: float) -> None:
+def by_load(plant, beta: float, spring: bool = False) -> None:
+    """`spring`: no free play, the crank gives way by `beta` rad a N m (a1baa: 1.7 to 2.3 deg a N m on REAL's healthy legs)"""
     static, last = plant._lash.offset, [plant.t]
     told = [0]
     seen = {"n": 0, "cross": np.zeros(6), "side": np.zeros(6), "T": np.zeros(6), "TT": np.zeros(6), "t0": plant.t}
@@ -28,7 +29,7 @@ def by_load(plant, beta: float) -> None:
         d, m = self.d, self.m
         T = d.qfrc_actuator[self.a_dof] - m.dof_armature[self.a_dof] * d.qacc[self.a_dof]
         dt, last[0] = self.t - last[0], self.t
-        want = -beta / 2 * np.tanh(T / T0)
+        want = -beta * T if spring else -beta / 2 * np.tanh(T / T0)
         self.off = self.off + (want - self.off) * (1.0 - np.exp(-max(dt, 0.0) / TAU))
         if self._stepper is not None:
             self._stepper.G[Q0 : Q0 + self.n] = self.q0 + self.off
