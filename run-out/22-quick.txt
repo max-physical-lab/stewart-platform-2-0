@@ -1,0 +1,31 @@
+.........................................F
+=================================== FAILURES ===================================
+________ test_a_ball_the_gate_calls_new_starts_the_filter_at_its_place _________
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_ball_the_gate_calls_new_starts_the_filter_at_its_place(rig_json):
+        """Corrected toward it from the last one's track, the filter would be between the two balls, at a speed neither has."""
+        cam, golf = Camera(rig_json), BALLS["golf"]
+        R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
+        home = np.array([0.0, 0, 30, 0, 0, 0])
+        bal = Balance(lambda t, est: np.zeros(6), golf.k, golf.radius_mm, cam, base=home, log=False)
+        host = SimpleNamespace(setpoint=home, ticks=deque(), belief=lambda t: (R, x))
+        said = ["track"] * 20 + ["new"]
+        bal.gate = SimpleNamespace(judge=lambda t, xy, height: said.pop(0))  # pyright: ignore[reportAttributeAccessIssue] — the gate's word is given
+        for i in range(1, 22):
+            at = np.array([60.0, 0.0]) if i < 21 else np.array([-60.0, 40.0])
+            p = x + np.array([*at, cam.plate_top + golf.radius_mm])
+            bal.frame(Frame(i * DT, i * DT, cam.project(p, R), at, d_px=cam.diameter(p, R, golf.radius_mm)), host)
+        got = bal.est.state()
+>       assert not said and np.hypot(*(got["pos"] - at)) < 0.5 and np.hypot(*got["vel"]) < 1.0, got
+E       AssertionError: {'ok': True, 'pos': array([16.30150382, 14.56616539]), 'vel': array([-1175.71075184,   391.90358395]), 'bias': array([-569.20997883,  189.73665961]), ...}
+E       assert (not [] and np.float64(80.42884699059223) < 0.5)
+E        +  where np.float64(80.42884699059223) = <ufunc 'hypot'>(*(array([16.30150382, 14.56616539]) - array([-60.,  40.])))
+E        +    where <ufunc 'hypot'> = np.hypot
+
+tests/test_ballgate.py:196: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballgate.py::test_a_ball_the_gate_calls_new_starts_the_filter_at_its_place
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 41 passed in 2.54s

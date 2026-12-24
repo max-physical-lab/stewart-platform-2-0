@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SURVIVED  no fault | 30 s
+CAUGHT  the link time never counts as back | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_once_the_link_has_its_time_again_the_tapes_ticks_are_kept_again' | 3 s
+CAUGHT  on the way in the filter has the telemetry's | quick rc 1 'FAILED tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[on its way to base]' | 4 s
+CAUGHT  without a lag the telemetry's | quick rc 1 'FAILED tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[plate with no lag]' | 3 s
+CAUGHT  a new ball does not start the filter afresh | quick rc 1 'FAILED tests/test_ballgate.py::test_a_ball_the_gate_calls_new_starts_the_filter_at_its_place' | 4 s
+CAUGHT  a stop has the average speed of the history | quick rc 1 'FAILED tests/test_brake_jump.py::test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks' | 6 s
+CAUGHT  a stop has the slowest crank | quick rc 1 'FAILED tests/test_brake_jump.py::test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks' | 6 s
+CAUGHT  the simulator's host forgets nothing | quick rc 1 'FAILED tests/test_host.py::test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs' | 30 s

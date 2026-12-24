@@ -1,0 +1,31 @@
+................F
+=================================== FAILURES ===================================
+_ test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[plate with no lag] _
+
+on_its_way = False
+
+    @pytest.mark.parametrize("on_its_way", [True, False], ids=["on its way to base", "plate with no lag"])
+    def test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint(on_its_way):
+        old, new = np.array([0.0, 0, 30, 0, 0, 0]), np.array([0.0, 0, 30, 2, -1, 0])
+    
+        class Way:
+            T = 1.0
+    
+            def __call__(self, t: float) -> np.ndarray:
+                return old
+    
+        mode = Balance(
+            lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, approach=(Way(), 0.0) if on_its_way else None, log=False
+        )  # pyright: ignore[reportArgumentType] — no frame here
+        mode.pose(0.01, SimpleNamespace(setpoint=old, ticks=deque([(0.0, old), (0.01, new)])))
+>       assert np.array_equal(mode.expected, new)
+E       assert False
+E        +  where False = <function array_equal at 0x7f50964f36b0>(array([ 0.,  0., 30.,  0.,  0.,  0.]), array([ 0.,  0., 30.,  2., -1.,  0.]))
+E        +    where <function array_equal at 0x7f50964f36b0> = np.array_equal
+E        +    and   array([ 0.,  0., 30.,  0.,  0.,  0.]) = <host.session.modes.Balance object at 0x7f5072366ad0>.expected
+
+tests/test_modectx.py:154: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[plate with no lag]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 16 passed in 1.81s

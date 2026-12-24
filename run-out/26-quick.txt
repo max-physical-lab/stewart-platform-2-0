@@ -1,0 +1,28 @@
+............................................F
+=================================== FAILURES ===================================
+__________ test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks __________
+
+    def test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks() -> None:
+        """A plate that tilts and speeds up: its cranks turn at different speeds, and the ticks before the last two were slower."""
+        h = _host(0.0, DT, _go())
+        x0, x1 = np.zeros(6), np.array([0.0, 0.0, 0.05, 0.1, 0.0, 0.0])
+        h.setpoint = x1.copy()
+        h.ticks = deque([(1.0 - 20 * DT, x0), (1.0 - DT, x0), (1.0, x1)])
+        turned = np.degrees(np.abs(h.ik.solve(x1, h.q) - h.ik.solve(x0, h.q)))
+        assert turned.max() > 1.5 * turned.min()
+        m = stop_mode(h)
+        assert isinstance(m, Brake)
+>       assert m.T == pytest.approx(turned.max() / DT / (BRAKE_SHARE * A_LIM), rel=1e-6) and np.allclose(
+            m.u0, (x1 - x0) / DT
+        )
+E       assert (0.000950269791122807 == 0.010037260685694657 ± 1.0e-08
+E         
+E         comparison failed
+E         Obtained: 0.000950269791122807
+E         Expected: 0.010037260685694657 ± 1.0e-08)
+
+tests/test_brake_jump.py:81: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_brake_jump.py::test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 44 passed in 4.28s

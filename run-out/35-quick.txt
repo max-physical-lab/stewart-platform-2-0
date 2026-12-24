@@ -1,0 +1,19 @@
+.......................................................F
+=================================== FAILURES ===================================
+_ test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+
+    def test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs(rig_json):
+        host, m = Host(rig_json), CMachine(None)
+        st, dt = m.status(), 1e-3
+        for k in range(400):
+            host.tick(k * dt, st)
+>       assert host.ticks[0][0] <= 399 * dt - HISTORY < host.ticks[1][0]
+E       assert ((399 * 0.001) - 0.15) < 0.001
+
+tests/test_host.py:130: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_host.py::test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 55 passed in 27.64s
