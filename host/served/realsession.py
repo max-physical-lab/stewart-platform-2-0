@@ -411,6 +411,8 @@ class Session:
     def send_power(self, action: str, leg: int | None = None) -> None:
         """The machine's action: the one write of a power verb, no reads before it."""
         self.machine.power(action, leg)
+        if action == "reboot":
+            self.turns.boots.forget(leg)
         # The drives energize from here, by the host's own word, for as long as a drive waits for the host to take an Enable in: its
         # newest STATUS may still say off while the board is on (#1500, Host.enable_until).
         if action == "enable":

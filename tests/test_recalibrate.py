@@ -20,7 +20,7 @@ from host.base.refused import Refused
 from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
-from host.served import realmove, recalibrate
+from host.served import realmove, reboots, recalibrate
 from host.session import holding
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
@@ -347,6 +347,19 @@ def test_a_leg_with_no_angle_is_booted_again_before_the_photo(monkeypatch, state
     w.machine.qok = QOK_ALL & ~(1 << 2)
     assert w.run()["ok"]
     assert w.boots == 1
+
+
+def test_a_leg_the_wait_left_to_a_person_is_booted_again(monkeypatch):
+    """#1869: its reboots are used up, and Calibrate is that person."""
+    w = World(monkeypatch)
+    boots, now = w.session.turns.boots, w.session.clock.now()
+    for _ in range(reboots.TRIES):
+        boots.tried(2, now)
+    assert not boots.due(2, now)
+    w.machine.qok = QOK_ALL & ~(1 << 2)
+    reprobe, due = w.session.reprobe, []
+    w.session.reprobe = lambda: (due.append(boots.due(2, now)), reprobe())
+    assert w.run()["ok"] and due == [True]
 
 
 def test_a_leg_that_stays_silent_ends_it_naming_the_leg(monkeypatch):
