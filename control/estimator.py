@@ -10,6 +10,14 @@ balancer turns the plate about the point where its rotation leaves the ball
 alone, control/balancer.py).
 Both axes share one covariance: same model, same measurement.
 
+**What the bias may hold.** It takes up a new force in 0.2 s (90 %, by accel and bias_walk), because a ball's resistance turns
+with its motion, and a ball that friction holds off its target has to be broken loose. So quick a filter also takes a push of 0.1 s
+for a bias (~1900 mm/s² for a push to 300 mm/s), and for a ball held by a hand the whole tilt under it. The balance law leans against the
+bias: once the push is over, or the hand gone, the plate throws the ball the other way. A slower bias is no cure: slow enough for
+the hand, it leaves unknown balls more than 10 mm off their target 4 times in 10, as quick as this 1 in 10. Size tells the two apart: what
+lasts is a lean of the base (1.8° at most on REAL: 200 mm/s²) and a ball's resistance (up to ~400 mm/s², hw/ballsample.py), so
+|bias| ≤ `bias_max`, their sum. What the frames show beyond it goes to the speed, where a push belongs.
+
 Frames come `latency` s after their exposure. The filter keeps its history
 over the last HISTORY s of host ticks; a frame rewinds to its exposure time,
 updates there, and replays the stored inputs back to now. So the estimate
@@ -41,9 +49,10 @@ class KFSpec:
     meas_mm: float = 0.5  # position noise per axis: pixels + the host's pose belief
     accel: float = 30.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: low, so camera noise does not read as velocity
     bias_walk: float = (
-        500.0  # mm/s² per √s, how fast the bias may drift: fast, it is the loop's integral action (a push, a
+        500.0  # mm/s² per √s, how fast the bias may drift: fast, it is the loop's integral action (friction, a
     )
-    #   level error, friction and a steady load go there; control/balancer.py)
+    #   level error and a steady load go there; control/balancer.py)
+    bias_max: float = 600.0  # mm/s², the most the bias may hold (the module docstring)
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
     adapt: float = (
@@ -147,6 +156,13 @@ class BallKF:
         s = self.spec
         return max(s.meas_mm**2, s.adapt_scale**2 * self.r) if s.adapt > 0 else s.meas_mm**2
 
+    def _bounded(self, x: np.ndarray) -> np.ndarray:
+        """x with its bias (both axes together) shortened to `bias_max` where it is longer."""
+        b = math.hypot(x[0, 2], x[1, 2])
+        if b > self.spec.bias_max:
+            x[:, 2] *= self.spec.bias_max / b
+        return x
+
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm). A frame whose position is not finite saw nothing: one such
         number would stay in the state for good (every later correction of a NaN is NaN)."""
@@ -175,7 +191,7 @@ class BallKF:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
             K = P[:, 0] / (P[0, 0] + self._noise_var())
-            x = x + np.outer(xy - x[:, 0], K)
+            x = self._bounded(x + np.outer(xy - x[:, 0], K))
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (control/kfkernel.py replay: `_step` after
         # `_step` into one array; the entries hold its rows)
@@ -196,7 +212,7 @@ class BallKF:
         self._z.clear()
 
     def state(self) -> dict:
-        """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s²), 1σ position."""
+        """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s², |bias| ≤ bias_max), 1σ position."""
         if self.x is None:
             return {"ok": False}
         return {

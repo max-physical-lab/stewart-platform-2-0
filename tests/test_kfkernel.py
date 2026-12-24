@@ -133,7 +133,7 @@ class _Ref(BallKF):
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
             K = P[:, 0] / (P[0, 0] + self._noise_var())
-            x = x + np.outer(xy - x[:, 0], K)
+            x = self._bounded(x + np.outer(xy - x[:, 0], K))
             P = P - np.outer(K, P[0, :])
         later = hist[i + 1 :] if i is not None else hist
         new = (hist[: i + 1] if i is not None else []) + [(t_meas, x.copy(), P.copy(), a)]
