@@ -498,6 +498,60 @@ def test_a_reboot_refused_twice_over_the_same_input_is_not_named_again():
     assert "the host looks again by itself" in str(can["reboot"]["message"]) and can["stop"]["ok"]
 
 
+def test_an_answering_leg_whose_drive_is_on_offers_no_reboot():
+    """#1858: in a fault whose silent leg's drive came up enabled and answers, nothing is to be rebooted (fw_reboot takes a leg only with its
+    drive off), yet can_all said reboot ok with no leg: under a wait it judged leg 0 as a stand-in once no leg was offered."""
+    from host.served.realreprobe import Waiting
+
+    real = Ctx("real")
+    held = v(state="fault", drives=("on",) + ("off",) * 5, qok=QOK_ALL & ~1, unread=(0,), motor="on")
+    waiting = Waiting([0], "no encoder read", None, True)
+    can = R.can_all(held, real, waiting, (0,))["reboot"]
+    assert (can["ok"], can["code"], can["legs"]) == (False, "nothing_to_reboot", []), can
+    assert R.can_all(held, real)["reboot"]["code"] == "nothing_to_reboot"
+    assert R.next_steps(held, real, waiting, (0,)) == ["power release"]
+
+
+def _any_wait(state: str):
+    """(view, waiting, Status.back) for `state` under a wait: every set of legs with no angle, every drive off or the first such leg's drive on
+    (a drive that came up enabled), and every Status.back over all six legs, so a back that names a leg no reboot takes is included."""
+    from host.served.realreprobe import Waiting
+
+    for missing in range(QOK_ALL + 1):
+        legs = tuple(i for i in range(6) if missing >> i & 1)
+        enabled = tuple("on" if legs and i == legs[0] else "off" for i in range(6))
+        for drives in dict.fromkeys((("off",) * 6, enabled)):
+            view = v(state=state, drives=drives, qok=QOK_ALL ^ missing, unread=legs, motor="on")
+            for bits in range(QOK_ALL + 1):
+                yield (
+                    view,
+                    Waiting(list(legs), "no encoder read", None, True),
+                    tuple(i for i in range(6) if bits >> i & 1),
+                )
+
+
+@pytest.mark.parametrize("state", ("off", "fault", "stopped", "on"))
+def test_reboot_is_ok_only_with_a_leg_offered_each_one_the_hub_takes(state):
+    """#1858: under a wait, can_all's reboot is ok exactly when it offers a leg, it offers each leg a reboot would take (reboot_legs) that the
+    hub takes, `next` names the same legs, and with no leg a reboot would take the verdict is the one the same View has with no wait."""
+    real = Ctx("real")
+    bad: dict[str, list] = {"ok without a leg": [], "offered": [], "next": [], "nothing to take": []}
+    for view, waiting, back in _any_wait(state):
+        can = R.can_all(view, real, waiting, back)["reboot"]
+        candidates = R.reboot_legs(view)
+        taken = [i for i in candidates if _hub_refusal(waiting, "reboot", view, leg=i, back=back) is None]
+        case = (view.drives, view.unread, back, can)
+        if can["ok"] is not bool(can["legs"]):
+            bad["ok without a leg"].append(case)
+        if can["legs"] != taken:
+            bad["offered"].append(case)
+        if _reboots(R.next_steps(view, real, waiting, back)) != taken:
+            bad["next"].append(case)
+        if not candidates and can["code"] != R.can_all(view, real)["reboot"]["code"]:
+            bad["nothing to take"].append(case)
+    assert {k: len(x) for k, x in bad.items()} == dict.fromkeys(bad, 0), {k: x[:3] for k, x in bad.items()}
+
+
 def test_the_supply_is_named_only_once_the_g474_would_take_it():
     """#865: with the switch off and a drive tripped, `next` named `power motor on`, which the G474 refuses while it holds any drive."""
     off = ("off",) * 6
