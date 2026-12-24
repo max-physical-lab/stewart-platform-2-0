@@ -19,6 +19,7 @@ from host.cal import zerogate
 from host.served import realmodes, realmove, realscripts
 from host.served.realsession import ON_SETTLE_S, STOOD_S, Session, stood
 from host.base.linkvocab import Status
+from host.base.rate import HOST_HZ
 from host.base.refused import SETPOINT_MOVED, Refused
 from host.rtclient.conn import RtError
 from host.safety import certify
@@ -231,6 +232,21 @@ def test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever():
     s.clock.sleep(0.2)  # (past what the history keeps: control/estimator.py HISTORY)
     with pytest.raises(Refused, match=NOT_AT_REST):
         s.require_on(settle=True, still=start_watch())
+
+
+def test_a_setpoint_heard_of_again_after_a_hole_is_not_known_to_have_stood_through_it():
+    """No tick for 50 ms while the hold still moved: the first one after says where the setpoint is, not since when."""
+    tick = 1 / HOST_HZ
+    hole = [(k * tick, np.full(6, k * CREEP)) for k in (1, 2)]
+    now = 2 * tick + 0.05
+    host = host_stub(setpoint=np.full(6, 1.0), ticks=deque([*hole, (now, np.full(6, 1.0))]))
+    assert not stood(host, 0.0, now)
+    while now < 2 * tick + 0.05 + STOOD_S - 1.5 * tick:
+        now += tick
+        host.ticks.append((now, np.full(6, 1.0)))
+        assert not stood(host, 0.0, now)
+    host.ticks.append((now + tick, np.full(6, 1.0)))
+    assert stood(host, 0.0, now + tick)
 
 
 def test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand():
