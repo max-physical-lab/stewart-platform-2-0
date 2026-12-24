@@ -25,7 +25,6 @@ from tests.emufix import SCALE
 from tests.realws import enable_at_rest
 from tests.livestub import live_stub
 
-pytestmark = pytest.mark.timing  # (a CPU-share and latency claim: oscar's clock, alone: #411)
 LOOKS = 24  # looks the session waits through before the power comes (each: a status read; the G474 reports the returns, #412)
 LATENCY_BOUND = 4.5  # link s from `power motor on` to a drivable session: the drives' power-up (bench 12-11: 3.1-3.2 s to their origins, host/emu/world.py UP_*) + the Powerup's period + a margin (#511: was 2.0 when a mute off was the supply)
 
@@ -85,9 +84,9 @@ def _wait_for(cond, seconds: float) -> bool:
     return bool(cond())
 
 
-def _measure_the_wait(s: Session, twin: Twin, looks: list[float], capsys) -> None:
-    """LOOKS looks of the Powerup against the unpowered emulator: the session, its link and its twin stay the same, the link never drops, and the
-    wait's CPU and memory do not grow (the numbers are noise, not a slope)."""
+def _measure_the_wait(s: Session, twin: Twin, looks: list[float]) -> tuple[float, float, tuple[float, float, int]]:
+    """LOOKS looks of the Powerup against the unpowered emulator: the session, its link and its twin stay the same and the link never drops.
+    -> what the wait costs: the CPU share of the host and of the emulator, and the growth (MB of the host, MB of the emulator, objects)."""
     me, emu = psutil.Process(os.getpid()), psutil.Process(_emulator(s).proc.pid)
     built, link, session_id = twin.built, s.machine.link, id(s)
     assert _wait_for(lambda: len(looks) >= 6, 120)  # warm: the first looks fill the caches
@@ -109,32 +108,18 @@ def _measure_the_wait(s: Session, twin: Twin, looks: list[float], capsys) -> Non
     assert (
         s.machine.stats["losses"] == 0 and s.machine.stats["reconnects"] == 0
     )  # the link never dropped across the unanswered looks
-    host_cpu, emu_cpu = (cpu1 - cpu0) / wall, (ecpu1 - ecpu0) / wall
     growth = (rss1 - rss0) / 1e6, (ersss1 - ersss0) / 1e6, o1 - o0
-    with capsys.disabled():
-        print(
-            f"\nunpowered wait: {LOOKS} looks in {wall:.1f} s ({wall / LOOKS:.2f} s per look); host cpu {host_cpu * 100:.1f} %, emulator cpu {emu_cpu * 100:.1f} %; "
-            f"rss growth host {growth[0]:+.1f} MB, emulator {growth[1]:+.1f} MB, objects {growth[2]:+d}"
-        )
-    assert growth[2] < 2000 and growth[0] < 20 and growth[1] < 20
-    assert host_cpu < 0.5  # (the thread asleep between looks: a fraction of one core, bounded)
+    return (cpu1 - cpu0) / wall, (ecpu1 - ecpu0) / wall, growth
 
 
-def _power_returns(s: Session, twin: Twin, n_looks: int, capsys) -> None:
+def _power_returns(s: Session, twin: Twin) -> float:
     """The motor power comes: the next look finishes the open (same session, link and twin), the G474's own boot ends in off, and
-    the operator's Enable from there is as for any session."""
+    the operator's Enable from there is as for any session. -> wall s from the power to the finished open."""
     built, link, session_id = twin.built, s.machine.link, id(s)
     on_at = time.monotonic()
     _power_on(s)
     assert _wait_for(lambda: s.waiting is None, 30), "the power came back and the session never finished its open"
     latency = time.monotonic() - on_at
-    with capsys.disabled():
-        print(
-            f"power on -> drivable: {latency:.2f} s wall ({latency * SCALE:.2f} s link), after {n_looks} looks, same session, link and twin"
-        )
-    assert latency * SCALE + realpowerup.PERIOD < LATENCY_BOUND, (
-        latency
-    )  # (the G474's recovery is link time, the look's wait is the period)
     assert id(s) == session_id and s.machine.link is link and twin.built is built and s.machine.stats["reconnects"] == 0
     assert (
         s.keeper is not None and s.keeper.thread is not None
@@ -145,10 +130,12 @@ def _power_returns(s: Session, twin: Twin, n_looks: int, capsys) -> None:
     assert s.machine.status().fault is None
     enable_at_rest(s)
     assert s.wait("on", 30), s.machine.status()
+    return latency
 
 
-def test_waiting_costs_no_growth_and_the_power_makes_it_drivable_within_the_bound(waiting_session, capsys):
-    s, twin = waiting_session
+def _wait_then_power(s: Session, twin: Twin) -> tuple[float, float, tuple[float, float, int], float]:
+    """A session that waits for its motor power under a Powerup, then gets it. -> what the wait cost (_measure_the_wait) and the wall s from the
+    power to the finished open."""
     assert (
         s.waiting is not None and s.waiting.legs == list(range(6)) and s.machine.lost is None
     )  # (connected: waiting, not absent, not lost)
@@ -161,10 +148,29 @@ def test_waiting_costs_no_growth_and_the_power_makes_it_drivable_within_the_boun
     p = Powerup(cast(Any, live))
     p.start()
     try:
-        _measure_the_wait(s, twin, looks, capsys)
-        _power_returns(s, twin, len(looks), capsys)
+        return *_measure_the_wait(s, twin, looks), _power_returns(s, twin)
     finally:
         p.stop()
+
+
+def test_the_power_makes_the_waiting_session_drivable_with_no_reopen(waiting_session):
+    _wait_then_power(*waiting_session)
+
+
+@pytest.mark.timing  # a CPU-share and latency claim: oscar's clock, alone (#411)
+def test_waiting_costs_no_growth_and_the_power_makes_it_drivable_within_the_bound(waiting_session, capsys):
+    host_cpu, emu_cpu, growth, latency = _wait_then_power(*waiting_session)
+    with capsys.disabled():
+        print(
+            f"\nunpowered wait, {LOOKS} looks: host cpu {host_cpu * 100:.1f} %, emulator cpu {emu_cpu * 100:.1f} %; "
+            f"rss growth host {growth[0]:+.1f} MB, emulator {growth[1]:+.1f} MB, objects {growth[2]:+d}\n"
+            f"power on -> drivable: {latency:.2f} s wall ({latency * SCALE:.2f} s link)"
+        )
+    assert growth[2] < 2000 and growth[0] < 20 and growth[1] < 20
+    assert host_cpu < 0.5  # (the thread asleep between looks: a fraction of one core, bounded)
+    assert latency * SCALE + realpowerup.PERIOD < LATENCY_BOUND, (
+        latency
+    )  # (the G474's recovery is link time, the look's wait is the period)
 
 
 def test_the_looks_stop_with_the_companion_and_the_session_is_not_reopened_by_them(waiting_session):
