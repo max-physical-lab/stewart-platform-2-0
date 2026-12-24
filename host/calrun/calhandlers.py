@@ -176,7 +176,8 @@ def job_stop(live, page, msg: dict) -> None:
     /stop): what was stopped, as it is now."""
     from host.calrun import caljobs  # lazy: defers aiohttp/numba
 
-    live.recal.cancel("job stop")
+    who, client = issuer(live, page)
+    live.recal.cancel(f"job stop by {f'{who} ({client})' if who else client}")
     view, report = caljobs.stop()
     calreads.answer(live, page, msg, view)
     if (

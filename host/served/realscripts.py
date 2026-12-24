@@ -22,6 +22,7 @@ import numpy as np
 
 from host.cal import zerogate
 from host.routines import compiled
+from host.session.basicmodes import cut
 from host.session.host import Hold
 from host.session.policy import CERTIFY_S
 from host.session.scriptrun import AtHome, ScriptRun
@@ -151,7 +152,8 @@ def stop(live) -> None:
     # in that window waits for the install, so it sees the installed mode and holds it. A Hold read here means the drive has not installed yet,
     # and its check (the Stop's epoch bump came first) refuses it.
     with live.session.runner.lock:
-        driving = _driving(live)
+        if driving := _driving(live):
+            cut(live.session.host, "stopScript")
     if driving:
         live.hold(label=None, stopped=True)
     elif watch is None:

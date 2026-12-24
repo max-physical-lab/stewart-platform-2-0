@@ -28,8 +28,10 @@ pub enum StopCause {
     LinkLoss = 4,
     /// A guard tripped in the rt tick (sp2-core engine `trip_on`).
     Trip = 5,
-    /// Recovery evidence expired or the host halted its active recovery.
+    /// The evidence an active recovery move runs on expired.
     Recovery = 6,
+    /// The host held an active recovery move (its `hold` command).
+    RecoveryHeld = 7,
 }
 
 /// One atomic stop decision: the low byte is its cause; the remaining bits identify one confirmed IPC request, or zero.
@@ -64,13 +66,14 @@ impl StopSignal {
 }
 
 impl StopCause {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Operator,
         Self::ClientEof,
         Self::Connect,
         Self::LinkLoss,
         Self::Trip,
         Self::Recovery,
+        Self::RecoveryHeld,
     ];
 
     /// The cause's name in the `stop_outcome` event: the host logs it as the row's `cause`.
@@ -82,6 +85,7 @@ impl StopCause {
             Self::LinkLoss => "link_loss",
             Self::Trip => "trip",
             Self::Recovery => "recovery",
+            Self::RecoveryHeld => "recovery_held",
         }
     }
 
