@@ -38,6 +38,9 @@ RUST = [
     ("A_G = A_PLAN", C + "tag_grid.rs", "A_LIM - 2.0 * A_TRIM - F32_WORST_DEG_S2 - MARGIN_DEG_S2;", "A_LIM - A_TRIM;"),
     ("RAMP doubled", C + "safety/level.rs", "pub const RAMP: f64 = 0.05;", "pub const RAMP: f64 = 0.1;"),
     ("longest span 20 ms", C + "tag_grid.rs", "FILTER_DT_MAX_S: f64 = 0.025", "FILTER_DT_MAX_S: f64 = 0.020"),
+    ("the step not read", C + "engine/crank_check.rs", "|| over(&guard_reading(&dq, p.dt, &hist.v_deg_s, hist.dt), A_G)", ""),
+    ("the stop after a step not read", C + "engine/crank_check.rs", "at.stop_holds(&q, &dq.map(|d| d / p.dt), p.dt, map)\n            .then_some(q)", "Some(q)"),
+    ("the cone's gains halved", C + "engine/limits.rs", "    pub(super) fn of_cone(gains: [f64; LEGS]) -> Self {\n", "    pub(super) fn of_cone(gains: [f64; LEGS]) -> Self {\n        let gains = gains.map(|g| 0.5 * g);\n"),
     ("jump 2.5 deg", C + "safety/accel.rs", "JUMP_PER_TICK_RAD: f64 = 2.0 *", "JUMP_PER_TICK_RAD: f64 = 2.5 *"),
 ]
 
