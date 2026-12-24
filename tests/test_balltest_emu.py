@@ -107,6 +107,7 @@ def test_the_host_pushes_the_ball_itself_and_the_tape_has_the_push():
 
 def test_the_host_leads_the_ball_along_a_path_and_refuses_one_the_plate_cannot_give(monkeypatch):
     slow = balltests.LEVELS["F"][0]
+    assert isinstance(slow, balltests.Follow)
     monkeypatch.setitem(balltests.LEVELS, "F", (slow, balltests.Follow("circle", 60.0, 1.0)))
 
     async def go():
