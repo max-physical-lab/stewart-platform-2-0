@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F2   tennis   late   0 today          ok 3/3 rms med   3.7 worst   4.1 | max med   9.7 worst  10.8 | lag [30, 27, 26] crank 36.4 1103 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F2   tennis   late   0 learnt         ok 3/3 rms med   1.8 worst   1.8 | max med   9.7 worst  10.8 | lag [6, 5, 5] crank 36.4 1093 th [[108], [109], [108]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late   0 today          ok 3/3 rms med   5.6 worst   6.2 | max med  10.7 worst  12.4 | lag [39, 35, 34] crank 40.4 1065 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late   0 learnt         ok 3/3 rms med   2.1 worst   2.4 | max med  10.7 worst  12.4 | lag [7, 6, 6] crank 40.4 1080 th [[108], [109], [108]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late   0 today          ok 3/3 rms med   7.5 worst   8.1 | max med  10.7 worst  12.4 | lag [41, 37, 37] crank 43.8 1278 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late   0 learnt         ok 3/3 rms med   2.6 worst   2.9 | max med  10.4 worst  12.3 | lag [10, 9, 9] crank 43.8 1294 th [[108], [109], [109]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F8   tennis   late   0 today          ok 3/3 rms med   7.6 worst   8.2 | max med  10.8 worst  11.8 | lag [29, 27, 26] crank 46.6 1206 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F8   tennis   late   0 learnt         ok 3/3 rms med   3.1 worst   3.2 | max med  10.5 worst  11.6 | lag [8, 7, 7] crank 46.7 1229 th [[106], [107], [107]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F11  tennis   late   0 today          ok 3/3 rms med   7.1 worst   7.6 | max med  26.6 worst  27.1 | lag [34, 33, 31] crank 55.1 1423 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F11  tennis   late   0 learnt         ok 2/3 rms med   8.1 worst  10.5 | max med  31.1 worst  43.4 | lag [11, 11, 11] crank 55.2 1642 th [[108], [110], [107]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F12  tennis   late   0 today          ok 3/3 rms med   9.9 worst  10.0 | max med  34.2 worst  36.5 | lag [37, 41, 27] crank 56.1 1162 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F12  tennis   late   0 learnt         ok 3/3 rms med   8.0 worst   8.3 | max med  33.1 worst  34.3 | lag [6, 11, 2] crank 55.9 1142 th [[109], [110], [109]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
