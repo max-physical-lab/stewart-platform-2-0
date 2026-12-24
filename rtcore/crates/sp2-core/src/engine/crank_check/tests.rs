@@ -197,6 +197,26 @@ fn in_motion(x: [f64; LEGS], v: [f64; LEGS], map: &Straight) -> PoseFilter {
     f
 }
 
+/// A filter seated at another pose goes on as a new one there: the cranks it read before are not of that pose.
+#[test]
+fn a_filter_seated_anew_starts_from_rest_there() {
+    let map = cranks(1.0);
+    let mut f = following();
+    for _ in 0..40 {
+        f.step_with(&roll(9.0), DT, &map);
+    }
+    assert!(f.is_moving(), "premise: seated anew in motion");
+    let mut new = following();
+    for filter in [&mut f, &mut new] {
+        filter.reset(roll(-5.0));
+    }
+    for tick in 0..200 {
+        let now = [&mut f, &mut new].map(|filter| filter.step_with(&roll(-2.0), DT, &map));
+        assert_eq!(now[0], now[1], "tick {tick}");
+    }
+    assert_eq!(f.crank_shortfalls() + f.crank_unverified(), 0);
+}
+
 /// In a region the step taken when no stop is verified is the straight stop's too, toward a target or braking: it ends where that one would have. (No stop
 /// holds from cranks at rest under a filter in motion, nor on cranks steeper than the gains say.)
 #[test]
