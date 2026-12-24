@@ -1,0 +1,12 @@
+# Review of `train-balance2` before it reaches the real machine
+
+Range: `8dedca522..origin/train-balance2` (note the tip you read; if later commits arrive before you end, read those too). Read-only on that branch. Rules: `common.md`. The first balance train (`0cd86b735..8dedca522`) has been read and is not yours; its reports are `origin/review/balance-engine` and `origin/review/balance-host`, with the reviewer's bench under `review-scripts/balance-engine/`: use it, do not build another.
+
+The machine: six motors under a plate that carries a ball. A "cone" (region) is the certified set of plate poses in which the filter may use the higher crank budget without a proof per step. What changed: **no time ends a cone any more** (#1903), only events do; a camera dropout, a start off the cone and what happens when the host falls silent (#1939, #1935).
+
+Hand-made joints, all of #1903: `rtcore/crates/sp2-core/tests/common/cone_bench.rs` + `common/mod.rs` (one bench of two), `tests/region_ends.rs` + `tube_region.rs`, `src/engine/tick/stream.rs` (`take_stream` without a clock, bringing the cone's crank gains, budget and speed), `docs/pitfalls.md`.
+
+- **Lens `region`**: does anything that must end a cone still end it on this tree (drives off, a Stop, a hold, a trip, a new stream, another mode, a changed calibration or trim, a recovery)? The case to read first: a stream that starts off the cone while an old cone still stands. Which budget, which speed, which bound does it run under, and can a stale cone vouch for a pose of another calibration? Random orders of events against the engine, old tree beside new; every trip, every tick outside the bound, every refused target that the old tree took. Put at least 15 faults into the changed lines and show which test catches each.
+- **Lens `silence`**: the host or the daemon falls silent (0.1 to 5 s) at any moment of a balance, a path and a push, with and without a cone; the camera drops out; the lease changes. Does the board or the engine stop the plate within its limits, does the ball test end with the right word, and does everything recover without a person? On the emulated hub where it matters.
+
+Verdict, one line first: SHIP, or FIX FIRST with the faults. A fault counts only when you made it happen or can show the exact path. Report on `review/balance2-<lens>`; tests and small certain fixes on `cloud/balance2-<lens>`. Push a first report after 30 minutes. New problems that were there before: one issue each, after checking for a duplicate.
