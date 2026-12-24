@@ -153,6 +153,15 @@ tsw-r0 cmd review/tsw-n2 tsw-r0 uv run python lab/mutants.py $OUT/m.jsonl r_too_
 tsw-q cmd review/tsw-n2 tsw-q sh lab/oldctl.sh
 tsw-dn cmd review/tsw-n2 tsw-dn sh lab/many.sh 4 "stop:0:cross stop:40:out stop:75:flip stop:110:spin stall_8:80:cross natural:from_park:1" "none:0:flip none:30:flip none:60:flip none:90:flip none:200:spin drive_mute:20:cross drive_trip:50:flip" "dstall_300:80:flip dstall_300:20:cross dstall_100:0:flip dstall_100:45:cross drive_mute:70:flip drive_trip:10:cross" "natural:lost_and_back:1 natural:camera_quiet:2 natural:targets:3 natural:hand:3"
 tsw-do cmd review/tsw-o2 tsw-do sh lab/many.sh 4 "stop:0:cross stop:40:out stop:75:flip stop:110:spin stall_8:80:cross natural:from_park:1" "none:0:flip none:30:flip none:60:flip none:90:flip none:200:spin drive_mute:20:cross drive_trip:50:flip" "dstall_300:80:flip dstall_300:20:cross dstall_100:0:flip dstall_100:45:cross drive_mute:70:flip drive_trip:10:cross" "natural:lost_and_back:1 natural:camera_quiet:2 natural:targets:3 natural:hand:3"
+tsw-p1 cmd review/tsw-n2 tsw-p1 uv run python lab/mutants.py $OUT/m.jsonl auto_budget_20pc_more sim_motor_speed sim_budget_20pc_more
+tsw-p2 cmd review/tsw-n2 tsw-p2 uv run python lab/mutants.py $OUT/m.jsonl eval_motor_speed speed_max_for_min v_without_ramps
+tsw-p3 cmd review/tsw-n2 tsw-p3 uv run python lab/mutants.py $OUT/m.jsonl omega_twice omega_old_reserve no_speed_refusal
+tsw-p4 cmd review/tsw-n2 tsw-p4 uv run python lab/mutants.py $OUT/m.jsonl edge_as_level rate_no_ring_out x1_unbound_from_a
+tsw-p5 cmd review/tsw-n2 tsw-p5 uv run python lab/mutants.py $OUT/m.jsonl stall_step_whole stall_not_split lost_ball_full_rate
+tsw-p6 cmd review/tsw-n2 tsw-p6 uv run python lab/mutants.py $OUT/m.jsonl coast_ignores_shaper unknown_ctl_dropped cone_not_sent
+tsw-p7 cmd review/tsw-n2 tsw-p7 uv run python lab/mutants.py $OUT/m.jsonl cone_not_built margin_of_old_law margin_kept_wrong
+tsw-p8 cmd review/tsw-n2 tsw-p8 uv run python lab/mutants.py $OUT/m.jsonl age_never_judged ttl_half_second hold_not_told
+tsw-p9 cmd review/tsw-n2 tsw-p9 uv run python lab/mutants.py $OUT/m.jsonl hold_at_once_at_end camera_dead_goes_on
 sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 0-7 > $OUT/m.txt 2>&1
 sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
 sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
