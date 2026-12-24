@@ -29,12 +29,16 @@ is certified inside the motion space, control/envelope.py). The runtime guard (A
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 
 import numpy as np
 
 from control.ctlkernel import tilt_poses
 from core.units import G_MM
+
+# LAB ONLY (cloud/tilt-speed-lab): "factor,v_max,share" instead of 4, the motor's speed and the spec's share
+LAB = tuple(float(x) for x in os.environ.get("TILT_LAB", "").split(",") if x)
 
 RINGS = 12  # radii of a, 0 … a_cap
 SPOKES = 48  # directions of a
@@ -63,7 +67,7 @@ class CrankLimits:
     @property
     def dw(self) -> float:
         """mm/s⁴: the bound on |ẇ| on regular ticks at level, 2·ω·rate[0] (4·ω·rate[0] around a stall)."""
-        return 4 * self.omega * float(self.rate[0])
+        return (LAB[0] if LAB else 4) * self.omega * float(self.rate[0])
 
     def rate_at(self, a_norm: float, h: float) -> float:
         """mm/s³: the rate bound for a step of h s from |a| = a_norm: the disk of radius a_norm + rate[0]·h (as far as the step can go),
@@ -76,6 +80,9 @@ def crank_limits(ik, base, c, k: float, cone: float, share: float, budget: float
     the crank acceleration `budget` (deg/s²), `share` (0 < share < 1) of it on the tilt rate's own term, and the speed `v_max` (deg/s).
     ValueError where a pose of the cone does not close, or `share` is not a fraction."""
 
+    factor = 4.0
+    if LAB:
+        factor, v_max, share = LAB[0], min(v_max, LAB[1]), LAB[2]
     if not 0 < share < 1:
         raise ValueError(f"crank_limits: share {share!r} is not a fraction of the budget (0 < share < 1)")
     base, c = np.asarray(base, float), np.ascontiguousarray(c, float)
@@ -109,8 +116,8 @@ def crank_limits(ik, base, c, k: float, cone: float, share: float, budget: float
     Hd = np.maximum.accumulate(H.max(axis=1)) * (1 + mH)
     j0 = min(1, RINGS)  # (level: the disk out to the first ring)
     r0 = min(math.sqrt(share * budget / Hd[j0]), v_max / Jd[j0])
-    omega = (budget - Hd[j0] * r0**2) / (4 * Jd[j0] * r0)
-    b = 4 * omega * Jd
+    omega = (budget - Hd[j0] * r0**2) / (factor * Jd[j0] * r0)
+    b = factor * omega * Jd
     rate = np.minimum((-b + np.sqrt(b**2 + 4 * Hd * budget)) / (2 * Hd), v_max / Jd)  # H·R² + 4ωJ·R = A
     rate[0] = rate[j0]  # (a disk of radius 0 is the level pose alone: it reads the first ring's)
     return CrankLimits(
