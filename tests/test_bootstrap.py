@@ -29,19 +29,23 @@ def test_the_steps_run_in_order_and_fail_closed():
     assert "uv sync --frozen || {" in text and "npm ci --no-audit --no-fund || {" in text
 
 
-def bootstrap(tmp_path: Path, judge: str, board: str = "", queue: bool = True) -> subprocess.CompletedProcess[str]:
+def bootstrap(
+    tmp_path: Path, judge: str, board: str = "", queue: bool = True, npm: str = "", daemon: str = ""
+) -> subprocess.CompletedProcess[str]:
     """The script alone in tmp_path: its tools only leave a mark that they ran, `uv run` is `judge`, `jobdesk board` prints `board`.
-    Without `queue`: a Linux machine that has no jobdesk."""
+    Without `queue`: a Linux machine that has no jobdesk. `npm`, `daemon`: what those two run."""
     (tmp_path / "tools").mkdir()
     (tmp_path / "deploy").mkdir()
     shutil.copy(ROOT / "tools" / "bootstrap.sh", tmp_path / "tools")
     for name in ("tools/assets-pull.sh", "tools/products-fetch.sh", "tools/lane.sh", "deploy/build-rtcore.sh"):
-        (tmp_path / name).write_text(f'echo "$SP2_PRODUCTS_JUDGE" >>{tmp_path}/ran-{Path(name).name}\n')
+        (tmp_path / name).write_text(f'echo "$*" >>{tmp_path}/ran-{Path(name).name}\n')
+    with (tmp_path / "deploy" / "build-rtcore.sh").open("a") as f:
+        f.write(daemon)
     (tmp_path / "bin").mkdir()
     (tmp_path / "board").write_text(board)
     bodies = (
         ("uv", f'[ "$1" = sync ] && exit 0\n{judge}\n'),
-        ("npm", "exit 0\n"),
+        ("npm", f"{npm}\n"),
         ("jobdesk", f"cat {tmp_path}/board\n"),
         ("uname", f"echo {'Darwin' if queue else 'Linux'}\n"),
         *((tool, "") for tool in ("zsh", "rsync", "zstd", "ifconfig")),
@@ -80,8 +84,19 @@ def test_with_no_fresh_set_anywhere_bootstrap_stops_and_builds_nothing(tmp_path:
 def test_a_linux_machine_without_a_queue_repairs_a_published_set_and_builds_the_daemon(tmp_path: Path):
     """A cloud session: nobody builds for it, so it takes a set one repair from fresh, repairs it, and makes the daemon the tests run."""
     repaired = tmp_path / "repaired"
-    r = bootstrap(tmp_path, f'case "$*" in *--repair) touch {repaired} ;; esac\n[ -e {repaired} ]', queue=False)
+    made = f'case "$(cat {tmp_path}/ran-products-fetch.sh 2>/dev/null)" in *--repair) touch {repaired} ;; esac\n'
+    r = bootstrap(tmp_path, f"{made}[ -e {repaired} ]", queue=False)
     assert r.returncode == 0 and "bootstrap: ready" in r.stdout, (r.stdout, r.stderr)
-    asked = (tmp_path / "ran-products-fetch.sh").read_text().splitlines()
-    assert [a.endswith("source.assetsfresh --repairable") for a in asked] == [False, True], asked
+    assert (tmp_path / "ran-products-fetch.sh").read_text().splitlines() == ["", "--repair"]
     assert (tmp_path / "ran-build-rtcore.sh").exists()
+
+
+def test_a_step_that_fails_beside_the_others_stops_the_bootstrap_with_its_own_words(tmp_path: Path):
+    """npm ci and the daemon run beside `uv sync`: neither failure may pass unseen."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    r = bootstrap(tmp_path / "a", "exit 0", npm="echo no registry >&2; exit 1")
+    assert r.returncode == 1 and "no registry" in r.stdout and "npm ci failed" in r.stdout, (r.stdout, r.stderr)
+    r = bootstrap(tmp_path / "b", "exit 0", queue=False, daemon="echo no toolchain >&2; exit 1")
+    assert r.returncode == 1 and "no toolchain" in r.stdout and "sp2-daemon did not build" in r.stderr, r.stderr
+    assert "bootstrap: ready" not in r.stdout
