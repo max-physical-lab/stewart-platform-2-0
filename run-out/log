@@ -1,0 +1,8 @@
+killed | room for the curvature 10 % | rc 101 | engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | room 1.1 AIM_MM | rc 101 | engine::crank_check::tests::the_plan_from_before_a_region_is_not_followed_in_it eight_edge_patterns_stay_in_the_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+SURVIVED | the fallback stays in a region | rc 0 | 
+killed | only where it stands counts | rc 101 | engine::crank_check::tests::a_filter_off_its_region_comes_back engine::crank_check::tests::the_plan_from_before_a_region_is_not_followed_in_it eight_edge_patterns_stay_in_the_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+killed | enters without standing inside | rc 101 | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | lands from any speed | rc 101 | the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps the_trim_and_the_switch_go_on_by_the_time_that_passed
+killed | brakes a step late | rc 101 | the_ramp_does_not_pass_a_target_that_stays
+killed | switch: any time | rc 101 | a_gap_moves_the_trim_and_the_switch_as_the_longest_tick_does
