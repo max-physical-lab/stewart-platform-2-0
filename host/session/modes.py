@@ -251,7 +251,8 @@ class Balance:
             self.on_sight(f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t))
         if not took:
             return f
-        blur = 0.0 if known is None else float(((self.cam.backproject(f.px, *known[:2], radius)[:2] - xy) ** 2).sum())
+        other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
+        blur = float(((other - xy) ** 2).sum())
         self.est.correct(f.t, xy, blur)
         return replace(f, xy=xy)
 
