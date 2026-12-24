@@ -13,7 +13,8 @@ from the previous day. A number that cannot be read says why: "not measured: <wh
   6 REAL scorecard       the newest card files under <state>/card (`bench.card report -o`): per ball, the front and its trials, with the file's date
   7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine, the last graded run's date,
                          and the graded real-machine trials per day
-  8 REAL link reader     host.analysis.linkstall over <state>/links: not measured until #1272 (the Rust core writes no stall events yet)
+  8 REAL link reader     host.analysis.linkstall over <state>/links: the link reader's silences of the last 24 h; not measured without a
+                         REAL hub session a stall watch ran in (no session, or none with a `stall_watch` line or a silence event)
   A runner per hub       felix's process table: rtcore (with its daemon key) or python per hub; a finding until #1285 closes, an alarm after
                          (tools/dailyrunner.py). Not one of the 8 numbers.
   C skips, 24 h          test skips and lint steps reported as skipped in the jobdesk task outputs; target 0 (tools/dailyskips.py)
@@ -52,9 +53,6 @@ from tools import debtreport as dr
 from tools.dailysize import size
 from tools import dailycost, dailyrunner, dailyskips
 
-LINK_READER_NOT_YET = (
-    "#1272: the Rust core writes no stall events the link reader can count; metrics-rt's linkstall change lands it"
-)
 # what one source may raise and still be that number's reason: I/O, a tool that failed or printed no JSON, a changed file shape, and the
 # SystemExit of helpers that exit the process on a failed tool (tools/debtreport.py sweep)
 METRICS = 8
@@ -523,12 +521,13 @@ def _real_trials(d: dict[str, Any]) -> list[str]:
 
 
 def link_stall(root: Path) -> dict[str, Any] | str:
-    """8: the REAL link reader's silences of the last 24 h, host/analysis/linkstall.py `daily` (the one implementation). Until #1272 the Rust
-    core writes no stall events that reader can count: the metric stays "not measured" then, never a zero from the wrong data. `root` is
-    kept: the call reads it once metrics-rt's change lands (replace the return with `linkstall.daily(root)` after the `links/` check)."""
+    """8: the REAL link reader's silences of the last 24 h, host/analysis/linkstall.py `daily` (the one implementation) over `root`/links. A
+    number only for hub time a stall watch measured: no links/, no REAL hub session, or sessions none of which ran a watch are "not measured"
+    with linkstall's own wording, never 0, since a zero there would be the absence of data."""
     if not (root / "links").is_dir():
         return nm(f"no links/ under {root} (felix's link logs were not fetched)")
-    return nm(LINK_READER_NOT_YET)
+    d = linkstall.daily(root)
+    return d if d["measured"] else nm(linkstall.line(d))
 
 
 def _link_stall(d: dict[str, Any]) -> list[str]:
