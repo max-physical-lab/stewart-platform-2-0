@@ -1,0 +1,4 @@
+new tennis ms cpu per simulated s: 669 677 638 636 | one apply from Python: 852 ns | dt 0.0001
+old tennis ms cpu per simulated s: 661 691 693 699 | one apply from Python: 578 ns | dt 0.0001
+new tennis ms cpu per simulated s: 700 667 657 643 | one apply from Python: 886 ns | dt 0.0001
+old tennis ms cpu per simulated s: 670 683 688 676 | one apply from Python: 640 ns | dt 0.0001
