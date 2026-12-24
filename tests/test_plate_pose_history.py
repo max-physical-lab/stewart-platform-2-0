@@ -189,6 +189,16 @@ def test_a_tape_from_before_the_link_time_was_lost_is_not_read_as_now():
     assert not isinstance(stop_mode(d.host), Brake)
 
 
+def test_once_the_link_has_its_time_again_the_tapes_ticks_are_kept_again():
+    d = Daemon()
+    d.run(0.1)
+    d.timed = False
+    d.run(0.1)
+    d.timed = True
+    d.run(0.1)
+    assert np.diff([t for t, _ in d.host.ticks][-40:]).max() < 1.5 * P
+
+
 def test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them():
     """The crank angles kept beside the setpoint are the last telemetry's: read against a tape tick, up to 16 ticks of way were taken for one."""
     d = Daemon(move=lambda t: np.array([0.0, 0.0, 30.0 * t - 150.0, 0.0, 0.0, 0.0]))  # 30 mm/s, from home
