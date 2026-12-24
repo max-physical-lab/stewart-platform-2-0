@@ -1,10 +1,30 @@
 DONE
 
-Head of `cloud/move-job`: `4aa5252a1cb9026fa5bd64fb1e189285f3fd9561` (cut from `origin/move-job`, rebased onto `origin/main` `cffc29e08`).
+Head of `cloud/move-job`: `014335393` (cut from `origin/move-job`, rebased onto `origin/main` `cffc29e08`). It is `4aa5252a1`, the commit of the first report, plus one
+commit that changes only `tests/test_move_job_emu.py`.
 
-**Merging: one conflict to expect.** `main` got 8 commits while this ran and is now at `3cee10b0c`. I did not rebase again, so that the commit you compare is the one tested here.
-`git merge-tree` gives one conflict, in `tests/test_rtrun_traj_refused.py`: both sides added a test at the same place, keep both. I made that merge in a scratch copy (not
-pushed), built its Rust daemon, and ran the nine test files closest to the change: all passed. The rest of the suite did not run on the merged code.
+## How to land it
+
+`main` moved while this ran, and one test file conflicts: both sides added a test at the same place, and both stay. `tools/ship.sh` stops at a conflict, so rebase first.
+These commands do it without a hand edit; I ran them against `main` at `f5337802e` and again at `d7f3df9d2`:
+
+```bash
+git switch cloud/move-job && git fetch origin
+echo 'tests/test_rtrun_traj_refused.py merge=union' > /tmp/union.attr
+git -c core.attributesFile=/tmp/union.attr rebase origin/main
+sh tools/ship.sh
+```
+
+`ship.sh` then adds two blank lines to that file (the formatter). I did not run `ship.sh`: it opens a pull request.
+
+**The rebased code was tested as a whole** (on `f5337802e`, scratch copy, not pushed): 506 affected files, 6057 passed, 8 failed, 6 skipped, 57 min. `tools/lint.sh` passed there
+and on `d7f3df9d2`; the 6 commits between the two change only tools, their tests and `docs/workflow.md`. The 8 failures:
+
+| Test | Why |
+|---|---|
+| `test_agentbench_coverage`, `test_client_runs`, `test_delivery_version`, `test_g474c_app` (2), `test_deploy_scripts` | the same six as below |
+| `test_move_job_emu` test 4 | only because this container is root; passed with the file made immutable |
+| `test_turns_away_from_home_emu` | unstable on `main` itself: Enable is refused "not while booting". Eight interleaved runs each: `main` alone 3 failed, rebased code 4 failed. Seen on `cffc29e08` too. Before that count the rebased code had failed 5 of 7 and `main` 0 of 3 (a fourth run was cut off), which is why I counted |
 
 All times are UTC, 2026-12-24.
 
@@ -51,9 +71,9 @@ Findings 6 and 8 are untouched, as asked.
 - **7:** a line that reached the file before its fsync failed is written again, and the reader counts the same row once.
 - `uv run --extra dev` does not work in this repository (`dev` is a dependency group, installed by default). I ran `uv run pytest`.
 
-## Tests at the head
+## Tests at `4aa5252a1`
 
-`uv run python -m source.affected origin/main..HEAD --depth 2` names 504 files, nearly the whole suite. All of them ran at the head; the full list is at the end.
+`uv run python -m source.affected origin/main..HEAD --depth 2` names 504 files, nearly the whole suite. All of them ran at `4aa5252a1`; the full list is at the end.
 
 | | passed | failed | skipped |
 |---|---|---|---|
@@ -72,12 +92,12 @@ I found no failure that comes from the changes in this report. Each of the 14:
 | `test_playground_emu` (1) | unstable under load | in the batch it ran out of time at the first Enable. I did not see that form again in 14 more finished runs of the head and 15 of the merge base, and the change does not touch Enable. With six at a time, 1 of 9 at the head and 2 of 9 at the merge base failed on "the machine moved while it was certified". One more head run was cut off at 100 s without a result |
 | `test_recalibrate` (1) | load: 3 calls counted, 2 expected | passed again at the head and at the merge base |
 | `test_move_job_emu` test 4 (1) | this container runs as root, and root can write a read-only file | passed with the file made immutable (`chattr +i`): Move refused, nothing sent, Stop works |
-| `test_move_job_emu` test 2 (1) | **unstable, and it comes with `move-job`** (below) | `move-job` as received, rebased: 1 of 4 failed; head: 1 of 4 failed when run again |
+| `test_move_job_emu` test 2 (1) | unstable, and it comes with `move-job`; fixed since (below) | `move-job` as received, rebased: 1 of 4 failed; head: 1 of 4 failed when run again |
 | wall-time: `test_real_emu` (1), `test_routine_emu` (1) | this machine does not keep 800 Hz (71 to 175 late ticks in 4 s); the second needs every tick on time, so probably the same reason | same failures at the merge base |
 
-**To fix before or after the merge: acceptance test 2.** `stopped_part_way` waits until a frame offers Enable, then sends it; the plate still settles and the board answers
-"the platform is moving". `tests/realws.py` `enable_at_rest` already handles this by asking again while the answer is "moving". I left the file alone: it is the
-independent acceptance test, the problem is in its harness, and it was not in the review.
+**Acceptance test 2 is fixed in `014335393`.** It waited for a frame that offers Enable and sent it once, but the plate still settles then and the machine can answer "the platform
+is moving". It now asks again on that one refusal, as `tests/test_real_client.py` does; any other refusal still fails at once, and what it asserts is unchanged. Checked with a stand-in
+that refuses twice: the old test gave up at the first refusal, the new one got through. On the emulator it passed 3 of 3, all with the machine loaded.
 
 - `sh tools/lint.sh`: every step passed. `ruff check` and `ruff format --check`: clean. `tools/test_weaken_check.py`: clean.
 - `cargo test --release -p sp2-core`: passed (30 s). This branch changes no Rust.
@@ -95,7 +115,8 @@ independent acceptance test, the problem is in its harness, and it was not in th
 | First emulator run, the deliberate red one (2 passed, 1 failed; 167.7 s with the first compile, 43.9 s for the green run after it) | 12:16:35 to 12:19:27 |
 | First push, findings 1 and 2 | 12:21:06 |
 | Last commit pushed | about 12:52 |
-| Finished | 14:02:45 |
+| First report finished | 14:02:45 |
+| Second part (acceptance test 2, the rebase, the second full run) | 15:48:35 to 16:59 |
 
 **Commands that got there**
 
@@ -131,11 +152,11 @@ Two emulator processes used only 40 % of the processors, so I went to four after
 ## What I did not check
 
 - Nothing ran on the real machine or on macOS. The disk timings behind the 2 s bound are the ones already in the code, not mine.
-- I did not run the whole suite at the merge base, only the files that failed.
+- I did not run the whole suite at the merge base, only the files that failed. The wall-time tests did not run again on the rebased code.
 - A power loss right after a row is written (macOS `fsync`), and the other points of finding 10 that you did not list.
 - A Move that a script or a trial replaced is tested with stand-ins, not on the emulator.
 
-## Every test file at the head
+## Every test file at `4aa5252a1`
 
 | File | passed | failed | skipped |
 |---|---|---|---|
