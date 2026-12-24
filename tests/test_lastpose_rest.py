@@ -12,7 +12,7 @@ from host.safety import continuity as c
 from host.safety import lastpose
 from host.safety.lastpose import HOUSEKEEP, Keeper
 from host.session import powerverb
-from tests.livestub import live_stub, session_stub, stops_for
+from tests.livestub import host_stub, live_stub, session_stub, stops_for
 from tests.livestub import LeaseStub
 
 SAG = math.radians(-10.0)  # leg 0, after the release: still for STILL, then to rest by REST
@@ -85,7 +85,7 @@ def motor_off(b: Bench) -> float:
         return wire.MpwrState(on=False, ms=40, dwell_ms=900)
 
     machine = SimpleNamespace(motor_power=motor_power)
-    session = session_stub(machine=machine, mode="idle", keeper=b.keeper)
+    session = session_stub(machine=machine, host=host_stub(), mode="idle", keeper=b.keeper)
     live = live_stub(session=session, hold=lambda: None, lease=LeaseStub(holder="t"))
     live.stops = stops_for(live)
     powerverb.power(live, {"type": "power", "action": "motor", "state": "off"})
