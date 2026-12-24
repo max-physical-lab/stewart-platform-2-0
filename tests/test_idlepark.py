@@ -556,6 +556,28 @@ def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(m
     assert f.after(19) == [] and len(f.after(1)) == 1
 
 
+@pytest.mark.parametrize("let_go", [True, False], ids=["let go", "ran out"])
+def test_a_wind_down_said_under_a_hold_waits_until_the_end_of_that_hold_is_judged(monkeypatch, let_go):
+    """A pass of the watchdog (host/served/reallive.py) looks at the idle park first and at the bench hold after it. A park started in the pass that finds
+    the hold gone is cancelled as a start of that hold, or, its thread the slower of the two, moves the machine after a hold that ran out (#953)."""
+    f = Fake(monkeypatch)
+    holding.take(holding.record_path(), "h1", "agent1", "a job", ttl_s=1e9, idle_s=1e9)
+    f.idle.watch()
+    leasing.watch_hold(f.live)
+    f.idle.say(0)
+    if let_go:
+        holding.release(holding.record_path(), "h1")
+        leasing.let_go(f.live.lease, "h1")
+    else:
+        holding.take(holding.record_path(), "h1", "agent1", "a job", now=holding.clock() - 100)
+    f.idle.watch()
+    assert f.idle.worker is None, "a park was started"
+    assert "just ended" in f.said()["waits_for"]
+    leasing.watch_hold(f.live)
+    assert f.idle.pinned == (None if let_go else leasing.RAN_OUT)
+    assert f.after(0) == ([(None, {})] if let_go else [])
+
+
 def test_a_move_the_let_go_hold_ends_keeps_that_as_its_reason(monkeypatch):
     f = Fake(monkeypatch)
     f.s.host.mode = go = realmove.Go(NS(T=1.0))
