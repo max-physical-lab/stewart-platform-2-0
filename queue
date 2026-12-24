@@ -91,6 +91,13 @@ sp-r cmd cloud/tilt-speed-t1 sp-r export SP2_NO_JOBDESK='cloud session: no jobde
 sp-lint cmd cloud/tilt-speed-t1 sp-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt; tail -n 20 $OUT/lint.txt
 sp-path cmd cloud/tilt-speed-t1 sp-path export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.pathlimits > $OUT/new.txt; git checkout -q e81521d18 -- control evals host; uv run python -m evals.pathlimits > $OUT/main.txt; cat $OUT/*.txt
 sp-f cmd cloud/tilt-speed-t1 sp-f export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.balltests F12 F13 F14 F15 F16 F17 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl 2> $OUT/err.txt; wc -l $OUT/*; tail -n 5 $OUT/err.txt
+tsl-m1 cmd cloud/tsl-read tsl-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/mut.sh $OUT 24
+tsl-r1 cmd cloud/tsl-read tsl-r1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 0-2 | tee $OUT/rust
+tsl-r2 cmd cloud/tsl-read tsl-r2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 2-4 | tee $OUT/rust
+tsl-r3 cmd cloud/tsl-read tsl-r3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 4-6 | tee $OUT/rust
+tsl-r4 cmd cloud/tsl-read tsl-r4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 6-7 | tee $OUT/rust
+tsl-b1 cmd cloud/tsl-read tsl-b1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; seq 1 4 | xargs -P4 -I{} uv run python tsl/bound.py $OUT/b{}.jsonl 10 {}
+tsl-a1 cmd cloud/tsl-read tsl-a1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT tennis:regular:0 grid,late1-4,stalls,any 0
 tsw-t1n cmd review/tsw-new tsw-t1n sh lab/many.sh 3 "stop:0:cross idle:40:out stall_100:0:cross ball_lost:90:cross" "natural:from_home:1 natural:targets:1" "release:0:cross dstall_60:0:cross secs:0:cross lease:0:cross"
 tsw-t1o cmd review/tsw-old tsw-t1o sh lab/many.sh 3 "stop:0:cross idle:40:out stall_100:0:cross ball_lost:90:cross" "natural:from_home:1 natural:targets:1" "release:0:cross dstall_60:0:cross secs:0:cross lease:0:cross"
 sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 0-7 > $OUT/m.txt 2>&1
