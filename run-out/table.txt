@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+free   ok  40/40 v0 G20/20 H10/10 F10/10 rail  0 | rest 0.1/0.3/1 >5  0% >10  0% plate 0.21/0.34 | points 60/60 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F 0.5/1 | H away 0/40 | main
+old    ok  40/40 v0 G20/20 H10/10 F10/10 rail  0 | rest 2.7/4.4/6 >5  3% >10  0% plate 0.24/0.35 | points 60/60 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F 3.7/5 | H away 0/40 | main
+hold   ok  32/40 v0 G15/20 H7/10 F10/10 rail  2 | rest 3.3/7.6/13 >5 29% >10  2% plate 0.33/2.70 | points 51/60 ok; stuck 0 (0 to 0 mm), late 8 (2.0 s), rocked 1 (12 mm) | F 4.8/10 | H away 0/32 | main
