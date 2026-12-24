@@ -135,6 +135,10 @@ def resolve(rel: str, state: Path | None = None, offload: Path | None = None) ->
         raise FileNotFoundError(
             f"{rel} was moved to the offload disk (sha256 {loc.sha256}) and the drive is not mounted: mount it, or run on felix"
         )
+    if loc.sha256 is not None:
+        raise FileNotFoundError(
+            f"{rel} is a record the ledger knows (sha256 {loc.sha256}), but neither the state dir nor the offload disk holds it: fetch it from the backup mirror"
+        )
     raise FileNotFoundError(
         f"{rel} is not under the state dir or on the offload disk, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')"
     )
