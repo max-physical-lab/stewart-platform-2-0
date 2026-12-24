@@ -16,7 +16,7 @@ from control.ballgate import R_MM, V_MAX
 from hw.camera import Frame
 from vision import cli, synth
 from vision.detect import Detection
-from vision.sensor import CHECK_S, CONFIRM, GONE, HOLD, VisionSensor
+from vision.sensor import CHECK_S, CONFIRM, GONE, HOLD, NEAR_D, VisionSensor
 from vision.source import Grab, Source, VideoSource
 from vision.validate import Case, camera, scene
 
@@ -283,6 +283,39 @@ def test_a_rolling_ball_is_told_however_long_a_search_takes(cam, search_s, px_s)
     assert all(told[4:]), (
         told
     )  # (two searches for the line, a third frame on it, and one more where they are over HOLD apart)
+
+
+def test_a_camera_gap_does_not_carry_the_ball_s_size_on_without_bound(cam):
+    """A size that changes by a pixel a frame is told on over the gap by the gap's length in frames: a detector asked for a ball of 38000 px dies of
+    it, and the camera with it, so the size looked for stays one that the next sighting could still have (`_same`)."""
+
+    class Coming(Asked):
+        def __init__(self, sizes):
+            super().__init__((60.0,) * len(sizes))
+            self.sizes = list(sizes)
+
+        def detect(self, gray, prior=None, decoys=None, spots=()):
+            det = super().detect(gray, prior, decoys, spots)
+            assert det is not None
+            return dataclasses.replace(det, d_px=self.sizes.pop(0))
+
+    def asked(sizes):
+        det = Coming(sizes)
+        times = (1.0, 1.0 + FRAME, 1.0 + FRAME + 600.0)
+        s = VisionSensor(
+            ListSource([Grab(blank(), t, None, k) for k, t in enumerate(times)]),
+            cam,
+            cast(Any, det),
+            queue_max=3,
+            autostart=False,
+        )
+        s.start()
+        drain(s, 3)
+        s.stop()
+        return det.priors[2]
+
+    assert asked((40.0, 42.0, 42.0)) == pytest.approx((60.0, 60.0, 42.0 * NEAR_D))
+    assert asked((42.0, 40.0, 40.0)) == pytest.approx((60.0, 60.0, 40.0 / NEAR_D))
 
 
 @pytest.mark.parametrize("gap", [FRAME, 0.1, 0.4])
