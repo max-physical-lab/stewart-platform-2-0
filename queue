@@ -468,3 +468,7 @@ cbl-mut1 cmd cloud/cbl-probe cbl-mut1 export SP2_NO_JOBDESK='cloud session: no j
 cbl-mut2 cmd cloud/cbl-probe cbl-mut2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 2 5
 cbl-mut3 cmd cloud/cbl-probe cbl-mut3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 3 5
 cbl-mut4 cmd cloud/cbl-probe cbl-mut4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 4 5
+cbl-emu-stop cmd cloud/cbl-probe cbl-emu-stop export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k stop
+cbl-emu-mode cmd cloud/cbl-probe cbl-emu-mode export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k mode
+cbl-emu-power cmd cloud/cbl-probe cbl-emu-power export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k power
+cbl-emu-move cmd cloud/cbl-probe cbl-emu-move export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k move
