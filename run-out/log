@@ -1,0 +1,315 @@
+#### h
+== into 0+1100: ticks 3266717 tripped 40 short 2 unver 22 exits 196 exits-with-targets-in-cone 0 over A_G unsaid 0 viol 0 not held 0 reach>0.01 48 far>0.75 0
+  TRIP 40 x engine: the host's angles jumped . deg (> . deg) from the la :: seed 1 gaps 6 kind 1 trims false [0 38ms 2] :: engine: the host's angles jumped 2.2 deg (> 2.0 deg) from the last tick's angles in 20.0 ticks :: t 1.1816 dt 0.02500 mode Hold v before 79.7 short+0 unver+0 exits+0
+  peak median 3176.8576
+    4284.4801 | seed 792 gaps 1 kind 0 trims false [2 50ms 0] [3 14ms 1] [3 38ms 2] | PoseStream t 0.5678 dt 0.00062 | short 0 unver 0 exits 0 stop from 75 deg/s
+    4274.6056 | seed 318 gaps 0 kind 0 trims true [3 45ms 2] [2 57ms 2] [2 5ms 0] | PoseStream t 0.5637 dt 0.00125 | short 0 unver 0 exits 10 stop from 20 deg/s
+    4274.0592 | seed 284 gaps 1 kind 0 trims true [3 21ms 1] [1 3ms 0] [2 27ms 0] | PoseStream t 2.3531 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4271.8735 | seed 140 gaps 8 kind 0 trims false [1 41ms 0] [0 9ms 0] [3 58ms 0] | PoseStream t 2.3194 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+  far median 0.0000
+    0.7500 | seed 792 gaps 1 kind 0 trims false [2 50ms 0] [3 14ms 1] [3 38ms 2] | PoseStream t 0.5678 dt 0.00062 | short 0 unver 0 exits 0 stop from 75 deg/s
+    0.7500 | seed 437 gaps 0 kind 0 trims false [2 31ms 0] [2 37ms 0] [2 9ms 1] | PoseStream t 1.0288 dt 0.00125 | short 0 unver 0 exits 0 stop from 42 deg/s
+    0.5547 | seed 822 gaps 3 kind 0 trims true [1 11ms 0] [2 27ms 0] [0 60ms 0] | PoseStream t 2.8218 dt 0.00125 | short 0 unver 0 exits 0 stop from 10 deg/s
+    0.4737 | seed 84 gaps 4 kind 0 trims true [1 49ms 0] [1 5ms 2] [3 50ms 1] | PoseStream t 0.9166 dt 0.00310 | short 0 unver 0 exits 0 stop from 47 deg/s
+  stop ms median 24.9600
+    845.5920 | seed 360 gaps 3 kind 1 trims false [1 44ms 2] [0 12ms 0] [1 55ms 1] | PoseStream t 0.0762 dt 0.02500 | short 65 unver 1 exits 0 stop from 64 deg/s
+    400.8690 | seed 593 gaps 5 kind 0 trims false [3 3ms 2] [1 60ms 2] [3 50ms 2] | PoseStream t 0.3950 dt 0.00234 | short 0 unver 0 exits 19 stop from 82 deg/s
+    368.0240 | seed 1092 gaps 8 kind 1 trims false [0 49ms 0] [2 47ms 2] [0 28ms 0] | PoseStream t 0.3367 dt 0.00604 | short 0 unver 0 exits 0 stop from 87 deg/s
+    360.0000 | seed 936 gaps 0 kind 1 trims false [3 17ms 2] [1 37ms 2] [1 49ms 0] | PoseStream t 0.2438 dt 0.00125 | short 0 unver 0 exits 34 stop from 83 deg/s
+  faster after Stop deg/s median 0.0000
+    14.6855 | seed 149 gaps 3 kind 1 trims false [2 57ms 1] [2 27ms 1] [0 9ms 2] | PoseStream t 1.0243 dt 0.02500 | short 0 unver 0 exits 0 stop from 56 deg/s
+    12.8105 | seed 477 gaps 2 kind 1 trims false [0 58ms 0] [3 33ms 1] [1 30ms 0] | PoseStream t 1.6450 dt 0.00125 | short 0 unver 0 exits 0 stop from 50 deg/s
+    11.8680 | seed 197 gaps 4 kind 1 trims false [2 43ms 1] [0 35ms 0] [0 28ms 0] | PoseStream t 1.8320 dt 0.00158 | short 0 unver 0 exits 0 stop from 59 deg/s
+    8.4266 | seed 241 gaps 2 kind 1 trims true [3 8ms 1] [1 27ms 0] [0 1ms 1] | PoseStream t 0.1663 dt 0.00125 | short 0 unver 0 exits 135 stop from 23 deg/s
+  reach mm median 0.0000
+    175.1654 | seed 0 gaps 7 kind 1 trims true [3 39ms 0] [1 53ms 2] [0 7ms 2] | PoseStream t 0.0980 dt 0.00062 | short 0 unver 33 exits 0 stop from 44 deg/s
+    152.1727 | seed 66 gaps 5 kind 1 trims true [2 19ms 2] [2 14ms 0] [3 38ms 2] | PoseStream t 0.7115 dt 0.00497 | short 0 unver 0 exits 0 stop from 25 deg/s
+    136.5004 | seed 1011 gaps 7 kind 1 trims true [2 38ms 0] [0 33ms 0] [1 4ms 2] | PoseStream t 0.2016 dt 0.00062 | short 0 unver 5 exits 0 stop from 10 deg/s
+    120.1325 | seed 709 gaps 0 kind 1 trims false [3 40ms 0] [0 52ms 2] [2 20ms 0] | PoseStream t 0.7488 dt 0.00125 | short 0 unver 0 exits 0 stop from 25 deg/s
+  aim age s median 0.3596
+    2.4599 | seed 722 gaps 3 kind 1 trims false [0 54ms 2] [2 54ms 2] [0 54ms 2] | PoseStream t 0.1531 dt 0.02500 | short 0 unver 0 exits 0 stop from 70 deg/s
+    2.1518 | seed 1002 gaps 5 kind 1 trims true [1 19ms 1] [1 16ms 2] [0 19ms 0] | PoseStream t 0.2565 dt 0.00383 | short 0 unver 0 exits 0 stop from 69 deg/s
+    2.1022 | seed 522 gaps 4 kind 1 trims false [0 44ms 2] [3 3ms 0] [0 47ms 2] | Hold t 0.4908 dt 0.01054 | short 0 unver 0 exits 0 stop from 33 deg/s
+    2.0930 | seed 124 gaps 6 kind 1 trims true [3 4ms 1] [0 31ms 0] [3 41ms 2] | PoseStream t 0.5712 dt 0.00062 | short 0 unver 0 exits 10 stop from 66 deg/s
+  short median 0.0000
+    65.0000 | seed 360 gaps 3 kind 1 trims false [1 44ms 2] [0 12ms 0] [1 55ms 1] | PoseStream t 0.0762 dt 0.02500 | short 65 unver 1 exits 0 stop from 64 deg/s
+    0.0000 | seed 0 gaps 7 kind 1 trims true [3 39ms 0] [1 53ms 2] [0 7ms 2] | PoseStream t 0.0980 dt 0.00062 | short 0 unver 33 exits 0 stop from 44 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true [2 45ms 0] [1 5ms 0] [3 27ms 2] | PoseStream t 1.3550 dt 0.00125 | short 0 unver 0 exits 0 stop from 44 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false [1 38ms 2] [2 29ms 1] [1 40ms 2] | PoseStream t 0.2779 dt 0.00062 | short 0 unver 0 exits 0 stop from 38 deg/s
+  unver median 0.0000
+    87.0000 | seed 856 gaps 7 kind 1 trims false [0 58ms 2] [2 14ms 2] [3 34ms 2] | PoseStream t 0.2417 dt 0.00062 | short 0 unver 87 exits 0 stop from 7 deg/s
+    47.0000 | seed 225 gaps 7 kind 1 trims false [2 8ms 2] [3 24ms 1] [3 10ms 0] | PoseStream t 0.3353 dt 0.00062 | short 0 unver 47 exits 292 stop from 38 deg/s
+    42.0000 | seed 607 gaps 7 kind 1 trims false [1 10ms 0] [2 18ms 2] [0 30ms 1] | PoseStream t 0.9299 dt 0.00062 | short 0 unver 42 exits 0 stop from 46 deg/s
+    41.0000 | seed 393 gaps 1 kind 1 trims true [0 38ms 2] [1 49ms 2] [0 17ms 2] | PoseStream t 0.1117 dt 0.00062 | short 0 unver 41 exits 0 stop from 65 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true [3 39ms 0] [1 53ms 2] [0 7ms 2] | PoseStream t 0.0980 dt 0.00062 | short 0 unver 33 exits 0 stop from 44 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true [2 45ms 0] [1 5ms 0] [3 27ms 2] | PoseStream t 1.3550 dt 0.00125 | short 0 unver 0 exits 0 stop from 44 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false [1 38ms 2] [2 29ms 1] [1 40ms 2] | PoseStream t 0.2779 dt 0.00062 | short 0 unver 0 exits 0 stop from 38 deg/s
+    0.0000 | seed 4 gaps 6 kind 0 trims true [2 15ms 0] [2 18ms 1] [0 56ms 0] | Hold t 1.4476 dt 0.00062 | short 0 unver 0 exits 0 stop from 19 deg/s
+  age at the end median 0.0075
+    3.8558 | seed 723 gaps 1 kind 1 trims false [2 28ms 2] [0 20ms 1] [2 2ms 2] | PoseStream t 0.2234 dt 0.00062 | short 0 unver 26 exits 0 stop from 79 deg/s
+    3.8020 | seed 0 gaps 7 kind 1 trims true [3 39ms 0] [1 53ms 2] [0 7ms 2] | PoseStream t 0.0980 dt 0.00062 | short 0 unver 33 exits 0 stop from 44 deg/s
+    3.7763 | seed 124 gaps 6 kind 1 trims true [3 4ms 1] [0 31ms 0] [3 41ms 2] | PoseStream t 0.5712 dt 0.00062 | short 0 unver 0 exits 10 stop from 66 deg/s
+    3.3940 | seed 262 gaps 7 kind 1 trims true [1 40ms 2] [0 28ms 1] [3 49ms 2] | PoseStream t 0.2323 dt 0.00062 | short 0 unver 21 exits 0 stop from 62 deg/s
+#### b
+== into 0+1100: ticks 3265675 tripped 39 short 2 unver 20 exits 212 exits-with-targets-in-cone 0 over A_G unsaid 1 viol 0 not held 0 reach>0.01 42 far>0.75 0
+  TRIP 2 x engine: the commanded crank accelerates  deg/s^ (leg , t = . :: seed 594 gaps 1 kind 1 trims true [3 54ms 1] [2 37ms 2] :: engine: the commanded crank accelerates 5228 deg/s^2 (leg 1, t = 101.1563 s) > 5000 deg/s^2 :: t 1.1513 dt 0.00062 mode Hold v before 44.5 short+0 unver+0 exits+0
+  TRIP 37 x engine: the host's angles jumped . deg (> . deg) from the la :: seed 1 gaps 6 kind 1 trims false [0 38ms 2] :: engine: the host's angles jumped 2.2 deg (> 2.0 deg) from the last tick's angles in 20.0 ticks :: t 1.1791 dt 0.02500 mode Hold v before 79.7 short+0 unver+0 exits+0
+  peak median 3198.7142
+    4720.8217 | seed 880 gaps 1 kind 0 trims true [1 7ms 0] [1 23ms 2] [3 26ms 1] | PoseStream t 0.6047 dt 0.00062 | short 0 unver 0 exits 0 stop from 27 deg/s
+    4397.5490 | seed 140 gaps 8 kind 0 trims false [1 41ms 0] [0 9ms 0] [3 58ms 0] | PoseStream t 2.3194 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4393.1777 | seed 284 gaps 1 kind 0 trims true [3 21ms 1] [1 3ms 0] [2 27ms 0] | PoseStream t 2.3531 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4385.4067 | seed 191 gaps 8 kind 1 trims false [0 22ms 1] [2 18ms 0] [3 41ms 1] | PoseStream t 1.0198 dt 0.00331 | short 0 unver 0 exits 0 stop from 0 deg/s
+  far median 0.0000
+    0.7298 | seed 792 gaps 1 kind 0 trims false [2 50ms 0] [3 14ms 1] [3 38ms 2] | PoseStream t 1.8040 dt 0.00062 | short 0 unver 0 exits 0 stop from 74 deg/s
+    0.7248 | seed 437 gaps 0 kind 0 trims false [2 31ms 0] [2 37ms 0] [2 9ms 1] | PoseStream t 2.3625 dt 0.00125 | short 0 unver 0 exits 0 stop from 42 deg/s
+    0.5039 | seed 562 gaps 8 kind 0 trims true [0 52ms 0] [3 54ms 0] [3 36ms 1] | PoseStream t 2.4252 dt 0.00125 | short 0 unver 0 exits 0 stop from 20 deg/s
+    0.4826 | seed 84 gaps 4 kind 0 trims true [1 49ms 0] [1 5ms 2] [3 50ms 1] | PoseStream t 0.9166 dt 0.00310 | short 0 unver 0 exits 0 stop from 41 deg/s
+  stop ms median 25.0000
+    743.0960 | seed 360 gaps 3 kind 1 trims false [1 44ms 2] [0 12ms 0] [1 55ms 1] | PoseStream t 0.0762 dt 0.02500 | short 57 unver 1 exits 0 stop from 69 deg/s
+    400.8690 | seed 593 gaps 5 kind 0 trims false [3 3ms 2] [1 60ms 2] [3 50ms 2] | PoseStream t 0.3950 dt 0.00234 | short 0 unver 0 exits 19 stop from 82 deg/s
+    368.0240 | seed 1092 gaps 8 kind 1 trims false [0 49ms 0] [2 47ms 2] [0 28ms 0] | PoseStream t 0.3367 dt 0.00604 | short 0 unver 0 exits 0 stop from 87 deg/s
+    357.5000 | seed 27 gaps 2 kind 0 trims true [1 36ms 2] [1 27ms 0] [3 17ms 2] | PoseStream t 1.5288 dt 0.00125 | short 0 unver 0 exits 0 stop from 62 deg/s
+  faster after Stop deg/s median 0.0000
+    29.2545 | seed 294 gaps 7 kind 1 trims true [1 0ms 0] [2 32ms 0] [0 27ms 1] | PoseStream t 1.9538 dt 0.00062 | short 0 unver 0 exits 0 stop from 7 deg/s
+    14.5743 | seed 967 gaps 3 kind 1 trims false [1 17ms 2] [2 58ms 1] [2 52ms 1] | PoseStream t 2.5874 dt 0.02500 | short 0 unver 0 exits 0 stop from 39 deg/s
+    13.5826 | seed 477 gaps 2 kind 1 trims false [0 58ms 0] [3 33ms 1] [1 30ms 0] | PoseStream t 1.6450 dt 0.00125 | short 0 unver 0 exits 0 stop from 50 deg/s
+    13.5484 | seed 149 gaps 3 kind 1 trims false [2 57ms 1] [2 27ms 1] [0 9ms 2] | PoseStream t 0.9225 dt 0.00062 | short 0 unver 0 exits 0 stop from 59 deg/s
+  reach mm median 0.0000
+    137.2922 | seed 1011 gaps 7 kind 1 trims true [2 38ms 0] [0 33ms 0] [1 4ms 2] | PoseStream t 0.2016 dt 0.00062 | short 0 unver 13 exits 0 stop from 6 deg/s
+    120.0271 | seed 709 gaps 0 kind 1 trims false [3 40ms 0] [0 52ms 2] [2 20ms 0] | PoseStream t 0.7488 dt 0.00125 | short 0 unver 0 exits 0 stop from 26 deg/s
+    118.0721 | seed 832 gaps 0 kind 1 trims true [2 15ms 2] [0 45ms 2] [1 43ms 1] | PoseStream t 0.1775 dt 0.00125 | short 0 unver 0 exits 0 stop from 37 deg/s
+    111.5525 | seed 481 gaps 5 kind 0 trims true [1 19ms 2] [3 16ms 0] [1 15ms 0] | PoseStream t 0.3286 dt 0.00136 | short 0 unver 0 exits 0 stop from 84 deg/s
+  aim age s median 0.3593
+    2.4599 | seed 722 gaps 3 kind 1 trims false [0 54ms 2] [2 54ms 2] [0 54ms 2] | PoseStream t 0.3325 dt 0.02500 | short 0 unver 0 exits 0 stop from 70 deg/s
+    2.1518 | seed 1002 gaps 5 kind 1 trims true [1 19ms 1] [1 16ms 2] [0 19ms 0] | PoseStream t 0.2565 dt 0.00383 | short 0 unver 0 exits 23 stop from 54 deg/s
+    2.1030 | seed 124 gaps 6 kind 1 trims true [3 4ms 1] [0 31ms 0] [3 41ms 2] | PoseStream t 0.5706 dt 0.00062 | short 0 unver 0 exits 10 stop from 71 deg/s
+    2.1022 | seed 522 gaps 4 kind 1 trims false [0 44ms 2] [3 3ms 0] [0 47ms 2] | Hold t 0.4916 dt 0.00075 | short 0 unver 0 exits 0 stop from 33 deg/s
+  short median 0.0000
+    57.0000 | seed 360 gaps 3 kind 1 trims false [1 44ms 2] [0 12ms 0] [1 55ms 1] | PoseStream t 0.0762 dt 0.02500 | short 57 unver 1 exits 0 stop from 69 deg/s
+    0.0000 | seed 0 gaps 7 kind 1 trims true [3 39ms 0] [1 53ms 2] [3 47ms 2] | PoseStream t 0.4028 dt 0.02500 | short 0 unver 35 exits 232 stop from 6 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true [2 45ms 0] [1 5ms 0] [3 27ms 2] | PoseStream t 1.3563 dt 0.00125 | short 0 unver 0 exits 0 stop from 44 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false [3 17ms 1] [0 16ms 1] [1 13ms 0] | PoseStream t 1.7749 dt 0.00062 | short 0 unver 0 exits 830 stop from 66 deg/s
+  unver median 0.0000
+    93.0000 | seed 856 gaps 7 kind 1 trims false [0 58ms 2] [2 14ms 2] [3 34ms 2] | PoseStream t 0.1680 dt 0.00062 | short 0 unver 93 exits 0 stop from 7 deg/s
+    43.0000 | seed 225 gaps 7 kind 1 trims false [2 8ms 2] [3 24ms 1] [3 10ms 0] | PoseStream t 0.3353 dt 0.00062 | short 0 unver 43 exits 329 stop from 38 deg/s
+    35.0000 | seed 0 gaps 7 kind 1 trims true [3 39ms 0] [1 53ms 2] [3 47ms 2] | PoseStream t 0.4028 dt 0.02500 | short 0 unver 35 exits 232 stop from 6 deg/s
+    31.0000 | seed 989 gaps 1 kind 1 trims true [1 0ms 0] [2 45ms 2] [1 7ms 2] | PoseStream t 0.5048 dt 0.00062 | short 0 unver 31 exits 0 stop from 56 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true [3 39ms 0] [1 53ms 2] [3 47ms 2] | PoseStream t 0.4028 dt 0.02500 | short 0 unver 35 exits 232 stop from 6 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true [2 45ms 0] [1 5ms 0] [3 27ms 2] | PoseStream t 1.3563 dt 0.00125 | short 0 unver 0 exits 0 stop from 44 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false [3 17ms 1] [0 16ms 1] [1 13ms 0] | PoseStream t 1.7749 dt 0.00062 | short 0 unver 0 exits 830 stop from 66 deg/s
+    0.0000 | seed 4 gaps 6 kind 0 trims true [2 15ms 0] [2 18ms 1] [0 56ms 0] | PoseStream t 0.2847 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  age at the end median 0.0075
+    3.7907 | seed 124 gaps 6 kind 1 trims true [3 4ms 1] [0 31ms 0] [3 41ms 2] | PoseStream t 0.5706 dt 0.00062 | short 0 unver 0 exits 10 stop from 71 deg/s
+    3.3747 | seed 947 gaps 5 kind 1 trims false [0 28ms 2] [0 48ms 1] [1 7ms 2] | PoseStream t 0.5809 dt 0.00322 | short 0 unver 0 exits 0 stop from 24 deg/s
+    3.3597 | seed 429 gaps 1 kind 1 trims false [1 44ms 1] [3 16ms 2] [0 43ms 0] | PoseStream t 0.2309 dt 0.00062 | short 0 unver 0 exits 0 stop from 30 deg/s
+    3.3100 | seed 832 gaps 0 kind 1 trims true [2 15ms 2] [0 45ms 2] [1 43ms 1] | PoseStream t 0.1775 dt 0.00125 | short 0 unver 0 exits 0 stop from 37 deg/s
+#### h
+== leave 0+900: ticks 2646655 tripped 0 short 0 unver 0 exits 15 exits-with-targets-in-cone 0 over A_G unsaid 0 viol 0 not held 0 reach>0.01 6 far>0.75 0
+  peak median 3042.6261
+    4385.3429 | seed 692 gaps 1 kind 1 trims false axis 1 by 8.00 at 0.12 for 0.54 jump true | PoseStream t 1.4034 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4328.5576 | seed 19 gaps 4 kind 1 trims false axis 0 by -5.96 at 0.42 for 0.54 jump true | PoseStream t 1.9244 dt 0.00550 | short 0 unver 0 exits 0 stop from 69 deg/s
+    4319.4116 | seed 176 gaps 8 kind 0 trims true axis 5 by -2.07 at 0.29 for 0.54 jump false | PoseStream t 2.5135 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4266.9387 | seed 76 gaps 1 kind 1 trims false axis 1 by -4.99 at 0.13 for 0.48 jump false | PoseStream t 0.3494 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  far median 0.0000
+    0.3705 | seed 458 gaps 8 kind 0 trims false axis 1 by 6.79 at 0.40 for 0.25 jump false | PoseStream t 0.9254 dt 0.00065 | short 0 unver 0 exits 0 stop from 31 deg/s
+    0.3255 | seed 308 gaps 2 kind 0 trims false axis 0 by 8.97 at 0.20 for 0.74 jump false | PoseStream t 0.4575 dt 0.00125 | short 0 unver 0 exits 0 stop from 32 deg/s
+    0.2780 | seed 690 gaps 0 kind 0 trims false axis 0 by -6.18 at 0.22 for 0.47 jump true | PoseStream t 0.9363 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+    0.2740 | seed 168 gaps 6 kind 0 trims true axis 0 by -5.95 at 0.51 for 0.43 jump false | PoseStream t 0.1018 dt 0.00062 | short 0 unver 0 exits 0 stop from 29 deg/s
+  stop ms median 1.2500
+    95.4750 | seed 535 gaps 8 kind 1 trims true axis 5 by 1.50 at 0.20 for 0.66 jump false | PoseStream t 3.6228 dt 0.00125 | short 0 unver 0 exits 0 stop from 55 deg/s
+    93.7500 | seed 147 gaps 2 kind 1 trims true axis 5 by -0.99 at 0.35 for 0.77 jump true | PoseStream t 0.1162 dt 0.00125 | short 0 unver 0 exits 0 stop from 69 deg/s
+    86.2500 | seed 634 gaps 2 kind 1 trims false axis 5 by 1.52 at 0.28 for 0.45 jump true | PoseStream t 0.2025 dt 0.00125 | short 0 unver 0 exits 0 stop from 74 deg/s
+    83.8680 | seed 226 gaps 5 kind 1 trims false axis 5 by 3.37 at 0.46 for 0.69 jump true | PoseStream t 0.3297 dt 0.00289 | short 0 unver 0 exits 12 stop from 64 deg/s
+  faster after Stop deg/s median 0.0000
+    24.9085 | seed 856 gaps 7 kind 1 trims false axis 1 by 6.64 at 0.26 for 0.55 jump true | PoseStream t 0.0931 dt 0.00062 | short 0 unver 0 exits 0 stop from 26 deg/s
+    4.5895 | seed 384 gaps 7 kind 0 trims false axis 2 by 1.53 at 0.27 for 0.43 jump true | PoseStream t 2.8875 dt 0.00125 | short 0 unver 0 exits 0 stop from 20 deg/s
+    3.9698 | seed 863 gaps 7 kind 0 trims true axis 0 by -2.65 at 0.36 for 0.52 jump true | PoseStream t 0.6118 dt 0.00062 | short 0 unver 0 exits 0 stop from 21 deg/s
+    3.8187 | seed 887 gaps 7 kind 0 trims false axis 2 by 1.62 at 0.42 for 0.20 jump true | PoseStream t 0.6130 dt 0.00062 | short 0 unver 0 exits 0 stop from 23 deg/s
+  reach mm median 0.0000
+    149.8375 | seed 50 gaps 3 kind 1 trims false axis 2 by 4.28 at 0.17 for 0.72 jump true | PoseStream t 0.0762 dt 0.02500 | short 0 unver 0 exits 0 stop from 65 deg/s
+    126.4372 | seed 147 gaps 2 kind 1 trims true axis 5 by -0.99 at 0.35 for 0.77 jump true | PoseStream t 0.1162 dt 0.00125 | short 0 unver 0 exits 0 stop from 69 deg/s
+    119.6461 | seed 535 gaps 8 kind 1 trims true axis 5 by 1.50 at 0.20 for 0.66 jump false | PoseStream t 3.6228 dt 0.00125 | short 0 unver 0 exits 0 stop from 55 deg/s
+    110.1532 | seed 349 gaps 3 kind 1 trims false axis 2 by -6.13 at 0.40 for 0.64 jump true | PoseStream t 3.3874 dt 0.00125 | short 0 unver 0 exits 18 stop from 4 deg/s
+  aim age s median 0.0837
+    2.2293 | seed 50 gaps 3 kind 1 trims false axis 2 by 4.28 at 0.17 for 0.72 jump true | PoseStream t 0.0762 dt 0.02500 | short 0 unver 0 exits 0 stop from 65 deg/s
+    2.2293 | seed 258 gaps 3 kind 1 trims true axis 5 by -4.35 at 0.18 for 0.16 jump true | PoseStream t 0.2044 dt 0.02500 | short 0 unver 0 exits 22 stop from 66 deg/s
+    2.0647 | seed 478 gaps 8 kind 1 trims true axis 2 by 5.38 at 0.22 for 0.80 jump true | PoseStream t 0.2099 dt 0.00095 | short 0 unver 0 exits 0 stop from 76 deg/s
+    2.0499 | seed 349 gaps 3 kind 1 trims false axis 2 by -6.13 at 0.40 for 0.64 jump true | PoseStream t 3.3874 dt 0.00125 | short 0 unver 0 exits 18 stop from 4 deg/s
+  short median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true axis 2 by 5.39 at 0.11 for 0.19 jump true | PoseStream t 0.4478 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false axis 1 by -1.44 at 0.13 for 0.41 jump true | PoseStream t 0.4599 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true axis 2 by -3.36 at 0.35 for 0.53 jump false | Hold t 2.5037 dt 0.00125 | short 0 unver 0 exits 0 stop from 11 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false axis 0 by -0.76 at 0.19 for 0.05 jump false | PoseStream t 0.7182 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+  unver median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true axis 2 by 5.39 at 0.11 for 0.19 jump true | PoseStream t 0.4478 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false axis 1 by -1.44 at 0.13 for 0.41 jump true | PoseStream t 0.4599 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true axis 2 by -3.36 at 0.35 for 0.53 jump false | Hold t 2.5037 dt 0.00125 | short 0 unver 0 exits 0 stop from 11 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false axis 0 by -0.76 at 0.19 for 0.05 jump false | PoseStream t 0.7182 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true axis 2 by 5.39 at 0.11 for 0.19 jump true | PoseStream t 0.4478 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false axis 1 by -1.44 at 0.13 for 0.41 jump true | PoseStream t 0.4599 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true axis 2 by -3.36 at 0.35 for 0.53 jump false | Hold t 2.5037 dt 0.00125 | short 0 unver 0 exits 0 stop from 11 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false axis 0 by -0.76 at 0.19 for 0.05 jump false | PoseStream t 0.7182 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+  age at the end median 0.0075
+    4.0755 | seed 50 gaps 3 kind 1 trims false axis 2 by 4.28 at 0.17 for 0.72 jump true | PoseStream t 0.0762 dt 0.02500 | short 0 unver 0 exits 0 stop from 65 deg/s
+    3.8642 | seed 535 gaps 8 kind 1 trims true axis 5 by 1.50 at 0.20 for 0.66 jump false | PoseStream t 3.6228 dt 0.00125 | short 0 unver 0 exits 0 stop from 55 deg/s
+    3.8250 | seed 147 gaps 2 kind 1 trims true axis 5 by -0.99 at 0.35 for 0.77 jump true | PoseStream t 0.1162 dt 0.00125 | short 0 unver 0 exits 0 stop from 69 deg/s
+    3.6143 | seed 349 gaps 3 kind 1 trims false axis 2 by -6.13 at 0.40 for 0.64 jump true | PoseStream t 3.3874 dt 0.00125 | short 0 unver 0 exits 18 stop from 4 deg/s
+#### b
+== leave 0+900: ticks 2644330 tripped 0 short 0 unver 0 exits 10 exits-with-targets-in-cone 0 over A_G unsaid 3 viol 0 not held 0 reach>0.01 6 far>0.75 0
+  peak median 3079.5957
+    4447.2728 | seed 176 gaps 8 kind 0 trims true axis 5 by -2.07 at 0.29 for 0.54 jump false | PoseStream t 2.5135 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4420.4984 | seed 507 gaps 2 kind 1 trims true axis 5 by 2.19 at 0.34 for 0.31 jump false | PoseStream t 0.5938 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4402.8843 | seed 516 gaps 1 kind 0 trims true axis 5 by 0.50 at 0.14 for 0.42 jump true | PoseStream t 1.2355 dt 0.00062 | short 0 unver 0 exits 0 stop from 11 deg/s
+    4389.8992 | seed 207 gaps 0 kind 1 trims true axis 0 by -5.91 at 0.15 for 0.47 jump true | PoseStream t 0.4813 dt 0.00125 | short 0 unver 0 exits 0 stop from 72 deg/s
+  far median 0.0000
+    0.7200 | seed 168 gaps 6 kind 0 trims true axis 0 by -5.95 at 0.51 for 0.43 jump false | PoseStream t 0.9636 dt 0.00062 | short 0 unver 0 exits 0 stop from 29 deg/s
+    0.3316 | seed 458 gaps 8 kind 0 trims false axis 1 by 6.79 at 0.40 for 0.25 jump false | PoseStream t 0.9254 dt 0.00065 | short 0 unver 0 exits 0 stop from 31 deg/s
+    0.3146 | seed 308 gaps 2 kind 0 trims false axis 0 by 8.97 at 0.20 for 0.74 jump false | PoseStream t 0.4575 dt 0.00125 | short 0 unver 0 exits 0 stop from 32 deg/s
+    0.2577 | seed 424 gaps 4 kind 0 trims false axis 2 by 3.82 at 0.44 for 0.67 jump false | PoseStream t 2.8672 dt 0.00125 | short 0 unver 0 exits 0 stop from 7 deg/s
+  stop ms median 1.2500
+    92.5000 | seed 147 gaps 2 kind 1 trims true axis 5 by -0.99 at 0.35 for 0.77 jump true | PoseStream t 0.1175 dt 0.00125 | short 0 unver 0 exits 0 stop from 69 deg/s
+    89.1100 | seed 535 gaps 8 kind 1 trims true axis 5 by 1.50 at 0.20 for 0.66 jump false | PoseStream t 3.6191 dt 0.00125 | short 0 unver 0 exits 0 stop from 55 deg/s
+    86.7600 | seed 226 gaps 5 kind 1 trims false axis 5 by 3.37 at 0.46 for 0.69 jump true | PoseStream t 0.0405 dt 0.00289 | short 0 unver 0 exits 5 stop from 69 deg/s
+    86.2500 | seed 634 gaps 2 kind 1 trims false axis 5 by 1.52 at 0.28 for 0.45 jump true | PoseStream t 0.2025 dt 0.00125 | short 0 unver 0 exits 0 stop from 73 deg/s
+  faster after Stop deg/s median 0.0000
+    16.0020 | seed 264 gaps 3 kind 1 trims false axis 1 by -0.86 at 0.51 for 0.44 jump true | PoseStream t 0.5631 dt 0.02500 | short 0 unver 0 exits 0 stop from 58 deg/s
+    6.3740 | seed 17 gaps 5 kind 1 trims false axis 5 by 2.49 at 0.54 for 0.53 jump false | PoseStream t 0.2930 dt 0.00074 | short 0 unver 0 exits 0 stop from 30 deg/s
+    5.9461 | seed 641 gaps 7 kind 0 trims true axis 1 by -2.09 at 0.46 for 0.49 jump false | PoseStream t 2.8981 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+    4.2992 | seed 386 gaps 7 kind 0 trims true axis 1 by -3.05 at 0.18 for 0.47 jump false | PoseStream t 2.7944 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+  reach mm median 0.0000
+    157.8608 | seed 849 gaps 7 kind 1 trims true axis 0 by -8.19 at 0.46 for 0.57 jump false | PoseStream t 0.5127 dt 0.02500 | short 0 unver 0 exits 0 stop from 15 deg/s
+    153.8260 | seed 50 gaps 3 kind 1 trims false axis 2 by 4.28 at 0.17 for 0.72 jump true | PoseStream t 0.0762 dt 0.02500 | short 0 unver 0 exits 0 stop from 50 deg/s
+    120.8561 | seed 535 gaps 8 kind 1 trims true axis 5 by 1.50 at 0.20 for 0.66 jump false | PoseStream t 3.6191 dt 0.00125 | short 0 unver 0 exits 0 stop from 55 deg/s
+    112.0545 | seed 147 gaps 2 kind 1 trims true axis 5 by -0.99 at 0.35 for 0.77 jump true | PoseStream t 0.1175 dt 0.00125 | short 0 unver 0 exits 0 stop from 69 deg/s
+  aim age s median 0.0837
+    2.2293 | seed 50 gaps 3 kind 1 trims false axis 2 by 4.28 at 0.17 for 0.72 jump true | PoseStream t 0.0762 dt 0.02500 | short 0 unver 0 exits 0 stop from 50 deg/s
+    2.2293 | seed 258 gaps 3 kind 1 trims true axis 5 by -4.35 at 0.18 for 0.16 jump true | PoseStream t 0.2044 dt 0.02500 | short 0 unver 0 exits 22 stop from 68 deg/s
+    2.0647 | seed 478 gaps 8 kind 1 trims true axis 2 by 5.38 at 0.22 for 0.80 jump true | PoseStream t 0.2099 dt 0.00095 | short 0 unver 0 exits 0 stop from 76 deg/s
+    2.0499 | seed 349 gaps 3 kind 1 trims false axis 2 by -6.13 at 0.40 for 0.64 jump true | PoseStream t 3.3874 dt 0.00125 | short 0 unver 0 exits 18 stop from 10 deg/s
+  short median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true axis 2 by 5.39 at 0.11 for 0.19 jump true | PoseStream t 1.9209 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false axis 1 by -1.44 at 0.13 for 0.41 jump true | PoseStream t 0.4562 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true axis 2 by -3.36 at 0.35 for 0.53 jump false | PoseStream t 1.3200 dt 0.00125 | short 0 unver 0 exits 0 stop from 11 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false axis 0 by -0.76 at 0.19 for 0.05 jump false | PoseStream t 0.8606 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  unver median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true axis 2 by 5.39 at 0.11 for 0.19 jump true | PoseStream t 1.9209 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false axis 1 by -1.44 at 0.13 for 0.41 jump true | PoseStream t 0.4562 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true axis 2 by -3.36 at 0.35 for 0.53 jump false | PoseStream t 1.3200 dt 0.00125 | short 0 unver 0 exits 0 stop from 11 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false axis 0 by -0.76 at 0.19 for 0.05 jump false | PoseStream t 0.8606 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true axis 2 by 5.39 at 0.11 for 0.19 jump true | PoseStream t 1.9209 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false axis 1 by -1.44 at 0.13 for 0.41 jump true | PoseStream t 0.4562 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true axis 2 by -3.36 at 0.35 for 0.53 jump false | PoseStream t 1.3200 dt 0.00125 | short 0 unver 0 exits 0 stop from 11 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false axis 0 by -0.76 at 0.19 for 0.05 jump false | PoseStream t 0.8606 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  age at the end median 0.0075
+    4.0755 | seed 50 gaps 3 kind 1 trims false axis 2 by 4.28 at 0.17 for 0.72 jump true | PoseStream t 0.0762 dt 0.02500 | short 0 unver 0 exits 0 stop from 50 deg/s
+    3.8642 | seed 535 gaps 8 kind 1 trims true axis 5 by 1.50 at 0.20 for 0.66 jump false | PoseStream t 3.6191 dt 0.00125 | short 0 unver 0 exits 0 stop from 55 deg/s
+    3.8250 | seed 147 gaps 2 kind 1 trims true axis 5 by -0.99 at 0.35 for 0.77 jump true | PoseStream t 0.1175 dt 0.00125 | short 0 unver 0 exits 0 stop from 69 deg/s
+    3.6143 | seed 349 gaps 3 kind 1 trims false axis 2 by -6.13 at 0.40 for 0.64 jump true | PoseStream t 3.3874 dt 0.00125 | short 0 unver 0 exits 18 stop from 10 deg/s
+#### h
+== lean 0+900: ticks 2404358 tripped 0 short 0 unver 0 exits 7 exits-with-targets-in-cone 0 over A_G unsaid 0 viol 0 not held 0 reach>0.01 2 far>0.75 0
+  peak median 2953.9202
+    4288.8853 | seed 743 gaps 4 kind 1 trims true way 0.00 | PoseStream t 0.5715 dt 0.02019 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4256.5739 | seed 268 gaps 1 kind 0 trims false way 0.00 | PoseStream t 2.0037 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4236.9029 | seed 171 gaps 5 kind 0 trims false way 0.00 | PoseStream t 2.0059 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4219.4177 | seed 69 gaps 2 kind 0 trims true way 0.55 | PoseStream t 0.5800 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+  far median 0.0000
+    0.3825 | seed 127 gaps 0 kind 0 trims true way 0.26 | PoseStream t 2.0037 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.3677 | seed 865 gaps 2 kind 0 trims true way 0.58 | Hold t 2.0037 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+    0.3557 | seed 330 gaps 5 kind 0 trims false way 0.58 | PoseStream t 2.3735 dt 0.00125 | short 0 unver 0 exits 0 stop from 18 deg/s
+    0.3334 | seed 491 gaps 8 kind 0 trims false way 0.00 | PoseStream t 2.5085 dt 0.00125 | short 0 unver 0 exits 0 stop from 13 deg/s
+  stop ms median 0.6240
+    119.1840 | seed 670 gaps 7 kind 1 trims false way 0.41 | PoseStream t 2.5511 dt 0.00125 | short 0 unver 0 exits 0 stop from 67 deg/s
+    113.7500 | seed 726 gaps 2 kind 1 trims false way 0.48 | PoseStream t 2.5550 dt 0.00125 | short 0 unver 0 exits 0 stop from 72 deg/s
+    107.8170 | seed 586 gaps 8 kind 1 trims false way 0.26 | PoseStream t 2.6894 dt 0.00125 | short 0 unver 0 exits 0 stop from 70 deg/s
+    103.5840 | seed 733 gaps 7 kind 1 trims false way 0.59 | PoseStream t 1.6600 dt 0.00062 | short 0 unver 0 exits 0 stop from 62 deg/s
+  faster after Stop deg/s median 0.0000
+    4.8375 | seed 546 gaps 7 kind 0 trims false way 0.14 | PoseStream t 2.5981 dt 0.00125 | short 0 unver 0 exits 0 stop from 22 deg/s
+    4.0520 | seed 602 gaps 4 kind 0 trims false way 0.00 | PoseStream t 2.5925 dt 0.00125 | short 0 unver 0 exits 0 stop from 33 deg/s
+    3.4596 | seed 345 gaps 7 kind 0 trims false way 0.00 | PoseStream t 2.3628 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+    3.2936 | seed 135 gaps 7 kind 0 trims false way 0.55 | Hold t 2.0319 dt 0.00062 | short 0 unver 0 exits 0 stop from 16 deg/s
+  reach mm median 0.0000
+    154.1685 | seed 733 gaps 7 kind 1 trims false way 0.59 | PoseStream t 1.6600 dt 0.00062 | short 0 unver 0 exits 0 stop from 62 deg/s
+    29.2092 | seed 257 gaps 0 kind 1 trims true way 0.57 | PoseStream t 2.6325 dt 0.00125 | short 0 unver 0 exits 0 stop from 73 deg/s
+    0.0000 | seed 470 gaps 0 kind 0 trims false way 0.52 | Hold t 2.0050 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+    0.0000 | seed 716 gaps 8 kind 0 trims true way 0.58 | PoseStream t 0.6996 dt 0.00358 | short 0 unver 0 exits 0 stop from 0 deg/s
+  aim age s median 0.0487
+    1.8260 | seed 586 gaps 8 kind 1 trims false way 0.26 | PoseStream t 2.6894 dt 0.00125 | short 0 unver 0 exits 0 stop from 70 deg/s
+    1.7510 | seed 582 gaps 7 kind 1 trims false way 0.29 | PoseStream t 2.0710 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    1.7450 | seed 767 gaps 2 kind 1 trims false way 0.39 | PoseStream t 2.5987 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    1.7338 | seed 469 gaps 2 kind 1 trims false way 0.28 | PoseStream t 2.1312 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+  short median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true way 0.00 | PoseStream t 0.3047 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false way 0.00 | PoseStream t 1.2084 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true way 0.00 | PoseStream t 0.7288 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false way 0.00 | PoseStream t 1.1015 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+  unver median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true way 0.00 | PoseStream t 0.3047 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false way 0.00 | PoseStream t 1.2084 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true way 0.00 | PoseStream t 0.7288 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false way 0.00 | PoseStream t 1.1015 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true way 0.00 | PoseStream t 0.3047 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false way 0.00 | PoseStream t 1.2084 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true way 0.00 | PoseStream t 0.7288 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false way 0.00 | PoseStream t 1.1015 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+  age at the end median 0.0075
+    3.5512 | seed 257 gaps 0 kind 1 trims true way 0.57 | PoseStream t 2.6325 dt 0.00125 | short 0 unver 0 exits 0 stop from 73 deg/s
+    3.5073 | seed 733 gaps 7 kind 1 trims false way 0.59 | PoseStream t 1.6600 dt 0.00062 | short 0 unver 0 exits 0 stop from 62 deg/s
+    0.0088 | seed 182 gaps 5 kind 0 trims false way 0.49 | PoseStream t 2.2521 dt 0.00125 | short 0 unver 0 exits 0 stop from 2 deg/s
+    0.0088 | seed 582 gaps 7 kind 1 trims false way 0.29 | PoseStream t 2.0710 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+#### b
+== lean 0+900: ticks 2405103 tripped 0 short 0 unver 0 exits 3 exits-with-targets-in-cone 0 over A_G unsaid 3 viol 0 not held 0 reach>0.01 2 far>0.75 0
+  peak median 2998.7263
+    4829.9071 | seed 168 gaps 6 kind 0 trims true way 0.00 | PoseStream t 0.8236 dt 0.00062 | short 0 unver 0 exits 0 stop from 23 deg/s
+    4432.5196 | seed 169 gaps 2 kind 0 trims true way 0.00 | PoseStream t 1.0362 dt 0.00125 | short 0 unver 0 exits 0 stop from 3 deg/s
+    4400.7540 | seed 743 gaps 4 kind 1 trims true way 0.00 | PoseStream t 0.5715 dt 0.02019 | short 0 unver 0 exits 0 stop from 0 deg/s
+    4385.5279 | seed 268 gaps 1 kind 0 trims false way 0.00 | PoseStream t 2.0037 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+  far median 0.0000
+    0.7462 | seed 702 gaps 6 kind 0 trims true way 0.20 | PoseStream t 1.3809 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.7419 | seed 127 gaps 0 kind 0 trims true way 0.26 | PoseStream t 0.7362 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.4721 | seed 491 gaps 8 kind 0 trims false way 0.00 | PoseStream t 1.5581 dt 0.00440 | short 0 unver 0 exits 0 stop from 13 deg/s
+    0.4215 | seed 865 gaps 2 kind 0 trims true way 0.58 | PoseStream t 2.1088 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+  stop ms median 1.2480
+    131.2500 | seed 726 gaps 2 kind 1 trims false way 0.48 | PoseStream t 0.7537 dt 0.00125 | short 0 unver 0 exits 0 stop from 74 deg/s
+    125.0000 | seed 682 gaps 6 kind 1 trims false way 0.51 | PoseStream t 0.5480 dt 0.00062 | short 0 unver 0 exits 0 stop from 74 deg/s
+    113.5680 | seed 70 gaps 7 kind 1 trims true way 0.33 | PoseStream t 1.8582 dt 0.00062 | short 0 unver 0 exits 79 stop from 59 deg/s
+    113.5680 | seed 670 gaps 7 kind 1 trims false way 0.41 | PoseStream t 2.5973 dt 0.00125 | short 0 unver 0 exits 1 stop from 66 deg/s
+  faster after Stop deg/s median 0.0000
+    8.4264 | seed 107 gaps 8 kind 1 trims true way 0.51 | PoseStream t 2.6326 dt 0.00125 | short 0 unver 0 exits 0 stop from 61 deg/s
+    5.5390 | seed 386 gaps 7 kind 0 trims true way 0.00 | PoseStream t 2.5525 dt 0.00125 | short 0 unver 0 exits 0 stop from 15 deg/s
+    5.0840 | seed 546 gaps 7 kind 0 trims false way 0.14 | PoseStream t 2.5950 dt 0.00125 | short 0 unver 0 exits 0 stop from 22 deg/s
+    4.3638 | seed 867 gaps 3 kind 0 trims true way 0.00 | PoseStream t 2.1805 dt 0.00125 | short 0 unver 0 exits 0 stop from 18 deg/s
+  reach mm median 0.0000
+    150.0480 | seed 733 gaps 7 kind 1 trims false way 0.59 | PoseStream t 1.6544 dt 0.00062 | short 0 unver 0 exits 0 stop from 69 deg/s
+    33.1717 | seed 257 gaps 0 kind 1 trims true way 0.57 | PoseStream t 0.8838 dt 0.00125 | short 0 unver 0 exits 0 stop from 73 deg/s
+    0.0000 | seed 547 gaps 8 kind 1 trims true way 0.59 | PoseStream t 2.4713 dt 0.00125 | short 0 unver 0 exits 0 stop from 73 deg/s
+    0.0000 | seed 470 gaps 0 kind 0 trims false way 0.52 | PoseStream t 0.5700 dt 0.00125 | short 0 unver 0 exits 0 stop from 17 deg/s
+  aim age s median 0.0499
+    1.8260 | seed 586 gaps 8 kind 1 trims false way 0.26 | PoseStream t 2.7169 dt 0.00125 | short 0 unver 0 exits 0 stop from 70 deg/s
+    1.7510 | seed 582 gaps 7 kind 1 trims false way 0.29 | PoseStream t 2.0623 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    1.7450 | seed 767 gaps 2 kind 1 trims false way 0.39 | PoseStream t 2.5950 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    1.7338 | seed 469 gaps 2 kind 1 trims false way 0.28 | PoseStream t 2.0987 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+  short median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true way 0.00 | PoseStream t 0.7048 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false way 0.00 | PoseStream t 0.9766 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true way 0.00 | PoseStream t 0.7288 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false way 0.00 | PoseStream t 0.7475 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  unver median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true way 0.00 | PoseStream t 0.7048 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false way 0.00 | PoseStream t 0.9766 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true way 0.00 | PoseStream t 0.7288 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false way 0.00 | PoseStream t 0.7475 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 0 gaps 7 kind 1 trims true way 0.00 | PoseStream t 0.7048 dt 0.02500 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 1 gaps 6 kind 1 trims false way 0.00 | PoseStream t 0.9766 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2 gaps 2 kind 0 trims true way 0.00 | PoseStream t 0.7288 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 3 gaps 7 kind 1 trims false way 0.00 | PoseStream t 0.7475 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+  age at the end median 0.0075
+    3.5512 | seed 257 gaps 0 kind 1 trims true way 0.57 | PoseStream t 0.8838 dt 0.00125 | short 0 unver 0 exits 0 stop from 73 deg/s
+    3.5054 | seed 733 gaps 7 kind 1 trims false way 0.59 | PoseStream t 1.6544 dt 0.00062 | short 0 unver 0 exits 0 stop from 69 deg/s
+    0.0088 | seed 4 gaps 6 kind 0 trims true way 0.00 | PoseStream t 1.3618 dt 0.00062 | short 0 unver 0 exits 0 stop from 7 deg/s
+    0.0088 | seed 182 gaps 5 kind 0 trims false way 0.49 | PoseStream t 2.0396 dt 0.00125 | short 0 unver 0 exits 0 stop from 2 deg/s
