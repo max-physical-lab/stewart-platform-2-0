@@ -1,0 +1,24 @@
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.06s
+     Running tests/tube_region.rs (rtcore/target/debug/build/sp2-core/87a1217aa35e6942/out/tube_region-87a1217aa35e6942)
+
+running 9 tests
+test a_balance_enters_and_leaves_its_region_without_a_jump ... ok
+test a_brake_of_a_balance_stays_on_the_cone ... ok
+test a_real_balance_stream_is_followed_without_falling_behind ... ok
+test the_region_s_distance_bounds_the_distance_to_a_certified_pose ... ok
+test the_tube_counts_against_the_region_while_it_is_in_force ... ok
+test a_stream_that_takes_over_in_motion_stays_within_the_budget_off_the_cone ... ok
+test the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing ... ok
+test eight_edge_patterns_stay_in_the_ball ... ok
+test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball has been running for over 60 seconds
+test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 62.58s
+
+rc=0
