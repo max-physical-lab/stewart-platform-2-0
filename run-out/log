@@ -1,0 +1,32 @@
+UNCHANGED rc 1 11 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp0/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 10 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp1/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 11 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp2/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 11 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp3/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 3 s tests/test_modegate.py tests/test_modegate_reads.py -- E         Use -v to get more diff | FAILED tests/test_modegate_reads.py::test_a_ladder_the_host_cannot_read_is_a_refusal_of_its_mode | 1 failed, 27 passed in 1.60s
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.66s
+UNCHANGED rc 1 4 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_daemon_dropped.py -- E   FileNotFoundError: [Errno 2] No such file or directory: '/home/user/crp0/web/assets/rig.json' | ERROR tests/test_sense_ball.py - FileNotFoundError: [Errno 2] No such file or...
+UNCHANGED rc 1 3 s tests/test_modegate.py tests/test_modegate_reads.py -- E         Use -v to get more diff | FAILED tests/test_modegate_reads.py::test_a_ladder_the_host_cannot_read_is_a_refusal_of_its_mode | 1 failed, 27 passed in 1.60s
+UNCHANGED rc 0 1 s tests/test_threadqos_role.py -- 9 passed in 0.66s
+killed raise-never -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.69s
+UNCHANGED rc 0 2 s tests/test_threadqos_role.py -- 9 passed in 0.68s
+killed role-other-policy -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.68s
+killed hook-every-call -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_the_hook_raises_a_thread_once_as_it_begins | 1 failed, 8 passed in 0.71s
+UNCHANGED rc 1 3 s tests/test_modegate.py tests/test_modegate_reads.py -- E         Use -v to get more diff | FAILED tests/test_modegate_reads.py::test_a_ladder_the_host_cannot_read_is_a_refusal_of_its_mode | 1 failed, 27 passed in 1.64s
+killed role-no-count -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.67s
+killed class-of-threads-dropped -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_the_hook_raises_a_thread_once_as_it_begins | 1 failed, 8 passed in 0.69s
+killed read-current-not-base -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.67s
+quick 3/8: 3 of 9 killed; survived []; not judged ['lost-no-trial', 'watch-one-hz', 'tick-logs-a-mode-only', 'fault-of-open-forgotten', 'open-flag-kept', 'start-ignores-camera']
+part 3 rc 1
+UNCHANGED rc 0 2 s tests/test_threadqos_role.py -- 9 passed in 0.77s
+killed hook-dropped -- E         Use -v to get more diff) | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.65s
+killed warn-unread-is-fine -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[0-37-5-words2] | 1 failed, 6 passed in 0.67s
+quick 1/8: 3 of 9 killed; survived []; not judged ['lost-no-fault', 'watch-camera-before-trip', 'tick-stops-once', 'fault-the-open-cameras', 'poll-reads-a-dead-one', 'gate-reason-not-read']
+part 1 rc 1
+killed role-foreground -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.67s
+killed read-before-raise -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.67s
+quick 2/8: 3 of 9 killed; survived []; not judged ['lost-any-mode', 'watch-never-short', 'tick-logs-each-pass', 'fault-of-held-never', 'held-anything', 'gate-dead-is-live']
+part 2 rc 1
+killed class-of-main-dropped -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.66s
+killed warn-below-default-only -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.66s
+quick 0/8: 3 of 9 killed; survived []; not judged ['lost-only-in-time', 'cut-no-dropped', 'tick-never-stops', 'tick-keeps-look', 'wait-ignores-refusal', 'gate-no-reason']
+part 0 rc 1
