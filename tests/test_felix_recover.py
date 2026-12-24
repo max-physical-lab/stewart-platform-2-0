@@ -25,6 +25,25 @@ def run_felix(s: Sandbox, *args: str, timeout: float = 240.0) -> subprocess.Comp
     )
 
 
+def machine_goes(rec: Path) -> None:
+    """The job's group dies and no rc is written. Back once the group is gone: its dead processes keep it until init collects them, up to
+    2 s in a container whose init looks now and then."""
+    group = int((rec / "pgid").read_text())
+    os.killpg(group, signal.SIGKILL)
+
+    def gone() -> bool:
+        try:
+            os.killpg(group, 0)
+        except (
+            OSError
+        ):  # (macOS: EPERM for a group of dead processes only; tools/felix-job.sh's alive() takes either as gone)
+            return True
+        return False
+
+    until(gone)
+    assert not (rec / "rc").exists()
+
+
 def test_a_finished_job_with_uncollected_outputs_keeps_its_worktree_through_the_next_run(tmp_path):
     s = Sandbox(tmp_path)
     jid = "deadbeef00-4242"
@@ -69,11 +88,7 @@ def test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start(tmp_p
     until(lambda: mirror_has(s, b"tick 2\n"))
     os.killpg(p.pid, signal.SIGKILL)  # the client goes
     p.wait()
-    os.killpg(
-        int((rec / "pgid").read_text().strip()), signal.SIGKILL
-    )  # the machine goes: the job's group dies, no rc is written
-    until(lambda: not (rec / "rc").exists())
-    time.sleep(0.5)
+    machine_goes(rec)
     jobs = run_felix(s, "--jobs").stdout
     assert f"{rec.name}  lost (rerunnable)" in jobs, jobs
     r = run_felix(s, "--rerun", rec.name, timeout=300)
@@ -134,9 +149,7 @@ def test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started(tmp_
     until(lambda: mirror_has(s, b"tick 2\n"))
     os.killpg(p.pid, signal.SIGKILL)
     p.wait()
-    os.killpg(int((rec / "pgid").read_text().strip()), signal.SIGKILL)
-    until(lambda: not (rec / "rc").exists())
-    time.sleep(0.5)
+    machine_goes(rec)
     (s.client / "input.txt").write_text("v2\n")  # the input is rebuilt before the rerun
     r = run_felix(s, "--rerun", rec.name)
     assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
