@@ -1,0 +1,62 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________ test_a_ball_at_rest_just_under_its_breakaway_tilt_stays ____________
+
+    def test_a_ball_at_rest_just_under_its_breakaway_tilt_stays():
+        ball = BALLS["tennis"]
+        assert (
+>           still(0.95 * math.degrees(math.atan(ball.breakaway / ball.radius)), True) < 0.5
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        )  # started unloaded it walks off
+
+tests/test_ballreplay.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+deg = 3.731197794906588, laid = True
+
+    def still(deg: float, laid: bool) -> float:
+        """mm the tennis ball goes in 1 s from a rest on a plate leaning `deg` (a level plate, gravity leaning instead: `level`)."""
+        rig = rig_of()
+        d = {
+            "pt": np.linspace(0, 1.5, 151),
+            "pose": np.zeros((151, 6)),
+            "center": np.array(rig["platform"]["center"], float),
+        }
+        ball = BALLS["tennis"]
+        at = np.array([30.0, -20.0])
+>       xy = Scene(ball, rig).run(d, 0.0, np.linspace(0, 1, 101), at, np.zeros(2), (deg, 0.0), "new", laid=laid)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Scene.run() got an unexpected keyword argument 'laid'
+
+tests/test_ballreplay.py:22: TypeError
+__________ test_a_ball_that_has_just_stopped_stands_against_its_give ___________
+
+    def test_a_ball_that_has_just_stopped_stands_against_its_give():
+>       assert still(0.9, False) < 0.05  # (its give carries 1.0°; unloaded, the ball goes a millimetre before it does)
+               ^^^^^^^^^^^^^^^^^
+
+tests/test_ballreplay.py:34: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+deg = 0.9, laid = False
+
+    def still(deg: float, laid: bool) -> float:
+        """mm the tennis ball goes in 1 s from a rest on a plate leaning `deg` (a level plate, gravity leaning instead: `level`)."""
+        rig = rig_of()
+        d = {
+            "pt": np.linspace(0, 1.5, 151),
+            "pose": np.zeros((151, 6)),
+            "center": np.array(rig["platform"]["center"], float),
+        }
+        ball = BALLS["tennis"]
+        at = np.array([30.0, -20.0])
+>       xy = Scene(ball, rig).run(d, 0.0, np.linspace(0, 1, 101), at, np.zeros(2), (deg, 0.0), "new", laid=laid)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Scene.run() got an unexpected keyword argument 'laid'
+
+tests/test_ballreplay.py:22: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_ballreplay.py::test_a_ball_at_rest_just_under_its_breakaway_tilt_stays
+FAILED tests/test_ballreplay.py::test_a_ball_that_has_just_stopped_stands_against_its_give
+2 failed in 2.17s

@@ -1,0 +1,76 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...F.F............                                                       [100%]
+=================================== FAILURES ===================================
+_ test_some_balls_are_smooth_some_round_and_some_softer_and_more_uneven_than_the_tennis_ball _
+
+    def test_some_balls_are_smooth_some_round_and_some_softer_and_more_uneven_than_the_tennis_ball():
+        balls, tennis = [sample_ball(s) for s in SEEDS], BALLS["tennis"]
+>       assert 0.1 < sum(b.give == 0 for b in balls) / len(balls) < 0.3
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballsample.py:45: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+.0 = <list_iterator object at 0x7f71c5238d00>
+
+>   assert 0.1 < sum(b.give == 0 for b in balls) / len(balls) < 0.3
+                     ^^^^^^
+E   AttributeError: 'Ball' object has no attribute 'give'
+
+tests/test_ballsample.py:45: AttributeError
+_____ test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced ______
+
+    def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
+        assert resolve("golf") is BALLS["golf"] and not is_unknown("golf")
+        b = resolve("tennis:roll_s=3e-3,mass=0.05")
+        assert (
+            b.roll_s == 3e-3
+            and b.mass == 0.05
+            and b.radius == BALLS["tennis"].radius
+            and b.name == "tennis:roll_s=3e-3,mass=0.05"
+            and is_unknown(b.name)
+        )
+        for one in ("golf", "pingpong"):  # (without a breakaway of its own: roll_s 0)
+>           assert resolve(f"{one}:mass=0.04").breakaway == BALLS[one].roll
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_ballsample.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+hw/ballsample.py:181: in resolve
+    return _override(BALLS[head], spec, rest)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+hw/ballsample.py:166: in _override
+    check(ball)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+b = Ball(name='golf:mass=0.04', radius=0.021336, mass=0.04, k=0.4, restitution=0.8, mu=0.18, ex=0.1, mu_s=0.4, roll=2e-05, roll_s=0.0, spin=0.0001, cd=0.47, tau=0.00045, tau_v=40.0, contact_w=2000.0)
+
+    def check(b: Ball) -> None:
+        """ValueError naming what is not a physical ball (every ball `resolve` returns passes it)."""
+        bad: list[str] = []
+        if not (b.radius > 0 and b.mass > 0):
+            bad.append("radius and mass must be positive")
+        elif b.mass / (4 / 3 * math.pi * b.radius**3) > 22000:
+            bad.append("denser than osmium")
+        k = RANGES["k"]
+        if not k.lo - 1e-9 <= b.k <= k.hi + 1e-9:
+            bad.append(f"k {b.k:g}: between a solid sphere's 0.4 and the REAL ping-pong ball's measured {k.hi:g} (RANGES)")
+        if not 0 < b.restitution < 1:
+            bad.append(f"restitution {b.restitution:g}: need 0 < e < 1")
+        else:
+            damping_ratio(b.restitution)
+        if not (b.mu > 0 and b.mu_s >= b.mu):
+            bad.append(f"friction: mu {b.mu:g} must be positive and at most mu_s {b.mu_s:g}")
+        if not (b.roll >= 0 and b.roll_s >= b.roll):
+            bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
+        if not (b.cd > 0 and b.tau > 0 and b.tau_v > 0 and b.contact_w > 0):
+            bad.append("cd, tau, tau_v and contact_w must be positive")
+        if bad:
+>           raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+E           ValueError: ball 'golf:mass=0.04': rolling resistance: roll 2e-05 must be at most the breakaway roll_s 0
+
+hw/ballsample.py:151: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_ballsample.py::test_some_balls_are_smooth_some_round_and_some_softer_and_more_uneven_than_the_tennis_ball
+FAILED tests/test_ballsample.py::test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced
+2 failed, 16 passed in 0.77s
