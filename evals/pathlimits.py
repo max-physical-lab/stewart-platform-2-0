@@ -52,7 +52,7 @@ class Bench:
         """Of a lap at full size: the ball's fastest speed (mm/s), and of each bound the part it uses (1: all of it); past the cone of that alone."""
         law, dt = self.law, lap / SAMPLES
         assert law.limits is not None
-        whole = path(shape, size, lap, 1e-3, 100 * lap)
+        whole = path(shape, size, lap, lap, 100 * lap)
         _, v, a = whole.at(50 * lap + np.arange(-3, SAMPLES + 3) * dt)
         w = np.gradient(a, dt, axis=0)
         speed, tilt, rate, change = (np.hypot(x[:, 0], x[:, 1])[3:-3] for x in (v, a, w, np.gradient(w, dt, axis=0)))
