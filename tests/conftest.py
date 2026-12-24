@@ -55,14 +55,14 @@ def pytest_sessionfinish(session, exitstatus) -> None:
         estimate.pytest_finished(list(session.config.invocation_params.args), _EST["t0"], int(exitstatus))
 
 
-def _uses_plant(args: list[str]) -> bool:
-    """Whether the run's test files import the plant (any directory or node id outside a file: yes)."""
+def _uses(args: list[str], module: str) -> bool:
+    """Whether the run's test files import `module` (any directory or node id outside a file: yes)."""
     from source.closure import imports, relative
 
     files = [Path(a.split("::")[0]) for a in args]
     if not files or not all(f.suffix == ".py" and f.is_file() and f.resolve().is_relative_to(ROOT) for f in files):
         return True
-    return "plant/plant.py" in imports([relative(f) for f in files])
+    return module in imports([relative(f) for f in files])
 
 
 FDS = 1024  # the soft open-file limit a test process runs under (CPython's own suite: libregrtest adjust_rlimit_nofile, a common Linux default)
@@ -113,10 +113,12 @@ def pytest_configure(config) -> None:
         _worker_state(config.workerinput["workerid"])
     else:  # the controller, or a run without workers
         _isolate_state(config)
-        from tests.kernwarm import ensure
+        from tests.kernwarm import ensure, ensure_hub
 
-        if _uses_plant(config.args):
+        if _uses(config.args, "plant/plant.py"):
             ensure()
+        if _uses(config.args, "tests/realws.py"):  # (the tests that open a hub on the emulator)
+            ensure_hub()
 
 
 @pytest.fixture(scope="module")
