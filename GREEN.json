@@ -1,0 +1,247 @@
+{
+ "commit": "2484375f8451e6ed151e638e2b283e9a88f9b3e6",
+ "files": {
+  "tests/test_balance_start.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 5.9,
+   "skipped": 0
+  },
+  "tests/test_camd_uds.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 4.8,
+   "skipped": 0
+  },
+  "tests/test_camera_hold.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 6.3,
+   "skipped": 0
+  },
+  "tests/test_camera_owner.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_camtape.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 5.4,
+   "skipped": 0
+  },
+  "tests/test_cite_guard_docs.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 10.1,
+   "skipped": 0
+  },
+  "tests/test_durable.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 5.4,
+   "skipped": 0
+  },
+  "tests/test_entrypoints.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_envelope_contract.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 37.6,
+   "skipped": 0
+  },
+  "tests/test_envvars.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_fake_names.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 4.0,
+   "skipped": 0
+  },
+  "tests/test_getattr_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_heldout_gate.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_hub_startup_heavy_imports.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 4.1,
+   "skipped": 0
+  },
+  "tests/test_import_cycles.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_imports.py": {
+   "ran": 739,
+   "rc": 0,
+   "s": 20.8,
+   "skipped": 0
+  },
+  "tests/test_jitcache_guard.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_lazy_imports.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_one_implementation.py": {
+   "ran": 95,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_owner.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_private_reach_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_real_no_sim_imports.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 7.7,
+   "skipped": 0
+  },
+  "tests/test_realsensor.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_regression_test_check.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_remote_sensor.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_removed_keys.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 13.5,
+   "skipped": 0
+  },
+  "tests/test_repo_rules.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 13.5,
+   "skipped": 0
+  },
+  "tests/test_routine_emu.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 118.7,
+   "skipped": 0
+  },
+  "tests/test_rtclient_e2e.py": {
+   "ran": 32,
+   "rc": 0,
+   "s": 18.9,
+   "skipped": 0
+  },
+  "tests/test_script_pause.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 4.3,
+   "skipped": 0
+  },
+  "tests/test_sense_ball.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 9.8,
+   "skipped": 0
+  },
+  "tests/test_single_source.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 5.1,
+   "skipped": 0
+  },
+  "tests/test_thread_qos.py": {
+   "ran": 0,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 2
+  },
+  "tests/test_verbs_parity.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 4.8,
+   "skipped": 0
+  },
+  "tests/test_vision_detect.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 14.4,
+   "skipped": 2
+  },
+  "tests/test_vision_latency.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 21.3,
+   "skipped": 0
+  },
+  "tests/test_vision_sensor.py": {
+   "ran": 55,
+   "rc": 0,
+   "s": 6.6,
+   "skipped": 0
+  },
+  "tests/test_vision_still.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 3.5,
+   "skipped": 0
+  },
+  "tests/test_vision_usb.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_wallclock_rules.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.6,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
