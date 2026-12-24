@@ -1,3 +1,4 @@
+lad-lint3 cmd path-ladder lad-lint3 npm run lint > $OUT/lint.txt 2>&1
 t1227a-lint cmd train-1227 t1227a-lint BASE=ef3e8ebf1d9aa75ce259920433bc0dbedecae184 npm run lint
 t1227a-1 cmd train-1227 t1227a-1 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 --shard 1/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
 t1227a-2 cmd train-1227 t1227a-2 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 --shard 2/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
