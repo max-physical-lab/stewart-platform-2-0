@@ -11,7 +11,7 @@ import math
 from host.link import wire
 from host.base.linkvocab import LinkError
 from host.base.linkvocab import Status
-from host.safety.powerview import fastest_crank
+from host.safety.powerview import EncoderReads, fastest_crank
 from host.safety.powerrules import REST  # rad/s of crank: at rest (the firmware's, fw_cfg.h); its one definition
 
 
@@ -30,9 +30,9 @@ def unread(st: Status) -> list[int]:
     return [i for i in range(wire.N) if not (math.isfinite(st.q[i]) and math.isfinite(st.t[i]))]
 
 
-def missing(st: Status, enc, lost: str | None) -> list[str]:
+def missing(st: Status, enc: EncoderReads | None, lost: str | None) -> list[str]:
     """What is not ready yet (empty: ready). `enc`: the host's newest reading (Host.enc; None until a status arrives); `lost`: why the link is down."""
-    out = []
+    out: list[str] = []
     if lost is not None:
         out.append(f"the link ({lost})")
     if bad := unread(st):

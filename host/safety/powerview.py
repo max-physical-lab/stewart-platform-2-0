@@ -43,13 +43,13 @@ class HostLike(Protocol):
 
 
 def fastest_crank(enc: EncoderReads) -> float | None:
-    """The fastest crank among the legs that read (None: none has a speed): one unread leg (NaN) must not hide the others' speed from the
-    at-rest refusal (NaN > REST is False). A leg that reads with no speed yet (its first read) is not known to be at rest: inf."""
-    mag = np.abs(enc.qd)
-    if (np.isfinite(enc.t) & ~np.isfinite(mag)).any():
+    """The fastest crank among the legs that read (None: none does): one unread leg (NaN) must not hide the others' speed from the at-rest
+    refusal (NaN > REST is False). A leg that reads with no speed yet (its first read) is not known to be at rest: inf. A leg that reads no
+    more is left out: its rate stays the one of its last two reads (Reading.update) and would say for ever that it moves (#1968)."""
+    reads, mag = np.isfinite(enc.t), np.abs(enc.qd)
+    if (reads & ~np.isfinite(mag)).any():
         return math.inf
-    mag = mag[np.isfinite(mag)]
-    return float(mag.max()) if mag.size else None
+    return float(mag[reads].max()) if reads.any() else None
 
 
 def view(
