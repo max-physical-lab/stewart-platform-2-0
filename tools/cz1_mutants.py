@@ -87,8 +87,11 @@ for i, f, a, _ in todo:
 if "--check" in sys.argv:
     sys.exit()
 if "unchanged" in sys.argv:
-    for t, rc, said in run():
+    base = run()
+    for t, rc, said in base:
         print("unchanged", t, rc, said, flush=True)
+    if any(rc for _, rc, _ in base):
+        sys.exit("the unchanged code is red: no fault can be judged")
 for i, f, a, b in todo:
     old = Path(f).read_text()
     Path(f).write_text(old.replace(a, b))
