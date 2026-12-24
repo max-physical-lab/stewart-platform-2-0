@@ -15,7 +15,7 @@ from host.rules.opening import Opening
 from host.served import realsession, realtwin, rtrun
 from host.session import machsel
 from host.session.ready import NotReady
-from tests.emufix import SCALE
+from tests.emufix import SCALE, dark_start
 
 
 @pytest.fixture
@@ -73,7 +73,8 @@ def test_failed_opens_leave_nothing_alive(monkeypatch):
 @pytest.mark.usefixtures("server_heap")
 def test_a_closed_session_leaves_nothing_alive(monkeypatch):
     refs, _ = _spied(monkeypatch)
-    s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+    with dark_start():
+        s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
     refs["session"] = weakref.ref(s)
     s.close()
     del s
@@ -103,7 +104,8 @@ def test_failed_opens_on_the_hubs_twin_build_it_once_and_leave_nothing_else_aliv
         )  # (the twin's plant is the hub's: it stays)
     assert built == ["golf"] and twin.built is not None
     failing[0] = False
-    s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE), twin)
+    with dark_start():
+        s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE), twin)
     s.close()
     assert twin.built is not None  # (a session leaves a hub's twin to its owner)
     twin.close()

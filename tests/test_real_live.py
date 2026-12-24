@@ -20,14 +20,15 @@ from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
 from tests import built
 from tests.waiting import first_value
-from tests.emufix import SCALE
+from tests.emufix import SCALE, dark_start
 
 
 @pytest.fixture(scope="module")
 def session():
     out, lease = [], Lease(REAL_POLICY)
     built.fresh_delivery()
-    live = reallive.build(machsel.parse("emu"), Opening(SCALE), out.append, lease)
+    with dark_start():
+        live = reallive.build(machsel.parse("emu"), Opening(SCALE), out.append, lease)
     live.start()
     live.gate.watch(True)
     yield live, out, lease

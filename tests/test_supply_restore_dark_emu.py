@@ -14,7 +14,7 @@ from host.session import powerverb
 from host.rules.opening import Opening
 from host.served.realsession import Session
 from host.session import machsel
-from tests.emufix import SCALE
+from tests.emufix import SCALE, dark_start
 
 DEADLINE_S = 90.0  # wall s: a dark start restored by the look is a few link seconds
 
@@ -22,7 +22,10 @@ DEADLINE_S = 90.0  # wall s: a dark start restored by the look is a few link sec
 def _open_dark(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    return Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+    with dark_start():
+        s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+    assert s.waiting is not None
+    return s
 
 
 def _look(s) -> bool:

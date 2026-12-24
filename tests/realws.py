@@ -23,7 +23,7 @@ from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
 
-from tests.emufix import SCALE, powered
+from tests.emufix import SCALE, dark_start, powered
 from tests.waiting import Budget, patient
 
 STALL_TICK = 0.2  # s between next_msg's looks at the event loop
@@ -325,7 +325,8 @@ async def _served(app, dark: bool, hello_s: float):
         pumping(c)
         hub = app[HUB]
         ws = await c.ws_connect("/ws")  # the first page waits for the build; it is the caller's `warm`
-        await next_msg(ws, "hello", hello_s)
+        with dark_start() if dark else contextlib.nullcontext():
+            await next_msg(ws, "hello", hello_s)
         await ws.close()
         assert isinstance(hub.live, reallive.RealLive)
         h = hub.live.session.host  # the emulated machine boots (walks to its first reads) while the page is up: a command before that is refused

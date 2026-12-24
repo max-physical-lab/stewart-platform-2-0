@@ -16,7 +16,7 @@ from host.served import reallive
 from host.rules.opening import Opening
 from hw.ball import BENCH
 from tests.livestub import live_stub
-from tests.emufix import SCALE
+from tests.emufix import SCALE, dark_start
 
 
 def _live(state="on", k=0.5):
@@ -58,21 +58,23 @@ def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone
     """End to end on the emulator (lane n = 2): the hub goes absent saying why, the new emulator (pingpong) is adopted, the old process ended."""
     out: list = []
     built.fresh_delivery()
-    live = reallive.build(
-        machsel.parse("emu"),
-        Opening(SCALE),
-        out.append,
-        Lease(verbs.policy_for("emu")),
-    )
+    with dark_start():
+        live = reallive.build(
+            machsel.parse("emu"),
+            Opening(SCALE),
+            out.append,
+            Lease(verbs.policy_for("emu")),
+        )
     live.start()
     try:
         first = live.session.emulator
         assert first is not None and first.ball_kind == BENCH
-        emureset.reopen(live, None, {"type": "sim", "action": "kind", "kind": "pingpong"})
-        assert live.absent and "pingpong" in live.session.machine.why
-        end = time.monotonic() + 120
-        while live.absent and time.monotonic() < end:
-            time.sleep(0.1)
+        with dark_start():
+            emureset.reopen(live, None, {"type": "sim", "action": "kind", "kind": "pingpong"})
+            assert live.absent and "pingpong" in live.session.machine.why
+            end = time.monotonic() + 120
+            while live.absent and time.monotonic() < end:
+                time.sleep(0.1)
         now = live.session.emulator
         assert not live.absent and now is not None and now is not first and now.ball_kind == "pingpong"
         assert (
