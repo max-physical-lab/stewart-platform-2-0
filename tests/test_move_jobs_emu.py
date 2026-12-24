@@ -9,6 +9,7 @@ from typing import Any
 
 from host.cal import calhist
 from host.cal.calibrate import HOME
+from host.rtclient.conn import RtRpcRefused
 from host.served import jobs
 from host.session.host import Hold
 
@@ -151,6 +152,68 @@ def test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing(mon
                 assert (record["status"], record["reason"]) == ("not_sent", f"not run: {why}")
             await until(lambda: live.session.status().state != "on", 30)  # (the Release itself ran)
             assert not sent
+            await x.close()
+
+    run(go(), 300)
+
+
+async def _moving(x, live, z: float) -> str:
+    """The job of a slow Move to `z`, under way."""
+    await enable_on(x, live, 30)
+    await x.send_str(json.dumps(_move(z, speed=0.2)))
+    job = (await next_msg(x, "planned", timeout=90))["job"]
+    await until(lambda: live.session.runner.traj_id_of(live.session.host.mode) is not None, 30)
+    return job
+
+
+async def _outcome(live, job: str) -> dict:
+    await until(lambda: live.jobs.record(job)["status"] == "ended", 30)
+    return live.jobs.record(job)["evidence"][-1]
+
+
+def test_the_outcome_says_why_when_the_daemon_refused_the_move_or_a_guard_tripped_on_it():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            x, me = await _page(c, who="client-x")
+            await until(lambda: hub.lease.holder == me)
+            await enable_on(x, live, 30)
+            client: Any = live.session.runner.machine.client
+            load = client.load_trajectory
+
+            def refuse(*a, **k):
+                raise RtRpcRefused("trajectory refused: discontinuous start")
+
+            client.load_trajectory = refuse
+            await x.send_str(json.dumps(_move(Z0 + 4)))
+            never = await _outcome(live, (await next_msg(x, "planned", timeout=30))["job"])
+            assert never["outcome"] == "dropped"
+            assert never["why"] == "trajectory_refused: trajectory refused: discontinuous start"
+
+            # 10 mm in one spacing half way: about 5 deg of crank, where the daemon's guard takes 2 a tick
+            def jump(traj_id, dt, poses, *a, **k):
+                at = len(poses) // 2
+                stepped = [[*p[:2], p[2] + 10.0, *p[3:]] for p in poses[at:]]
+                return load(traj_id, dt, [*poses[:at], *stepped], *a, **k)
+
+            client.load_trajectory = jump
+            tripped = await _outcome(live, await _moving(x, live, Z0 + 8))
+            assert tripped["outcome"] != "done" and tripped["why"].startswith("guard trip: "), tripped
+            await x.close()
+
+    run(go(), 300)
+
+
+def test_the_outcome_says_why_when_the_motor_power_was_cut_under_the_move():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            x, me = await _page(c, who="client-x")
+            await until(lambda: hub.lease.holder == me)
+            job = await _moving(x, live, Z0 + 8)
+            await x.send_str(json.dumps({"type": "power", "action": "motor", "state": "off"}))
+            cut = await _outcome(live, job)
+            # the command's own hold, or the watchdog's when it sees the drives go first
+            assert cut["outcome"] != "done" and cut.get("why"), cut
+            assert cut["why"] == "motor power off" or cut["why"].startswith("because the machine left `on`"), cut
             await x.close()
 
     run(go(), 300)

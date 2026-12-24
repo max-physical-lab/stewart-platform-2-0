@@ -377,6 +377,18 @@ def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(m
     assert f.after(19) == [] and len(f.after(1)) == 1
 
 
+def test_a_move_the_let_go_hold_ends_keeps_that_as_its_reason(monkeypatch):
+    f = Fake(monkeypatch)
+    f.s.host.mode = go = realmove.Go(NS(T=1.0))
+    holding.take(holding.record_path(), "h1", "agent1", "a job", ttl_s=1e9, idle_s=1e9)
+    leasing.watch_hold(f.live)
+    assert go.cut is None and f.held_still == []
+    holding.release(holding.record_path(), "h1")
+    leasing.let_go(f.live.lease, "h1")
+    leasing.watch_hold(f.live)
+    assert f.held_still == [None] and go.cut == "the hold on the bench was let go"
+
+
 def test_a_new_hold_lifts_only_the_ran_out_pin(monkeypatch):
     f = Fake(monkeypatch)
     f.idle.pin("held after a Stop: `park` parks it, `power enable` takes it again")

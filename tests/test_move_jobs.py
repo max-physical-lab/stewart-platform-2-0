@@ -16,9 +16,11 @@ from host.cal import calhist
 from host.client import cli
 from host.contract import verbs
 from host.rules.planning import Plan
-from host.served import jobs, realhold, realmove
+from host.served import jobs, realcmd, realhold, reallive, realmove
 from host.served.realmove import Go
+from host.session import powerverb
 from host.session.host import Hold
+from host.session.streammode import Stream
 from tests.built import home, rig
 from tests.livestub import LeaseStub, host_stub, live_stub, real_live, resting_machine, session_stub, stops_for
 
@@ -341,6 +343,65 @@ def test_a_job_whose_session_was_swapped_out_ends_stale(tmp_path):
     realhold.ended_unjudged(live)
     record = live.jobs.record(_id(go))
     assert (record["status"], record["outcome"]) == ("ended", "stale") and "replaced" in record["evidence"][-1]["why"]
+
+
+def _refuse(why: str):
+    raise ValueError(why)
+
+
+def _replaced_by_a_stream(live, s):
+    since = s.host.setpoint.copy()
+    live.drive(1, Stream.__new__(Stream), None, since)
+
+
+ENDS = {
+    "a guard trip": (
+        lambda live, s: live.hold("guard trip: leg 2: stall trip (0x9D)"),
+        "guard trip: leg 2: stall trip",
+    ),
+    "power release": (lambda live, s: powerverb.power(live, {"action": "release"}), "power release"),
+    "motor power off": (lambda live, s: powerverb.power(live, {"action": "motor", "state": "off"}), "motor power off"),
+    "mode idle": (lambda live, s: s.set_mode("idle"), "mode idle"),
+    "mode move": (lambda live, s: realcmd.mode(live, "move"), "mode move"),
+    "a stream": (_replaced_by_a_stream, "a stream took its place"),
+}
+
+
+@pytest.mark.parametrize("end", ENDS)
+@pytest.mark.parametrize("watchdog_first", [False, True])
+def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+    """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+    go, s, live = _running(tmp_path)
+    s.require_on = lambda *a, **k: None
+    s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+    live.lease.holder = 1
+    s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+    monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+    monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+    monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+    if watchdog_first:
+        hold = live.hold
+        monkeypatch.setattr(live, "hold", lambda *a, **k: (realhold.ended_unjudged(live), hold(*a, **k)))
+    act, why = ENDS[end]
+    act(live, s)
+    realhold.ended_unjudged(live)
+    record = live.jobs.record(_id(go))
+    assert record["status"] == "ended" and why in record["evidence"][-1].get("why", "")
+
+
+def test_a_release_refused_while_the_cranks_move_holds_the_move_and_its_outcome_says_so(tmp_path):
+    go, s, live = _running(tmp_path)
+    s.drive_power = lambda *a, **k: _refuse("not while a crank moves")
+    with pytest.raises(ValueError, match="a crank moves"):
+        powerverb.power(live, {"action": "release"})
+    assert live.jobs.record(_id(go))["evidence"][-1]["why"] == "power release"
+
+
+def test_a_move_that_ran_its_length_says_no_reason(tmp_path):
+    go, s, live = _running(tmp_path)
+    live.hold()
+    (outcome,) = [r for r in live.jobs.record(_id(go))["evidence"] if r["event"] == "outcome"]
+    assert outcome["outcome"] == "done" and "why" not in outcome
 
 
 @pytest.mark.parametrize(

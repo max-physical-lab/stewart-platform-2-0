@@ -51,7 +51,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     moved = _moved(s, m, stopped)
     if moved is not None:
         live.idle.moved = moved
-    _job_ended(live, s, m, moved, stopped)
+    _job_ended(live, s, m, moved, stopped, why)
     return played, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
 
 
@@ -73,15 +73,19 @@ def _verdict(s, go: realmove.Go, stopped: bool) -> dict:
     return {**verdict, **({"stopped": True} if stopped else {}), **({"job": go.job} if go.job is not None else {})}
 
 
-def _job_ended(live, s, m, moved: dict | None, stopped: bool, judged: str | None = None) -> None:
-    """How the Go `m`'s job ended (its verdict: `moved`, or a park's read here), handed to the job journal (host/served/jobs.py: no disk access,
-    so under the runner's lock). Nothing for a mode with no job; a failure is logged, never raised: the hold is in, and the rest of it must run."""
+def _job_ended(
+    live, s, m, moved: dict | None, stopped: bool, why: str | None = None, judged: str | None = None
+) -> None:
+    """How the Go `m`'s job ended (its verdict: `moved`, or a park's read here) and why (the verdict's own reason, else what cut it, `Go.cut`,
+    else the hold's, `why`; none when its time was up), handed to the job journal (host/served/jobs.py: no disk access, so under the runner's
+    lock). Nothing for a mode with no job; a failure is logged, never raised: the hold is in, and the rest of it must run."""
     if not isinstance(m, realmove.Go) or m.job is None:
         return
     try:
         verdict = _verdict(s, m, stopped) if moved is None else moved
         pose = [round(float(x), 4) for x in s.host.measured()] if verdict["outcome"] in ("done", "short") else None
-        live.jobs.ended(m, verdict, stopped=stopped, pose=pose, judged=judged)
+        why = verdict.get("why") or m.cut or why
+        live.jobs.ended(m, {**verdict, "why": why}, stopped=stopped, pose=pose, judged=judged)
     except Exception as e:  # noqa: BLE001 the journal's row is evidence, not the hold: its loss is logged, the hold goes on
         s.log.add("job_end_unrecorded", job=m.job, error=repr(e))
 

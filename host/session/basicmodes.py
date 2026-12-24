@@ -4,7 +4,7 @@ a mode that names Host here would close a cycle (host.py imports this module).""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -29,6 +29,22 @@ def at_rest(session: Any) -> bool:
     """The host drives nothing: it holds. Said by what the host does, not by the mode's name: a finished move's hold keeps the label `move`, and holding
     is how every piece of work ends (#1084, #1086). A brake to rest is a Hold too (host/session/brake.py)."""
     return isinstance(session.host.mode, Hold)
+
+
+@runtime_checkable
+class Ends(Protocol):
+    """A mode that keeps why it ended, for what is told of its end (host/served/realmove.py Go): `cut`, what ended it before its time was up;
+    `dropped`, why the daemon did not carry it out."""
+
+    cut: str | None
+    dropped: str | None
+
+
+def cut(host: Any, why: str) -> None:
+    """`why` ends what `host` drives, which the caller is about to replace or hold: kept on a mode that keeps it."""
+    mode = host.mode
+    if isinstance(mode, Ends):
+        mode.cut = why
 
 
 class Follow:

@@ -11,6 +11,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.rtclient.conn import RtError, RtRpcRefused
+from host.served import realmove
 from host.served.rtrun import RtRunner
 from host.session.host import Hold
 from tests.livestub import host_stub
@@ -101,6 +102,17 @@ def test_a_stream_names_the_cone_it_is_certified_for_once_and_one_without_names_
         host.mode = mode
         runner.forward_mode()
     assert machine.cones == [cone, None, cone]
+
+
+def test_a_go_whose_trajectory_the_daemon_refused_ended_dropped_with_the_reason_never_short():
+    """It never ran, so where the plate stands is not where a move stopped short."""
+    machine, clock = _Machine(), ManualClock()
+    go = realmove.Go(_Plan())
+    host = host_stub(power="on", mode=go)
+    runner = RtRunner(host, cast(Any, machine), clock, rate=400.0, log=_Log())
+    _run_until(runner, lambda: host.mode is not go)
+    verdict = realmove.ended(SimpleNamespace(host=host, runner=runner), go)
+    assert (verdict["outcome"], verdict.get("why")) == ("dropped", f"trajectory_refused: {WHY}")
 
 
 TIMEOUT = "IPC RPC 'load_trajectory' (id=7) timed out after 5.00 s"
