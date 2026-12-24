@@ -7,6 +7,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from source import jitdir
+
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 SWITCH_MARK = "== switch =="
@@ -217,6 +219,8 @@ def felix_deploy(
             lsof=f"echo {camd_pid}" if camd_pid else "exit 1",
         ),
         "HOME": str(tmp),
+        # the machine's kernels, not an empty cache under that HOME: the daemon check's imports compiled them again in every test
+        "SP2_NUMBA_CACHE": str(jitdir.ROOT_DIR),
         "SP2_STATE_DIR": str(tmp / "state"),
         "SP2_DEPLOY_DIR": str(deploys),
         "SP2_REPO": str(repo),
