@@ -147,9 +147,8 @@ def test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint(on_its
         def __call__(self, t: float) -> np.ndarray:
             return old
 
-    mode = Balance(
-        lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, approach=(Way(), 0.0) if on_its_way else None, log=False
-    )  # pyright: ignore[reportArgumentType] — no frame here
+    way = (Way(), 0.0) if on_its_way else None
+    mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, approach=way, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     mode.pose(0.01, SimpleNamespace(setpoint=old, ticks=deque([(0.0, old), (0.01, new)]), asked=deque(), rate=100.0))
     assert np.array_equal(mode.expected, new)
 

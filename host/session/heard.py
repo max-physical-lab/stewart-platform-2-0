@@ -43,7 +43,7 @@ def hear(ticks: deque[Tick], heard: Iterable[tuple[float, Sequence[float] | np.n
         forget(ticks, ticks[-1][0])
 
 
-def ask(asked: deque[Tick], t: float, pose: Sequence[float]) -> None:
+def ask(asked: deque[Tick], t: float, pose: Sequence[float] | np.ndarray) -> None:
     """Keeps a `pose` the daemon was sent at t in `asked`, which goes back two HISTORY: a frame is one old at most, and by then the filter is done with what
     was asked for one before it."""
     asked.append((t, np.asarray(pose, dtype=float)))

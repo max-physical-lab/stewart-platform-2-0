@@ -120,7 +120,7 @@ class Way:
 def test_the_filter_changes_no_tick_it_has_read(rig_json):
     """Once at its base, it lets the pose it expects run after the newest setpoint, in place: from a copy of the tick it took last on the way, not from the
     history's own."""
-    s = Rolling(rig_json)
+    s = Rolling(rig_json, batch=1)  # (so that the pose it takes there is a tick, not one worked out)
     s.d.run(0.05)
     s.bal.approach = (Way(), s.d.clock.now())
     s.run(0.05)
