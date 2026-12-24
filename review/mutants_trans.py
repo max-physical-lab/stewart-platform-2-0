@@ -6,7 +6,7 @@ if sys.argv[1] not in ("check", "apply"):  # in a copy of its own: groups run si
     atexit.register(shutil.rmtree, own, True)
     shutil.copytree(".", own / "r", symlinks=True, ignore=shutil.ignore_patterns(".git", "target", "node_modules", ".venv", "test-results", "out"))
     os.chdir(own / "r")
-    os.environ.update(CARGO_BUILD_JOBS="2", RUST_TEST_THREADS="2")
+    os.environ.update(CARGO_BUILD_JOBS="4", RUST_TEST_THREADS="4")
 R = pathlib.Path("rtcore/crates/sp2-core/src")
 CC, TB, RG, SW, ST, BR, TK, LM, MD = (R / p for p in ("engine/crank_check.rs", "engine/tube.rs", "engine/region.rs", "safety/switch.rs", "engine/tick/stream.rs", "engine/tick/brake.rs", "engine/tick.rs", "engine/limits.rs", "engine/modes.rs"))
 M = [
@@ -52,7 +52,7 @@ for at, (what, path, old, new) in enumerate(M):
     if at % n != k:
         continue
     was = swap(path, old, new, what)
-    r = subprocess.run(["sh", "tools/rust-test.sh", "--release", "-p", "sp2-core", "--no-fail-fast"], capture_output=True, text=True)
+    r = subprocess.run(["sh", "tools/rust-test.sh", "--release", "-p", "sp2-core"], capture_output=True, text=True)
     path.write_text(was)
     out = r.stdout + r.stderr
     red = [l.split()[1] for l in out.splitlines() if l.startswith("test ") and l.endswith("FAILED")]
