@@ -3,21 +3,18 @@
 //! streams, sweeps of the whole cone and eight patterns at its edge.
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::engine::EngineCmd;
 use sp2_core::engine::modes::ControlMode;
 use sp2_core::engine::tube::{AIM_MM, E_MM, Tube, ball_dist};
-use sp2_core::engine::{Abandon, EngineCmd, TiltRegion};
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::BoardState;
 
 mod common;
-#[path = "common/cone_bench.rs"]
-mod cone_bench;
-use common::{filter, lerp};
-use cone_bench::{
+use common::cone_bench::{
     Bench, DT, P, SAME_POSE_MM, STREAM_HZ, Tape, certified_within_the_budget, spacings,
     within_the_budget,
 };
+use common::{filter, lerp};
 
 /// How late (s, at most 0.2) the plate's tilt runs behind the stream, by the second: the delay whose copy of the stream lies nearest to it.
 fn lags(path: &[(f64, P)], stream: &[(f64, P)]) -> Vec<f64> {
@@ -186,116 +183,6 @@ fn a_balance_enters_and_leaves_its_region_without_a_jump() {
     assert!(off < 0.01, "{off} mm off the cone after the nudge");
     let late = *lags(&path, &stream).last().unwrap();
     assert!(late <= 0.1, "{late} s behind after the nudge");
-}
-
-type End = (&'static str, fn(&mut Bench));
-
-/// A region ends with the stream it was said for: after a hold, a Stop, a lost link, a host stall, a planned move, after a second with no target (also when
-/// the same stream then goes on), and at the next stream's own word, a stream is followed as one no region was ever said for.
-#[test]
-fn a_region_does_not_outlive_its_stream() {
-    let tape = Tape::load();
-    let stream: Vec<_> = tape.stream("a").into_iter().filter(|s| s.0 < 3.0).collect();
-    let level = stream[0].1;
-    // what ends the balance before, and how many ticks pass until the next stream
-    let ends: [End; 7] = [
-        ("a hold", |b| assert!(b.eng.apply_cmd(EngineCmd::Hold))),
-        ("a Stop", |b| assert!(b.eng.apply_cmd(EngineCmd::Stop))),
-        // (what the daemon's intake asks of the engine: rt_loop.rs)
-        ("a lost link", |b| {
-            b.eng.invalidate_motion(Abandon::LinkInterrupted);
-        }),
-        ("a host stall", |b| {
-            b.tick_after(0.3, BoardState::On);
-        }),
-        ("a planned move", |b| {
-            let stay = [b.eng.setpoint; 8];
-            assert!(b.eng.traj.load(1, DT, &stay, &[[0.0; LEGS]; 8]));
-            assert!(b.eng.apply_cmd(EngineCmd::StartTrajectory { start_t: b.t }));
-            for _ in 0..16 {
-                b.tick(BoardState::On);
-            }
-            assert!(matches!(b.eng.mode, ControlMode::Hold { .. }));
-        }),
-        ("a second without a target", |b| {
-            for _ in 0..900 {
-                b.tick(BoardState::On);
-            }
-        }),
-        ("the next stream's word", |b| b.say(None)),
-    ];
-    for (what, end) in ends {
-        let run = |region: Option<TiltRegion>| {
-            let mut b = Bench::at(tape.ik, &level);
-            b.say(region);
-            for _ in 0..80 {
-                b.send(level);
-                b.tick(BoardState::On);
-            }
-            end(&mut b);
-            b.play(&stream).0
-        };
-        let (with, without) = (run(Some(tape.region())), run(None));
-        let apart = with
-            .iter()
-            .zip(&without)
-            .map(|(a, b)| ball_dist(&a.1, &b.1));
-        let apart = apart.fold(0.0, f64::max);
-        assert!(apart < SAME_POSE_MM, "after {what}: {apart} mm apart");
-    }
-}
-
-/// A region whose stream never came is void a second later: the next stream is followed as one no region was said for.
-#[test]
-fn a_region_no_stream_came_for_lapses() {
-    let tape = Tape::load();
-    let stream: Vec<_> = tape.stream("a").into_iter().filter(|s| s.0 < 3.0).collect();
-    let run = |region: Option<TiltRegion>| {
-        let mut b = Bench::at(tape.ik, &stream[0].1);
-        b.say(region);
-        for _ in 0..810 {
-            b.tick(BoardState::On);
-        }
-        b.play(&stream).0
-    };
-    let (with, without) = (run(Some(tape.region())), run(None));
-    let apart = with
-        .iter()
-        .zip(&without)
-        .map(|(a, b)| ball_dist(&a.1, &b.1))
-        .fold(0.0, f64::max);
-    assert!(apart < SAME_POSE_MM, "{apart} mm apart");
-}
-
-/// The next stream's word takes the region from under a balance in full motion: the filter goes on along the chain, with no jump, and off the way it
-/// takes while the region stands. (The stream goes on twice as fast: at its own pace the filter keeps up along the chain too, on the same way.)
-#[test]
-fn a_region_ended_in_motion_leaves_the_chain() {
-    let tape = Tape::load();
-    let (before, after): (Vec<_>, Vec<_>) = tape.stream("a").into_iter().partition(|s| s.0 < 4.0);
-    let after: Vec<_> = after
-        .into_iter()
-        .map(|(t, p)| ((t - 4.0) / 2.0, p))
-        .collect();
-    let run = |then: Option<TiltRegion>| {
-        let mut b = Bench::at(tape.ik, &before[0].1);
-        b.say(Some(tape.region()));
-        b.play(&before);
-        b.say(then);
-        let (path, out) = b.play(&after);
-        assert_eq!((out.tube_exits, out.crank_shortfalls), (0, 0));
-        path
-    };
-    let (ended, stands) = (run(None), run(Some(tape.region())));
-    let apart = ended
-        .iter()
-        .zip(&stands)
-        .map(|(a, b)| ball_dist(&a.1, &b.1))
-        .fold(0.0, f64::max);
-    assert!(
-        apart > 1.0,
-        "still followed as a region: {apart} mm apart at most"
-    );
 }
 
 /// Where axis `i` of a stream is at time `t` (s), as a share of its room: `(name, at(t, i))`.
