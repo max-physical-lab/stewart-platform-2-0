@@ -157,6 +157,6 @@ def test_a_hold_is_marked_taken_over_once(path):
     holding.take(path, "a", "a", "w")
     assert holding.mark_taken(path, "first") is True
     assert holding.mark_taken(path, "second") is False
-    assert "(first)" in holding.taken_over(path, "a")
+    assert "(first)" in str(holding.taken_over(path, "a"))
     holding.release(path)
     assert holding.mark_taken(path, "third") is False  # no record
