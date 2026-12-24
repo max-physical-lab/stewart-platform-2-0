@@ -21,7 +21,7 @@ pub(crate) enum Saw {
 /// A G474 stand-in for the binary's pty: streams STATUS in `state` (its drives on iff On), answers POWER, and counts the TARGETs it
 /// reads (`targets`). Its clock is its own wall, or the link time of `clock` when the daemon is given one (an emulator's board). While
 /// `quiet` is Some, it sends HEALTH every 10th STATUS with that host-quiet flag (1: the board holds after a host silence, so the daemon
-/// writes no TARGET until it is 0).
+/// writes no TARGET until it is 0). `extra` goes before each STATUS, in the same write: frames a test wants on the link.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_status_board(
     master_fd: RawFd,
@@ -33,6 +33,7 @@ pub(crate) fn spawn_status_board(
     clock: Option<ClockFile>,
     quiet: Arc<Mutex<Option<u8>>>,
     saw: Arc<Mutex<Vec<Saw>>>,
+    extra: Vec<u8>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let origin = Instant::now();
@@ -109,6 +110,7 @@ pub(crate) fn spawn_status_board(
                 qok: QOK_ALL,
             }))
             .unwrap();
+            let st = [extra.as_slice(), st.as_slice()].concat();
             unsafe {
                 libc::write(master_fd, st.as_ptr().cast(), st.len());
             }

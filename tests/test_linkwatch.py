@@ -8,6 +8,7 @@ from pathlib import Path
 from host.link import wire
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
+from host.base.linkvocab import DIAG_ENDS, DIAG_HOLDS
 from host.link.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
 
 
@@ -212,6 +213,16 @@ def test_a_code_from_a_newer_board_is_kept_as_its_number():
     assert (e["end"], e["hold"], e["reads"][0]["value"]) == ("code 9", "code 7", -2.25)
 
 
+def test_the_first_code_past_the_host_s_names_is_a_number_too():
+    n, k = len(DIAG_ENDS), len(DIAG_HOLDS)  # (a new one goes last in fw_core.h: the next board's is exactly this)
+    e = _diag(end=n, hold=k)
+    assert (e["end"], e["hold"]) == (f"code {n}", f"code {k}")
+
+
+def test_the_fault_s_time_keeps_its_microseconds():
+    assert _diag(t=12.345678)["fault_s"] == 12.345678  # (the number STATUS `now` is compared with)
+
+
 def test_a_speed_is_signed_and_a_status_byte_is_not():
     reads = [
         {"code": code, "asked": 12.5, "answered": 12.5, "data": data} for code, data in ((0x32, "fff9"), (0x34, "ff"))
@@ -230,6 +241,30 @@ def test_the_same_diagnosis_sent_again_is_one_row_and_the_next_one_is_another():
     ):  # the last: the board restarted and counts anew
         w.on_diag(ev)
     assert [(e["n"], e["fault_s"]) for e in log.events("follow_diag")] == [(2, 12.5), (3, 12.5), (3, 99.0)]
+
+
+def test_a_diagnosis_sent_again_after_a_reconnect_is_still_one_row():
+    _, log, _, w = watch()
+    w.on_diag(DIAG)
+    w.connected()  # the fault stands: the board sends it to the new connection too
+    w.on_diag(DIAG)
+    assert len(log.events("follow_diag")) == 1
+
+
+def test_a_diagnosis_whose_row_could_not_be_written_is_written_when_it_comes_again(monkeypatch):
+    _, log, _, w = watch()
+    add = log.add
+
+    def full_disk(kind, **kw):
+        if kind == "follow_diag":
+            raise OSError("no space left")
+        return add(kind, **kw)
+
+    monkeypatch.setattr(log, "add", full_disk)
+    w.on_diag(DIAG)
+    monkeypatch.setattr(log, "add", add)
+    w.on_diag(DIAG)
+    assert len(log.events("follow_diag")) == 1 and log.events("linkwatch_error")[0]["where"] == "on_diag"
 
 
 def test_a_diagnosis_that_cannot_be_read_is_an_error_row_not_an_exception():
