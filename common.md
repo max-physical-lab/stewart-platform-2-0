@@ -1,5 +1,11 @@
 # Rules for every cloud session that reads this branch
 
+**Before anything else, claim your task**: the same task may have been started more than once. ID = the brief's name without `.md`, plus `-LENS` if you have one (for example `flow`, `read-push-filter`):
+```
+ID=…; git push -q origin "$(git commit-tree "$(git mktree </dev/null)" -m "$ID $(hostname) $(date -u +%FT%TZ)"):refs/heads/cloud/claim-$ID" && echo MINE
+```
+No `MINE`: another session has it. Say so in one line and end at once; do nothing else.
+
 You work alone in a cloud machine (4 CPUs, 15 GB, about 30 GB disk) for the coordinator of `max-physical-lab/stewart-platform-2-0`. Nobody answers questions: decide, and say what you decided.
 
 - Read the repo's `CLAUDE.md` first; its rules bind you. Here there is no `jobdesk`: `export SP2_NO_JOBDESK='cloud session: no jobdesk'` and run tests with `sh tools/test-one.sh <file>`, the gate with `npm run lint`, the setup with `npm run bootstrap`. Python only through `uv run`.
