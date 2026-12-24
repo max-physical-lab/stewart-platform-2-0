@@ -114,3 +114,55 @@ def test_a_record_of_another_boot_or_of_the_wall_clock_era_is_no_hold(path, monk
     path.write_text(json.dumps(old))
     assert holding.read(path) is None
     holding.take(path, "b", "b", "w")  # (and the bench is free to take, not held by it)
+
+
+def test_check_refuses_a_caller_whose_hold_a_person_took_over(monkeypatch, tmp_path, capsys):
+    """What works with the hub stopped (a flash) is refused too, with the bench free (#1870)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    path = holding.record_path()
+    holding.take(path, "a", "session-a", "flashing")
+    monkeypatch.setenv(holding.ENV, "a")
+    holding.take_over(path, "playground")
+    assert holding.main(["check"]) == holding.REFUSED
+    assert "taken_over: a person (playground)" in capsys.readouterr().err
+    monkeypatch.setenv(holding.ENV, "b")
+    assert holding.main(["check"]) == 0
+
+
+def test_the_holds_taken_over_are_kept_newest_and_a_spoilt_list_does_not_stop_a_takeover(path):
+    holding.take_over(path, "playground")  # no hold: none is over
+    assert holding.taken_over(path, "h0") is None and holding.taken_over(path, None) is None
+    for i in range(holding.TAKEN_KEEP + 1):
+        holding.take(path, f"h{i}", "a", "w")
+        holding.take_over(path, "playground")
+    assert holding.taken_over(path, "h0") is None and holding.taken_over(path, "h1")
+    path.with_name(holding.TAKEN_FILE).write_text("{")
+    holding.take(path, "x", "a", "w")
+    with pytest.raises(ValueError, match=holding.TAKEN_FILE):  # said, once it is done
+        holding.take_over(path, "playground")
+    assert holding.taken_over(path, "x") and holding.read(path) is None
+
+
+def test_a_person_has_the_bench_from_their_takeover_to_the_next_hold(path):
+    assert not holding.person_has(path)
+    holding.take(path, "a", "a", "w")
+    assert not holding.person_has(path)
+    holding.take_over(path, "playground")
+    assert holding.person_has(path) and holding.read(path) is None and not holding.ran_out(path)
+    assert holding.release(path, "a") is False and holding.person_has(path)
+    holding.take(path, "b", "b", "w")
+    assert not holding.person_has(path)
+
+
+def test_a_hold_ran_out_when_it_is_on_record_and_not_live(path, monkeypatch):
+    assert not holding.ran_out(path)
+    holding.take(path, "a", "a", "w")
+    assert not holding.ran_out(path)
+    monkeypatch.setattr(holding, "boot_id", lambda: "another-boot")
+    assert holding.ran_out(path)
+    monkeypatch.undo()
+    holding.renew(path, "a", ttl_s=-1.0)
+    assert holding.ran_out(path)
+    holding.take(path, "a", "a", "w")
+    holding.release(path, "a")
+    assert not holding.ran_out(path)  # let go: none is on record

@@ -61,13 +61,15 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 
 實機是佇列裡的一個資源（`.jobdesk.toml` `[task.real]`：`exclusive = "bench"`，在 felix）。**拿到排程權杖＝拿到控制權**：任務跑 `host/client/keeper.py`，它向 REAL hub 取持有（`host/session/holding.py`），hub 只放行持有者（環境帶 `SP2_HOLD=<id>` 的行程）的命令，其他人的命令被拒並告知持有者與排隊方式；讀取與 Stop 誰都能下（`host/session/leasing.py` `held_refusal`）。同一時間只有一個持有者，排隊、先後、等待原因都在 `jobdesk board`。
 
-- **批次（sbatch 式）**：`jobdesk real --why "…" -- sh <腳本>`：輪到時取持有、以 `SP2_HOLD` 執行腳本（它啟動的一切都是持有者）、腳本結束即放手；退出碼是腳本的。
+- **批次（sbatch 式）**：`jobdesk real --why "…" -- sh <腳本>`：輪到時取持有、以 `SP2_HOLD` 執行腳本（它啟動的一切都是持有者）、腳本結束即放手；退出碼是腳本的（沒取得或失去持有：3）。
 - **互動（salloc 式）**：`jobdesk real --id NAME [--for MIN]`：**取得持有的那一刻就回來**，印出 `export SP2_HOLD=NAME`；之後帶這個變數的命令（`SP2_HOLD=NAME uv run python -m host.client --hub real …`，任何一台都行）就是持有者。任務在背景繼續持有，直到 `--for`（預設 45 分）到期、持有者 10 分鐘沒下命令（`holding.IDLE_S`）、或 `jobdesk kill <任務 id>`；用完就 kill，別讓別人等到逾時。還沒輪到時它印等待原因；在輪到前被中斷（Ctrl-C）會取消排隊。
 - `--scope motion`：持有下只准動作、觀測與 routine 動詞（被拒的動詞是回答，不是當機）。
 - 先後：要等部署的，`jobdesk real --after <部署任務 id> …`；要等使用者動手（換球、擺校正板）的，送出後 `jobdesk hold <id>`，使用者做完 `jobdesk release <id>`。
 - 背景：`jobdesk real --prio -5 …`（任何負數）只在實機空著時跑，等再久也不會排到一般實機任務前面（jobdesk#90）；不搶正在跑的任務，一般任務最多等它跑完這一次，所以一次只做一件短事（一個試驗約 6 分）。
 - 行程要在 oscar 跑的（冷代理要用 oscar 的 claude 登入）：在 oscar 的任務裡 `eval "$(jobdesk real --prio -5 --id NAME --for 15)"`，取得持有才回來，並 export `SP2_HOLD` 與 `JOBDESK_TASK`；接著在 oscar 執行的命令都是持有者（hub 認的是連線帶的 `SP2_HOLD`，不管哪台）；做完 `jobdesk kill "$JOBDESK_TASK"` 立刻放手，不要等閒置 10 分。
 - 放手後機器停在原地保持；**任務結束時（正常、rc≠0、TERM）keeper 立刻請 hub 收尾**（`park --after 0`），hub 的 idle park（`host/served/idlepark.py`）走到 park 姿態並釋放；持有逾時消失（kill -9、當機、TTL）不是收尾而是故障（#953）：hub 原地保持上電，`park.why_not` 說明，直到有人 `park` 或 `power release`。收尾只有 hub 的 idle park 一個擁有者：故障、Stop 後驅動器仍開、park 被拒時不釋放，原地保持上電，原因在 `park.why_not`（hub 的 frame 與 keeper 的結束輸出都看得到）。其餘情況閒置 `PARK_AFTER` 後 hub 自己 park。
+- **人接管使那次持有永久結束**：頁面的 Take control（`claim.take`），或持有逾時之後人在頁面上取得控制權或下指令。hub 記下該 id（`holding.TAKEN_FILE`，hub 重啟仍有效），之後帶它的連線凡是需要控制權的命令一律被拒（`taken_over`）；每頁都能用的動詞（讀取、Stop、錄影等，動詞表 `lease="free"`）照舊。keeper 在下一次續期（≤ 5 s）說明原因、結束命令與它底下同一個 session 的行程（先 TERM，`END_S` 後 KILL）、以 3 結束，不放手也不收尾。自成 session 的行程不動：已開始的燒錄會寫完，還沒開始的由 `tools/fw-flash.sh` 自己的 `holding check` 擋下。同一個 `--id` 不再核發，新視窗換名字。沒有人接管的逾時照舊由 keeper 重新取回；取不回（別人已取得）同樣結束命令、以 3 結束。
+- **接管的人還在，任務就進不來**：人的頁面有控制權且看得見時，下一個任務取不到持有（`person_has_control`），在 `--wait`（預設 10 分）內等，等不到以 3 結束。**這沒有時間上限，是刻意的**：頁面一直開著，佇列就一直等，用完要關閉或隱藏頁面（隱藏後控制權 5 s 失效）。重新載入、斷線或 hub 重啟後，人重新取得控制權就照樣擋；斷線的空檔不擋。下一個任務取得持有，這次接管就過去了：之後人只是取得閒置機器的控制權，不再擋任務。
 - 大小：1 核、0.6 GB（12-13／14 的 60 次實測：0.23 核、0.36 GB，最大 0.84 核、0.55 GB）；hub 與 camd 是常駐服務，不算在任務裡。實機使用中，felix 為它保留核心與記憶體，別的工作退到背景 QoS（jobdesk README）。
 
 ## 雲端
