@@ -13,6 +13,7 @@ use crate::wire::{BoardState, QOK_ALL};
 
 use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
+use super::region::TiltRegion;
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
     StatusSnapshot, solve_fk_seeded,
@@ -22,6 +23,7 @@ use super::trim::TrimState;
 use super::tube::{Tube, TubeExit};
 
 mod brake;
+mod stream;
 
 /// A commanded crank slower than this (deg/s) is at rest: a Hold needs no brake (`host/session/brake.py` STILL).
 const STILL_DEG_S: f64 = 0.05;
@@ -76,6 +78,8 @@ pub struct ControlEngine {
     pose_filter: PoseFilter,
     /// The chain of certified stream targets the pose filter moves along, and what is counted on it (`tube.rs`, #1539).
     tube: Tube,
+    /// The cone the host's stream is certified for, and the link time it holds to without a target (`REGION_IDLE_S`).
+    stream_region: Option<(TiltRegion, f64)>,
     /// Where the last excursion of the filter from that chain began.
     tube_exit: Option<TubeExit>,
     stream_expired: bool,
@@ -151,6 +155,7 @@ impl ControlEngine {
                 PoseFilter::with_spacing_window(least, greatest)
             },
             tube: Tube::new(),
+            stream_region: None,
             tube_exit: None,
             stream_expired: false,
             turns: TurnJudge::new(),
@@ -195,10 +200,12 @@ impl ControlEngine {
         match cmd {
             EngineCmd::Stop => {
                 self.trim.frozen = true;
+                self.stream_region = None;
                 self.brake_or_hold();
                 true
             }
             EngineCmd::Hold => {
+                self.stream_region = None;
                 self.brake_or_hold();
                 true
             }
@@ -218,6 +225,7 @@ impl ControlEngine {
                 }
                 self.trim.frozen = false;
                 self.stream_expired = false;
+                self.stream_region = None;
                 self.mode = ControlMode::Trajectory {
                     start_t,
                     dt: self.traj.dt(),
@@ -244,17 +252,15 @@ impl ControlEngine {
                 }
                 self.trim.frozen = false;
                 self.stream_expired = false;
-                if !matches!(
-                    self.mode,
-                    ControlMode::PoseStream { .. } | ControlMode::PoseBrake
-                ) {
-                    self.pose_filter.reset(self.setpoint);
-                    self.tube.reset(&self.setpoint);
-                }
+                self.take_stream(expires_at);
                 self.mode = ControlMode::PoseStream {
                     target: pose,
                     expires_at,
                 };
+                true
+            }
+            EngineCmd::StreamRegion(region) => {
+                self.stream_region = region.map(|r| (r, self.last_t + stream::REGION_IDLE_S));
                 true
             }
             EngineCmd::SetCalZero(cal) => {
@@ -659,17 +665,7 @@ impl ControlEngine {
                     self.stream_expired = true;
                     self.brake_pose_stream()
                 } else {
-                    // the filter is aimed along the chain of certified targets, not at the latest of them (`Tube::aim`)
-                    let aim = self.tube.aim(&self.pose_filter, self.filter_dt(), &target);
-                    let pose = self.pose_filter.step_with(&aim, self.filter_dt(), &self.ik);
-                    let q = self.command_pose(pose);
-                    if self.unreachable {
-                        self.pose_filter.reset(self.setpoint);
-                        self.tube.reset(&self.setpoint);
-                    }
-                    let commanded = self.setpoint;
-                    self.observe_tube(&commanded);
-                    q
+                    self.follow_stream(&target)
                 }
             }
         }

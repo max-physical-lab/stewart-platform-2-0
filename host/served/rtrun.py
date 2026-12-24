@@ -14,6 +14,7 @@ import numpy as np
 from host.base.clock import Clock
 from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
+from host.base.policyhooks import Coned
 from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
 from host.rtclient.conn import RtError, RtRpcRefused
@@ -366,7 +367,7 @@ class RtRunner:
         names another hold, or none) or unanswered (the daemon did not reply in time), the hold stands and the motion is abandoned:
         the host holds where it stands, labelled idle, so the watchdog (realhold.broken) ends its run and no tick asks again."""
         try:
-            self.machine.resume_motion()
+            self.machine.resume_motion(mode.cone if isinstance(mode, Coned) else None)
         except RtRpcRefused as e:
             self._abandon(mode, "motion_refused", e)
             return False

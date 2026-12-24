@@ -47,6 +47,7 @@ from host.session.basicmodes import Follow, Hold
 from host.session.host import Host
 from host.tapes.runlog import SentLog
 from kin.crank import CrankIK
+from kin.tilt import TiltCone
 from tests.livestub import rt_runner_stub, runner_stub, session_stub
 from tests.rtstub import sp2_daemon_binary
 
@@ -477,7 +478,11 @@ def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never
             client.load_trajectory(3, dt, slow[:40])
             client.rpc("start_trajectory")
             assert wait_until(lambda: board.targets_seen > seen + 20, 1.0), "the new trajectory did not run"
-            client.rpc("resume_motion")  # the hold is over: nothing written
+            machine.resume_motion(
+                TiltCone(np.zeros(6), np.array([0.0, 0.0, 95.0]), 20.0)
+            )  # the hold is over: nothing written
+            with pytest.raises(RtRpcRefused, match="cone"):
+                machine.resume_motion(TiltCone(np.zeros(6), np.array([0.0, 0.0, 95.0]), 95.0))
             assert board.motions == [(3, True)] and board.error is None
             machine.power("release")
         finally:

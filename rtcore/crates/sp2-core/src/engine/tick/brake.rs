@@ -147,7 +147,7 @@ impl ControlEngine {
                         self.setpoint = p;
                         // Keep the filter's velocity: re-seating x alone keeps the sent
                         // command's velocity, and the verified plan was made for the old x.
-                        self.pose_filter.x = p;
+                        self.pose_filter.x = self.tube.coords(&p);
                         self.pose_filter.plan_tgt = None;
                         self.tube.reset(&p);
                         self.shift_raw_tracker(cur);
@@ -226,14 +226,11 @@ impl ControlEngine {
     }
 
     pub(super) fn brake_pose_stream(&mut self) -> [f64; LEGS] {
-        let (pose, stopped) = self.pose_filter.brake_with(self.filter_dt(), &self.ik);
-        let q = self.command_pose(pose);
-        if self.unreachable {
-            self.pose_filter.reset(self.setpoint);
-            self.tube.reset(&self.setpoint);
-        }
-        let commanded = self.setpoint;
-        self.observe_tube(&commanded);
+        let dt = self.filter_dt();
+        let (x, stopped) = self
+            .tube
+            .with_map(&self.ik, |map| self.pose_filter.brake_with(dt, map));
+        let q = self.command_filtered(&x);
         if self.unreachable || stopped {
             self.mode = ControlMode::Hold {
                 pose: self.setpoint,

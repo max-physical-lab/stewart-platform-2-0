@@ -201,9 +201,7 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             since = s.host.setpoint.copy()  # (where the way home starts: looked at again at the install)
         try:
             walks = watch.worker = certify.planner(s.ready()[0].signature)
-            way = s.way_home(
-                lambda start, home, r: ask(walks, "plan_home", start, home + ctx.level, r, rig, watch=watch)
-            )
+            way = s.way_home(lambda start, _home, r: ask(walks, "plan_home", start, ctx.base, r, rig, watch=watch))
         except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
             raise ValueError(
                 f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"

@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 import numpy as np
 
 from core import paths
+from kin.tilt import TiltCone
 from host import jsonlog
 from host.base import stallctx
 from host.base.rate import HOST_HZ
@@ -890,10 +891,20 @@ class RtMachine:
         hs = self.host_silence()
         return hs.episodes if hs is not None and hs.quiet else None
 
-    def resume_motion(self) -> None:
+    def resume_motion(self, cone: TiltCone | None = None) -> None:
         """A new motion's explicit request (SC3, #1199): the daemon writes the MOTION that ends the hold, naming the hold its latest HEALTH says
-        (no hold: nothing is written). RtRpcRefused: the G474 refused it, so the hold stands."""
-        self._require_client().rpc("resume_motion", timeout_s=1.0)
+        (no hold: nothing is written). RtRpcRefused: the G474 refused it, so the hold stands. `cone`: the motion is a stream certified for that whole
+        cone, which the daemon follows it in at once instead of along its chords (rtcore engine/region.rs, #1888)."""
+        said = (
+            None
+            if cone is None
+            else {
+                "home": [*map(float, cone.home[:3])],
+                "pivot": [*map(float, cone.pivot)],
+                "cap_deg": float(cone.cap_deg),
+            }
+        )
+        self._require_client().rpc("resume_motion", None if said is None else {"cone": said}, timeout_s=1.0)
 
     def _require_client(self) -> RtClient:
         client = self.client

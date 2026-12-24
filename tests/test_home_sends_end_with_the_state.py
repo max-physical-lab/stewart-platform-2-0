@@ -67,7 +67,7 @@ class _Machine(MachineStub):
         self.zeros_unverified = "doubt (test)"
         self.turns_proven = True
 
-    def resume_motion(self) -> None:
+    def resume_motion(self, cone=None) -> None:
         return None
 
 

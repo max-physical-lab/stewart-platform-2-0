@@ -31,6 +31,7 @@ def build(ctx: ModeContext, mode: str, plan):
         log=False,
         base=ctx.base,
         level=ctx.level,
+        cone=ctx.certified,
         approach=(plan, ctx.next_tick()),
     )
 

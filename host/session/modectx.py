@@ -14,6 +14,7 @@ from control.estimator import KFSpec
 from core import fileid, paths
 from host.cal import imucal
 from host.cal.calstore import CalStore
+from kin.tilt import TiltCone
 
 KF = KFSpec()  # the Balance filter's, the one definition
 
@@ -31,15 +32,18 @@ class ModeContext:
     kf: KFSpec
     lag: float  # s, the drives' lag Balance leads by
     spec: Any  # control.balancer.ControlSpec
-    cone: float  # deg: the tilt the law may use, the rung's share of the cone the plant certifies (tilt_cap)
+    certified: (
+        TiltCone  # the cone the plant certifies about home for this ball (tilt_cap), where every pose of Balance lies
+    )
+    cone: float  # deg: the tilt the law may use about `base`: the rung's share of the certified cap, and no more than the level leaves of it
     ik: Any  # the host's IK (host/session/host.py Host.ik: the identified legs where applied): the crank the law is held to (control/feasible.py)
     planner: Any  # host/rules/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
 
     @property
     def base(self) -> np.ndarray:
-        """Home made level to gravity: where Balance works."""
-        return self.home + self.level
+        """Home made level to gravity, on the certified cone: where Balance works."""
+        return self.certified.place(self.home + self.level)
 
 
 def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
@@ -79,10 +83,11 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
         None if applied is None else applied.kf_noise(cam)
     )  # the camera step's measured noise, or None: the nominal filter
     kf = replace(KF if noise is None else replace(KF, meas_mm=noise.meas_mm), **filt)
+    level, certified = level_pose(), TiltCone(plant.home, pivot(plant), cap)
     return ModeContext(
         kind="real",
         home=plant.home,
-        level=level_pose(),
+        level=level,
         rig=rig,
         ball_name=ball_name,
         ball=ball,
@@ -91,7 +96,8 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
         kf=kf,
         lag=lag,
         spec=spec,
-        cone=scale * cap,
+        certified=certified,
+        cone=min(scale * cap, certified.room(level)),
         ik=s.host.ik,
         planner=model_for(rig),
         next_tick=lambda: s.runner.next,

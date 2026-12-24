@@ -3,6 +3,7 @@
 pub mod crank_check;
 pub mod gyro;
 pub mod modes;
+pub mod region;
 pub mod state;
 pub mod tick;
 pub mod trim;
@@ -13,6 +14,7 @@ pub use modes::{
     ControlMode, EngineCmd, MAX_TRAJ_SAMPLES, ModeKind, PoseFilter, TrajectoryStore,
     spline_curvature,
 };
+pub use region::TiltRegion;
 pub use state::{
     AGE_MAX_S, Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, HISTORY_LEN, MachineState,
     SetpointHistory, StatusSnapshot,

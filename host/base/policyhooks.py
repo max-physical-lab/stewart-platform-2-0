@@ -8,6 +8,8 @@ from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
+from kin.tilt import TiltCone
+
 
 @runtime_checkable
 class Goals(Protocol):
@@ -23,6 +25,13 @@ class Targets(Protocol):
     r: np.ndarray
 
     def set_target(self, xy) -> None: ...
+
+
+@runtime_checkable
+class Coned(Protocol):
+    """A host mode whose every pose near its base lies in one certified tilt cone (kin/tilt.py TiltCone); None: nothing certified but its chords."""
+
+    cone: TiltCone | None
 
 
 @runtime_checkable
