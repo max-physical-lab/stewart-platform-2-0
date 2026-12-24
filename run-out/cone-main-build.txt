@@ -1,0 +1,33 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0432]: unresolved import `sp2_core::tag_grid::V_G`
+  --> crates/sp2-core/tests/tube_region.rs:13:31
+   |
+13 | use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
+   |                               ^^^ no `V_G` in `tag_grid`
+   |
+help: a similar name exists in the module
+   |
+13 - use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
+13 + use sp2_core::tag_grid::{A_G, A_G, filter_spacing_window};
+   |
+
+error[E0425]: cannot find value `V_G` in module `sp2_core::tag_grid`
+   --> crates/sp2-core/tests/tube_region.rs:832:99
+    |
+832 | ...stest:.4} deg of {:.4}", sp2_core::tag_grid::V_G * filter_spacing_window(800.0).1);
+    |                                                 ^^^ not found in `sp2_core::tag_grid`
+    |
+note: similarly named constant `A_G` defined here
+   --> crates/sp2-core/src/tag_grid.rs:79:1
+    |
+ 79 | pub const A_G: f64 = A_LIM - 2.0 * A_TRIM - F32_WORST_DEG_S2 - MARGIN_DEG_S2;
+    | ^^^^^^^^^^^^^^^^^^
+help: a constant with a similar name exists
+    |
+832 -     println!("longest step before it first stood: {fastest:.4} deg of {:.4}", sp2_core::tag_grid::V_G * filter_spacing_window(800.0).1);
+832 +     println!("longest step before it first stood: {fastest:.4} deg of {:.4}", sp2_core::tag_grid::A_G * filter_spacing_window(800.0).1);
+    |
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `sp2-core` (test "tube_region") due to 2 previous errors
