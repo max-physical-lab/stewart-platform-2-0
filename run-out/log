@@ -1,0 +1,12 @@
+    36 /tmp/run/fs-new/bootstrap.log
+     3 /tmp/run/fs-new/err0.txt
+     3 /tmp/run/fs-new/err1.txt
+     2 /tmp/run/fs-new/err2.txt
+     2 /tmp/run/fs-new/err3.txt
+     5 /tmp/run/fs-new/log
+   587 /tmp/run/fs-new/meter
+    24 /tmp/run/fs-new/r0.jsonl
+    24 /tmp/run/fs-new/r1.jsonl
+    16 /tmp/run/fs-new/r2.jsonl
+    16 /tmp/run/fs-new/r3.jsonl
+   718 total
