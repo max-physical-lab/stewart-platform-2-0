@@ -1,0 +1,208 @@
+"""Balance trials on the served machine: does this checkout bring the ball back from where the REAL trials of 2026-12-24 lost it?
+
+Every trial is a hub of its own (evals/agentbench/hub.py) driven through host.client as a person drives it: host, daemon and emulated board, the code
+a deploy runs. The offline runners (evals/scenarios.py, evals/randomballs.py) have no daemon in them, so what the daemon does to the law's
+commands cannot be judged there.
+
+    uv run python -m evals.servedbalance [--cases a,b] [--seeds 4] [-j N] [--truth SPEC] [--ctl k=v,…] [--scale 0.5] [--shard i/k] [-o DIR]
+
+A case is where a REAL trial's ball lay when Balance started; a seed moves it by about a millimetre and draws the camera's noise anew. A row a
+trial, then one a case:
+  ok      the trial ran its time and the ball ended it at rest inside the score's tolerance
+  settle  s from the start to when the ball was inside it for good (host/base/tracking.py ball_score)
+  rms max mm from the target, from the first time the ball was inside the tolerance (the whole trial when it never was)
+  tilt    deg, the steepest the plate was told to lean
+  exits   the daemon's tube excursions; over: the targets its chain had no room for
+  late    % of the host's ticks that ran late; marked `late` past the emulator's ceiling (host/safety/ladder.py loop_health): the computer was
+          loaded, and the row says that, not what the code does
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import socket
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from evals.agentbench.hub import Hub
+from host.base.rigdata import PARK_POSE
+from host.base.tracking import ball_score
+from host.contract.verbtable import BALANCE_TRIAL_S
+from host.safety.ladder import loop_health
+from host.served.runbundle import tape_file
+from host.tapes import tape
+from host.tapes.runlog import RunLog
+from hw.ballsample import resolve
+from kin.tilt import lean
+from space import shard
+from space.cores import count
+
+START_SD = 1.0  # mm: what a seed moves the start by, per axis
+TRIAL_WAIT_S = (
+    600.0  # wall s a trial's command may take (its way down certified, 20 s at half speed, the recording written)
+)
+
+
+@dataclass(frozen=True)
+class Start:
+    xy: tuple[float, float]  # mm, plate frame
+    tape: str  # the REAL run whose first sighting this is
+
+
+CASES = {
+    "a": Start((-12.7, -3.1), "bal-tennis-1224a"),
+    "b": Start((12.0, -124.0), "bal-tennis-1224b"),
+}
+
+
+@dataclass(frozen=True)
+class Job:
+    case: str
+    seed: int
+    truth: str | None
+    ctl: str | None
+    scale: float
+    secs: float
+    out: Path | None
+
+    @property
+    def name(self) -> str:
+        return f"served-{self.case}{self.seed}"
+
+    @property
+    def xy(self) -> tuple[float, float]:
+        dx, dy = np.random.default_rng([self.seed, ord(self.case)]).normal(0.0, START_SD, 2)
+        x, y = CASES[self.case].xy
+        return round(x + dx, 2), round(y + dy, 2)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def told(hub: Hub, *args: str, timeout: float = 300.0) -> dict[str, Any]:
+    """A setup command that must take effect."""
+    got = hub.cli(*args, timeout=timeout)
+    if not got.get("ok"):
+        raise RuntimeError(f"{' '.join(args)}: {got.get('error')}")
+    return got
+
+
+def trial(job: Job) -> dict[str, Any]:
+    """One trial on a hub of its own, from the pose a REAL trial starts at (parked), as its row; `error`: it could not be run."""
+    row: dict[str, Any] = {"case": job.case, "seed": job.seed, "start": job.xy}
+    extra = ("--truth-ball", job.truth) if job.truth else ()
+    try:
+        with Hub(free_port(), job.scale, extra) as hub:
+            told(hub, "power", "enable")
+            told(hub, "move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
+            told(hub, "sim", "place", f"xy={job.xy[0]:g},{job.xy[1]:g}")
+            ctl = ("--ctl", job.ctl) if job.ctl else ()
+            said = hub.cli(
+                "mode", "balance", "--secs", f"{job.secs:g}", "--record", job.name, *ctl, timeout=TRIAL_WAIT_S
+            )
+            file = tape_file(job.name, hub.state_dir / "tapes")
+            if not file.is_file():
+                raise RuntimeError(f"no recording: {said.get('error')}")
+            if job.out is not None:
+                for f in file.parent.glob(f"{job.name}.*"):
+                    shutil.copy(f, job.out / f.name)
+            return row | read(file, job.secs)
+    except (RuntimeError, TimeoutError, OSError) as e:
+        return row | {"error": str(e)[:400]}
+
+
+def read(file: Path, secs: float) -> dict[str, Any]:
+    """A trial's numbers from its recording."""
+    run, doc = RunLog.read_tape(file)
+    ball = tape.run_meta(doc.header)["ball"]
+    whole = ball["score"]
+    first = whole.get("reach_s") or 0.0
+    near = ball_score(ball["off"], ball["secs"], whole["tol"]["mm"], start=first) if whole.get("samples") else {}
+    ended = doc.end or {}
+    events = [e for e in doc.events if e.get("type") == "log"]
+    loop = loop_health(ended.get("loop"), "emu").get("loop") or {}
+    return {
+        "ended": ended.get("ended"),
+        "ok": ended.get("ended") == "done" and whole.get("settle_s") is not None and ball["secs"] >= 0.9 * secs,
+        "settle_s": whole.get("settle_s"),
+        "rms_mm": near.get("ball_mm", {}).get("rms"),
+        "max_mm": near.get("ball_mm", {}).get("max"),
+        "tilt_deg": round(max(lean(p) for p in run.setpoint[::8]), 1),
+        "exits": sum(e["what"] == "rt_tube_exit" for e in events),
+        "over": max((e["fields"]["total"] for e in events if e["what"] == "rt_tube_overflow"), default=0),
+        "late_pct": round(100 * loop["overruns"] / loop["ticks"], 3) if loop else None,
+        "late": not loop.get("valid", False),
+    }
+
+
+COLUMNS = ("settle_s", "rms_mm", "max_mm", "tilt_deg", "exits", "over", "late_pct")
+
+
+def _cells(r: dict[str, Any]) -> str:
+    return "".join(f"{'-' if r.get(k) is None else format(r[k], '.4g'):>10}" for k in COLUMNS)
+
+
+def line(r: dict[str, Any]) -> str:
+    head = f"{r['case']}{r['seed']:<5}"
+    if "error" in r:
+        return f"{head} not run: {r['error']}"
+    return f"{head}{'ok' if r['ok'] else 'FAIL':>6}{_cells(r)}  {r['ended']}{'  late' if r['late'] else ''}"
+
+
+def pooled(case: str, rows: list[dict[str, Any]]) -> str:
+    """A case's line: how many ended well of those that ran, and each column's median over them."""
+    ran = [r for r in rows if r["case"] == case and "error" not in r]
+    med = {k: float(np.median(v)) for k in COLUMNS if (v := [r[k] for r in ran if r[k] is not None])}
+    return f"{case} med {sum(r['ok'] for r in ran):>3}/{len(ran)}{_cells(med)}"
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(
+        prog="evals.servedbalance", description="Balance on the served machine from REAL starts."
+    )
+    ap.add_argument("--cases", default=",".join(CASES), help=f"of {','.join(CASES)}")
+    ap.add_argument("--seeds", type=count, default=4, help="trials a case")
+    ap.add_argument(
+        "--truth", default=None, help="the emulator's ball (hw/ballsample.py spec); default: the bench ball"
+    )
+    ap.add_argument("--ctl", default=None, help="the trial's law, as `mode balance --ctl`")
+    ap.add_argument("--secs", type=float, default=BALANCE_TRIAL_S)
+    ap.add_argument("--scale", type=float, default=0.5, help="link s per wall s (REAL is 1: it needs a quiet computer)")
+    ap.add_argument("-j", "--jobs", type=count, default=1, help="hubs at once (each takes 2 to 3 cores)")
+    ap.add_argument("-o", "--out", type=Path, help="keep the tapes and rows.json here")
+    shard.add(ap)
+    a = ap.parse_args(argv)
+    cases = a.cases.split(",")
+    if unknown := set(cases) - set(CASES):
+        ap.error(f"--cases {','.join(sorted(unknown))}: of {','.join(CASES)}")
+    if a.truth:
+        try:
+            resolve(a.truth)
+        except ValueError as e:
+            ap.error(str(e))
+    if a.out is not None:
+        a.out.mkdir(parents=True, exist_ok=True)
+    jobs = [Job(c, s, a.truth, a.ctl, a.scale, a.secs, a.out) for s in range(a.seeds) for c in cases]
+    print(f"{'':6}{'':>6}" + "".join(f"{k:>10}" for k in COLUMNS), flush=True)
+    rows = []
+    with ThreadPoolExecutor(a.jobs) as pool:
+        for r in pool.map(trial, shard.take(jobs, a.shard)):
+            rows.append(r)
+            print(line(r), flush=True)
+    print(*(pooled(c, rows) for c in cases), sep="\n", flush=True)
+    if a.out is not None:
+        (a.out / shard.name("rows", a.shard)).write_text(json.dumps(rows, indent=1) + "\n")
+    print(json.dumps({"truth": a.truth, "ctl": a.ctl, "rows": rows}))
+
+
+if __name__ == "__main__":
+    main()
