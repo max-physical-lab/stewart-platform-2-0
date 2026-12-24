@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............F....F.                                                   [100%]
+=================================== FAILURES ===================================
+________________ test_process_pools_are_built_only_in_the_owner ________________
+
+    def test_process_pools_are_built_only_in_the_owner() -> None:
+        """core/procpool.py pool() is the one constructor: it fixes the spawn context and makes workers die with their parent.
+        A pool built anywhere else lacks both (the 19 orphans of 2026-10-21)."""
+        built = {f: ls for f, ls in scan(__file__, tracked(".py"), _pool_lines).items() if ls}
+        assert POOL_OWNER in built, "the owner constructs no pool: the detector sees nothing"
+        elsewhere = {f: ls for f, ls in built.items() if f != POOL_OWNER}
+>       assert not elsewhere, f"build pools with core.procpool.pool(n, initializer=...): {elsewhere}"
+E       AssertionError: build pools with core.procpool.pool(n, initializer=...): {'review-scripts/path/same.py': [45]}
+E       assert not {'review-scripts/path/same.py': [45]}
+
+tests/test_repo_rules.py:441: AssertionError
+__________________ test_comments_and_docs_cite_existing_files __________________
+
+    def test_comments_and_docs_cite_existing_files() -> None:
+        """A comment, docstring or doc that names a file names one the reader can open (audit-3 duplication:7). Repoint the cite to the
+        file's repo path, or drop the path if the file is gone. `hwc/...` and bare hwc names resolve in the installed hwc, which
+        must be the rev uv.lock pins: the check then gives the same answer on every machine."""
+        installed, locked = installed_hwc_rev(), locked_hwc_rev()
+        assert installed == locked, f"the venv's hwc is {installed or 'unknown'}, uv.lock pins {locked}: run `uv sync`"
+        bad = stale_cached(tracked(*CODE_SUFFIXES, *DOC_SUFFIXES), cite_index())
+>       assert not bad, f"comments or docs cite files that do not exist (repoint to the repo path, or drop the path): {bad}"
+E       AssertionError: comments or docs cite files that do not exist (repoint to the repo path, or drop the path): ['docs/balance-limits.md:184 -> evals/tracking.py']
+E       assert not ['docs/balance-limits.md:184 -> evals/tracking.py']
+
+tests/test_repo_rules.py:551: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_process_pools_are_built_only_in_the_owner
+FAILED tests/test_repo_rules.py::test_comments_and_docs_cite_existing_files
+2 failed, 20 passed in 25.07s
