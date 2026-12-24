@@ -376,11 +376,16 @@ mod tests {
         unlock(holder.as_raw_fd());
         drop(holder);
         let after = often.now_at(111.0);
+        let read_again = rare.now_at(122.0);
         std::fs::remove_file(&path)?;
         assert_eq!(before?, 6.0);
         assert_eq!(refused?, 6.0, "the refused read moved link time");
         assert_eq!(refused_again?, 6.0, "two refusals 10 s apart are no watch");
         assert_eq!(after?, 6.0, "and every other reader's with it");
+        assert_eq!(
+            read_again?, 11.5,
+            "read again it is judged at now: 11 s without the world, released"
+        );
         Ok(())
     }
 
