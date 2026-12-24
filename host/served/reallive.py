@@ -40,6 +40,7 @@ from host.machine.absent import AbsentMachine
 from host.rules.opening import Opening
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from host.session import leasing, machsel
+from host.session.basicmodes import cut
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 
@@ -615,6 +616,7 @@ class RealLive:
             if recording is not None:
                 realsessionrec.yield_auto(self, recording, given)
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self), ball=self.opening.ball)
+            cut(h, f"a {mode.label} took its place")
             h.mode, self.started_by, self.recs.recording = (
                 mode,
                 page,

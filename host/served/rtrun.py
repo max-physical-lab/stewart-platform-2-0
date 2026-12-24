@@ -20,7 +20,7 @@ from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import CMD_FREEZE_TRIM, TapeSample, Telemetry
 from host.rules import zeros
-from host.session.basicmodes import Hold
+from host.session.basicmodes import Ends, Hold
 from host.session.host import HISTORY, Reading
 
 from .realsensor import poll_sensor
@@ -380,11 +380,13 @@ class RtRunner:
         `trajectory_unanswered`) is said once with the reason and abandoned: the host holds where it stands, labelled idle, so no pass of the
         loop sends it again (a mode left in place was rebuilt and refused on every pass, at SYNC_HZ). The watchdog (realhold.broken) ends the
         run when the refusal is the G474's hold or the machine left on; otherwise (a host stall or link blip, a lost pose, a full queue) the
-        move is over in an idle Hold and the log row says why."""
+        move is over in an idle Hold and the log row says why. A Go's own end says so too: `dropped`, never `short` for a move that did not run."""
         if zeros.recovering(mode):
             zeros.end_turns_proven(self.machine)
         with self.lock:
             if self.host.mode is mode:
+                if isinstance(mode, Ends):
+                    mode.dropped = f"{kind}: {e}"
                 self.host.mode = Hold(self.host.measured(), "idle")
             if self.log is not None:
                 self.log.add(kind, why=str(e))

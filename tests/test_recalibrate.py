@@ -271,6 +271,18 @@ def test_a_stop_mid_move_ends_it_where_the_machine_stands(monkeypatch, how):
     assert w.session.host.mode is None and w.live.vision.calls == 1  # held; nothing after it
 
 
+def test_the_moves_it_ends_keep_it_as_their_reason(monkeypatch):
+    w = World(monkeypatch)
+    w.state, w.move_ends = "on", lambda go: None
+    w.session.host.mode = before = realmove.Go(SimpleNamespace(T=1.0))
+    w.job.start(PAGE, ("me", "page"), 3)
+    until_step(w, "home")
+    home = w.session.host.mode
+    w.job.cancel("job stop")
+    assert w.end()["code"] == "stopped"
+    assert before.cut == "recalibrate" and home.cut == f"recalibrate: stopped: {w.job.result['why']}"
+
+
 def test_while_it_runs_only_a_stop_or_letting_go_gets_through(monkeypatch):
     w = World(monkeypatch)
     w.move_ends = lambda go: None

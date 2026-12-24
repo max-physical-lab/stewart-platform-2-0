@@ -55,6 +55,7 @@ from host.tapes import tape
 from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
 from .driveimu import DriveHold
+from host.session.basicmodes import cut
 from host.session.brake import stop_mode
 from host import jsonlog
 
@@ -426,6 +427,7 @@ class Session:
             )
         ):  # (the drives are off: no run is under way; a Stop's own hold, which every Stop takes, says idle and never waits on R here)
             with self.runner.lock:
+                cut(self.host, f"power {action}")
                 self.host.mode = stop_mode(self.host, "idle")
 
     def reprobe(self, settle: float = 1.0, off_wait: float = 5.0, ping_wait: float = 0.0) -> list[int]:
@@ -472,6 +474,7 @@ class Session:
             )
         self.require_on(settle=True)
         with self.runner.lock:
+            cut(self.host, "mode idle")
             self.host.mode = stop_mode(self.host, "idle")
         self.log.add("mode", mode="idle")
 

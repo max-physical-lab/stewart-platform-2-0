@@ -7,7 +7,8 @@ append_log: an append and an fsync, a torn last line repaired): {job, boot, kind
 digest (sha256 of the asked parameters), event, park (a park's only)}, where event is
   - intent: on disk before the Go is installed (`intent`); one that is not saved within INTENT_WAIT_S refuses the Go (JobRefused);
   - refused (+reason): refused before its install;
-  - outcome (+outcome, stopped, why, pose, run_t): how it ended, host/served/realmove.py `ended`'s verdict; `judged: watchdog` when the Go was
+  - outcome (+outcome, stopped, why, pose, run_t): how it ended, host/served/realmove.py `ended`'s verdict; `why`: what ended it, a command, a
+    fault or the daemon's word (left out when its time was up; a park's is its own `power release`); `judged: watchdog` when the Go was
     replaced without the hold's verdict and the watchdog read it at its next pass (host/served/realhold.py ended_unjudged).
 The writes run on one thread (`_WRITER`), in the order they were asked, the file's read on another (`_READER`): none under the runner's lock or
 on a Stop's thread, a caller that waits waits a bounded time, and a lookup never delays an intent. A row not on disk (not yet, or refused by it)

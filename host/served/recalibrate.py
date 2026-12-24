@@ -25,6 +25,7 @@ from host.link import stopnote
 from host.rules import zeros
 from host.served import realmove
 from host.session import leasing, powerverb
+from host.session.basicmodes import cut
 
 ROUNDS = 4  # looks: the park pose, home on turns alone, home on a coarse fraction, one lost to a dropped move
 TRIES = 3  # calibrations at one pose before the camera is said not to see the plate
@@ -130,6 +131,7 @@ class Recalibrate:
         except Exception as e:  # noqa: BLE001 a refusal or a bug on the way: the job's result, never the session's end
             code, why = self._sorted(e)
         if code != "done" and isinstance(self._session.host.mode, realmove.Go):
+            cut(self._session.host, f"recalibrate: {code}: {why}")
             self.live.hold()
         self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}
         self.step, self.running = None, False
@@ -211,6 +213,7 @@ class Recalibrate:
         if s.machine.status().state == "fault":
             self._out_of_fault()
         if s.machine.status().state not in ("off", "stopped"):
+            cut(s.host, "recalibrate")
             self.live.hold()
             with stopnote.author(stopnote.HOST):
                 s.machine.power("stop")

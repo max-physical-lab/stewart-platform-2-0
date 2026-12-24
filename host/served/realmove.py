@@ -52,8 +52,9 @@ class Go:
         self.recovery_check: Callable[[], str | None] | None = None
         self.recovery_deadline: Callable[[], float | None] | None = None
         self.dropped: str | None = (
-            None  # why the daemon abandoned it (host/served/realhold.py daemon_dropped, #1525): its verdict is `dropped`
+            None  # why the daemon did not carry it out (host/served/realhold.py daemon_dropped, #1525; rtrun.py _abandon): its verdict is `dropped`
         )
+        self.cut: str | None = None  # what ended it before its time was up (host/session/basicmodes.py cut)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.t0 is None:
@@ -70,10 +71,10 @@ class Go:
 
 
 def ended(s, go: Go) -> dict:
-    """How the move `go` ended, the frames' `moved` (#1117): `dropped` when the daemon abandoned it (`why`: the daemon's reason, #1525); `done` is the
+    """How the move `go` ended, the frames' `moved` (#1117): `dropped` when the daemon abandoned or refused it (`why`: its reason, #1525); `done` is the
     plate within the tolerance (host/base/tracking.py) on reads no older than the firmware's own limit; else `short`, or `stale` (where the plate is
     is not known). `t`: the run clock's, as the frames'. Under the runner's lock."""
-    if go.dropped is not None:  # the daemon abandoned it: where the plate stopped is not the move's doing (#1525)
+    if go.dropped is not None:  # not carried out by the daemon: where the plate stopped is not the move's doing (#1525)
         return {"outcome": "dropped", "why": go.dropped, "t": round(s.runner.clock.now(), 6)}
     h = s.host
     age = float(np.max(h.sync.local(h.t) - h.enc.t)) if h.enc is not None else math.inf

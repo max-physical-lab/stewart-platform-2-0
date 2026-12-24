@@ -22,6 +22,7 @@ from host.base.refused import is_number
 from host.cal import zerogate
 from host.session import leasing
 from host.session import modegate
+from host.session.basicmodes import cut
 from host.session.policy import CERTIFY_S
 from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
@@ -241,6 +242,7 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
             automodes.rebase(
                 mode, s.runner.next
             )  # the way home starts at the next tick after it is installed (building took seconds)
+            cut(s.host, f"a {p.request.mode} trial took its place")
             s.host.mode = mode
             try:
                 realsessionrec.yield_auto(live, rec, given)
