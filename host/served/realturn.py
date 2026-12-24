@@ -41,6 +41,7 @@ from host.base.linkvocab import LinkError
 from host.safety import continuity as c
 from host.safety import turnres
 from host.safety.turnres import Pick
+from .reboots import Reboots
 
 _LOG = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ class Leg(enum.Enum):
     back       no read, its drive answers (the G474's heartbeat): a reboot can take it, and the operator's reboot is let through
     ambiguous  the G474 named it ambiguous: the host is picking (or has sent) its whole turn
     refused    the host cannot stand behind a whole turn: the reason names what is missing (or what disagreed)
+    boot failed  no read, and the host's reboots of it are used up (host/served/reboots.py): a person's, unless its drive restarts
     unconfirmed  it read again after going silent and no camera angle has confirmed its whole turn yet: the wait names it and the ways out
     resolved   it has an angle and no doubt about its turn (verified against the camera)"""
 
@@ -63,6 +65,7 @@ class Leg(enum.Enum):
     BACK = "back"
     AMBIGUOUS = "ambiguous"
     REFUSED = "refused"
+    BOOT_FAILED = "boot failed"
     UNCONFIRMED = "unconfirmed"
     RESOLVED = "resolved"
 
@@ -71,9 +74,10 @@ class Turns:
     """A waiting session's whole-turn state across its looks: when each leg was last asked (`attempts`), the q_ref the G474 holds for it
     (`applied`, consumed when the leg reads again), the angle a relabel must agree with (`expect`), the legs relabelled and checked (`verified`),
     the refusals the last look said (`refused`: leg -> why) and the set last logged (`said`: logged once per distinct reason; `seen`: the
-    per-leg states last logged)."""
+    per-leg states last logged). `boots`: the reboots the host made for the legs that are not ambiguous."""
 
     def __init__(self) -> None:
+        self.boots = Reboots()
         self.attempts: dict[int, float] = {}
         self.applied: dict[int, float] = {}
         self.expect: dict[int, float] = {}
@@ -128,6 +132,7 @@ def named_legs(machine) -> dict[int, float | None]:
 def states(turns: Turns, st, named: dict[int, float | None]) -> dict[int, tuple[Leg, str]]:
     """Every leg's state at this look (the Status `st`, the legs the G474 names ambiguous (`named`, named_legs), `turns`): leg -> (Leg, the reason, or "")."""
     back = set(st.back or ())
+    gave_up = turns.boots.words()
     out: dict[int, tuple[Leg, str]] = {}
     for leg in range(len(st.q)):
         if math.isfinite(st.q[leg]):
@@ -148,6 +153,8 @@ def states(turns: Turns, st, named: dict[int, float | None]) -> dict[int, tuple[
                 if leg in turns.applied
                 else "named ambiguous: the host is picking its turn",
             )
+        elif leg in gave_up:
+            out[leg] = (Leg.BOOT_FAILED, gave_up[leg])
         elif leg in back:
             out[leg] = (Leg.BACK, "")
         else:
@@ -161,7 +168,7 @@ CAMERA_NEXT = "cal vision-measure"  # one measurement now: its row (`cal vision`
 def waiting_view(s) -> dict | None:
     """What a waiting session says for an agent (frame `power.waiting`, Session.report `waiting`; None: it waits for nothing): the legs that give no read,
     why it waits (`Waiting.why`), each leg that is not resolved with its state and reason (`states`), and `next`: the commands that lead out, which
-    the host cannot run for itself. A leg the camera must pick or verify (ambiguous, unconfirmed, refused) with no fresh camera pose has one: the camera."""
+    the host cannot run for itself (`_ways_out`)."""
     w = s.waiting
     if w is None:
         return None
@@ -174,13 +181,22 @@ def waiting_view(s) -> dict | None:
         for leg, (st, why) in states_.items()
         if st is not Leg.RESOLVED
     }
-    needs = any(st in (Leg.AMBIGUOUS, Leg.UNCONFIRMED, Leg.REFUSED) for st, _ in states_.values())
+    return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": _ways_out(s, {st for st, _ in states_.values()})}
+
+
+def _ways_out(s, found: set[Leg]) -> list[str]:
+    """The commands for the states `found` among the legs. A leg the camera must pick or verify (ambiguous, unconfirmed, refused) with no fresh camera
+    pose has one: the camera. A leg the host's reboots did not bring back has another, first: its drive restarted through the motor supply (off;
+    then `power motor on` is the power steps' own). It takes the hold off every drive, so it is a person's to give."""
+    needs = found & {Leg.AMBIGUOUS, Leg.UNCONFIRMED, Leg.REFUSED}
     out = [CAMERA_NEXT] if needs and camera_crank(s) is None else []
     if not out and s.turns.bad:
         out = [
             CAMERA_NEXT if camera_crank(s) is None else "cal vision-apply"
         ]  # (a read the camera disagrees with: re-zeroed from the camera, with its pose)
-    return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": out}
+    if Leg.BOOT_FAILED in found and s.machine.motor_supply() == "on":
+        out = ["power motor off", *out]
+    return out
 
 
 def next_commands(steps: list[str], waiting: dict | None, back: tuple | None) -> list[str]:
@@ -464,7 +480,7 @@ def said(s, turns: Turns, st) -> list[str]:
         + tuple(turns.bad[leg] for leg in sorted(turns.bad))
         + tuple(turns.unconfirmed[leg] for leg in sorted(turns.unconfirmed))
     )
-    words = _by_reason(words)
+    words = by_reason(words)
     if words != turns.said:
         turns.said = words
         s.log.add("turn_refused", why=list(words))
@@ -485,7 +501,7 @@ def said(s, turns: Turns, st) -> list[str]:
     return list(words)
 
 
-def _by_reason(words: tuple[str, ...]) -> tuple[str, ...]:
+def by_reason(words: tuple[str, ...]) -> tuple[str, ...]:
     """`leg N: reason` lines with each reason once, naming every leg it holds for."""
     legs: dict[str, list[str]] = {}
     for word in words:
