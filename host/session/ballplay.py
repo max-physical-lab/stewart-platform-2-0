@@ -11,8 +11,8 @@ from host.base.policyhooks import Targets, Throws
 
 
 def check(program: Program, policy: object) -> None:
-    """ValueError where a Balance of `policy` cannot run the program: it takes no target or no push, or the program's path leaves the reach or asks more
-    of the plate than the law may (with the numbers). Called before anything moves."""
+    """ValueError where a Balance of `policy` cannot run the program: it takes no target or no push, or the program's path leaves the reach or needs more
+    tilt than the law's cone (with the numbers). Called before anything moves."""
     if not isinstance(policy, Targets) or (program.pushes and not isinstance(policy, Throws)):
         raise ValueError(
             f"test {program.test}: this Balance takes no {'push' if isinstance(policy, Targets) else 'target'}"
