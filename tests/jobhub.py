@@ -26,11 +26,11 @@ import numpy as np
 
 from host.client.api import START, Client
 from host.client.digest import digest
+from tests.emufix import SCALE
 from tests.realws import loaded
 from tests.waiting import Budget
 
 ROOT = Path(__file__).resolve().parents[1]
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s, as the other emulator tests run
 JOURNAL = "jobs.jsonl"  # the move-job contract's journal, in the hub's state directory
 STARTS = (
     "start_trajectory",
