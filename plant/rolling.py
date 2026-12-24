@@ -11,8 +11,10 @@ generalized Maxwell-slip model: Lampaert, Al-Bender, Swevers, ACC 2003; IEEE TAC
 - The give (hw/ball.py `give`): GIVES, elements that have most of the kinetic resistance N·f_k and reach their share of it only after the ball
   has rolled their length. So a ball that turns back is pulled back at first, by a spring that is the weaker the farther it swings.
 - The hold: K = m(1+k)·W² (a center force F moves a rolling ball at F/(m(1+k))), critically damped, µm long. It has what the give leaves of
-  the kinetic resistance (all of it for a ball without give) and grows from there to N·f_s with the logarithm of the time T the ball has lain
-  since it last slipped (contact aging, as dry friction's): log10(1 + T/AGE_S)/AGE_DECADES of the way. A ball laid on the plate has it all.
+  the kinetic resistance (all of it for a ball without give), and rises from there to N·f_s with the time T the ball has lain: the share
+  hw/ball.py `prompt` of the way within ONCE_S, the other by the logarithm of T (contact aging, as dry friction's), log10(1 + T/AGE_S)/AGE_DECADES
+  of it. Slipping, it loses that over WAY and not at the first micrometer: T' = −T·v/WAY, 1 at rest (rate-and-state friction's state: Ruina,
+  J. Geophys. Res. 88, 10359 (1983)). A ball laid on the plate has it all.
 - The relief (hw/ball.py `relief`): the ball is not round, so its center rises and falls by h as it turns: F = −N·∇h, h a sum of waves over
   the ball's own surface at the point it stands on. It gives back what it takes.
 N = m·|g·n| (the quasi-static load: the plate's own acceleration is not in it). f = roll/r, the resistance as a slope: rolling, the ball
@@ -42,18 +44,20 @@ W = 100.0  # rad/s: the hold's natural frequency (W·dt ≤ 0.05)
 GIVES = ((0.30, 0.2), (0.55, 1.0))
 WAVES = 16  # in a relief
 V_LAID = 0.010  # m/s: a ball that touches the plate slower than this was laid on it, and has lain
-# s, and the powers of ten of it that make f_s: 279 rests of the REAL tennis ball (docs/simulation.md)
+# s, and the powers of ten of it that make f_s, of a hold that grows (docs/simulation.md)
 AGE_S, AGE_DECADES = 0.036, 4.1
+ONCE_S = 1e-3  # s: a rest this long is one
+WAY = 3e-4  # m: how far a ball rolls until it has lost the hold of its rest (docs/simulation.md)
 LAID = AGE_S * 10**AGE_DECADES  # s: the age of a ball that holds at f_s
 TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it) rests on it
 PQADR = 6  # HB slot: the plate's free joint's qpos address (plant/impact.py)
-# hits slots after plant/impact.py's: 1 on the plate, else 0; the hold's anchor (m); s since it slipped; the give's anchors (x, y each)
+# hits slots after plant/impact.py's: 1 on the plate, else 0; the hold's anchor (m); its age T (s); the give's anchors (x, y each)
 STATE, AX, AY, AGE, GIVE = 12, 13, 14, 15, 16
 NH = GIVE + 2 * len(GIVES)
 KI = 17  # B slot: plant/impact.py's k
-# B slots after plant/impact.py's (`constants`): the breakaway and the kinetic slope (roll/r); a (slope, length m) of each of the give's elements;
-# the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase, height (m); none for a round ball
-FS, FK, EL = 21, 22, 23
+# B slots after plant/impact.py's (`constants`): the breakaway and the kinetic slope (roll/r); `prompt`; a (slope, length m) of each of the give's
+# elements; the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase, height (m); none for a round ball
+FS, FK, ONCE, EL = 21, 22, 23, 24
 RELIEF = EL + 2 * len(GIVES)
 ROW = 5
 
@@ -70,7 +74,7 @@ def constants(ball: Ball) -> np.ndarray:
         rng = np.random.default_rng(int(ball.relief_seed))
         k, phase = rng.normal(0.0, 1.0 / ball.relief_len, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
         waves = np.column_stack([k, phase, np.full(WAVES, ball.relief * ball.relief_len * math.sqrt(2.0 / WAVES))])
-    return np.array([ball.breakaway / ball.radius, fk, *el, *waves.ravel()])
+    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, *waves.ravel()])
 
 
 def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> None:
@@ -131,14 +135,15 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
         fx, fy = fx - N * f / length * ex, fy - N * f / length * ey
     kinetic = N * (B[FK] - given)
     aged = min(1.0, math.log10(1.0 + (hits[AGE] + dt) / AGE_S) / AGE_DECADES)  # (from 0 it would never begin)
+    aged += B[ONCE] * (min(1.0, hits[AGE] / ONCE_S) - aged)
     lim = kinetic + (N * B[FS] - kinetic) * aged
     ex, ey = x - hits[AX], y - hits[AY]
-    stretch = K * math.sqrt(ex * ex + ey * ey)
-    if stretch > lim:
-        lim = kinetic
-        s = lim / stretch
+    e = math.sqrt(ex * ex + ey * ey)
+    if K * e > lim:
+        s = lim / (K * e)
         ex, ey = ex * s, ey * s
-        hits[AX], hits[AY], hits[AGE] = x - ex, y - ey, 0.0
+        hits[AX], hits[AY] = x - ex, y - ey
+        hits[AGE] /= 1.0 + e * (1.0 - s) / WAY
     else:
         hits[AGE] += dt
     hx, hy = -K * ex - C * vx, -K * ey - C * vy

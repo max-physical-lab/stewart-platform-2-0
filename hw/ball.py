@@ -50,6 +50,7 @@ class Ball:
     mu_s: float = 0.4  # static: MuJoCo's contact friction (rolling, resting)
     roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius (kinetic: plant/rolling.py)
     roll_s: float = 0.0  # m; the resistance a ball that has lain breaks loose from (≥ roll; 0: roll, no breakaway)
+    prompt: float = 1.0  # share of the way from `roll` to `roll_s` there as soon as the ball lies; the other share grows with the time it lies
     give: float = (
         0.0  # m: how far it rolls until all of `roll` resists it, as a spring until then (plant/rolling.py); 0: at once
     )
@@ -96,9 +97,8 @@ BALLS = {
     # Am. J. Phys. 70, 482 (2002), a tennis ball's horizontal restitution ≈ 0 when it grips); μ_s 0.6; Cd 0.55 (Mehta &
     # Pallis 2001, Sports Eng. 4, 177: fuzzy ball, Re 10⁵); contact ~5 ms on a rigid face (Cross 1999, Sports Eng. 2,
     # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
-    # roll 6e-4 m = 1.0°; roll_s 4.2e-3 m = breakaway 7.2°: the REAL ball laid on the plate before a trial left at 6.6–7.2° (12-24). One that
-    # has just stopped goes on at far less (plant/rolling.py AGE_S). give 1.0 mm, relief 0.016 = 0.9° over 4.2 mm: fitted to the REAL ball's
-    # path about its target on 26 tapes of 12-24, half of them held back (docs/simulation.md).
+    # roll 6e-4 m = 1.0°, no breakaway above it: what holds the REAL ball at more than that is its own unevenness. give 1.0 mm, relief 0.028 = 1.6°
+    # over 4.2 mm: from its paths and rests on 34 tapes of 12-24 and 12-25 (docs/simulation.md).
     "tennis": Ball(
         "tennis",
         0.0335,
@@ -109,9 +109,8 @@ BALLS = {
         ex=0.0,
         mu_s=0.6,
         roll=6e-4,
-        roll_s=4.2e-3,
         give=1.0e-3,
-        relief=0.016,
+        relief=0.028,
         relief_len=4.2e-3,
         cd=0.55,
         tau=5.0e-3,
