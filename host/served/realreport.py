@@ -55,6 +55,7 @@ def report(s: Session) -> dict:
         back=st.back,
     )
     waiting = realturn.waiting_view(s)
+    camera = None if s.runner.sensor is None else s.runner.sensor.report()
     # #1285: the runner in use and its daemon's key, in every status
     which = runner_of(s.machine, s.emulator is not None)
     return {
@@ -69,7 +70,7 @@ def report(s: Session) -> dict:
         **hostframe.silence_fields(silence),
         "next": realturn.next_commands(steps, waiting, st.back),
         "waiting": waiting,
-        "mode": s.mode if s.runner.sensor_fault is None else "idle",
+        "mode": s.mode if camera is None or camera["fault"] is None else "idle",
         "pose": np.round(pose, 3).tolist(),
         "lost": s.host.lost,
         "q_deg": np.round(np.degrees(st.q), 3).tolist(),
@@ -77,6 +78,5 @@ def report(s: Session) -> dict:
         "tick": s.runner.jitter(),
         "failed": s.runner.failed,
         "tripped": s.runner.tripped,
-        "camera": None if s.runner.sensor is None else s.runner.sensor.report(),
-        "camera_fault": s.runner.sensor_fault,
+        "camera": camera,
     }
