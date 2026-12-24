@@ -520,3 +520,7 @@ cbl-pair2 cmd cloud/cbl-probe cbl-pair2 sh review/cbl2.sh cc94cacef old:ends 240
 cbl-fam1 cmd cloud/cbl-probe cbl-fam1 sh review/cbl2.sh cc94cacef into 0 1100 leave 0 900 lean 0 900
 cbl-fam2 cmd cloud/cbl-probe cbl-fam2 sh review/cbl2.sh cc94cacef drop 0 1100 hop 0 700 frames 0 1100
 ts-osc cmd cloud/tilt-speed-lab ts-osc uv run python lab/osc.py "today;step1;step1|bias_walk=225;today|bias_walk=225" 12 -o $OUT/r.jsonl
+tv-1 cmd cloud/tilt-speed-lab tv-1 uv run python lab/tilt.py 'step1|bias_still=150;step1|bias_still=100,still_v=120' G1,G2,G6,H1,H6,F6,F8,R 0-39 tennis,rand -j 4 -o $OUT/r.jsonl; uv run python lab/tilt.py 'step1|bias_still=150;step1|bias_still=100,still_v=120' R 0-39 glued -j 4 -o $OUT/r.jsonl
+tv-2 cmd cloud/tilt-speed-lab tv-2 uv run python lab/tilt.py 'step1|bias_still=225;step1|bias_still=150,still_v=120' G1,G2,G6,H1,H6,F6,F8,R 0-39 tennis,rand -j 4 -o $OUT/r.jsonl; uv run python lab/tilt.py 'step1|bias_still=225;step1|bias_still=150,still_v=120' R 0-39 glued -j 4 -o $OUT/r.jsonl
+tv-3 cmd cloud/tilt-speed-lab tv-3 uv run python lab/tilt.py 'step1|quiet=2;step1|bias_still=50' G1,G2,G6,H1,H6,F6,F8,R 0-39 tennis,rand -j 4 -o $OUT/r.jsonl; uv run python lab/tilt.py 'step1|quiet=2;step1|bias_still=50' R 0-39 glued -j 4 -o $OUT/r.jsonl
+tv-4 cmd cloud/tilt-speed-lab tv-4 uv run python lab/tilt.py 'today|bias_still=150;step1|bias_still=150,bias_walk=700' G1,G2,G6,H1,H6,F6,F8,R 0-39 tennis,rand -j 4 -o $OUT/r.jsonl; uv run python lab/tilt.py 'today|bias_still=150;step1|bias_still=150,bias_walk=700' R 0-39 glued -j 4 -o $OUT/r.jsonl
