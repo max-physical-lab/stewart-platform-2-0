@@ -1,0 +1,155 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:45:05.360+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== raises, lost 0.4 s into the trial: ms after the last frame: fault 24, mode stopped 24, trial over 24
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Brake    ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:45:04.421+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== silent, lost 0.4 s into the trial: ms after the last frame: fault 503, mode stopped 503, trial over 503
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:45:05.617+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== silent, lost 0.8 s into the trial: ms after the last frame: fault 516, mode stopped 516, trial over 516
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:45:04.367+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== raises, lost 0.8 s into the trial: ms after the last frame: fault 29, mode stopped 29, trial over 29
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:45:36.196+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== silent, lost 1.5 s into the trial: ms after the last frame: fault 509, mode stopped 509, trial over 509
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+== quiet, lost 0.4 s into the trial: ms after the last frame: fault 5015, mode stopped 5015, trial over 5015
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +4.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +5.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +6.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== quiet, lost 0.8 s into the trial: ms after the last frame: fault 5012, mode stopped 5012, trial over 5012
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +4.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +5.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +6.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== quiet, lost 1.5 s into the trial: ms after the last frame: fault 5007, mode stopped 5007, trial over 5007
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.10 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.30 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.45 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.50 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.55 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +0.60 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +1.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +1.50 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +2.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +3.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +4.00 s: tilt commanded  0.00 deg, mode Balance  ball at None mm from the centre None
+   +5.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+   +6.00 s: tilt commanded  0.00 deg, mode Hold     ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
