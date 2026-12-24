@@ -1,0 +1,172 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:39:34.976+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+Exception in thread rt-sync:
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/local/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+    fn()
+    ~~^^
+  File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 265, in _loop
+    self.forward_mode()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 110, in forward
+    _forward(self)
+    ~~~~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 507, in forward_mode
+    mode, send_hold, pose_vec, start_mode, stream, new_stream = self.decide_forward_mode()
+                                                                ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 497, in decide_forward_mode
+    pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
+                                  ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/session/modes.py", line 179, in pose
+    state = self._given(t, dt)
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 100, in given
+    return _given(self, t, dt) if self.ending or not SW.on else SW.given(self, t)
+                                                                ~~~~~~~~^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 89, in given
+    self._hit(t)
+    ~~~~~~~~~^^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 56, in _hit
+    self.at_fire()
+    ~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 445, in <lambda>
+    at_fire = lambda: setattr(b.s.runner.sensor, "fault", "RuntimeError: pulled by the review")  # noqa: E731
+                      ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: property 'fault' of 'RealSensor' object has no setter
+fatal: the host died: AttributeError: property 'fault' of 'RealSensor' object has no setter
+sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 633, in drive
+    row = natural_case(b, x, int(y)) if kind == "natural" else swing_case(b, kind, float(x), y)
+                                                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 452, in swing_case
+    assert SW.event.wait(120), "the swing never fired"
+           ~~~~~~~~~~~~~^^^^^
+AssertionError: the swing never fired
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 633, in drive
+    row = natural_case(b, x, int(y)) if kind == "natural" else swing_case(b, kind, float(x), y)
+                                                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 429, in swing_case
+    b.ready()
+    ~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 329, in ready
+    self.cl.claim()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 273, in claim
+    self.command(
+    ~~~~~~~~~~~~^
+        self._claim_msg(),
+        ^^^^^^^^^^^^^^^^^^
+        until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        timeout=timeout,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 329, in command
+    self._call(self._ws.send_str(json.dumps(msg)))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 140, in _call
+    return asyncio.run_coroutine_threadsafe(coro, self._loop).result(timeout)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/aiohttp/client_ws.py", line 300, in send_str
+    await self._writer.send_frame(
+        data.encode("utf-8"), WSMsgType.TEXT, compress=compress
+    )
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/aiohttp/_websocket/writer.py", line 79, in send_frame
+    raise ClientConnectionResetError("Cannot write to closing transport")
+aiohttp.client_exceptions.ClientConnectionResetError: Cannot write to closing transport
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 633, in drive
+    row = natural_case(b, x, int(y)) if kind == "natural" else swing_case(b, kind, float(x), y)
+                                                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 429, in swing_case
+    b.ready()
+    ~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 329, in ready
+    self.cl.claim()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 273, in claim
+    self.command(
+    ~~~~~~~~~~~~^
+        self._claim_msg(),
+        ^^^^^^^^^^^^^^^^^^
+        until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        timeout=timeout,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 329, in command
+    self._call(self._ws.send_str(json.dumps(msg)))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 140, in _call
+    return asyncio.run_coroutine_threadsafe(coro, self._loop).result(timeout)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/aiohttp/client_ws.py", line 300, in send_str
+    await self._writer.send_frame(
+        data.encode("utf-8"), WSMsgType.TEXT, compress=compress
+    )
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/aiohttp/_websocket/writer.py", line 79, in send_frame
+    raise ClientConnectionResetError("Cannot write to closing transport")
+aiohttp.client_exceptions.ClientConnectionResetError: Cannot write to closing transport
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 633, in drive
+    row = natural_case(b, x, int(y)) if kind == "natural" else swing_case(b, kind, float(x), y)
+                                                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 429, in swing_case
+    b.ready()
+    ~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 329, in ready
+    self.cl.claim()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 273, in claim
+    self.command(
+    ~~~~~~~~~~~~^
+        self._claim_msg(),
+        ^^^^^^^^^^^^^^^^^^
+        until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        timeout=timeout,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 329, in command
+    self._call(self._ws.send_str(json.dumps(msg)))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/host/client/api.py", line 140, in _call
+    return asyncio.run_coroutine_threadsafe(coro, self._loop).result(timeout)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/aiohttp/client_ws.py", line 300, in send_str
+    await self._writer.send_frame(
+        data.encode("utf-8"), WSMsgType.TEXT, compress=compress
+    )
+  File "/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/aiohttp/_websocket/writer.py", line 79, in send_frame
+    raise ClientConnectionResetError("Cannot write to closing transport")
+aiohttp.client_exceptions.ClientConnectionResetError: Cannot write to closing transport
