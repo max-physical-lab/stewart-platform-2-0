@@ -12,14 +12,14 @@ from host.safety.powerrules import HELD_HINTS
 from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
-from tests.emufix import powered, restart_keeper
+from tests.emufix import SCALE, powered, restart_keeper
 
 
 @pytest.fixture
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"seed": 3}), prepare=False, continuity=True)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3}), prepare=False, continuity=True)
     try:
         yield s
     finally:

@@ -18,7 +18,7 @@ from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN
 from tests.calfixtures import board_calibrated, verify_zeros
-from tests.emufix import powered, restart_keeper, wait_booted
+from tests.emufix import SCALE, powered, restart_keeper, wait_booted
 from tests.waiting import holds_within
 
 ALL = 0x3F  # == host.link.wire.QOK_ALL
@@ -30,7 +30,7 @@ def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     s = Session.open(
-        machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
+        machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
     )
     try:
         yield s

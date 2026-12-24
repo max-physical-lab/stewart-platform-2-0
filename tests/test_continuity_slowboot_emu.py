@@ -10,7 +10,7 @@ from host.emu.board import Board
 from host.machine.machine import check_enable
 from host.served.realsession import Session
 from host.session import machsel
-from tests.emufix import powered, wait_booted
+from tests.emufix import SCALE, powered, wait_booted
 
 TRUTH3 = math.radians(1.4)
 
@@ -24,7 +24,7 @@ def emu(request, tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     s = Session.open(
-        machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
+        machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
     )
     try:
         yield s
