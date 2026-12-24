@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+SELECTED_BY = ("firmware/g474/src/*.c",)
+
 SRC = Path(__file__).resolve().parent.parent / "firmware" / "g474" / "src"
 SPIN = re.compile(r"\bfor\s*\(\s*;\s*;\s*\)|\bwhile\s*\(\s*(?:1|true)\s*\)")
 ALLOWED = {  # (file, function): why a spin is fine there

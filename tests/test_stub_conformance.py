@@ -13,6 +13,7 @@ from pathlib import Path
 from tests import livestub
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("tests/*.py",)
 LIVE = ("host/served/reallive.py", "RealLive")
 STUBS = {  # builder in tests/livestub.py -> the product file and class it stands for
     "live_stub": LIVE,

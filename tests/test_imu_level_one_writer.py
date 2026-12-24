@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SELECTED_BY = ("*.py",)
 OWNER = "host/cal/imucal.py"
 KEY = "level_rad"
 

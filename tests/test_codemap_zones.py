@@ -12,6 +12,7 @@ from pathlib import Path
 from tests.helpers import tracked
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.cjs", "*.c", "*.h", "*.rs", "*.sh", "*.css", "*.html")
 CONFIG = ROOT / ".github" / "codemap.toml"
 
 
@@ -33,6 +34,7 @@ def outside_every_zone(files: list[str], config: dict) -> list[str]:
 
 def test_every_tracked_code_file_is_in_a_codemap_zone() -> None:
     config = tomllib.loads(CONFIG.read_text())
+    assert {f"*{e}" for e in config["extensions"]} == set(SELECTED_BY), "SELECTED_BY names the globs codemap reads"
     files = tracked(*config["extensions"])
     assert files, "no tracked code files found: the check would pass vacuously"
     assert outside_every_zone(files, config) == [], "add these to a [[zone]] in .github/codemap.toml"

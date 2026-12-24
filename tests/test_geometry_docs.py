@@ -8,6 +8,8 @@ import subprocess
 from core import paths
 from core.rig import rig_of
 
+SELECTED_BY = ("*.md", "*.py")
+
 DOCS = ("README.md", "CLAUDE.md", "docs/hardware/lessons-from-1.0.md")
 CAD_CRANK = re.compile(r"68\.8(?!\d)|68\.80+(?!\d)")  # 68.8, 68.80, 68.800: the CAD's crank (cad/hardware.json note)
 EXEMPT_DIRS = ("tests/", "bench/", "web/assets/")  # fixtures and recorded data quote whatever they were run with

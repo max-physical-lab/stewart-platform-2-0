@@ -11,6 +11,7 @@ from host.base.eventlog import EventLog
 from tests.machinestub import MachineStub
 
 ROOT = Path(__file__).resolve().parents[1]
+SELECTED_BY = ("host/*.py",)
 
 
 def test_the_sessions_calibration_is_the_machines():

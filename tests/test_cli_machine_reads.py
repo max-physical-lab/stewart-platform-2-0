@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SELECTED_BY = ("tools/*.sh", "tools/*.py", "deploy/*.sh", "deploy/*.py")
 INVOKES = re.compile(
     r"""-m["',\s]+host\.client(?![.\w])"""
 )  # the command line itself (not `host.client.keeper`, not an import)

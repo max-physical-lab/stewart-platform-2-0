@@ -13,6 +13,8 @@ from tests.classfacts import class_bodies, class_heads
 from tests.helpers import tracked
 from tests.scanfacts import scan
 
+SELECTED_BY = ("core/*.py", "kin/*.py", "source/*.py")
+
 OWNER = """
 ALLOWED = {"a.py": 1}
 def count(rel, tree):

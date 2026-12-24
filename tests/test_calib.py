@@ -15,6 +15,8 @@ from host.rules.opening import Opening
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
 
+SELECTED_BY = ("host/*.py", "ident/*.py", "vision/*.py", "tests/*.py")
+
 GOOD = {
     "version": 1,
     "legmap": [2, 1, 3, 4, 5, 6],

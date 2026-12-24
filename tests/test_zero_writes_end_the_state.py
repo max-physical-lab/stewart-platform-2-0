@@ -18,6 +18,7 @@ from tests.doubtrecorder import doubt_recorder
 from tests.livestub import session_stub
 
 ROOT = Path(__file__).resolve().parents[1]
+SELECTED_BY = ("host/*.py",)
 DOUBT_ATTRS = ("zeros_unverified", "zeros_injected")  # a doubt of the zeros (host/rules/zeros.py)
 # (file, function) -> why its writes need no end: the emulator and the simulator never take the state; a fresh session has no proof yet
 EXEMPT: dict[tuple[str, str], str] = {

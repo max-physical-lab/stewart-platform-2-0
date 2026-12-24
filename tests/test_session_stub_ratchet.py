@@ -9,6 +9,7 @@ from typing import Any
 from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("tests/*.py",)
 
 
 def _callee(f: ast.expr) -> str:

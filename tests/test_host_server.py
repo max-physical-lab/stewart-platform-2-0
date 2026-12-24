@@ -6,6 +6,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from host.server import make_app
 
+SELECTED_BY = ("web/*.html", "web/vendor/*.js")
+
 
 def test_every_request_is_guarded_the_pages_files_and_runs_too():
     """hwc.serve.access guards the whole app (the static files and /runs/ skipped the check once):

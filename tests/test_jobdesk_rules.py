@@ -12,6 +12,8 @@ import pytest
 
 from core import paths
 
+SELECTED_BY = ("tests/test_*.py",)
+
 _spec = importlib.util.spec_from_file_location("stages", paths.ROOT / "tools" / "stages.py")
 assert _spec and _spec.loader
 stages = importlib.util.module_from_spec(_spec)

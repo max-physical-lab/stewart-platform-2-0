@@ -13,6 +13,8 @@ import pytest
 
 from tests.test_g474_halt import code, functions
 
+SELECTED_BY = ("firmware/g474/*.[ch]",)
+
 G474 = Path(__file__).resolve().parent.parent / "firmware" / "g474"
 
 

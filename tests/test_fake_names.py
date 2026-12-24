@@ -17,6 +17,7 @@ from tests.scanfacts import scan
 from tests.test_stub_conformance import class_def, surface_of
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("tests/*.py",)
 MACHINES = [  # what a served session drives: the protocols and the classes behind them
     ("host/machine/machine.py", "MachineView"),
     ("host/machine/machine.py", "ServedMachine"),

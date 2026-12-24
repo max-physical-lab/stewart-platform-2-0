@@ -17,8 +17,9 @@ from tests import helpers
 from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py", "*.c", "*.h", "*.js", "*.mjs", "*.sh")
 SELF = "tests/test_plan_ids.py"
-SUFFIXES = (".py", ".c", ".h", ".js", ".mjs", ".sh")
+SUFFIXES = tuple(g.removeprefix("*") for g in SELECTED_BY)
 
 # A plan id: a letter from the plan's families and a number, optionally one suffix letter (A30a); or the retired plan's name.
 PLAN_ID = re.compile(r"(?<![A-Za-z0-9_])(?:[DWMA]\d{1,3}[a-z]?|unify-plan)(?![A-Za-z0-9_])")

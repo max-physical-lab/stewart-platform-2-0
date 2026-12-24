@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("web/*.js", "web/vendor/three/*")
 VENDOR = ROOT / "web" / "vendor" / "three"
 # not vendored bytes: the sums file itself, and macOS's Spotlight opt-out marker a machine drops into build/ dirs (.git/info/exclude, never shipped)
 LOCAL = frozenset({"SHA256SUMS", ".metadata_never_index"})
