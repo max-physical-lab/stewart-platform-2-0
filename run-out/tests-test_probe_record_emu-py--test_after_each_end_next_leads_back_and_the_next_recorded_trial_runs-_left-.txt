@@ -1,0 +1,89 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:49:36.453+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_ test_after_each_end_next_leads_back_and_the_next_recorded_trial_runs[_left] __
+
+end = <function _left at 0x7ff413f932e0>
+
+    @pytest.mark.parametrize("end", [_stop, _idle, _release, _motor_off, _park, _reset, _left, _move, _fails])
+    def test_after_each_end_next_leads_back_and_the_next_recorded_trial_runs(end):
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                try:
+                    await _trial(cl, live, "one")
+                    v = await view(cl)
+                    assert v["busy"] and v["recording"]["name"] == "one", v
+                    await end(cl, live)
+                    await until(lambda: live.recs.recording is None and live.trials.trial is None, 30)
+                    got = await off_loop(cl.wait_recorded, "one", 180.0)
+                    await until(lambda: isinstance(live.session.host.mode, Hold) or live.session.status().state != "on", 60)
+                    v = await view(cl)
+                    verdicts = [t["ended"] for t in cl.trials if t["run"] == "one"]
+                    say(end=end.__name__, ended=got["ended"], tape=_tape_end("one"), verdicts=verdicts, power=v["power"], mode=v["mode"], busy=v["busy"], next=v["next"], fault=v["fault"], waiting=v.get("waiting"))
+                    assert len(verdicts) == 1 and verdicts[0] == got["ended"] == _tape_end("one")
+                    assert not v["busy"] and v["recording"] is None, v
+                    did = await follow(cl)
+                    say(end=end.__name__, followed=did)
+                    for _ in range(3):
+                        try:
+                            await _trial(cl, live, "two")
+                            break
+                        except hc.Refused as e:
+                            say(end=end.__name__, refused=str(e))
+                            await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+                    assert live.trials.trial.record == "two"
+                    await off_loop(cl.command, {"type": "mode", "mode": "idle"})
+                    await _ended(cl, "two", "stopped")
+                finally:
+                    await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_probe_record_emu.py:135: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_probe_record_emu.py:111: in go
+    await end(cl, live)
+tests/test_probe_record_emu.py:84: in _left
+    await until(lambda: live.trials.trial is None, 60)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function _left.<locals>.<lambda> at 0x7ff413d37880>, timeout = 60
+
+    async def until(pred, timeout=10.0):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:151: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_probe_record_emu.py::test_after_each_end_next_leads_back_and_the_next_recorded_trial_runs[_left]
+1 failed in 90.89s (0:01:30)

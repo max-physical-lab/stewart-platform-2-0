@@ -1,0 +1,75 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:52:13.304+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_________ test_what_takes_a_trials_place_ends_it_and_its_tape_says_so __________
+
+    def test_what_takes_a_trials_place_ends_it_and_its_tape_says_so():
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                try:
+                    await _trial(cl, live, "one")
+                    home = live.session.ready()[0].home.tolist()
+                    await off_loop(cl.command, {"type": "move", "target": home, "legs": None})
+                    await _ended(cl, "one", "a move took its place")
+                    await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+                    await _trial(cl, live, "two")
+                    await _trial(cl, live, "three")
+                    await _ended(cl, "two", "a balance trial took its place")
+                    await off_loop(cl.command, {"type": "park"})
+                    await _ended(cl, "three", "a park took its place")
+                    assert live.trials.trial is None and live.recs.recording is None
+                finally:
+                    await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_run_replaced_emu.py:80: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_run_replaced_emu.py:75: in go
+    await _ended(cl, "three", "a park took its place")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cl = <host.client.api.Client object at 0x7f23f5ca7a10>, name = 'three'
+why = 'a park took its place'
+
+    async def _ended(cl, name: str, why: str) -> None:
+        got = await off_loop(cl.wait_recorded, name, 180.0)
+>       assert got["ended"] == why, got
+E       AssertionError: {'name': 'three', 'type': 'recorded', 'path': '/tmp/pytest-of-root/pytest-113/test_what_takes_a_trials_place0/runs/three.json', 'samples': 606, ...}
+E       assert 'a move took its place' == 'a park took its place'
+E         
+E         - a park took its place
+E         ?   ^^^^
+E         + a move took its place
+E         ?   ^^^^
+
+tests/test_run_replaced_emu.py:55: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced_emu.py::test_what_takes_a_trials_place_ends_it_and_its_tape_says_so
+1 failed in 46.16s

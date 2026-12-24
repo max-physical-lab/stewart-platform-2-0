@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:51:04.058+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"plan": {"type": "planned", "to": 2, "T": 0.2028241841126713, "Tmin": 0.12169451046760278, "binding": {"kind": "accel", "leg": 0, "tau": 0.20390425936807752}, "dry": true}}
+PROBE {"late": 0.05, "move": "sent", "ended": "done", "verdicts": ["done"], "tape": "done"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 57.68s

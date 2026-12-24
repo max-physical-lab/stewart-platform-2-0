@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:51:25.283+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+PROBE {"putdown": "not run: the machine moved while it was certified", "ended": "done", "told": {"type": "trial", "stage": "S2", "mode": "balance", "ended": "done", "ok": true, "run": "one", "checks": [{"name": "ended", "value": "done", "limit": "done", "ok": true}, {"name": "secs", "value": 12.0, "limit": ">= 10 s", "ok": true}, {"name": "overrun", "value": 0.4019, "limit": "<= 0.75 %", "ok": true}, {"name": "lost", "value": false, "limit": "none", "ok": true}, {"name": "seen after first sight", "value": 1.0, "limit": ">= 0.80", "ok": true}, {"name": "LOST resets after sight", "value": 0, "limit": "0", "ok": true}, {"name": "ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)", "value": 5.992, "limit": ">= 3 s within 20 mm, in the second half", "ok": true}]}, "put_down": false, "tape": "done"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 96.33s (0:01:36)
