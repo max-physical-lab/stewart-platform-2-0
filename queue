@@ -132,7 +132,6 @@ mut-h-2 cmd cloud/modes-h-mutants mut-h-2 uv run python tools/mutants_h.py push-
 path-same cmd cloud/mode-path-check path-same sh review-scripts/path/same.sh $OUT
 path-mutants cmd cloud/mode-path-check path-mutants sh review-scripts/path/mutants.sh $OUT
 budget3-suite cmd fix-budget budget3-suite sh tools/rust-test.sh > $OUT/suite.txt 2>&1; echo rc=$? >> $OUT/suite.txt
-edge-light1 cmd law-edge-lab edge-light1 PYTHONPATH=.:lab uv run python lab/battery.py "" new,old 0.0,0.01 > $OUT/bat.txt 2>&1
 unk-g-0-4 cmd train-balance unk-g-0-4 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-4 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 unk-g-5-9 cmd train-balance unk-g-5-9 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 5-9 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 unk-g-10-14 cmd train-balance unk-g-10-14 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 10-14 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
