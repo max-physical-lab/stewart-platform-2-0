@@ -304,7 +304,7 @@ class Balancer:
         if on is not None and math.dist(est["pos"], on.at(tau)[0]) > ON_WAY_MM:
             on = None
         # (the same target told again: the way to it goes on, unless it is a throw's, which would not stop there)
-        if on is None or on.thrown or not np.array_equal(on.target, self.r):
+        if on is None or on.thrown or on.target is None or not np.array_equal(on.target, self.r):
             on = on and onward(on, tau, self.r, a_max, j_max, self.spec.plan_v)
             self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0, self.walked = t, None

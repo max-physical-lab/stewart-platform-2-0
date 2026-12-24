@@ -115,7 +115,7 @@ def check(p: Path, a_cap: float, w_cap: float, dw: float = math.inf, reach: floa
     r, v, a = p.at(t)
     j = np.gradient(a, GRID_S, axis=0)
     asks = {"reach": r, "speed": v, "accel": a, "jerk": j, "jerk_rate": np.gradient(j, GRID_S, axis=0)}
-    most = {name: float(np.hypot(*x.T).max()) for name, x in asks.items()}
+    most = {name: float(np.hypot(x[:, 0], x[:, 1]).max()) for name, x in asks.items()}
     for name, cap, unit, what in (
         ("reach", reach, "mm", "from the centre, past the reach"),
         ("accel", a_cap, "mm/s²", "of acceleration, more than the tilt cap gives"),
