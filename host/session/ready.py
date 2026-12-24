@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import math
 
-import numpy as np
-
 from host.link import wire
 from host.base.linkvocab import LinkError
 from host.base.linkvocab import Status
+from host.safety.powerview import fastest_crank
 from host.safety.powerrules import REST  # rad/s of crank: at rest (the firmware's, fw_cfg.h); its one definition
 
 
@@ -40,8 +39,9 @@ def missing(st: Status, enc, lost: str | None) -> list[str]:
         out.append(f"legs {bad} (no valid encoder read: is the motor power on?)")
     if enc is None:
         out.append("the clock map (no status ingested by the host yet)")
-    elif np.abs(enc.qd).max() > REST:
-        out.append("the platform at rest (an enable would be refused: it is moving)")
+    elif (speed := fastest_crank(enc)) is not None and speed > REST:
+        seen = "its speed is not known until every leg is read twice" if math.isinf(speed) else "it is moving"
+        out.append(f"the platform at rest (an enable would be refused: {seen})")
     return out
 
 
