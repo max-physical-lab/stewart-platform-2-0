@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+    PROBE P4 none | T 1.63 | host hold after 4.414 s | commanded z at rest after 4.164 s, rose 15.0 mm | state on | moved done | failed None | trips 0 | zeros sent 2
+unchanged tests/test_cal_sync.py 0 10 passed, 1 warning in 19.51s
+unchanged tests/test_stop_rests.py 0 15 passed, 5 deselected in 1.08s
+unchanged tests/test_rtrun_host_died.py 0 9 passed, 8 warnings in 89.59s (0:01:29)
+unchanged tests/test_cz1_probe.py 0 1 passed, 15 deselected in 24.83s
