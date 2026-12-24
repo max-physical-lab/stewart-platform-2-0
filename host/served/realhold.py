@@ -263,6 +263,15 @@ def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None, mo
     return f"because the machine left `on`: {st.fault or st.state}"
 
 
+def camera_lost(live, s) -> str | None:
+    """Why the trial under way is over before its time: the camera it holds stopped, and the tick has stopped its mode for it (realsensor.py
+    poll_sensor). None: none. Its end lets go of the broken view, so the next look or run opens a new one (#1970). Under the runner's lock."""
+    tr, camera = live.trials.trial, s.runner.sensor
+    if tr is None or tr.over(s.host.t) or camera is None or camera.fault is None or not isinstance(s.host.mode, Hold):
+        return None
+    return f"the camera stopped: {camera.fault}"
+
+
 def go_over(live, s, go: realmove.Go, by, lost: bool, trial_over: bool) -> None:
     """The watchdog's pass on a Go that has run its length. A park's is released at the park pose (realpark.settle; before `lost`: a page that asked
     to park and left still gets it parked). A move is held where the plate has arrived (realmove.settle, #1536), the page that left told so; a move
@@ -303,13 +312,14 @@ def watch(live) -> None:
             trip = _new_trip(s.runner)
             dropped = daemon_dropped(s.machine, s.runner, m)
             late = s.runner.command_age.take(m)
+            blind = camera_lost(live, s)
             lost, trial_over = _level_first(s, live.trials.meter, lost, running, trial_over)
             s.drive_hold.watch(s.host, s.clock.now())
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return
         if (
-            why := broken(s, trip, cut, by, live.started_hold, m) or dropped or late
+            why := broken(s, trip, cut, by, live.started_hold, m) or dropped or late or blind
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)

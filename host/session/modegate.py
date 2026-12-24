@@ -109,9 +109,9 @@ class Readiness(TypedDict):
 
 
 class SensorLike(Protocol):
-    """The camera the readiness reads (host/served/rtrun.py): its fault (truthy when dead) and its state word."""
+    """The camera the readiness reads (host/served/realsensor.py): its state word, and why it is dead (None: it is not)."""
 
-    fault: object
+    fault: str | None
     state: str
 
 
@@ -164,6 +164,7 @@ class Snapshot:
     busy: bool = False  # a script is running
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
     camera: str = "none"  # none | idle | opening | live | stale | dead | slow  (idle, opening: a camd camera a ball run opens, host/served/realsensor.py)
+    camera_why: str | None = None  # why it is dead, None when it is not
     ball: str = BENCH
     stage_max: str | None = (
         None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
@@ -254,7 +255,8 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     if (
         spec is not None and "camera" in spec.needs and camera_on and snap.camera not in ("live", "idle", "opening")
     ):  # only a mode that uses it (modereg needs)
-        out.append(_missing("camera", f"camera is {snap.camera}"))  # Balance without one is S1; Stream never needs it
+        why = f"camera is {snap.camera}" + ("" if snap.camera_why is None else f": {snap.camera_why}")
+        out.append(_missing("camera", why))  # Balance without one is S1; Stream never needs it
     if mode in BALLS and snap.ball not in BALLS[mode]:
         out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))
     if mode in TILT_MODES and snap.tilt_cap is None:
@@ -334,7 +336,8 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
         lost=_pose_lost(s.host),
         busy=_busy(s),
         steps=steps,
-        camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
+        camera="none" if sensor is None else sensor.state,
+        camera_why=None if sensor is None else sensor.fault,
         ball=s.ball,
         planner=twin is not None,
         tilt_cap=cap,
