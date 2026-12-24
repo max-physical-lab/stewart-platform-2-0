@@ -201,7 +201,7 @@ def test_the_files_hold_the_stretch_and_its_start_and_end(tmp_path, monkeypatch)
     rec.tap.machine = resting_machine()
     for k in range(1000):
         t = k / 10
-        rec.tap.record_tick(t, 0.0, np.full(6, k), np.zeros(6), np.zeros(6), np.zeros(6))
+        rec.tap.record_tick(t, 0.0, np.full(6, k), np.zeros(6), np.zeros(6), np.zeros(6), float("nan"))
         rec.tap.frame_seen(t, None if k % 2 else np.full((3, 2), float(k)), t, None)
         rec.sent.append((t, np.full(6, k)))
     rec.events = [{"t": t, "kind": n} for t, n in ((0.0, "rec_start"), (1.0, "esp"), (51.0, "move"), (99.0, "rec_end"))]

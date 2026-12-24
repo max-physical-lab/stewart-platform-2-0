@@ -8,6 +8,7 @@ TAPE: a tape file, a record name of this state dir, or a pattern of record names
 (host/base/tracking.py rail_score; each is a dropped ball). Distances are from the target in force (the centre until the
 tape's first `target` line). A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
 when it next rests inside BALL_REST. Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
+Lag: how old the command the plate was following was (the tape's `aim_age_ms`), against the most the law allows (the tape's `law`).
 Stalls and faults come from the link log of the hub that ran the tape. Figures: bench/ballplots.py. The video's frames are joined to the tape's
 by the one constant between camd's `mono` and the tape's `t_exp`."""
 
@@ -290,6 +291,30 @@ def _spread(values: list[float]) -> dict[str, float]:
     )
 
 
+def lag(run: RunLog, law: dict[str, Any], t0: float, t1: float) -> tuple[ballplots.Lag | None, dict[str, Any] | None]:
+    """The age of the command the plate was following between host times t0 and t1: the line of the figure, and its numbers (ms): median, p95, max,
+    and against the law's bound (`allowed`; None: a tape whose law kept none) the whole time over it and its longest stretch (s). (None, None): the
+    tape kept no age, or no pose stream was followed."""
+    if run.aim_age_ms is None:
+        return None, None
+    k = (run.tick_t >= t0) & (run.tick_t <= t1) & np.isfinite(run.aim_age_ms)
+    if not k.any():
+        return None, None
+    t, ms, allowed = run.tick_t[k] - t0, run.aim_age_ms[k], law.get("max_command_age_ms")
+    numbers: dict[str, Any] = {
+        "median_ms": round(float(np.median(ms)), 1),
+        "p95_ms": round(float(np.percentile(ms, 95)), 1),
+        "max_ms": round(float(ms.max()), 1),
+        "allowed_ms": allowed,
+    }
+    if allowed is not None:
+        over = np.r_[False, ms > allowed, False]
+        first, last = np.flatnonzero(over[1:] & ~over[:-1]), np.flatnonzero(over[:-1] & ~over[1:]) - 1
+        spans = t[last] - t[first]
+        numbers |= {"over_s": round(float(spans.sum()), 2), "over_longest_s": round(float(spans.max(initial=0.0)), 2)}
+    return ballplots.Lag(t, ms, allowed), numbers
+
+
 def _every(docs: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
     """The entries of every run's list at `keys` (a run without it has none)."""
     out: list[dict[str, Any]] = []
@@ -298,6 +323,11 @@ def _every(docs: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
             d = d.get(key, {})
         out += d.get(keys[-1], [])
     return out
+
+
+def _oldest(doc: dict[str, Any]) -> float | None:
+    """The oldest command one run's plate followed (ms); None: its tape kept no age."""
+    return (doc.get("lag") or {}).get("max_ms")
 
 
 def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -316,6 +346,7 @@ def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
         "peak_mm": _spread([r["peak_mm"] for r in each if r["peak_mm"] is not None]),
         "seen_pct": [d["seen_pct"] for d in docs],
         "detector_jumps": sum(d["detector_jumps"] for d in docs),
+        "lag_max_ms": [_oldest(d) for d in docs],
         "pushes": {"n": len(ev), "rested": len(rested), "back_s": _spread(rested)},
         "steps": {"n": len(moves), **tracking.step_totals(moves)},
         "steps_undisturbed": {"n": len(clean), **tracking.step_totals(clean)},
@@ -358,7 +389,8 @@ def analyse(
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
     rail = tracking.rail_score(t[ok], xy[ok])
-    doc = {"tape": file.name, "rail": rail, **summary(t, off, pose, [m[0] - t[0] for m in marks])}
+    line, late = lag(run, tape.run_meta(document.header).get("law") or {}, float(t[0]), float(t[-1]))
+    doc = {"tape": file.name, "rail": rail, **summary(t, off, pose, [m[0] - t[0] for m in marks]), "lag": late}
     kicks = outside_force(t, xy, pose, rig["platform"]["radius"] - radius_mm) - t[0]
     kicks = kicks[kicks >= 0.5]  # (at the start the ball may be rolling in and the plate leaving home)
     doc["outside_s"] = episodes(kicks)
@@ -368,7 +400,7 @@ def analyse(
         doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
         doc["steps"] = goal_steps(t, xy, marks, kicks)
     add_stalls(doc, document.events, t)
-    return ballplots.Run(file.name.split(".")[0], float(t[0]), ts, r, doc), (
+    return ballplots.Run(file.name.split(".")[0], float(t[0]), ts, r, doc, line), (
         t,
         xy,
         off,
@@ -446,7 +478,7 @@ def write_run(
     t, xy, off, pose, pixels = data
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(run.doc, indent=1) + "\n")
-    ballplots.distance(t, np.hypot(*off.T), _tilt(pose), run.doc, out / "distance.png")
+    ballplots.distance(t, np.hypot(*off.T), _tilt(pose), run.doc, out / "distance.png", run.lag)
     video = video or paths.board_dir() / camd_name(run.name)
     if (video / "video.avi").exists():
         ballvideo.annotate(video, t, xy, pose, pixels, out)

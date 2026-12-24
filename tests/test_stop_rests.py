@@ -41,7 +41,9 @@ class _Setpoints:
         self.pose: list[np.ndarray] = []
         self.q: list[np.ndarray] = []
 
-    def record_tick(self, t: float, theta: float, q: Any, setpoint: Any, stamp: Any, read_q: Any) -> None:
+    def record_tick(
+        self, t: float, theta: float, q: Any, setpoint: Any, stamp: Any, read_q: Any, aim_age_ms: float
+    ) -> None:
         self.q.append(np.degrees(np.asarray(q, float)))
         self.pose.append(np.asarray(setpoint, float))
         self.t.append(t)
