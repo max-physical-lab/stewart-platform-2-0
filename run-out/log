@@ -1,0 +1,19 @@
+==> /tmp/run/sp-c/test_balance_control.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......                                                                  [100%]
+7 passed in 58.87s
+
+==> /tmp/run/sp-c/test_balance_envelope.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                    [100%]
+5 passed in 25.10s
+
+==> /tmp/run/sp-c/test_balance_reference.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.................................................................        [100%]
+65 passed in 28.17s
+
+==> /tmp/run/sp-c/test_command_age.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....................                                                    [100%]
+21 passed in 1.18s
