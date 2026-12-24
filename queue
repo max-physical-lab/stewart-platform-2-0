@@ -261,4 +261,3 @@ rc1-mut0 cmd cloud/rcalm1-tools rc1-mut0 sh review-scripts/rcalm1/run.sh mut 0:1
 rc1-mut1 cmd cloud/rcalm1-tools rc1-mut1 sh review-scripts/rcalm1/run.sh mut 19:40
 rc1-emu cmd cloud/rcalm1-tools rc1-emu sh review-scripts/rcalm1/run.sh emu
 rc1-emu-main cmd cloud/rcalm1-main rc1-emu-main sh review-scripts/rcalm1/run.sh emu
-cord-fix cmd cloud/calm-order cord-fix export SP2_NO_JOBDESK="cloud session: no jobdesk"; printf "%s\n" tests/test_require_on_settle.py tests/test_realpowerup.py tests/test_move_jobs.py tests/test_move_save_window.py tests/test_recovery_replan.py tests/test_g474c_real.py tests/test_real_stop_modes.py tests/test_rtclient_e2e.py tests/test_playground_emu.py tests/test_routine_emu.py tests/test_cmachine_enable_emu.py tests/test_continuity_emu.py tests/test_real_emu.py | xargs -P2 -I{} sh -c "sh tools/test-one.sh {} > \$OUT/\$(basename {}).log 2>&1; echo {} rc=\$? >> \$OUT/table.txt"; cat $OUT/table.txt; ! grep -v "rc=0" $OUT/table.txt
