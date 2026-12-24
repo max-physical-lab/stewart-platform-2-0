@@ -1,3 +1,9 @@
+calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
+calm-after cmd cloud/calm-new calm-after sh review-scripts/calm/after.sh 20
+calm-r1 shard calm-ball 1 4
+calm-r2 shard calm-ball 2 4
+calm-r3 shard calm-ball 3 4
+calm-r4 shard calm-ball 4 4
 path-lmut2 cmd cloud/path-ladder-check path-lmut2 sh review-scripts/ladder/mutants.sh $OUT
 calm-table cmd cloud/calm-new calm-table sh review-scripts/calm/table.sh 20
 lad-lint4 cmd path-ladder lad-lint4 npm run lint > $OUT/lint.txt 2>&1
