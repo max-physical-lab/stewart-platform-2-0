@@ -1,0 +1,57 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 52 of the 312 files mode-path reaches, 4 at a time
+RED tests/test_agentbench_coverage.py 1.4 s, 0 skipped
+ok  tests/test_assets_pull_local.py 2.7 s, 0 skipped
+ok  tests/test_balance_feasible.py 6.0 s, 0 skipped
+ok  tests/test_balance_target.py 151.9 s, 0 skipped
+ok  tests/test_balljudge.py 1.5 s, 0 skipped
+ok  tests/test_brake_jump.py 4.4 s, 0 skipped
+ok  tests/test_calwrites.py 3.4 s, 0 skipped
+ok  tests/test_certify_watch.py 4.6 s, 0 skipped
+ok  tests/test_client_digest.py 3.0 s, 0 skipped
+ok  tests/test_client_power_wait.py 123.0 s, 0 skipped
+ok  tests/test_client_verbs.py 2.3 s, 0 skipped
+ok  tests/test_currentsweep.py 6.5 s, 0 skipped
+RED tests/test_delivery_version.py 10.4 s, 0 skipped
+ok  tests/test_e5rec.py 3.8 s, 0 skipped
+ok  tests/test_entrypoints.py 2.4 s, 0 skipped
+ok  tests/test_fan.py 12.2 s, 0 skipped
+ok  tests/test_follow_window.py 3.3 s, 0 skipped
+ok  tests/test_getattr_ratchet.py 1.7 s, 0 skipped
+ok  tests/test_hold_finish_thread.py 3.0 s, 0 skipped
+ok  tests/test_host.py 20.7 s, 0 skipped
+ok  tests/test_host_server.py 4.7 s, 0 skipped
+ok  tests/test_ident_bringup.py 8.5 s, 0 skipped
+ok  tests/test_ident_suite.py 49.5 s, 0 skipped
+ok  tests/test_imurec_hops.py 2.6 s, 0 skipped
+ok  tests/test_jitcache.py 12.2 s, 0 skipped
+ok  tests/test_keeper_stop.py 1.8 s, 0 skipped
+ok  tests/test_lazy_imports.py 1.7 s, 0 skipped
+ok  tests/test_loopstats_and_die.py 2.3 s, 0 skipped
+ok  tests/test_modegate.py 2.7 s, 0 skipped
+ok  tests/test_move_verdict.py 53.6 s, 0 skipped
+ok  tests/test_park_hub.py 108.6 s, 0 skipped
+ok  tests/test_powerrules.py 2.9 s, 0 skipped
+ok  tests/test_real_camera_fault_emu.py 20.3 s, 0 skipped
+ok  tests/test_real_modes_emu.py 266.5 s, 0 skipped
+ok  tests/test_real_signals.py 148.7 s, 0 skipped
+ok  tests/test_realframe_mode.py 3.7 s, 0 skipped
+ok  tests/test_recalibrate.py 75.9 s, 0 skipped
+ok  tests/test_refusal_fixture.py 1.6 s, 0 skipped
+ok  tests/test_removed_keys.py 7.5 s, 0 skipped
+ok  tests/test_routine_emu.py 98.5 s, 0 skipped
+ok  tests/test_rtclient_config_ref.py 4.7 s, 0 skipped
+ok  tests/test_rtclient_origin_row.py 3.8 s, 0 skipped
+ok  tests/test_rtrun_tape_ticks.py 2.0 s, 0 skipped
+ok  tests/test_runname.py 2.6 s, 0 skipped
+ok  tests/test_sense_emu.py 23.4 s, 0 skipped
+ok  tests/test_ship.py 5.0 s, 0 skipped
+ok  tests/test_space_key.py 5.1 s, 0 skipped
+ok  tests/test_stop_sends_trim_freeze.py 3.1 s, 0 skipped
+ok  tests/test_stub_conformance.py 9.0 s, 0 skipped
+ok  tests/test_trial_finish.py 3.2 s, 0 skipped
+ok  tests/test_verbs_parity.py 2.9 s, 0 skipped
+ok  tests/test_wiring_motion_emu.py 109.6 s, 0 skipped
+RED twice tests/test_agentbench_coverage.py
+RED twice tests/test_delivery_version.py
+cloudgreen: 50 not red, 2 red ['tests/test_agentbench_coverage.py', 'tests/test_delivery_version.py']; pushed cloud/green-mode-path-2of6 2b70c9c5d
