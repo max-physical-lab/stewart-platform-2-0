@@ -26,6 +26,7 @@ import numpy as np
 
 from host.client.api import START, Client
 from host.client.digest import digest
+from tests.deploy_harness import MODES_HOLD
 from tests.realws import loaded
 from tests.waiting import Budget
 
@@ -119,14 +120,14 @@ class Hub:
 
     def start(self) -> None:
         """`python -m host.server` on the emulated machine (cold, its supply on), in a process group of its own; returns once a page has its
-        hello and the machine's first frame."""
+        hello and the machine's first frame. As root it runs without root's right to pass a file's mode (MODES_HOLD)."""
         assert self.proc is None, "a hub is already up"
         self.port, self.lives = free_port(), self.lives + 1
         argv = [sys.executable, "-m", "host.server", str(self.port), "--machine", "emu", "--scale", f"{SCALE:g}"]
         argv += ["--powered", "--log", str(self.state / "link.jsonl")]
         with (self.root / f"hub-{self.lives}.err").open("w") as err:
             self.proc = subprocess.Popen(
-                argv,
+                [*MODES_HOLD, *argv],
                 cwd=ROOT,
                 env=self.env(),
                 stdin=subprocess.DEVNULL,
