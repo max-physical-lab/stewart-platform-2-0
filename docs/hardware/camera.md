@@ -54,6 +54,7 @@
 | `sensor.py` | `VisionSensor`：執行緒讀、偵測、佇列（有界，滿了丟最舊並計數）；主機每 tick 呼叫 `update()`，與模擬的 `Sensor` 同介面（`host/session/runner.py` 不變）。`t` = 戳 − `stamp_lag`（量到的曝光→戳延遲，沒量就是 0）；`ready` = 偵測完的時鐘。相機死掉（`UsbSource` 連續 5 次抓不到／解不出幀）→ 下一次 `update()` 丟例外，不是「球一直看不到」。主機時鐘（`--camera` 在 live host 上是 plant 的時鐘）重來（重建機台）或停住（Pause）時重新對時（`reanchored`；Pause 後的殘差 ≤ 一個 chunk，4 ms × timescale）；實機相機的 session 不寫快照（`snapshot.keep`）。`report()`：frames／found／dropped（驅動戳的缺口、佇列滿）／偵測 ms／ready−t |
 | `latency.py`、`fakes.py` | H7，見 bringup.md §4 |
 | `synth.py`、`markers.py`、`validate.py` | 合成影像（模型的針孔＋兩片壓克力光線追蹤的球、印刷標記畫在球**上面**〔板在鏡頭與球之間，墨水不透明〕、眩光、天花板、PSF、動態模糊、散粒＋讀出雜訊、8 bit）與精度表 |
+| `camd_seconds.py` | 球頭有人訂閱時，camd 的 log 每秒一行 `ball_second`（#1971）：影格數與最長間隔、偵測時間（牆鐘與 CPU），旁邊是核心給 camd 的東西（在快核心上的比例、快慢核心的時脈、等核心的時間、指令數、熱等級、macOS 准用的核心數，`core/cpuuse.py`）。哪個數字指向哪個原因寫在模組說明 |
 | `remote.py` | host 端的 camd 球頭（`RemoteSensor`）。**#550：host 只在球試驗需要時訂閱**（`lazy=True`；camd 的第一個訂閱者把相機切到 120 fps 的 ball profile，閒置時在 felix 約 0.77 核心）：`acquire()` 開一條執行緒訂閱（camd 重開相機約數秒才回 ok，tick 不等）、`release()` 在最後一個持有者放手時退訂（camd 回 30 fps board profile）；`phase` = idle／opening／live，`report()` 的 `open_s` 是最近一次的 ok／第一幀秒數（profile 切換的量測）。試驗（`host/served/realmodes.py` `start`）在算回家路徑時就開、安裝前等第一幀（`READY_S`，沒開起來就明講拒絕，不默默降級）、結束時由 `realhold.locked` 放掉；就緒閘把 idle／opening 當可啟動。握著時斷線（0.5 s 沒有任何一行）：這條訂閱對握著它的人一直是 dead、附原因，用畫面的模式停下，它的試驗當場結束並說原因（`realhold.camera_lost`）；最後一個持有者放手就一起清掉，下一次讀球或 Balance 重新訂閱（#1970）。靜止時沒有球幀，所以 spot 學習只在試驗內累積 |
 | `cli.py`、`snap.py` | `--camera usb:<i>｜video:<檔>｜camd`；第一次看實機影像（`python -m vision.snap` 存疊了外框的 jpg） |
 

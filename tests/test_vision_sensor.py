@@ -54,6 +54,21 @@ def drain(s: VisionSensor, n: int, timeout: float = 20.0) -> list[Frame]:
     return out
 
 
+def test_all_that_is_counted_of_a_frame_is_written_at_once(cam, clip):
+    """camd's record of a second (vision/camd_seconds.py) takes the last n gaps for the last n frames: read while one was worked on, it lost a hole."""
+    seen = []
+
+    def probe(*_):
+        r = s.report()
+        seen.append((r["frames"], len(s.period), len(s.ms), len(s.cpu_ms), len(s.lat)))
+
+    s = VisionSensor(VideoSource(str(clip[0])), cam, probe=probe, autostart=False)
+    s.start()
+    assert len(drain(s, 12)) == 12
+    s.stop()
+    assert seen == [(k, max(k - 1, 0), k, k, k) for k in range(12)]
+
+
 def test_replay_gives_frames_with_the_documented_fields_and_units(cam, clip):
     path, truth = clip
     s = VisionSensor(VideoSource(str(path)), cam)
