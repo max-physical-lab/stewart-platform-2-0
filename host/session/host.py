@@ -144,7 +144,13 @@ class Host:
         self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
         self.ticks: deque[heard.Tick] = deque()  # the setpoints and the ticks they came into force on
-        self.unposed = 0  # camera frames with a ball in them that `belief` had no pose for: not read
+        self.asked: deque[heard.Tick] = (
+            deque()
+        )  # what the daemon was sent, where one runs the ticks (host/served/rtrun.py)
+        self.unposed = 0  # camera frames with a ball in them whose plate pose no tick told
+        self.unposed_s: float | None = (
+            None  # how far the nearest tick was from the last of them; None: there was none, it was not read
+        )
         self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
@@ -538,16 +544,17 @@ class Host:
                 )  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
             frame(f, self)
 
-    def pose_at(self, t: float) -> np.ndarray | None:
-        """The pose the host believes the plate had at time t (mm, deg): the platform follows its setpoint LAG late, so that
-        setpoint is where it was. None: the setpoint of that time is not known (host/session/heard.py `at`)."""
-        return heard.at(self.ticks, t - LAG - 1e-12, 1 / self.rate)
+    def pose_at(self, t: float) -> tuple[np.ndarray, float] | None:
+        """(the pose the host believes the plate had at time t (mm, deg), s to the nearest tick known, 0: a tick tells it; host/session/heard.py `at`):
+        the platform follows its setpoint LAG late, so that setpoint is where it was."""
+        return heard.at(self.ticks, self.asked, t - LAG - 1e-12, 1 / self.rate)
 
-    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray] | None:
-        """(R, plate origin mm) at time t: pose_at as the camera needs it. None: not known."""
-        if (pose := self.pose_at(t)) is None:
+    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray, float] | None:
+        """(R, plate origin mm, s to the nearest tick known) at time t: pose_at as the camera needs it."""
+        if (at := self.pose_at(t)) is None:
             return None
-        return pose_rotation(*pose[3:]), self.center + pose[:3]
+        pose, to = at
+        return pose_rotation(*pose[3:]), self.center + pose[:3], to
 
     def reads(self, t: float, base) -> tuple[np.ndarray, np.ndarray] | None:
         """The latest encoder reads at host time t: (their pose off `base` (mm, deg), each drive's age (s)), or None

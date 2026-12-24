@@ -73,9 +73,9 @@ def _picture(cam: Camera, xy, radius: float) -> np.ndarray:
     return synth.render(cam, R, x, ball, radius, synth.Imaging(), np.random.default_rng(1))
 
 
-def _session(sensor: RealSensor) -> SimpleNamespace:
-    """What `ball` reads of a session: its sensor, its clock, the plate as the host believes it (drives on)."""
-    host = SimpleNamespace(power="on", belief=lambda _t: (pose_rotation(*POSE[3:]), CENTER + POSE[:3]))
+def _session(sensor: RealSensor, age: float = 0.0) -> SimpleNamespace:
+    """What `ball` reads of a session: its sensor, its clock, the plate as the host believes it (drives on), from a tick `age` s away."""
+    host = SimpleNamespace(power="on", belief=lambda _t: (pose_rotation(*POSE[3:]), CENTER + POSE[:3], age))
     return session_stub(runner=runner_stub(sensor=sensor), clock=SimpleNamespace(now=time.monotonic), host=host)
 
 
@@ -116,6 +116,22 @@ def _camd(
             yield sensor, remote, d
     finally:
         d.src.close()
+
+
+def test_sense_says_how_far_the_nearest_command_is_where_the_plates_pose_is_worked_out_from_it(tmp_path, monkeypatch):
+    cam = Camera(rig_of())
+    with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, _, _):
+        known, worked_out = realball.ball(_session(sensor)), realball.ball(_session(sensor, age=0.0312))
+    assert "pose_age_ms" not in known and worked_out["pose_age_ms"] == 31.2 and worked_out["on_plate"], worked_out
+
+
+def test_sense_says_why_there_is_no_position_where_the_plates_pose_is_not_known(tmp_path, monkeypatch):
+    cam = Camera(rig_of())
+    with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, _, _):
+        session = _session(sensor)
+        session.host.belief = lambda _t: None
+        got = realball.ball(session)
+    assert got["seen"] and "pose is not known" in got["why"] and "xy_mm" not in got, got
 
 
 @pytest.mark.parametrize("xy, radius", [((30.0, -20.0), 20.0), ((-25.0, 35.0), 27.0)])
@@ -261,6 +277,29 @@ def test_sense_prefers_the_ball_on_the_plate_over_an_off_plate_candidate(monkeyp
     got = realball.ball(_session(_sensor_with_off_plate_newest(cam, picture)))
     assert got.get("seen") and got.get("on_plate"), got
     assert np.hypot(got["xy_mm"][0] - xy[0], got["xy_mm"][1] - xy[1]) < 1.5, got
+
+
+def test_sense_asks_for_the_plates_pose_under_the_runners_lock(monkeypatch):
+    """The tick writes the history that pose is read from: no other thread can have the lock meanwhile."""
+    cam, free = Camera(rig_of()), []
+    picture = _picture(cam, (30.0, -20.0), 20.0)
+    _snap_of(picture, monkeypatch)
+    session = _session(_sensor_with_off_plate_newest(cam, picture))
+    belief = session.host.belief
+
+    def take() -> None:
+        free.append(session.runner.lock.acquire(blocking=False))
+        if free[-1]:
+            session.runner.lock.release()
+
+    def asked(t: float):
+        other = threading.Thread(target=take, daemon=True)
+        other.start()
+        other.join(5.0)
+        return belief(t)
+
+    session.host.belief = asked
+    assert realball.ball(session).get("on_plate") and free and not any(free), free
 
 
 def test_sense_says_no_ball_when_only_an_off_plate_candidate_is_there(monkeypatch):

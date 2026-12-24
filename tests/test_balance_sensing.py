@@ -149,6 +149,16 @@ def test_the_kalman_matrices_are_the_ones_numpy_builds():
         assert F.tobytes() == F0.tobytes() and g.tobytes() == g0.tobytes() and Q.tobytes() == Q0.tobytes(), dt
 
 
+def test_the_blur_of_a_frame_is_noise_beyond_every_frames():
+    one, other = BallKF(0.4, KFSpec(meas_mm=3.0, adapt=0.0)), BallKF(0.4, KFSpec(meas_mm=5.0, adapt=0.0))
+    for n in range(1, 40):
+        for kf, blur in ((one, 16.0), (other, 0.0)):
+            kf.predict(n * 0.01, np.array([200.0, -50.0]))
+            kf.correct(n * 0.01 - 0.004, np.array([np.sin(n), 0.1 * n]), blur)
+        assert one.x is not None and other.x is not None
+        assert np.allclose(one.x, other.x, rtol=1e-12) and np.allclose(one.P, other.P, rtol=1e-12)
+
+
 def test_a_frame_older_than_the_history_is_dropped_and_any_other_is_used():
     # BallKF.correct finds the last tick at or before the exposure (bisect over the time-ordered history)
     kf = BallKF(0.4)
