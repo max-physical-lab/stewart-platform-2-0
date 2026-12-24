@@ -351,7 +351,6 @@ rc1-mut0 cmd cloud/rcalm1-tools rc1-mut0 sh review-scripts/rcalm1/run.sh mut 0:1
 rc1-mut1 cmd cloud/rcalm1-tools rc1-mut1 sh review-scripts/rcalm1/run.sh mut 19:40
 rc1-emu cmd cloud/rcalm1-tools rc1-emu sh review-scripts/rcalm1/run.sh emu
 rc1-emu-main cmd cloud/rcalm1-main rc1-emu-main sh review-scripts/rcalm1/run.sh emu
-calm-mut3 cmd cloud/calm-mut3 calm-mut3 sh review-scripts/calm/prove.sh
 srec-red-unit cmd cloud/served-record-red srec-red-unit sh probe.sh $OUT unit
 srec-red-emu cmd cloud/served-record-red srec-red-emu sh probe.sh $OUT emu
 srec-green-emu cmd cloud/served-record-green srec-green-emu sh probe.sh $OUT emu
@@ -363,10 +362,6 @@ path-rh cmd cloud/path-precise-lab path-rh PYTHONPATH=. uv run python review-scr
 path-rc1 cmd cloud/path-precise-lab path-rc1 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c1.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rc2 cmd cloud/path-precise-lab path-rc2 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c2.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rc3 cmd cloud/path-precise-lab path-rc3 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c3.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
-calm-g1 shard calm-ball 1 4
-calm-g2 shard calm-ball 2 4
-calm-g3 shard calm-ball 3 4
-calm-g4 shard calm-ball 4 4
 hb-d-1 cmd cloud/law-held-b-lab hb-d-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main;gov' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-d-2 cmd cloud/law-held-b-lab hb-d-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'rest;restd' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-d-3 cmd cloud/law-held-b-lab hb-d-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'rest:ec=0;rest:grow=0' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
