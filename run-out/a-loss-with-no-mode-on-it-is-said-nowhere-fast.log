@@ -1,0 +1,28 @@
+..............F
+=================================== FAILURES ===================================
+_ test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True] _
+
+run = True
+
+    @pytest.mark.parametrize("run", [True, False])
+    def test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once(run):
+        """A certification's camera, or a look's (its hold outlives it, and the tick lets go of it): the log has the reason, once for each loss."""
+        camd = Camd()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        _, rows, look = tick(rs, HoldMode())
+        row = ("camera_fault", {"why": "camd closed the socket"})
+        for _ in range(2):
+            hold = rs.hold(run)
+            if not run:
+                rs.linger(hold)
+            assert until(lambda: look() or rs.state == "live" and rs.told is None) and not rows
+            camd.drop()
+>           assert until(lambda: look() or rows)
+E           assert False
+E            +  where False = until(<function test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once.<locals>.<lambda> at 0x7fe729df0fe0>)
+
+tests/test_camera_hold.py:360: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 14 passed, 1 deselected in 11.81s

@@ -1,0 +1,26 @@
+.............................................................F
+=================================== FAILURES ===================================
+_______ test_reads_within_the_linger_open_camd_once_and_it_closes_after ________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-29/test_reads_within_the_linger_o0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fd1f62dc210>
+
+    def test_reads_within_the_linger_open_camd_once_and_it_closes_after(tmp_path, monkeypatch):
+        cam = Camera(rig_of())
+        with _camd(_picture(cam, (30.0, -20.0), 20.0), cam, tmp_path, monkeypatch) as (sensor, remote, _):
+            reads = [realball.ball(_session(sensor)) for _ in range(5)]
+            assert all(r.get("seen") for r in reads), reads
+            assert all(b["t"] > a["t"] for a, b in pairwise(reads)), reads  # (each a frame exposed after its own ask)
+>           assert remote.phase == "live" and remote.n["opened"] == 1 and remote.wants == 1
+E           AssertionError: assert ('live' == 'live'
+E             
+E               live and 1 == 1 and 5 == 1)
+E            +  where 5 = <vision.remote.RemoteSensor object at 0x7fd1e1066fd0>.wants
+
+tests/test_sense_ball.py:162: AssertionError
+------------------------------ Captured log setup ------------------------------
+CRITICAL vision.camd:jsonlog.py:44 camera died: camera stream ended; camd exits 3
+=========================== short test summary info ============================
+FAILED tests/test_sense_ball.py::test_reads_within_the_linger_open_camd_once_and_it_closes_after
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 61 passed, 1 deselected in 12.38s
