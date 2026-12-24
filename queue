@@ -1,3 +1,5 @@
+lad-lint2 cmd path-ladder lad-lint2 npm run lint > $OUT/lint.txt 2>&1
+path-lmut cmd cloud/path-ladder-check path-lmut sh review-scripts/ladder/mutants.sh $OUT
 cb-min cmd cone-bound-search cb-min sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 min
 cb-red2 cmd cone-bound-search cb-red2 sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 tests trim_ramp
 tb2-rust cmd train-balance2 tb2-rust sh tools/rust-test.sh --release
