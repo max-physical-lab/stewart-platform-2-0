@@ -1,3 +1,4 @@
+t1226b-lint cmd train-1226 t1226b-lint BASE=78ab059f6ef7fc42b02b3009ec9c416949b5243d npm run lint
 tb-lint7 cmd train-balance tb-lint7 npm run lint
 path-limD cmd cloud/path-ladder-check path-limD PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F14 F15 --seeds 2 --only "as it is,tilt rate x1.5,tilt rate x2,camera at once and exact,plate level" > $OUT/lim.txt 2> $OUT/err
 t1226a-lint cmd train-1226 t1226a-lint BASE=54aca3b427512b6870d6ef6994f7f6e362546c2a npm run lint
