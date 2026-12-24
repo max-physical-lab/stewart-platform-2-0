@@ -1,3 +1,4 @@
+holdend-emu cmd proof/1228-holdend-emu holdend-emu git fetch -q origin train-1228-holdend:refs/remotes/origin/train-1228-holdend; sh review-scripts/holdend/emu.sh
 holdend-proof cmd proof/1228-holdend holdend-proof sh review-scripts/holdend/all.sh
 holdend-lint cmd train-1228-holdend holdend-lint git fetch -q origin 0970614214c671b0c6054216b55ed2bcd8111229; BASE=0970614214c671b0c6054216b55ed2bcd8111229 npm run lint
 holdend-1 cmd train-1228-holdend holdend-1 git fetch -q origin 0970614214c671b0c6054216b55ed2bcd8111229; o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main 0970614214c671b0c6054216b55ed2bcd8111229; uv run python -m source.cloudgreen run train-1228-holdend --shard 1/3; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
