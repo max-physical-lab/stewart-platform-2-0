@@ -48,6 +48,8 @@ def test_probe(part, tmp_path, monkeypatch):
             clock = s.clock
 
             async def swinging() -> None:
+                if s.status().state != "on":
+                    await enable_when_allowed(a)
                 if not isinstance(s.host.mode, Balance):
                     await off_loop(a.command, {"type": "mode", "mode": "balance", "secs": 60, "at": [80, 0]})
                 await until(lambda: isinstance(s.host.mode, Balance) and s.host.mode.loop_margin() is not None and s.host.mode.ball is not None, 120)
