@@ -11,9 +11,7 @@ Each mode has levels, each harder than the one before. A test (`G4`) with a seed
 
 A run has three parts. The start: the ball is brought to CENTRE and has to stay within REST_MM of it for REST_S; how it got there is recorded and not
 scored. The program: SECS long, its clock from the end of the start, played by the host's own tick (host/session/ballplay.py). The end: the ball is brought
-to CENTRE and left at rest on a level plate (host/session/modes.py). host/base/balljudge.py judges a run, evals/balltests.py climbs the levels.
-
-The table is read with the verbs (host/contract/verbtable.py), which load no numpy: control/reference.py, which has it, is loaded where a path is made."""
+to CENTRE and left at rest on a level plate (host/session/modes.py). host/base/balljudge.py judges a run, evals/balltests.py climbs the levels."""
 
 from __future__ import annotations
 
@@ -23,7 +21,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from control import reference
+    from control.reference import Path
 
 CENTRE = (0.0, 0.0)  # mm, plate: where every run starts and ends
 REACH_MM = 100.0  # a point's or a path's farthest from the centre: 20 inside the rail (host/base/tracking.py RAIL_MM), for the approach's overshoot
@@ -111,7 +109,7 @@ class Program:
     pushes: Rows = ()  # (t, vx, vy mm/s), increasing in t: CENTRE is the target from each on
     arrive_s: float | None = None
     arrive_mm: float = ARRIVE_MM
-    path: reference.Path | None = None  # what the ball is to follow, from 0 to `secs`
+    path: Path | None = None  # what the ball is to follow, from 0 to `secs`
     off_mm: tuple[float, float] = OFF_MM
 
     def to_dict(self) -> dict[str, Any]:
@@ -122,11 +120,10 @@ class Program:
     def from_dict(cls, d: dict[str, Any]) -> Program:
         """`to_dict`'s, or one a tape kept before there were pushes or paths."""
         rows = {k: tuple((float(t), float(x), float(y)) for t, x, y in d.get(k, ())) for k in ("targets", "pushes")}
-        path = d.get("path")
-        if path:
-            from control import reference
+        if path := d.get("path"):
+            from control.reference import Path  # lazy: numpy (the verb table reads this module, and loads without it)
 
-            path = reference.Path(**{**path, "terms": tuple(tuple(x) for x in path["terms"])})
+            path = Path(**{**path, "terms": tuple(tuple(x) for x in path["terms"])})
         return cls(**{**d, **rows, "path": path, "off_mm": tuple(d.get("off_mm", OFF_MM))})
 
 
@@ -142,11 +139,10 @@ def program(test: str, seed: int) -> Program:
         targets, pushes = _pushes(rng, level.speed)
         return Program(test, seed, SECS, targets, pushes)
     if isinstance(level, Follow):
-        from control import reference
+        from control.reference import path  # lazy: numpy
 
         turn = rng.uniform(0, 2 * math.pi)
-        path = reference.path(level.shape, level.size, level.lap, RAMP_S, SECS, level.drawn, turn)
-        return Program(test, seed, SECS, path=path)
+        return Program(test, seed, SECS, path=path(level.shape, level.size, level.lap, RAMP_S, SECS, level.drawn, turn))
     return Program(test, seed, SECS, _points(rng, level), arrive_s=level.arrive_s)
 
 
