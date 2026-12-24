@@ -18,6 +18,7 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+tc-lint-2 cmd train-camera tc-lint-2 uv run ruff format --diff . > "$OUT/format.diff" 2>&1; SP2_LINT_KEEP_GOING=1 SP2_LINT_AT_ONCE=1 npm run lint > "$OUT/lint.txt" 2>&1; rc=$?; tail -60 "$OUT/lint.txt"; exit $rc
 te-s3 cmd cloud/tilt-speed-lab te-s3 (for s in 3 4 5 6; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4 5 6; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
 te-s4 cmd cloud/tilt-speed-lab te-s4 (for s in 7 8 9 10; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8 9 10; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
 te-s5 cmd cloud/tilt-speed-lab te-s5 (for s in 11 12 13 14; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12 13 14; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
@@ -320,7 +321,6 @@ rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no
 rc6-odd0 cmd cloud/rcalm1-tools4 rc6-odd0 sh review-scripts/rcalm1/run.sh odd 1 3
 rc6-odd1 cmd cloud/rcalm1-tools4 rc6-odd1 sh review-scripts/rcalm1/run.sh odd 4 6
 rc6-odd2 cmd cloud/rcalm1-tools4 rc6-odd2 sh review-scripts/rcalm1/run.sh odd 7 9
-tc-lint-2 cmd train-camera tc-lint-2 uv run ruff format --diff . > "$OUT/format.diff" 2>&1; SP2_LINT_KEEP_GOING=1 SP2_LINT_AT_ONCE=1 npm run lint > "$OUT/lint.txt" 2>&1; rc=$?; tail -60 "$OUT/lint.txt"; exit $rc
 crp2-quick0 cmd cloud/cr-prio2 crp2-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp2-quick1 cmd cloud/cr-prio2 crp2-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp2-timers cmd cloud/cr-prio2 crp2-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
