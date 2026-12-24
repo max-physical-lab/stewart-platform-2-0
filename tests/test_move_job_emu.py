@@ -251,6 +251,7 @@ def unwritable(path: Path):
         path.chmod(stat.S_IMODE(mode))
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through mode 0o444")
 def test_4_an_unwritable_journal_refuses_the_move_before_install_and_stop_still_works(hub: Hub) -> None:
     """Acceptance 4: with the journal unwritable a Move is refused before install, its reason naming the journal (or `job` showing it
     not_sent); nothing reaches the daemon; Stop still works, and so do the read verbs."""

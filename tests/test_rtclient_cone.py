@@ -18,8 +18,9 @@ from tests.test_rtclient_e2e import FakeG474Pty, named
 
 
 def test_the_cone_is_told_as_it_is_certified() -> None:
-    cone = TiltCone(np.array([1.0, 2.0, 32.5, 0, 0, 0]), np.array([3.0, 4.0, 94.925]), 21.2)
-    told = {"home": [1.0, 2.0, 32.5], "pivot": [3.0, 4.0, 94.925], "cap_deg": 21.2}
+    at = [1.0, 2.0, 30.0]
+    cone = TiltCone(np.array([*at, 0, 0, 0]), np.array([3.0, 4.0, 94.925]), 21.2)
+    told = {"home": at, "pivot": [3.0, 4.0, 94.925], "cap_deg": 21.2}
     assert resume_params(cone) == {"cone": told} and resume_params(None) is None
 
 
