@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+each subscriber opens the camera anew
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 22.32s
+    mine: ok 13 passed, 1 warning in 116.75s (0:01:56)
+the hub waits for ever for the answer
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 21.28s
+    mine: ok 13 passed, 1 warning in 116.11s (0:01:56)
+a reopening that fails hands over the closed stream
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 21.31s
+    mine: ok 13 passed, 1 warning in 116.49s (0:01:56)
