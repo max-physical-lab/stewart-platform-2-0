@@ -102,7 +102,7 @@ pub struct Bench {
     pub eng: ControlEngine,
     pub t: f64,
     seq: u16,
-    q: P,
+    pub q: P,
     /// The oldest command the plate followed, s.
     pub oldest: f64,
     guard: AccelGuard,

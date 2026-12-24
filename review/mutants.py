@@ -32,6 +32,8 @@ M = [
     ("trim: any time", TR, "raw.clamp(0.0, FILTER_DT_MAX_S)", "raw.clamp(0.0, 4.0 * FILTER_DT_MAX_S)"),
     ("switch: four periods at most", SW, "(t - prev_t).clamp(0.0, FILTER_DT_MAX_S)", "(t - prev_t).clamp(0.0, 4.0 / safe_rate)"),
     ("switch: any time", SW, "(t - prev_t).clamp(0.0, FILTER_DT_MAX_S)", "(t - prev_t).clamp(0.0, 4.0 * FILTER_DT_MAX_S)"),
+    ("the unverified step goes to the target", CC, "self.stop_in_region(raw).unwrap_or(p.tgt)", "p.tgt"),
+    ("the unverified brake goes to the target", CC, "self.stop_in_region(raw).unwrap_or(self.tgt)", "self.tgt"),
     ("off the region, 1.1 times", RG, "self.free.then(|| self.region.dist(coords))", "self.free.then(|| 1.1 * self.region.dist(coords))"),
 ]
 k, n = int(sys.argv[1]), int(sys.argv[2])
