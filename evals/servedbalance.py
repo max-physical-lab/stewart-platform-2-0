@@ -11,7 +11,8 @@ A case is where a REAL trial's ball lay when Balance started; a seed moves it by
   settle  s from the start to when the ball was inside it for good (host/base/tracking.py ball_score)
   rms max mm from the target, from the first time the ball was inside the tolerance (the whole trial when it never was)
   tilt    deg, the steepest the plate was told to lean
-  sway    deg the plate leans about its mean over the last SWAY_S s (95th percentile), and hz how often: a held ball's plate stands still
+  sway    deg the plate leans about its mean over the last SWAY_S s before the ball is put down (95th percentile), and hz how often: a held
+          ball's plate stands still
   exits   the daemon's tube excursions; over: the targets its chain had no room for
   late    % of the host's ticks that ran late; marked `late` past the emulator's ceiling (host/safety/ladder.py loop_health): the computer was
           loaded, and the row says that, not what the code does. It is run again, up to TRIES times, as one that could not be run is,
@@ -34,6 +35,7 @@ from typing import Any
 
 import numpy as np
 
+from bench.ballrun import ended_at
 from core import paths
 from evals.agentbench.hub import Hub
 from host.base.rigdata import PARK_POSE
@@ -151,9 +153,9 @@ def attempts(job: Job) -> list[dict[str, Any]]:
     return rows
 
 
-def sway(t: np.ndarray, tilt: np.ndarray) -> dict[str, float]:
-    """The plate's lean about its mean at the trial's end, from the roll and pitch it was told (deg) at the ticks `t` (s)."""
-    at = np.arange(t[-1] - SWAY_S, t[-1], SWAY_DT)
+def sway(t: np.ndarray, tilt: np.ndarray, end: float) -> dict[str, float]:
+    """The plate's lean about its mean over the SWAY_S before `end` (s), from the roll and pitch it was told (deg) at the ticks `t` (s)."""
+    at = np.arange(end - SWAY_S, end, SWAY_DT)
     x = np.column_stack([np.interp(at, t, c) for c in tilt.T])
     x -= x.mean(axis=0)
     n = 8 * len(at)  # padded: the peak read finer than 1/SWAY_S
@@ -171,7 +173,7 @@ def read(file: Path, secs: float) -> dict[str, Any]:
     whole = ball["score"]
     first = whole.get("reach_s") or 0.0
     near = ball_score(ball["off"], ball["secs"], whole["tol"]["mm"], start=first) if whole.get("samples") else {}
-    ended = doc.end or {}
+    ended, end = doc.end or {}, ended_at(doc.events)
     events = [e for e in doc.events if e.get("type") == "log"]
     loop = loop_health(ended.get("loop"), "emu").get("loop") or {}
     return {
@@ -181,7 +183,7 @@ def read(file: Path, secs: float) -> dict[str, Any]:
         "rms_mm": near.get("ball_mm", {}).get("rms"),
         "max_mm": near.get("ball_mm", {}).get("max"),
         "tilt_deg": round(max(lean(p) for p in run.setpoint[::8]), 1),
-        **sway(np.asarray(run.tick_t), np.asarray(run.setpoint)[:, 3:5]),
+        **sway(np.asarray(run.tick_t), np.asarray(run.setpoint)[:, 3:5], float(run.tick_t[-1]) if end is None else end),
         "exits": sum(e["what"] == "rt_tube_exit" for e in events),
         "over": max((e["fields"]["total"] for e in events if e["what"] == "rt_tube_overflow"), default=0),
         "late_pct": round(100 * loop["overruns"] / loop["ticks"], 3) if loop else None,
