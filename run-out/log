@@ -1,0 +1,56 @@
+17
+rc=0 6s test_a_stream_installed_in_that_gap_is_held_and_no_camera_is_left
+rc=0 6s test_a_trial_installed_between_the_watchdogs_word_and_its_hold_is_on_the_same_broken_camera
+rc=0 6s test_a_stream_over_a_trial_lets_its_camera_go-True-
+rc=0 6s test_a_session_that_goes_lets_its_trials_camera_go-True-
+rc=0 6s test_a_stream_over_a_trial_lets_its_camera_go-False-
+rc=0 6s test_a_start_that_fails_half_way_leaves_no_camera_held-motion_hold-
+rc=0 6s test_a_session_that_goes_lets_its_trials_camera_go-False-
+rc=0 6s test_a_start_that_fails_half_way_leaves_no_camera_held-attach-
+rc=0 6s test_a_stop_that_finds_the_trial_taken_returns_before_its_verdict_which_still_comes_once
+rc=0 26s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-5-
+rc=1 26s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-0-
+rc=0 26s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-4-
+rc=0 26s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-6-
+rc=1 26s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-1-
+rc=1 26s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-3-
+rc=0 26s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-2-
+rc=0 25s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-7-
+== prints
+the gap, a stream: [('one', 'a stream took its place')] ['holding: the camera stopped: camd closed the socket']
+the gap, a trial: [('one', 'a balance trial took its place'), ('two', 'the camera stopped: camd closed the socket')] []
+train seed 0: untold [], the last started t535
+train seed 0: 274 started, ended {'a balance trial took its place': 119, 'the camera stopped': 76, 'stopped': 34, 'a stream took its place': 45}, refused {'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 12, 'camera: camd closed the socket: the trial is not run': 77}, opened 185
+train seed 1: untold [], the last started t527
+train seed 1: 260 started, ended {'a stream took its place': 42, 'the camera stopped': 82, 'stopped': 45, 'a balance trial took its place': 91}, refused {'camera: camd closed the socket: the trial is not run': 90, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 10}, opened 195
+train seed 2: untold [], the last started t500
+train seed 2: 266 started, ended {'a stream took its place': 37, 'a balance trial took its place': 105, 'the camera stopped': 84, 'stopped': 40}, refused {'camera: camd closed the socket: the trial is not run': 77, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 7}, opened 187
+train seed 3: untold [], the last started t535
+train seed 3: 280 started, ended {'a balance trial took its place': 118, 'the camera stopped': 85, 'stopped': 39, 'a stream took its place': 38}, refused {'camera: camd closed the socket: the trial is not run': 75, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 11}, opened 196
+train seed 4: untold [], the last started t513
+train seed 4: 259 started, ended {'a balance trial took its place': 103, 'stopped': 41, 'a stream took its place': 32, 'the camera stopped': 83}, refused {'camera: camd closed the socket: the trial is not run': 83, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 5}, opened 183
+train seed 5: untold [], the last started t526
+train seed 5: 261 started, ended {'a stream took its place': 41, 'stopped': 38, 'a balance trial took its place': 102, 'the camera stopped': 80}, refused {'camera: camd closed the socket: the trial is not run': 99, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 11}, opened 195
+train seed 6: untold [], the last started t515
+train seed 6: 261 started, ended {'a balance trial took its place': 106, 'the camera stopped': 97, 'a stream took its place': 27, 'stopped': 31}, refused {'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 10, 'camera: camd closed the socket: the trial is not run': 104}, opened 186
+train seed 7: untold [], the last started t500
+train seed 7: 265 started, ended {'the camera stopped': 89, 'a balance trial took its place': 106, 'stopped': 37, 'a stream took its place': 33}, refused {'camera: camd closed the socket: the trial is not run': 84, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 9}, opened 184
+== failures
+E       AssertionError: assert Counter({'t2'...1, 't534': 1}) == Counter({'t2'...1, 't535': 1})
+E         
+E         Omitting 273 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'t535': 1}
+E         Use -v to get more diff
+E       AssertionError: assert Counter({'t1'...1, 't525': 1}) == Counter({'t1'...1, 't527': 1})
+E         
+E         Omitting 259 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'t527': 1}
+E         Use -v to get more diff
+E       AssertionError: assert Counter({'t1'...1, 't532': 1}) == Counter({'t1'...1, 't535': 1})
+E         
+E         Omitting 279 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'t535': 1}
+E         Use -v to get more diff

@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the gap, a trial: [('one', 'a balance trial took its place'), ('two', 'the camera stopped: camd closed the socket')] []
+.
+1 passed in 2.27s

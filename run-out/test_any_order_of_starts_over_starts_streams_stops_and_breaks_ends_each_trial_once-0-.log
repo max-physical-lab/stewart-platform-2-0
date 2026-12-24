@@ -1,0 +1,70 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+train seed 0: untold [], the last started t535
+train seed 0: 274 started, ended {'a balance trial took its place': 119, 'the camera stopped': 76, 'stopped': 34, 'a stream took its place': 45}, refused {'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 12, 'camera: camd closed the socket: the trial is not run': 77}, opened 185
+F
+=================================== FAILURES ===================================
+_ test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0] _
+
+hub = <tests.test_camera_replaced.Hub object at 0x7fb9876cda90>, seed = 0
+
+    @pytest.mark.parametrize("seed", range(int(os.environ.get("CRL_SEEDS", "4"))))
+    def test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once(hub, seed):  # noqa: F811
+        r, live, watching = random.Random(seed), hub.live, threading.Event()
+    
+        def watch():  # (a second watchdog's worth of passes, on a thread of its own as the hub's is)
+            while not watching.is_set():
+                realhold.watch(live)
+    
+        def breaks():
+            rng = random.Random(100 + seed)
+            while not watching.is_set():
+                time.sleep(rng.uniform(0, 0.15))
+                hub.camd.drop()
+    
+        if late := float(os.environ.get("CRL_LATE_MS", "0")):
+            _late_end(hub, lambda: time.sleep(late / 1e3))
+        others = [threading.Thread(target=f, daemon=True) for f in (watch, breaks)]
+        for t in others:
+            t.start()
+        hub.patch.setattr(automodes, "build", lambda ctx, kind, way: Balancing())
+        started, refused, k, end = [], Counter(), 0, time.monotonic() + 20.0
+        while time.monotonic() < end:
+            k += 1
+            what = r.random()
+            if what < 0.7:
+                name = f"t{k}"
+                hub.patch.setattr(realmodes, "plan", lambda snap, msg, name=name: Plan(Request("balance", 60.0, 0.25, name, "home"), "S1", 0.25))
+                try:
+                    realmodes.start(live, 1, {"type": "mode", "mode": "balance"})
+                    started.append(name)
+                except ValueError as e:
+                    refused[str(e).split(": ", 1)[-1]] += 1
+            elif what < 0.85:
+                zerogate.drive_gate(live)  # (a stream's command asks it first; the install's own look leans on that answer)
+                live.drive(1, _stream())
+            else:
+                live.hold(stopped=True)
+            time.sleep(r.uniform(0, 0.02))
+        watching.set()
+        for t in others:
+            t.join(5.0)
+        live.hold(stopped=True)
+        if os.environ.get("CRL_READ") != "once":  # (the hub's own watchdog may have the last one: its verdict comes after the lock)
+            until(lambda: len(hub.ends) >= 2 * len(started))
+            time.sleep(0.3)  # (and none comes twice)
+        ends = _ends(hub)
+        print(f"train seed {seed}: untold {sorted(set(started) - {n for n, _ in ends})}, the last started {started[-1]}")
+        print(f"train seed {seed}: {len(started)} started, ended {dict(Counter(w.split(':')[0] for _, w in ends))}, refused {dict(refused)}, opened {hub.camd.opened}")
+        assert Counter(n for n, _ in ends) == Counter(started)
+>       assert Counter(n for n, what, _ in hub.ends if what == "tape") == Counter(started)
+E       AssertionError: assert Counter({'t2'...1, 't534': 1}) == Counter({'t2'...1, 't535': 1})
+E         
+E         Omitting 273 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'t535': 1}
+E         Use -v to get more diff
+
+tests/test_camera_train.py:229: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]
+1 failed in 22.40s
