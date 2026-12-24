@@ -1,0 +1,8 @@
+killed | share 1.07 | rc 101 | engine::crank_check::tests::a_filter_off_its_region_comes_back engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region engine::tube::region_tests::the_straight_stop_ends_where_it_was_planned_at_every_spacing engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way eight_edge_patterns_stay_in_the_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing
+killed | a step is never refused for the room | rc 101 | the_stream_that_once_left_the_ball_stays_in_it eight_edge_patterns_stay_in_the_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+SURVIVED | the tail is the kept plan | rc 0 | 
+killed | only where it stops counts | rc 101 | engine::crank_check::tests::a_filter_off_its_region_comes_back targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+killed | enters without standing inside | rc 101 | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | lands from any speed | rc 101 | the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps the_trim_and_the_switch_go_on_by_the_time_that_passed
+SURVIVED | brakes a step late | rc 0 | 
+SURVIVED | switch: any time | rc 0 | 
