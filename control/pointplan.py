@@ -6,16 +6,17 @@ ball arrives fast and goes past (SIM 12-14, 40 random balls: overshoot +4.9 mm o
 for an acceleration within a share of the cap and a jerk (the tilt's rate) within a share of the rate bound, so the feedback keeps the rest to
 correct the model's errors with.
 
-**The way stays on the plate by construction.** It is a point moving along the segment from the ball to the target, never back and never past
+**A way from the ball stays on the plate by construction.** It is a point moving along the segment from the ball to the target, never back and never past
 the end, so it is never farther out than the ball is or the target is (a disk is convex). It takes over the ball's speed toward the target, up to
 what can still stop there. The rest of the ball's motion, across the line or away from the target, is not on the way: that is an error, and the
 feedback brakes it with all the plate can give. A way that took it over would have to stop it within the way's own smaller share, and run off
 the plate meanwhile (#1911).
 
-**A target told while a way is walked** (`onward`): the next way starts from this one's own point, speed and acceleration, so what the law follows has no
-jump and the feedback stays small. A way begun anew from the ball drops the motion in progress; the feedback then has all of it to undo, at the tilt's
-rate bound, and targets told 0.4–0.7 s apart take the ball off the plate that way (SIM 12-24). Such a way can leave the segment while it turns: one
-that would go farther out than OUT_MM is not walked.
+**A target told while a way is walked, or once it is** (`onward`): the next way starts from this one's own point, speed and acceleration, so the point
+the law follows does not jump (its jerk does, and with it the tilt asked for, by up to 560 mm/s² in one tick) and the feedback stays small. A way begun
+anew from the ball drops the motion in progress; the feedback then has all of it to undo, at the tilt's rate bound, and targets told 0.4–0.7 s apart
+take the ball off the plate that way (SIM 12-24). So does one told just after a way has ended, on a plate that follows 40 ms late: it still leans to
+stop the ball. Such a way can leave the segment while it turns: one that would go farther out than OUT_MM is not walked.
 
 The planner is Ruckig (jerk-limited online trajectory generation, the robotics community's standard; Berscheid & Kröger, RSS 2021): in the one
 dimension along the line, and onward in both axes. An axis's bounds there are its part, cos θ or sin θ, of the plan's, so the vector stays within
