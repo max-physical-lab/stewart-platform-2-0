@@ -32,12 +32,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 from core import paths
+from host import jsonlog
 from host.safety.accel import A_PLAN, guard_readings
 from hw.ball import BALLS, Ball
 from hw.camera import Camera
@@ -50,6 +52,7 @@ from host.session.ballplay import Play, check
 from host.session.simtrial import Trial, WARMUP, lag
 from host.session.modes import END_S
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
+from plant.apart import Apart, Touching
 from plant.plant import Plant
 from hw.camera import CameraSpec
 from hw.drop import DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (drop_case: evals/montecarlo.py imports it from here)
@@ -185,19 +188,57 @@ def run(
     servo: dict | None = None,
     j0: float | None = None,
     truth: Ball | None = None,
+    contacts: bool = False,
 ) -> tuple[dict, dict]:
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control, cone deg) -> the host's Balance policy
     (host/session/modes.py Policy); None: the Balancer of `control`. `servo`, `j0`: a refit
     machine's drive (ident/sim.py World's), the host's filter lag fitted on it. `truth`: the ball physically there when the host does not know it
-    (hw/ballsample.py): the host plans with `ball`, the plant has `truth` (no `perturb` of the ball then)."""
-    pt = perturb or Perturb()  # the truth off the nominal the host plans with (evals/perturb.py)
-    nominal = BALLS[ball]
-    truth = truth_ball(nominal, pt) if truth is None else truth
+    (hw/ballsample.py): the host plans with `ball`, the plant has `truth` (no `perturb` of the ball then).
+
+    The machine is simulated without the search for contacts between its own parts (plant/apart.py: the same bits, over twice as fast).
+    A trial in which two of them meet is run again from its start with those contacts, and the log says so. `contacts`: with them at once."""
+    args = (case, ball, camera, kf, control, seed, duration, perturb, policy, servo, j0, truth)
+    if contacts:
+        return _run(*args, contacts=True)
+    try:
+        return _run(*args, contacts=False)
+    except Touching as e:
+        jsonlog.event(
+            logging.getLogger(__name__), logging.WARNING, "trial_touched", f"{case['kind']}: {e}; run again with them"
+        )
+        return _run(*args, contacts=True)
+
+
+def _machine(truth: Ball, servo: dict | None, j0: float | None, pt: Perturb, seed: int) -> Plant:
+    """The trial's machine: the ball that is there, the refit drive, the perturbations of the plant."""
     p = Plant(truth, servo=servo, **plant_kwargs(pt))
     draw_magnets(p, pt, seed)
     if j0 is not None:
         set_j0(p, j0)
     apply_plant(p, pt)
+    return p
+
+
+def _run(
+    case: dict,
+    ball: str,
+    camera: CameraSpec | None,
+    kf: KFSpec,
+    control: ControlSpec,
+    seed: int,
+    duration: float,
+    perturb: Perturb | None,
+    policy,
+    servo: dict | None,
+    j0: float | None,
+    truth: Ball | None,
+    contacts: bool,
+) -> tuple[dict, dict]:
+    pt = perturb or Perturb()  # the truth off the nominal the host plans with (evals/perturb.py)
+    nominal = BALLS[ball]
+    truth = truth_ball(nominal, pt) if truth is None else truth
+    p = _machine(truth, servo, j0, pt, seed)
+    looks = [] if contacts else [Apart(p).tick]
     cone = tilt_cap(p, nominal)  # certified at home, per ball: the law's tilt limit
     if cone is None:
         raise ValueError(f"{ball}: no certified Balance cone (npm run space)")
@@ -217,6 +258,7 @@ def run(
         host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None,
         host_ik=p.host_ik if pt.lash_known and pt.lash else None,
     )
+    trial.runner.on_tick.extend(looks)
     attach = getattr(law, "attach", None)  # (c) a policy from outside may read the host's frames itself: most do not
     if attach is not None:  # a policy that reads the host's frames itself
         attach(trial.mode)
