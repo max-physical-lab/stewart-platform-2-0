@@ -8,7 +8,7 @@ use sp2_core::engine::{Abandon, EngineCmd, TiltRegion};
 use sp2_core::wire::BoardState;
 
 mod common;
-use common::cone_bench::{Bench, DT, SAME_POSE_MM, Tape};
+use common::cone_bench::{Bench, DT, SAME_POSE_MM, Tape, within_the_budget};
 
 type End = (&'static str, fn(&mut Bench));
 
@@ -181,4 +181,31 @@ fn a_region_ended_in_motion_leaves_the_chain() {
         apart > 1.0,
         "still followed as a region: {apart} mm apart at most"
     );
+}
+
+/// A stream that starts while the last one still brakes takes the motion over as it is, whatever cone it names: the plate is not taken for one at rest
+/// (the guard would read the speed it lost in one tick, and trip).
+#[test]
+fn a_stream_that_starts_during_the_brake_goes_on_from_its_speed() {
+    let tape = Tape::load();
+    let before: Vec<_> = tape.stream("a").into_iter().filter(|s| s.0 < 4.0).collect();
+    for (what, next) in [("none", None), ("the same", Some(tape.region()))] {
+        let mut b = Bench::at(tape.ik, &before[0].1);
+        b.say(Some(tape.region()));
+        b.play(&before);
+        assert!(b.eng.apply_cmd(EngineCmd::Hold));
+        b.tick(BoardState::On);
+        assert!(
+            matches!(b.eng.mode, ControlMode::PoseBrake),
+            "premise: it brakes"
+        );
+        b.say(next);
+        let on: Vec<_> = (0..120)
+            .map(|k| (f64::from(k) * 0.0085, before[0].1))
+            .collect();
+        let (path, out) = b.play(&on);
+        within_the_budget(what, &b, &out);
+        let left = ball_dist(&path.last().unwrap().1, &before[0].1);
+        assert!(left < 0.01, "{what}: {left} mm from its target at the end");
+    }
 }
