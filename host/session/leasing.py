@@ -358,9 +358,9 @@ def watch_hold(live) -> None:
             now = hold.id if hold else None
             before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
             let_go_on_purpose = before is not None and before != now and _LETGO.pop(lease, None) == before
+            live.idle.saw_hold(now)  # (under the lock: said after a takeover it would put the ended hold back)
         finally:
             _RELEASE.release()
-        live.idle.saw_hold(now)
         if (
             before is None and now is not None
         ):  # a new holder has the machine: the last one's running out is no longer what holds it (#1171)
