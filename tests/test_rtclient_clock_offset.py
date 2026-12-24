@@ -3,11 +3,12 @@ the host's offsets. Each offset is the minimum over the finite stamps, so the ne
 moved by the link offset (`link_s`, the clock the fit samples on), never by the wall offset (#1327)."""
 
 import math
+from copy import replace
 
 from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
 from host.base.eventlog import EventLog
-from host.rtclient.protocol import Telemetry
+from host.rtclient.protocol import ENGINE_COUNTS, Telemetry
 from tests.rtstub import rt_machine
 
 
@@ -138,3 +139,27 @@ def test_a_rise_of_the_daemons_spacing_violations_is_said_in_the_log_at_most_onc
     assert len(m.log.events("rt_spacing_violations")) == 2
     tele(3)
     assert m.log.events("rt_spacing_violations")[-1]["new"] == 2
+
+
+def test_a_pose_stream_that_ran_out_is_said_in_the_log_with_the_age_of_the_command_the_plate_kept():
+    """#1876: the daemon braked a stream no target of which came for its TTL (50 ms), and no layer of the host wrote it down. Each rise of the
+    count is a row (at most one a second, as above), with the age the plate's command had reached."""
+    now = [100.0]
+    clk = Clock(1.0, mono=lambda: now[0])
+    m = rt_machine(IDENTITY, clock=clk, log=EventLog(clock=clk))
+
+    def tele(n: int, age: float | None) -> None:
+        engine = dict.fromkeys(ENGINE_COUNTS, 0) | {"stream_expiries": n}
+        m.handle_telemetry(replace(_snap(clk.now(), link_s=clk.now() + 10.0, ticks=7), engine=engine, aim_age_ms=age))
+
+    tele(0, 8.0)
+    assert m.log.events("rt_stream_expired") == []
+    tele(1, 62.5)
+    (row,) = m.log.events("rt_stream_expired")
+    assert (row["total"], row["new"], row["ticks"], row["aim_age_ms"]) == (1, 1, 7, 62.5)
+    assert abs(row["link_s"] - 10.0) < 1e-9
+    now[0] += 0.5
+    tele(3, 55.0)
+    now[0] += 0.6
+    tele(3, 5.0)
+    assert [(r["total"], r["new"]) for r in m.log.events("rt_stream_expired")] == [(1, 1), (3, 2)]

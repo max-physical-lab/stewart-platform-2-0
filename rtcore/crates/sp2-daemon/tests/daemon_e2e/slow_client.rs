@@ -191,7 +191,7 @@ fn a_client_that_stopped_reading_is_told_how_many_tape_samples_it_missed() {
         await_link_up(&mut stream, Duration::from_secs(5)),
         "the link never came up"
     );
-    // The queue takes at most 128 KiB of tape, then the ring holds 2048 more samples. At 164 bytes per sample and 400 Hz,
+    // The queue takes at most 128 KiB of tape, then the ring holds 2048 more samples. At 168 bytes per sample and 400 Hz,
     // (128 KiB / TAPE_SAMPLE_BYTES + 2048) / 400 is about 7.1 s, so 13 s overflows both.
     thread::sleep(Duration::from_secs(13));
     let told = await_json_event(

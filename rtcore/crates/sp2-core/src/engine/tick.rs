@@ -550,6 +550,8 @@ impl ControlEngine {
             unreachable: self.unreachable,
             lost_pose: self.lost_pose,
             stream_expired: self.stream.expired,
+            stream_expiries: self.stream.expiries,
+            aim_age_s: self.aim_age_s(),
             tripped: self.tripped,
             resynced: self.resynced,
             trips: self.trips,
@@ -607,6 +609,7 @@ impl ControlEngine {
                 self.setpoint = pose;
                 if is_on {
                     self.mode = ControlMode::Hold { pose };
+                    self.stream.expired = false;
                     self.resynced += 1;
                 }
                 now_q
