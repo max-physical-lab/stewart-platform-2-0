@@ -91,6 +91,23 @@ def test_a_stop_before_the_call_attaches_cancels_it_on_attach():
     assert fw.cancelled == [5], "a call that attaches after a Stop is cancelled at once"
 
 
+def test_a_cancelled_start_is_refused_with_the_words_and_code_of_what_cancelled_it_from_the_first():
+    """`check` takes no lock: a start on another thread may look the moment `stopped` is set. Refused then as if by a Stop, with no code, the idle park
+    pinned itself for good (host/served/idlepark.py `_passes`)."""
+    seen: list[tuple[str, str | None]] = []
+
+    class Looked(certify.Watch):
+        def __setattr__(self, name: str, value: object) -> None:
+            super().__setattr__(name, value)
+            if name == "stopped" and value:
+                with pytest.raises(Refused) as e:
+                    self.check()
+                seen.append((str(e.value), e.value.code))
+
+    Looked({"kind": "move", "name": "park"}).cancel("the hold on the bench was let go", HOLD_ENDED)
+    assert seen == [("not run: the hold on the bench was let go", HOLD_ENDED)]
+
+
 def test_a_start_that_ends_leaves_the_watch_of_one_that_began_meanwhile():
     """The idle park's Go is certified on a thread of its own. When it ends, a Stop must still find the start that a person made beside it."""
     live = cast(Any, SimpleNamespace(planning=None))
