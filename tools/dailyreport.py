@@ -19,6 +19,8 @@ from the previous day. A number that cannot be read says why: "not measured: <wh
                          (tools/dailyrunner.py). Not one of the 8 numbers.
   C skips, 24 h          test skips and lint steps reported as skipped in the jobdesk task outputs; target 0 (tools/dailyskips.py)
   D cost of change       three numbers, each with its 7-day trend, recomputed per day from the raw sources (tools/dailycost.py)
+  M Mac-only tests       the newest ci-mac run in either Mac's jobdesk ledger: passed, failed, or no verdict for over a day (missing
+                         coverage, put first as a finding; tools/dailyops.py mac_only). Not one of the 8 numbers.
 
 The scheduled run (deploy/dailyreport.sh, submitted by launchd through `jobdesk submit`) copies felix's card, links and dailyreport files into
 a scratch state dir and passes it as --state; the other numbers read oscar's jobdesk records and git history. `--save` writes
@@ -665,6 +667,7 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     return [
         *head,
         *findings(d, prev),
+        *ops.mac_finding(d["mac_only"]),
         *dailyrunner.findings(d["runner"]),
         *convergence_line(d),
         *_waits(d, prev),
@@ -681,6 +684,7 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         *dailycost.line(d["cost_of_change"]),
         *ops.render_cpu(d["suite_cpu"], part(prev, "suite_cpu"), delta),
         *ops.render_felix(d["felix_out_of_pool"]),
+        *ops.render_mac(d["mac_only"]),
         *render_phase0(d["phase0"], d),
     ]
 
@@ -713,6 +717,7 @@ def collect(root: Path, trigger: str = "manual", earlier: list[dict[str, Any]] |
         "link_stall": measure("no link-reader numbers", lambda: link_stall(root)),
         "suite_cpu": measure("no stewart test task in the jobdesk ledger in 24 h", lambda: ops.suite_cpu(t)),
         "felix_out_of_pool": measure("no felix pool numbers", lambda: ops.pool_exit(t)),
+        "mac_only": measure("no Mac-only test runs read", lambda: ops.mac_only(t)),
         "runner": measure("felix's process table gave no runner numbers", lambda: dailyrunner.check(swept)),
         "skips": measure(
             "no jobdesk ledger in 24 h", lambda: dailyskips.skips(ops.ledger(), jobdesk_dir() / "output", t - 86400)
