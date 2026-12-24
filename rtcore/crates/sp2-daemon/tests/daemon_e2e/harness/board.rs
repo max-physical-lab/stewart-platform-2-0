@@ -190,16 +190,18 @@ pub(crate) fn probe_answer(msg: &WireMsg) -> Option<Vec<u8>> {
 }
 
 /// What a finite recording board has done so far, for a test that waits until the daemon has drained the board's whole
-/// stream (#1688): the bytes written to the pty, and whether the stream is over.
+/// stream (#1688): the bytes written to the pty, and whether the stream is over. `linked` is the test's word to the board that its
+/// client has seen the link up: the finite count starts there, so a client that comes late still finds the board streaming.
 #[derive(Clone, Default)]
 pub(crate) struct BoardMark {
     pub(crate) written: Arc<AtomicUsize>,
     pub(crate) finished: Arc<AtomicBool>,
+    pub(crate) linked: Arc<AtomicBool>,
 }
 
 /// The fake board of the raw-log tests: answers POWER, streams STATUS, and keeps the bytes it wrote and the bytes it read.
-/// `status_frames`: it streams that many STATUS frames and then only answers (a finite stream a test can wait out and compare
-/// whole); `None`: it streams until stopped. `mark`: the board's progress, when a test waits on it.
+/// `status_frames`: it streams that many STATUS frames, from `mark.linked` when there is a mark, and then only answers (a finite stream
+/// a test can wait out and compare whole); `None`: it streams until stopped. `mark`: the board's progress, when a test waits on it.
 pub(crate) fn spawn_recording_board(
     master_fd: RawFd,
     q: [f64; LEGS],
@@ -245,7 +247,12 @@ pub(crate) fn spawn_recording_board(
                 thread::sleep(Duration::from_millis(2));
                 continue;
             }
-            frames += 1;
+            if mark
+                .as_ref()
+                .is_none_or(|m| m.linked.load(Ordering::Relaxed))
+            {
+                frames += 1;
+            }
             seq = seq.wrapping_add(1);
             let stamp = origin.elapsed().as_secs_f64();
             let st = encode(&WireMsg::Status(StatusMsg {
