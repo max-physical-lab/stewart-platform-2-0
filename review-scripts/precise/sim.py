@@ -1,0 +1,53 @@
+"""The levels on the simulated machine with a law that learns what the ball does: python sim.py JOBS.json > out.jsonl
+JOBS: {"tests":[..],"seeds":[..],"truths":["tennis","rand"],"late":[0,0.015],"variants":{"today":null,"all":{}}}"""
+import sys, os, json, dataclasses, math
+D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D)
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor
+import numpy as np
+import roll
+from control.balancer import Balancer, ControlSpec
+from control.estimator import BallKF, KFSpec
+from control.balltests import program
+from evals.balltests import draw, verdict, describe
+from evals.scenarios import run
+from host.base.balljudge import said
+from host.safety.accel import guard_readings
+from host.session import modes, simtrial
+from host.session.simtrial import lag
+from hw.ballsample import resolve
+from plant.ballbody import pivot
+
+POST = simtrial.Trial.__post_init__
+def one(job):
+    test, name, opt, truth, late, seed = job
+    keep = []
+    def post(self):
+        POST(self); keep.append(self)
+        if late > 0:
+            m = self.machine; send = m.send; q = deque([None] * round(late * self.rate))
+            def slow(x, t): q.append(np.array(x)); y = q.popleft(); return send(x if y is None else y, t)
+            m.send = slow
+    simtrial.Trial.__post_init__ = post
+    law = Balancer; modes.BallKF = BallKF
+    if opt is not None:
+        o = {**roll.OPT, **opt}; modes.BallKF = type("K", (roll.RollKF,), {"opt": o}); law = type("L", (roll.RollLaw,), {"opt": o})
+    level, camera = draw(seed); p = program(test, seed)
+    if truth == "rand": truth = f"rand:{seed}"
+    ball = resolve(truth)
+    row = {"test": test, "variant": name, "truth": truth, "late": late, "seed": seed}
+    try:
+        _, log = run({"kind": "test", "program": p, "level": level}, "tennis", camera=camera, seed=seed, truth=ball,
+                     policy=lambda n, plant, c, cone: law(n.k, pivot(plant), cone, c, lag=lag("tennis")))
+    except Exception as e: return {**row, "error": f"{type(e).__name__}: {e}"[:300]}
+    v = verdict(p, log); on = (log["crank_t"] >= log["began"]) & (log["crank_t"] <= log["began"] + p.secs)
+    speed, push = guard_readings(log["crank_t"][on], log["crank_q"][on]); est = keep[0].mode.est
+    w = log["t"] >= log["t0"] + log["began"] if False else log["t"] >= log["t"][-1] - 3.0
+    return {**row, "ok": v["ok"], "void": v["void"], "path": v.get("path"), "steps": v.get("steps"), "fail": v.get("fail"), "end": v.get("end"), "said": said(v), "crank": [round(float(speed.max()), 1), round(float(push.max()))],
+            "th": [round(float(x), 4) for x in getattr(est, "th", [])], "rho": round(9806.65 / (1 + ball.k) * ball.roll / ball.radius), "gain": round(1.55 / (1 + ball.k) - 1, 3)}
+
+if __name__ == "__main__":
+    J = json.load(open(sys.argv[1]))
+    jobs = [(t, n, o, b, l, s) for t in J["tests"] for l in J.get("late", [0.0]) for b in J["truths"] for n, o in J["variants"].items() for s in J["seeds"]]
+    with ProcessPoolExecutor(int(sys.argv[2]) if len(sys.argv) > 2 else 4) as ex:
+        for r in ex.map(one, jobs): print(json.dumps(r), flush=True)

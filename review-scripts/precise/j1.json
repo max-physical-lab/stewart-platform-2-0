@@ -1,0 +1,1 @@
+{"tests":["F4","F6","F13"],"seeds":[0,1],"truths":["tennis"],"late":[0,0.015],"variants":{"today":null,"oracle":{"fixed":[113,0,0]},"rho":{"on":["rho"]},"all":{}}}
