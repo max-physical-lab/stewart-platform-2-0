@@ -39,7 +39,10 @@ fn fastest(rig: &Rig, r: f64, p: f64, c: f64, s: f64) -> f64 {
 
 fn curvature() {
     println!("pivot cap past | gain over (max J / (g/1.03)) | straight stop: most, of A_G, leg, lean, V_G it holds to | any step: most, of A_G, leg, lean, V_G it holds to | fastest crank deg/s");
-    for (dz, cap) in [(0.0, 0.0), (-20.0, 0.0), (20.0, 0.0), (40.0, 0.0), (-40.0, 0.0), (0.0, 8.0), (0.0, 12.0), (0.0, 16.0), (15.0, 24.0), (-30.0, 24.0), (60.0, 20.0)] {
+    let asked: Vec<f64> = std::env::args().skip(2).map(|v| v.parse().unwrap()).collect();
+    let all = [(0.0, 0.0), (-20.0, 0.0), (20.0, 0.0), (40.0, 0.0), (-40.0, 0.0), (0.0, 8.0), (0.0, 12.0), (0.0, 16.0), (15.0, 24.0), (-30.0, 24.0), (60.0, 20.0)];
+    let cones: Vec<(f64, f64)> = if asked.is_empty() { all.to_vec() } else { asked.chunks(2).map(|c| (c[0], c[1])).collect() };
+    for (dz, cap) in cones {
         let mut rig = rig();
         rig.pivot[2] += dz;
         if cap > 0.0 { rig.cap = cap; }
