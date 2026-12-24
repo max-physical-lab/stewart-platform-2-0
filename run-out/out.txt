@@ -1,0 +1,118 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+restart, then told 0.0 roll 0.0 | inputs kept [0. 0. 0.] (the plate's own: 0.0 )
+  the new ball, seen at rest 30 ms ago, has the speed [0. 0.] ; by the plate's own tilt it would be 0.0
+restart, then told 0.0 roll 0.0 | inputs kept [0. 0. 0.] (the plate's own: 400.0 )
+  the new ball, seen at rest 30 ms ago, has the speed [0. 0.] ; by the plate's own tilt it would be 12.0
+gap of 3 s: roll 0.0 x [[299.5, 100.0, 0.0], [0.0, 0.0, 0.0]]
+an input that is no number: roll nan told nan x [[nan, nan, nan], [nan, nan, nan]]
+drift lean   0 v  94 R 113 noise 0.1: roll at 6,10,20,40,56 s [104. 107. 108. 109. 109.] | in 10-57 s 107..109 | the lean in b, a lap's mean -0..0 | rms 0.1
+drift lean 200 v  94 R 113 noise 0.1: roll at 6,10,20,40,56 s [104. 107. 108. 109. 109.] | in 10-57 s 107..109 | the lean in b, a lap's mean 200..200 | rms 0.1
+drift lean 200 v  94 R   0 noise 0.1: roll at 6,10,20,40,56 s [0. 0. 0. 0. 0.] | in 10-57 s 0..0 | the lean in b, a lap's mean 200..200 | rms 0.1
+drift lean 200 v  60 R 113 noise 0.1: roll at 6,10,20,40,56 s [101. 101. 103. 103. 103.] | in 10-57 s 101..103 | the lean in b, a lap's mean 200..200 | rms 0.3
+drift lean 200 v  60 R 113 noise 1.0: roll at 6,10,20,40,56 s [82. 88. 87. 89. 90.] | in 10-57 s 86..90 | the lean in b, a lap's mean 198..202 | rms 1.2
+drift lean 200 v 419 R 113 noise 0.1: roll at 6,10,20,40,56 s [56. 49. 41. 45. 38.] | in 10-57 s 25..51 | the lean in b, a lap's mean -21..160 | rms 19.8
+drift lean 200 v 419 R 300 noise 1.0: roll at 6,10,20,40,56 s [128. 100.  93.  88.  82.] | in 10-57 s 75..112 | the lean in b, a lap's mean 59..256 | rms 48.8
+drift lean   0 v 419 R  20 noise 2.0: roll at 6,10,20,40,56 s [0. 0. 0. 0. 0.] | in 10-57 s 0..0 | the lean in b, a lap's mean -145..126 | rms 117.2
+reads-as v  94 a  148 R  20 gain 1.00 err    0 ms turn  0.0: learnt   19 | rms off   0.6 on   0.1 max off   0.8 on   0.3
+reads-as v  94 a  148 R  20 gain 0.73 err    0 ms turn  0.0: learnt   38 | rms off   1.8 on   1.7 max off   2.0 on   1.7
+reads-as v  94 a  148 R  20 gain 1.11 err    0 ms turn  0.0: learnt   14 | rms off   0.6 on   0.4 max off   0.7 on   0.5
+reads-as v  94 a  148 R  20 gain 1.00 err   15 ms turn  0.0: learnt   16 | rms off   0.5 on   0.2 max off   0.7 on   0.3
+reads-as v  94 a  148 R  20 gain 1.00 err  -15 ms turn  0.0: learnt   22 | rms off   0.7 on   0.3 max off   0.9 on   0.4
+reads-as v  94 a  148 R  20 gain 1.00 err    0 ms turn  2.0: learnt   24 | rms off   0.7 on   0.1 max off   0.9 on   0.3
+reads-as v  94 a  148 R  20 gain 1.00 err    0 ms turn -2.0: learnt   14 | rms off   0.4 on   0.1 max off   0.6 on   0.3
+reads-as v  94 a  148 R  20 gain 0.73 err  -12 ms turn  2.0: learnt   49 | rms off   2.2 on   1.9 max off   2.3 on   2.0
+reads-as v  94 a  148 R 113 gain 1.00 err    0 ms turn  0.0: learnt  108 | rms off   3.2 on   0.1 max off   3.4 on   0.3
+reads-as v  94 a  148 R 113 gain 0.73 err    0 ms turn  0.0: learnt  161 | rms off   4.7 on   1.7 max off   4.9 on   1.7
+reads-as v  94 a  148 R 113 gain 1.11 err    0 ms turn  0.0: learnt   94 | rms off   2.9 on   0.4 max off   3.1 on   0.5
+reads-as v  94 a  148 R 113 gain 1.00 err   15 ms turn  0.0: learnt  105 | rms off   3.0 on   0.2 max off   3.1 on   0.3
+reads-as v  94 a  148 R 113 gain 1.00 err  -15 ms turn  0.0: learnt  111 | rms off   3.5 on   0.4 max off   3.6 on   0.5
+reads-as v  94 a  148 R 113 gain 1.00 err    0 ms turn  2.0: learnt  112 | rms off   3.4 on   0.2 max off   3.5 on   0.3
+reads-as v  94 a  148 R 113 gain 1.00 err    0 ms turn -2.0: learnt  104 | rms off   3.1 on   0.2 max off   3.2 on   0.4
+reads-as v  94 a  148 R 113 gain 0.73 err  -12 ms turn  2.0: learnt  170 | rms off   5.2 on   1.7 max off   5.4 on   1.8
+reads-as v 298 a  984 R  20 gain 1.00 err    0 ms turn  0.0: learnt   21 | rms off   2.2 on   1.1 max off   2.5 on   1.3
+reads-as v 298 a  984 R  20 gain 0.73 err    0 ms turn  0.0: learnt  227 | rms off  26.3 on  27.3 max off  26.5 on  27.6
+reads-as v 298 a  984 R  20 gain 1.11 err    0 ms turn  0.0: learnt    0 | rms off   5.1 on   5.1 max off   5.3 on   5.3
+reads-as v 298 a  984 R  20 gain 1.00 err   15 ms turn  0.0: learnt    0 | rms off   2.9 on   2.9 max off   3.0 on   3.0
+reads-as v 298 a  984 R  20 gain 1.00 err  -15 ms turn  0.0: learnt   67 | rms off   5.0 on   3.2 max off   5.2 on   3.4
+reads-as v 298 a  984 R  20 gain 1.00 err    0 ms turn  2.0: learnt   52 | rms off   4.1 on   1.2 max off   4.3 on   1.5
+reads-as v 298 a  984 R  20 gain 1.00 err    0 ms turn -2.0: learnt    0 | rms off   0.4 on   0.4 max off   0.6 on   0.6
+reads-as v 298 a  984 R  20 gain 0.73 err  -12 ms turn  2.0: learnt  339 | rms off  31.1 on  31.4 max off  31.3 on  31.7
+reads-as v 298 a  984 R 113 gain 1.00 err    0 ms turn  0.0: learnt  109 | rms off   7.3 on   1.3 max off   7.5 on   1.5
+reads-as v 298 a  984 R 113 gain 0.73 err    0 ms turn  0.0: learnt  343 | rms off  28.0 on  26.6 max off  28.3 on  26.9
+reads-as v 298 a  984 R 113 gain 1.11 err    0 ms turn  0.0: learnt   58 | rms off   8.2 on   5.9 max off   8.4 on   6.1
+reads-as v 298 a  984 R 113 gain 1.00 err   15 ms turn  0.0: learnt   67 | rms off   6.3 on   3.4 max off   6.5 on   3.6
+reads-as v 298 a  984 R 113 gain 1.00 err  -15 ms turn  0.0: learnt  152 | rms off   9.7 on   3.0 max off   9.9 on   3.2
+reads-as v 298 a  984 R 113 gain 1.00 err    0 ms turn  2.0: learnt  139 | rms off   9.2 on   1.5 max off   9.4 on   1.8
+reads-as v 298 a  984 R 113 gain 1.00 err    0 ms turn -2.0: learnt   78 | rms off   5.4 on   1.1 max off   5.6 on   1.3
+reads-as v 298 a  984 R 113 gain 0.73 err  -12 ms turn  2.0: learnt  400 | rms off  34.2 on  26.5 max off  34.5 on  26.7
+reads-as v 465 a 2166 R  20 gain 1.00 err    0 ms turn  0.0: learnt    0 | rms off  20.7 on  20.7 max off  20.9 on  20.9
+reads-as v 465 a 2166 R  20 gain 0.73 err    0 ms turn  0.0: learnt  140 | rms off  59.8 on  58.4 max off  81.5 on  80.5
+reads-as v 465 a 2166 R  20 gain 1.11 err    0 ms turn  0.0: learnt    0 | rms off  27.8 on  27.9 max off  40.6 on  40.6
+reads-as v 465 a 2166 R  20 gain 1.00 err   15 ms turn  0.0: learnt    0 | rms off  21.5 on  21.5 max off  21.7 on  21.7
+reads-as v 465 a 2166 R  20 gain 1.00 err  -15 ms turn  0.0: learnt    9 | rms off  20.2 on  20.1 max off  20.3 on  20.3
+reads-as v 465 a 2166 R  20 gain 1.00 err    0 ms turn  2.0: learnt    0 | rms off  26.3 on  26.3 max off  26.6 on  26.7
+reads-as v 465 a 2166 R  20 gain 1.00 err    0 ms turn -2.0: learnt    0 | rms off  20.4 on  20.4 max off  21.2 on  21.2
+reads-as v 465 a 2166 R  20 gain 0.73 err  -12 ms turn  2.0: learnt  171 | rms off  62.7 on  60.5 max off  85.4 on  82.8
+reads-as v 465 a 2166 R 113 gain 1.00 err    0 ms turn  0.0: learnt   13 | rms off 104.7 on  51.6 max off 193.1 on  54.1
+reads-as v 465 a 2166 R 113 gain 0.73 err    0 ms turn  0.0: learnt  243 | rms off  62.5 on  57.4 max off 156.9 on 116.4
+reads-as v 465 a 2166 R 113 gain 1.11 err    0 ms turn  0.0: learnt    0 | rms off  21.1 on  21.1 max off  21.2 on  21.2
+reads-as v 465 a 2166 R 113 gain 1.00 err   15 ms turn  0.0: learnt    0 | rms off 104.5 on 104.9 max off 191.8 on 192.5
+reads-as v 465 a 2166 R 113 gain 1.00 err  -15 ms turn  0.0: learnt   51 | rms off  43.2 on  34.7 max off  47.6 on  35.2
+reads-as v 465 a 2166 R 113 gain 1.00 err    0 ms turn  2.0: learnt   44 | rms off  76.2 on  81.7 max off 172.8 on 190.4
+reads-as v 465 a 2166 R 113 gain 1.00 err    0 ms turn -2.0: learnt    0 | rms off  27.8 on  27.8 max off  27.9 on  27.8
+reads-as v 465 a 2166 R 113 gain 0.73 err  -12 ms turn  2.0: learnt  261 | rms off  54.2 on  54.0 max off  84.3 on  80.9
+changed 300->0 at 14 s, v 201: rms in 2 s from 11,14,16,18,22,28 off [13.5  6.6  0.3  0.3  0.3  0.3] on [0.7 8.7 7.9 6.2 3.7 1.7] roll at 14,16,18,20,24,30 [286. 220. 167. 129.  77.  37.]
+changed 0->300 at 14 s, v 201: rms in 2 s from 11,14,16,18,22,28 off [ 0.3 11.5 13.5 13.5 13.5 13.5] on [ 0.3 10.4  9.5  7.2  4.3  2.3] roll at 14,16,18,20,24,30 [  1.  68. 120. 159. 212. 252.]
+changed 400->20 at 14 s, v 370: rms in 2 s from 11,14,16,18,22,28 off [25.4 22.3  4.2  3.2  3.2  3.2] on [ 2.9 29.1 11.4  8.7  4.9  1.7] roll at 14,16,18,20,24,30 [380. 292. 231. 184. 123.  73.]
+changed 400->113 at 14 s, v 94: rms in 2 s from 11,14,16,18,22,28 off [11.4  7.3  3.2  3.2  3.2  3.2] on [0.4 5.9 5.  3.8 2.2 1. ] roll at 14,16,18,20,24,30 [381. 319. 264. 228. 179. 141.]
+patchy F4 0|300: rms 9.3 -> 6.2 max 14.2 -> 10.7 roll 141
+patchy F8 0|300: rms 10.9 -> 5.8 max 17.6 -> 13.5 roll 144
+patchy F13 50|200: rms 8.8 -> 3.8 max 15.2 -> 10.7 roll 124
+sticky F1 R 113 breakaway 430: rms 2.2 -> 2.2 max 9.5 -> 9.5 tilt 539 -> 539 rate 233 -> 233 roll 0
+sticky F10 R 113 breakaway 430: rms 5.4 -> 3.8 max 10.6 -> 13.3 tilt 1097 -> 1142 rate 1732 -> 1890 roll 111
+sticky F11 R 113 breakaway 430: rms 6.0 -> 4.0 max 18.1 -> 16.4 tilt 1409 -> 1519 rate 1586 -> 1752 roll 108
+sticky F10 R 260 breakaway 440: rms 9.5 -> 4.0 max 16.0 -> 14.7 tilt 1152 -> 1319 rate 1687 -> 2009 roll 251
+sticky F2 R 260 breakaway 440: rms 7.5 -> 0.5 max 12.8 -> 11.6 tilt 597 -> 597 rate 403 -> 391 roll 248
+sticky F4 R 440 breakaway 730: rms 19.8 -> 1.6 max 27.3 -> 24.9 tilt 863 -> 863 rate 1105 -> 1055 roll 400
+sticky F10 R 440 breakaway 730: rms 15.3 -> 5.7 max 27.2 -> 24.4 tilt 1397 -> 1614 rate 1751 -> 2204 roll 400
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/pv1/p4.py", line 74, in call
+    return job[0](job[1])
+           ~~~~~~^^^^^^^^
+  File "/home/user/stewart-platform-2-0/pv1/p4.py", line 67, in leantime
+    r = sim(w.duration, w, BallKF(K, spec), R=113.0, lean=lambda t: np.array([step, 0.0]) * (t >= 10))
+  File "/home/user/stewart-platform-2-0/pv1/world.py", line 52, in sim
+    lean = np.asarray(lean, float)
+TypeError: float() argument must be a string or a real number, not 'function'
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/pv1/p4.py", line 120, in <module>
+    for x in pool(call, jobs):
+             ~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/pv1/world.py", line 120, in pool
+    yield from ex.map(f, jobs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 453, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+TypeError: float() argument must be a string or a real number, not 'function'
