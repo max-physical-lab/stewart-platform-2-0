@@ -9,11 +9,17 @@ stood 469 ms behind the frames thread's solve (#1111, 12-14 link log `thread_sta
 holders is the fix; a hub is one process, so the one place that knows them all is thread start. The camera daemon (vision/camd.py) feeds the balance loop and starves
 the same way: on a felix throttled by its heat, at the default class, its detector took up to 846 ms a frame beside the background jobs (#1928).
 
+The camera daemon is started from Terminal (the camera's permission is Terminal's), and macOS gives a process an application started the class of a
+default thread whatever its threads ask for, until the process has an application's role (XNU osfmk/kern/task_policy.c: "Apps that don't have an
+application role get USER_INTERACTIVE and USER_INITIATED squashed to LEGACY"): with the hook in, all of camd's threads still ran at 31 on felix (#1971).
+`install` gives it that role; for a hub, a child of launchd, the role changes nothing (37 before and after).
+
 `install(kind)` hooks `threading.setprofile`: the first event of every thread started afterwards puts it in the class and removes the hook. A thread that wants less
 (host/base/lowthread.py asks for the default class on purpose) sets it afterwards and keeps it. Call it before the first thread starts; a thread that already runs is left at its class and named in the log (`threadqos_late`). A no-op elsewhere."""
 
 from __future__ import annotations
 
+import ctypes
 import logging
 import sys
 import threading
@@ -23,10 +29,22 @@ from hwc.serve import qos
 
 log = logging.getLogger(__name__)
 
+TASK_CATEGORY_POLICY, TASK_DEFAULT_APPLICATION = 1, 7  # <mach/task_policy.h>
+
 
 def _first_event(frame, event, arg) -> None:
     sys.setprofile(None)  # (once: the call below is itself a call event)
     qos.interactive()
+
+
+def _application() -> None:
+    """This process gets an application's role, so that its threads get the class they ask for."""
+    lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
+    role = ctypes.c_int(TASK_DEFAULT_APPLICATION)
+    me = ctypes.c_uint.in_dll(lib, "mach_task_self_")
+    if rc := lib.task_policy_set(me, TASK_CATEGORY_POLICY, ctypes.byref(role), 1):
+        why = f"task_policy_set gave {rc}: the threads of a process Terminal started stay at the default class"
+        jsonlog.event(log, logging.WARNING, "threadqos_role", why)
 
 
 def install(kind: str) -> list[str]:
@@ -38,6 +56,7 @@ def install(kind: str) -> list[str]:
     qos.interactive()
     late = [t.name for t in threading.enumerate() if t is not threading.main_thread()]
     if sys.platform == "darwin":
+        _application()
         threading.setprofile(_first_event)
         if late:
             jsonlog.event(

@@ -1,7 +1,9 @@
-"""Every thread a REAL hub or the camera daemon starts is user-interactive unless it asks for less; a SIM hub's stay at the default class (core/threadqos.py; #1111: a GIL holder at the default class stalls the link reader)."""
+"""Every thread a REAL hub or the camera daemon starts is user-interactive unless it asks for less; a SIM hub's stay at the default class (core/threadqos.py; #1111: a GIL holder at the default class stalls the link reader).
+The class a thread asked for is not yet the priority it gets: in a process an application started, macOS takes the class back (#1971)."""
 
 import ctypes
 import json
+import subprocess
 import sys
 import tempfile
 import threading
@@ -21,6 +23,9 @@ from vision import camd, camd_http
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="QoS classes are macOS's")
 pytestmark = [pytestmark, allowed(premise="QoS classes are macOS's: this host is not darwin")]
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _class(t: threading.Thread) -> int:
@@ -67,6 +72,54 @@ def test_after_install_threads_and_pool_workers_are_interactive_a_low_one_keeps_
         stop.set()
         early.join()
     assert got == {"before": 0x15, "sim": 0x15, "main": 0x21, "thread": 0x21, "low": 0x15, "pool": 0x21}
+
+
+# Prints the priority the kernel schedules a thread at (<mach/thread_info.h>, THREAD_EXTENDED_INFO's pth_priority): the main one and a new one,
+# before and after the hook of argv[1].
+PRIORITIES = """
+import ctypes, sys, threading
+from core import threadqos
+
+lib, got = ctypes.CDLL("/usr/lib/libSystem.dylib"), []
+
+def priority():
+    info, n = (ctypes.c_int32 * 28)(), ctypes.c_uint32(28)
+    assert lib.thread_info(lib.mach_thread_self(), 5, info, ctypes.byref(n)) == 0
+    got.append(info[10])
+
+def both():
+    priority()
+    t = threading.Thread(target=priority)
+    t.start()
+    t.join()
+
+both()
+threadqos.install(sys.argv[1])
+both()
+print(*got)
+"""
+
+
+@pytest.mark.parametrize("kind, after", [("real", 46), ("emu", 31)])
+def test_the_class_holds_in_a_process_an_application_started(kind, after):
+    """#1971, REAL 12-25: camd is started from Terminal (the camera's permission), and all its threads ran at the default priority, 31, with the
+    hook in. `taskpolicy -a` runs a program as an application; what that one starts is what Terminal starts."""
+    child = [sys.executable, "-c", PRIORITIES, kind]
+    parent = [sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)", *child]
+    run = subprocess.run(["taskpolicy", "-a", *parent], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert run.stdout.split() == ["31", "31", str(after), str(after)], run.stderr
+
+
+def test_a_role_macos_refuses_is_in_the_log(monkeypatch, caplog):
+    monkeypatch.setattr(threadqos, "TASK_DEFAULT_APPLICATION", 0)  # (TASK_UNSPECIFIED: no process may take it)
+    main = _mine()
+    try:
+        with caplog.at_level("WARNING"):
+            threadqos.install("real")
+    finally:
+        set_class(main)
+        threading.setprofile(None)
+    assert "task_policy_set gave 4" in caplog.text
 
 
 def test_every_thread_of_camd_is_interactive(monkeypatch):
