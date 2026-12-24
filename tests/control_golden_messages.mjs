@@ -8,7 +8,7 @@
 // the 3D app: the call is replayed here, and `pin` must appear in web/control/main.js code). Rows keyed by `id` are run by
 // control_golden_drivers.mjs. Not asserted: widget tags (tag(node, verb, widget)), e.g. power.enable. They are DOM, not wire, so
 // no row carries one; control_tags.mjs guards the tag literals' form, not their values.
-// Not wire sends of the link, so no rows: the HTTP requests (target.js place, heat POST, hubswitch, inspect, boot) are fetches, not the
+// Not wire sends of the link, so no rows: the HTTP requests (target.js place, hubswitch, inspect, boot) are fetches, not the
 // socket. Not run: web/control/main.js `ranges`, its paused branch (`if (pause.paused()) wanted.mark()`) needs the 3D app until Phase 1 moves it.
 
 import { DISTURB_ROWS } from './control_golden_disturb.mjs';

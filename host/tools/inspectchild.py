@@ -14,34 +14,31 @@ from host.base.poseio import body_pose, number
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
-    from space.heat import Heat
     from space.report import Inspector
 
 
 class Answers:
     def __init__(self):
         self._inspector: Inspector | None = None
-        self._heat: Heat | None = None
         self._built: tuple | None = None
         self._lock = threading.Lock()
 
-    def _get(self) -> tuple[Inspector, Heat]:
+    def _get(self) -> Inspector:
         from space.scene import read_scene, stamp  # the meshes load on the first question
 
         now = stamp()
-        if self._inspector is None or self._heat is None or now != self._built:
-            from space.heat import Heat  # lazy: defers numba
+        if self._inspector is None or now != self._built:
             from space.report import Inspector  # lazy: defers numba
 
             self._inspector = Inspector(read_scene())  # read anew: the process's cache may hold the old
-            self._heat, self._built = Heat(self._inspector), now
-        return self._inspector, self._heat
+            self._built = now
+        return self._inspector
 
     def ask(self, what: str, body: dict):
-        pose = body_pose(body) if what in ("report", "heat") else None  # refused before an Inspector is built
+        pose = body_pose(body) if what == "report" else None  # refused before an Inspector is built
         q = number(body.get("qDeg"), "qDeg") if what == "joint" else None
         with self._lock:
-            ins, heat = self._get()
+            ins = self._get()
             if what == "inspect":
                 return ins.hello()
             if what == "report":
@@ -54,8 +51,6 @@ class Answers:
                     raise Refused(f"joint {joint!r}: one of {ins.rig['chain']}")
                 assert q is not None  # number above
                 return ins.joint(leg, joint, q)
-            if what == "heat":
-                return heat.field(pose)
             raise Refused(f"no question {what}")
 
 

@@ -199,10 +199,6 @@
   "cc": 19,
   "stmts": 0
  },
- "space/nbnear.py::_tri": {
-  "cc": 20,
-  "stmts": 0
- },
  "space/nbtri.py::pt_tri": {
   "cc": 16,
   "stmts": 0

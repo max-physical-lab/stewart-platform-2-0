@@ -119,14 +119,13 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 
 ## 頁面的幾何問題（`host/tools/inspect.py`，Python 回答）
 
-頁面不跑碰撞器。碰撞報告、單獨轉一個關節、熱圖都問主機（`web/shared/inspect.js` 的 `ask`），由 `space/` 的精確網格碰撞器與關節表回答，頁面只畫。全部在一個 worker 行程（`host/base/worker.py` 的 lazy worker：第一個問題才啟動，`IDLE_S` 內沒有問題就結束、省下它的記憶體，下一個問題再啟動並付一次 `START_S`）依序回答，因為熱圖（`space/heat.py`）每次持有 GIL 約 16 ms，放在即時 session 的執行緒上會把 tick 的 p99.9 從 0.2 ms 拉到 16 ms（12-10 oscar 量測；只有報告時 p99.9 為 0.7 ms）。
+頁面不跑碰撞器。碰撞報告、單獨轉一個關節都問主機（`web/shared/inspect.js` 的 `ask`），由 `space/` 的精確網格碰撞器與關節表回答，頁面只畫。全部在一個 worker 行程（`host/base/worker.py` 的 lazy worker：第一個問題才啟動，`IDLE_S` 內沒有問題就結束、省下它的記憶體，下一個問題再啟動並付一次 `START_S`）依序回答，不與即時 session 的執行緒共用 GIL：放在它旁邊的執行緒上，一份報告就把 tick 的 p99.9 從 0.2 ms 拉到 0.7 ms（12-10 oscar 量測）。
 
 | 路由 | 回答 | 實作 |
 |---|---|---|
 | `GET /api/inspect` | `{margin, zone, limits, stale}`：假設（間隙、軸承區、關節表是否在、過期原因） | `space/report.py` `Inspector.hello` |
 | `POST /api/report {pose}` | 自己的 IK → `{ok, minClearance, collisions, near, contacts, place}` 或 `{ok: false, unreachable}` | `Inspector.report` |
 | `POST /api/joint {leg, joint, qDeg}` | 從 CAD 擺位單獨轉一個關節，只查它的兩個剛體（關節表掃的就是這個） | `Inspector.joint` |
-| `POST /api/heat {pose}` | 報告 + `heat {parts, facets, fade, ms}` | `space/heat.py` |
 | `POST /api/place {pose, from?}` | 主機 IK → `{ok, joints, failed, why}` | `host/rules/place.py` |
 | `GET /api/robot` | `{id, robot_hash}`：rig 的 hwc.robot/1 id 與雜湊（錄製檔與 hello 帶同一個） | `host/rules/robotjson.py`、`host/server.py` |
 | `GET`／`POST /api/simulate {scenario}` | 腳本清單；在模擬機器上跑腳本，回 60 fps 取樣 `{name, label, T, fps, frames:[{t, pose, joints, setpoint, q, qTarget, qd, load}]}` | `host/session/simulate.py` |

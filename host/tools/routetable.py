@@ -71,7 +71,7 @@ ROUTES: tuple[Route, ...] = (
         "/api/latency", ("GET",), cli="latency", mount="latency"
     ),  # host/tools/latencyinfo.py (each stream's arrival latency)
     Route("/api/inspect", ("GET",), cli="geom inspect", mount="inspect"),
-    *(_geom(w) for w in ("report", "joint", "heat")),
+    *(_geom(w) for w in ("report", "joint")),
     Route(
         "/api/place",
         ("POST",),
