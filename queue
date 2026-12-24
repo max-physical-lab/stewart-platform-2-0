@@ -1,3 +1,5 @@
+cb-min cmd cone-bound-search cb-min sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 min
+cb-red2 cmd cone-bound-search cb-red2 sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 tests trim_ramp
 tb2-rust cmd train-balance2 tb2-rust sh tools/rust-test.sh --release
 tb2-lint cmd train-balance2 tb2-lint npm run lint
 tb2-r cmd train-balance2 tb2-r uv run python -m source.cloudgreen run train-balance2 --base 8dedca522
