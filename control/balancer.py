@@ -81,6 +81,8 @@ class ControlSpec:
     rest: float = 8.0  # mm: a ball this close to its target that is slow under a leaning plate is left where it is (at_rest; 0: off)
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
     rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
+    quiet: float = 0.0  # LAB: × σ of the wanted tilt (the filter's own): a change this large is taken at the full corner, smaller ones at down to quiet_w (0: off)
+    quiet_w: float = 18.6  # LAB: rad/s
     plan: float = 0.5  # of the cap: the acceleration the way to a new rest point asks of the ball (control/pointplan.py; 0: the target steps)
     plan_jerk: float = (
         0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
@@ -343,7 +345,13 @@ class Balancer:
             self.way = self.walked = self.thrown = None  # (a path is an order, and goes on without the ball)
             self.way_due = True  # (a ball found again: from where it is found)
         u, rate = (self._want(t, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
-        self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
+        corner = self.omega
+        if self.spec.quiet > 0 and est["ok"]:
+            L = np.array([self.K[0], self.K[1], 1 + self.K[2] + self.K[3]])
+            sigma = math.sqrt(max(float(L @ est["P"] @ L), 1e-12))
+            part = min(1.0, (math.hypot(u[0] - self.x1[0], u[1] - self.x1[1]) / (self.spec.quiet * sigma)) ** 2)
+            corner = self.spec.quiet_w + (self.omega - self.spec.quiet_w) * part
+        self.x1 = self.x1 + _clip(corner * h * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(
             self.x1 - self.a, r / self.omega
         )  # (|ȧ| = ω·|x1 − a| ≤ r where r has come down: farther out)

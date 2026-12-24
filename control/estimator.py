@@ -66,6 +66,8 @@ class KFSpec:
         500.0  # mm/s² per √s, how fast the bias may drift: fast, it is the loop's integral action (friction, a
     )
     #   level error and a steady load go there; control/balancer.py)
+    bias_still: float = 0.0  # LAB: mm/s² per √s, the walk of a ball at rest (0: bias_walk always)
+    still_v: float = 60.0  # LAB: mm/s, the speed from which the walk is bias_walk whole (its variance grows with the way rolled)
     bias_max: float = 600.0  # mm/s², the most the bias may hold (the module docstring)
     roll_max: float = 400.0  # mm/s², the most resistance that is learnt (the worst ball's, hw/ballsample.py; 0: none)
     v0: float = 500.0  # mm/s, initial velocity uncertainty
@@ -148,7 +150,14 @@ class BallKF:
     def _step(self, x, P, a, dt):
         """x F^T + a g^T, F P F^T + Q (F, g, Q: `_fq`'s) in numba, numpy's bits (control/kfkernel.py)."""
         s = self.spec
-        return kfkernel.step(x, P, a, float(dt), s.accel**2, s.bias_walk**2, np.empty((2, 3)), np.empty((3, 3)))
+        return kfkernel.step(x, P, a, float(dt), s.accel**2, self._walk2(x), np.empty((2, 3)), np.empty((3, 3)))
+
+    def _walk2(self, x) -> float:
+        s = self.spec
+        if s.bias_still <= 0:
+            return s.bias_walk**2
+        part = min(1.0, math.hypot(x[0, 1], x[1, 1]) / s.still_v)
+        return s.bias_still**2 + (s.bias_walk**2 - s.bias_still**2) * part
 
     def predict(self, t: float, a: np.ndarray, rolls: bool = False) -> None:
         """Advance to t with the input acceleration `a` (2,) held since self.t; `rolls`: the ball is led along a path, so the input is told its
@@ -252,7 +261,7 @@ class BallKF:
         m = len(ts)
         X, PP = np.empty((m + 1, 2, 3)), np.empty((m + 1, 3, 3))
         X[0], PP[0] = x, P
-        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel**2, s.bias_walk**2, X, PP)
+        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel**2, self._walk2(x), X, PP)
         new = hist[: i + 1] if i is not None else []
         new.extend(zip(ts, X[:m], PP[:m], aa, strict=True))
         self.x, self.P, self.hist = X[m], PP[m], deque(new)
@@ -276,4 +285,5 @@ class BallKF:
             "told": self.told,
             "sigma": float(np.sqrt(self.P[0, 0])),
             "seen": self.seen,
+            "P": self.P,
         }
