@@ -43,10 +43,19 @@ def _waiting_on_a_drive_that_refuses_its_boot(tmp_path):
     return m, rig
 
 
-def test_a_drive_that_refuses_its_boot_is_rebooted_twice_then_handed_over_and_the_next_commands_lead_out(tmp_path):
+def test_a_drive_whose_trouble_ends_is_booted_with_nobody(tmp_path):
+    m, rig = _waiting_on_a_drive_that_refuses_its_boot(tmp_path)
+    assert not _looks(rig, 6.0)
+    m.world.refuse.clear()
+    assert _looks(rig, 15.0) and np.all(np.isfinite(m.status().q))
+
+
+def test_a_drive_that_refuses_its_boot_is_rebooted_now_and_then_and_handed_over_and_the_next_commands_lead_out(
+    tmp_path,
+):
     m, rig = _waiting_on_a_drive_that_refuses_its_boot(tmp_path)
     assert not _looks(rig, 10.0)
-    assert rig.reboots.count(LEG) == 2 and all(rig.reboots.count(leg) == 1 for leg in range(6) if leg != LEG)
+    assert 2 <= rig.reboots.count(LEG) <= 4 and all(rig.reboots.count(leg) == 1 for leg in range(6) if leg != LEG)
     view = waiting_view(rig.s)
     assert view is not None and view["turns"][str(LEG)].startswith("boot failed") and f"leg {LEG}: " in view["why"]
     assert view["next"] == ["power motor off"]
@@ -59,16 +68,17 @@ def test_a_drive_that_refuses_its_boot_is_rebooted_twice_then_handed_over_and_th
 
 def test_a_handed_over_drive_that_restarts_is_booted_with_nobody(tmp_path):
     m, rig = _waiting_on_a_drive_that_refuses_its_boot(tmp_path)
-    assert not _looks(rig, 10.0) and rig.reboots.count(LEG) == 2
+    assert not _looks(rig, 25.0)  # (its next try is still far off)
     m.world.fault(LEG, "mute")
-    assert not _looks(rig, 1.5) and rig.reboots.count(LEG) == 2
+    assert not _looks(rig, 2.0)
+    tries = rig.reboots.count(LEG)
     m.world.refuse.clear()
     m.world.fault(LEG, "mute", on=False)
-    assert _looks(rig, 5.0) and rig.reboots.count(LEG) == 3
+    assert _looks(rig, 8.0) and rig.reboots.count(LEG) == tries + 1
 
 
 def test_a_drive_that_came_up_enabled_beside_it_does_not_hide_the_hand_over(tmp_path):
-    """The G474 holds that drive and refuses its Release while the other leg's boot failed: neither can end by a reboot."""
+    """The G474 holds that drive and refuses its Release while the other leg's boot failed: only the other's boot can end it."""
     m = boot_machine(tmp_path)
     rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED))
     power_gap(m, {}, gap=GAP)
@@ -89,9 +99,6 @@ def test_a_drive_that_came_up_enabled_beside_it_does_not_hide_the_hand_over(tmp_
         str(LEG): "boot failed",
         str(OTHER): "boot failed",
     }
-    assert "no origins" in view["why"] and rig.reboots.count(LEG) == 2
-    m.world.refuse.clear()  # (its cable is mended, which restarts its drive: the other's release is taken from then on, with nobody)
-    m.world.fault(LEG, "mute")
-    assert not _looks(rig, 1.5)
-    m.world.fault(LEG, "mute", on=False)
-    assert _looks(rig, 10.0) and np.all(np.isfinite(m.status().q)) and rig.reboots.count(OTHER) >= 1
+    assert "no origins" in view["why"] and rig.reboots.count(OTHER) == 0
+    m.world.refuse.clear()  # (the other's release is taken once this one has booted, with nobody)
+    assert _looks(rig, 25.0) and np.all(np.isfinite(m.status().q)) and rig.reboots.count(OTHER) >= 1
