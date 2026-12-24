@@ -49,6 +49,6 @@ def make_live(h, *, ready=None, epoch: int = 0):
     live.stops = stops_for(live)
     live.stops.epoch = epoch
     live.snapshot = snapshot_of(live)
-    for name in ("drive", "start_trial", "hold", "hold_locked", "hold_after"):
+    for name in ("drive", "make_way", "start_trial", "hold", "hold_locked", "hold_after"):
         setattr(live, name, (lambda n: lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k))(name))
     return live

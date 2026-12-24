@@ -12,7 +12,7 @@ from typing import Any
 
 from host import jsonlog
 from host.base.threadguard import guarded
-from . import realmodes, realsessionrec, runfiles
+from . import realhold, realmodes, runfiles
 
 _LOG = logging.getLogger("host.served.reallive")
 REAP_S = (
@@ -147,10 +147,8 @@ class SessionEnd:
         )  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
         self.o.port.pending_stop = [name for _, name in stuck]
         with self.o.swap:
+            realhold.close(self.o)  # (the process may end before its worker has written: join_saves waits, bounded)
             try:
-                realsessionrec.finish(
-                    self.o, "closed"
-                )  # (best effort: the process may end before its worker has written)
                 self.o.session.close(stop=True)
             except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
                 jsonlog.event(

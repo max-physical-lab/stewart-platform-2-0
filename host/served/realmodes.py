@@ -256,7 +256,9 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         automodes.rebase(
             mode, s.runner.next
         )  # the way home starts at the next tick after it is installed (building took seconds)
-        cut(s.host, f"a {p.request.mode} trial took its place")
+        refuse_second_tap(live, rec)
+        live.make_way(s, why := f"a {p.request.mode} trial took its place", given)
+        cut(s.host, why)
         s.host.mode = mode
         try:
             realsessionrec.yield_auto(live, rec, given)
@@ -266,7 +268,8 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
             )
         except (
             Exception
-        ):  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
+        ) as e:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
+            live.make_way(s, f"its start failed: {e}", given)  # (what of the trial was on already)
             live.hold()
             raise
     s.log.add(
@@ -454,7 +457,6 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
     req = p.request
     with s.runner.lock:
         live.stops.check(epoch)
-        refuse_second_tap(live, rec)
         h = s.host
         secs = req.secs if req.test is None else balltests.START_S
         tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test)
@@ -466,7 +468,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
                 h.mode.play = _player(live, h.mode, tr, meter)
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
+        live.recs.recording = rec  # (at once: if anything below fails, the caller's hold takes it off the tap)
         live.trials.trial, live.trials.meter = tr, meter
         live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
         live.started_hold = s.machine.motion_hold()  # (as at any install: realhold.broken, SC3 #1199)
-        live.recs.recording = rec
