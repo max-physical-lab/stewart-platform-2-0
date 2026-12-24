@@ -1,4 +1,48 @@
-t1225-reds cmd train-1225 t1225-reds r=0; for f in rezero balance_target lane_place repo_rules move_job_emu; do uv run pytest -q tests/test_$f.py > $OUT/$f.txt 2>&1 || r=1; done; exit $r
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
+t1225-reds cmd train-1225 t1225-reds r=0; for f in rezero balance_target lane_place repo_rules move_job_emu; do uv run pytest -q tests/test_$f.py > $OUT/$f.txt 2>&1 || r=1; done; exit $r
 t1225a-lint cmd train-1225 lint-train-1225 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
 t1225a-15 shard train-1225 15 16
+up-1 cmd train-1225 up-1 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+up-2 cmd train-1225 up-2 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+up-3 cmd train-1225 up-3 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+up-4 cmd train-1225 up-4 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+up-5 cmd train-1225 up-5 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+up-6 cmd train-1225 up-6 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+up-7 cmd train-1225 up-7 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+up-8 cmd train-1225 up-8 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
+f12 cmd mode-path f12 uv run python -m evals.balltests F1 F2 --seeds 0-19 -j 4 > $OUT/f12.jsonl 2> $OUT/f12.err
+f34 cmd mode-path f34 uv run python -m evals.balltests F3 F4 --seeds 0-19 -j 4 > $OUT/f34.jsonl 2> $OUT/f34.err
+f56 cmd mode-path f56 uv run python -m evals.balltests F5 F6 --seeds 0-19 -j 4 > $OUT/f56.jsonl 2> $OUT/f56.err
+budget2-cone-a cmd fix-budget-search2 budget2-cone-a sh tools/zz_sweep.sh cone-a here zz_run_cone 1 1500
+budget2-cone-b cmd fix-budget-search2 budget2-cone-b sh tools/zz_sweep.sh cone-b here zz_run_cone 6001 1500
+budget2-takeover cmd fix-budget-search2 budget2-takeover sh tools/zz_sweep.sh takeover here zz_run_takeover 1 1000
+budget2-suite cmd fix-budget budget2-suite sh tools/rust-test.sh > $OUT/suite.txt 2>&1; r=$?; echo rc=$r >> $OUT/suite.txt; exit $r
+budget2-1 shard fix-budget 1 3
+budget2-2 shard fix-budget 2 3
+budget2-3 shard fix-budget 3 3
+budget2-cone-main cmd fix-budget-search2 budget2-cone-main sh tools/zz_sweep.sh cone-main c363112f4 zz_run_cone 1 1500
+budget2-cone-before cmd fix-budget-search2 budget2-cone-before sh tools/zz_sweep.sh cone-before e52118b4b zz_run_cone 1 1500
+h-0-4 cmd three-modes h-0-4 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 0-4 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-5-9 cmd three-modes h-5-9 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 5-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-10-14 cmd three-modes h-10-14 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 10-14 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-15-19 cmd three-modes h-15-19 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 15-19 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+push-moves0 cmd cloud/push-bias-sim push-moves0 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 0 --of 3 -j 4 -o $OUT/moves.0.json
+push-moves1 cmd cloud/push-bias-sim push-moves1 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 1 --of 3 -j 4 -o $OUT/moves.1.json
+push-moves2 cmd cloud/push-bias-sim push-moves2 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 2 --of 3 -j 4 -o $OUT/moves.2.json
+push-mutants cmd cloud/push-bias-sim push-mutants uv run python review-scripts/push/mutants.py -o $OUT/mutants.json
+mut-modes-ending cmd three-modes mut-modes-ending git fetch -q origin cloud/briefs && git show FETCH_HEAD:mutants/modes_ending.py > /tmp/m.py && uv run python /tmp/m.py > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
+push-levels cmd cloud/push-bias-sim push-levels PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set levels --part 3 --of 4 -j 4 -o $OUT/late.json; PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set levels --late 0 --part 0 --of 1 -j 4 -o $OUT/ontime.json
+path-1 shard mode-path 1 6
+path-2 shard mode-path 2 6
+path-3 shard mode-path 3 6
+path-4 shard mode-path 4 6
+path-5 shard mode-path 5 6
+path-6 shard mode-path 6 6
+mut-h-1 cmd cloud/modes-h-mutants mut-h-1 uv run python tools/mutants_h.py throw-stays throw-lost throw-again throw-walked throw-retold throw-zero throw-nan jerk-double ramp-only ramp-back way-shy push-anywhere push-rolling push-unseen push-whenever push-atonce > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
+mut-h-2 cmd cloud/modes-h-mutants mut-h-2 uv run python tools/mutants_h.py push-untold push-unsaid weak-ok unmade-ok made-late back-any back-first until-end void-first no-throws tape-steps tape-pushed raw-goal meter-t0 > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
+modes-1 shard three-modes 1 6
+modes-2 shard three-modes 2 6
+modes-3 shard three-modes 3 6
+modes-4 shard three-modes 4 6
+modes-5 shard three-modes 5 6
+modes-6 shard three-modes 6 6
