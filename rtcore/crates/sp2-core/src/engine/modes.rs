@@ -332,7 +332,7 @@ impl PoseFilter {
             crank_unverified: 0,
             crank_work_max: 0,
             crank_tail: 0,
-            omega: STREAM_OMEGA,
+            omega: super::xp::x().omega,
         }
     }
 
@@ -349,7 +349,7 @@ impl PoseFilter {
 
     /// The largest ratio of spacing declared (1 for a steady stream): the budget a stop is planned under is `a_cap_at` it.
     pub(super) fn rho_max(&self) -> f64 {
-        self.window.map_or(1.0, |(lo, hi)| (hi / lo).max(1.0))
+        if super::xp::x().rho1 { 1.0 } else { self.window.map_or(1.0, |(lo, hi)| (hi / lo).max(1.0)) }
     }
 
     /// Counts `dt` if it lies outside the declared window (a steady stream declares none).
@@ -433,7 +433,7 @@ impl PoseFilter {
             // (`need` has B): B(v', a) <= e - v' dt, solved for v'.
             let g = dt - 0.5 * dt_min;
             let d = (e.abs() - a_max * dt_min * dt_min / 8.0).max(0.0);
-            let v_cap = -a_max * g + (a_max * a_max * g * g + 2.0 * a_max * d).sqrt();
+            let v_cap = if super::xp::x().noenv { f64::INFINITY } else { -a_max * g + (a_max * a_max * g * g + 2.0 * a_max * d).sqrt() };
             let v_env = e.signum() * v_cap;
             // (a step longer than `PD_SUBSTEP_S` takes the PD in equal parts: the explicit PD is stable only for `omega dt` < 1)
             let parts = (dt / PD_SUBSTEP_S).ceil().max(1.0);
@@ -608,10 +608,10 @@ impl PoseFilter {
         // Never more than one step's stop: at `v / dt_min` the speed is shed in any step no shorter than `dt_min`, moving nothing, so
         // a speed that is dust (an axis at its target, left a tick behind by another's stop) is owed dust, not the whole of `STREAM_A_MAX`.
         let one_step = v / dt_min;
-        let a = STREAM_A_MAX[i].min(one_step);
+        let a = super::xp::amax(i).min(one_step);
         let e = (target - self.x[i]) * self.v[i].signum();
         // (a stop at `a` that is the one step's stop is feasible whatever `e` is; one capped at `STREAM_A_MAX` is, only if `B(v, a) <= e`)
-        let capped = STREAM_A_MAX[i] < one_step;
+        let capped = super::xp::amax(i) < one_step;
         if e <= 0.0 {
             return (a, !capped);
         }
@@ -629,7 +629,7 @@ impl PoseFilter {
     /// ask of any one crank: the fixed gains times `|acc|`, summed. An estimate of the first-order term at one pose; the board's own reading, which
     /// holds the gain where the pose is and the curvature too, is what `crank_check` verifies.
     pub(super) fn crank_accel_est(&self, acc: &[f64; LEGS]) -> f64 {
-        (0..LEGS).map(|j| GAINS_FIXED[j] * acc[j].abs()).sum()
+        (0..LEGS).map(|j| super::xp::gain(j) * acc[j].abs()).sum()
     }
 
     /// How long, at most, a speed across the segment to `tgt` goes on moving the pose off it (s): the time the filter takes to cover the distance to
@@ -672,7 +672,7 @@ impl PoseFilter {
 
     /// The crank-acceleration budget of a step of spacing `dt` after one of `dt_prev` (deg/s^2).
     pub(super) fn budget(&self, dt: f64, dt_prev: f64) -> f64 {
-        QDD_BUDGET
+        super::xp::x().qdd
             .min(a_cap_at(self.rho_max()))
             .min(a_cap(dt, dt_prev))
     }
@@ -683,7 +683,7 @@ impl PoseFilter {
             if tgt[i].is_finite() {
                 self.need(i, tgt[i], dt_min)
             } else {
-                STREAM_A_MAX[i].min(self.v[i].abs() / dt_min)
+                super::xp::amax(i).min(self.v[i].abs() / dt_min)
             }
         })
     }
@@ -723,7 +723,7 @@ impl PoseFilter {
         for i in 0..LEGS {
             if active[i] {
                 need[i] = self.need(i, tgt[i], dt_min);
-                room[i] = STREAM_A_MAX[i] - need[i];
+                room[i] = super::xp::amax(i) - need[i];
             }
         }
         let owed = self.crank_accel_est(&need);
@@ -748,7 +748,7 @@ impl PoseFilter {
         let mut lim = [0.0; LEGS];
         for i in 0..LEGS {
             if active[i] {
-                lim[i] = need[i] + s * (STREAM_A_MAX[i] - need[i]);
+                lim[i] = need[i] + s * (super::xp::amax(i) - need[i]);
             }
         }
         lim

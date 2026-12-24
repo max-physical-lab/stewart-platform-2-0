@@ -9,6 +9,7 @@ pub mod state;
 pub mod tick;
 pub mod trim;
 pub mod tube;
+pub mod xp;
 
 pub use cmd::EngineCmd;
 pub use gyro::{BlindNote, GyroAlarm, GyroState, GyroTrip, ImuFeed};
