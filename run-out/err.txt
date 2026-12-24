@@ -1,0 +1,1581 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warningwarning::  The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=0': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=1': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=2': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=3': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 99, in run
+    control, truth = replace(ControlSpec(), **overrides(self.ctl)), resolve(self.spec(seed))
+                                                                    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 215, in resolve
+    return _override(BALLS[head], spec, rest)
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 200, in _override
+    check(ball)
+    ~~~~~^^^^^^
+  File "/home/user/stewart-platform-2-0/hw/ballsample.py", line 185, in check
+    raise ValueError(f"ball {b.name!r}: " + "; ".join(bad))
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 398, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 387, in main
+    part(a.modes, a.seeds, sim.runs(ex))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/balltests.py", line 306, in part
+    for v in runs(test, list(some), 0):
+             ~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: ball 'tennis:relief_seed=4': rolling resistance: roll 0.0006 must be at most the breakaway roll_s 0
