@@ -70,3 +70,11 @@ def test_beyond_the_reach_the_approach_breaks_s2(plant):
     u = np.array(TRANSITIONS["reach"]["to"]) / np.hypot(*TRANSITIONS["reach"]["to"])
     m, est = _approach({**TRANSITIONS["reach"], "to": list(u * 125.0)})
     assert est > plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, (m, est)
+
+
+@pytest.mark.parametrize("name", ["again", "hurried"])
+def test_a_target_told_while_the_ball_rolls_on_a_leaning_plate_never_sends_it_to_the_rail(plant, name):
+    """The way planned there with an axis's share of the plate threw the ball off it, up to 4 m out (#1911)."""
+    _, log = run(TRANSITIONS[name], "tennis", seed=0)
+    out = float(np.hypot(*log["pos"].T).max())
+    assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out
