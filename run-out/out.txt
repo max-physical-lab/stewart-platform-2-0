@@ -1,0 +1,76 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:01:53.622+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== silent, lost 0.8 s after it saw the ball, 0.8 s into the trial: ms after the last frame: fault 516, mode stopped 516, trial over 516
+   +0.00 s: tilt commanded  6.51 deg, mode Balance  ball at [62.8, -0.1] mm from the centre 63
+   +0.10 s: tilt commanded  7.45 deg, mode Balance  ball at [56.2, 0.2] mm from the centre 56
+   +0.30 s: tilt commanded  1.76 deg, mode Balance  ball at [27.8, 0.1] mm from the centre 28
+   +0.45 s: tilt commanded  2.42 deg, mode Balance  ball at [1.8, 0.3] mm from the centre 2
+   +0.50 s: tilt commanded  2.95 deg, mode Brake    ball at [-5.6, 0.5] mm from the centre 6
+   +0.55 s: tilt commanded  2.96 deg, mode Brake    ball at [-12.4, 0.5] mm from the centre 12
+   +0.60 s: tilt commanded  2.96 deg, mode Brake    ball at [-18.0, 0.7] mm from the centre 18
+   +1.00 s: tilt commanded  2.96 deg, mode Brake    ball at [-31.5, 1.1] mm from the centre 32
+   +1.50 s: tilt commanded  2.96 deg, mode Brake    ball at [-31.3, 1.1] mm from the centre 31
+   +2.00 s: tilt commanded  2.96 deg, mode Brake    ball at [-31.5, 1.0] mm from the centre 32
+   +3.00 s: tilt commanded  2.96 deg, mode Brake    ball at [-31.6, 1.0] mm from the centre 32
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:01:53.963+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+== raises, lost 0.8 s after it saw the ball, 0.8 s into the trial: ms after the last frame: fault 30, mode stopped 30, trial over 30
+   +0.00 s: tilt commanded  6.58 deg, mode Balance  ball at [62.8, -0.0] mm from the centre 63
+   +0.10 s: tilt commanded  7.26 deg, mode Brake    ball at [56.4, 0.3] mm from the centre 56
+   +0.30 s: tilt commanded  7.26 deg, mode Brake    ball at [23.2, -0.0] mm from the centre 23
+   +0.45 s: tilt commanded  7.26 deg, mode Brake    ball at [-15.4, 0.1] mm from the centre 15
+   +0.50 s: tilt commanded  7.26 deg, mode Brake    ball at [-32.0, 0.1] mm from the centre 32
+   +0.55 s: tilt commanded  7.26 deg, mode Brake    ball at [-50.3, 0.1] mm from the centre 50
+   +0.60 s: tilt commanded  7.26 deg, mode Brake    ball at [-73.7, 0.0] mm from the centre 74
+   +1.00 s: tilt commanded  7.26 deg, mode Brake    ball at None mm from the centre None
+   +1.50 s: tilt commanded  7.26 deg, mode Brake    ball at None mm from the centre None
+   +2.00 s: tilt commanded  7.26 deg, mode Brake    ball at None mm from the centre None
+   +3.00 s: tilt commanded  7.26 deg, mode Brake    ball at None mm from the centre None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:02:21.630+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== raises, lost 0.6 s after it saw the ball, 0.6 s into the trial: ms after the last frame: fault 24, mode stopped 24, trial over 24
+   +0.00 s: tilt commanded  1.66 deg, mode Balance  ball at [65.0, 0.0] mm from the centre 65
+   +0.10 s: tilt commanded  2.21 deg, mode Brake    ball at [64.8, -0.1] mm from the centre 65
+   +0.30 s: tilt commanded  2.21 deg, mode Brake    ball at [64.9, 0.1] mm from the centre 65
+   +0.45 s: tilt commanded  2.21 deg, mode Brake    ball at [65.0, 0.1] mm from the centre 65
+   +0.50 s: tilt commanded  2.21 deg, mode Brake    ball at [64.9, -0.1] mm from the centre 65
+   +0.55 s: tilt commanded  2.21 deg, mode Brake    ball at [64.9, -0.1] mm from the centre 65
+   +0.60 s: tilt commanded  2.21 deg, mode Brake    ball at [64.7, 0.1] mm from the centre 65
+   +1.00 s: tilt commanded  2.21 deg, mode Brake    ball at [64.9, -0.0] mm from the centre 65
+   +1.50 s: tilt commanded  2.21 deg, mode Brake    ball at [64.9, 0.1] mm from the centre 65
+   +2.00 s: tilt commanded  2.21 deg, mode Brake    ball at [64.8, 0.1] mm from the centre 65
+   +3.00 s: tilt commanded  2.21 deg, mode Brake    ball at [64.8, 0.1] mm from the centre 65
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:02:21.714+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 585 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== silent, lost 0.6 s after it saw the ball, 0.6 s into the trial: ms after the last frame: fault 517, mode stopped 517, trial over 517
+   +0.00 s: tilt commanded  1.50 deg, mode Balance  ball at [65.2, -0.0] mm from the centre 65
+   +0.10 s: tilt commanded  3.47 deg, mode Balance  ball at [64.7, 0.0] mm from the centre 65
+   +0.30 s: tilt commanded  2.98 deg, mode Balance  ball at [61.4, 0.0] mm from the centre 61
+   +0.45 s: tilt commanded  0.51 deg, mode Balance  ball at [55.1, 0.0] mm from the centre 55
+   +0.50 s: tilt commanded  1.55 deg, mode Brake    ball at [53.1, -0.1] mm from the centre 53
+   +0.55 s: tilt commanded  1.69 deg, mode Brake    ball at [51.8, -0.2] mm from the centre 52
+   +0.60 s: tilt commanded  1.69 deg, mode Brake    ball at [50.8, 0.0] mm from the centre 51
+   +1.00 s: tilt commanded  1.69 deg, mode Brake    ball at [50.8, -0.1] mm from the centre 51
+   +1.50 s: tilt commanded  1.69 deg, mode Brake    ball at [50.9, -0.1] mm from the centre 51
+   +2.00 s: tilt commanded  1.69 deg, mode Brake    ball at [51.0, 0.1] mm from the centre 51
+   +3.00 s: tilt commanded  1.69 deg, mode Brake    ball at [51.0, -0.2] mm from the centre 51
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
