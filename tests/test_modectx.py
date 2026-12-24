@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from control.estimator import ball_accel
 from host.session import modectx
 from host.session.modes import LOST, Balance
 from space.scene import home_pose
@@ -151,6 +152,18 @@ def test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint(on_its
     mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, approach=way, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     mode.pose(0.01, SimpleNamespace(setpoint=old, ticks=deque([(0.0, old), (0.01, new)]), asked=deque(), rate=100.0))
     assert np.array_equal(mode.expected, new)
+
+
+def test_a_frame_ahead_of_the_filter_takes_it_on_by_the_setpoint_of_the_frames_time():
+    """The loop was held up: a frame is newer than the filter's last step, and the ticks after the frame are known already."""
+    then, since = np.array([0.0, 0, 30, 0, 0, 0]), np.array([0.0, 0, 30, 2, -1, 0])
+    mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, log=False)  # pyright: ignore[reportArgumentType] — no frame here
+    seen: list = []
+    mode.est.predict = lambda t, u: seen.append((t, np.asarray(u, float)))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
+    host = SimpleNamespace(setpoint=since, ticks=deque([(0.995, then), (1.005, since)]), asked=deque(), rate=100.0)
+    mode.frame(SimpleNamespace(t=1.0, px=None), host)
+    ((t, accel),) = seen
+    assert t == 1.0 and np.array_equal(accel, ball_accel(then, 0.55))
 
 
 def test_balance_takes_the_level_off_the_filters_input():
