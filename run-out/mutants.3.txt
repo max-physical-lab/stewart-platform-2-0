@@ -1,0 +1,14 @@
+gen-mid killed
+gen-a killed
+gen-kick-v killed
+gen-stop-on killed
+gen-tape-kicks killed
+tab-rest killed
+tab-bearing killed
+play-when killed
+mark-none killed
+prec-first killed
+prec-rail killed
+report-prec killed
+lim-rate SURVIVED
+12 of 13 killed; left: ['lim-rate']
