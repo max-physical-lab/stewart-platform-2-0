@@ -1,3 +1,6 @@
+m2-unit cmd cloud/modes-round2 m2-unit uv run pytest -q tests/test_ballplay.py tests/test_balance_target.py tests/test_ball_ladder.py tests/test_trialmeter.py tests/test_balance_control.py tests/test_balance_evals.py tests/test_balltests.py tests/test_balljudge.py
+m2-emu cmd cloud/modes-round2 m2-emu uv run pytest -q tests/test_balance_ending_emu.py tests/test_balltest_emu.py tests/test_real_modes_emu.py
+m2-lint cmd cloud/modes-round2 m2-lint npm run lint
 tb-lint cmd train-balance tb-lint npm run lint
 tb-1 shard train-balance 1 8
 tb-2 shard train-balance 2 8
