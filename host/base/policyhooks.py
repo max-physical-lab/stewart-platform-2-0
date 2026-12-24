@@ -20,11 +20,16 @@ class Goals(Protocol):
 
 @runtime_checkable
 class Targets(Protocol):
-    """A policy whose rest point can be moved (control/balancer.py Balancer): the target `r` and `set_target`."""
+    """A policy that can be told where the ball is to go (control/balancer.py Balancer): the target `r`, a point to rest at or a path to follow from t0
+    on, one that `check_path` did not refuse (ValueError, with the numbers)."""
 
     r: np.ndarray
 
     def set_target(self, xy) -> None: ...
+
+    def check_path(self, path, reach: float) -> None: ...
+
+    def set_path(self, path, t0: float) -> None: ...
 
 
 @runtime_checkable
