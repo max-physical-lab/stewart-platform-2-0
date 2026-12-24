@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  lint 81.7 s 2879 MB
+cloudgreen: 1 parts, 0 red []: last part ended at 0 s, pushed at 3 s: cloud/green-train-1228-614288e3c-lint
+cloudgreen: the cores were 54 % busy, memory peaked at 3.1 GB
