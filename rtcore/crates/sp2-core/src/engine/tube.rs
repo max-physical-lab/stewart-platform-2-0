@@ -137,7 +137,8 @@ pub struct Tube {
     len: usize,
     /// The vertex the filter was aimed at on the last tick: the aim never falls back behind it (a stop planned for it cannot be unplanned).
     aim_idx: usize,
-    /// When the vertex `aim` last returned was received: kept beside `aim_idx`, which moves on when the chain behind the filter is cut.
+    /// When the vertex `aim` last returned (not the end of a brake) was received: kept beside `aim_idx`, which moves on when the chain behind the filter
+    /// is cut.
     aimed_rx_s: f64,
     aim_mm: f64,
     margin: f64,
@@ -249,7 +250,8 @@ impl Tube {
     }
 
     /// How old the command the filter follows is at `now` (s, the clock of `aim`'s `rx_s`): the time since the vertex it is aimed at was
-    /// received, so it grows both when the aim falls behind on the chain and when no newer target comes. NaN before a target is aimed at.
+    /// received, so it grows when the aim falls behind on the chain, when the filter brakes to stay in the region instead of going to the target
+    /// (`in_region`: the last one it went to is still the one followed), and when no newer target comes. NaN before a target is aimed at.
     pub fn aim_age_s(&self, now: f64) -> f64 {
         now - self.aimed_rx_s
     }
@@ -393,7 +395,9 @@ impl Tube {
             (self.pts[0], self.rx_s[0]) = (*target, rx_s);
             self.len = 1;
             self.aim_idx = 1;
-            self.aimed_rx_s = rx_s;
+            if aim == *target {
+                self.aimed_rx_s = rx_s;
+            }
             self.direct = true;
             return aim;
         }
