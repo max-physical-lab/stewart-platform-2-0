@@ -8,6 +8,7 @@ A status the link cannot give (LinkError before the first STATUS) is a View in s
 from __future__ import annotations
 
 import contextlib
+import math
 from typing import Protocol
 
 import numpy as np
@@ -18,7 +19,11 @@ from .powerrules import View
 
 
 class EncoderReads(Protocol):
-    """The host's encoder reads (host/session/host.py Reading): each drive's crank angle (rad) and its rate (rad/s)."""
+    """The host's encoder reads (host/session/host.py Reading): each drive's read time (G474 s; NaN: no read), crank angle (rad) and rate
+    (rad/s; NaN: not known)."""
+
+    @property
+    def t(self) -> NDArray[np.float64]: ...
 
     @property
     def q(self) -> NDArray[np.float64]: ...
@@ -37,9 +42,12 @@ class HostLike(Protocol):
     def enc(self) -> EncoderReads | None: ...
 
 
-def fastest_crank(qd: np.ndarray) -> float | None:
-    """The fastest crank among the legs that read: one unread leg (NaN) must not hide the others' speed from the at-rest refusal (NaN > REST is False)."""
-    mag = np.abs(qd)
+def fastest_crank(enc: EncoderReads) -> float | None:
+    """The fastest crank among the legs that read (None: none has a speed): one unread leg (NaN) must not hide the others' speed from the
+    at-rest refusal (NaN > REST is False). A leg that reads with no speed yet (its first read) is not known to be at rest: inf."""
+    mag = np.abs(enc.qd)
+    if (np.isfinite(enc.t) & ~np.isfinite(mag)).any():
+        return math.inf
     mag = mag[np.isfinite(mag)]
     return float(mag.max()) if mag.size else None
 
@@ -58,7 +66,7 @@ def view(
     except RuntimeError:  # (LinkError: no STATUS yet)
         return View("unknown", host_dead=failed)
     with lock if lock is not None else contextlib.nullcontext():
-        speed = None if host.enc is None else fastest_crank(host.enc.qd)
+        speed = None if host.enc is None else fastest_crank(host.enc)
     unread = tuple(
         i for i in range(len(st.q)) if not (np.isfinite(st.q[i]) and np.isfinite(st.t[i]))
     )  # (host/session/ready.py unread, which this layer does not import)
