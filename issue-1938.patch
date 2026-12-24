@@ -1,0 +1,212 @@
+diff --git a/control/ballgate.py b/control/ballgate.py
+index 7fbf2888d..cf70c91ed 100644
+--- a/control/ballgate.py
++++ b/control/ballgate.py
+@@ -16,7 +16,8 @@ The validation gate of a tracker, with the ball's own physics as the bound:
+ - place: within reach of the last one taken, SLACK_MM + V_MAX × the time since. The reach is from where it was seen, not
+   from the filter's prediction: a push is an impulse no prediction holds, and a filter that followed something else
+   predicts that thing;
+-- one out of reach, or after GAP_S without one taken, is read on the second sighting that agrees with it: one stray outline
++- one out of reach, or after a gap without one taken (GAP_S; TRACK_S from one picture to the next), is read on the second
++  sighting that agrees with it: one stray outline
+   cannot move the ball, and a ball lost to something else (a hand taken for it, REAL 2026-12-12) is taken back a frame later.
+ """
+ 
+@@ -28,7 +29,8 @@ AIR_MM = 20.0  # mm: the ball on the plate read at most 14 mm up, poked with a r
+ SUNK_MM = 30.0  # mm below the plate: 0.1 % of REAL 2026-12-12 sightings of the ball read lower than 27 mm
+ SLACK_MM = 15.0  # mm: the pixel reading and the pose belief; consecutive REAL sightings step <= 7.5 mm (99.9 %)
+ V_MAX = 2000.0  # mm/s: a ball faster than this has left the plate (REAL: 0.85 m/s at 99.9 %)
+-GAP_S = 0.05  # s: past it the track is old (frames come every 8–10 ms)
++GAP_S = 0.05  # s: past it a sighting is old (frames come every 8–10 ms)
++TRACK_S = 0.5  # s: and one of the picture before, however late the next one is (vision/sensor.py HOLD)
+ 
+ R_MM = (12.0, 50.0)  # mm: the balls read (vision/cli.py BALL_MM looks for the same)
+ SAME = 0.08  # resting radii of one ball differ less (the detector's diameter |p95| 1.5 %, x 1.15 in the radius)
+@@ -50,7 +52,21 @@ def _reach(a: Sighting, b: Sighting) -> bool:
+     return math.hypot(b[1] - a[1], b[2] - a[2]) <= SLACK_MM + V_MAX * (b[0] - a[0])
+ 
+ 
+-class BallSize:
++class _Pictures:
++    """How long a sighting stands: a ball is lost by the pictures that miss it, not by the time between two."""
++
++    before = -math.inf  # exposure s of the last picture
++
++    def stands(self, seen: float, t: float) -> bool:
++        """Whether one exposed at `seen` still says where the ball is at the picture exposed at `t`."""
++        return t - seen <= (TRACK_S if seen == self.before else GAP_S)
++
++    def missed(self, t: float) -> None:
++        """The picture exposed at `t` shows no ball."""
++        self.before = t
++
++
++class BallSize(_Pictures):
+     def __init__(self, radius_mm: float):
+         self.prior = self.other = float(radius_mm)  # the configured ball, and the last other one that showed itself
+         self._run: list | None = None  # sightings alike: [first t, last t, first u, v, mean radius, count, moved]
+@@ -63,10 +79,11 @@ class BallSize:
+     def radius(self, t: float, px, rest: float | None) -> float:
+         """The radius (mm) to read the sighting at pixel `px` with: of the two balls known, the one it looks more like.
+         `rest`: the radius a ball resting on the plate would need to look so (None: no apparent diameter to tell)."""
++        if rest is not None and R_MM[0] <= rest <= R_MM[1]:
++            self._learn(t, float(px[0]), float(px[1]), rest)
++        self.before = t
+         if rest is None:
+             return self.prior
+-        if R_MM[0] <= rest <= R_MM[1]:
+-            self._learn(t, float(px[0]), float(px[1]), rest)
+         return min((self.prior, self.other), key=lambda r: abs(r - rest))
+ 
+     def still(self, t: float) -> Outline | None:
+@@ -84,7 +101,7 @@ class BallSize:
+ 
+     def _learn(self, t: float, u: float, v: float, rest: float) -> None:
+         run = self._run
+-        if run is None or t - run[1] > GAP_S or abs(rest - run[4]) > SAME * run[4]:
++        if run is None or not self.stands(run[1], t) or abs(rest - run[4]) > SAME * run[4]:
+             self._run = [t, t, u, v, rest, 1, False]
+             return
+         run[1], run[5] = t, min(run[5] + 1, 50)
+@@ -119,7 +136,7 @@ class Nudge:
+         return NUDGE_MM * 64.0 * (s * (1.0 - s)) ** 3
+ 
+ 
+-class BallGate:
++class BallGate(_Pictures):
+     def __init__(self):
+         self.last: Sighting | None = None  # the last one taken
+         self.other: Sighting | None = None  # the last one the track did not explain
+@@ -128,14 +145,21 @@ class BallGate:
+         """The sighting at `xy` (plate mm) at exposure `t`. "track": the ball followed; "new": a ball somewhere the followed
+         one cannot be (or the first): what was known of the old is void; else why it is not read: "air", "sunk", "far",
+         "unconfirmed". `height`: its center above where a resting ball's is, mm (None: no apparent diameter to tell)."""
++        said = self._judged(t, xy, height)
++        self.before = t
++        return said
++
++    def _judged(self, t: float, xy, height: float | None) -> str:
+         if height is not None and height > AIR_MM:
+             return "air"
+         if height is not None and height < -SUNK_MM:
+             return "sunk"
+         now = (t, float(xy[0]), float(xy[1]))
+-        fresh = self.last is not None and t - self.last[0] <= GAP_S
++        fresh = self.last is not None and self.stands(self.last[0], t)
+         near = self.last is not None and _reach(self.last, now)
+-        confirmed = self.other is not None and 0 < t - self.other[0] <= GAP_S and _reach(self.other, now)
++        confirmed = (
++            self.other is not None and t > self.other[0] and self.stands(self.other[0], t) and _reach(self.other, now)
++        )
+         if not (fresh and near) and not confirmed:
+             self.other = now
+             return "far" if fresh else "unconfirmed"
+diff --git a/host/session/modes.py b/host/session/modes.py
+index c6355821e..d2f82b360 100644
+--- a/host/session/modes.py
++++ b/host/session/modes.py
+@@ -163,6 +163,9 @@ class Balance:
+             if took:
+                 f = replace(f, xy=xy)
+                 self.est.correct(f.t, f.xy)
++        else:
++            self.gate.missed(f.t)
++            self.size.missed(f.t)
+         self.seen = f
+         if self.log:
+             self.frames.append(f)
+diff --git a/tests/test_ballgate.py b/tests/test_ballgate.py
+index 57424a33c..7509d6555 100644
+--- a/tests/test_ballgate.py
++++ b/tests/test_ballgate.py
+@@ -61,6 +61,7 @@ def test_a_ball_lost_to_something_else_is_taken_back_on_its_second_frame():
+ def test_after_a_gap_the_ball_takes_two_frames_and_is_the_same_one_if_it_could_have_got_there():
+     g = tracked()
+     t = DT + 4 * GAP_S
++    g.missed(t - DT)
+     assert g.judge(t, (44.0, -124.0), 0.0) == "unconfirmed"
+     assert g.judge(t + DT, (12.0, 0.0), 0.0) == "unconfirmed"
+     assert g.judge(t + 2 * DT, (13.0, 0.0), 0.0) == "track"
+diff --git a/tests/test_gate_slow.py b/tests/test_gate_slow.py
+new file mode 100644
+index 000000000..9b07081df
+--- /dev/null
++++ b/tests/test_gate_slow.py
+@@ -0,0 +1,77 @@
++from types import SimpleNamespace
++from typing import Any, cast
++
++import numpy as np
++import pytest
++
++from host.session.modes import Balance
++from hw.ball import BALLS
++from hw.camera import Camera
++from space.scene import home_pose
++from tests.test_vision_sensor import ListSource, blank
++from vision.detect import Detection
++from vision.sensor import VisionSensor
++from vision.source import Grab
++
++
++def taken(rig, gap, n=10, missed=(), v=40.0):
++    """(told by the tracker, taken by the balance) of n pictures `gap` s apart of a ball rolling at v mm/s; `missed`: pictures without it."""
++    cam, ball = Camera(rig), BALLS["golf"]
++    home = home_pose()
++    R, x = np.eye(3), cam.center + home[:3]
++    at = lambda t: x + np.array([v * (t - 1.0), 10.0, cam.plate_top + ball.radius_mm])
++    k = iter(range(n))
++
++    class Det:
++        def detect(self, gray, prior=None, decoys=None, spots=()):
++            i = next(k)
++            if i in missed:
++                return None
++            p = at(1.0 + gap * i)
++            px = cam.project(p, R)
++            return Detection(px, cam.diameter(p, R, ball.radius_mm), 0.9, px, (40.0, 40.0), 64, 64, 10.0, 0.2, "track")
++
++    s = VisionSensor(
++        ListSource([Grab(blank(), 1.0 + gap * i, None, i) for i in range(n)]),
++        cam,
++        cast(Any, Det()),
++        queue_max=n,
++        autostart=False,
++    )
++    s.start()
++    s.ended.wait(10)
++    bal = Balance(lambda t, est: np.zeros(6), ball.k, ball.radius_mm, cam, base=home)
++    host = SimpleNamespace(setpoint=home.copy(), belief=lambda t: (R, x))
++    took = []
++    bal.on_sight = lambda t, off: took.append(off is not None)
++    frames = s.update()
++    for f in frames:
++        bal.frame(f, host)
++    return sum(f.px is not None for f in frames), sum(took)
++
++
++@pytest.mark.parametrize("gap", [0.03, 0.045, 0.051, 0.061, 0.075, 0.12, 0.2, 0.3])
++def test_a_slow_camera_does_not_blind_the_balance(rig_json, gap):
++    told, took = taken(rig_json, gap)
++    print(gap, told, took)
++    assert told == 9 and took == 8
++
++
++def test_a_picture_that_misses_the_ball_ends_the_slow_track(rig_json):
++    assert taken(rig_json, 0.06, 6, missed=(4,))[1] == 3 - 1
++
++
++def test_a_picture_that_refuses_the_sighting_ends_the_slow_track_too():
++    from control.ballgate import AIR_MM, BallGate
++
++    g = BallGate()
++    assert [g.judge(0.1 * i, (10.0, 0.0), 0.0) for i in range(3)] == ["unconfirmed", "new", "track"]
++    assert g.judge(0.3, (10.0, 0.0), AIR_MM + 1) == "air"
++    assert g.judge(0.4, (90.0, 0.0), 0.0) == "unconfirmed"
++
++
++def test_another_balls_size_is_learned_on_a_slow_camera():
++    from control.ballgate import BallSize
++
++    size = BallSize(21.0)
++    assert [size.radius(0.1 * i, (600.0 + 5 * i, 400.0), 33.0) for i in range(5)][-1] == 33.0
