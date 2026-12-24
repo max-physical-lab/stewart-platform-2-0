@@ -61,16 +61,20 @@ def test_a_hub_stopped_mid_park_leaves_the_drives_holding(monkeypatch):
             z0 = live.session.host.measured()[2]
             await say(type="claim")
             await say(type="park")
+            await until(lambda: live.session.host.measured()[2] > z0 + 10, 120)
+            kept["early"] = live.session.status()
             await until(lambda: live.session.host.measured()[2] > z0 + 15, 120)
             s = live.session
             kept.update(emulator=s.emulator, end=s.emulator.close, clock=s.clock, asked=s.status())
             stop = s.machine.close
 
             def stopping(*a, **k):
-                kept.update(sent=s.status(), z_left=float(s.host.measured()[2]))  # (as the hub tells the drives stop)
+                snap = s.machine.client.latest_telemetry()  # (as the hub tells the drives stop)
+                kept.update(sent=s.machine.to_status(snap), sent_at=snap.link_s, z_left=float(s.host.measured()[2]))
                 # the session's close unlinks its clock file (realsession.py close): the board's time lives in it, so keep its bytes for the reopen
                 kept["clock_bytes"] = Path(s.clock.path).read_bytes()
                 stop(*a, **k)
+                kept["taken_at"] = s.log.events("stop")[-1]["t"]
 
             monkeypatch.setattr(s.machine, "close", stopping)
             monkeypatch.setattr(s.emulator, "close", lambda: None)  # the board outlives this hub, as a G474 does
@@ -106,12 +110,17 @@ def test_a_hub_stopped_mid_park_leaves_the_drives_holding(monkeypatch):
         finally:
             m.close()
         deg = lambda a, b: float(np.degrees(np.abs(b.q - a.q)).max())
+        early = kept["early"]
+        # on its way until the board took the stop, however long this computer was about it: not the stop's distance
+        carried = deg(early, sent) / (sent.now - early.now) * (kept["taken_at"] - kept["sent_at"])
         print(
             f"mid-park restart: asked to shut down at {asked.now:.2f}, stop sent {sent.now:.2f} (+{deg(asked, sent):.2f} deg), "
-            f"next host at {first.now:.2f}: {first.state}, {deg(sent, first):.2f} deg past the stop, then {deg(first, later):.2f} deg in 5 s"
+            f"next host at {first.now:.2f}: {first.state}, {deg(sent, first):.2f} deg on ({carried:.2f} before the stop was taken), then {deg(first, later):.2f} deg in 5 s"
         )
         assert first.now - sent.now > 8.0  # the board ran on with no host
         assert (first.state, later.state) == ("stopped", "stopped") and later.drives == ("on",) * 6  # never released
-        assert deg(first, later) < 0.1 and deg(sent, first) < 3.0  # came to rest where it was stopped, and stands
+        assert (
+            deg(first, later) < 0.1 and deg(sent, first) - carried < 3.0
+        )  # came to rest where it was stopped, and stands
     finally:
         kept["end"]()
