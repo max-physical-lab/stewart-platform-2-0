@@ -1,10 +1,10 @@
 #!/bin/sh
-# review probes (not for main): sh tools/cl1.sh probe 'K' ... (one pytest per K, four at a time) | old 'K' ... (the host of 7ba4c0231) | mut ID...
+# review probes (not for main): sh tools/cl1.sh probe 'K' ... (one pytest per K, four at a time) | old 'K' ... (the host of 1b17414f4) | mut ID...
 export SP2_NO_JOBDESK='cloud session: no jobdesk'
 what=$1; shift
 case $what in
-  old) git fetch -q --depth 1 origin 7ba4c023123530ec059a0e8d7cf22a6ed6915c78 || exit 9
-       git checkout -q 7ba4c023123530ec059a0e8d7cf22a6ed6915c78 -- host/served/rtrun.py host/cal/zerogate.py host/served/realsession.py host/session/ready.py || exit 9
+  old) git fetch -q --depth 1 origin 1b17414f45eb6e864814148a76e72b5c4b07e728 || exit 9
+       git checkout -q 1b17414f45eb6e864814148a76e72b5c4b07e728 -- host/served/rtrun.py host/cal/zerogate.py host/served/realsession.py host/session/ready.py || exit 9
        TAG=old; export TAG; what=probe ;;
 esac
 case $what in

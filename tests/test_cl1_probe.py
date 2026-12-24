@@ -411,3 +411,59 @@ def test_dark_open():
             await a.close()
 
     run(body(), 250)
+
+
+# 8. The dark rule beside main's at-rest rule (#1924, #1968): one poll of `await_ready` per 10 ms, the reads as the host mirrors them
+class _Open:
+    """`await_ready` on scripted reads: `st(t)` and `enc(t)` give (t_read, q, qd) by link time, `supply(t)` the board's word."""
+
+    def __init__(self, st, enc, supply):
+        from types import SimpleNamespace
+
+        from host.base.linkvocab import Status
+        from host.session.host import Reading
+        from host.session.ready import NotReady, await_ready
+        from tests.livestub import host_stub, resting_machine, session_stub
+
+        now = [0.0]
+        host = host_stub(enc=Reading(*enc(0.0)))
+
+        def sleep(dt):
+            now[0] += dt
+            host.enc = Reading(*enc(now[0]))
+
+        machine = resting_machine(status=lambda: Status(st(now[0])[1], st(now[0])[0], state="off"), motor_supply=lambda: supply(now[0]), lost=None)
+        s = session_stub(host=host, machine=machine, clock=SimpleNamespace(now=lambda: now[0], sleep=sleep))
+        try:
+            await_ready(s, 15.0)
+            self.end, self.legs = "ready", None
+        except NotReady as e:
+            self.end, self.legs = str(e), e.legs
+        self.t = round(now[0], 3)
+
+
+NAN, Z, FAST, FIRST = np.full(6, np.nan), np.zeros(6), np.full(6, 3.0), np.full(6, np.nan)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["dark-never-read", "dark-old-fast-rates", "dark-mirror-one-round-late", "fed-past-switch-first-read", "fed-past-switch-moving", "fed-past-switch-late-drives", "live-first-read", "live-unread-unknown-supply", "dark-one-reads-once"],
+)
+def test_ready_meets_rest(name):
+    r = lambda t, q, qd: (t.copy(), q.copy(), qd.copy())  # noqa: E731
+    off, on = (lambda t: "off"), (lambda t: "on")
+    one = np.where(np.arange(6) == 2, 0.0, np.nan)
+    st, enc, supply, want = {
+        "dark-never-read": (lambda t: r(NAN, NAN, NAN), lambda t: r(NAN, NAN, FIRST), off, lambda o: o.t == 0.0 and "supply is off" in o.end and len(o.legs) == 6),
+        "dark-old-fast-rates": (lambda t: r(NAN, NAN, NAN), lambda t: r(NAN, NAN, FAST), off, lambda o: o.t == 0.0 and "supply is off" in o.end),
+        "dark-mirror-one-round-late": (lambda t: r(NAN, NAN, NAN), lambda t: r(Z, Z, FAST) if t < 0.005 else r(NAN, NAN, FAST), off, lambda o: 0 < o.t <= 0.02 and "supply is off" in o.end),
+        "fed-past-switch-first-read": (lambda t: r(Z, Z, Z), lambda t: r(Z, Z, FIRST if t < 0.3 else Z), off, lambda o: o.end == "ready" and 0.29 < o.t < 0.32),
+        "fed-past-switch-moving": (lambda t: r(Z, Z, Z), lambda t: r(Z, Z, FAST if t < 2.0 else Z), off, lambda o: o.end == "ready" and 1.99 < o.t < 2.02),
+        "fed-past-switch-late-drives": (lambda t: r(NAN, NAN, NAN) if t < 0.5 else r(Z, Z, Z), lambda t: r(NAN, NAN, FIRST) if t < 0.5 else r(Z, Z, Z), off, lambda o: o.t == 0.0 and len(o.legs) == 6),
+        "live-first-read": (lambda t: r(Z, Z, Z), lambda t: r(Z, Z, FIRST if t < 0.1 else Z), on, lambda o: o.end == "ready" and 0.09 < o.t < 0.12),
+        "live-unread-unknown-supply": (lambda t: r(NAN, NAN, NAN) if t < 3 else r(Z, Z, Z), lambda t: r(NAN, NAN, FIRST) if t < 3 else r(Z, Z, Z), lambda t: None if t < 1 else "on", lambda o: o.end == "ready" and 2.99 < o.t < 3.02),
+        "dark-one-reads-once": (lambda t: r(one, one, one), lambda t: r(one, one, FIRST), off, lambda o: o.t >= 15.0 and len(o.legs) == 5),
+    }[name]
+    o = _Open(st, enc, supply)
+    say("ready", name=name, waited=o.t, end=o.end, legs=o.legs, as_expected=bool(want(o)))
+    assert want(o), (o.t, o.end, o.legs)

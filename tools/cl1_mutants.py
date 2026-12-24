@@ -12,7 +12,9 @@ LOOP = [
     ["tests/test_rtrun_host_died.py"],
     ["tests/test_cal_sync.py", "-k", "still_for_a_second"],
 ]
-OPEN = [["tests/test_session_ready.py"], ["tests/test_realpowerup.py"], ["tests/test_supply_restore_dark_emu.py"], ["tests/test_realpowerup_emu.py"]]
+OPEN = [["tests/test_session_ready.py"], ["tests/test_realpowerup.py"], ["tests/test_supply_restore_dark_emu.py"], ["tests/test_realpowerup_emu.py"], ["tests/test_powerview.py"]]
+PASS = [["tests/test_idlepark.py"], ["tests/test_cal_sync.py", "-k", "not still_for_a_second"]]
+VIEW, REF = "host/safety/powerview.py", "host/base/refused.py"
 FWD = "if (self.stop_pending() or self.cal_late is not None) and not isinstance(mode, Hold):"
 RAISE = "            if cmd in self._unheard:\n                raise"
 DARK = 'dark = len(legs) == wire.N and len(why) == 1 and s.machine.motor_supply() == "off"'
@@ -24,6 +26,8 @@ M = [
     ("O5-never-early", READY, DARK, "dark = False"),
     ("O6-supply-read-once", READY, DARK, 'dark = len(legs) == wire.N and len(why) == 1 and (seen := globals().setdefault("_seen", {})).setdefault(id(s), s.machine.motor_supply()) == "off"'),
     ("O7-same-words-as-a-timeout", READY, '", the motor supply is off" if dark else f" after {timeout:g} s"', 'f" after {timeout:g} s"'),
+    ("O8-an-unread-leg-still-moves", VIEW, "    return float(mag[reads].max()) if reads.any() else None", "    mag = mag[np.isfinite(mag)]\n    return float(mag.max()) if mag.size else None"),
+    ("P1-late-zeros-do-not-pass", REF, "HOLD_ENDED, CAL_LATE})", "HOLD_ENDED})"),
     ("L1-never-dies", RUN, RAISE, "            if False:\n                raise"),
     ("L2-taken-does-not-clear", RUN, "        self._unheard.pop(cmd, None)\n        return True", "        return True"),
     ("L3-not-sent-again", RUN, "(cur != self._last_cal or CAL_ZERO in self._unheard)", "cur != self._last_cal"),
@@ -70,7 +74,7 @@ for i, f, a, b in todo:
     old = Path(f).read_text()
     Path(f).write_text(old.replace(a, b))
     try:
-        red = [(t[0], said) for t, rc, said in run(OPEN if f == READY else LOOP) if rc]
+        red = [(t[0], said) for t, rc, said in run(PASS if f == REF else OPEN if f in (READY, VIEW) else LOOP) if rc]
     finally:
         Path(f).write_text(old)
     print("MUTANT", i, "killed: " + str(red) if red else "SURVIVED", flush=True)
