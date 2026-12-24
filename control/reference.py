@@ -34,7 +34,7 @@ from numpy.typing import ArrayLike, NDArray
 
 TURNS = 4
 GRID_S = 2e-3  # s between the samples `check` takes (a path's own times are tenths of a second)
-OVER_S = 20 * GRID_S  # s: the shortest change or kick, so that `check` sees the most it asks (to 2 %)
+OVER_S = 20 * GRID_S  # s: the shortest ramp, change or kick: `check` sees the most of one to 2 %, of five to 9 %
 
 
 Terms = tuple[tuple[int, float, float], ...]  # (turns a lap, x, y): the vectors of a curve, mm
@@ -76,9 +76,9 @@ class Path:
     thrown = False
 
     def __post_init__(self) -> None:
-        if not (self.lap > 0 and 0 < 2 * self.ramp <= self.duration < math.inf):
+        if not (self.lap > 0 and 2 * OVER_S <= 2 * self.ramp <= self.duration < math.inf):
             raise ValueError(
-                f"lap {self.lap:g} s, ramp {self.ramp:g} s of {self.duration:g} s: want lap > 0, 0 < ramp <= half of a finite whole"
+                f"lap {self.lap:g} s, ramp {self.ramp:g} s of {self.duration:g} s: want lap > 0, {OVER_S:g} <= ramp <= half of a finite whole"
             )
         for c in (self, *self.changes):
             if not (c.terms and all(map(math.isfinite, (*sum(c.terms, ()), c.lap)))):
