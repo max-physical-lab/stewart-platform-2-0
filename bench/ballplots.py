@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 
+from host.base.tracking import RAIL_MM
+
 STYLE_STEPS = ("-", "--", ":")
 
 
@@ -101,6 +103,29 @@ def asked(t: np.ndarray, xy: np.ndarray, goals: np.ndarray, pushed: list[tuple[f
     last.set_xlim(0, ts[-1])
     last.set_xlabel("time (s)")
     fig.axes[0].legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False, fontsize=11)
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+
+
+def followed(xy: np.ndarray, goals: np.ndarray, path: Path) -> None:
+    """One run along a path, seen from above: the path (`goals`, mm) and the ball over it, inside the rail."""
+    plt = _plt()
+    from matplotlib.patches import Circle
+
+    from bench.plot_style import style_axes  # lazy: matplotlib (the plots only)
+
+    fig = plt.figure(figsize=(6.4, 6.6))
+    ax = fig.add_axes((0.14, 0.1, 0.82, 0.8))
+    ax.plot(*goals.T, color="0.35", lw=1.2, ls="--", label="path")
+    ax.plot(*xy.T, color="#1f4e79", lw=1.0, alpha=0.8, label="ball")
+    ax.add_patch(Circle((0, 0), RAIL_MM, fill=False, color="#c0504d", lw=1.0, label="ball at the rail"))
+    ax.set_aspect("equal")
+    ax.set_xlim(-130, 130)
+    ax.set_ylim(-130, 130)
+    ax.set_xlabel("plate x (mm)")
+    ax.set_ylabel("plate y (mm)")
+    style_axes(ax, grid=True)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, frameon=False, fontsize=11)
     fig.savefig(path, dpi=300)
     plt.close(fig)
 

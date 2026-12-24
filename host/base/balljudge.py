@@ -91,10 +91,11 @@ def _check(name: str, value: object, limit: str, ok: bool) -> dict[str, Any]:
 
 
 def _kept(marks: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
-    """The check of the mode's own marks (none: the level judges only the rail)."""
-    if marks:
-        good = sum(m["ok"] for m in marks)
-        yield _check(marks[0]["mark"], f"{good} of {len(marks)}", "all", good == len(marks))
+    """The checks of the mode's own marks (none: the level judges only the rail): one a name, its `value` against its `limit`, or how many were kept."""
+    for name in dict.fromkeys(m["mark"] for m in marks):
+        of = [m for m in marks if m["mark"] == name]
+        good = sum(m["ok"] for m in of)
+        yield _check(name, of[0].get("value", f"{good} of {len(of)}"), of[0].get("limit", "all"), good == len(of))
 
 
 def _seen(t: np.ndarray, until: float) -> float:
@@ -138,9 +139,9 @@ def said(v: dict[str, Any]) -> str:
     if v["void"] is not None:
         return f"{head}void, {v['void']}"
     if (f := v.get("fail")) is None:
-        return f"{head}passed"
+        return f"{head}passed" + (f" ({ballmarks.off(v['path'])})" if "path" in v else "")
     if f["why"] != "rail":
-        return f"{head}{ballmarks.said(f)} (asked: {f['mark']})"
+        return f"{head}{ballmarks.said(f)} (asked: {f['mark']}{' ' + f['limit'] if 'limit' in f else ''})"
     return f"{head}at the rail at {f['at_s']:g} s, {f['out_mm']:g} mm out" + "".join(_blame(f))
 
 
