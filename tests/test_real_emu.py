@@ -115,7 +115,7 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     s = booted
     assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
     enable_at_rest(s)  # the operator's: from the brake, holding where it stands
-    assert s.wait("on", 30)
+    assert s.wait_driving(30)  # (on, and the host has taken that in: before, a mode is dropped)
     from types import SimpleNamespace
 
     from host.session import automodes, modectx
