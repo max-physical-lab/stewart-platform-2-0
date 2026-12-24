@@ -143,6 +143,7 @@ def test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing(mon
                 await x.send_str(json.dumps(_move(Z0 + 4)))
                 await until(saving.is_set, 90)
                 watch = live.planning
+                assert watch is not None
                 await x.send_str(json.dumps(end))
                 await until(lambda w=watch: w.stopped, 10)
                 saved.set()

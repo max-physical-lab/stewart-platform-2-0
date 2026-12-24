@@ -94,5 +94,5 @@ def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
     live = make_live(cast(Any, h))
     holder["live"] = live
     live.session.require_on = lambda *a, **k: None
-    reallive.RealLive.drive(cast(Any, live), "page", object(), cast(Any, _Rec()), None, None)
+    reallive.RealLive.drive(cast(Any, live), "page", SimpleNamespace(label="stream"), cast(Any, _Rec()), None, None)
     assert h.trim_frozen is True, "a drive that began before a Stop thawed the Stop's freeze"
