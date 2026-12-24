@@ -263,7 +263,7 @@ def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[
     An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
     refused until then marked `once at rest` (#714: read as none, an agent had no way back). While a turn wait holds (`waiting`, `back`: its
-    heartbeat report), the steps are only the ones the wait lets go (wait_refusal, through can_all)."""
+    heartbeat report), the steps are only the ones the wait lets go (wait_refusal, through can_all): a reboot names each leg can_all offers, no other."""
     waiting = effective_waiting(v, waiting)
     if (only := _only_step(v, c, waiting)) is not None:
         return only
@@ -272,8 +272,7 @@ def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[
     steps: list[str] = []
     if can["clear"]["ok"]:
         steps.append("power clear")
-    if can["reboot"]["ok"]:
-        steps.extend(f"power reboot {leg}" for leg in reboot_legs(v))
+    steps.extend(f"power reboot {leg}" for leg in _reboot_can(at_rest, c, waiting, back)[1])
     # (a fault is resumed by Enable with the drives kept on, #953; a release ends it, the explicit option after it, and the one way on from stopped when
     # Enable is refused: a leg with no angle is rebooted only from off or fault)
     if can["enable"]["ok"]:
@@ -373,6 +372,17 @@ def can_all(
     for a in ("enable", "release", "clear"):
         r = wait_refusal(a, waiting, reads_all=v.reads_all) or verdict(a, v, Ctx(c.kind))
         out[a] = {"ok": r.ok, "code": r.code, "message": r.message}
+    r, legs = _reboot_can(v, c, waiting, back)
+    out["reboot"] = {"ok": r.ok, "code": r.code, "message": r.message, "legs": legs}
+    out["stop"] = {"ok": True, "code": "ok", "message": ""}
+    return out
+
+
+def _reboot_can(
+    v: View, c: Ctx, waiting: WaitingLike | None, back: tuple[int, ...] | None
+) -> tuple[Verdict, list[int]]:
+    """(reboot's verdict now, the legs it takes): reboot_legs less each leg the wait refuses (`waiting` as effective_waiting gives it).
+    can_all's reboot entry and next_steps' reboots both come from here, so `next` never names a leg the can-list leaves out."""
     r = verdict("reboot", v, Ctx(c.kind, leg=0))
     legs = reboot_legs(v) if r.ok or r.code == "needs_leg" else []
     if waiting is not None:
@@ -383,6 +393,4 @@ def can_all(
             r = wait_refusal("reboot", waiting, leg=0, back=back, reads_all=v.reads_all) or r
     elif r.ok and not legs:
         r = _no("nothing_to_reboot", "reboot: no leg is disabled with an unknown crank angle")
-    out["reboot"] = {"ok": r.ok, "code": r.code, "message": r.message, "legs": legs}
-    out["stop"] = {"ok": True, "code": "ok", "message": ""}
-    return out
+    return r, legs
