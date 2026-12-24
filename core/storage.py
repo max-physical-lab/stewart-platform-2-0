@@ -45,9 +45,22 @@ class Location:
 
 
 def offload_root() -> Path | None:
-    """The offload copy of the state dir (the table's backup.dest, SP2_BACKUP_DEST first), None when the table names none."""
+    """The offload disk's folder (SP2_BACKUP_DEST first, else the table's backup.dest), None when neither names one. Whose copy it is: `offload_of`."""
     raw = os.environ.get("SP2_BACKUP_DEST") or (paths.endpoints().get("backup") or {}).get("dest")
     return Path(raw).expanduser() if raw else None
+
+
+def offload_of(state: Path) -> Path | None:
+    """The offload copy of the state root `state`, None when it has none. The table's backup.dest is the copy of the table's `state_dir` alone: a
+    checkout's root, a scratch copy or a test's never reads the deployed machine's records. SP2_BACKUP_DEST is the copy of whichever root is in
+    use. A service with its own `state_subdir` (SIM) has its copy in the same subfolder."""
+    dest, table = offload_root(), paths.endpoints()
+    if dest is None:
+        return None
+    root = state.parent if state.name in {s.get("state_subdir") for s in table["services"].values()} else state
+    if not os.environ.get("SP2_BACKUP_DEST") and root.resolve() != Path(table["state_dir"]).expanduser().resolve():
+        return None
+    return dest / state.relative_to(root)
 
 
 def _hashes(state: Path, offload: Path | None) -> dict[str, str]:
@@ -89,9 +102,9 @@ def _stamp(state: Path, offload: Path | None) -> tuple[int, ...]:
 
 
 def locate(rel: str, state: Path | None = None, offload: Path | None = None) -> Location:
-    """Where `rel` is now. `state`/`offload` default to the state dir and the table's backup.dest (tests give their own)."""
+    """Where `rel` is now. `state` defaults to the state dir, `offload` to the copy of it (`offload_of`)."""
     state = state or paths.state_dir()
-    offload = offload if offload is not None else offload_root()
+    offload = offload if offload is not None else offload_of(state)
     if Path(rel).is_absolute() or ".." in Path(rel).parts:
         raise ValueError(f"{rel!r} is not a path under the state dir; give it relative (e.g. 'tapes/real-1.tape.mcap')")
     online = offload is not None and offload.is_dir()
@@ -136,10 +149,11 @@ def read_bytes(rel: str, state: Path | None = None, offload: Path | None = None)
 
 def twins(folder: Path, state: Path | None = None, offload: Path | None = None) -> list[Path]:
     """The same folder on the other disk (state dir <-> offload disk), when it is there: retention moves a folder's files one at a time."""
-    offload = offload if offload is not None else offload_root()
+    state = state or paths.state_dir()
+    offload = offload if offload is not None else offload_of(state)
     if offload is None:
         return []
-    here, state, offload = folder.resolve(), (state or paths.state_dir()).resolve(), offload.resolve()
+    here, state, offload = folder.resolve(), state.resolve(), offload.resolve()
     for root, other in ((state, offload), (offload, state)):
         if here.is_relative_to(root):
             there = other / here.relative_to(root)
@@ -149,8 +163,9 @@ def twins(folder: Path, state: Path | None = None, offload: Path | None = None) 
 
 def moved(folder: Path, state: Path | None = None, offload: Path | None = None) -> set[str]:
     """Names of the files a ledger says retention moved out of `folder` (empty for a folder outside the state dir and its offload copy)."""
-    offload = offload if offload is not None else offload_root()
-    here, state = folder.resolve(), (state or paths.state_dir()).resolve()
+    state = state or paths.state_dir()
+    offload = offload if offload is not None else offload_of(state)
+    here, state = folder.resolve(), state.resolve()
     root = next(
         (r for r in (state, offload.resolve() if offload else None) if r is not None and here.is_relative_to(r)), None
     )

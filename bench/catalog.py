@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--since", help="YYYY-MM-DD[THH:MM], local time")
     ap.add_argument("--json", action="store_true", help="one JSON object a line, every field")
     a = ap.parse_args(argv)
-    offload = None if a.no_offload else storage.offload_root()
+    offload = None if a.no_offload else storage.offload_of(paths.state_dir())
     roots = [Path(x).expanduser() for x in a.root] or [
         paths.state_dir(),
         *([offload] if offload is not None and offload.is_dir() else []),
