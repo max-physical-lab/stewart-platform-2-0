@@ -374,7 +374,7 @@ class RtMachine:
     def _on_stop_outcome(self, ev: dict[str, Any]) -> None:
         """A stop sp2-daemon wrote to the board and how it ended (rtcore stop_owed.rs `outcome`, #1303): `stop` when the board took it,
         `stop_refused` when it answered with a refusal, `stop_failed` when it was not written or no reply came. `cause` is who decided it
-        (operator, client_eof, connect, link_loss, trip, recovery; and host_died, the host's own stop_failed when its stop did not reach the
+        (operator, client_eof, connect, link_loss, trip, recovery, recovery_held; and host_died, the host's own stop_failed when its stop did not reach the
         daemon: host/served/rtrun.py `_died`); `why` is the daemon's text, with the board's words. The stop that took is also who stopped
         the machine (host/link/stopnote.py daemon_stop: frame.board and status say it, #1665) and is said in the hub log, where a stop
         otherwise left no line."""

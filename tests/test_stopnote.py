@@ -51,6 +51,13 @@ def test_a_daemon_stop_is_who_stopped_the_machine_and_no_host_stop_replaces_it()
     )
 
 
+def test_a_recovery_the_host_held_is_the_hosts_stop_and_not_lost_evidence():
+    """#1891: the daemon ends a recovery move with a power stop when the host holds it, too: the host stopped the machine, not the daemon."""
+    last = stopnote.daemon_stop(None, "recovery_held", "the board accepted it", 479.2, True)
+    assert last is not None and last.cause == "host" and "held a recovery move" in last.by
+    assert stopnote.daemon_stop(None, "recovery_held", "the board refused it", 479.2, False) is None
+
+
 def test_only_a_taken_daemon_stop_counts_and_an_operator_stop_is_the_hosts_to_record():
     assert stopnote.daemon_stop(None, "trip", "the board refused it", 1.0, False) is None
     assert stopnote.daemon_stop(None, "operator", "the board accepted it", 1.0, True) is None

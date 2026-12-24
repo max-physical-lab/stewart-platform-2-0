@@ -105,11 +105,14 @@ def noted(board: dict, machine: Any) -> dict:
 
 def daemon_stop(last: Stop | None, cause: str, text: str, now: float, ok: bool) -> Stop | None:
     """The record after sp2-daemon reports a stop it wrote (`stop_outcome`, host/rtclient/machine.py `_on_stop_outcome`): a stop the board
-    took (`ok`) decides who stopped the machine, under the daemon's cause (trip, recovery, link_loss, client_eof, connect) and its words; a
+    took (`ok`) decides who stopped the machine, under the daemon's cause (trip, recovery: its evidence expired, link_loss, client_eof, connect) and its words; a
     refused or failed one stopped nothing. An `operator` stop is the host's own written stop, which `written` already recorded with its
-    author, so it adds nothing here. First since the last drive wins, as in `written`."""
+    author, so it adds nothing here. A `recovery_held` one is how the daemon carries out a Hold of the host's over a recovery move: the host stopped
+    the machine. First since the last drive wins, as in `written`."""
     if last is not None or not ok or cause == "operator":
         return last
+    if cause == "recovery_held":
+        return Stop(HOST[0], "the host, which held a recovery move (the event log's `hold` row says why)", now)
     return Stop(cause, f"sp2-daemon ({cause}: {text})" if text else f"sp2-daemon ({cause})", now)
 
 
