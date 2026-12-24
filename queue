@@ -23,6 +23,10 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+rc5-emu cmd cloud/rcalm1-tools3 rc5-emu sh review-scripts/rcalm1/run.sh emu
+rc5-mut0 cmd cloud/rcalm1-tools3 rc5-mut0 sh review-scripts/rcalm1/run.sh mut 0:18
+rc5-mut1 cmd cloud/rcalm1-tools3 rc5-mut1 sh review-scripts/rcalm1/run.sh mut 18:36
+rc5-mut2 cmd cloud/rcalm1-tools3 rc5-mut2 sh review-scripts/rcalm1/run.sh mut 36:54
 path-ed cmd cloud/path-precise-lab3 path-ed PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/e_d.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-ec cmd cloud/path-precise-lab3 path-ec PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/e_c.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-eb cmd cloud/path-precise-lab3 path-eb PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/e_b.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
