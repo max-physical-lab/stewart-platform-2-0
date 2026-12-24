@@ -104,3 +104,6 @@ unk-f-0-4 cmd train-balance unk-f-0-4 uv run python -m evals.balltests F1 F2 F3 
 unk-f-5-9 cmd train-balance unk-f-5-9 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 5-9 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
 unk-f-10-14 cmd train-balance unk-f-10-14 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 10-14 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
 unk-f-15-19 cmd train-balance unk-f-15-19 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 15-19 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+calm-filt-s cmd cloud/calm-bench calm-filt-s sh review-scripts/calm/run.sh filt steps
+calm-filt-b cmd cloud/calm-bench calm-filt-b sh review-scripts/calm/run.sh filt built
+calm-filt-o cmd cloud/calm-bench calm-filt-o sh review-scripts/calm/run.sh filt steps rtold
