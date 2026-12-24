@@ -1,9 +1,8 @@
 """The page's scene is what it was before the viewer moved to hwc: the built model (model GLB, catalog JSON, rig JSON)
 organised and drawn by this machine's page code in node, without a GPU, in the pose of each case (tests/fixtures/
 scene_cases.json: five poses with the joints the host's IK gave) and as loaded; every node of the scene (name or, for a
-batch, its parts; visibility; the 16 doubles of its matrix, byte for byte) is hashed (tests/scene_hash.mjs). The digests
-in tests/fixtures/scene_hash.json were recorded on the code before the move (origin/main 25a84a75) and are the same
-after it. They follow the built assets: a rebuild that changes the rig, the catalog's colours or the part ids moves
+batch, its parts; visibility; the 16 elements of its matrix, to 1e-9) is hashed (tests/scene_hash.mjs). The digests in
+tests/fixtures/scene_hash.json stand for the scene of the code before the move (origin/main 25a84a75). They follow the built assets: a rebuild that changes the rig, the catalog's colours or the part ids moves
 them, and then they are re-recorded (the cause reviewed): SP2_RECORD_SCENE=1 uv run pytest tests/test_web_scene.py."""
 
 import json
