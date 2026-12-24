@@ -874,7 +874,7 @@ fn zz_cone() {
         if b.peak > read.0 { read = (b.peak, seed); }
         late += fast;
         let end = match r {
-            Ok(o) => format!("ran, short {} unverified {} exits {}", o.crank_shortfalls, o.crank_unverified, o.tube_exits),
+            Ok(o) => format!("ran, short {} unverified {} exits {}{}", o.crank_shortfalls, o.crank_unverified, o.tube_exits, if o.tube_exits + o.crank_unverified > 0 { format!(", seed {seed}, hold {hold:.3}, edge {edge}, {}", spacings()[(u(95) * 5.0) as usize].0) } else { String::new() }),
             Err(e) => format!("seed {seed}, {}", e.downcast_ref::<String>().map_or("?", |s| &s[..s.len().min(60)])),
         };
         *ends.entry(end).or_default() += 1;
