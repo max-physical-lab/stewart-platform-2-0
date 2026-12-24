@@ -409,6 +409,7 @@ export const UNITS = {
     'fan.forget',
     'clearStatus',
     'store.setLease',
+    'store.setPower',
   ],
   'return': [
     'bus.hello',
