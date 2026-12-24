@@ -8,9 +8,10 @@
 //! follows the translation axis by axis, and on two REAL balance streams left the cone by 2.36 and 1.89 mm, past the certificate's ball.)
 //!
 //! The metric. Two poses `coords` apart by `(d, angle)` stand at most `|d| + |(Ra - Rb) c| <= |d| + |c| angle` mm apart, so `RHO + |c|` mm per radian in
-//! these coordinates bounds the ball metric of the poses themselves (`tube.rs`): what is within `E_MM` here is within the certificate's ball there. The
-//! chord between two consecutive targets off the cone (the way home before a balance) is certified straight in the pose and straight here in the
-//! coordinates; the two part by at most `|c| angle^2 / 8`, 0.01 mm for the 1.6 deg a target can move the plate in 8 ms.
+//! these coordinates bounds the ball metric of the poses themselves (`tube.rs`): what is this far from the cone here is no farther there. What is certified is
+//! the cone itself (`certify_cone`, `own=False`: each pose of it lies in some certified ball), not the poses round it: how far the filter goes from it is
+//! bounded (`Tube::in_region`), not certified. The chord between two consecutive targets off the cone (the way home before a balance) is certified straight
+//! in the pose and straight here in the coordinates; the two part by at most `|c| angle^2 / 8`, 0.01 mm for the 1.6 deg a target can move the plate in 8 ms.
 
 use crate::LEGS;
 use crate::kin::rot::{DEG, rpy_matrix};
@@ -116,7 +117,8 @@ const CAP_STEPS: usize = 8;
 /// Where round the cap `gains` reads the kinematics, and by what step (mm, deg).
 const GAIN_AZIMUTHS: u32 = 24;
 const GAIN_STEP: f64 = 1e-3;
-/// Room for what the cranks' own curvature accelerates them on top of what the gains give: up to 2.5 % of the budget at the greatest speed, `V_G`.
+/// Room for what the cranks' own curvature accelerates them on top of what the gains give, at the greatest speed, `V_G`. It is enough for a straight stop in
+/// the cone of each ball there is, from up to `AIM_MM` past its cap (`a_straight_stop_stays_within_the_budget_all_the_way`), not for any cone.
 const CURVATURE: f64 = 1.03;
 
 /// The angle of the plate's normal from vertical (deg), `kin/tilt.py` `lean`.
@@ -149,7 +151,7 @@ impl CrankMap for InRegion<'_> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::super::modes::PoseFilter;
-    use super::super::tube::ball_dist;
+    use super::super::tube::{AIM_MM, ball_dist};
     use super::*;
     use crate::kin::{CrankIK, LegGeom};
     use crate::tag_grid::{A_G, V_G};
@@ -170,21 +172,44 @@ mod tests {
         }
     }
 
+    /// The angle from vertical (deg) of the normal of a plate turned by (roll, pitch), read off the turn itself.
+    fn normal_off(roll: f64, pitch: f64) -> f64 {
+        rpy_matrix(roll, pitch, 0.0)[8].clamp(-1.0, 1.0).acos() / DEG
+    }
+
+    #[test]
+    fn the_lean_is_the_normals_angle_whichever_way_it_tilts() {
+        for (roll, pitch) in (-12..=12).flat_map(|r| (-12..=12).map(move |p| (r, p))) {
+            let (roll, pitch) = (2.0 * f64::from(roll), 2.0 * f64::from(pitch));
+            let (said, is) = (lean_deg(roll, pitch), normal_off(roll, pitch));
+            assert!((said - is).abs() < 1e-6, "{roll}, {pitch}: {said} of {is}");
+        }
+    }
+
     /// Past the cap the nearest pose of the cone is the one at the cap toward the same azimuth, and the distance told is no less than the ball metric's to it.
     #[test]
     fn a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate() {
         let region = TiltRegion::new(HOME, PIVOT, 21.2).unwrap();
-        let at = |roll: f64| [HOME[0], HOME[1], HOME[2], roll, 0.0, 0.0];
-        for over in [0.1, 0.5, 1.0, 3.0] {
-            let (past, cap) = (at(21.2 + over), at(21.2));
-            let (said, is) = (
-                region.dist(&past),
-                ball_dist(&region.pose(&past), &region.pose(&cap)),
-            );
-            assert!(
-                said >= is - 1e-4,
-                "{over} deg past the cap: {is} mm away, said {said}"
-            );
+        for toward in [0.0, 45.0, 90.0, 200.0] {
+            let (s, c) = (toward * DEG).sin_cos();
+            let at = |lean: f64| {
+                let mut far = lean;
+                for _ in 0..10 {
+                    far *= lean / normal_off(far * c, far * s);
+                }
+                [HOME[0], HOME[1], HOME[2], far * c, far * s, 0.0]
+            };
+            for over in [0.1, 0.5, 1.0, 3.0] {
+                let (past, cap) = (at(21.2 + over), at(21.2));
+                let (said, is) = (
+                    region.dist(&past),
+                    ball_dist(&region.pose(&past), &region.pose(&cap)),
+                );
+                assert!(
+                    said >= is - 1e-4,
+                    "{over} deg past the cap toward {toward}: {is} mm away, said {said}"
+                );
+            }
         }
     }
 
@@ -250,23 +275,24 @@ mod tests {
     }
 
     /// A straight stop from the greatest speed the cranks may have (`V_G`, every axis in full), whichever way, asks no more than the budget of any crank at any
-    /// instant, so the board reads no more at any spacing: over cones of pivots 40 mm apart, with caps from 8 to 24 deg.
+    /// instant, so the board reads no more at any spacing: in the cones the three balls are certified for, from as far past the cap as the filter may stand
+    /// too, and in cones of pivots 40 mm apart, with caps from 8 to 24 deg.
     #[test]
     fn a_straight_stop_stays_within_the_budget_all_the_way() {
         const H: f64 = 1e-3; // s, small beside a stop (10 to 40 ms)
         let (ik, rig) = real();
         let mut most = 0.0f64;
-        for (pivot, cap) in [
-            (0.0, 21.2),
-            (-20.0, 21.2),
-            (20.0, 21.2),
-            (0.0, 12.0),
-            (0.0, 8.0),
-            (15.0, 24.0),
+        for (height, cap, past) in [
+            (94.925, 21.2, AIM_MM), // tennis
+            (72.87, 23.61, AIM_MM), // golf
+            (76.07, 23.22, AIM_MM), // ping-pong
+            (74.925, 21.2, 0.0),
+            (114.925, 21.2, 0.0),
+            (94.925, 12.0, 0.0),
+            (94.925, 8.0, 0.0),
+            (109.925, 24.0, 0.0),
         ] {
-            let mut about = rig.pivot;
-            about[2] += pivot;
-            let region = TiltRegion::new(rig.home, about, cap).unwrap();
+            let region = TiltRegion::new(rig.home, [0.0, 0.0, height], cap).unwrap();
             let map = InRegion {
                 ik: &ik,
                 region: &region,
@@ -275,13 +301,17 @@ mod tests {
             let turned = |x: &Pose| map.cranks(x).unwrap().map(|q| q / DEG);
             let mut f = PoseFilter::new();
             f.follow_with(region.gains(&ik));
-            for k in 0..9 * 24 * 24 {
+            for k in 0..10 * 24 * 24 {
                 let (ring, turn, way) = (k / 576, k / 24 % 24, k % 24);
                 let round = |k: u32, of: u32| {
                     (f64::from(k) / f64::from(of) * std::f64::consts::TAU).sin_cos()
                 };
-                let (lean, (s, c)) = (cap * f64::from(ring) / 8.0, round(turn, 24));
+                let (lean, (s, c)) = (cap * f64::from(ring.min(8)) / 8.0, round(turn, 24));
                 f.reset(region.nearest(&[0.0, 0.0, 0.0, lean * c, lean * s, 0.0]));
+                if ring > 8 {
+                    let by = 1.0 + past / region.rho() / DEG / cap;
+                    (f.x[3], f.x[4]) = (f.x[3] * by, f.x[4] * by);
+                }
                 let (pitch, roll) = round(way, 24);
                 let q = turned(&f.x);
                 let mut full = [0.0; LEGS];
