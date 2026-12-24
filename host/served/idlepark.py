@@ -11,7 +11,7 @@ one owner applies its checks, so an answer that is no is `park.why_not` (the kee
 end of work but a fault (#953): see the pin below.
 
 The hold is pinned (not parked by itself; frame `park.why_not`) after a Stop that left the drives on, after a bench hold ran out with its holder gone (#953: a
-fault; until the next bench hold is taken, #1171), once a park was refused, and after a move that did not end done (host/served/realmove.py ended): until a motion, `power enable` or the drives off. The pin and the bench hold last seen are a file in the hub's state
+fault; until the next bench hold is taken, #1171), once a park was refused for what does not pass by itself (what does: `_passes`; then the wait is counted anew), and after a move that did not end done (host/served/realmove.py ended): until a motion, `power enable` or the drives off. The pin and the bench hold last seen are a file in the hub's state
 directory, so a hub restart keeps them; `park --after` does not lift a pin. A simulated machine's hub has a file of
 its own (realsession.own_file), so on one state directory it neither reads nor lifts the real machine's pin. Nothing parks with the pose unknown or a guard tripped. A fault holds power: the
 machine is not `on` then, nothing is counted, and `park.why_not` says the fault (a Stop with the drives on likewise: `power enable` takes it again)."""
@@ -25,9 +25,11 @@ from functools import partial
 from pathlib import Path
 
 from core import durable
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.session import leasing
 from host.session.host import Hold
 from . import realmove, realpark, realsession
+from .realscripts import CertifyTimeout
 
 FILE = "idlepark"  # the record of {pinned, hold}: its stem in the hub's state directory, named per machine by realsession.own_file
 # s. How long a hold waits is a choice about use, not a thermal limit: a plain hold draws very little and motion hardly warms anything, the supply peaking
@@ -35,6 +37,11 @@ FILE = "idlepark"  # the record of {pinned, hold}: its stem in the hub's state d
 # home (0.30 N·m a crank) plus the gearbox's friction (<= 0.35) is <= 0.21 A a motor, 0.43 W of copper loss for six. No drive's current or temperature is
 # logged (no CAN read for either, no sensor on the G474). `park --after` says another wait.
 PARK_AFTER = 600.0
+
+
+def _passes(e: Exception) -> bool:
+    """Whether what refused a park passes by itself: the machine moved, or was not seen at rest, or the certify worker was stuck (it is restarted)."""
+    return isinstance(e, CertifyTimeout) or (isinstance(e, Refused) and e.code == SETPOINT_MOVED)
 
 
 class IdlePark:
@@ -236,7 +243,8 @@ class IdlePark:
                 leasing.holder(self.live) is not None
             ):  # (refused because somebody took it meanwhile: it waits for them, unpinned)
                 return
-            self.pin(f"park refused: {e}")
+            if not _passes(e):
+                self.pin(f"park refused: {e}")
             self.live.snapshot()[0].log.add("park_refused", why=str(e))
 
 
