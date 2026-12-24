@@ -345,6 +345,17 @@ def wall_time(events: list[dict], t: float, raw: bool = False) -> float | None:
     return wall + (t - at) / scale
 
 
+def firmware_id(row: dict) -> str:
+    """The image a `firmware` row names."""
+    return f"0x{row['fw']:08X}"
+
+
+def first_firmware(events: list[dict]) -> str | None:
+    """The first image a log names, which its rows before that line are of too: the daemon tells the state it found the board in before its first
+    telemetry, and the `firmware` row is written from the telemetry. None: it names none."""
+    return next((firmware_id(e) for e in events if e.get("kind") == "firmware"), None)
+
+
 def raw_time(events: list[dict], t: float) -> float:
     """A row's `t` on the clock of the raw records (`read_raw`), from the event log's last `clock` line with a `link_t` at or before `t` (else its
     first). `t` itself where no line has one: the log's own writer kept the raw log, or the log does not say the two clocks apart (#1892)."""

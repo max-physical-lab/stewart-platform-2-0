@@ -128,7 +128,7 @@ def scan_log(path: Path, out: Scan) -> None:
     ev = list(_lines(path))
     out.logs += 1
     start = _name_wall(path.name)
-    fw = git = None
+    fw, git = eventlog.first_firmware(ev), None
     on_at: float | None = None
     enabling: float | None = None
     for e in ev:
@@ -136,7 +136,7 @@ def scan_log(path: Path, out: Scan) -> None:
         if kind == "session":
             git = e.get("git")
         elif kind == "firmware":
-            fw = f"0x{e['fw']:08X}"
+            fw = eventlog.firmware_id(e)
         elif kind == "state":
             state, t = e.get("state") or "", e["t"]
             since_on = None if on_at is None else t - on_at
