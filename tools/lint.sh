@@ -89,7 +89,8 @@ step() { # step <name> <command …>
     if "$@" >"$res/$name.out" 2>&1; then r=ok; else r=FAILED; fi
     echo "lint: $name $r ($(($(date +%s) - t0)) s)" >"$res/$name.status" ) &
 }
-apart() { wait; } # apart: the steps started so far end before the next ones start (no verdict yet: settle still prints every failure of the tier)
+apart() { [ -n "${SP2_LINT_AT_ONCE:-}" ] || wait; } # apart: the steps started so far end before the next ones start (no verdict yet: settle still
+# prints every failure of the tier). SP2_LINT_AT_ONCE=1: they do not wait, for a machine whose memory is its own (source/cloudwork.py)
 settle() { # settle: wait for the stages of this tier, print the failures' output and every stage's status line in the order named;
   # exit 1 after a tier with a failure (unless KEEP_GOING). A passing stage's output stays in its file: ~40 success lines buried the
   # Tier-2 statuses at the end of a jobdesk wait's tail.
