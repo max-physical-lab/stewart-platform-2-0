@@ -1,16 +1,10 @@
-SHIP to the real machine (lens `engine`, 68f202b2c): I found no fault in the joints under `rtcore/`, the filter or the plate samples. The branch cannot land yet: `npm run lint` is red on it for reasons that are not behaviour, listed next.
+SHIP (lens `engine`, 68f202b2c and again 12062e224): I found no fault in the joints under `rtcore/`, the filter or the plate samples. `npm run lint` is green on 12062e224 with my commit on it.
 
-## What stops it from landing
+## What to take
 
-| `npm run lint` on 68f202b2c | where | state |
-|---|---|---|
-| a module over 500 code lines | `tube.rs`, 516 (and `modes.rs` has 566, its baseline names 571) | fixed on `cloud/balance-engine` |
-| two imports inside functions with no reason given | `control/balltests.py` lines 127 and 145 | **open**, the host side's |
-| strict types, 24 errors | `control/balancer.py`, `control/reference.py`, `tests/test_ballrun.py`, `tests/test_balance_reference.py`, `tests/test_balltests.py`, `tests/test_balltest_emu.py` | **open**, the host side's |
+`cloud/balance-engine`, one commit on 12062e224 (a2d6ef80a): a missing test. No line that runs on the machine changes.
 
-`cloud/balance-engine` has two commits: the one missing test, and the tube's tests moved as they are to `tube/tests.rs`. No line that runs on the machine changes.
-
-The branch did not move while I read. "Base" below is 0cd86b735, where the range starts; `origin/main` is 147 commits older.
+The branch was rebased and grew while I read. Two later commits (to 8dedca522) touch only a figure of the recording report and a test; I read them and ran nothing on them. Everything below was run on 68f202b2c. In 12062e224 the engine's own code is the same line for line (only tests moved); the ending of a balance, `target` and `power release` changed on the host. So I read those and flew 50 more closed-loop runs on it (18 on time, 18 with late ticks, 6 of three trials, 8 stops): no trip, refusal, shortfall or tick outside the ball, and 3387 deg/s² read at most.
 
 ## What was run
 
@@ -32,7 +26,7 @@ The first table is the closed loop: the host's own law, ball filter, gate, test 
 | most the board read, deg/s² (guard 5000) | 3311 | 1621 | 1510 |
 | ball at the rail, random set, same 60 runs | 34 | 38 | - |
 
-The random set is far harder than any level, so the ball often reaches the rail there. In the 45 other pairs without a Stop that was 0 runs here against 3 on the base.
+The random set is far harder than any level, so the ball often reaches the rail there. In the 45 other pairs without a Stop that was 0 runs here against 3 on the base. Of the 50 later runs one H6 touched it, with late ticks, camera gaps and host silences together; the same run does so on the base and on main.
 
 The second table is the engine alone under random orders: targets that move, jump, run along the edge of the cone or step 6 mm off it, holds and stops in motion, new trials at once, a silent host for up to 0.3 s, ticks of up to 100 ms.
 
@@ -65,7 +59,7 @@ The second table is the engine alone under random orders: targets that move, jum
 - **The nearest limit is the crank's speed**, not its acceleration. A hard catch stands at the engine's 74.3 deg/s when ticks are late; on time it reaches 59. The few readings above 74.3 are on or after 60 ms ticks. The engine then slows the plate; it does not trip.
 - **The Jump guard is the nearest trip.** The engine lets the longest tick turn a crank 1.86 deg of its 2. That is the design, and it held at 1.86 in the random orders.
 - **A camera gap of 100 ms** changes nothing the engine sees: it read 3026 deg/s² at most, over gaps of up to 0.4 s.
-- **The law never asks for more than the engine gives.** With the law driven from cap to cap in 12 directions the plate is 14 ms late, against 31 to 54 ms on the base. With `share=0.1` the law may ask 103 deg/s; the engine holds it to 75 and the plate is up to 16 ms late.
+- **The law with its own settings never asks for more than the engine gives.** With the law driven from cap to cap in 12 directions the plate is 14 ms late, against 31 to 54 ms on the base. With `share=0.1` the law may ask 103 deg/s; the engine holds it to 75 and the plate is up to 16 ms late.
 
 **The three motors of one bus together.** Computed from the commanded motion with the host's own model of the machine, without friction:
 
@@ -100,7 +94,7 @@ The faster engine adds about 0.03 A to one motor. The legs do not come near a li
 
 - The daemon's motion runs at 800 Hz in this branch, not 400, so that is what I drove.
 - "At least 300 runs, compared with `origin/main`": 302 here, 75 on main and 128 on the base. The base matters more, for main lacks the age and much else.
-- I called the open lint errors the host side's and left them: they are in that lens's files, and it may be changing them now. No issue filed: they are this unlanded branch's own.
+- `npm run lint` was red on 68f202b2c (a module over its length, two imports without a reason, 24 type errors). 12062e224 had mended all that before I handed back, so I dropped my own fix of the first.
 
 ## Not verified
 
