@@ -166,11 +166,8 @@ pub(super) fn flush_to_client(
             return false;
         }
     }
-    let mut newest = None;
+    // Each one, so that a snapshot a newer one replaces unsent is counted, whichever of the two threads was late.
     while let Ok(snap) = ch.telem_rx.pop() {
-        newest = Some(snap);
-    }
-    if let Some(snap) = newest {
         out.push_telemetry(&snap.to_bytes());
     }
     if let Some(dropped) = out.take_drop_report(Instant::now())
@@ -299,6 +296,33 @@ mod tests {
                 ("events_dropped".to_string(), 3)
             ],
             "both counts are told, each with its own total"
+        );
+    }
+
+    #[test]
+    fn a_snapshot_a_newer_one_replaces_before_it_is_sent_is_counted_and_told() {
+        let mut ch = quiet_channels();
+        let (mut tx, rx) = rtrb::RingBuffer::new(4);
+        ch.telem_rx = rx;
+        let mut drops = Drops::new(&ch);
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        tx.push(TelemetrySnapshot::zero()).unwrap();
+        assert_eq!(
+            flush_once(&mut ch, &mut drops, &mut out),
+            vec![],
+            "one snapshot a pass is sent, nothing is lost"
+        );
+        for ticks in [32, 48, 64] {
+            tx.push(TelemetrySnapshot {
+                ticks,
+                ..TelemetrySnapshot::zero()
+            })
+            .unwrap();
+        }
+        assert_eq!(
+            flush_once(&mut ch, &mut drops, &mut out),
+            vec![("telemetry_dropped".to_string(), 2)],
+            "a pass three periods late sends the newest and says that two are missing"
         );
     }
 
