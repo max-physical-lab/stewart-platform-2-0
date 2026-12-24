@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+312
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.33s
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+1248 runs; trips: 0
+ball ticks space trim law | n trips | a a+2ramps >3000% >4000% | stride +ramps v | limited% tail short unver exits | deg off the unlimited tracker, s so, crank deg | lag / tracker's ms rms/ideal | belt p99.9 | err rpm
+tennis regular any False ag | 104 0 | 3765 4074 0.2 0.0 | 1.603 1.630 73.5 | 0.0 0 0 0 0 | 1.07 10.0% 0.94 | 21/12 mean 16.9/11.8 0.09/0.09 | 108327 80825 | 9.3 371
+tennis regular any False new | 104 0 | 3952 4039 0.3 0.0 | 1.623 1.650 75.3 | 0.0 0 0 0 0 | 1.19 12.9% 1.19 | 24/12 mean 17.2/11.8 0.09/0.10 | 108327 86616 | 11.3 448
+tennis regular any False old | 104 0 | 3340 3427 0.1 0.0 | 1.359 1.387 64.5 | 0.0 0 0 0 0 | 0.74 1.1% 0.70 | 18/12 mean 15.9/11.9 0.06/0.07 | 75118 45604 | 7.1 299
+tennis regular grid False ag | 104 0 | 3381 3495 0.0 0.0 | 0.089 0.096 71.1 | 0.0 0 0 0 0 | 0.27 0.0% 0.25 | 20/17 mean 16.8/16.9 0.04/0.04 | 22451 20937 | 4.1 201
+tennis regular grid False new | 104 0 | 3372 3488 0.0 0.0 | 0.089 0.096 71.2 | 0.0 0 0 0 0 | 0.59 0.1% 0.55 | 24/17 mean 16.9/16.9 0.05/0.05 | 22581 21060 | 4.1 201
+tennis regular grid False old | 104 0 | 2922 3038 0.0 0.0 | 0.076 0.083 61.0 | 0.0 0 0 0 0 | 0.09 0.0% 0.08 | 17/17 mean 16.4/16.9 0.03/0.03 | 19629 17951 | 3.5 173
+tennis regular late1-4 False ag | 104 0 | 3418 3532 0.1 0.0 | 0.428 0.457 73.2 | 0.0 0 0 0 0 | 0.29 0.0% 0.28 | 20/17 mean 16.7/16.6 0.05/0.05 | 26660 22489 | 4.2 205
+tennis regular late1-4 False new | 104 0 | 3476 3591 0.1 0.0 | 0.430 0.453 73.2 | 0.0 0 0 0 0 | 0.59 0.1% 0.53 | 23/17 mean 16.8/16.6 0.05/0.05 | 26417 22459 | 4.2 206
+tennis regular late1-4 False old | 104 0 | 3328 3442 0.0 0.0 | 0.371 0.400 64.5 | 0.0 0 0 0 0 | 0.10 0.0% 0.10 | 16/17 mean 15.9/16.6 0.03/0.03 | 23169 18831 | 3.7 181
+tennis regular stalls False ag | 104 0 | 3511 3625 0.2 0.0 | 1.703 1.731 75.1 | 0.1 0 0 0 0 | 1.02 8.0% 0.93 | 21/16 mean 17.0/15.9 0.06/0.10 | 108327 71994 | 8.9 353
+tennis regular stalls False new | 104 0 | 3795 3908 0.2 0.0 | 1.709 1.737 75.3 | 0.1 0 0 0 0 | 1.45 9.4% 1.33 | 26/16 mean 17.2/15.9 0.07/0.10 | 108327 85415 | 9.3 370
+tennis regular stalls False old | 104 0 | 3327 3441 0.1 0.0 | 1.494 1.522 65.8 | 0.0 0 0 0 0 | 0.71 1.7% 0.69 | 18/16 mean 16.7/16.0 0.04/0.07 | 72967 55083 | 6.2 265
