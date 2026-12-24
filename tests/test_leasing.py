@@ -391,6 +391,20 @@ def test_the_next_job_does_not_get_the_bench_in_the_gap_of_a_persons_connection(
     assert say(NEXT, HOLD) == "ok"
 
 
+def test_an_agent_that_comes_and_goes_is_not_the_person_coming_back(monkeypatch, tmp_path):
+    """The command-line client is one connection per command: nobody leads between two, and the last claim is an agent's. The LEASE s run from the
+    person's own."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    assert say(JOB, HOLD) == say(PERSON, TAKE) == "ok"
+    live.lease.leave(PERSON)
+    for page, msg, next_job in ((30, MODE, "person_has_control"), (31, CLAIM, "ok")):
+        live.lease.clock.t += LEASE * 0.6
+        assert say(page, msg) == "ok"
+        live.lease.leave(page)
+        assert say(NEXT, HOLD) == next_job
+
+
 def test_the_next_jobs_hold_ends_what_the_person_took_over(monkeypatch, tmp_path):
     """A page that took over once, let a job have the bench since and now claims an idle machine only leads."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
@@ -426,6 +440,25 @@ def test_a_disk_that_takes_no_write_does_not_keep_a_person_from_the_machine(monk
     assert told["to"] == PERSON and "No space left" in told["message"], told
     assert holding.read(holding.record_path()) is None and live.idle.hold_id is None
     assert say(JOB, MODE) == "another page leads" and say(JOB, HOLD) != "ok" and say(PERSON, MODE) == "ok"
+
+
+def test_a_takeover_the_disk_kept_nothing_of_keeps_the_job_out_once_there_is_room_again(monkeypatch, tmp_path):
+    """The job's keeper asks for its hold again within a beat (host/client/keeper.py), and a full disk may take that one."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    assert say(JOB, HOLD) == say(JOB, MODE) == "ok"
+
+    def full(path, data, *a, **k):
+        raise OSError(errno.ENOSPC, "No space left on device", str(path))
+
+    with monkeypatch.context() as disk:
+        disk.setattr(holding.durable, "replace_file", full)
+        assert say(PERSON, TAKE) == "ok" and not holding.record_path().exists()
+    assert say(JOB, {"type": "hold", "action": "renew"}) != "ok"
+    assert say(JOB, HOLD) == "person_has_control" and say(PERSON, MODE) == "ok"
+    live.lease.leave(PERSON)
+    live.lease.clock.t += LEASE + 0.1
+    assert say(NEXT, HOLD) == "ok"
 
 
 @pytest.mark.parametrize(

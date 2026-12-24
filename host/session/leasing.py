@@ -25,6 +25,7 @@ result. No hold: nothing changes."""
 
 from __future__ import annotations
 
+import math
 import threading
 import weakref
 from typing import Any
@@ -59,6 +60,10 @@ _LETGO: weakref.WeakKeyDictionary = (
 _IMU_HOLDS: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> {page: the connection's hold on the ESP's IMU stream (`esp hold`, host/served/realcmd.py)}
+_PERSON_AT: weakref.WeakKeyDictionary = (
+    weakref.WeakKeyDictionary()
+)  # Lease -> when a person's page last claimed or commanded: `last` is an agent's too
+_TAKEN_OVER: weakref.WeakSet = weakref.WeakSet()  # the Leases a person took over on, until the next hold is taken: the record says so too, but not one a full disk refused
 CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
 
 
@@ -171,11 +176,17 @@ def admit_claim(live, msg: dict, page) -> str:
         _LAST_WHO[lease] = w[:WHO_MAX]
     if lease is not None and lease.holder not in (None, page):
         _TERMS[lease] = _TERMS.get(lease, 0) + 1
+        if (start := live.planning) is not None:
+            start.cancel(
+                "another page took the lease"
+            )  # (for good: the holder may get the lease back before the install)
     if msg.get("action") == "take" and lease is not None:
         _take_over(live, page)
         lease.hand(page)
     elif lease is not None and lease.holder != page:  # (a renewal is the page's timer's, not a person's)
         person_drives(live, page)
+    if lease is not None and role(live, page) == "gui":
+        _PERSON_AT[lease] = lease.clock()
     return "claimed"
 
 
@@ -188,22 +199,28 @@ def _take_over(live, page) -> None:
         except (OSError, ValueError) as e:
             live._out({"type": "error", "to": page, "message": f"Take control: not all of it is on record: {e}"})
         live.idle.saw_hold(None)
+        _TAKEN_OVER.add(live.lease)
 
 
 def person_drives(live, page) -> None:
     """`page` claims or commands the machine: from a person's, that ends a hold that ran out as `claim.take` ends a live one. Its keeper would have the
     bench back within a beat, under the person's hands."""
-    if role(live, page) == "gui" and holding.ran_out(holding.record_path()):
+    if role(live, page) != "gui":
+        return
+    _PERSON_AT[live.lease] = live.lease.clock()
+    if holding.ran_out(holding.record_path()):
         _take_over(live, page)
 
 
 def person_leads(live) -> bool:
     """A person who took the machine over still has it: a person's page leads (theirs under whatever number, after a reload or a hub restart), and its
-    claims come. Nobody leading counts for LEASE s after the last claim: a page whose connection dropped is about to come back."""
+    claims come. Nobody leading counts for LEASE s after a person's last claim or command: a page whose connection dropped is about to come back."""
     lease = live.lease
-    if (lease.holder is not None and role(live, lease.holder) != "gui") or lease.clock() - lease.last > LEASE:
+    if lease.holder is not None and role(live, lease.holder) != "gui":
         return False
-    return holding.person_has(holding.record_path())
+    if lease.clock() - _PERSON_AT.get(lease, -math.inf) > LEASE:
+        return False
+    return lease in _TAKEN_OVER or holding.person_has(holding.record_path())
 
 
 def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
@@ -300,6 +317,7 @@ def admit_hold(live, msg: dict, page) -> str | None:
             data = holding.take(
                 path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl, scope=str(msg.get("scope") or holding.FULL)
             )
+            _TAKEN_OVER.discard(lease)
     except (holding.Held, OSError, ValueError, TypeError) as e:
         return f"hold: {e}"
     shown = data.public(holding.clock()) if data else None

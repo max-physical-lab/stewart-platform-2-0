@@ -21,9 +21,10 @@ from host.base.refused import SETPOINT_MOVED, Refused
 from host.contract import verbs
 from host.rules import streambudget
 from host.rules.excite import home as stream_home
+from host.safety import certify
 from host.served import reallive, realmodes, realmove, realpark, realscripts
 from host.served.realmodes import Plan, Request
-from host.session import streamverb
+from host.session import leasing, streamverb
 from host.session.host import Hold
 from host.session.modegate import Snapshot
 from host.session.scriptrun import AtHome
@@ -183,8 +184,6 @@ def balance_fakes(monkeypatch, live):
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
-    from host.safety import certify
-
     monkeypatch.setattr(certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     monkeypatch.setattr(realscripts, "ask", lambda walks, name, *a, watch=None: lambda s, t, r: None)
     monkeypatch.setattr(live.session, "way_home", lambda f: SimpleNamespace(T=1.0, t=0.0), raising=False)
@@ -397,6 +396,19 @@ def test_a_start_cancelled_after_its_last_certification_installs_nothing(monkeyp
 
 
 @pytest.mark.parametrize("which", STARTS)
+def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which):
+    """The Stop is counted as it is admitted and cancels the start's Watch when it runs: the install may come in between."""
+
+    def counted(live_):
+        live_.stops.epoch += 1
+
+    live, start, installed = start_with(monkeypatch, which, counted)
+    with pytest.raises(ValueError, match="a Stop came while it was certified"):
+        start()
+    assert live.session.host.mode is None and not installed, "nothing is installed"
+
+
+@pytest.mark.parametrize("which", STARTS)
 def test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages(monkeypatch, which):
     """The park looks whether a start is under way and then starts on a thread of its own: a page's start can begin in between."""
     parks: list[str] = []
@@ -439,6 +451,50 @@ def test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_not
     with pytest.raises(ValueError, match="not run: the lease moved on while it was certified"):
         start()
     assert live.session.host.mode is None and not installed, "nothing is installed"
+
+
+@pytest.mark.parametrize("which", STARTS)
+def test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back(monkeypatch, which):
+    """As a command that waited in the queue is not (tests/test_queued_lease.py): the page was told meanwhile that another leads."""
+
+    def lost_and_back(live_):
+        for page in (2, 1):
+            assert leasing.admit_claim(live_, {"type": "claim"}, page) == "claimed"
+            live_.lease.hand(page)
+
+    live, start, installed = start_with(monkeypatch, which, lost_and_back)
+    with pytest.raises(ValueError, match="not run: another page took the lease"):
+        start()
+    assert live.session.host.mode is None and not installed, "nothing is installed"
+
+
+@pytest.mark.parametrize("which", STARTS)
+def test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified(monkeypatch, which):
+    """Only the idle park gives way: a person's command never waits for it."""
+    live, start, installed = start_with(monkeypatch, which, lambda live_: None)
+    live.planning = certify.Watch({"kind": "move"})
+    start()
+    assert live.session.host.mode is not None and (which != "balance" or len(installed) == 1), "the start is installed"
+
+
+@pytest.mark.parametrize("meanwhile", ["started", "taken"])
+def test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs_nothing(monkeypatch, meanwhile):
+    live, _ = make_live(monkeypatch, lambda live_: None)
+    live.lease.leave(1)
+    live.session.host.mode = Hold(HOME.copy())
+    theirs = SimpleNamespace(label="move")
+
+    def come_back(walks, name, *a, watch=None):
+        if meanwhile == "started":
+            live.session.host.mode = theirs
+        else:
+            live.lease.hand(2)
+        return _plan_stub()
+
+    monkeypatch.setattr(realmove, "ask", come_back)
+    with pytest.raises(ValueError, match="something else was started" if meanwhile == "started" else "has control"):
+        realpark.start(live, None, {}, 0)
+    assert not isinstance(live.session.host.mode, realmove.Go), "the park is not installed"
 
 
 def _held_by_a_thread(lock) -> bool:
