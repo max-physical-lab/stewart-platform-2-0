@@ -76,6 +76,7 @@ FOLLOWS = [t for t in bt.TESTS if t[0] == "F"]
 @pytest.mark.parametrize("test", FOLLOWS)
 def test_a_path_goes_at_its_levels_size_and_lap_and_every_seed_turns_the_same_path(test):
     level = bt.LEVELS["F"][int(test[1:]) - 1]
+    assert isinstance(level, bt.Follow)
     t = np.arange(0.0, bt.SECS, 0.01)
     base = bt.program(test, 0)
     assert base.path is not None and base.targets == () and base.path.duration == base.secs
@@ -98,7 +99,8 @@ def test_a_path_goes_at_its_levels_size_and_lap_and_every_seed_turns_the_same_pa
 def test_each_level_of_f_is_faster_and_asks_more_tilt_than_the_one_before():
     """The numbers the levels were set by: the largest the path asks of the ball, of any seed (a turn changes none of them)."""
     tennis = (2289.0, 4699.0, 174455.0)
-    asks = [check(bt.program(t, 0).path, *tennis, bt.REACH_MM) for t in FOLLOWS]
+    paths = [bt.program(t, 0).path for t in FOLLOWS]
+    asks = [check(p, *tennis, bt.REACH_MM) for p in paths if p is not None]
     assert [round(a["speed"]) for a in asks] == [42, 94, 133, 151, 184, 209]
     assert [round(a["accel"]) for a in asks] == [80, 197, 332, 414, 507, 756]
 
