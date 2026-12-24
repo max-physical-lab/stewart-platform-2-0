@@ -31,7 +31,7 @@ from vision.source import CameraError, Grab, Source
 from vision.target import Target
 
 EVEN, BUNCHES = [1 / 120], [0.045, 0.0006, 0.0006, 0.0006, 0.0006, 0.0083, 0.0083]
-QUIET, SLOW = (0.85, 0.65), (1.15, 0.85)  # s from the old stream's end to the new one's first frame, (board, ball): felix 12-25, usual and in its bad minutes
+QUIET, SLOW = (0.85, 0.65), (1.20, 0.89)  # s from the old stream's end to the new one's first frame, (board, ball): felix 12-25, usual and in its bad minutes
 IMG = np.zeros((960, 1280), np.uint8)
 
 
@@ -148,7 +148,7 @@ def test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it(monkeypatc
     took = time.monotonic() - t0
     print(f"TOOK after={after} times={times} bunched={bunched} s={took:.2f} ok_s={s.sensor.timing} why={why} openings={c.dev.fast}")
     if why is None:
-        assert s.sensor.info["reopened"] == min(bunched, 3)
+        assert s.sensor.info["reopened"] == min(bunched, uvc.REOPENS)
         assert c.dev.open_now == 1
     else:
         assert took < realsensor.READY_S + 0.5
@@ -172,7 +172,7 @@ def test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it(monkeypatc
 @pytest.mark.parametrize("leave", [0.05, 0.4, 0.9, 1.3, 1.9, 2.6, 3.3])
 def test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing(monkeypatch, tmp_path, caplog, leave):
     caplog.set_level(logging.INFO, "vision.camd")
-    c = serve(monkeypatch, tmp_path, Device(QUIET, [True] * 4))
+    c = serve(monkeypatch, tmp_path, Device(QUIET, [True] * (uvc.REOPENS + 1)))
     s = hub(c.path)
     hold = s.hold()
     time.sleep(leave)
@@ -202,7 +202,7 @@ def get(url, timeout=6.0, method="GET"):
 
 
 def test_camd_answers_the_hub_while_it_opens_again_and_again(monkeypatch, tmp_path):
-    c = serve(monkeypatch, tmp_path, Device(SLOW, [True] * 4), http=True)
+    c = serve(monkeypatch, tmp_path, Device(SLOW, [True] * (uvc.REOPENS + 1)), http=True)
     s = hub(c.path)
     assert holds_within(lambda: c.d.seq > 0)
     hold = s.hold()
@@ -227,7 +227,7 @@ def test_camd_answers_the_hub_while_it_opens_again_and_again(monkeypatch, tmp_pa
 
 @pytest.mark.parametrize("ask", ["/record?name=a&mode=plate&seconds=3", "/record?name=b&mode=video&seconds=3", "/profile?name=board", "/profile?name=calibration", "/stop"])
 def test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after(monkeypatch, tmp_path, ask):
-    c = serve(monkeypatch, tmp_path, Device(QUIET, [True] * 4), http=True)
+    c = serve(monkeypatch, tmp_path, Device(QUIET, [True] * (uvc.REOPENS + 1)), http=True)
     s = hub(c.path)
     hold = s.hold()
     assert holds_within(lambda: c.d.profile == "ball")
