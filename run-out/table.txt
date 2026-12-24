@@ -1,0 +1,1 @@
+tennis main                                         G1  19/40  G2  22/40  H1  24/40  H6  30/40  F1  40/40  rail  9 err 0 | swing   59% late>10  11% rate still 11.4 wobble 1.7 | rest: swing  18% rate  5.3 far  15 | knock 40: far  6.5/14.4 | 300: far   71/  90 back 0.84/2.52 over 120: 0
