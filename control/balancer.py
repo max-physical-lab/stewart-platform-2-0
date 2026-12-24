@@ -119,6 +119,7 @@ KF_TUNABLE = (
     "bias_walk",
     "bias_max",
     "roll_max",
+    "gain_max",
     "adapt_scale",
 )  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
@@ -130,7 +131,9 @@ def trial_overrides(text: str) -> dict[str, float]:
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
-        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan", "roll_max")))):
+        if not (
+            math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan", "roll_max", "gain_max")))
+        ):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
         if k == "share" and not v < 1:
             raise ValueError(f"ctl share={v!r}: a fraction of the crank's budget, below 1")
@@ -318,11 +321,11 @@ class Balancer:
         b, r, rd, f0, f1, f2 = est["bias"], self.r, 0.0, 0.0, 0.0, 0.0
         self._way(t, est)
         if (way := self.way) is not None:
-            tau, told = t - self.way_t0, est.get("told", 0.0)
+            tau, (roll, gain) = t - self.way_t0, est.get("told", (0.0, 0.0))
             r, rd = way.at(tau)[:2]
             ahead = (way.at(tau + self.lag + n / self.omega) for n in range(3))
-            f0, f1, f2 = (at[2] - resistance(at[1], told) for at in ahead)
-            b = b - resistance(est["vel"], told)
+            f0, f1, f2 = ((at[2] - resistance(at[1], roll)) / (1 + gain) for at in ahead)
+            b = (b - resistance(est["vel"], roll)) / (1 + gain)
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
