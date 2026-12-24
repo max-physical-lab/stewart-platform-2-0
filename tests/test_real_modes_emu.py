@@ -118,13 +118,24 @@ def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
     run(go(), 400)
 
 
+def _ball_off(monkeypatch) -> None:
+    """The estimate says a ball rests 60 mm off, whatever the camera sees: the plate stays tilted to the trial's end and while the ball is put down."""
+    # A real BallKF state (one frame at t=0, filter run to 0.1 s). Taken from state() itself, so a key it reports later is in the stub too.
+    est = BallKF(0.4)  # (any ball: only the calls matter)
+    est.predict(0.1, np.zeros(2))
+    est.correct(0.0, np.array([60.0, 0.0]))
+    off = est.state()
+    monkeypatch.setattr(BallKF, "state", lambda self: off)
+
+
+def _unplugged():
+    raise OSError("camera unplugged")
+
+
 def test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so(tmp_path, monkeypatch):
     """#1970: it stood in its hold, with the camera it had lost, until its own time was up."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     secs = 60
-
-    def unplugged():
-        raise OSError("camera unplugged")
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
@@ -135,13 +146,38 @@ def test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so(tmp_path, m
             await until(lambda: live.trials.trial is not None, 120)
             s, trial = live.session, live.trials.trial
             await until(lambda: s.host.t > trial.t0 + 1.0, 60)
-            s.runner.sensor.sensor.update = unplugged
+            s.runner.sensor.sensor.update = _unplugged
             t = await next_msg(a, "trial", timeout=60)
             assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
             assert s.host.t < trial.t0 + secs / 2 and live.trials.trial is None and s.report()["mode"] == "idle"
             assert isinstance(s.host.mode, Hold) and s.runner.tripped is None and s.status().state == "on"
             refused = [m["why"] for m in modegate.missing(modegate.snapshot(cast(Any, live)), "balance")]
             assert "camera is dead: OSError: camera unplugged" in refused, refused
+            await a.close()
+
+    run(go(), 400)
+
+
+def test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended(tmp_path, monkeypatch):
+    """The trial's time was up, so it was told as done, with the plate held where the camera had left it: tilted."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    _ball_off(monkeypatch)
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            live.stage_max = "S2"
+            a = await _enabled(c, hub, live)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 4}))
+            await until(lambda: live.trials.trial is not None, 120)
+            s, trial = live.session, live.trials.trial
+            mode = cast(Balance, s.host.mode)
+            await until(lambda: mode.ending, 60)
+            s.runner.sensor.sensor.update = _unplugged
+            t = await next_msg(a, "trial", timeout=60)
+            assert trial.over(s.host.t) and np.abs(s.host.setpoint - mode.base)[3:5].max() > 1.0, s.host.setpoint
+            assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
+            assert live.trials.trial is None
             await a.close()
 
     run(go(), 400)
@@ -241,13 +277,7 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
     plate tilted to the end; the Hold that follows is level, with no guard trip. Another balance asked for while it goes level
     was planned from a tilted pose: refused."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    # A real BallKF state: ball at rest 60 mm off (one frame at t=0, filter run to 0.1 s). Taken from state() itself,
-    # so a key it reports later is in the stub too.
-    est = BallKF(0.4)  # (any ball: only the calls matter)
-    est.predict(0.1, np.zeros(2))
-    est.correct(0.0, np.array([60.0, 0.0]))
-    off = est.state()
-    monkeypatch.setattr(BallKF, "state", lambda self: off)
+    _ball_off(monkeypatch)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
