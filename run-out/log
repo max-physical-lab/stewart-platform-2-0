@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798142117-16of33, 10 parts
+ok  tests/test_rtrun_host_died.py 33.7 s 601 MB
+ok  tests/test_real_live.py 17.8 s 1060 MB
+ok  tests/test_queued_lease.py 52.3 s 1284 MB
+ok  tests/test_zero_writes_end_the_state.py 4.9 s 316 MB
+ok  tests/test_real_client.py 59.0 s 1094 MB
+ok  tests/test_relink_backoff.py 3.3 s 318 MB
+ok  tests/test_kernwarm.py 2.8 s 234 MB
+cloudgreen: took 1798142117-32of33, 9 parts
+ok  tests/test_delivery_version.py 16.9 s 348 MB
+ok  tests/test_thread_qos.py 7.9 s 199 MB
+ok  tests/test_balltest_emu.py 106.9 s 1346 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-16of33
+ok  tests/test_sim_restart_enable_emu.py 49.7 s 843 MB
+ok  tests/test_hold_takeover.py 50.4 s 1477 MB
+ok  tests/test_lamp_restore.py 8.5 s 606 MB
+ok  tests/test_park_fault.py 60.9 s 1098 MB
+ok  tests/test_rtclient_enable_owed.py 4.7 s 329 MB
+ok  tests/test_relink_rtcore_gate.py 3.7 s 318 MB
+ok  tests/test_script_pause.py 2.9 s 268 MB
+ok  tests/test_turn_recovery_emu.py 20.7 s 626 MB
+ok  tests/test_real_signals.py 35.2 s 1297 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-32of33
+cloudgreen: the cores were 81 % busy, memory peaked at 2.5 GB
