@@ -77,6 +77,75 @@ const AMAX: f64 = 30250.644505471293;
 /// One F5 every three drive ticks (`FW_PATTERN`, `FW_DRIVE_TICK`), for the middle of its hold less `FW_LAG`.
 const F5_S: f64 = 3.0 * 0.995e-3;
 
+/// The six drives behind the board's playout: motor rad; `win`: the crank's change of speed over 5 and 10 ms (what a belt that gives a little feels).
+struct Drives { pl: Playout, th: P, om: P, tar: P, wait: Vec<(f64, P)>, t_srv: f64, t_f5: f64, belt: f64, err: f64, rpm: f64, hist: Vec<f32>, past: std::collections::VecDeque<P>, win: [f64; 2], h5: Vec<f32> }
+impl Drives {
+    fn new(t: f64, q: P) -> Self {
+        let th = q.map(|x| x * 16.0);
+        Self { pl: Playout::default(), th, om: [0.0; LEGS], tar: th, wait: vec![], t_srv: t, t_f5: t, belt: 0.0, err: 0.0, rpm: 0.0, hist: vec![], past: Default::default(), win: [0.0; 2], h5: vec![] }
+    }
+    fn run_to(&mut self, t: f64) {
+        while self.t_srv < t {
+            if self.t_srv >= self.t_f5 {
+                let h = self.t_f5 + 0.5 * F5_S - 2.5e-3;
+                let aim: P = std::array::from_fn(|i| 16.0 * self.pl.at(i, h));
+                self.wait.push((self.t_srv + TD, aim));
+                self.t_f5 += F5_S;
+            }
+            while self.wait.first().is_some_and(|w| w.0 <= self.t_srv) { self.tar = self.wait.remove(0).1; }
+            let mut worst = 0.0f64;
+            for i in 0..LEGS {
+                let a = (KV * (KP * (self.tar[i] - self.th[i]) - self.om[i])).clamp(-AMAX, AMAX);
+                self.om[i] += a * 1e-4;
+                self.th[i] += self.om[i] * 1e-4;
+                worst = worst.max(a.abs() / 16.0 * D);
+                self.err = self.err.max((self.tar[i] - self.th[i]).abs() * D);
+                self.rpm = self.rpm.max(self.om[i].abs() / std::f64::consts::TAU * 60.0);
+            }
+            self.belt = self.belt.max(worst);
+            self.hist.push(worst as f32);
+            self.past.push_back(self.om);
+            for (w, n) in self.win.iter_mut().zip([50usize, 100]) {
+                if self.past.len() > n {
+                    let old = self.past[self.past.len() - 1 - n];
+                    let x = (0..LEGS).map(|i| (self.om[i] - old[i]).abs() / 16.0 * D / (n as f64 * 1e-4)).fold(0.0, f64::max);
+                    *w = w.max(x);
+                    if n == 50 { self.h5.push(x as f32); }
+                }
+            }
+            if self.past.len() > 101 { self.past.pop_front(); }
+            self.t_srv += 1e-4;
+        }
+    }
+}
+fn p999(h: &mut [f32]) -> f32 {
+    h.sort_by(f32::total_cmp);
+    h.get(h.len().saturating_sub(1 + h.len() / 1000)).copied().unwrap_or(0.0)
+}
+
+/// What the cranks were checked clean at (host/safety/accel.py): cosine pulses of `a` deg/s^2 that reach `v` deg/s, through the same playout and drives.
+#[test]
+fn the_pulses_checked_clean() {
+    for (a, v) in [(5000.0, 150.0), (4943.0, 150.0), (6000.0, 150.0), (5000.0, 74.27), (4398.0, 74.27)] {
+        for space in ["grid", "late1-4", "stalls"] {
+            // speed v (1 - cos(w t)) / 2: its acceleration's peak v w / 2 = a
+            let w = 2.0 * a / v;
+            let at = |t: f64| ((v / 2.0 * (t - (w * t).sin() / w)) / D).max(0.0);
+            let mut d = Drives::new(0.0, [0.0; LEGS]);
+            d.pl.put(0.0, [0.0; LEGS]);
+            let (mut t, mut k) = (0.0, 0);
+            while t < 4.0 {
+                let dt = spacing(space, k);
+                k += 1;
+                t += dt;
+                d.run_to(t);
+                d.pl.put(t, [f64::from(at(t) as f32); LEGS]);
+            }
+            println!("PULSE {a} deg/s2 {v} deg/s {space}: belt {:.0} p99.9 {:.0} | over 5 ms {:.0} p99.9 {:.0} over 10 ms {:.0} | err {:.1} rpm {:.0}", d.belt, p999(&mut d.hist.clone()), d.win[0], p999(&mut d.h5.clone()), d.win[1], d.err, d.rpm);
+        }
+    }
+}
+
 struct Run { name: String, doc: serde_json::Value }
 
 fn play(run: &Run, space: &str, trim: bool, ik: &CrankIK) -> serde_json::Value {
@@ -121,13 +190,8 @@ fn play(run: &Run, space: &str, trim: bool, ik: &CrankIK) -> serde_json::Value {
     let mut far_ideal = 0.0f64;
     let mut far_q = 0.0f64;
     // the drives
-    let mut pl = Playout::default();
-    let (mut th, mut om) = (q.map(|x| x * 16.0), [0.0f64; LEGS]);
-    let (mut tar, mut wait): (P, Vec<(f64, P)>) = (th, vec![]);
-    let (mut t_srv, mut t_f5) = (t, t);
-    let (mut belt, mut err, mut rpm) = (0.0f64, 0.0f64, 0.0f64);
-    let mut belt_hist: Vec<f32> = vec![];
-    pl.put(us(t), q);
+    let mut dr = Drives::new(t, q);
+    dr.pl.put(us(t), q);
     let reading = |a: &[(f64, P)]| -> f64 {
         let (d1, d2) = (a[1].0 - a[0].0, a[2].0 - a[1].0);
         (0..LEGS).map(|i| (((a[2].1[i] - a[1].1[i]) / d2 - (a[1].1[i] - a[0].1[i]) / d1).abs() / (0.5 * (d1 + d2))) * D).fold(0.0, f64::max)
@@ -152,29 +216,9 @@ fn play(run: &Run, space: &str, trim: bool, ik: &CrankIK) -> serde_json::Value {
         if let Some(g) = out.tripped { trip = format!("{g:?}"); break; }
         let Some(sent) = out.send_q else { trip = "nothing sent".into(); break; };
         // the drives, up to this tick's arrival
-        while t_srv < t {
-            if t_srv >= t_f5 {
-                let h = t_f5 + 0.5 * F5_S - 2.5e-3;
-                let aim: P = std::array::from_fn(|i| 16.0 * pl.at(i, h));
-                wait.push((t_srv + TD, aim));
-                t_f5 += F5_S;
-            }
-            while wait.first().is_some_and(|w| w.0 <= t_srv) { tar = wait.remove(0).1; }
-            let mut worst = 0.0f64;
-            for i in 0..LEGS {
-                let a = (KV * (KP * (tar[i] - th[i]) - om[i])).clamp(-AMAX, AMAX);
-                om[i] += a * 1e-4;
-                th[i] += om[i] * 1e-4;
-                worst = worst.max(a.abs() / 16.0 * D);
-                err = err.max((tar[i] - th[i]).abs() * D);
-                rpm = rpm.max(om[i].abs() / std::f64::consts::TAU * 60.0);
-            }
-            belt = belt.max(worst);
-            if belt_hist.len() < 200_000 { belt_hist.push(worst as f32); }
-            t_srv += 1e-4;
-        }
+        dr.run_to(t);
         let (tag, s32) = (us(t), f32s(&sent));
-        pl.put(tag, s32);
+        dr.pl.put(tag, s32);
         // the frame against the last
         let turned = (0..LEGS).map(|i| (sent[i] - q[i]).abs() * D).fold(0.0, f64::max);
         stride = stride.max(turned);
@@ -233,8 +277,6 @@ fn play(run: &Run, space: &str, trim: bool, ik: &CrankIK) -> serde_json::Value {
         (0..120).map(|k| (f64::from(k) * 1e-3, miss(f64::from(k) * 1e-3))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap()
     };
     let (l, li) = (lag(&path), lag(&ipath));
-    belt_hist.sort_by(f32::total_cmp);
-    let p999 = belt_hist.get(belt_hist.len().saturating_sub(1 + belt_hist.len() / 1000)).copied().unwrap_or(0.0);
     let f = eng.lab_filter();
     let o = |x: f64| (x * 1000.0).round() / 1000.0;
     serde_json::json!({
@@ -243,7 +285,7 @@ fn play(run: &Run, space: &str, trim: bool, ik: &CrankIK) -> serde_json::Value {
         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::from(n.max(1))), "stride": o(stride), "stride2": o(stride2), "v": o(v_peak),
         "limited": f.crank_limited(), "tail": f.crank_tail(), "short": f.crank_shortfalls(), "unver": f.crank_unverified(), "budget_out": f.crank_budget_out(), "work": f.crank_work_max(), "ticksn": k, "exits": eng.lab_exits(),
         "behind_ideal": o(far_ideal), "behind_q": o(far_q), "clip_s": o(clip_s), "lag": l.0, "lag_ideal": li.0, "rms": o(l.1), "rms_ideal": o(li.1),
-        "belt": o(belt), "belt999": o(f64::from(p999)), "err": o(err), "rpm": o(rpm),
+        "belt": o(dr.belt), "belt999": o(f64::from(p999(&mut dr.hist))), "belt5": o(dr.win[0]), "belt5_999": o(f64::from(p999(&mut dr.h5))), "belt10": o(dr.win[1]), "err": o(dr.err), "rpm": o(dr.rpm),
     })
 }
 
