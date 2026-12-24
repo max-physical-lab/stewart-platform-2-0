@@ -48,7 +48,7 @@ fn the_filter_goes_straight_only_inside_the_region() {
         ("target past the cap", false, to, REST, at(0.0, 20.1)),
         ("stops inside", true, at(0.0, 19.9), rate(-60.0), to),
         ("stops outside", false, at(0.0, 19.9), rate(60.0), to),
-        ("stops far out", false, at(0.0, 0.0), rate(-5000.0), to),
+        ("stops far out", false, at(0.0, 0.0), rate(-500.0), to),
     ];
     for (what, straight, x, v, target) in cases {
         let mut f = PoseFilter::with_spacing_window(lo, hi);
@@ -61,6 +61,35 @@ fn the_filter_goes_straight_only_inside_the_region() {
     for (what, said) in [("none", None), ("another cone", Some(cone(10.0)))] {
         tube.certify(said);
         assert!(!tube.in_region(&f, &to), "in force: {what}");
+    }
+}
+
+/// A filter that goes free in the region goes on so though rounding puts it, or the end of its stop, outside the distance it entered within.
+#[test]
+fn a_filter_free_in_the_region_stays_free() {
+    let region = TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], 20.0).unwrap();
+    let at = |mm: f64| [0.0, 0.0, 32.5 + mm, 0.0, 0.0, 0.0];
+    let mut tube = Tube::new();
+    tube.enter(&region.pose(&at(0.0)), Some(region));
+    let (mut f, target) = (PoseFilter::new(), [0.0, 0.0, 32.5, 9.0, 0.0, 0.0]);
+    let mut free = |mm: f64| {
+        f.reset(at(mm));
+        tube.aim(&f, 1.0 / 800.0, &region.pose(&target), 0.0);
+        tube.with_map(&Nowhere, |map| map.off_region(&f.x).is_some())
+    };
+    let a_hair_off = AIM_MM + 1e-9;
+    assert_eq!(
+        [a_hair_off, 0.0, a_hair_off].map(&mut free),
+        [false, true, true]
+    );
+}
+
+/// Cranks that reach no pose.
+struct Nowhere;
+
+impl CrankMap for Nowhere {
+    fn cranks(&self, _: &Pose) -> Option<Pose> {
+        None
     }
 }
 

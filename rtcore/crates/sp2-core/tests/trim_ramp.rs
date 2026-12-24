@@ -55,6 +55,26 @@ fn the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps() {
     assert_eq!((trim, speed), (want, [0.0; LEGS]), "at rest on its target");
 }
 
+/// From rest to a target that stays, the ramp never passes it, whatever the distance and the spacing.
+#[test]
+fn the_ramp_does_not_pass_a_target_that_stays() {
+    let (least, longest) = filter_spacing_window(800.0);
+    for dt in [least, 1.0 / 800.0, 0.007, longest] {
+        for far in 1..=300 {
+            let want = 1.7e-7 * f64::from(far).powi(2);
+            let (mut trim, mut speed) = (None, None);
+            let mut ticks = 0;
+            while trim != Some([want; LEGS]) || speed != Some([0.0; LEGS]) {
+                (trim, speed) = ramp(trim, Some([want; LEGS]), dt, speed);
+                let at = trim.unwrap()[0];
+                assert!(at <= want, "{at} of {want} rad at {dt} s");
+                ticks += 1;
+                assert!(ticks < 4000, "{want} rad at {dt} s: not there");
+            }
+        }
+    }
+}
+
 /// Reads what `add` puts on a crank (rad; `from` before the first tick) as the board does, at spacings drawn from all it can show: no more than `A_TRIM`.
 fn keeps_to_its_share(what: &str, from: f64, mut add: impl FnMut(f64) -> f64) {
     let (least, longest) = filter_spacing_window(800.0);
@@ -74,28 +94,50 @@ fn keeps_to_its_share(what: &str, from: f64, mut add: impl FnMut(f64) -> f64) {
     }
 }
 
-/// The trim and the switch between two sources go on their ramps by the time that passed, up to the longest tick. (Moved by less than a long tick, they lose
-/// speed on it that the board reads.)
-#[test]
-fn the_trim_and_the_switch_go_on_by_the_time_that_passed() {
+/// A trim that starts for a new zero at 0 s, and a switch between two sources there: where each puts a crank (rad) at a time (s).
+fn on_their_ramps() -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64) {
     let still = [0.0; LEGS];
     let mut trim = TrimState::new(800.0);
     trim.cal = Some(still);
     trim.update(0.0, false, false, &still, None);
     trim.cal = Some([0.02; LEGS]);
-    keeps_to_its_share("trim", 0.0, |t| {
-        trim.update(t, true, false, &still, None);
-        trim.cur.unwrap()[0]
-    });
     let source = |is_mode| SourceLabel {
         is_mode,
         pose_known: true,
     };
     let mut switch = SourceSwitch::new(800.0);
     switch.step([SWITCH_MAX; LEGS], source(false), true, 0.0);
-    keeps_to_its_share("switch", SWITCH_MAX, |t| {
+    let trimmed = move |t| {
+        trim.update(t, true, false, &still, None);
+        trim.cur.unwrap()[0]
+    };
+    (trimmed, move |t| {
         switch.step(still, source(true), true, t)[0]
-    });
+    })
+}
+
+/// The trim and the switch between two sources go on their ramps by the time that passed, up to the longest tick. (Moved by less than a long tick, they lose
+/// speed on it that the board reads.)
+#[test]
+fn the_trim_and_the_switch_go_on_by_the_time_that_passed() {
+    let (trim, switch) = on_their_ramps();
+    keeps_to_its_share("trim", 0.0, trim);
+    keeps_to_its_share("switch", SWITCH_MAX, switch);
+}
+
+/// A gap longer than the longest tick moves them as far as that tick: the filter under them goes no further either.
+#[test]
+fn a_gap_moves_the_trim_and_the_switch_as_the_longest_tick_does() {
+    let longest = filter_spacing_window(800.0).1;
+    let after = |gap: f64| {
+        let (mut trim, mut switch) = on_their_ramps();
+        let mut at = |t| (trim(t), switch(t));
+        for k in 1..=40 {
+            at(f64::from(k) / 800.0);
+        }
+        at(40.0 / 800.0 + gap * longest)
+    };
+    assert_eq!(after(4.0), after(1.5));
 }
 
 /// A balance takes its whole crank budget while the trim ramps to one zero after another (`SetCalZero`), most of them just ahead of it: the board reads the

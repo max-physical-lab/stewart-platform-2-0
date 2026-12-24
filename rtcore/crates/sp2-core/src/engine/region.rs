@@ -77,8 +77,9 @@ impl TiltRegion {
         [self.home[0], self.home[1], self.home[2], roll, pitch, 0.0]
     }
 
-    /// The most any one crank turns per unit of each coordinate (deg per mm, deg per deg) at a pose of the cone: read by differences at level and
-    /// round the cap, where the gains of a tilt are greatest. `None`: the cranks do not reach one of those poses.
+    /// What each coordinate's acceleration costs of a crank's (deg per mm, deg per deg): the most any one crank turns per unit of it at a pose of the cone,
+    /// read by differences at level and round the cap, where the gains of a tilt are greatest, and `CURVATURE` over that. `None`: the cranks do not reach
+    /// one of those poses.
     pub(super) fn gains(&self, ik: &dyn CrankMap) -> Option<Pose> {
         let map = InRegion {
             ik,
@@ -102,7 +103,7 @@ impl TiltRegion {
                 }
             }
         }
-        Some(gains)
+        Some(gains.map(|turned| CURVATURE * turned))
     }
 
     /// How far `x` (coordinates) stands from the cone, mm: an upper bound of the ball metric's distance between the poses.
@@ -115,6 +116,8 @@ const CAP_STEPS: usize = 8;
 /// Where round the cap `gains` reads the kinematics, and by what step (mm, deg).
 const GAIN_AZIMUTHS: u32 = 24;
 const GAIN_STEP: f64 = 1e-3;
+/// Room for what the cranks' own curvature accelerates them on top of what the gains give: up to 2.5 % of the budget at the greatest speed, `V_G`.
+const CURVATURE: f64 = 1.03;
 
 /// The angle of the plate's normal from vertical (deg), `kin/tilt.py` `lean`.
 fn lean_deg(roll: f64, pitch: f64) -> f64 {
@@ -238,7 +241,7 @@ mod tests {
             }
         }
         for (axis, (gain, most)) in gains.iter().zip(&most).enumerate() {
-            let of = most / gain;
+            let of = most * CURVATURE / gain;
             assert!(
                 (0.99..=1.005).contains(&of),
                 "axis {axis}: {most} of {gain}"
@@ -330,7 +333,7 @@ mod tests {
     fn the_gains_are_those_of_the_whole_cone_or_none() {
         let region = TiltRegion::new(HOME, PIVOT, 20.0).unwrap();
         let gains = region.gains(&Fading { reach: 21.0 }).unwrap();
-        assert!((gains[3] - 3.0).abs() < 1e-5, "{gains:?}");
+        assert!((gains[3] - 3.0 * CURVATURE).abs() < 1e-5, "{gains:?}");
         assert!(region.gains(&Fading { reach: 19.0 }).is_none(), "the cap");
         // (the cap itself is reached, a step past it is not)
         let edge = region.gains(&Fading { reach: 20.0 + 1e-6 });

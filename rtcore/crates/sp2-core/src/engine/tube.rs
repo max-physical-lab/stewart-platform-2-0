@@ -212,7 +212,7 @@ impl Tube {
             Some(region) => f(&InRegion {
                 ik,
                 region,
-                free: self.direct && self.in_force,
+                free: self.direct,
             }),
         }
     }

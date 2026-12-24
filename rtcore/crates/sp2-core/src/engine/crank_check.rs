@@ -17,7 +17,8 @@
 //! one, or by the largest blend of the two that passes; `crank_shortfalls` counts the steps for which neither exists. Without the kept plan the
 //! levels of two ticks are not the same steps (the target moved), the plan made on one tick had no step on the next, and a stream into the steep
 //! band of the reach's edge lost every plan 0.26 mm from it (the reading climbed to 5357 deg/s^2). In a certified region there is nothing to keep: any
-//! stop in it is as good as one at the target, so the plan is the straight stop from wherever the filter is, one path at every spacing.
+//! stop in it is as good as one at the target, so the plan is the straight stop from wherever the filter is. It holds at every spacing, for no step in the
+//! region, the stop's or another, accelerates a crank past `A_G` at any instant (`TiltRegion::gains`), and a reading is a mean of that acceleration.
 //!
 //! What it covers: this step, exactly (the tick's own spacing and the last two cranks it sent); the stop that follows, in steps of the tick's
 //! own spacing (a step longer than the window's greatest is taken in the greatest), each one the filter's own `brake_scaled`, ending at rest within
@@ -559,10 +560,10 @@ impl PoseFilter {
     }
 
     /// Where the straight stop from here ends: every axis sheds in proportion to its speed, so they come to rest together, on the line the pose moves
-    /// along. Its acceleration is the same from here to its end, so it is one path whatever spacings it is sampled at, and it can be taken from
-    /// anywhere in a certified cone; a brake toward its end that sheds harder ends on the same line, nearer.
+    /// along. Its acceleration is the same from here to its end, the whole budget, so it is one path whatever spacings it is sampled at, a brake toward its
+    /// end is that stop, and it can be taken from anywhere in a certified cone.
     pub(super) fn straight_stop(&self) -> [f64; LEGS] {
-        let lasts = self.crank_accel_est(&self.v) / (STRAIGHT_SHARE * self.limits.budget);
+        let lasts = self.crank_accel_est(&self.v) / self.limits.budget;
         std::array::from_fn(|i| self.x[i] + 0.5 * lasts * self.v[i])
     }
 

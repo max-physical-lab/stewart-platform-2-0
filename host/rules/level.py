@@ -44,7 +44,7 @@ def ramp(cur, want, dt: float, v=None):
     lands = (np.abs(land) <= a) & (np.abs(land - v0) <= a)
     v1 = np.where(lands, land, v0 + np.clip(stop - v0, -a, a))
     out = np.where(lands, w, c + v1 * dt)
-    return (None if want is None and not (out.any() or v1.any()) else out), v1
+    return (None if want is None and not np.any((out, v1)) else out), v1
 
 
 def settle(cur, dt: float, v=None):
