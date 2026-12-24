@@ -40,10 +40,18 @@ class EmuProcess:
     clock: Clock | None = (
         None  # the file-backed clock launch() made for the child (None: the caller's); removed on close
     )
+    # Held open until close(), so the device's name stays this board's: the kernel gives a dead pty's name to the next one opened, and the host
+    # of a board that died, still reconnecting, took the board that another host had just started.
+    name_fd: int = -1
 
     def __post_init__(self) -> None:
         self.reader = threading.Thread(target=self._read, name="emu-stdout", daemon=True)
         self.reader.start()
+        try:
+            self.name_fd = os.open(self.device, os.O_RDWR | os.O_NOCTTY)
+        except OSError as e:
+            self.close()
+            raise RuntimeError(f"the emulator's device cannot be opened (exit {self.proc.poll()}): {e}") from e
 
     def _read(self) -> None:
         assert self.proc.stdout is not None
@@ -98,6 +106,9 @@ class EmuProcess:
         if self.reader is not None:
             self.reader.join(2.0)  # its EOF, now the child is gone: stdout is not closed under a read
         _close_pipes(self.proc, stdout=self.reader is None or not self.reader.is_alive())
+        if self.name_fd >= 0:
+            os.close(self.name_fd)
+            self.name_fd = -1
         if self.clock is not None:
             _drop(self.clock)
 
