@@ -1,0 +1,23 @@
+........................................................F
+=================================== FAILURES ===================================
+_ test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fcf23212d50>
+
+    def test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after(monkeypatch):
+        """#550: camd's camera is open only for a ball run: its subscription starts at once (camd takes seconds to reopen it at the ball rate), while the
+        way home is certified, and the trial waits for its first frame before it installs. The trial keeps the hold: its end releases it."""
+        live, cam = _with_camera(monkeypatch)
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+        assert cam.events == ["hold", "way home", "ready?"]
+>       assert live.trials.camera is not None, "the trial holds the camera until its end"
+E       AssertionError: the trial holds the camera until its end
+E       assert None is not None
+E        +  where None = TrialState(trial=None, meter=None, sig='none', mark=None, camera=None, finishers=[], finish_lock=<unlocked _thread.lock object at 0x7fcf37f81c90>, finish_closed=False).camera
+E        +    where TrialState(trial=None, meter=None, sig='none', mark=None, camera=None, finishers=[], finish_lock=<unlocked _thread.lock object at 0x7fcf37f81c90>, finish_closed=False) = <tests.livestub.LiveDouble object at 0x7fcf37fcbcb0>.trials
+
+tests/test_balance_start.py:193: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 56 passed, 1 deselected in 8.88s

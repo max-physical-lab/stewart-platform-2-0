@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: KILLED by 'ests/test_camera_train.py'
+  a second loss for the same reason is not said | fast: KILLED by 'tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]'
+  a holder's release closes it under the others | fast: KILLED by 'tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go'
+  an open nobody waits for any more stays | fast: KILLED by 'tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open'
+  the trial installed does not take the camera's hold | fast: KILLED by 'tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after'
+  a refused look keeps its hold | fast: KILLED by 'tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable'
