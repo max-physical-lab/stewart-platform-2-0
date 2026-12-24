@@ -63,6 +63,24 @@ def test_a_refused_start_ends_the_stream_an_old_ones_refusal_does_not(safety):
     assert np.allclose(safety.stream(up()), up())
 
 
+def test_a_starts_crash_ends_its_own_stream_not_the_one_started_since(safety, monkeypatch):
+    def crash(*_, **__):
+        raise RuntimeError("engine")
+
+    safety.start(home())
+    assert safety.wall.work is not None
+    with monkeypatch.context() as m:
+        m.setattr(safety.wall.work.stream_space, "check", crash)
+        safety.start(home())
+    safety.start(home())  # a new stream before the crash is polled
+    assert np.allclose(safety.stream(up()), up()) and safety.anchored
+    assert safety.replies[-1][:3] == ("error", "start", "RuntimeError: engine")  # said all the same
+    with monkeypatch.context() as m:
+        m.setattr(safety.wall.work.stream_space, "check", crash)
+        safety.start(home())
+    assert safety.poll() is None and not safety.anchored
+
+
 def _between(safety):
     """A pose just past the fast wall the mesh test still passes (pointwise: its
     walk certifies balls, so it stops short of it too; the walls part by ≤ 0.02 mm).
