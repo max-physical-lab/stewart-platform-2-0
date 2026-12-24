@@ -1,0 +1,29 @@
+mut rc 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SURVIVED  (none: this line must say SURVIVED)  <- ......................................................                   [100%]
+54 passed in 10.53s
+
+KILLED  a row at each pass  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  a mode stopped on a loss already told is no row  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  what was told is forgotten with no frame  <- FAILED tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why
+KILLED  any mode is stopped, not only one on the frames  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the loss is not in the log  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the last one lets go in two steps  <- FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera
+KILLED  an answer that cannot be read is not caught  <- FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]
+SURVIVED  the reader is left blocked  <- ..................................                                       [100%]
+34 passed in 5.72s
+
+KILLED  a lost camera with no trial ends something  <- FAILED tests/test_camera_hold.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but1-False]
+KILLED  a trial held for something else ends for its camera  <- FAILED tests/test_camera_hold.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but4-False]
+RED 4  before: the subscription
+    FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera
+    FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]
+    FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]
+    FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]
+RED 2  before: the trial's end
+    FAILED tests/test_camera_hold.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True]
+    FAILED tests/test_camera_hold.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but2-True]
+RED 3  before: the tick's camera pass and the look
+    FAILED tests/test_camera_hold.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]
+    FAILED tests/test_camera_hold.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[False]
+    FAILED tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why
