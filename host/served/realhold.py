@@ -106,6 +106,14 @@ def ended_unjudged(live) -> None:
                 _job_ended(live, s, o.go, None, False, judged="watchdog")
 
 
+def _journal_unjudged(live, s) -> None:
+    """`ended_unjudged` in the watchdog's pass on session `s`: a failure is logged, never raised."""
+    try:
+        ended_unjudged(live)
+    except Exception as e:  # noqa: BLE001 the journal's rows are evidence, never a reason to hold
+        s.log.add("job_end_unrecorded", error=repr(e))
+
+
 def after(live, end, why: str | None, session=None) -> None:
     """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
@@ -309,7 +317,4 @@ def watch(live) -> None:
     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
         live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
         live.hold(f"the watchdog failed ({type(e).__name__}): holding")
-    try:
-        ended_unjudged(live)
-    except Exception as e:  # noqa: BLE001 the journal's rows are evidence, never a reason to hold: a failure is logged
-        s.log.add("job_end_unrecorded", error=repr(e))
+    _journal_unjudged(live, s)
