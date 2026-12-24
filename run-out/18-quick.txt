@@ -1,0 +1,29 @@
+...........F
+=================================== FAILURES ===================================
+_ test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end[it went as asked] _
+
+off = 0.0
+
+    @pytest.mark.parametrize("off", [0.0, 0.8], ids=["it went as asked", "it came out 0.8 deg off"])
+    def test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end(off):
+        """Asked out by 2 deg and back within the hole: on the line between its ends it would have stood."""
+        asks, end = [(-20, 1.0), (3, 3.0), (25, 1.0)], 70
+        way = _way(asks, 1.0, end + 1)
+        ticks = deque([(1.0, np.full(6, way[0])), (1.0 + end * P, np.full(6, way[end] + off))])
+        assert max(way) > 2.5 and abs(way[end] - way[0]) < 0.01
+        for n in range(1, end):
+            got = heard.at(ticks, _asked(asks), 1.0 + n * P, P)
+            assert got is not None and got[1] == pytest.approx(min(-n * P, (end - n) * P, key=abs), abs=1e-9)
+>           assert np.abs(got[0] - (way[n] + off * n / end)).max() < 0.005, n
+E           AssertionError: 35
+E           assert np.float64(0.005042655948226615) < 0.005
+E            +  where np.float64(0.005042655948226615) = <built-in method max of numpy.ndarray object at 0x7fbc43f5c090>()
+E            +    where <built-in method max of numpy.ndarray object at 0x7fbc43f5c090> = array([0.00504266, 0.00504266, 0.00504266, 0.00504266, 0.00504266,\n       0.00504266]).max
+E            +      where array([0.00504266, 0.00504266, 0.00504266, 0.00504266, 0.00504266,\n       0.00504266]) = <ufunc 'absolute'>((array([1.94066376, 1.94066376, 1.94066376, 1.94066376, 1.94066376,\n       1.94066376]) - (1.9356211049327707 + ((0.0 * 35) / 70))))
+E            +        where <ufunc 'absolute'> = np.abs
+
+tests/test_heard.py:121: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end[it went as asked]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 11 passed in 9.37s

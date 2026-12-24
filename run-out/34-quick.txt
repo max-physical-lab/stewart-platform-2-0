@@ -1,0 +1,39 @@
+.......................................F
+=================================== FAILURES ===================================
+_ test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-both streams] _
+
+rig_json = {'chain': ['A', 'Rc', 'R1', 'Rr', 'R2', 'R3'], 'bodies': ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'], ...ured: the bench's legmap is calibration's)", 'frame': ['0-1#0', '0-1#1', '0-1#2', '0-1#3', '0-1#4', '0-1#5', ...], ...}
+follows = False, known = 'both streams'
+
+    @pytest.mark.parametrize("known", ["both streams", "one tick"])
+    @pytest.mark.parametrize("follows", [True, False], ids=["the plate goes as asked", "the plate stands"])
+    def test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose(rig_json, follows, known):
+        s = Rolling(rig_json)
+        if known == "one tick":
+            s.d.tape = False
+            s.run(18 * P)
+            s.silent()
+            s.run(LATE + LAG)  # (those on their way are of times before that tick)
+            assert len(s.d.host.ticks) == 1
+        else:
+            s.run(0.5)
+            assert max(s.blur) == 0.0
+        unposed = s.d.host.unposed
+        s.silent()
+        if not follows:
+            s.stands = s.d.clock.now()
+        s.run(0.3)
+        off, blur = np.array(s.read), np.array(s.blur)
+        # (0.1 mm: the filter and the way it was worked out; a plate that stands while what is asked comes back is a little farther off than what is asked)
+>       assert len(off) == len(blur) > 30 and (off <= blur + (0.2 if follows else 0.5)).all(), (off - blur).max()
+E       AssertionError: np.float64(9.107662051067727)
+E       assert (35 > 30 and np.False_)
+E        +  where 35 = len(array([0.        , 0.        , 0.        , 0.        , 0.32997386,\n       0.89974604, 1.45441856, 1.99106326, 2.369276...5 , 3.03511521, 2.92415993, 2.80891164, 3.16757356,\n       3.0378916 , 2.91371804, 2.79994449, 2.70031322, 2.61329383]))
+E        +  and   np.False_ = <built-in method all of numpy.ndarray object at 0x7f8b63a25f50>()
+E        +    where <built-in method all of numpy.ndarray object at 0x7f8b63a25f50> = array([ 0.07000838,  0.06971075,  0.06933746,  0.06888986,  0.23168399,\n        0.82436191,  1.41105682,  1.98636574, ...59866 , 10.34448572, 10.61595075, 10.86889875,\n       11.09920864, 11.30299901, 11.47672259, 11.61720408, 11.72095588]) <= (array([0.        , 0.        , 0.        , 0.        , 0.32997386,\n       0.89974604, 1.45441856, 1.99106326, 2.369276...5 , 3.03511521, 2.92415993, 2.80891164, 3.16757356,\n       3.0378916 , 2.91371804, 2.79994449, 2.70031322, 2.61329383]) + 0.5).all
+
+tests/test_balance_heard.py:168: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-both streams]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 39 passed in 11.75s
