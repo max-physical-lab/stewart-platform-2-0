@@ -80,7 +80,7 @@ def _frame_after_open(session, sensor, cold: bool) -> Frame | None:
 
 def _plate(session, t: float) -> tuple[np.ndarray, np.ndarray] | None:
     """(R, origin mm) of the plate for a frame exposed at `t`: with the drives on, the pose balance reads it on (Host.belief); else as the
-    encoders last read it, None when they give none."""
+    encoders last read it. None when it is not known."""
     with session.runner.lock:  # (the tick appends to the history belief reads)
         return session.host.belief(t) if session.host.power == "on" else measured_plate(session.host)
 
@@ -114,7 +114,9 @@ def ball(session) -> dict:
     reply["d_px"] = None if f.d_px is None else round(float(f.d_px), 1)
     reply["conf"] = None if f.conf is None else round(float(f.conf), 2)
     if (at := _plate(session, f.t)) is None:
-        return reply | {"why": "the plate's pose is not known (a drive not read): no position"}
+        return reply | {
+            "why": "the plate's pose is not known (a drive not read, or no word of its commands): no position"
+        }
     placed = _placed(sensor.cam, f, *at)
     if placed.get("on_plate") is False:
         return _off_plate(session, sensor, reply, at)

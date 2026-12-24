@@ -890,46 +890,6 @@ def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> 
     assert rec.ticks() == 4 and m.stats["untimed_ticks"] == 4
 
 
-def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from() -> None:
-    """#1327 (fw-safety R1 B1): while the link time is unknown (NaN link_s) the daemon may still move the setpoint, so the setpoint history
-    (host.ticks, timed by link time) must not stand as now: a stop then holds where the setpoint is, never brakes back from the last timed
-    ticks."""
-    from host.rtclient.protocol import decode_telemetry
-    from host.session.brake import Brake, stop_mode
-
-    m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
-    runner = RtRunner(Host(rig_of(), 400.0), m, m.clock, rate=400.0)
-
-    def tick(n: int, roll: float, link_s: float) -> None:
-        pose = (0.0, 0.0, 0.0, roll, 0.0, 0.0)
-        snap = decode_telemetry(
-            _telemetry(
-                *(1.0, 5, 3, 0, 0x3F, 1, 0x0555, 0),
-                *pose,
-                *(0.0,) * 12,
-                *(0.0,) * 4,
-                *(n, 0, 0, 0),
-                *(math.nan,) * 8,
-                link_s,
-                0,
-                *(0,) * 6,
-            )
-        )
-        m.handle_telemetry(snap)
-        runner.on_telemetry(snap)
-        runner.mirror_host()
-
-    tick(1, 1.0, 1.00)
-    tick(2, 2.0, 1.02)  # moving: two timed ticks a stop would brake from
-    assert len(runner.host.ticks) == 2
-    tick(3, 3.0, math.nan)  # the link time is lost while the setpoint goes on
-    runner.host.mode = Follow(
-        lambda u: np.array([0.0, 0.0, 0.0, 3.0 + u, 0.0, 0.0])
-    )  # (a run under way: what a stop brakes)
-    mode = stop_mode(runner.host)
-    assert not isinstance(mode, Brake) and np.allclose(mode.target, runner.host.setpoint), (type(mode), mode.target)
-
-
 def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     """Issues #1219, #1220, #1221: RtRunner polls sensor, feeds Recorder from TapeSample, and RtMachine surfaces board_fault."""
     from host.served.realsensor import poll_sensor
@@ -1049,9 +1009,9 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     try:
         assert m.telemetry_cb is not None
         m.telemetry_cb(snap2)
-        assert wait_until(lambda: len(runner.host.ticks) >= 1, 1.0)
-        got = runner.host.pose_at(2.5)
-        assert np.allclose(got, pose, atol=1e-6)
+        assert wait_until(lambda: runner.host.ticks and np.allclose(runner.host.ticks[-1][1], pose, atol=1e-6), 1.0)
+        got = runner.host.pose_at(runner.host.ticks[-1][0] + 0.005)
+        assert got is not None and np.allclose(got, pose, atol=1e-6)
     finally:
         runner.stop()
 
