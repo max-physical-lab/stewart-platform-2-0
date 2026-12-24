@@ -53,8 +53,7 @@ class JobRefused(Refused):
     """A Go refused after it was given its job id: the refusal names the job (`job`), beside the code it was refused with, if any."""
 
     def __init__(self, why: str, job: str, code: str | None = None):
-        super().__init__(why, code=code)
-        self.job = job
+        super().__init__(why, code=code, job=job)
 
 
 class _Task:

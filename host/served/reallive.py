@@ -527,7 +527,7 @@ class RealLive:
             realcmd.run(self, page, msg)
             return None
         except Refused as e:
-            why, code, job = str(e), e.code, e.job if isinstance(e, jobs.JobRefused) else None
+            why, code, job = str(e), e.code, e.job
         except (ValueError, LinkError) as e:
             why = str(e)
         except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told

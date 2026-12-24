@@ -6,8 +6,11 @@ import threading
 from types import SimpleNamespace
 from typing import cast
 
+import pytest
+
 from host.base.refused import Refused
 from host.client.api import Client
+from host.client.cli import failure_doc
 
 
 class OfflineClient(Client):
@@ -84,3 +87,18 @@ def test_only_this_stops_success_reply_completes_it():
     finally:
         thread.join(4)
     assert not thread.is_alive()
+
+
+def test_a_refused_moves_job_reaches_the_script_and_the_command_lines_document():
+    """The hub's refusal names the job it had given the Move: `job <id>` looks it up, so the client may not drop it."""
+    client = cast(OfflineClient, OfflineClient.offline())
+    client.connect_test_sender([])
+    answer = threading.Timer(
+        0.1, lambda: client.hear({"type": "refused", "re": "move", "message": "not run: a Stop came", "job": "b-7"})
+    )
+    answer.start()
+    with pytest.raises(Refused, match="a Stop came") as e:
+        client.move([0, 0, 1, 0, 0, 0], timeout=5.0)
+    assert e.value.job == "b-7"
+    assert failure_doc("move", e.value, None)["error"]["job"] == "b-7"
+    assert "job" not in failure_doc("move", Refused("no lease", re="move"), None)["error"]
