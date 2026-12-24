@@ -6,7 +6,9 @@ Balancer, or any (t, estimate) -> pose) picks the next pose from the
 estimate, and the estimator learns what that pose will do to the ball.
 Frames update the estimator whenever they reach the host: the ball's pixel
 read back onto the plate through the host's belief of the plate pose at the
-exposure (host/session/host.py belief; hw/camera.py backproject).
+exposure (host/session/host.py belief; hw/camera.py backproject). A frame of
+a time that pose is not known for is not read (host.unposed counts them): the
+ball is then as unseen as if the camera had missed it.
 
 The input model: the ball's acceleration on a plate at the pose the host
 expects the platform to have, the setpoint through a first-order lag `lag`
@@ -57,6 +59,12 @@ END_S = 5.0  # s an ending Balance goes on for the ball to come to rest (from th
 END_V = (
     30.0  # mm/s: a tennis ball this slow stops within 4 mm on a level plate (rolling resistance 113 mm/s², REAL 12-24)
 )
+
+
+def _told(host) -> np.ndarray:
+    """The newest setpoint the host knows of: its last tick's (Host.ticks). On the served machine `host.setpoint` is the telemetry's, up to 20 ms older; it is
+    what is left while no tick has a time."""
+    return host.ticks[-1][1] if host.ticks else host.setpoint
 
 
 class Balance:
@@ -150,16 +158,16 @@ class Balance:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
             plan, t0 = self.approach
             if t - t0 < plan.T:
-                self.expected, self.last = host.setpoint.copy(), t
+                self.expected, self.last = _told(host).copy(), t
                 self._advance(t)
                 return plan(t - t0)
             self.approach = None
         dt = 0.0 if self.last is None else t - self.last
         if self.lag <= 0:
-            self.expected = host.setpoint.copy()  # what the host sent last tick
+            self.expected = _told(host).copy()
         self._advance(t)
         if self.lag > 0 and dt > 0:
-            self.expected += (host.setpoint - self.expected) * (1 - np.exp(-dt / self.lag))
+            self.expected += (_told(host) - self.expected) * (1 - np.exp(-dt / self.lag))
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
@@ -206,25 +214,32 @@ class Balance:
         the pose the encoders read; lost: the last one there was).
         (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
-            self.est.predict(f.t, ball_accel(host.setpoint - self.level, self.k))
+            self.est.predict(f.t, ball_accel(_told(host) - self.level, self.k))
         if f.px is not None:
-            R, x = host.belief(f.t)
-            radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
-            xy = self.cam.backproject(f.px, R, x, radius)[:2]
-            seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
-            if seen == "new":
-                self.est.restart()
-            took = seen in ("track", "new")
-            if took:
-                self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
-            if self.on_sight is not None:
-                self.on_sight(f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t))
-            if took:
-                f = replace(f, xy=xy)
-                self.est.correct(f.t, f.xy)
+            if (at := host.belief(f.t)) is None:
+                host.unposed += 1
+            else:
+                f = self._read(f, *at)
         self.seen = f
         if self.log:
             self.frames.append(f)
+
+    def _read(self, f, R: np.ndarray, x: np.ndarray):
+        """A frame that saw a ball, read on the plate posed R, x, and taken by the filter if the gate takes it; back with the reading."""
+        radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
+        xy = self.cam.backproject(f.px, R, x, radius)[:2]
+        seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
+        if seen == "new":
+            self.est.restart()
+        took = seen in ("track", "new")
+        if took:
+            self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
+        if self.on_sight is not None:
+            self.on_sight(f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t))
+        if not took:
+            return f
+        self.est.correct(f.t, xy)
+        return replace(f, xy=xy)
 
     def resting_radius(self, f, R: np.ndarray, x: np.ndarray) -> float | None:
         """hw/camera.py Camera.resting_radius of a frame's sighting."""

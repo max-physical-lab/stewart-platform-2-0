@@ -1,6 +1,7 @@
 """host/session/modectx.py: Balance's context (Balance is the only control model left), read off the served session: the tilt cap has one
 answer when the cone cannot be read, and the certified cap is scaled."""
 
+from collections import deque
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -127,7 +128,7 @@ def test_a_balance_keeps_its_filters_settings_after_the_ball_was_lost():
     """A trial's `bias_max` holds from the first ball on and for the one found after a lost one: the filter is built anew then (modes.py `pose`)."""
     kf = replace(modectx.KF, bias_max=900.0)
     mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, kf=kf, log=False)  # pyright: ignore[reportArgumentType] — no frame here
-    first, host = mode.est, SimpleNamespace(setpoint=np.zeros(6))
+    first, host = mode.est, SimpleNamespace(setpoint=np.zeros(6), ticks=deque())
     assert first.spec == kf
     mode.pose(0.0, host)
     first.correct(0.0, np.zeros(2))
@@ -145,7 +146,7 @@ def test_balance_takes_the_level_off_the_filters_input():
     mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, base=base, level=level, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     seen: list = []
     mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
-    host = SimpleNamespace(setpoint=base.copy())
+    host = SimpleNamespace(setpoint=base.copy(), ticks=deque())
     for t in (0.0, 0.005):
         assert np.allclose(mode.pose(t, host), base)
     assert np.allclose(seen, 0.0)
@@ -158,7 +159,7 @@ def test_a_frame_ahead_of_the_filter_takes_the_level_off_its_input_too():
     mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, base=base, level=level, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     seen: list = []
     mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
-    mode.frame(SimpleNamespace(t=mode.est.t + 0.01, px=None), SimpleNamespace(setpoint=base.copy()))
+    mode.frame(SimpleNamespace(t=mode.est.t + 0.01, px=None), SimpleNamespace(setpoint=base.copy(), ticks=deque()))
     assert len(seen) == 1 and np.allclose(seen, 0.0)
 
 
@@ -255,7 +256,7 @@ def _balance_poses(cone, level, base, law_cap: float) -> list[np.ndarray]:
     ask = [about([0.0, 0.0, 94.925], *toward(law_cap, push)) for push in range(0, 360, 15)] + [np.zeros(6)]
     asked = iter(ask)
     mode = Balance(lambda t, est: next(asked), 0.55, 33.5, camera=None, base=base, level=level, cone=cone, log=False)  # pyright: ignore[reportArgumentType] — no frame here
-    host = host_stub(setpoint=np.asarray(base, float))
+    host = host_stub(setpoint=np.asarray(base, float), ticks=deque())
     return [mode.pose(0.005 * i, host) for i in range(len(ask))]
 
 
