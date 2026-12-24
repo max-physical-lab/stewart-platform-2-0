@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import Any
 
 import numpy as np
@@ -25,6 +26,69 @@ def ball(p: Program, reach: float = 0.8, hz: float = 125.0) -> np.ndarray:
         xy[m] = at + go * (np.array(to) - at)
         at = xy[m][-1]
     return np.column_stack([t, xy])
+
+
+def along(p: Program, late: float = 0.0, off: float = 0.0, hz: float = 125.0) -> np.ndarray:
+    """(t, x, y) of a ball that follows `p`'s path `late` s after it, `off` mm to its right."""
+    assert p.path is not None
+    t = np.arange(0.0, p.secs, 1 / hz)
+    return np.column_stack([t, p.path.at(t - late)[0] + [off, 0.0]])
+
+
+@pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+@pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+    p = program(test, 1)
+    v = judge(p, along(p, late), p.secs)
+    assert v["path"]["lag_ms"] == pytest.approx(1e3 * late, abs=1) and v["rail"]["contacts"] == 0
+    if late < 0.1:
+        assert v["ok"] and [c["ok"] for c in v["checks"]] == [True] * 5 and json.loads(json.dumps(v)) == v, v
+
+
+def test_a_lag_longer_than_any_looked_for_is_none():
+    p = program("F2", 1)
+    v = judge(p, along(p, 0.7), p.secs)
+    assert v["path"]["lag_ms"] is None and "no lag fits" in said(v)
+
+
+@pytest.mark.parametrize(("off", "ok"), [(14.9, True), (15.2, False)])
+def test_a_ball_beside_its_path_fails_past_15_mm_rms(off, ok):
+    p = program("F1", 0)
+    v = judge(p, along(p, 0.0, off), p.secs)
+    assert v["ok"] is ok and v["path"]["rms_mm"] == off and v["path"]["lag_ms"] == pytest.approx(0, abs=2)
+    if ok:
+        words = r"F1 seed 0: passed \(14\.9 mm rms off the path, at most 14\.9 mm at [\d.]+ s, 0 ms behind\)"
+        assert re.fullmatch(words, said(v)), said(v)  # (as far off at every moment: any of them is the farthest)
+    else:
+        assert (
+            v["fail"]["why"] == "off" and v["void"] is None and "asked: rms distance off the path (mm) <= 15" in said(v)
+        )
+
+
+@pytest.mark.parametrize(("off", "ok"), [(39.0, True), (41.0, False)])
+def test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named(off, ok):
+    p = program("F4", 0)
+    s = along(p)
+    away = (s[:, 0] > 12.0) & (s[:, 0] < 12.2)
+    s[away, 1:] *= 1 - off / 60.0  # (toward the centre: never at the rail)
+    v = judge(p, s, p.secs)
+    assert (
+        v["ok"] is ok
+        and v["path"]["max_mm"] == pytest.approx(off, abs=0.1)
+        and v["path"]["at_s"] == pytest.approx(12.1, abs=0.1)
+    )
+    assert ok or (v["fail"]["mark"].startswith("largest") and v["checks"][-2]["ok"] and not v["checks"][-1]["ok"])
+
+
+def test_the_rail_and_the_cameras_blindness_come_before_the_path():
+    p = program("F6", 0)
+    s = along(p)
+    assert "95 %" in judge(p, blind(s, 5.0, 7.0), p.secs)["void"]
+    s[(s[:, 0] > 9.0) & (s[:, 0] < 9.5), 1:] = [125.0, 0.0]
+    v = judge(p, s, p.secs)
+    assert v["fail"]["why"] == "rail" and "told_s" not in v["fail"] and "at the rail at 9" in said(v)
+    nothing = judge(p, [], p.secs)
+    assert nothing["void"] is not None and nothing["path"]["rms_mm"] is None and "void" in said(nothing)
 
 
 @pytest.mark.parametrize("test", ["G1", "G2", "G3", "G4", "G5", "G6"])

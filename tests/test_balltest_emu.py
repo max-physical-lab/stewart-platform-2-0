@@ -7,6 +7,7 @@ import json
 import math
 from typing import Any
 
+import numpy as np
 import pytest
 
 from bench import ballrun, inputs
@@ -23,7 +24,7 @@ from tests import built
 from tests.realws import emu_server, run, until
 from tests.test_real_client import client_url, enable_when_allowed, off_loop
 
-SHORT_S = 8.0  # s: two points of G1, one push of H (a run at the emulator's quarter speed, not a level's verdict)
+SHORT_S = 8.0  # s: two points of G1, one push of H, F1's path at its size for 2 s (a run at the emulator's quarter speed, not a level's verdict)
 
 
 @pytest.fixture(autouse=True)
@@ -102,6 +103,42 @@ def test_the_host_pushes_the_ball_itself_and_the_tape_has_the_push():
     assert read.doc["test"]["ok"] and one["at_s"] == pytest.approx(when, abs=0.6) and 75 <= one["mm_s"] <= 150, one
     ((_, speed),) = data.pushed
     assert speed == pytest.approx(math.hypot(vx, vy)) and "steps" not in read.doc
+
+
+def test_the_host_leads_the_ball_along_a_path_and_refuses_one_the_plate_cannot_give(monkeypatch):
+    slow = balltests.LEVELS["F"][0]
+    monkeypatch.setitem(balltests.LEVELS, "F", (slow, balltests.Follow("circle", 60.0, 1.0)))
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            cl = await on_the_plate(c, live)
+            try:
+                at = live.session.host.setpoint.copy()
+                with pytest.raises(
+                    hc.Refused, match=r"test F2: the path asks \d+ mm/s² of acceleration, more than the tilt"
+                ):
+                    await off_loop(run_trial, cl, {"type": "mode", "mode": "balance", "test": "F2"}, 60.0)
+                assert live.trials.trial is None and np.array_equal(live.session.host.setpoint, at)
+                out: dict[str, Any] = await off_loop(
+                    run_trial, cl, {"type": "mode", "mode": "balance", "test": "F1", "seed": 1, "record": "ft"}, 60.0
+                )
+            finally:
+                await off_loop(cl.close)
+        got = out["trial"]["test"]
+        assert out["trial"]["ended"] == "done" and got["ok"] and got["path"]["rms_mm"] < 10, out["trial"]
+        assert got["said"].startswith("F1 seed 1: passed (") and "rms off the path" in got["said"]
+
+    run(go(), 500)
+    file, rig, cam = inputs.of("ft")
+    p = program("F1", 1)
+    kept = tape.run_meta(tape.header_of(str(runbundle.tape_file("ft"))))["test"]
+    assert balltests.Program.from_dict(kept["program"]) == p
+    read, data = ballrun.analyse(str(file), cam, rig, BALLS["tennis"].radius * 1000)
+    path = read.doc["test"]["path"]
+    assert read.doc["test"]["ok"] and path["rms_mm"] == pytest.approx(kept["verdict"]["path"]["rms_mm"], abs=1.0)
+    assert np.hypot(*data.goals.T).max() == pytest.approx(slow.size, abs=0.5), (
+        "the report reads the ball against the path"
+    )
 
 
 def test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest():

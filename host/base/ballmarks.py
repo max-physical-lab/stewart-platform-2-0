@@ -3,8 +3,10 @@
     G  every point reached within `arrive_s` and kept to the next order.
     H  after every push the ball within BACK_MM of CENTRE inside BACK_S, and there until the next order. A push that was not made, or that gave the ball
        less than PUSH_MIN of the speed asked, as the camera measured it, does not ask what the level is to ask: the run is void.
+    F  the ball's distance from where the path has it be at each moment, over the whole program, no more than `off_mm`; how long the ball comes after the
+       path is told and not judged.
 
-The words are those of robot testing: ISO 9283's pose stabilisation time and overshoot (`settle_s` counts from the order, not from the first entry as ISO's
+The words are those of robot testing: ISO 9283's pose stabilisation time, overshoot and path accuracy (`settle_s` counts from the order, not from the first entry as ISO's
 does, so that it holds the way there too; `reach_s` is the first entry); of push recovery, the speed given, the farthest out, the time back.
 host/base/balljudge.py asks the rail and the camera first."""
 
@@ -16,6 +18,7 @@ from typing import Any, NamedTuple
 import numpy as np
 
 from control.balltests import BACK_MM, BACK_S, CENTRE, PUSH_WAIT_S, Program
+from control.reference import Path
 
 from . import tracking
 
@@ -24,8 +27,8 @@ SPEED_S = 0.12  # s of sightings a push's speed is read over (15 frames: their 0
 
 
 class Asked(NamedTuple):
-    """What the program asked and got: a mark an order ({ok, mark, why, at_s, …}; none: the level judges only the rail), the verdict's own fields of the
-    mode, and why the program did not ask what the level is to (None: it did)."""
+    """What the program asked and got: a mark an order or a number ({ok, mark, why, at_s, …}, a number with its `value` and `limit`; none: the level judges
+    only the rail), the verdict's own fields of the mode, and why the program did not ask what the level is to (None: it did)."""
 
     marks: list[dict[str, Any]]
     more: dict[str, Any]
@@ -36,6 +39,8 @@ def read(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> Asked
     """The marks of the run whose ball was seen at `t` (s from the program's start), `xy` (mm), `pushed`: [(t, vx, vy)] of each push made."""
     if p.pushes:
         return _pushes(p, t, xy, pushed)
+    if p.path is not None:
+        return _followed(p, p.path, t, xy)
     return _goals(p, t, xy) if p.targets else Asked([], {})
 
 
@@ -119,6 +124,18 @@ def _push(t: np.ndarray, xy: np.ndarray, at: float, v: np.ndarray, until: float)
     }
 
 
+def _followed(p: Program, path: Path, t: np.ndarray, xy: np.ndarray) -> Asked:
+    """F: the root mean square and the largest distance off the path (host/base/tracking.py path_score)."""
+    score = tracking.path_score(t, xy, path)
+    marks = []
+    for name, key, limit in zip(("rms", "largest"), ("rms_mm", "max_mm"), p.off_mm, strict=True):
+        value = score[key]
+        ok = value is not None and value <= limit
+        mark = f"{name} distance off the path (mm)"
+        marks.append({"ok": ok, "mark": mark, "why": "off", "value": value, "limit": f"<= {limit:g}", **score})
+    return Asked(marks, {"path": score})
+
+
 def last_order(p: Program, at: float) -> dict[str, Any]:
     """What the program had asked last by `at` s, and how long before (`told_s`); empty: nothing yet."""
     if p.pushes:
@@ -142,6 +159,8 @@ def ordered(f: dict[str, Any]) -> str:
 
 def said(f: dict[str, Any]) -> str:
     """A mark that was missed, in words."""
+    if f["why"] == "off":
+        return off(f)
     if f["why"] == "late":
         kept = "never reached"
         if f["reach_s"] is not None:
@@ -149,3 +168,9 @@ def said(f: dict[str, Any]) -> str:
         return f"the point told at {f['at_s']:g} s was {kept}"
     back = "was not back" if f["back_s"] is None else f"was back after {f['back_s']:g} s"
     return f"pushed at {f['at_s']:g} s, to {f['mm_s']} mm/s, the ball went {f['out_mm']:g} mm out and {back}"
+
+
+def off(s: dict[str, Any]) -> str:
+    """A path_score in words."""
+    lag = "no lag fits" if (ms := s["lag_ms"]) is None else f"{abs(ms)} ms {'behind' if ms >= 0 else 'ahead'}"
+    return f"{s['rms_mm']:g} mm rms off the path, at most {s['max_mm']:g} mm at {s['at_s']:g} s, {lag}"
