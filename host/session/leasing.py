@@ -394,12 +394,14 @@ def driver(live):
 
 
 def lease_frame(live) -> dict:
-    """frame.lease: {holder, who, ttl} (ttl: s until it lapses; None values with no holder)."""
-    lease = live.lease
+    """frame.lease: {holder, who, ttl, held} (ttl: s until it lapses; None values with no holder; held: the watchdog's last pass saw a hold on the
+    bench, so whoever leads, a connection that does not name it is refused (`held_refusal`) and only `claim.take` ends it)."""
+    lease, held = live.lease, live.idle.hold_id is not None
     if lease is None or lease.holder is None:
-        return {"holder": None, "who": None, "ttl": None}
+        return {"holder": None, "who": None, "ttl": None, "held": held}
     return {
         "holder": lease.holder,
         "who": who(live, lease.holder),
         "ttl": round(max(0.0, LEASE - (lease.clock() - lease.last)), 2),
+        "held": held,
     }
