@@ -1155,9 +1155,10 @@ class RtMachine:
             self._on_unlisted_event(kind, ev)
 
     def _on_raw_segment(self, ev: dict[str, Any]) -> None:
-        """The daemon opened raw segment `segment` (rtcore rawlog.rs). Its anchor is the `clock` line `wall_time` maps that segment's link
-        times by (host/base/eventlog.py, #1067). An anchor with a null field (the link clock unreadable) is logged as an error, not guessed:
-        a link time without its wall clock maps to nothing (rule 13)."""
+        """The daemon opened raw segment `segment` (rtcore rawlog.rs). Its anchor is the `clock` line `wall_time` maps by (host/base/eventlog.py,
+        #1067): the daemon's link time at that instant (`link_t`, the raw records' clock) and this log's own (`t`, every other row's), read back
+        from the monotonic clock the two processes share. On REAL each process starts its own link time, seconds apart (#1892). An anchor with a
+        null field (the link clock unreadable) is logged as an error, not guessed: a link time without its wall clock maps to nothing (rule 13)."""
         fields = ("t", "wall", "mono", "scale")
         if any(ev.get(k) is None for k in fields):
             missing = [k for k in fields if ev.get(k) is None]
@@ -1165,7 +1166,8 @@ class RtMachine:
             return
         self.log.add(
             "clock",
-            t=float(ev["t"]),
+            t=round(self.log.clock.now() - (time.monotonic() - float(ev["mono"])) * float(ev["scale"]), 6),
+            link_t=float(ev["t"]),
             wall=float(ev["wall"]),
             mono=float(ev["mono"]),
             scale=float(ev["scale"]),
