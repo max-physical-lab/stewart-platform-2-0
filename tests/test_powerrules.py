@@ -386,6 +386,118 @@ def test_can_all_keeps_release_and_stop_and_names_link_and_supply_through_a_wait
     assert R.can_all(dark, real, waiting)["enable"]["code"] == "supply_off"
 
 
+def _hub_refusal(waiting, action, view, leg=None, back=None) -> str | None:
+    """The code Session.power_rules refuses `action` with on `view` (host/served/realsession.py: the effective wait's refusal, then the
+    rules), or None: the hub sends it."""
+    from host.base.refused import Refused
+    from host.served.realreprobe import refuse_while_waiting
+
+    try:
+        refuse_while_waiting(R.effective_waiting(view, waiting), action, leg=leg, back=back, reads_all=view.reads_all)
+        R.check(action, view, Ctx("real", leg=leg))
+    except Refused as e:
+        return e.code
+    return None
+
+
+def _reboots(steps: list[str]) -> list[int]:
+    return [int(s.split()[2]) for s in steps if s.startswith("power reboot ")]
+
+
+def _sent(step: str) -> tuple[str, int | None]:
+    """(action, leg) of a `next` power step, as the CLI sends it."""
+    words = step.split()
+    return words[1], int(words[2]) if words[1] == "reboot" else None
+
+
+def _two_lost():
+    """Legs 0 and 2 with no angle and no read, every drive off, the supply on, and the hub's turn wait on them (the drive heartbeat on)."""
+    from host.served.realreprobe import Waiting
+
+    view = v(state="off", drives=("off",) * 6, qok=QOK_ALL & ~0b101, unread=(0, 2), motor="on")
+    return view, Waiting([0, 2], "no encoder read", None, True)
+
+
+def _partial_returns(state: str):
+    """(view, the legs with no angle, Status.back) for `state` with every drive off and the supply on: each leg valid, silent, or with no angle
+    but its drive answering, all legs valid left out (3⁶ − 1 = 728 inputs)."""
+    for missing in range(1, QOK_ALL + 1):
+        legs = tuple(i for i in range(6) if missing >> i & 1)
+        view = v(state=state, drives=("off",) * 6, qok=QOK_ALL ^ missing, unread=legs, motor="on")
+        for bits in range(QOK_ALL + 1):
+            if not bits & ~missing:
+                yield view, legs, tuple(i for i in legs if bits >> i & 1)
+
+
+@pytest.mark.parametrize("state", R.STATES["reboot"])
+def test_next_names_exactly_the_reboots_the_hub_takes_as_drives_come_back(state):
+    """#1855: with some of the angle-less legs answering, `next` named every angle-less leg's reboot while can_all and the hub took only the
+    answering ones (602 of the 728 inputs per state at 3071d8a7c). The frame's `next` (realturn.next_commands over it), the can-list, and the
+    hub's own refusal name the same legs; with no wait, every angle-less leg; Stop is taken in every case."""
+    from host.served.realreprobe import Waiting
+    from host.served.realturn import next_commands
+
+    real = Ctx("real")
+    cases = 0
+    disagree: dict[str, list] = {"can": [], "next": [], "frame": [], "no wait": []}
+    for view, legs, back in _partial_returns(state):
+        cases += 1
+        waiting = Waiting(list(legs), "no encoder read", None, True)
+        taken = [i for i in legs if _hub_refusal(waiting, "reboot", view, leg=i, back=back) is None]
+        can = R.can_all(view, real, waiting, back)
+        steps = R.next_steps(view, real, waiting, back)
+        case = (legs, back, can["reboot"]["legs"], steps, taken)
+        if can["reboot"]["legs"] != taken:
+            disagree["can"].append(case)
+        if _reboots(steps) != taken:
+            disagree["next"].append(case)
+        if _reboots(next_commands(steps, {"next": []}, back)) != taken:
+            disagree["frame"].append(case)
+        if not back and not (
+            R.can_all(view, real)["reboot"]["legs"] == _reboots(R.next_steps(view, real)) == list(legs)
+        ):
+            disagree["no wait"].append(case)
+        assert can["stop"]["ok"] and R.verdict("stop", view, real).ok, case
+    assert cases == 3**6 - 1
+    assert {k: len(x) for k, x in disagree.items()} == dict.fromkeys(disagree, 0), {
+        k: x[:3] for k, x in disagree.items()
+    }
+
+
+def test_two_legs_lost_and_one_back_names_only_that_ones_reboot():
+    """#1855, the issue's case: legs 0 and 2 have no angle and only leg 2's drive answers; `next` listed `power reboot 0` first, which the
+    hub refuses. Either leg answering alone, neither, and both."""
+    lost, waiting = _two_lost()
+    real = Ctx("real")
+    assert _hub_refusal(waiting, "reboot", lost, leg=0, back=(2,)) == "no_motor_power"
+    for back, steps in (
+        ((2,), ["power reboot 2"]),
+        ((0,), ["power reboot 0"]),
+        ((), []),
+        ((0, 2), ["power reboot 0", "power reboot 2"]),
+    ):
+        assert R.next_steps(lost, real, waiting, back) == steps, back
+        assert R.can_all(lost, real, waiting, back)["reboot"]["legs"] == _reboots(steps), back
+
+
+def test_a_reboot_refused_twice_over_the_same_input_is_not_named_again():
+    """#1855: an operator who sent `power reboot 0` as `next` named it, was refused, and asked again over the same input met the same
+    suggestion, so following `next` looped the refusal. After two refusals, with no drive newly answering, `next` names nothing the hub
+    refuses; with no drive answering it names no power step at all: the hub looks again by itself (the refusal says so) and Stop is taken."""
+    lost, waiting = _two_lost()
+    real = Ctx("real")
+    for back in ((2,), ()):
+        for _ in range(2):
+            assert _hub_refusal(waiting, "reboot", lost, leg=0, back=back) == "no_motor_power", back
+        steps = R.next_steps(lost, real, waiting, back)
+        assert "power reboot 0" not in steps, (back, steps)
+        refused = [s for s in steps if _hub_refusal(waiting, _sent(s)[0], lost, leg=_sent(s)[1], back=back) is not None]
+        assert refused == [], (back, steps)
+    can = R.can_all(lost, real, waiting, ())
+    assert R.next_steps(lost, real, waiting, ()) == []
+    assert "the host looks again by itself" in str(can["reboot"]["message"]) and can["stop"]["ok"]
+
+
 def test_the_supply_is_named_only_once_the_g474_would_take_it():
     """#865: with the switch off and a drive tripped, `next` named `power motor on`, which the G474 refuses while it holds any drive."""
     off = ("off",) * 6
