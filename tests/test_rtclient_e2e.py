@@ -1405,7 +1405,7 @@ def _assert_the_reconnect_fails_on_the_silent_board(machine: RtMachine) -> None:
 def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget() -> None:
     """#1531, through the real sp2-daemon on REAL's clock (no clock file: the daemon judges on the wall): a talking board keeps the link
     up, and one that goes silent loses it for its STATUS silence past link_timeout. Judging the silence on link time (the
-    emulator's held clock) leaves this path as it was: with no file, link time is the wall (link_clock.rs `status_s`). The loss is
+    emulator's held clock) leaves this path as it was: with no file, link time is the wall (link_time.rs `status_s`). The loss is
     logged `lost` (why, was), then its stop (#1538)."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
@@ -1424,7 +1424,7 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
             assert wait_until(lambda: bool(machine.log.events("lost")), 3.0), (
                 "the daemon's link did not go down with the board silent"
             )
-            # the loss is the silence's, past the budget (its timing tick by tick: link_clock.rs
+            # the loss is the silence's, past the budget (its timing tick by tick: link_time.rs
             # `with_no_clock_file_a_silence_is_the_wall_time_since_the_status_as_before`)
             assert machine.lost == "STATUS silence > 300 ms", machine.lost
             _assert_lost_then_its_stop(machine, "STATUS silence > 300 ms", "off")

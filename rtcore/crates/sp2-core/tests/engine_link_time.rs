@@ -212,7 +212,7 @@ fn a_non_finite_link_time_is_not_a_tick() {
     );
 }
 
-/// A link clock unreadable for a while is the emulator's clock file (`LinkTime::now`, sp2-daemon/src/link_clock.rs): no fault. Nothing is
+/// A link clock unreadable for a while is the emulator's clock file (`LinkTime::now`, sp2-daemon/src/link_clock/link_time.rs): no fault. Nothing is
 /// driven while link time is NaN, nothing trips, and once the file reads again the engine drives again: in a hold, the stream
 /// abandoned as a stall abandons it (#1395).
 #[test]
@@ -259,7 +259,7 @@ fn a_link_time_that_reads_again_drives_on_with_no_trip() {
 }
 
 /// A NaN protocol time is a fault in the loop's clock wherever link time comes from: on REAL there is no clock file and link time is the
-/// wall clock (`LinkTime::now` with no clock, sp2-daemon/src/link_clock.rs), finite. The engine trips `NonFiniteClock`, and the trip
+/// wall clock (`LinkTime::now` with no clock, sp2-daemon/src/link_clock/link_time.rs), finite. The engine trips `NonFiniteClock`, and the trip
 /// latches: the next finite tick sends nothing while the board is on (#1395).
 #[test]
 fn a_nan_protocol_time_under_a_readable_link_clock_trips_and_latches() {
