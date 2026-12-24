@@ -12,6 +12,9 @@ DEPLOY = ROOT / "deploy"
 SWITCH_MARK = "== switch =="
 REAL_UV = shutil.which("uv") or "uv"  # the shims forward the daemon check to the real uv (felix_deploy)
 
+# put before a script that a file's mode has to stop: root passes every mode check, so as root (a container) it runs without that right
+MODES_HOLD = ["setpriv", "--bounding-set", "-dac_override,-dac_read_search"] if os.geteuid() == 0 else []
+
 
 def ops_sh() -> str:
     """hw-console's shell tools (hwc/ops/sh), found the way every script of this repo finds them (tools/plat.sh)."""
