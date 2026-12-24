@@ -1,0 +1,22 @@
+.....F
+=================================== FAILURES ===================================
+___ test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f8c0b216fd0>
+
+    def test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera(monkeypatch):
+        """The command is refused, the trial it installed balances on: with its camera let go it would do so blind, and with no reason to end."""
+        live, cam = _with_camera(monkeypatch)
+        live.session.log.add = _refuse("the disk is full")
+        with pytest.raises(ValueError, match="the disk is full"):
+            realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+        assert live.session.host.mode is not None and live.trials.camera is not None
+>       assert "release" not in cam.events
+E       AssertionError: assert 'release' not in ['hold', 'way home', 'ready?', 'release']
+E        +  where ['hold', 'way home', 'ready?', 'release'] = <tests.test_balance_start._Camera object at 0x7f8c0ade5940>.events
+
+tests/test_camera_edges.py:104: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_edges.py::test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 passed, 5 deselected in 1.24s

@@ -1,0 +1,23 @@
+..F
+=================================== FAILURES ===================================
+__________ test_the_subscription_lasts_until_the_last_holder_lets_go ___________
+
+    def test_the_subscription_lasts_until_the_last_holder_lets_go():
+        camd = Camd()
+        s = lazy(camd)
+        s.acquire()
+        s.acquire()
+        assert until(lambda: s.phase == "live")
+        s.release()
+        time.sleep(0.1)
+>       assert s.phase == "live" and camd.left == 0 and camd.opened == 1
+E       AssertionError: assert ('idle' == 'live'
+E         
+E         - live
+E         + idle)
+
+tests/test_camera_hold.py:163: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_the_subscription_lasts_until_the_last_holder_lets_go
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 2 passed, 1 deselected in 3.62s
