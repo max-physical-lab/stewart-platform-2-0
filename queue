@@ -313,7 +313,6 @@ rc1-emu-main cmd cloud/rcalm1-main rc1-emu-main sh review-scripts/rcalm1/run.sh 
 calm-mut3 cmd cloud/calm-mut3 calm-mut3 sh review-scripts/calm/prove.sh
 srec-red-unit cmd cloud/served-record-red srec-red-unit sh probe.sh $OUT unit
 srec-red-emu cmd cloud/served-record-red srec-red-emu sh probe.sh $OUT emu
-silent-leg-1 cmd probe-silent-leg silent-leg-1 sh tests/probe_silent/all.sh
 srec-green-emu cmd cloud/served-record-green srec-green-emu sh probe.sh $OUT emu
 srec-green-r0 cmd cloud/served-record-green srec-green-r0 sh probe.sh $OUT reach 0 2
 srec-green-r1 cmd cloud/served-record-green srec-green-r1 sh probe.sh $OUT reach 1 2
