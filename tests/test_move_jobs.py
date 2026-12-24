@@ -12,6 +12,7 @@ import pytest
 
 from host.base.clock import Clock
 from host.base.linkvocab import Status
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.cal import calhist
 from host.client import cli
 from host.contract import verbs
@@ -123,6 +124,18 @@ def test_the_refusal_of_a_journaled_move_carries_its_job(monkeypatch, tmp_path):
     assert refused["re"] == "move" and refused["job"]
     record = live.jobs.record(refused["job"])
     assert record["status"] == "not_sent" and "lease moved on" in record["reason"]
+
+
+def test_a_move_refused_at_its_install_for_its_setpoint_keeps_that_code_beside_its_job(monkeypatch, tmp_path):
+    """The code is what a recorder asks again on (host/analysis/recdrive.py), so a refusal that is given a job may not lose it."""
+
+    def drive(*a, **k):
+        raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
+
+    live, told = _mover(monkeypatch, tmp_path, drive)
+    live.run_command(1, {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5})
+    (refused,) = [m for m in told if m["type"] == "refused"]
+    assert refused["code"] == SETPOINT_MOVED and _status(live.jobs, refused["job"]) == "not_sent"
 
 
 def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_as_sent(monkeypatch, tmp_path):
