@@ -3,7 +3,7 @@
 The decision is host/safety/turnres.py's (pure); this module gathers its inputs and makes the writes:
     camera_crank(s)   the camera's crank for every leg, in the G474 frame: the plate's pose (the fresh, trusted one: host/sense/campose.py) through
                       the host's own IK (host/session/host.py `ik`), minus the calibration's zero error (the frame the reads are in).
-    decide(...)       one Pick per ambiguous leg whose retry is due: the reference (the q_ref the host last named, else the last-pose file),
+    decide(...)       one Pick per ambiguous leg whose retry is due: the reference (the q_ref the host last named, else the last-pose file, else none),
                       the G474's Δ (its HEALTH tail: named_legs), the camera's crank. With no fresh camera pose a leg is refused
                       (the board in the camera's view decides: the plate IMU only detects, it never chooses a turn).
     send(...)         CONFIG with the accepted q_refs (drives off: the G474 takes it only then), recording each attempt.

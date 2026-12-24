@@ -51,9 +51,21 @@ def test_a_leg_the_text_does_not_name_is_refused_saying_so():
     assert not p.accepted and "not named ambiguous" in p.why and "not guessed" in p.why
 
 
-def test_no_reference_is_refused():
+def test_with_no_reference_the_leg_is_measured_from_the_cameras_crank():
+    """#1904: refused, the leg had no way out: its Δ is from an angle the host does not have, and a reboot brought the same refusal back."""
     p = pick(0, reference=None, delta=0.1, camera=0.2)
-    assert not p.accepted and "no reference" in p.why
+    assert p.accepted and p.q_ref == 0.2
+
+
+@pytest.mark.parametrize("delta, camera, why", [(None, 0.2, "not named ambiguous"), (0.1, None, "camera pose")])
+def test_with_no_reference_a_leg_not_named_or_not_seen_is_refused(delta, camera, why):
+    p = pick(0, reference=None, delta=delta, camera=camera)
+    assert not p.accepted and why in p.why
+
+
+def test_with_no_reference_a_camera_crank_the_constant_cannot_name_is_refused():
+    p = pick(3, reference=None, delta=0.1, camera=QREF_MAX + 0.05)
+    assert not p.accepted and "beyond what a CONFIG can name" in p.why
 
 
 def test_no_fresh_camera_pose_is_refused():
