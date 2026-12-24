@@ -1,0 +1,81 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+## held tilt eff speed far hits rms roll_before roll_after
+held (4, 113.0, 8.0, 1.0) | 1866->1898 600->708 593->568 120->121 3->3 90->90 0->168 0->178
+held (4, 113.0, 8.4, 1.0) | 1867->1901 600->708 597->585 121->120 3->3 90->90 0->165 0->174
+held (4, 113.0, 8.9, 1.0) | 1868->1903 600->708 593->577 121->120 3->3 90->90 0->164 0->173
+held (4, 113.0, 9.3, 1.0) | 1864->1896 600->708 598->575 120->120 3->3 90->90 0->164 0->173
+held (4, 300.0, 8.0, 1.0) | 1889->1974 600->880 361->368 105->118 0->0 40->34 0->334 0->341
+held (4, 300.0, 8.4, 1.0) | 1895->1981 600->879 362->471 105->120 0->2 40->53 0->332 0->339
+held (4, 300.0, 8.9, 1.0) | 1897->1982 600->879 360->452 105->120 0->2 40->42 0->332 0->339
+held (4, 300.0, 9.3, 1.0) | 1889->1980 600->881 360->370 105->119 0->0 40->35 0->333 0->339
+held (8, 113.0, 8.0, 1.0) | 2249->2247 600->710 599->607 120->121 3->3 72->66 0->167 0->177
+held (8, 113.0, 8.4, 1.0) | 2250->2247 600->703 601->600 120->120 3->3 72->67 0->165 0->174
+held (8, 113.0, 8.9, 1.0) | 2250->2247 600->698 601->607 120->120 3->3 72->66 0->164 0->173
+held (8, 113.0, 9.3, 1.0) | 2249->2247 600->708 601->598 120->121 3->3 72->67 0->164 0->173
+held (8, 300.0, 8.0, 1.0) | 2249->2245 600->876 429->422 114->120 0->1 56->47 0->322 0->329
+held (8, 300.0, 8.4, 1.0) | 2249->2245 600->857 430->438 114->120 0->1 56->47 0->321 0->328
+held (8, 300.0, 8.9, 1.0) | 2250->2245 600->846 430->428 114->120 0->1 56->47 0->322 0->328
+held (8, 300.0, 9.3, 1.0) | 2249->2244 600->872 429->431 114->120 0->1 56->47 0->322 0->328
+held (14, 113.0, 8.0, 1.0) | 2244->2241 600->681 659->578 121->121 2->3 85->85 0->170 0->180
+held (14, 113.0, 8.4, 1.0) | 2244->2241 600->690 655->580 120->120 2->3 84->85 0->170 0->179
+held (14, 113.0, 8.9, 1.0) | 2244->2241 600->692 654->580 120->120 2->3 85->85 0->168 0->177
+held (14, 113.0, 9.3, 1.0) | 2244->2241 600->685 654->585 120->120 2->3 85->85 0->166 0->176
+held (14, 300.0, 8.0, 1.0) | 2243->2238 600->804 503->507 120->120 2->3 57->56 0->324 0->330
+held (14, 300.0, 8.4, 1.0) | 2243->2238 600->831 502->508 120->120 2->3 57->57 0->323 0->329
+held (14, 300.0, 8.9, 1.0) | 2243->2238 600->835 503->510 120->120 2->3 57->56 0->323 0->328
+held (14, 300.0, 9.3, 1.0) | 2243->2238 600->816 503->507 120->120 2->3 57->57 0->323 0->329
+## railed tilt eff speed far hits rms roll_before roll_after
+railed (4, 113.0, 8.0, 0.5) | 1652->1648 600->662 437->430 108->105 1->1 8->7 0->106 0->101
+railed (4, 113.0, 8.0, 2.0) | 1954->1983 600->623 429->438 100->104 0->0 6->5 0->106 0->103
+railed (4, 300.0, 8.0, 0.5) | 1697->1749 600->797 395->344 87->88 1->0 14->3 0->280 0->278
+railed (4, 300.0, 8.0, 2.0) | 1983->2079 600->671 399->422 87->95 0->0 13->6 0->280 0->270
+railed (8, 113.0, 8.0, 0.5) | 1511->1521 600->591 482->491 120->120 2->3 10->7 0->107 0->103
+railed (8, 113.0, 8.0, 2.0) | 1390->1433 600->597 358->363 108->107 0->0 7->1 0->107 0->124
+railed (8, 300.0, 8.0, 0.5) | 1713->1683 600->496 444->451 117->120 2->1 18->6 0->279 0->280
+railed (8, 300.0, 8.0, 2.0) | 1254->1355 600->593 357->364 104->102 0->0 17->2 0->279 0->283
+railed (14, 113.0, 8.0, 0.5) | 1543->1561 600->592 525->528 120->120 2->3 11->8 0->107 0->104
+railed (14, 113.0, 8.0, 2.0) | 1605->1634 600->594 416->423 111->112 0->0 9->2 0->107 0->120
+railed (14, 300.0, 8.0, 0.5) | 1666->1698 600->550 501->509 120->120 2->0 21->9 0->278 0->279
+railed (14, 300.0, 8.0, 2.0) | 1565->1637 600->580 407->429 108->110 0->0 20->3 0->278 0->283
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/pv1/p3.py", line 93, in call
+    return job[0](job[1])
+           ~~~~~~^^^^^^^^
+  File "/home/user/stewart-platform-2-0/pv1/p3.py", line 57, in carried
+    r = sim(20.0, w, BallKF(K, spec), R=R, hand=lambda t: p0 + d * 60 * (1 - math.cos(2 * math.pi * (t - at))) if at <= t < at + secs else None)
+  File "/home/user/stewart-platform-2-0/pv1/world.py", line 73, in sim
+    at = p if at == "still" else np.asarray(at, float)
+              ^^^^^^^^^^^^^
+ValueError: The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/pv1/p3.py", line 110, in <module>
+    for kind, job, out in pool(call, jobs):
+                          ~~~~^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/pv1/world.py", line 120, in pool
+    yield from ex.map(f, jobs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 453, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()
