@@ -413,6 +413,7 @@ pg-t2 cmd push-given pg-t2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; ec
 pg-a1t0 cmd cloud/push-after pg-a1t0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
 pg-lint2 cmd push-given pg-lint2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 pg-t3 cmd push-given pg-t3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu balancer pointplan ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
+pg-m0 cmd cloud/pg-mut pg-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 0 20
 path-gc cmd cloud/path-precise-lab5 path-gc PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/g_c.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-gb cmd cloud/path-precise-lab5 path-gb PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/g_b.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-ga cmd cloud/path-precise-lab5 path-ga PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/g_a.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
