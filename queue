@@ -1,3 +1,13 @@
+cf-suite cmd cone-bound cf-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+cf-lint cmd cone-bound cf-lint SP2_LINT_KEEP_GOING=1 npm run lint
+cf-mut0 cmd cone-bound-search cf-mut0 python3 review/mutants.py 0 4
+cf-mut1 cmd cone-bound-search cf-mut1 python3 review/mutants.py 1 4
+cf-mut2 cmd cone-bound-search cf-mut2 python3 review/mutants.py 2 4
+cf-mut3 cmd cone-bound-search cf-mut3 python3 review/mutants.py 3 4
+cf-peak-new cmd cone-bound-search cf-peak-new sh review/judge.sh here evo peak 420 14
+cf-peak-old cmd cone-bound-search cf-peak-old sh review/judge.sh d0b880a6e evo peak 420 14
+cf-far cmd cone-bound-search cf-far sh review/judge.sh here evo far 600 21
+cf-mine cmd cone-bound-search cf-mine sh review/judge.sh here mine 1 3000
 path-core6 cmd path-ladder path-core6 bad=0; export SP2_NO_JOBDESK=cloud; for f in test_balance_reference test_balltests test_balljudge test_ballplay test_ballrun test_ball_ladder test_pathlimits test_pointplan test_balltest_emu test_balance_ending_emu test_verbs test_balance_target test_repo_rules; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; rc=$?; echo "$f rc $rc $(tail -3 $OUT/$f.txt | tr "\n" " " | cut -c1-200)"; [ $rc = 0 ] || bad=1; done; exit $bad
 holdend-emu cmd proof/1228-holdend-emu holdend-emu git fetch -q origin train-1228-holdend:refs/remotes/origin/train-1228-holdend; sh review-scripts/holdend/emu.sh
 holdend-proof cmd proof/1228-holdend holdend-proof sh review-scripts/holdend/all.sh
