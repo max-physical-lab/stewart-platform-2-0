@@ -1,0 +1,24 @@
+== law seeds 700000+1200: ticks 1810345 moving 1755286
+tripped 0  lossy-board faults 0  over A_G 0  shortfalls (0, 0) unverified (0, 0) budget_out (0, 0) tube_exits (0, 0) violations (0, 0)
+peak 4259 (A_G 4398)  stride 1.3300 (V_G*25ms 1.8568)  far from cone 0.913 mm  fastest frame 76.8 deg/s
+  peak 4259 far 0.13 stride 0.885 | seed 700141 gaps 2 cone 5 hold 0.018 w 4.7 slewed 0 | PoseStream { t=1.1612 dt=0.001250 | short 0 unv 0
+  peak 4018 far 0.51 stride 0.991 | seed 700314 gaps 8 cone 1 hold 0.180 w 9.2 slewed 0 | PoseStream { t=1.3807 dt=0.002099 | short 0 unv 0
+  peak 4011 far 0.09 stride 0.684 | seed 700690 gaps 8 cone 2 hold 0.022 w 9.3 slewed 0 | PoseStream { t=2.0232 dt=0.001092 | short 0 unv 0
+  peak 3991 far 0.14 stride 0.041 | seed 700205 gaps 1 cone 3 hold 0.314 w 7.8 slewed 0 | PoseStream { t=2.0567 dt=0.000624 | short 0 unv 0
+  peak 3903 far 0.22 stride 0.047 | seed 700078 gaps 6 cone 3 hold 0.187 w 11.5 slewed 0 | PoseStream { t=1.1064 dt=0.000624 | short 0 unv 0
+  FAR over 0.75: 2 over 1.0: 0 over 1.25: 0 over 1.5: 0
+  FAR 0.913 stride 0.803 | seed 700499 gaps 2 cone 3 hold 0.098 w 8.1 slewed 0 | at t 0.5012 PoseStre
+  FAR 0.876 stride 0.856 | seed 700712 gaps 2 cone 3 hold 0.045 w 8.3 slewed 0 | at t 1.1037 PoseStre
+  FAR 0.750 stride 0.045 | seed 700423 gaps 1 cone 5 hold 0.286 w 11.6 slewed 0 | at t 0.9092 PoseStre
+  FAR 0.750 stride 0.048 | seed 700389 gaps 6 cone 2 hold 0.040 w 1.4 slewed 0 | at t 0.8106 PoseStre
+  FAR 0.750 stride 1.049 | seed 700864 gaps 8 cone 1 hold 0.302 w 3.7 slewed 0 | at t 0.4583 PoseStre
+  FAR 0.750 stride 0.353 | seed 700963 gaps 5 cone 2 hold 0.030 w 2.0 slewed 0 | at t 0.4790 PoseStre
+  FAR 0.655 stride 1.113 | seed 700925 gaps 5 cone 4 hold 0.012 w 1.6 slewed 0 | at t 1.4916 PoseStre
+  FAR 0.570 stride 0.902 | seed 701051 gaps 5 cone 5 hold 0.038 w 11.6 slewed 0 | at t 1.9999 PoseStre
+  FAR 0.532 stride 1.099 | seed 701163 gaps 2 cone 5 hold 0.013 w 7.5 slewed 0 | at t 1.3675 PoseStre
+  FAR 0.512 stride 0.936 | seed 700264 gaps 5 cone 0 hold 0.311 w 0.8 slewed 0 | at t 2.3753 PoseStre
+  FAR 0.511 stride 0.991 | seed 700314 gaps 8 cone 1 hold 0.180 w 9.2 slewed 0 | at t 1.3849 PoseStre
+  FAR 0.506 stride 1.044 | seed 700209 gaps 8 cone 6 hold 0.221 w 7.9 slewed 0 | at t 1.1544 PoseStre
+  FAR 0.495 stride 0.044 | seed 700326 gaps 6 cone 5 hold 0.234 w 6.9 slewed 0 | at t 2.4005 PoseStre
+  FAR 0.493 stride 0.934 | seed 700021 gaps 8 cone 5 hold 0.061 w 6.7 slewed 0 | at t 1.7839 PoseStre
+  tripped without having stood still since the takeover: 0
