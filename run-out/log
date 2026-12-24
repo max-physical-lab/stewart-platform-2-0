@@ -1,0 +1,47 @@
+pivot cap past | gain over (max J / (g/1.03)) | straight stop: most, of A_G, leg, lean, V_G it holds to | any step: most, of A_G, leg, lean, V_G it holds to | fastest crank deg/s
++0 21.2 +0 | 1.0042 | 4335 0.9855 leg 0 lean 21.2 V_G 111.0 | 4583 1.0419 leg 1 lean 21.2 V_G 46.0 | 77.0 | lost 0
++0 21.2 +0.75 | 1.0087 | 4354 0.9898 leg 1 lean 21.4 V_G 102.0 | 4601 1.0462 leg 1 lean 21.4 V_G 42.0 | 77.0 | lost 0
++0 21.2 +1.5 | 1.0132 | 4372 0.9941 leg 0 lean 21.6 V_G 91.7 | 4620 1.0505 leg 1 lean 21.6 V_G 37.4 | 77.1 | lost 0
+-20 21.2 +0 | 1.0053 | 4359 0.9910 leg 1 lean 21.2 V_G 93.3 | 4621 1.0506 leg 0 lean 21.2 V_G 42.5 | 76.8 | lost 0
+-20 21.2 +0.75 | 1.0111 | 4383 0.9965 leg 0 lean 21.4 V_G 82.4 | 4647 1.0565 leg 1 lean 21.4 V_G 37.2 | 76.8 | lost 0
+-20 21.2 +1.5 | 1.0170 | 4407 1.0020 leg 0 lean 21.6 V_G 69.3 | 4672 1.0623 leg 1 lean 21.6 V_G 30.9 | 76.9 | lost 0
++20 21.2 +0 | 1.0054 | 4352 0.9894 leg 1 lean 21.2 V_G 90.7 | 4549 1.0343 leg 0 lean 21.2 V_G 49.3 | 77.7 | lost 0
++20 21.2 +0.75 | 1.0082 | 4364 0.9922 leg 0 lean 21.4 V_G 85.5 | 4564 1.0377 leg 1 lean 21.4 V_G 45.9 | 77.8 | lost 0
++20 21.2 +1.5 | 1.0110 | 4376 0.9950 leg 1 lean 21.5 V_G 79.9 | 4579 1.0410 leg 1 lean 21.5 V_G 42.3 | 77.7 | lost 0
++40 21.2 +0 | 1.0033 | 4395 0.9992 leg 4 lean 21.2 V_G 75.4 | 4523 1.0283 leg 1 lean 21.2 V_G 52.0 | 78.3 | lost 0
++40 21.2 +0.75 | 1.0086 | 4416 1.0041 leg 3 lean 21.4 V_G 67.9 | 4535 1.0311 leg 1 lean 21.4 V_G 49.1 | 78.4 | lost 0
++40 21.2 +1.5 | 1.0139 | 4438 1.0089 leg 4 lean 21.5 V_G 59.3 | 4547 1.0339 leg 1 lean 21.5 V_G 42.5 | 78.6 | lost 0
+-40 21.2 +0 | 1.0074 | 4398 1.0000 leg 0 lean 21.2 V_G 74.3 | 4691 1.0666 leg 1 lean 21.2 V_G 36.9 | 78.2 | lost 0
+-40 21.2 +0.75 | 1.0154 | 4430 1.0072 leg 0 lean 21.4 V_G 60.4 | 4728 1.0749 leg 0 lean 21.4 V_G 29.6 | 78.3 | lost 0
+-40 21.2 +1.5 | 1.0234 | 4462 1.0145 leg 1 lean 21.6 V_G 41.1 | 4764 1.0832 leg 1 lean 21.6 V_G 19.9 | 78.4 | lost 0
++0 8.0 +0 | 1.0019 | 4372 0.9940 leg 1 lean 8.0 V_G 84.1 | 4507 1.0246 leg 0 lean 8.0 V_G 54.0 | 76.4 | lost 0
++0 8.0 +0.75 | 1.0063 | 4389 0.9980 leg 0 lean 8.2 V_G 77.8 | 4523 1.0284 leg 0 lean 8.2 V_G 49.8 | 76.4 | lost 0
++0 8.0 +1.5 | 1.0107 | 4407 1.0019 leg 1 lean 8.4 V_G 70.7 | 4540 1.0322 leg 1 lean 8.4 V_G 45.1 | 76.4 | lost 0
++0 12.0 +0 | 1.0019 | 4387 0.9975 leg 0 lean 12.0 V_G 77.8 | 4608 1.0478 leg 0 lean 12.0 V_G 45.4 | 76.7 | lost 0
++0 12.0 +0.75 | 1.0079 | 4413 1.0033 leg 0 lean 12.2 V_G 69.3 | 4635 1.0539 leg 0 lean 12.2 V_G 40.0 | 76.7 | lost 0
++0 12.0 +1.5 | 1.0143 | 4439 1.0092 leg 1 lean 12.4 V_G 59.2 | 4662 1.0599 leg 1 lean 12.4 V_G 33.8 | 76.7 | lost 0
++0 16.0 +0 | 1.0014 | 4351 0.9893 leg 0 lean 16.0 V_G 93.3 | 4594 1.0446 leg 0 lean 16.0 V_G 46.7 | 77.0 | lost 0
++0 16.0 +0.75 | 1.0068 | 4374 0.9944 leg 0 lean 16.2 V_G 84.9 | 4617 1.0498 leg 0 lean 16.2 V_G 42.0 | 77.0 | lost 0
++0 16.0 +1.5 | 1.0124 | 4396 0.9995 leg 1 lean 16.4 V_G 75.2 | 4640 1.0550 leg 1 lean 16.4 V_G 36.7 | 77.0 | lost 0
++15 24.0 +0 | 1.0079 | 4377 0.9951 leg 4 lean 24.0 V_G 80.2 | 4570 1.0391 leg 0 lean 24.0 V_G 44.2 | 78.3 | lost 0
++15 24.0 +0.75 | 1.0113 | 4401 1.0005 leg 3 lean 24.2 V_G 73.6 | 4585 1.0425 leg 0 lean 24.2 V_G 40.6 | 78.4 | lost 0
++15 24.0 +1.5 | 1.0147 | 4424 1.0059 leg 4 lean 24.3 V_G 66.2 | 4600 1.0459 leg 0 lean 24.3 V_G 36.7 | 78.3 | lost 0
+-30 24.0 +0 | 1.0110 | 4376 0.9949 leg 0 lean 24.0 V_G 85.8 | 4699 1.0683 leg 1 lean 24.0 V_G 34.4 | 77.5 | lost 0
+-30 24.0 +0.75 | 1.0172 | 4401 1.0007 leg 1 lean 24.2 V_G 72.4 | 4728 1.0750 leg 1 lean 24.2 V_G 28.1 | 77.5 | lost 0
+-30 24.0 +1.5 | 1.0234 | 4427 1.0065 leg 1 lean 24.4 V_G 52.5 | 4757 1.0816 leg 1 lean 24.4 V_G 20.1 | 77.4 | lost 0
++60 20.0 +0 | 1.0027 | 4378 0.9954 leg 3 lean 20.0 V_G 81.5 | 4510 1.0254 leg 3 lean 20.0 V_G 53.1 | 78.6 | lost 0
++60 20.0 +0.75 | 1.0076 | 4399 1.0001 leg 3 lean 20.1 V_G 74.1 | 4533 1.0306 leg 3 lean 20.1 V_G 47.8 | 78.8 | lost 0
++60 20.0 +1.5 | 1.0126 | 4419 1.0048 leg 3 lean 20.3 V_G 65.6 | 4556 1.0359 leg 3 lean 20.3 V_G 42.1 | 78.7 | lost 0
+(A_G 4398.3, V_G 74.27)
+cap 8 within 0.01 mm: (roll, pitch) chords leave it by -6.07e-5 mm at most (edge 0 + 1); six coordinates -1.08e-5 mm; the ball metric over the distance told 2.04e-7 mm
+cap 8 within 0.75 mm: (roll, pitch) chords leave it by -6.20e-5 mm at most (edge 719 + 1); six coordinates -8.11e-4 mm; the ball metric over the distance told 1.87e-7 mm
+cap 8 within 1.5 mm: (roll, pitch) chords leave it by -6.33e-5 mm at most (edge 359 + 1); six coordinates -2.86e-3 mm; the ball metric over the distance told 4.10e-8 mm
+cap 21.2 within 0.01 mm: (roll, pitch) chords leave it by -1.54e-4 mm at most (edge 719 + 1); six coordinates -1.38e-6 mm; the ball metric over the distance told 5.88e-7 mm
+cap 21.2 within 0.75 mm: (roll, pitch) chords leave it by -1.56e-4 mm at most (edge 0 + 1); six coordinates -3.99e-4 mm; the ball metric over the distance told 4.48e-7 mm
+cap 21.2 within 1.5 mm: (roll, pitch) chords leave it by -1.57e-4 mm at most (edge 0 + 1); six coordinates 7.93e-3 mm; the ball metric over the distance told -1.91e-6 mm
+cap 30 within 0.01 mm: (roll, pitch) chords leave it by -2.08e-4 mm at most (edge 0 + 1); six coordinates -5.32e-6 mm; the ball metric over the distance told 1.19e-6 mm
+cap 30 within 0.75 mm: (roll, pitch) chords leave it by -2.09e-4 mm at most (edge 0 + 1); six coordinates 5.38e-4 mm; the ball metric over the distance told 3.99e-7 mm
+cap 30 within 1.5 mm: (roll, pitch) chords leave it by -2.10e-4 mm at most (edge 0 + 1); six coordinates 8.69e-3 mm; the ball metric over the distance told -6.37e-9 mm
+cap 45 within 0.01 mm: (roll, pitch) chords leave it by -2.70e-4 mm at most (edge 1080 + 1); six coordinates -8.67e-6 mm; the ball metric over the distance told 1.54e-6 mm
+cap 45 within 0.75 mm: (roll, pitch) chords leave it by -2.71e-4 mm at most (edge 360 + 1); six coordinates -1.02e-3 mm; the ball metric over the distance told 8.04e-7 mm
+cap 45 within 1.5 mm: (roll, pitch) chords leave it by -2.72e-4 mm at most (edge 360 + 1); six coordinates 1.70e-3 mm; the ball metric over the distance told 2.06e-7 mm
