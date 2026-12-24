@@ -550,3 +550,11 @@ crp-quick0 cmd cloud/cr-prio crp-quick0 sh review-scripts/crp/run.sh quick 0/2 >
 crp-quick1 cmd cloud/cr-prio crp-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp-timers cmd cloud/cr-prio crp-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
 crp-tilt cmd cloud/cr-prio crp-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1; r=$?; tail -160 $OUT/out.txt; exit $r
+cbm-b2 cmd cloud/cbm-probe cbm-b2 sh review/cbm/cbm.sh here bound curvature -22.0546 23.61 & sleep 60; ./review/cbm/target/release/bound curvature -18.8548 23.22 & ./review/cbm/target/release/bound curvature -22.0546 12 & ./review/cbm/target/release/bound curvature -18.8548 12 & wait
+cbm-h2 cmd cloud/cbm-probe cbm-h2 sh review/cbm/cbm.sh here hunt arc 120 2; ./review/cbm/target/release/hunt read 120 2
+cbm-h3 cmd cloud/cbm-probe cbm-h3 sh review/cbm/cbm.sh here hunt inst 120 3; ./review/cbm/target/release/hunt work 120 3
+cbm-h4 cmd cloud/cbm-probe cbm-h4 sh review/cbm/cbm.sh here hunt chain 120 4; ./review/cbm/target/release/hunt chain 120 5
+cbm-h5 cmd cloud/cbm-probe cbm-h5 sh review/cbm/cbm.sh 30e447837 hunt far 70 1; ./review/cbm/target/release/hunt play 100 1; ./review/cbm/target/release/hunt read 70 2
+cbm-h6 cmd cloud/cbm-probe cbm-h6 export PIV=-22.0546 CAP=23.61; sh review/cbm/cbm.sh here hunt far 70 6; ./review/cbm/target/release/hunt read 80 6; ./review/cbm/target/release/hunt work 80 6
+cbm-mh1 cmd cloud/cbm-probe cbm-mh1 python3 review/cbm/mutants.py run hand 1 4; python3 review/cbm/mutants.py run hand 2 4; python3 review/cbm/mutants.py run hand 3 4
+cbm-mo0 cmd cloud/cbm-probe cbm-mo0 python3 review/cbm/mutants.py run ops 0 10
