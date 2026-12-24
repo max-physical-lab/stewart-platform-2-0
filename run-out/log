@@ -1,0 +1,19 @@
+==> /tmp/run/sp-a/test_balance_feasible.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........                                                              [100%]
+11 passed in 8.76s
+
+==> /tmp/run/sp-a/test_balancer.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............                                                             [100%]
+12 passed in 4.95s
+
+==> /tmp/run/sp-a/test_modectx.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............                                                             [100%]
+12 passed in 2.39s
+
+==> /tmp/run/sp-a/test_pathlimits.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                    [100%]
+5 passed in 3.40s
