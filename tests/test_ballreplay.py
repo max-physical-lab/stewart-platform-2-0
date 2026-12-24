@@ -19,7 +19,7 @@ def test_a_ball_at_rest_just_under_its_breakaway_tilt_stays():
         "pose": np.zeros((151, 6)),
         "center": np.array(rig["platform"]["center"], float),
     }
-    xy = Scene(ball, rig).run(d, 0.0, np.linspace(0, 1, 101), np.zeros(2), np.zeros(2), (tilt, 0.0), "new")
+    xy = Scene(ball, rig).run(d, 0.0, np.linspace(0, 1, 101), np.zeros(2), np.zeros(2), (tilt, 0.0), "new", laid=True)
     assert np.abs(xy).max() < 0.5, np.abs(
         xy
     ).max()  # mm; started unloaded it walks off (it held only to 2.08° of 2.39°)
