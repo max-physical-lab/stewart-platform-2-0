@@ -1,3 +1,12 @@
+t1225b-lint cmd train-1225 t1225b-lint npm run lint
+t1225b-1 shard train-1225 1 8
+t1225b-2 shard train-1225 2 8
+t1225b-3 shard train-1225 3 8
+t1225b-4 shard train-1225 4 8
+t1225b-5 shard train-1225 5 8
+t1225b-6 shard train-1225 6 8
+t1225b-7 shard train-1225 7 8
+t1225b-8 shard train-1225 8 8
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
 t1225-reds cmd train-1225 t1225-reds r=0; for f in rezero balance_target lane_place repo_rules move_job_emu; do uv run pytest -q tests/test_$f.py > $OUT/$f.txt 2>&1 || r=1; done; exit $r
 t1225a-lint cmd train-1225 lint-train-1225 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
