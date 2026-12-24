@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from control.balancer import ControlSpec
-from evals import pathlimits
 from evals.pathlimits import CONE, Bench
+from host.rules.dynamics import Dynamics
+from host.safety.accel import V_BALANCE
 
 CORE = Path(__file__).parents[1] / "rtcore/crates/sp2-core/src"
 
@@ -49,7 +50,7 @@ def test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more(bench):
     assert list(bench.uses("circle", 60.0, 0.5)[1]) == [CONE], "past the cone nothing else is asked"
 
 
-def test_the_boards_bound_is_the_daemons():
+def test_the_fastest_crank_of_a_balance_is_the_daemons():
     def const(file: str, name: str) -> float:
         found = re.search(rf"const {name}: f64 = ([\d.]+)", (CORE / file).read_text())
         assert found is not None, name
@@ -57,4 +58,7 @@ def test_the_boards_bound_is_the_daemons():
 
     jump, longest = const("safety/accel.rs", "JUMP_PER_TICK_RAD"), const("tag_grid.rs", "FILTER_DT_MAX_S")
     ramp = math.degrees(const("safety/level.rs", "RAMP"))
-    assert pathlimits.BOARD_DEG_S == pytest.approx(jump / longest - 2 * ramp, abs=0.05)
+    assert V_BALANCE == pytest.approx(jump / longest - 2 * ramp, rel=1e-12)
+    for motor, balance in ((937.5, V_BALANCE), (50.0, 50.0)):  # (a motor slower than that would be the bound)
+        planner = object.__new__(type("Slow", (Dynamics,), {"crank_speed_max": motor}))
+        assert planner.balance_speed_max == balance

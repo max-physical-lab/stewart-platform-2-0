@@ -19,8 +19,8 @@ def build(ctx: ModeContext, mode: str, plan):
     b = ctx.ball
     law = Balancer(b.k, ctx.pivot, ctx.cone, ctx.spec, lag=ctx.lag)
     law.bound(
-        ctx.ik, ctx.base, A_PLAN, ctx.planner.crank_speed_max
-    )  # within the crank's cap as the runtime guard reads it (control/feasible.py)
+        ctx.ik, ctx.base, A_PLAN, ctx.planner.balance_speed_max
+    )  # within the crank's caps as the daemon reads them (control/feasible.py)
     law.warm()
     return Balance(
         law,
@@ -51,7 +51,6 @@ def limits(mode) -> dict:
         "w_cap": round(lim.w_cap, 1),
         "dw": round(lim.dw, 1),
         "v_peak": round(lim.v_peak, 1),
-        "share": law.spec.share,
         "max_command_age_ms": round(margin.max_command_age_s * 1e3, 1),
         "loop_period_ms": round(margin.period_s * 1e3, 1),
     }

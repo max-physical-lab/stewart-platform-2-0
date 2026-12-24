@@ -96,6 +96,6 @@ def test_a_trial_may_set_the_law_and_the_estimator_and_nothing_else() -> None:
     assert trial_overrides("rest=0,bias_walk=100") == {"rest": 0.0, "bias_walk": 100.0}
     assert trial_overrides("bias_max=900") == {"bias_max": 900.0}
     assert not set(TUNABLE) & set(KF_TUNABLE)
-    for bad in ("tilt_max=5", "slew=60", "omega=15", "share=1", "meas_mm=1", "bias_walk=0"):
+    for bad in ("tilt_max=5", "slew=60", "omega=15", "share=0.1", "meas_mm=1", "bias_walk=0"):
         with pytest.raises(ValueError):
             trial_overrides(bad)

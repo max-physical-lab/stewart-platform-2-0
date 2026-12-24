@@ -6,18 +6,23 @@ geometry on the real machine, host/session/host.py use_ik; a backlash is the tri
 with w = ȧ (the law's input) and J_i = ∂q_i/∂a,
 H_i = ∂²q_i/∂a²,
     q̇_i = J_i·w,    q̈_i = J_i·ẇ + wᵀ·H_i·w.
-The law holds |w| ≤ w_cap and |ẇ| ≤ dw (2-norms, control/balancer.py; ẇ as the guard reads it, its step's Δw over the guard's
-Δt), so per leg |q̈_i| ≤ ‖J_i‖·dw + ‖H_i‖₂·w_cap² and |q̇_i| ≤ ‖J_i‖·w_cap: the induced norms, so no direction of w is an exception.
+The law holds |w| ≤ w_cap and |ẇ| ≤ dw (2-norms, on regular ticks, control/balancer.py; ẇ as the guard reads it, its step's Δw over
+the guard's Δt), so per leg |q̈_i| ≤ ‖J_i‖·dw + ‖H_i‖₂·w_cap² and |q̇_i| ≤ ‖J_i‖·w_cap: the induced norms, so no direction of w is an exception.
 Over the law's whole cone (|a| ≤ a_cap, the cone the plant certifies reachable) that is
     J·w_cap ≤ V,    H·w_cap² + J·dw ≤ A,    J = max_i,a ‖J_i‖,  H = max_i,a ‖H_i‖₂,
-V the crank's speed ceiling, A the room a plan has (host/safety/accel.py A_PLAN: the cap less the trim's share). These three (the
-crank's speed, its acceleration, the cone's reach) are the law's only limits: nothing else caps its tilt or how fast it moves.
+V the fastest a balance may turn a crank (host/rules/dynamics.py balance_speed_max), A the room a plan has (host/safety/accel.py A_PLAN: the
+cap less the trim's share). These three (the crank's speed, its acceleration, the cone's reach) are the law's only limits: nothing else caps its
+tilt or how fast it moves.
 
 The crank needs more near the cone's edge than near level (J, H grow with the tilt: pingpong 0.0084 → 0.0126 deg per mm/s² from level
 to 23°), so the bound is held where the plate is, not at the cone's worst: J and H over each disk |a| ≤ ρ_j give that disk's rate bound
-R_j, and the law reads R at its own |a| plus how far the step it is about to take can carry it (rate·h). The shaper's ω is one number for the whole cone
-(the gain is designed for it): at level the budget is spent whole, `share` of A on the rate's own term (r_0 = √(share·A/H_0), no more
-than V/J_0) and the rest on dw = 4·ω·r_0; farther out, R_j solves H_j·R² + 4·ω·J_j·R = A (no more than V/J_j).
+R_j, and the law reads R at its own |a| plus how far the step it is about to take can carry it (rate·h). At level the tilt goes as fast as the
+crank's speed lets it, r_0 = V/J_0, and what that leaves of A (its own term H_0·r_0² takes some 5 %) is dw = 2·ω·r_0, which gives the shaper's ω: one number
+for the whole cone, since the gain is designed for it. Farther out, R_j solves H_j·R² + 2·ω·J_j·R = A (no more than V/J_j).
+
+2·ω·r is what the shaper's rate changes by on regular ticks; a tick later than 1/ω (32 ms) changes it by up to twice that. No room is kept for that:
+the daemon's filter stands between the law and the cranks, and takes no step the board would read over its budget (rtcore engine/crank_check.rs), so a late
+command costs the plate time, never acceleration. Kept here, that room would halve ω on every tick for the few that are late.
 
 Sampled, not certified: J_i and H_i on a polar grid of a (RINGS × SPOKES, by central differences of the IK; the outer ring 2h inside
 the cap, where tilt_pose's clamp leaves the stencil whole), each maximum raised by
@@ -62,8 +67,8 @@ class CrankLimits:
 
     @property
     def dw(self) -> float:
-        """mm/s⁴: the bound on |ẇ| on regular ticks at level, 2·ω·rate[0] (4·ω·rate[0] around a stall)."""
-        return 4 * self.omega * float(self.rate[0])
+        """mm/s⁴: the bound on |ẇ| on regular ticks at level, 2·ω·rate[0]."""
+        return 2 * self.omega * float(self.rate[0])
 
     def rate_at(self, a_norm: float, h: float) -> float:
         """mm/s³: the rate bound for a step of h s from |a| = a_norm: the disk of radius a_norm + rate[0]·h (as far as the step can go),
@@ -71,13 +76,11 @@ class CrankLimits:
         return float(np.interp(a_norm + float(self.rate[0]) * h, self.rho[:-1], self.rate[1:]))
 
 
-def crank_limits(ik, base, c, k: float, cone: float, share: float, budget: float, v_max: float) -> CrankLimits:
+def crank_limits(ik, base, c, k: float, cone: float, budget: float, v_max: float) -> CrankLimits:
     """The law's limits on the IK `ik` (its `reach`) about pose `base` (6,), pivot c (3,, mm), ball k, the certified cone (deg), within
-    the crank acceleration `budget` (deg/s²), `share` (0 < share < 1) of it on the tilt rate's own term, and the speed `v_max` (deg/s).
-    ValueError where a pose of the cone does not close, or `share` is not a fraction."""
+    the crank acceleration `budget` (deg/s²) and the crank speed `v_max` (deg/s). ValueError where a pose of the cone does not close, or where the
+    speed alone takes the whole budget."""
 
-    if not 0 < share < 1:
-        raise ValueError(f"crank_limits: share {share!r} is not a fraction of the budget (0 < share < 1)")
     base, c = np.asarray(base, float), np.ascontiguousarray(c, float)
     a_cap = G_MM / (1 + k) * math.sin(math.radians(cone))
     h = H_REL * a_cap
@@ -108,10 +111,13 @@ def crank_limits(ik, base, c, k: float, cone: float, share: float, budget: float
     )  # per disk |a| ≤ r[j]: the largest over its rings (margin included)
     Hd = np.maximum.accumulate(H.max(axis=1)) * (1 + mH)
     j0 = min(1, RINGS)  # (level: the disk out to the first ring)
-    r0 = min(math.sqrt(share * budget / Hd[j0]), v_max / Jd[j0])
-    omega = (budget - Hd[j0] * r0**2) / (4 * Jd[j0] * r0)
-    b = 4 * omega * Jd
-    rate = np.minimum((-b + np.sqrt(b**2 + 4 * Hd * budget)) / (2 * Hd), v_max / Jd)  # H·R² + 4ωJ·R = A
+    r0 = v_max / Jd[j0]
+    left = budget - Hd[j0] * r0**2
+    if left <= 0:
+        raise ValueError(f"crank_limits: a crank at {v_max:g} deg/s takes more than the {budget:g} deg/s² there are")
+    omega = left / (2 * Jd[j0] * r0)
+    b = 2 * omega * Jd
+    rate = np.minimum((-b + np.sqrt(b**2 + 4 * Hd * budget)) / (2 * Hd), v_max / Jd)  # H·R² + 2ωJ·R = A
     rate[0] = rate[j0]  # (a disk of radius 0 is the level pose alone: it reads the first ring's)
     return CrankLimits(
         omega=float(omega),

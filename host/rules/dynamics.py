@@ -46,6 +46,7 @@ from kin.crank import CrankIK, euler_rates, pose_rotation
 from host.rules.planning import (
     ReachBoundary,
 )  # (the one definition: host/rules/planning.py, the planner's and the platform model's)
+from host.safety.accel import V_BALANCE
 from hw.params import drive
 from plant.plant import ASSETS
 from hw.servo import F5_RPM_MAX, MACHINE_VDC, RPM, load, rpm_cap, with_vdc
@@ -254,8 +255,14 @@ class Dynamics:
     @property
     def crank_speed_max(self) -> float:
         """deg/s: the crank's speed ceiling, the motor's cap (rpm_max) through the gear: what scripts are slowed to (host/rules/scriptmath.py
-        speed) and what Balance's tilt rate must stay under (control/feasible.py)."""
+        speed)."""
         return float(np.degrees(self.rpm_max * RPM / self.drive["ratio"]))
+
+    @property
+    def balance_speed_max(self) -> float:
+        """deg/s: the fastest a balance's tilt may turn a crank (control/feasible.py). Asked for more, the daemon's filter would hold the plate to
+        V_BALANCE and leave it behind the law; no motor of ours is slower than that."""
+        return min(self.crank_speed_max, V_BALANCE)
 
     def stiffness(self) -> float:
         """Crank N·m/rad of a holding drive: at rest the fitted cascade
