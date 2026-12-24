@@ -1,0 +1,1004 @@
+{
+ "by": "vm-682c77",
+ "commit": "116a275b45050a8383c75152982fdc1dcabd3d7a",
+ "ended": 1798135097,
+ "parts": [
+  {
+   "all": "640d0576f624e8cc",
+   "file": "tests/test_fault_matrix_emu.py",
+   "part": true,
+   "peak": 1186,
+   "rc": 0,
+   "red": [],
+   "s": 141.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_fault_matrix_emu.py::test_an_agent_that_follows_next_gets_the_machine_back[lose_enable]": [
+     137.96
+    ]
+   }
+  },
+  {
+   "all": "ba73fc20acb13275",
+   "file": "tests/test_calrecord_emu.py",
+   "part": true,
+   "peak": 813,
+   "rc": 0,
+   "red": [],
+   "s": 171.7,
+   "shared": {
+    "sess": 11.44
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_calrecord_emu.py::test_h5_repeats_on_the_emulator_accumulate_and_analyse": [
+     155.42,
+     "sess"
+    ]
+   }
+  },
+  {
+   "all": "74030de81301fa9c",
+   "file": "tests/test_camera_authority_ws.py",
+   "peak": 1004,
+   "rc": 0,
+   "red": [],
+   "s": 21.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_authority_ws.py::test_old_raw_verbs_cannot_change_calibration": [
+     17.61
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "peak": 419,
+   "rc": 0,
+   "red": [],
+   "s": 228.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_a_fast_shaper_left_unbound_breaks_the_cap": [
+     6.94
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[again]": [
+     27.92
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[drop]": [
+     19.39
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[flick]": [
+     20.92
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[hurried]": [
+     38.11
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[level]": [
+     19.98
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[lost]": [
+     18.88
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[offset]": [
+     14.74
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[push]": [
+     17.3
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[reach]": [
+     22.25
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[retarget]": [
+     18.72
+    ]
+   }
+  },
+  {
+   "all": "9cbe9e9c0c47eec4",
+   "file": "tests/test_batch_parity.py",
+   "peak": 319,
+   "rc": 0,
+   "red": [],
+   "s": 19.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_batch_parity.py::test_the_batched_live_session_is_the_stepwise_one_bit_for_bit": [
+     17.52
+    ]
+   }
+  },
+  {
+   "all": "a0c71ffe66738bb5",
+   "file": "tests/test_host_disturb.py",
+   "peak": 728,
+   "rc": 0,
+   "red": [],
+   "s": 34.7,
+   "shared": {
+    "world": 4.14
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_host_disturb.py::test_a_ball_is_kept_only_when_one_was_placed": [
+     0.0
+    ],
+    "tests/test_host_disturb.py::test_a_drag_is_its_streamed_force_off_center_and_a_rotate_is_a_couple": [
+     0.53,
+     "world"
+    ],
+    "tests/test_host_disturb.py::test_a_frame_with_nothing_applied_says_so_whatever_the_list_shows": [
+     4.41
+    ],
+    "tests/test_host_disturb.py::test_a_hit_and_a_drag_on_the_ball": [
+     4.19
+    ],
+    "tests/test_host_disturb.py::test_a_hit_gives_its_impulse_at_its_point_and_is_tracked": [
+     0.65,
+     "world"
+    ],
+    "tests/test_host_disturb.py::test_a_hit_is_a_unit_impulse_and_the_kinds_are_exactly_three": [
+     0.05
+    ],
+    "tests/test_host_disturb.py::test_a_stream_is_held_to_its_cap_and_ends_when_the_hand_goes_quiet": [
+     4.75
+    ],
+    "tests/test_host_disturb.py::test_hello_says_the_hands_caps_and_nothing_else_to_choose": [
+     0.0
+    ],
+    "tests/test_host_disturb.py::test_reading_the_plant_does_not_move_it": [
+     6.99
+    ],
+    "tests/test_host_disturb.py::test_refused_commands_change_nothing": [
+     0.0,
+     "world"
+    ],
+    "tests/test_host_disturb.py::test_the_first_event_has_its_baseline_window": [
+     3.44
+    ],
+    "tests/test_host_disturb.py::test_the_motion_space_a_response_is_judged_in_has_the_meshes": [
+     3.22
+    ],
+    "tests/test_host_disturb.py::test_the_sampler_reads_the_plant_without_touching_it": [
+     0.03,
+     "world"
+    ]
+   }
+  },
+  {
+   "all": "4fcd7583f1f1b357",
+   "file": "tests/test_caltrim.py",
+   "peak": 366,
+   "rc": 0,
+   "red": [],
+   "s": 15.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_caltrim.py::test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file": [
+     0.01
+    ],
+    "tests/test_caltrim.py::test_a_pending_trim_from_before_a_restart_is_not_stacked_on": [
+     0.02
+    ],
+    "tests/test_caltrim.py::test_a_trim_pressed_mid_move_moves_that_leg_by_it_and_no_other": [
+     12.3
+    ],
+    "tests/test_caltrim.py::test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pending": [
+     0.03
+    ],
+    "tests/test_caltrim.py::test_correcting_a_whole_turn_does_not_allow_trim_before_home_verification": [
+     0.01
+    ],
+    "tests/test_caltrim.py::test_increments_add_up_in_memory_and_in_the_file_whatever_came_between": [
+     0.62
+    ],
+    "tests/test_caltrim.py::test_without_a_file_the_trim_is_the_sessions": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "005ff2e26fb1e446",
+   "file": "tests/test_fan.py",
+   "peak": 539,
+   "rc": 0,
+   "red": [],
+   "s": 11.3,
+   "shared": {
+    "emu": 4.08
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_fan.py::test_level_is_sent_per_mille_of_the_window_and_the_window_is_the_firmwares": [
+     0.0
+    ],
+    "tests/test_fan.py::test_the_boards_state_is_read_as_the_page_reads_it": [
+     0.0
+    ],
+    "tests/test_fan.py::test_the_emulated_g474_answers_the_fan_through_the_whole_path": [
+     4.62,
+     "emu"
+    ],
+    "tests/test_fan.py::test_the_verb_rows_are_a_set_and_a_free_read_with_no_power_need": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "1f13a51a2d57d6f9",
+   "file": "tests/test_relabel_origin.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 4.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relabel_origin.py::test_a_fractional_zero_change_keeps_turns_without_sending_an_origin": [
+     0.19
+    ],
+    "tests/test_relabel_origin.py::test_a_lost_origin_reply_does_not_publish_or_reissue_the_calibration": [
+     0.68
+    ],
+    "tests/test_relabel_origin.py::test_a_restored_calibration_relabels_turns_by_origin": [
+     0.43
+    ],
+    "tests/test_relabel_origin.py::test_enable_is_refused_before_crossing_the_wire_with_unexpected_turns": [
+     0.18
+    ]
+   }
+  },
+  {
+   "all": "e57cdd91906ee56d",
+   "file": "tests/test_real_modes_emu.py",
+   "part": true,
+   "peak": 1254,
+   "rc": 0,
+   "red": [],
+   "s": 125.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_modes_emu.py::test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder": [
+     56.63
+    ],
+    "tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial": [
+     10.09
+    ],
+    "tests/test_real_modes_emu.py::test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves": [
+     11.79
+    ],
+    "tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does": [
+     27.44
+    ],
+    "tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts": [
+     16.08
+    ]
+   }
+  },
+  {
+   "all": "83cfb9bc07afbd81",
+   "file": "tests/test_stream_verb.py",
+   "peak": 278,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_stream_verb.py::test_a_retarget_of_a_running_stream_walks_under_the_runner_lock": [
+     0.54,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "1001a9f8c51778e5",
+   "file": "tests/test_routine_generators.py",
+   "peak": 284,
+   "rc": 0,
+   "red": [],
+   "s": 5.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_routine_generators.py::test_a_catalogue_entry_per_generator_is_plain_json": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[brown]": [
+     0.04
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[excite]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[sweep]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[wave]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_generator_is_a_module_with_the_whole_interface[waypoints]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_huge_integer_is_a_refusal_not_an_overflow": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_sweep_moves_through_its_frequencies_and_its_rows_follow_the_fastest": [
+     0.13
+    ],
+    "tests/test_routine_generators.py::test_a_sweep_with_the_same_frequency_at_both_ends_is_the_plain_sine": [
+     0.08
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[brown]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[excite]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[sweep]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[wave]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped[waypoints]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_empty_table_a_bad_ramp_and_a_path_the_table_cannot_follow_are_refused_with_the_reason": [
+     0.13
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[brown]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[excite]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[sweep]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[wave]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_an_unknown_parameter_or_generator_is_refused[waypoints]": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_brown_is_the_hubs_own_brown_sampled_and_the_same_seed_is_the_same_routine": [
+     0.11
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[brown]": [
+     0.19
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[excite]": [
+     0.46
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[sweep]": [
+     0.33
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[wave]": [
+     0.2
+    ],
+    "tests/test_routine_generators.py::test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it[waypoints]": [
+     0.02
+    ],
+    "tests/test_routine_generators.py::test_components_on_one_axis_add_and_different_axes_are_independent": [
+     0.14
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[brown]": [
+     0.68
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[excite]": [
+     0.23
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[sweep]": [
+     0.16
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[wave]": [
+     0.1
+    ],
+    "tests/test_routine_generators.py::test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path[waypoints]": [
+     0.01
+    ],
+    "tests/test_routine_generators.py::test_schema_validation_normalizes_and_refuses_by_kind": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_compile_help_says_the_frame_of_a_pose_and_how_one_run_sizes_every_move": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_compile_verb_names_every_generator_to_a_cold_agent": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_help_says_each_default_and_range_once_and_its_table_defaults_compile_to_the_declared_ones": [
+     0.06
+    ],
+    "tests/test_routine_generators.py::test_the_last_row_is_held_past_the_end_not_stretched": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_longest_a_routine_may_be_is_refused_by_name": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_phase_is_the_integral_of_the_frequency_in_closed_form_and_log_meets_linear_as_f1_nears_f0": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_the_spacing_follows_the_fastest_frequency_between_the_floor_and_ten_ms": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_waypoints_refuse_a_move_that_is_a_step_and_mismatched_lists": [
+     0.0
+    ],
+    "tests/test_routine_generators.py::test_waypoints_start_at_home_move_to_each_pose_and_end_held_on_the_last": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "40f9bbb439829160",
+   "file": "tests/test_replug.py",
+   "peak": 706,
+   "rc": 0,
+   "red": [],
+   "s": 9.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_replug.py::test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes": [
+     3.5
+    ],
+    "tests/test_replug.py::test_a_link_down_whose_serial_resolves_to_another_port_is_taken_down_as_a_missing_device": [
+     0.0
+    ],
+    "tests/test_replug.py::test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_held": [
+     0.02
+    ],
+    "tests/test_replug.py::test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "8dea38541247a208",
+   "file": "tests/test_session_calib_one_store.py",
+   "peak": 261,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_calib_one_store.py::test_no_code_sets_the_calibration_twice_by_hand": [
+     0.83
+    ],
+    "tests/test_session_calib_one_store.py::test_the_link_log_names_each_rev_the_session_takes": [
+     0.0
+    ],
+    "tests/test_session_calib_one_store.py::test_the_sessions_calibration_is_the_machines": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "31915cab743e9750",
+   "file": "tests/test_web_scene.py",
+   "peak": 389,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_web_scene.py::test_the_scene_is_matrix_for_matrix_what_it_was": [
+     0.7,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "0f6d2f92c8eb9cb6",
+   "file": "tests/test_emucam_host.py",
+   "peak": 210,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emucam_host.py::test_a_closed_pipe_is_an_error_not_a_lost_ball": [
+     0.0
+    ],
+    "tests/test_emucam_host.py::test_rows_become_frames_on_the_host_clock": [
+     0.07
+    ],
+    "tests/test_emucam_host.py::test_the_oldest_are_dropped_when_not_polled": [
+     0.04
+    ],
+    "tests/test_emucam_host.py::test_truth_rows_carry_the_ball": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "5fb083912e245759",
+   "file": "tests/test_wiring_motion.py",
+   "peak": 256,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_wiring_motion.py::test_a_clean_probe_passes_and_ends_released": [
+     0.19
+    ],
+    "tests/test_wiring_motion.py::test_a_ctrl_c_in_the_pause_between_tries_is_one_failed_try": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_probe_cut_short_is_not_analysed_and_released_from_where_it_stopped[fault]": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_probe_cut_short_is_not_analysed_and_released_from_where_it_stopped[stopped]": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_probe_pose_out_of_reach_refuses_before_the_claim": [
+     0.03
+    ],
+    "tests/test_wiring_motion.py::test_a_probe_the_camera_does_not_explain_fails": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_refused_enable_on_a_held_plate_is_a_fail_not_nothing_moved": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_release_lost_on_the_link_is_asked_again": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_release_refused_as_moving_is_tried_again": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_release_the_hub_refuses_is_not_asked_again": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_sign_flip_fails_one_line_and_names_its_id": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_silent_drive_refuses_even_though_its_last_rest_line_fails": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_small_margin_is_a_failed_probe_line": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_state_on_its_way_is_waited_out_before_the_release": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_swap_of_two_legs_fails_exactly_those_two_lines_and_names_both_ids": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_a_swaps_failing_last_rest_lines_carry_over_and_the_move_proceeds": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_analysis_that_raises_after_the_release_is_a_fail_not_a_refusal": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_enable_refused_for_no_reply_that_the_board_took_is_released_and_fails": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_enable_that_raises_is_still_released_and_fails_the_run[err0]": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_enable_that_raises_is_still_released_and_fails_the_run[err1]": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_enable_that_raises_is_still_released_and_fails_the_run[err2]": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_enable_the_board_took_that_the_frames_show_late_is_not_nothing_moved": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_enable_the_hub_refuses_is_a_refusal_and_needs_no_release": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_an_unwritable_log_does_not_skip_the_release": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_anything_unforeseen_in_the_release_is_a_failed_try_and_a_line": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_link_fault_crc_and_bus_lines_refuse": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_no_analysed_legmap_is_one_failing_line": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_no_lines_from_the_no_motion_check_refuses_before_any_claim[wiring0]": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_no_lines_from_the_no_motion_check_refuses_before_any_claim[wiring1]": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_off_that_turns_to_fault_is_released_again_from_the_fault": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_the_board_in_view_check_is_its_own_line": [
+     0.0
+    ],
+    "tests/test_wiring_motion.py::test_the_identity_wiring_passes_every_line": [
+     0.02
+    ],
+    "tests/test_wiring_motion.py::test_the_release_waits_for_the_cranks_to_rest_after_the_stop": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "aa5701d10ecf2d50",
+   "file": "tests/test_reads_pickle.py",
+   "peak": 280,
+   "rc": 0,
+   "red": [],
+   "s": 2.7,
+   "shared": {
+    "plant": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_reads_pickle.py::test_scratch_is_left_out_of_the_state_and_made_again": [
+     0.11,
+     "plant"
+    ]
+   }
+  },
+  {
+   "all": "7ea9a83946d9a6d8",
+   "file": "tests/test_cache_dir.py",
+   "peak": 239,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.36
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cache_dir.py::test_a_check_of_the_drive_in_use_that_is_held_sends_the_write_home": [
+     0.36,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cache_dir.py::test_a_guard_macos_holds_on_a_prompt_does_not_hold_the_caller": [
+     0.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cache_dir.py::test_no_guard_no_drive": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cache_dir.py::test_the_cache_is_on_the_drive_while_it_is_there_and_at_home_once_it_is_gone": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cache_dir.py::test_the_variable_wins_over_the_drive": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "a3c9ef40180fcebf",
+   "file": "tests/test_wire_golden_frames.py",
+   "peak": 217,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_wire_golden_frames.py::test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_254_run_is_canonical_and_the_non_canonical_form_still_decodes": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[254_nonzero]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[254_nonzero_then_zero]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[255_nonzero]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[256_bytes_0_to_255]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[508_nonzero]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[ab_zero_c]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[empty]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[one_zero]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_cobs_matches_the_standard_vectors[two_zeros]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_crc16_is_ccitt_false_check_value_0x29b1": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[aux]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[auxline]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[config]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[config_ref_all]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[config_ref_some]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[fan]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[fan_query]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[fanstate]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[followdiag]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[health]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[health_nomotor]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[health_prefan]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[light]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[light_query]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[lightstate]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[motion]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[mpwr]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[mpwr_off]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[mpwr_query]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[mpwrstate]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[mpwrstate_off]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[origin]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[power_clear]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[power_enable]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[power_inject]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[power_reboot]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[power_release]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[power_stop]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[reply_ok]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[reply_refused]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[status_booting_nothing_read]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[status_full]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[target]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_each_message_type_encodes_to_its_golden_frame_and_decodes_back[target_no_tag]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_health_decodes_field_by_field_to_the_golden_fields": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_health_names_the_legs_the_g474_refused_as_ambiguous_in_its_own_field": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_the_only_difference": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_the_motor_tail_is_the_only_difference": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_origin_decodes_field_by_field_to_the_golden_fields": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_qok_names_the_legs_whose_angle_is_not_a_pose_and_reboot_carries_its_leg": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_the_fan_frames_decode_field_by_field_and_refuse_a_level_the_firmware_would": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_wire_golden_frames.py::test_the_motor_supply_frames_decode_field_by_field_and_refuse_a_level_the_firmware_would": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "8e911db58245ca63",
+   "file": "tests/test_rtclient_rawlog.py",
+   "peak": 152,
+   "rc": 0,
+   "red": [],
+   "s": 4.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtclient_rawlog.py::test_a_raw_event_this_host_does_not_know_is_logged_not_dropped": [
+     0.0
+    ],
+    "tests/test_rtclient_rawlog.py::test_a_raw_log_the_daemon_writes_has_no_python_writer": [
+     0.0
+    ],
+    "tests/test_rtclient_rawlog.py::test_a_raw_segment_anchor_is_the_clock_line_wall_time_maps_by": [
+     0.03
+    ],
+    "tests/test_rtclient_rawlog.py::test_a_silent_raw_log_and_its_return_are_logged": [
+     0.0
+    ],
+    "tests/test_rtclient_rawlog.py::test_an_anchor_the_daemon_could_not_time_is_logged_not_guessed": [
+     0.0
+    ],
+    "tests/test_rtclient_rawlog.py::test_open_hands_the_daemon_the_raw_base_of_its_log": [
+     0.0
+    ],
+    "tests/test_rtclient_rawlog.py::test_open_passes_no_raw_base_when_the_session_keeps_no_raw_log": [
+     0.05
+    ],
+    "tests/test_rtclient_rawlog.py::test_records_the_raw_log_dropped_and_a_log_that_stopped_are_logged_with_their_reason": [
+     0.0
+    ],
+    "tests/test_rtclient_rawlog.py::test_without_the_daemon_the_python_writer_keeps_the_raw_log": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "e455e28cd2f7c043",
+   "file": "tests/test_felix_state.py",
+   "peak": 70,
+   "rc": 0,
+   "red": [],
+   "s": 4.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_felix_state.py::test_felix_run_uses_the_keyed_venv_and_wires_the_heartbeat": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_felix_state.py::test_the_heartbeat_stops_its_sleep_so_no_orphan_holds_the_callers_pipe": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_felix_state.py::test_the_state_dump_shows_the_queue_of_this_mac": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "1a587b36ceef35e4",
+   "file": "tests/test_supply_restore_dark_emu.py",
+   "part": true,
+   "peak": 783,
+   "rc": 0,
+   "red": [],
+   "s": 112.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_supply_restore_dark_emu.py::test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads": [
+     109.7
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
