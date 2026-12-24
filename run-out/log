@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: survived
+  a mode stopped for the camera is stopped only when nobody else holds it | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: survived
+  the end of a run is not counted | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: KILLED by 'tests/test_camera_life.py::test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection[True]'
+  the session's end leaves the connection | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: KILLED by 'tests/test_camera_life.py::test_a_session_closed_with_a_broken_camera_and_its_trial_lets_go_of_everything'
+  a closed connection's reader can fail the new one | fast: KILLED by 'tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again'
+  an open nobody waits for any more stays | fast: KILLED by 'tests/test_camera_hold.py::test_a_release_while_it_opens_leaves_nothing_open'
+  a later word replaces the first error | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: survived
+  the loss of the camera ends the trial with no reason | fast: KILLED by 'tests/test_camera_hold.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera'
+  the trial installed does not take the camera's hold | fast: KILLED by 'tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after'
+  the readiness takes a dead camera for one that can be opened | fast: KILLED by 'tests/test_sense_ball.py::test_reads_within_the_linger_open_camd_once_and_it_closes_after'
