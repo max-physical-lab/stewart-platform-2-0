@@ -8,6 +8,7 @@ log and CPU do not grow across looks."""
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -194,6 +195,23 @@ def test_a_camera_two_degrees_off_the_encoder_still_relabels_the_leg_and_the_ses
     assert named, "the host sent no q_ref for the leg the G474 refused"
     assert LEG in rig.reboots and rig.s.waiting is None, rig.s.waiting
     assert rig.kinds("turn_seeded") == 1
+
+
+@pytest.mark.parametrize("off, asks", [(0.0, 1), (0.35, 2)])
+def test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn(tmp_path, off, asks):
+    """#1904: no last pose, so the G474's Δ is from an angle the host does not know. The camera's crank is the next reference: the G474 takes the
+    turn nearest it, or, with the camera `off` turns from the shaft (past its window), refuses once more with a Δ from an angle the host knows."""
+    m = boot_machine(tmp_path)
+    bias = np.zeros(6)
+    bias[LEG] = off * TURN
+    rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED, bias=bias))
+    power_gap(m, {LEG: MOVE})
+    Path(rig.keeper.path).unlink()
+    power_back(rig)
+    recover_turn(rig)
+    assert len([cfg for cfg in rig.configs if LEG in cfg]) == asks
+    assert rig.reboots.count(LEG) == 1 + asks  # (the first boot is what names the leg ambiguous)
+    assert np.abs(np.asarray(m.status().q, float) - m.truth()).max() <= FRACTION, "a leg is not where the plate is"
 
 
 def test_a_leg_read_a_whole_turn_off_is_never_drivable(tmp_path):
