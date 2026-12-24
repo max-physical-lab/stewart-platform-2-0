@@ -409,3 +409,4 @@ pv1-fullC cmd cloud/pv1-probe pv1-fullC PYTHONPATH=.:pv1 uv run python pv1/full.
 le6-a cmd cloud/law-edge-lab-6 le6-a export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99,p:mCAP_OFF=99+mSET_OFF_S=.6 tennis,rand G1,G2 0-39 > $OUT/gl.txt 2>&1
 le6-b cmd cloud/law-edge-lab-6 le6-b export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99,p:mCAP_OFF=99+mSET_OFF_S=.6 tennis,rand H1,H3 0-39 > $OUT/gl.txt 2>&1
 le6-c cmd cloud/law-edge-lab-6 le6-c export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99,p:mCAP_OFF=99+mSET_OFF_S=.6 tennis,rand H5,G6 0-39 > $OUT/gl.txt 2>&1
+le6-d cmd cloud/law-edge-lab-6 le6-d export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99,p:mCAP_OFF=99+mSET_OFF_S=.6 tennis,rand F2b,G3b 0-39 > $OUT/gl.txt 2>&1
