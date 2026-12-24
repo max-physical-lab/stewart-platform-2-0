@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_beat_life.py::test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/record?name=a&mode=plate&seconds=3]
+tests/test_beat_life.py::test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/record?name=b&mode=video&seconds=3]
+tests/test_beat_life.py::test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/profile?name=board]
+tests/test_beat_life.py::test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/profile?name=calibration]
+tests/test_beat_life.py::test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/stop]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[0]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[1]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[2]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[3]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[4]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[5]
+tests/test_beat_life.py::test_no_thread_of_the_seconds_log_outlives_its_subscriber
+
+12/45 tests collected (33 deselected) in 0.65s

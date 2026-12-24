@@ -1,0 +1,26 @@
+12
+rc=0 9s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--profile-name-board-
+rc=0 9s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--record-name-a-mode-plate-seconds-3-
+rc=0 9s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--profile-name-calibration-
+rc=0 9s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--record-name-b-mode-video-seconds-3-
+rc=0 10s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--stop-
+rc=0 49s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-1-
+rc=0 49s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-2-
+rc=0 50s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-0-
+rc=0 4s test_no_thread_of_the_seconds_log_outlives_its_subscriber
+rc=0 49s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-3-
+rc=0 49s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-4-
+rc=0 50s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-5-
+== prints
+STORM seed=0 openings=21 fast=13 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=1 openings=16 fast=10 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=2 openings=14 fast=8 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=3 openings=23 fast=15 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=4 openings=20 fast=12 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=5 openings=24 fast=16 errs=[] n_errs=0 slow=[] n_slow=0
+ASK /profile?name=board s=4.21 code=200 b'{\n "ok": true,\n "msg": "profile board"\n}' trial why=None profile=board fps=30 rec=False
+ASK /profile?name=calibration s=3.29 code=409 b'{\n "ok": false,\n "msg": "camera calibration needs the board profile; finish the ball camera session first"\n}' trial why=None profile=ball fps=61 rec=False
+ASK /record?name=a&mode=plate&seconds=3 s=3.29 code=201 b'{\n "ok": true,\n "msg": "recording /tmp/pytest-of-root/pytest-234/test_what_is_asked_of_camd_mea0/board/a for 3 s (plate)' trial why=None profile=ball fps=60 rec=True
+ASK /record?name=b&mode=video&seconds=3 s=3.28 code=201 b'{\n "ok": true,\n "msg": "recording /tmp/pytest-of-root/pytest-235/test_what_is_asked_of_camd_mea0/board/b for 3 s (video)' trial why=None profile=ball fps=62 rec=True
+ASK /stop s=0.01 code=200 b'{\n "ok": true,\n "msg": "not recording"\n}' trial why=None profile=ball fps=48 rec=False
+== failures

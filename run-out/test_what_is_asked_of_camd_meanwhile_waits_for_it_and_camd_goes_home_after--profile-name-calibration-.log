@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ASK /profile?name=calibration s=3.29 code=409 b'{\n "ok": false,\n "msg": "camera calibration needs the board profile; finish the ball camera session first"\n}' trial why=None profile=ball fps=61 rec=False
+.
+1 passed in 7.72s
