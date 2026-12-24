@@ -48,6 +48,7 @@ cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
 cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
 cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
 cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
+en-4 cmd cloud/served-joined6 en-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-4.sh
 en-3 cmd cloud/served-joined5 en-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-3.sh
 en-2 cmd cloud/served-joined4 en-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-2.sh
 en-1 cmd cloud/served-joined4 en-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-1.sh
