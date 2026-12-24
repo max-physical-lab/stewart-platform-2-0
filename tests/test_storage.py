@@ -63,6 +63,18 @@ def test_a_moved_record_with_the_drive_unmounted_says_so_and_names_its_hash(tmp_
         storage.resolve("links/link-1.jsonl.raw.0", state, tmp_path / "gone")
 
 
+def test_a_record_the_ledger_knows_and_no_disk_holds_says_so_and_names_its_hash(tmp_path):
+    """#1905: it said that no ledger line names it, and sent the reader to check an id that was right."""
+    state, offload = tmp_path / "state", tmp_path / "offload"
+    state.mkdir()
+    offload.mkdir()
+    (state / "RETAINED.sha256").write_text(f"{_sha(b'c')}  tapes/c.tape.mcap\n")
+    assert storage.locate("tapes/c.tape.mcap", state, offload).where == "missing"
+    with pytest.raises(FileNotFoundError, match=f"{_sha(b'c')}.*backup") as e:
+        storage.resolve("tapes/c.tape.mcap", state, offload)
+    assert "check the id" not in str(e.value)
+
+
 def test_a_ledger_that_grew_is_read_again_and_a_path_outside_the_state_dir_is_refused(tmp_path):
     state = tmp_path / "state"
     state.mkdir()
