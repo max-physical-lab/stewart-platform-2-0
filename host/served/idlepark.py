@@ -164,13 +164,14 @@ class IdlePark:
         return {"in_s": round(max(0.0, self._wait() - (time.monotonic() - self.since))), "after_s": self._wait()}
 
     def _in_use(self, host) -> bool:
-        """A motion, a trial, a recording, a certification or a recalibration is under way (a paused script at rest is none, nor is its recording)."""
+        """A motion, a trial, a recording, a certification or a recalibration is under way (a paused script at rest is none, nor is its recording; nor is
+        a certification that was cancelled: it installs nothing, so it is no work that lifts a pin)."""
         live, paused = self.live, _paused(host.mode)
         return (
             not (paused or isinstance(host.mode, Hold))
             or live.trials.trial is not None
             or (live.recs.recording is not None and not paused)
-            or live.planning is not None
+            or (live.planning is not None and not live.planning.stopped)
             or live.recal.running
         )
 
