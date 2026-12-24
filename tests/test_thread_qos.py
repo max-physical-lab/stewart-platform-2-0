@@ -3,6 +3,7 @@ The class a thread asked for is not yet the priority it gets: in a process an ap
 
 import ctypes
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ pytestmark = [pytestmark, allowed(premise="QoS classes are macOS's: this host is
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PRIO_DARWIN_PROCESS = 4  # (<sys/resource.h>; 0 takes the process out of the background band)
 
 
 def _class(t: threading.Thread) -> int:
@@ -74,12 +76,14 @@ def test_after_install_threads_and_pool_workers_are_raised_a_low_one_keeps_its_c
     assert got == {"before": 0x15, "sim": 0x15, "main": 0x19, "thread": 0x19, "low": 0x15, "pool": 0x19}
 
 
-# Prints the priority of the main thread and of a new one, before and after the hook of argv[1], with argv[2] as the role asked for.
+# Prints the priority of the main thread and of a new one, before and after the hook of argv[1]; `refused`: with a role asked for that no process gets.
 PRIORITIES = """
 import sys, threading
 from core import threadqos
 
-got, threadqos.TASK_DEFAULT_APPLICATION = [], int(sys.argv[2])
+got = []
+if sys.argv[2] == "refused":
+    threadqos.TASK_DEFAULT_APPLICATION = 0  # (TASK_UNSPECIFIED)
 
 def both():
     got.append(threadqos.priority())
@@ -97,19 +101,24 @@ print(*got)
 @pytest.mark.parametrize(
     "kind, role, after, said",
     [
-        ("real", 7, "37", None),
-        ("real", 0, "31", "run at priority 31, not 37"),  # (TASK_UNSPECIFIED: macOS lets no process take it)
-        ("emu", 7, "31", None),
+        ("real", "given", "37", None),
+        ("real", "refused", "31", "run at priority 31, not 37"),
+        ("emu", "given", "31", None),
     ],
 )
 def test_the_class_holds_in_a_process_an_application_started_or_the_log_says_it_does_not(kind, role, after, said):
     """#1971, REAL 12-25: camd is started from Terminal (the camera's permission), and its threads ran at the default priority, 31, with the hook
     in: a hub's, which launchd starts, at 37. `taskpolicy -a` runs a program as an application; what that one starts is what Terminal starts."""
-    child = [sys.executable, "-c", PRIORITIES, kind, str(role)]
+    child = [sys.executable, "-c", PRIORITIES, kind, role]
     parent = [sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)", *child]
-    run = subprocess.run(["taskpolicy", "-a", *parent], cwd=ROOT, capture_output=True, text=True, timeout=60)
-    assert run.stdout.split() == ["31", "31", after, after], run.stderr
-    assert (said in run.stderr) if said else ("priority" not in run.stderr), run.stderr
+    # (it waits for the line: a job queued behind the bench runs in macOS's background band, 4 whatever is asked, and only a parent can take it out)
+    go = ["sh", "-c", 'read -r _ && exec taskpolicy -a "$@"', "sh", *parent]
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    with subprocess.Popen(go, cwd=ROOT, text=True, **pipes) as run:
+        os.setpriority(PRIO_DARWIN_PROCESS, run.pid, 0)
+        out, err = run.communicate("go\n", timeout=60)
+    assert out.split() == ["31", "31", after, after], err
+    assert (said in err) if said else ("priority" not in err), err
 
 
 def test_every_thread_of_camd_is_raised(monkeypatch):
