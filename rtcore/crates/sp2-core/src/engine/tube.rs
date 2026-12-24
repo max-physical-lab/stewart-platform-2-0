@@ -187,6 +187,7 @@ impl Tube {
         self.region = region;
         self.in_force = region.is_some();
         self.rho = region.map_or(RHO_MM_RAD, |r| r.rho());
+        self.aimed_rx_s = f64::NAN;
         self.reset(at);
     }
 
@@ -223,12 +224,12 @@ impl Tube {
         }
     }
 
-    /// The stream restarts at the pose `at`: the chain is that pose alone (the last certified pose, which the first target is certified from).
+    /// The stream restarts at the pose `at`: the chain is that pose alone (the last certified pose, which the first target is certified from). The
+    /// age stays the followed command's: a stream that has run out is aimed at nothing newer.
     pub fn reset(&mut self, at: &Pose) {
         self.pts[0] = self.coords(at);
         self.len = 1;
         self.aim_idx = 1;
-        self.aimed_rx_s = f64::NAN;
         self.outside = false;
         self.direct = false;
     }

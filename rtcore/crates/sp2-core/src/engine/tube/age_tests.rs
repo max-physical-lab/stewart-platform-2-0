@@ -37,7 +37,9 @@ fn the_age_of_the_aim_counts_from_when_its_vertex_was_received() {
 
     f.reset(xy(0.0, 0.0));
     tube.reset(&f.x);
-    assert!(tube.aim_age_s(14.0).is_nan(), "the chain starts over");
+    assert!(near(tube.aim_age_s(14.0), 2.0), "the same stream goes on");
+    tube.enter(&f.x, None);
+    assert!(tube.aim_age_s(14.0).is_nan(), "another stream");
     let up = |k: usize| xy(20.0, 10.0 * k as f64);
     let mut aimed = f.x;
     for k in 0..CHAIN_CAP + 10 {
