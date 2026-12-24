@@ -1,0 +1,1 @@
+{"tests": ["F2", "F4", "F6", "F8"], "seeds": [0, 1, 2], "truths": ["tennis"], "variants": {"roll": {"gain_max": 0}, "both": {}, "known": {"times": 1}}}

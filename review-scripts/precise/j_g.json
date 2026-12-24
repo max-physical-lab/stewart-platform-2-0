@@ -1,0 +1,1 @@
+{"tests": ["F9", "F10", "F11"], "seeds": [0, 1, 2, 3], "truths": ["tennis"], "variants": {"today": {"roll_max": 0}, "today .9": {"roll_max": 0, "give": 0.9}, "learnt": {}, "learnt .7": {"give": 0.7}, "learnt .9": {"give": 0.9}, "learnt 1.1": {"give": 1.1}}}
