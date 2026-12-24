@@ -224,7 +224,7 @@ class Safety:
                 self.chain.append(msg)
                 continue
             if msg[0] == "error" and (
-                msg[1] == "gate" or msg[1] in ("start", "stream") and msg[3:4] in ((), (self.wall.gen,))
+                msg[1] == "gate" or msg[1] in ("start", "stream") and msg[3:4] == (self.wall.gen,)
             ):
                 self.leave()  # this stream's start refused, a walk of it failed, or the gate gone
             self.replies.append(msg)
