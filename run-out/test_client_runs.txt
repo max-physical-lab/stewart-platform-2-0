@@ -1,0 +1,48 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........F...                                                             [100%]
+=================================== FAILURES ===================================
+_ test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked _
+
+fake = <class 'tests.client_box.Fake'>
+capsys = <_pytest.capture.CaptureFixture object at 0x7f1bf91355b0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_an_out_file_that_cannot_b0')
+
+    def test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked(fake, capsys, tmp_path):
+        doc = ended_with(capsys, ["runs", "tape", "x", "--out", str(tmp_path / "no" / "such" / "x.gz")], 64)
+        assert (
+            doc["error"]["code"] == "usage"
+            and "does not exist" in doc["error"]["message"]
+            and "no/such" in doc["error"]["message"]
+        )
+        locked = tmp_path / "ro"
+        locked.mkdir()
+        locked.chmod(0o500)
+        try:
+            assert (
+                "not writable"
+>               in ended_with(capsys, ["runs", "tape", "x", "--out", str(locked / "x.gz")], 64)["error"]["message"]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            )
+
+tests/test_client_runs.py:168: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7f1bf91355b0>
+argv = ['runs', 'tape', 'x', '--out', '/tmp/pytest-of-root/pytest-58/test_an_out_file_that_cannot_b0/ro/x.gz']
+code = 64
+
+    def ended_with(capsys, argv: list[str], code: int) -> dict:
+        """A command's end: the exit code and, last on stdout, the one document (#640)."""
+        capsys.readouterr()
+        with pytest.raises(SystemExit) as e:
+            cli.main(argv)
+>       assert e.value.code == code
+               ^^^^^^^^^^^^^^^^^^^^
+E       AssertionError
+
+tests/client_box.py:86: AssertionError
+----------------------------- Captured stdout call -----------------------------
+{"ok": false, "verb": "runs tape", "error": {"code": "connection", "message": "URLError: <urlopen error [Errno 111] Connection refused>"}}
+=========================== short test summary info ============================
+FAILED tests/test_client_runs.py::test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked
+1 failed, 11 passed in 0.66s

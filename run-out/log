@@ -1,0 +1,8 @@
+test_client_runs rc 1
+test_felix_recover rc 1
+test_repo_rules rc 0
+test_delivery_version rc 1
+test_agentbench_coverage rc 1
+test_park_fault rc 1
+test_balance_score_emu rc 0
+test_verbs rc 0

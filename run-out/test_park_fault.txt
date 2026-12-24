@@ -1,0 +1,96 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+_______ test_a_park_that_runs_its_course_still_returns_the_plan_once_off _______
+
+    def test_a_park_that_runs_its_course_still_returns_the_plan_once_off():
+        async def body() -> None:
+            async with emu_server(booted=True) as (c, _hub, live):
+                await asyncio.to_thread(_park_still_parks, f"http://127.0.0.1:{c.port}", live)
+    
+>       run(body(), timeout=300)
+
+tests/test_park_fault.py:151: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_park_fault.py:149: in body
+    await asyncio.to_thread(_park_still_parks, f"http://127.0.0.1:{c.port}", live)
+/usr/local/lib/python3.13/asyncio/threads.py:26: in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/concurrent/futures/thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_park_fault.py:127: in _park_still_parks
+    a.power("enable")
+host/client/api.py:387: in power
+    self.command({"type": "power", "action": action, **fields}, until, timeout)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.client.api.Client object at 0x7f74ae17e5d0>
+msg = {'type': 'power', 'action': 'enable'}
+until = <function Client.power.<locals>.<lambda> at 0x7f74ae025bc0>
+timeout = 5.0, stir = False
+
+    def command(
+        self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False
+    ) -> None:
+        """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
+        word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
+        if self.lost is not None:
+            raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
+        with self._cv:
+            mark = len(self._refused)
+    
+        def refusal() -> dict | None:
+            own_stop = msg.get("type") == "power" and msg.get("action") == "stop" and isinstance(msg.get("ask"), int)
+            return next(
+                (
+                    m
+                    for m in self._refused[mark:]
+                    if m.get("re") == msg.get("type") and (not own_stop or m.get("ask") == msg["ask"])
+                ),
+                None,
+            )
+    
+        self._call(self._ws.send_str(json.dumps(msg)))
+        done = self.wait_until(
+            lambda: refusal() is not None or (until is not None and until()),
+            timeout if until else SETTLE,
+            "an answer",
+            stir and until is not None,
+        )
+        with self._cv:
+            if (r := refusal()) is not None:
+>               raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"))
+E               host.base.refused.Refused: enable: the platform is moving (stop, let it come to rest)
+
+host/client/api.py:338: Refused
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T17:42:46.985+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_park_fault.py::test_a_park_that_runs_its_course_still_returns_the_plan_once_off
+1 failed, 2 passed in 47.38s

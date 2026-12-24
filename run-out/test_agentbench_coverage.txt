@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F..                                                                      [100%]
+=================================== FAILURES ===================================
+_________________ test_every_agent_verb_is_placed_exactly_once _________________
+
+    def test_every_agent_verb_is_placed_exactly_once():
+        tables = (coverage.COVERED, coverage.EXEMPT, coverage.GAP)
+        placed = [v for t in tables for v in t]
+        assert len(placed) == len(set(placed)), (
+            f"a verb is in two tables: {sorted(v for v in placed if placed.count(v) > 1)}"
+        )
+        missing = coverage.agent_verbs() - set(placed)
+>       assert not missing, (
+            f"new verb(s) with no task, exemption or planned task (evals/agentbench/coverage.py): {sorted(missing)}"
+        )
+E       AssertionError: new verb(s) with no task, exemption or planned task (evals/agentbench/coverage.py): ['rec.auto']
+E       assert not {'rec.auto'}
+
+tests/test_agentbench_coverage.py:16: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_agentbench_coverage.py::test_every_agent_verb_is_placed_exactly_once
+1 failed, 2 passed in 0.56s
