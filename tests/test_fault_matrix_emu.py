@@ -10,19 +10,23 @@ The fault is injected on the emulator's stdin (host/emu/emulator.py), which no a
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import io
 import json
-import subprocess
-import sys
 
 import pytest
 
+from host.client import cli
 from tests.realws import emu_server, run
 from tests.waiting import Budget
 
 pytestmark = pytest.mark.slow
 
 HURT_S = 1.5  # link s the fault stands before it is looked at
-HEAL_S = 20.0  # link s after the cause is removed for the machine to come back by itself (#626's window)
+HEAL_S = 20.0  # link s a command gets to show its end, and a machine that names no command to find its own way
+# link s after the cause is removed for the machine to come back by itself: past what the hub does alone, the supply fed again after its
+# off-dwell (3 s) and the drives' power-up (2.5 s). Of the cells here, a machine that comes back alone is back within 1 s.
+ALONE_S = 10.0
 STEPS = 14  # commands an agent gets: six reboots, a release, an enable and margin
 TRANSIENT = ("booting", "enabling", "clearing", "releasing", "stopping")  # states that end by themselves
 
@@ -44,13 +48,23 @@ CELLS: dict[str, tuple[list[str], list[str]]] = {
 }
 
 
+def _command(argv: list[str]) -> tuple[str, int]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            cli.main(argv)
+        except SystemExit as e:
+            return out.getvalue(), int(e.code or 0)
+    return out.getvalue(), 0
+
+
 async def client(port: int, command: str) -> dict:
-    """`python -m host.client --hub emu:<port> <command>`: the one document it ends with, and its exit code as `rc`."""
-    argv = [sys.executable, "-m", "host.client", "--hub", f"emu:{port}", *command.split(), "--full"]
-    p = await asyncio.to_thread(subprocess.run, argv, capture_output=True, text=True, timeout=180)
-    lines = p.stdout.strip().splitlines()
-    assert lines, f"{command}: no document (rc {p.returncode}): {p.stderr[-2000:]}"
-    return {**json.loads(lines[-1]), "rc": p.returncode}
+    """`host.client --hub emu:<port> <command>`, its command line run in this process on a thread (a process of its own spends over a
+    second importing, dozens of times a cell): the one document it ends with, and its exit code as `rc`."""
+    out, rc = await asyncio.to_thread(_command, ["--hub", f"emu:{port}", *command.split(), "--full"])
+    lines = out.strip().splitlines()
+    assert lines, f"{command}: no document (rc {rc})"
+    return {**json.loads(lines[-1]), "rc": rc}
 
 
 def healthy(s: dict) -> bool:
@@ -136,7 +150,7 @@ async def cell(name: str) -> dict:
         t0 = clock.now()
         # (a fault shows a moment after its cause: a cell that must stay healthy is watched a while, one that faulted the whole window)
         s = await settled(
-            port, clock, HEAL_S if not healthy(during) else 5.0, lambda s: not healthy(during) and healthy(s)
+            port, clock, ALONE_S if not healthy(during) else 5.0, lambda s: not healthy(during) and healthy(s)
         )
         alone = healthy(s)
         after = seen(s)
