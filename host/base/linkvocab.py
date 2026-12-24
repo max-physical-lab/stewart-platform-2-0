@@ -314,7 +314,7 @@ class FollowDiag:
     n: int
     leg: int
     end: int  # DIAG_ENDS
-    hold: int  # DIAG_HOLDS: what the end did with the leg
+    hold: int  # DIAG_HOLDS: what the end ordered for the leg (its F5 may reach the bus later: docs/hardware/controller-g474.md §10)
     t: float
     done: float
     command: float  # crank deg, as it stood at the fault before any hold
