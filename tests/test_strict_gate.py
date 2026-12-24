@@ -142,6 +142,21 @@ def test_one_run_judges_the_changes_scope_and_the_stale_listed_paths(monkeypatch
     assert "tools/pyright_scope.py" not in out
 
 
+def test_all_candidates_are_judged_in_one_basedpyright_run(monkeypatch, capsys):
+    """The candidates share one run: over the whole repo there are some 320, and one run each is more than an hour."""
+    runs: list[list[str]] = []
+
+    def fake_check(strict, targets, cfg):
+        runs.append(targets)
+        return {"tools/b.py": ["1: not strict (rule)"]}
+
+    monkeypatch.setattr(sg, "check", fake_check)
+    assert sg.check_candidates(["tools/a.py", "tools/b.py", "tools/c.py"], {}) is True
+    assert runs == [["tools/a.py", "tools/b.py", "tools/c.py"]]
+    err = capsys.readouterr().err
+    assert "tools/a.py passes strict" in err and "tools/c.py passes strict" in err and "tools/b.py" not in err
+
+
 def test_a_basedpyright_that_failed_itself_passes_nothing(monkeypatch):
     monkeypatch.setattr(
         sg.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(argv, 3, stdout="{}", stderr="bad config")
