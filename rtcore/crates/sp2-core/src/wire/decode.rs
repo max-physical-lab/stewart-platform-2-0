@@ -2,6 +2,7 @@
 
 use crate::LEGS;
 
+use super::diag::decode_diag;
 use super::framing::{MAX_FRAME, WireError, cobs_decode, crc16};
 use super::health::{decode_fan_tail, decode_health_body, decode_mpwr_tail};
 use super::msg::*;
@@ -27,7 +28,7 @@ fn read_text(b: &[u8], at: usize) -> Result<(String, usize), WireError> {
     Ok((s, end))
 }
 
-fn read_u16(b: &[u8], at: &mut usize) -> Result<u16, WireError> {
+pub(crate) fn read_u16(b: &[u8], at: &mut usize) -> Result<u16, WireError> {
     if *at + 2 > b.len() {
         return Err(WireError::new("truncated u16"));
     }
@@ -54,7 +55,7 @@ fn read_u32(b: &[u8], at: &mut usize) -> Result<u32, WireError> {
     Ok(v)
 }
 
-fn read_i64(b: &[u8], at: &mut usize) -> Result<i64, WireError> {
+pub(crate) fn read_i64(b: &[u8], at: &mut usize) -> Result<i64, WireError> {
     if *at + 8 > b.len() {
         return Err(WireError::new("truncated i64"));
     }
@@ -72,7 +73,7 @@ fn read_i64(b: &[u8], at: &mut usize) -> Result<i64, WireError> {
     Ok(v)
 }
 
-fn read_f32(b: &[u8], at: &mut usize) -> Result<f32, WireError> {
+pub(crate) fn read_f32(b: &[u8], at: &mut usize) -> Result<f32, WireError> {
     if *at + 4 > b.len() {
         return Err(WireError::new("truncated f32"));
     }
@@ -114,6 +115,7 @@ pub fn decode(raw: &[u8]) -> Result<WireMsg, WireError> {
         T_MOTION => decode_motion(p).map(WireMsg::Motion),
         T_MPWR => decode_mpwr_cmd(p).map(WireMsg::Mpwr),
         T_MPWRST => decode_mpwr_state(p).map(WireMsg::MpwrState),
+        T_FDIAG => decode_diag(p).map(|d| WireMsg::FollowDiag(Box::new(d))),
         _ => Err(WireError::new(format!("unknown frame type 0x{kind:02x}"))),
     }
 }

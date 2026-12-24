@@ -124,8 +124,8 @@ static void the_faulting_leg_is_held_after_its_diagnosis_the_others_at_once(void
     const char *e = strstr(w.log, "E leg 2: held after"); /* the console has the whole line */
     CHECK(e != NULL && strstr(e, want) != NULL && strstr(e, "0x32 -7 rpm") != NULL && strstr(e, "0x3E 0,") != NULL && strstr(e, "0x34 0x05 IN_1+OUT_1") != NULL);
     CHECK(strstr(e, "0x90 00 00 0B B8 01 00") != NULL && strstr(e, "no answer") == NULL && strstr(e, "(cap)") == NULL && strstr(e, "0x35 crank") != NULL);
-    snprintf(want, sizeof want, "command %.2f deg, read %.2f", w.f.leg[LEG].dg_cmd, w.f.leg[LEG].dg_read);
-    CHECK(strstr(e, want) != NULL && fabs(w.f.leg[LEG].dg_cmd - w.f.leg[LEG].dg_read) > 1.0); /* the command as it stood, not the read it was held at */
+    snprintf(want, sizeof want, "command %.2f deg, read %.2f", w.f.dg.cmd, w.f.dg.read);
+    CHECK(strstr(e, want) != NULL && fabs(w.f.dg.cmd - w.f.dg.read) > 1.0); /* the command as it stood, not the read it was held at */
 }
 
 /* no answer to any read: the hold goes out when the cap is reached (not before, not much later), and the line says every read was missing */

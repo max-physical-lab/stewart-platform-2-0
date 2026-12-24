@@ -2,6 +2,7 @@
 
 use crate::LEGS;
 
+use super::diag::encode_diag;
 use super::framing::{WireError, frame};
 use super::health::{encode_fan_tail, encode_health_body, encode_mpwr_tail};
 use super::msg::*;
@@ -31,7 +32,7 @@ fn to_f32_finite(v: f64) -> Result<f32, WireError> {
     Ok(f)
 }
 
-fn to_f32_opt_nan(v: f64) -> Result<f32, WireError> {
+pub(crate) fn to_f32_opt_nan(v: f64) -> Result<f32, WireError> {
     if v.is_nan() {
         return Ok(f32::NAN);
     }
@@ -71,6 +72,7 @@ pub fn encode(msg: &WireMsg) -> Result<Vec<u8>, WireError> {
         WireMsg::Status(s) => encode_status(s),
         WireMsg::Reply(r) => encode_reply(r),
         WireMsg::Health(h) => frame(T_HEALTH, &encode_health_body(h)?),
+        WireMsg::FollowDiag(d) => encode_diag(d),
     }
 }
 

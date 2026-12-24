@@ -106,8 +106,7 @@ void fw_supply(fw_t *f, double now, bool on) {
         l->offs = 0;
         l->drive = DV_OFF;
         l->want = WANT_NONE;
-        l->diag = 0;
-        l->hold_wait = false;
+        if (l->diag || l->hold_wait) fw_diag_close(f, i, DE_SUPPLY_OFF, DH_NOT_HELD);
         l->asked = NAN; /* (a request out: its reply, if one comes, is nobody's) */
         l->read_slot = l->rw0 = l->rw1 = INFINITY;
         l->reply_due = -INFINITY;

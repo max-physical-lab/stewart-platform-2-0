@@ -34,7 +34,7 @@ static void fail(fw_t *f, const char *why, bool trip, unsigned defer) {
      * ambiguous turn, left the legs rebooting beside it without an angle) */
     f->stop_settles = false; /* a new cause after a Stop: the fault stands until a Stop of its own */
     if (f->state == FW_FAULT || f->state == FW_CLEARING) {
-        fw_diag_end_all(f, "second fault"); /* a hold still waiting for its diagnosis goes out now */
+        fw_diag_end_all(f, DE_SECOND_FAULT); /* a hold still waiting for its diagnosis goes out now */
         fw_say(f, why);
         f->trip_only = f->trip_only && trip;
         f->relapse = true;
@@ -50,10 +50,7 @@ static void fail(fw_t *f, const char *why, bool trip, unsigned defer) {
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];
         command[i] = l->target;
-        if (!(defer >> i & 1)) continue;
-        l->dg_have = 0;
-        l->dg_cmd = (f->cfg.sign[i] * l->target / f->cfg.ratio + l->c) * (180.0 / M_PI); /* as it stood at the fault, before any hold */
-        l->dg_read = l->q * (180.0 / M_PI);
+        if (defer >> i & 1) fw_diag_open(f, i); /* (before any hold moves its target) */
     }
     f->state = FW_FAULT;
     f->has_fault = false;
