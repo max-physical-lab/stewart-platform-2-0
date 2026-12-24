@@ -1,0 +1,16 @@
+rc=0 alone-1
+rc=0 alone-2
+rc=0 alone-3
+rc=0 alone-4
+rc=0 four-1
+rc=0 four-3
+rc=0 four-4
+rc=0 four-2
+rc=0 four-5
+rc=0 four-6
+rc=0 four-7
+rc=0 four-8
+rc=0 tests/test_client_runs.py
+rc=0 tests/test_run_replaced.py
+rc=0 tests/test_real_scripts.py
+rc=0 tests/test_balltest_emu.py
