@@ -34,6 +34,7 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+srec-tear cmd cloud/served-record-tear srec-tear sh probe.sh $OUT
 srec-fin-emu cmd cloud/served-record-fold srec-fin-emu sh probe.sh $OUT emu
 srec-fin-unit cmd cloud/served-record-fold srec-fin-unit sh probe.sh $OUT unit
 bh-h2 cmd ball-give bh-h2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; printf 'H2 0\nH2 1\nH2 2\nH2 3\nH2 4\nH2 5\nH2 6\nH2 7\nH2 8\nH2 9\n' | xargs -P4 -L1 sh -c 'uv run python -m evals.balltests $0 --truth tennis:relief_seed=$1 --seeds $1-$1 -j 1 ${2:+--kf $2} > $OUT/$0-$1${2:+-quiet}.jsonl 2>> $OUT/err.txt'
