@@ -1,3 +1,5 @@
+lad-a cmd path-ladder lad-a uv run python -m evals.balltests F7 F8 F9 F10 F11 --seeds 0-3 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-b cmd path-ladder lad-b uv run python -m evals.balltests F12 F13 F14 F15 --seeds 0-3 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 tb-1 shard train-balance 1 8
 tb-2 shard train-balance 2 8
 tb-3 shard train-balance 3 8
