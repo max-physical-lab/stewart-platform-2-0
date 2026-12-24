@@ -23,6 +23,8 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+crl-stub1 cmd cloud/cr-life crl-stub1 sh crl/run.sh 4 tests/test_camera_life.py
+crl-emu1 cmd cloud/cr-life crl-emu1 sh crl/run.sh 4 tests/test_camera_life_emu.py
 le9-pas cmd cloud/law-edge-lab-9 le9-pas export PYTHONPATH=$PWD; uv run python lab/passive.py tennis,rand 40 > $OUT/pas.txt
 path-t0 cmd cloud/path-precise-lab3 path-t0 PYTHONPATH=. uv run python review-scripts/precise/trace.py F8 tennis:relief_seed=40 0 5 > $OUT/tab.txt 2>&1; tail -5 $OUT/tab.txt
 path-t1 cmd cloud/path-precise-lab3 path-t1 PYTHONPATH=. uv run python review-scripts/precise/trace.py F8 tennis:relief_seed=41 1 5 > $OUT/tab.txt 2>&1; tail -5 $OUT/tab.txt
