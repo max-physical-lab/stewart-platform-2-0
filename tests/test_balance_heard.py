@@ -26,7 +26,7 @@ from tests.test_plate_pose_history import LATE, STRIDE, P, Daemon, plate
 from tests.waiting import wait_until
 
 BALL = BALLS["tennis"]
-HOME = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
+LEVEL = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])  # where the plate stands as it is asked nothing
 
 
 class Rolling:
@@ -36,7 +36,7 @@ class Rolling:
     def __init__(self, rig, batch: int = 8, law=None) -> None:
         self.d, self.stands = Daemon(batch=batch, move=self.plate), math.inf
         self.cam = Camera(rig)
-        self.bal = Balance(law or (lambda t, est: np.zeros(6)), BALL.k, BALL.radius_mm, self.cam, lag=LAG, base=HOME)
+        self.bal = Balance(law or (lambda t, est: np.zeros(6)), BALL.k, BALL.radius_mm, self.cam, lag=LAG, base=LEVEL)
         self.x, self.v = np.array([20.0, -10.0]), np.zeros(2)
         self.on_way: deque[tuple[Frame, np.ndarray]] = deque()
         correct = self.bal.est.correct
@@ -227,7 +227,7 @@ class Held(Rolling):
     """The ball under the product's law, on a plate that follows what the law asks as the daemon's filter does (a critically damped one)."""
 
     def __init__(self, rig) -> None:
-        self.way, self.speed, self.asked = [HOME], np.zeros(6), HOME
+        self.way, self.speed, self.asked = [LEVEL], np.zeros(6), LEVEL
         law = Balancer(BALL.k, (0.0, 0.0, 60.0), 12.0, ControlSpec())
         law.shape(60.0, 9000.0)
         super().__init__(rig, law=law)

@@ -184,9 +184,9 @@ def test_a_ball_the_gate_calls_new_starts_the_filter_at_its_place(rig_json):
     """Corrected toward it from the last one's track, the filter would be between the two balls, at a speed neither has."""
     cam, golf = Camera(rig_json), BALLS["golf"]
     R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
-    home = np.array([0.0, 0, 30, 0, 0, 0])
-    bal = Balance(lambda t, est: np.zeros(6), golf.k, golf.radius_mm, cam, base=home, log=False)
-    host = host_stub(setpoint=home, belief=lambda t: (R, x, 0.0))
+    level = np.array([0.0, 0, 30, 0, 0, 0])
+    bal = Balance(lambda t, est: np.zeros(6), golf.k, golf.radius_mm, cam, base=level, log=False)
+    host = host_stub(setpoint=level, belief=lambda t: (R, x, 0.0))
     said = ["track"] * 20 + ["new"]
     bal.gate = SimpleNamespace(judge=lambda t, xy, height: said.pop(0))  # pyright: ignore[reportAttributeAccessIssue] — the gate's word is given
     for i in range(1, 22):
