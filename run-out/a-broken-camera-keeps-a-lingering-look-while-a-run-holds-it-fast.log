@@ -1,0 +1,27 @@
+.....................F
+=================================== FAILURES ===================================
+_________ test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run __________
+
+    def test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run():
+        """A reader's hold outlives its look by LINGER_S: on a broken subscription it would keep the next run and the next look off a new one."""
+        camd = Camd()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        _, _, look = tick(rs, HoldMode())
+        rs.linger(rs.hold(run=False))
+        run = rs.hold()
+        assert until(lambda: ticked(rs))
+        camd.drop()
+        assert until(lambda: rs.state == "dead") and rs.poll() == []
+        look()
+        run.release()
+>       assert rs.state == "idle"
+E       AssertionError: assert 'dead' == 'idle'
+E         
+E         - idle
+E         + dead
+
+tests/test_camera_lost.py:99: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 21 passed, 1 deselected in 8.98s

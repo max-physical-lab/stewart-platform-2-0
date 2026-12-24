@@ -1,0 +1,23 @@
+................F
+=================================== FAILURES ===================================
+____________ test_a_hold_is_released_once_however_many_ends_say_so _____________
+
+    def test_a_hold_is_released_once_however_many_ends_say_so():
+        camd = Camd()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        one, two = rs.hold(), rs.hold()
+        assert until(lambda: rs.sensor.phase == "live")
+        one.release()
+        one.release()
+>       assert rs.sensor.phase == "live", "the other holder's camera stays open"
+E       AssertionError: the other holder's camera stays open
+E       assert 'idle' == 'live'
+E         
+E         - live
+E         + idle
+
+tests/test_camera_hold.py:330: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 16 passed, 1 deselected in 8.64s
