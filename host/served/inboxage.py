@@ -6,7 +6,8 @@ is running is not stale (a certification may take 120 s, and its page is told wh
 thread that takes commands did not get to them, and the machine's own host-silence budget (FW_USB_QUIET) says how long a host may stay silent
 before the G474 stops trusting it. `Waiting.idle` is that: the time since the command was queued, less the time commands ran meanwhile.
 A start (a move, a script, a trial: not a power action) that waits when a `mode idle` or a Release comes after it is moot, as one a Stop came after is: the host holds, and
-the start would only install and be held (`ends`; the one that is certifying is cancelled with it, `queued`)."""
+the start would only install and be held (`ends`; the one that is certifying is cancelled with it, `queued`).
+A command that starts nothing and only ends something (the verb table's `only_ends`) is neither: late, it is still wanted."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import time
 from collections.abc import Callable
 
 from host.base.fwcfg import const
+from host.contract import verbs
 
 BOUND = const(
     "USB_QUIET"
@@ -75,13 +77,13 @@ class Waiting:
 
     def refusal(self, msg, policy) -> str:
         """Taken now: why a drive command (`policy.drives`: the types that move the machine) that waited idle past the bound, or that a `mode idle`
-        came after (a start), is not run; "" for any other. An urgent one (a Stop, a Release) is never refused: it is the one that must run whenever
-        the thread gets to it."""
+        came after (a start), is not run; "" for any other. One that starts nothing and only ends something (verbs.only_ends) is never refused:
+        it must run whenever the thread gets to it."""
         wait = self.idle(msg)
         with self._lock:
             moot = self._moot.pop(id(msg), "")
         kind = msg.get("type") if isinstance(msg, dict) else None
-        if kind not in policy.drives or policy.key(msg) in policy.urgent:
+        if kind not in policy.drives or verbs.only_ends(msg):
             return ""
         if moot:
             return f"superseded by {moot}: not run"

@@ -129,6 +129,7 @@ class Verb:
     urgent: bool = False  # around the queue (hwc Inbox)
     stop_now: bool = False  # a Stop: on its own thread at once, even while the command thread waits on a certification (host/served/reallive.py)
     stop: bool = False  # a stop for the page (hello `stop`): every page may send it and the gate never locks it (DV8); a stop is free and paused-ok
+    only_ends: tuple = ()  # it starts nothing, and ends motion, drive power or the use of the machine: ("*",) the whole row, (arg,) when it gives that argument, (arg, values) with those values of it. Such a command outlives its page and its wait (`only_ends` below)
     drives: bool = False  # dropped when an urgent one comes after it (type-level)
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
@@ -155,6 +156,9 @@ class Verb:
         assert not self.stop or (self.lease == "free" and self.paused_ok), (
             f"{self.type}.{self.action}: a stop is free and taken paused"
         )
+        assert not self.only_ends or (
+            self.lease == "lease" and (self.only_ends == ("*",) or self.only_ends[0] in {a.name for a in self.args})
+        ), f"{self.name}: only_ends is a leased row's ({self.only_ends!r}: '*', or one of its arguments and its values)"
         assert not self.observe or (self.lease == "free" and not (self.drives or self.stop or self.urgent)), (
             f"{self.name}: a read is free and moves nothing"
         )
@@ -208,6 +212,21 @@ def find(msg) -> Verb | None:
     if not isinstance(act, (str, type(None))):
         return None
     return _by_key().get((kind, act))
+
+
+def only_ends(msg) -> bool:
+    """Whether this command starts nothing and ends motion, drive power or the use of the machine (a stop, or the row's `only_ends`). Losing it
+    leaves the machine doing what it was sent to end, so the queue does not refuse it for a page that left (host/session/leasing.py run_refusal)
+    or for having waited (host/served/inboxage.py)."""
+    v = find(msg)
+    if v is None:
+        return False
+    if v.stop or v.only_ends == ("*",):
+        return True
+    if not v.only_ends:
+        return False
+    name, *values = v.only_ends
+    return name in msg and (not values or msg[name] in values[0])
 
 
 Handler = Callable[[Any, Any, dict], None]  # (live, page, msg): one admitted command; ValueError: refused

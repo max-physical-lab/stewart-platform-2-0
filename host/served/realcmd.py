@@ -217,7 +217,7 @@ def esp(live, page, msg: dict) -> None:
 
 def power_verb(live, page, msg: dict) -> None:
     """power.*: host/session/powerverb.py, the one handler; `motor` is answered to the asking page with the state the G474 answers."""
-    got = powerverb.power(live, msg)
+    got = powerverb.power(live, msg, page)
     if msg.get("action") == "stop" and (watch := live.planning) is not None:
         watch.cancel()  # (what is being certified would be refused at its install: the Stop frees the command thread now, not when the walk ends)
     if msg.get("action") == "enable":
@@ -406,8 +406,8 @@ REAL_HANDLERS = {
 
 def run(live, page, msg: dict) -> None:
     """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
-    the page that sent it may have left, or been taken over, while it waited behind a slow one. That refusal is in the session's log too:
-    a page that left hears no answer."""
+    the page that sent it may have left, or been taken over, while it waited behind a slow one (leasing.run_refusal says what runs even so).
+    That refusal is in the session's log too: a page that left hears no answer."""
     kind = msg["type"]
     try:
         if why := leasing.run_refusal(live, msg, page, live.policy):

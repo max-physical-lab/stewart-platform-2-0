@@ -1,5 +1,6 @@
 """#1868: a command that waited its turn runs only for the client that sent it, under the lease it was sent under (host/session/leasing.py
-run_refusal, asked by host/served/realcmd.py run). A Stop and a Release run whoever leads."""
+run_refusal, asked by host/served/realcmd.py run). One that only ends motion, drive power or the use of the machine (the verb table's `only_ends`)
+runs with its client gone too, unless another leads by then; a Stop runs whoever leads."""
 
 import contextlib
 import json
@@ -7,22 +8,51 @@ import threading
 from types import SimpleNamespace
 
 import pytest
+from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
-from host.contract.verbs import policy_for
+from host.contract.verbs import find, policy_for, rows
 from host.served import realcmd
+from host.served.realmove import Go
 from host.session import holding, leasing
+from host.session.host import Hold
 from tests.livestub import real_live, session_stub
 from tests.manualclock import ManualClock
-from tests.realws import SlowEnable, claimed_ws, emu_server, frame_where, next_msg, run, until
+from tests.realws import SlowEnable, claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
 
 LONG = {"type": "fw", "action": "log"}
 ENABLE = {"type": "power", "action": "enable"}
 RELEASE = {"type": "power", "action": "release"}
 STOP = {"type": "power", "action": "stop"}
+CLEAR = {"type": "power", "action": "clear"}
 CLAIM = {"type": "claim"}
+IDLE = {"type": "mode", "mode": "idle"}
 RECORD = {"type": "rec", "action": "start", "name": "x"}  # free: any page records
 A, B = 7, 9
+STARTS = [
+    ENABLE,
+    CLEAR,
+    {"type": "power", "action": "reboot", "leg": 2},
+    {"type": "power", "action": "motor", "state": "on"},
+    {"type": "mode", "mode": "balance"},
+    {"type": "park"},
+    {"type": "script", "action": "resume"},
+    {"type": "calrun", "action": "vision.follow", "on": True},
+    {"type": "fan", "action": "set", "level": 0.5},
+]
+ENDS = [
+    IDLE,
+    {"type": "mode", "mode": "move"},  # (a mode the host holds for: Go starts it)
+    {"type": "power", "action": "motor", "state": "off"},
+    RELEASE,
+    {"type": "script", "action": "pause"},
+    {"type": "calrun", "action": "vision.follow", "on": False},
+    {"type": "park", "after": 0},  # (the bench window's last word: the idle park, which comes anyway, now)
+]
+
+
+def words(msg: dict) -> str:
+    return " ".join(str(v) for v in msg.values())
 
 
 # ---- the rule, on the real admission, queue and lease; the handlers record ----
@@ -39,6 +69,15 @@ class Hub:
         monkeypatch.setattr(
             realcmd.verbs, "handler_for", lambda table, msg: lambda live, page, m: self.ran.append((page, dict(m)))
         )
+
+    def join(self, page: int, **query: str) -> None:
+        """`page` connects with this query: ?hold=<id> as `jobdesk real`'s clients do, ?role=gui as the playground does."""
+        app = {ALLOW: SimpleNamespace(own=lambda request: True)}
+        leasing.on_page(self.lease)(page, SimpleNamespace(app=app, query=query))
+
+    def leave(self, page: int) -> None:
+        self.lease.leave(page)
+        leasing.on_page(self.lease)(page, None)
 
     def send(self, page: int, msg: dict) -> None:
         assert self.lease.refuses(page, msg) is None
@@ -62,25 +101,14 @@ def hub(monkeypatch):
     return Hub(monkeypatch)
 
 
-@pytest.mark.parametrize(
-    "msg",
-    [
-        ENABLE,
-        {"type": "power", "action": "clear"},
-        {"type": "power", "action": "reboot", "leg": 2},
-        {"type": "power", "action": "motor", "state": "on"},
-        {"type": "mode", "mode": "idle"},
-        {"type": "fan", "action": "set", "level": 0.5},
-    ],
-    ids=lambda m: " ".join(str(v) for v in m.values()),
-)
+@pytest.mark.parametrize("msg", STARTS, ids=words)
 def test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_that_stayed(hub, msg):
     hub.send(A, dict(msg))
     hub.turn()
     assert hub.ran == [(A, msg)] and hub.logged == [], hub.said  # (as it was sent: nothing of the lease is left in it)
 
     hub.send(A, dict(msg))
-    hub.lease.leave(A)
+    hub.leave(A)
     hub.turn()
     assert len(hub.ran) == 1, f"it ran with its page gone: {hub.ran[1:]}"
     [why] = hub.refusals(A)
@@ -92,10 +120,10 @@ def test_a_command_whose_page_left_is_refused_and_recorded_and_runs_for_a_page_t
 
 def test_a_page_that_left_is_not_covered_by_the_one_that_took_the_free_lease(hub):
     hub.send(A, dict(ENABLE))
-    hub.lease.leave(A)
-    hub.send(B, {"type": "mode", "mode": "idle"})  # nobody held it: B's first command takes it
+    hub.leave(A)
+    hub.send(B, dict(IDLE))  # nobody held it: B's first command takes it
     hub.turn()
-    assert hub.ran == [(B, {"type": "mode", "mode": "idle"})]
+    assert hub.ran == [(B, IDLE)]
     assert "left" in hub.refusals(A)[0] and hub.refusals(B) == []
 
 
@@ -109,10 +137,64 @@ def test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_
     hub.send(A, dict(ENABLE))
     hub.take_over(B)
     hub.take_over(A)
-    hub.send(A, {"type": "mode", "mode": "idle"})  # sent under the lease A has now
+    hub.send(A, dict(CLEAR))  # sent under the lease A has now
     hub.turn()
-    assert hub.ran == [(A, {"type": "mode", "mode": "idle"})]
+    assert hub.ran == [(A, CLEAR)]
     assert len(hub.refusals(A)) == len(hub.logged) == 2
+
+
+def test_the_rows_that_only_end_something_are_the_ones_tried_here():
+    assert {v.name for v in rows() if v.only_ends} == {v.name for m in ENDS if (v := find(m)) is not None}
+
+
+@pytest.mark.parametrize("msg", ENDS, ids=words)
+def test_a_command_that_only_ends_something_runs_with_its_page_gone(hub, msg):
+    """What it was sent to end runs on without it: a certified move is not held because its page left (host/served/realhold.py watch)."""
+    hub.send(A, dict(msg))
+    hub.leave(A)
+    hub.turn()
+    assert hub.ran == [(A, msg)] and hub.refusals(A) == [] and hub.logged == []
+
+
+@pytest.mark.parametrize("msg", ENDS, ids=words)
+@pytest.mark.parametrize("how", ["took it over", "took it once free"])
+def test_a_command_that_only_ends_something_does_not_reach_into_another_pages_lease(hub, msg, how):
+    hub.send(A, dict(msg))
+    if how == "took it over":
+        hub.take_over(B)
+    else:
+        hub.leave(A)
+        hub.send(B, dict(CLAIM))
+    hub.turn()
+    assert hub.ran == [] and len(hub.refusals(A)) == len(hub.logged) == 1
+
+
+def test_a_hold_outlives_the_page_that_took_the_lease_and_left_too(hub):
+    hub.send(A, dict(IDLE))
+    hub.take_over(B)
+    hub.leave(B)
+    hub.turn()
+    assert hub.ran == [(A, IDLE)]
+
+
+@pytest.mark.parametrize("bench", ["its own", "none since", "another's"])
+def test_a_hold_whose_page_left_runs_under_its_own_bench_hold_and_not_under_anothers(hub, monkeypatch, tmp_path, bench):
+    """The clients of one bench window come and go, each with the window's id (`jobdesk real`): one that left was still the holder's."""
+    record = tmp_path / holding.FILE
+    monkeypatch.setattr(holding, "record_path", lambda: record)
+    holding.take(record, "h1", "me", "a window")
+    hub.join(A, hold="h1")
+    hub.send(A, dict(IDLE))
+    hub.leave(A)
+    if bench != "its own":
+        holding.release(record, "h1")
+    if bench == "another's":
+        holding.take(record, "h2", "somebody", "their window")
+    hub.turn()
+    if bench == "another's":
+        assert hub.ran == [] and "held by somebody" in hub.refusals(A)[0]
+    else:
+        assert hub.ran == [(A, IDLE)], hub.said
 
 
 def test_a_command_waiting_when_somebody_takes_the_bench_is_not_run(hub, monkeypatch, tmp_path):
@@ -148,19 +230,32 @@ def test_the_first_command_of_a_free_lease_runs_before_the_hub_has_said_whose_th
     assert hub.ran == [(A, ENABLE)], hub.said
 
 
+def test_a_command_taken_the_moment_it_is_queued_runs_too(hub, monkeypatch):
+    """The command thread may take it before the page's own thread does anything more: it is stamped before it is in the queue."""
+    put = hub.live.inbox.put
+
+    def put_and_taken(page, msg):
+        dropped = put(page, msg)
+        hub.turn()
+        return dropped
+
+    monkeypatch.setattr(hub.live.inbox, "put", put_and_taken)
+    hub.send(A, dict(ENABLE))
+    assert hub.ran == [(A, ENABLE)], hub.said
+
+
+def test_a_command_the_session_refuses_does_not_take_the_lease(hub):
+    hub.live.stops.admit("a Stop under way", ("power", "stop"), True, dict(STOP), frozenset())
+    hub.send(A, {"type": "mode", "mode": "balance"})
+    assert len(hub.refusals(A)) == 1 and hub.live.inbox.qsize() == 0
+    assert hub.lease.holder is None, "a page whose only command was refused leads"
+
+
 def test_a_free_command_in_the_queue_runs_for_a_page_that_never_led(hub):
     hub.send(A, dict(ENABLE))
     hub.send(B, dict(RECORD))
     hub.turn()
     assert hub.ran == [(A, ENABLE), (B, RECORD)] and hub.lease.holder == A and hub.logged == []
-
-
-@pytest.mark.parametrize("gone", ["left", "taken over"])
-def test_a_release_runs_whoever_leads_by_then(hub, gone):
-    hub.send(A, dict(RELEASE))
-    hub.lease.leave(A) if gone == "left" else hub.take_over(B)
-    hub.turn()
-    assert hub.ran == [(A, RELEASE)] and hub.refusals(A) == [] and hub.logged == []
 
 
 # ---- the same on the emulated machine, through the server's sockets ----
@@ -228,7 +323,7 @@ def test_emu_an_enable_whose_page_stayed_runs(monkeypatch):
         async with _long_command_running(monkeypatch) as (_, _, live, power, long, a, _):
             await _queue(a, live, ENABLE)
             long.end.set()
-            await until(lambda: live.session.status().state == "on", 30)
+            await frame_where(a, lambda f: f["host"]["power"]["state"] == "on")
             assert power.calls == ["enable"] and _not_run(live) == [] and live.idle.pinned is None
             await a.close()
 
@@ -249,6 +344,37 @@ def test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over(monk
             await until(lambda: power.calls == ["enable"])
             await a.close()
             await b.close()
+
+    run(go())
+
+
+def test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop(monkeypatch):
+    """The CLI's way: it sends `mode idle` and leaves, while the hub still runs another command (#1897)."""
+
+    async def go():
+        long = Long(monkeypatch)
+        async with emu_server(booted=True) as (c, hub, live):
+            a, _ = await claimed_ws(c, hub)
+            await enable_on(a, live)
+            home = list(live.session.ready()[0].home)
+            await a.send_str(json.dumps({"type": "move", "target": home, "speed": 0.05}))
+            await next_msg(a, "planned", timeout=90)
+            going = live.session.host.mode
+            assert isinstance(going, Go)
+            await until(lambda: going.t0 is not None, 60)
+            try:
+                await a.send_str(json.dumps(LONG))
+                await until(long.began.is_set)
+                await _queue(a, live, IDLE)
+                await a.close()
+                await until(lambda: hub.lease.holder is None)
+                assert live.session.host.mode is going, "a certified move runs on when its page leaves"
+            finally:
+                long.end.set()
+            await until(lambda: _not_run(live) or live.session.host.mode is not going, 30)
+            assert _not_run(live) == [] and isinstance(live.session.host.mode, Hold)
+            assert going.t0 is not None and live.session.clock.now() < going.t0 + going.plan.T, "it ended by itself"
+            assert live.session.status().state == "on"
 
     run(go())
 
