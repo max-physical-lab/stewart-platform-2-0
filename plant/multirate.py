@@ -454,7 +454,7 @@ def physics(
         tstep[0] = span / k
     for j in range(k):
         if ball:  # the drives' torque held; the air anew, the ball's breakaway and rolling resistance on top
-            rolling.substep(j, hits, qpos, qvel, B, HB, push, fb, grav, xfrc)
+            rolling.substep(j, hits, qpos, qvel, B, HB, push, fb, grav, xfrc, span / k)
         fired = ball and impact.strike(hits, qpos, qvel, cdim, xplate, B, HB, span / k, fb[9:15])
         if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (plant/gate.py)
             gate.update(
