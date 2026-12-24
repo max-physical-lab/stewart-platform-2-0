@@ -1,0 +1,8 @@
+.....................................F
+=================================== FAILURES ===================================
+E   assert (35 <= 5)
+/home/user/stewart-platform-2-0/tests/test_balance_heard.py:170: assert (35 <= 5)
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 37 passed in 4.74s

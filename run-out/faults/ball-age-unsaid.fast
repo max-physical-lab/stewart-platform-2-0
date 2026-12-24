@@ -1,0 +1,10 @@
+........................................................................ [ 32%]
+........................................................................ [ 64%]
+F
+=================================== FAILURES ===================================
+E   KeyError: 'pose_age_ms'
+/home/user/stewart-platform-2-0/tests/test_sense_ball.py:125: KeyError: 'pose_age_ms'
+=========================== short test summary info ============================
+FAILED tests/test_sense_ball.py::test_sense_says_how_far_the_nearest_command_is_where_the_plates_pose_is_worked_out_from_it
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 144 passed in 9.37s

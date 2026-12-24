@@ -1,0 +1,8 @@
+.............................F
+=================================== FAILURES ===================================
+E   IndexError: list index out of range
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:282: IndexError: list index out of range
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_once_the_link_time_is_back_the_tape_is_heard_again_and_nothing_from_before_it_was_lost
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 29 passed in 4.18s

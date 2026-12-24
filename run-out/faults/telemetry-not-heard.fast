@@ -1,0 +1,9 @@
+.................F
+=================================== FAILURES ===================================
+E   assert (0.9726499999988008 <= (((16 / 2) * 0.00125) + 1e-09))
+     +  where 0.9726499999988008 = max([0.07764999999897881, 0.08264999999897782, 0.08764999999897682, 0.09264999999897583, 0.09764999999897483, 0.10264999999897384, ...])
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:134: assert (0.9726499999988008 <= (((16 / 2) * 0.00125) + 1e-09))
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 17 passed in 4.36s

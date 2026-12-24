@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+passed   (none) [fast] 
+CAUGHT   hear-twice-before [fast] tests/test_heard.py::test_whatever_the_order_ticks_come_in_the_history_is_the_same
+CAUGHT   lost-time-for-good [fast] tests/test_plate_pose_history.py::test_once_the_link_time_is_back_the_tape_is_heard_again_and_nothing_from_before_it_was_lost
+CAUGHT   drain-no-reclock [fast] tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop
+CAUGHT   telemetry-not-heard [fast] tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks
+CAUGHT   brake-telemetry-angles [fast] tests/test_plate_pose_history.py::test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them
+CAUGHT   at-hole-old-end [fast] tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]
+CAUGHT   at-hole-age-of-the-first [fast] tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]
+CAUGHT   followed-first-order [fast] tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it
+CAUGHT   ask-never [fast] tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+CAUGHT   told-telemetry [fast] tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint
+CAUGHT   pose-no-lag [fast] tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time
+CAUGHT   blur-against-itself [fast] tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the
+CAUGHT   ball-age-unsaid [fast] tests/test_sense_ball.py::test_sense_says_how_far_the_nearest_command_is_where_the_plates_pose_is_worked_out_from_it
+passed   brake-reach-unread [fast] 
+passed   frame-input-telemetry [fast] 

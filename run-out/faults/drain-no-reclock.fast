@@ -1,0 +1,12 @@
+..............................F
+=================================== FAILURES ===================================
+E   assert False
+     +  where False = _waits_for(<contextlib._GeneratorContextManager object at 0x7f4648819b00>, mirror_host)
+     +    where <contextlib._GeneratorContextManager object at 0x7f4648819b00> = _link_in_a_batch(<test_plate_pose_history.Daemon object at 0x7f462fa409f0>)
+     +    and   mirror_host = <host.served.rtrun.RtRunner object at 0x7f462faf7110>.mirror_host
+     +      where <host.served.rtrun.RtRunner object at 0x7f462faf7110> = <test_plate_pose_history.Daemon object at 0x7f462fa409f0>.runner
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:320: assert False
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 30 passed in 4.14s

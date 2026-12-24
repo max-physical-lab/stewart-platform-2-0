@@ -1,0 +1,17 @@
+.........F
+=================================== FAILURES ===================================
+E   AssertionError: 4
+    assert ((array([1.31055989, 1.31055989, 1.31055989, 1.31055989, 1.31055989,\n       1.31055989]), -0.004999999999999893) is not None and -0.004999999999999893 == -0.005 ± 5.0e-09
+      
+      comparison failed
+      Obtained: -0.004999999999999893
+      Expected: -0.005 ± 5.0e-09 and np.float64(0.28486974895297434) < 0.005)
+     +  where np.float64(0.28486974895297434) = <built-in method max of numpy.ndarray object at 0x7fc68daf6550>()
+     +    where <built-in method max of numpy.ndarray object at 0x7fc68daf6550> = array([0.28486975, 0.28486975, 0.28486975, 0.28486975, 0.28486975,\n       0.28486975]).max
+     +      where array([0.28486975, 0.28486975, 0.28486975, 0.28486975, 0.28486975,\n       0.28486975]) = <ufunc 'absolute'>((array([1.31055989, 1.31055989, 1.31055989, 1.31055989, 1.31055989,\n       1.31055989]) - 1.0256901370370528))
+     +        where <ufunc 'absolute'> = np.abs
+/home/user/stewart-platform-2-0/tests/test_heard.py:108: AssertionError: 4
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was where it was asked to be]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 9 passed in 3.32s

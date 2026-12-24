@@ -1,0 +1,10 @@
+..........................F
+=================================== FAILURES ===================================
+E   assert 0.4659657795578293 < (1.1 * 0.06548674310042128)
+     +  where 0.4659657795578293 = max(<generator object test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them.<locals>.<genexpr> at 0x7f265a7739f0>)
+     +  and   0.06548674310042128 = min(<generator object test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them.<locals>.<genexpr> at 0x7f265a770d40>)
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:253: assert 0.4659657795578293 < (1.1 * 0.06548674310042128)
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 26 passed in 3.65s
