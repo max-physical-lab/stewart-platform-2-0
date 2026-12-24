@@ -141,7 +141,8 @@ def test_bootstrap_says_ready_only_in_a_clone_whose_gate_is_on(tmp_path, hooks, 
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name)
     fake.mkdir()
-    for tool in ("uv", "npm"):  # both succeed and write no setting: the products count as fresh, `prepare` did not take
+    # each succeeds and writes no setting: the products count as fresh, `prepare` did not take; a jobdesk is there (tests/test_bootstrap.py has none)
+    for tool in ("uv", "npm", "jobdesk"):
         (fake / tool).write_text("#!/bin/sh\nexit 0\n")
         (fake / tool).chmod(0o755)
     if hooks:
@@ -149,7 +150,7 @@ def test_bootstrap_says_ready_only_in_a_clone_whose_gate_is_on(tmp_path, hooks, 
     r = subprocess.run(
         ["sh", "tools/bootstrap.sh"],
         cwd=repo,
-        env=env | {"PATH": f"{fake}{os.pathsep}{env['PATH']}"},
+        env=env | {"PATH": f"{fake}{os.pathsep}{env['PATH']}", "SP2_JOBDESK": str(fake / "jobdesk")},
         capture_output=True,
         text=True,
     )
