@@ -205,7 +205,7 @@ def test_a_push_is_kept_on_the_tests_clock_and_judged():
     m.push(52.0 + 1.85, (150.0, 0.0))
     got = m.tested("done")
     assert got is not None and got["pushed"] == [(1.85, 150.0, 0.0)]
-    assert got["verdict"]["void"] == "push 1 gave the ball 0 mm/s of the 150 asked"
+    assert got["verdict"]["void"] == "push 1 gave the ball 0 mm/s of the 150 asked: too slow"
 
 
 def test_a_ball_test_that_never_began_says_so_and_a_plain_trial_is_no_test():

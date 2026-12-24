@@ -1,8 +1,9 @@
 """What each mode of the ball tests (control/balltests.py) measures of a run, from the camera's sightings, and its pass marks:
 
     G  every point reached within `arrive_s` and kept to the next order.
-    H  after every push the ball within BACK_MM of CENTRE inside BACK_S, and there until the next order. A push that was not made, or that gave the ball
-       less than PUSH_MIN of the speed asked, as the camera measured it, does not ask what the level is to ask: the run is void.
+    H  after every push the ball within BACK_MM of CENTRE inside BACK_S, and there until the next order. A push that was not made BACK_S before that, that
+       was let go of with the ball not at CENTRE, or that gave it less or more than the level's (`_unlike`), as the camera measured it from there on, does
+       not ask what the level is to ask: the run is void.
     F  the ball's distance from where the path has it be at each moment, over the whole program, no more than `off_mm`; how long the ball comes after the
        path is told and not judged. A push off the path is judged as one of H is, from the path instead of CENTRE.
 
@@ -18,12 +19,13 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from control.balltests import BACK_MM, BACK_S, CENTRE, PUSH_WAIT_S, Program, round_speed
+from control.balltests import BACK_MM, BACK_S, CENTRE, Program, round_speed
 from control.reference import Path
 
 from . import tracking
 
-PUSH_MIN = 0.75  # of the speed asked: a push that gave the ball less was not the level's
+PUSH_MIN, PUSH_MAX = 0.75, 1.5  # of the speed asked: a push that gave the ball less or more was not the level's
+PUSH_OWN = 50.0  # mm/s more than asked are the level's at any speed: so much an uneven ball at 50 mm/s gains by itself as it rolls (SIM, tennis ball)
 PRECISE_MM = (5.0, 10.0)  # mm rms off the path that `precision` reads the speed at
 SPEED_S = 0.12  # s of sightings a push's speed is read over (15 frames: their 0.5 mm of noise is 4 mm/s of it)
 
@@ -38,7 +40,8 @@ class Asked(NamedTuple):
 
 
 def read(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> Asked:
-    """The marks of the run whose ball was seen at `t` (s from the program's start), `xy` (mm), `pushed`: [(t, vx, vy)] of each push made."""
+    """The marks of the run whose ball was seen at `t` (s from the program's start), `xy` (mm), `pushed`: [(t, vx, vy)] of each push made, t when the ball
+    was let go of."""
     if p.pushes:
         return _pushes(p, t, xy, pushed)
     if p.path is not None:
@@ -77,21 +80,25 @@ def _pushes(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> As
     """H: one mark a push the program asked."""
     marks, void = [], None
     for n, (when, vx, vy) in enumerate(p.pushes, 1):
-        made = [q for q in pushed if when - 0.01 <= q[0] <= when + PUSH_WAIT_S + 0.1]
-        if not made:
-            void = void or f"push {n} was not made: the ball did not rest where it was to start"
-            continue
         until = min((m[0] for m in p.targets if m[0] > when), default=p.secs)
-        marks.append(_push(t, xy - CENTRE, float(made[0][0]), np.array([vx, vy]), until))
-        void = void or _weak(n, marks[-1])
+        made = [q for q in pushed if when - 0.01 <= q[0] <= until - BACK_S]
+        if not made:
+            void = void or f"push {n} was not made: the ball did not rest where it starts, or got to its speed too late"
+            continue
+        at = float(made[0][0])
+        marks.append(_push(t, xy - CENTRE, at, np.array([vx, vy]), until, at + SPEED_S))
+        void = void or _unlike(n, marks[-1])
     return Asked(marks, _given(marks), void)
 
 
-def _weak(n: int, one: dict[str, Any]) -> str | None:
+def _unlike(n: int, one: dict[str, Any]) -> str | None:
     """Why push `n` was not the level's (None: it was)."""
-    if one["mm_s"] is not None and one["mm_s"] >= PUSH_MIN * one["asked_mm_s"]:
+    given, asked = one["mm_s"], one["asked_mm_s"]
+    if given is None:
+        return f"push {n} was let go of with the ball not where it was to go through"
+    if PUSH_MIN * asked <= given <= max(PUSH_MAX * asked, asked + PUSH_OWN):
         return None
-    return f"push {n} gave the ball {one['mm_s']} mm/s of the {one['asked_mm_s']:g} asked"
+    return f"push {n} gave the ball {given} mm/s of the {asked:g} asked: too {'slow' if given < asked else 'fast'}"
 
 
 def _given(marks: list[dict[str, Any]]) -> dict[str, Any]:
@@ -99,10 +106,12 @@ def _given(marks: list[dict[str, Any]]) -> dict[str, Any]:
     return {"pushes": [{k: m[k] for k in keep} for m in marks]}
 
 
-def _push(t: np.ndarray, off: np.ndarray, at: float, v: np.ndarray, until: float) -> dict[str, Any]:
-    """The push ordered at `at` to send the ball through where it is to stay (`off`: mm from there) at `v`, and what the ball did until the next order: `mm_s`
-    the most speed it had that way as it went through; from there on `out_mm` the farthest off and `back_s` when it was back for good. None of them: it did
-    not go through."""
+def _push(
+    t: np.ndarray, off: np.ndarray, at: float, v: np.ndarray, until: float, by: float = math.inf
+) -> dict[str, Any]:
+    """The push made at `at` to send the ball through where it is to stay (`off`: mm from there) at `v`, and what the ball did until the next order: `mm_s`
+    the most speed it had that way from when it went through (a speed: over the SPEED_S about its moment); from there on `out_mm` the farthest off and
+    `back_s` when it was back for good. None of them: it did not go through, not by `by`."""
     asked = math.hypot(*v)
     way = off @ (v / asked)
     past = (t >= at) & (t < until) & (way >= 0)
@@ -116,12 +125,12 @@ def _push(t: np.ndarray, off: np.ndarray, at: float, v: np.ndarray, until: float
         "out_mm": None,
         "back_s": None,
     }
-    if not past.any():
+    if not past.any() or t[past.argmax()] > by:
         return out
     through = float(t[past.argmax()])
     given = [
         float(np.polyfit(t[w], way[w], 1)[0])
-        for s in t[(t >= through - SPEED_S) & (t <= through + SPEED_S)]
+        for s in t[(t >= through - SPEED_S / 2) & (t <= through + SPEED_S)]
         if (w := (t >= s) & (t <= s + SPEED_S)).sum() > 2
     ]
     after = (t >= through) & (t < until)
@@ -152,7 +161,7 @@ def _followed(p: Program, path: Path, t: np.ndarray, xy: np.ndarray) -> Asked:
         _push(t, off, k.at - k.over / 4, np.array([k.vx, k.vy]), until)
         for k, until in zip(path.kicks, ends, strict=True)
     ]
-    void = next((why for n, one in enumerate(pushes, 1) if (why := _weak(n, one))), None)
+    void = next((why for n, one in enumerate(pushes, 1) if (why := _unlike(n, one))), None)
     return Asked([*pushes, *marks], {"path": score, **_given(pushes)}, void)
 
 
@@ -187,8 +196,8 @@ def precision_said(of: list[dict[str, Any]]) -> str:
 
 
 def stretch(p: Program, f: dict[str, Any]) -> tuple[float, float]:
-    """(from, to) s of the program that the failure `f` is about. A point not kept and a ball not back from a push: from that order to the next one. At
-    the rail, and farthest off a path: the BACK_S up to it, in which a law that works puts a ball right again."""
+    """(from, to) s of the program that the failure `f` is about. A point not kept: from that order to the next one; a ball not back from a push: from
+    its let-go to the next order. At the rail, and farthest off a path: the BACK_S up to it, in which a law that works puts a ball right again."""
     at = f["at_s"]
     if f["why"] in ("rail", "off"):
         return at - BACK_S, at

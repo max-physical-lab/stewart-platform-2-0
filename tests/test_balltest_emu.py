@@ -100,7 +100,8 @@ def test_the_host_pushes_the_ball_itself_and_the_tape_has_the_push():
     ((when, vx, vy),) = program("H2", 1).pushes
     read, data = ballrun.analyse(str(file), cam, rig, BALLS["tennis"].radius * 1000)
     (one,) = read.doc["test"]["pushes"]
-    assert read.doc["test"]["ok"] and one["at_s"] == pytest.approx(when, abs=0.6) and 75 <= one["mm_s"] <= 150, one
+    assert read.doc["test"]["ok"] and 75 <= one["mm_s"] <= 150, one
+    assert 0.9 <= one["at_s"] - when <= 2.1, "let go of after its 90 mm at 100 mm/s"
     ((_, speed),) = data.pushed
     assert speed == pytest.approx(math.hypot(vx, vy)) and "steps" not in read.doc
 
