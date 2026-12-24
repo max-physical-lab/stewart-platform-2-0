@@ -31,6 +31,7 @@ from core import paths
 from core.units import G_M
 from host.base import tracking
 from host.base.balljudge import judge, said
+from host.base.ballmarks import precision
 from host.served.recvideo import camd_name
 from host.tapes import tape
 from host.tapes.runlog import RunLog
@@ -349,7 +350,7 @@ def _oldest(doc: dict[str, Any]) -> float | None:
 def _tests(verdicts: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """By test: the runs, how many passed, were void, what is said of each that failed, and how those not void kept to the path, where it has one."""
     out = {}
-    for name in sorted({v["test"] for v in verdicts}):
+    for name in sorted({v["test"] for v in verdicts}, key=lambda test: (test[0], int(test[1:]))):
         of = [v for v in verdicts if v["test"] == name]
         void, ok = sum(v["void"] is not None for v in of), sum(v["ok"] for v in of)
         out[name] = {"runs": len(of), "passed": ok, "void": void, "failed": [v["said"] for v in of if "fail" in v]}
@@ -363,10 +364,13 @@ def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
     ev, moves, held = _every(docs, "pushes"), _every(docs, "steps", "each"), _every(docs, "stalls")
     clean = [s for s in moves if s["outside_at_s"] is None]
     rested = _known(ev, "back_s")
+    tests = _tests([d["test"] for d in docs if "test" in d])
+    rms = {name: of["path"]["rms_mm"]["median"] for name, of in tests.items() if of.get("path", {}).get("rms_mm")}
     return {
         "runs": len(docs),
         "rail": tracking.rail_totals([d["rail"] for d in docs]),
-        "tests": _tests([d["test"] for d in docs if "test" in d]),
+        "tests": tests,
+        **({"precision": precision(rms)} if rms else {}),
         "seen_pct": [d["seen_pct"] for d in docs],
         "detector_jumps": sum(d["detector_jumps"] for d in docs),
         "lag_max_ms": [_oldest(d) for d in docs],
