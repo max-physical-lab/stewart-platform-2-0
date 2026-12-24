@@ -297,7 +297,15 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
                 in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
             )
             await until(lambda: isinstance(s.host.mode, Hold), 60)
-            await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+            import time as _t
+            log, t9 = s.machine.log, _t.time()
+            print("DIAG at hold", np.round(s.host.setpoint - mode.base, 3).tolist(), "ending", mode.ending, mode.levelling, mode.levelled, "t", round(s.host.t - trial.t0, 2), "held", log.events("watchdog_hold"), "late", log.events("rt_stream_expired"))
+            try:
+                await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
+            except AssertionError:
+                print("DIAG stuck", np.round(s.host.setpoint - mode.base, 3).tolist(), s.host.mode, s.runner.tripped, "held", log.events("watchdog_hold"), [e for e in log.events() if e.get("what") not in (None,)][-12:] if False else "")
+                raise
+            print("DIAG level after", round(_t.time() - t9, 3))
             assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"
             await a.close()
 
