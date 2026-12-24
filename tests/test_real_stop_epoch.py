@@ -97,7 +97,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     live.started_by, live.recs.recording, live.wall = (
         None,
         None,
-        SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None),
+        SimpleNamespace(mode=None, anchor=lambda *a: None, feed=lambda *a: None, stream=lambda t: None),
     )
     live.trials.trial, live.trials.meter, live.trials.mark, live.trials.sig = None, None, None, "none"
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
