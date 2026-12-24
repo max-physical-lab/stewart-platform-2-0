@@ -1,3 +1,5 @@
+path-cliF cmd cloud/mode-path-check path-cliF TESTS=F1 sh review-scripts/path/f1cli.sh $OUT
+path-cliL cmd cloud/path-ladder-check path-cliL TESTS="F18 F1 F10 F12" sh review-scripts/ladder/f1cli.sh $OUT
 path-cli cmd cloud/mode-path-check path-cli sh review-scripts/path/f1cli.sh $OUT; sh review-scripts/path/red.sh $OUT
 path-ladlint cmd path-ladder path-ladlint npm run lint > $OUT/lint.txt 2>&1
 tb-lint5 cmd train-balance tb-lint5 npm run lint
