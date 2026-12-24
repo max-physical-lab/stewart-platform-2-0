@@ -15,7 +15,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from core import paths
+from core import cpuuse, paths
 from kin.tilt import TiltCone
 from host import jsonlog
 from host.base import stallctx
@@ -270,7 +270,7 @@ class RtMachine:
         self.daemon_tube_overflow = 0
         self._health_lock = threading.Lock()
         self._health = LinkWatch(self.log)
-        self._thermal = stallctx.thermal()  # read as each daemon stall arrives: the level then
+        self._thermal = cpuuse.thermal()  # read as each daemon stall arrives: the level then
         # a held silence of the link reader asks for the machine's picture here (`thread_hold`), as StallWatch asks its snapshot (#1272)
         self._snapshot = stallctx.Snapshot(self._stall_context)
         # the stop outcomes heard (`stop_outcome`, #1303): close() waits for the one of its own stop before the daemon ends

@@ -159,5 +159,7 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
     finally:
         set_class(main)
         threading.setprofile(None)
-    names = {"MainThread", "grab", "work", "png", "watch", "uds-serve", "uds", "vision"}
+    # ("ball-seconds" writes one line a second, but it takes the sensor's lock and the GIL for it: at a lower class it would wait for a core
+    # with them in hand, and the detector would wait for it)
+    names = {"MainThread", "grab", "work", "png", "watch", "uds-serve", "uds", "vision", "ball-seconds"}
     assert got == dict.fromkeys(names, 0x19)
