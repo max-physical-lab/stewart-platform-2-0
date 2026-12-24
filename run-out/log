@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798141884-12of33, 8 parts
+ok  tests/test_stopnote.py 15.6 s 1072 MB
+ok  tests/test_session_freed_emu.py 18.6 s 839 MB
+ok  tests/test_affected.py 6.7 s 289 MB
+ok  tests/test_relabel_origin.py 4.1 s 342 MB
+ok  tests/test_rtclient_ref_race.py 2.6 s 313 MB
+cloudgreen: took 1798141884-19of33, 10 parts
+ok  tests/test_emu_reply_bus.py 5.2 s 234 MB
+ok  tests/test_hold_hub.py 36.6 s 1286 MB
+ok  tests/test_sim_restart_enable_emu.py 38.1 s 844 MB
+cloudgreen: 8 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-12of33
+ok  tests/test_session_ready.py 26.8 s 595 MB
+ok  tests/test_sim_stack_parity.py 36.5 s 934 MB
+ok  tests/test_fault_pairs_emu.py 49.9 s 1083 MB
+ok  tests/test_rtclient_board_fw.py 5.1 s 362 MB
+ok  tests/test_keeper_winddown.py 52.8 s 1269 MB
+ok  tests/test_rtrun_trip_doubt.py 2.6 s 311 MB
+ok  tests/test_rotation_alarm.py 15.0 s 630 MB
+cloudgreen: took 1798141884-26of33, 10 parts
+ok  tests/test_recalibrate.py 7.6 s 318 MB
+ok  tests/test_remote_sensor.py 4.6 s 246 MB
+ok  tests/test_zeros_eval_hook.py 4.4 s 173 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-19of33
+ok  tests/test_real_client.py 31.7 s 1049 MB
+ok  tests/test_zerocheck.py 35.3 s 551 MB
+ok  tests/test_rtclient_stop_rows.py 6.3 s 343 MB
+ok  tests/test_private_reach_ratchet.py 1.8 s 267 MB
+ok  tests/test_single_source.py 3.5 s 286 MB
+ok  tests/test_command_age_emu.py 49.7 s 1309 MB
+ok  tests/test_envvars.py 2.0 s 242 MB
+ok  tests/test_heldout_gate.py 3.1 s 173 MB
+ok  tests/test_rezero.py 23.4 s 553 MB
+ok  tests/test_balance_ending_emu.py 58.3 s 1087 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-26of33
+cloudgreen: the cores were 83 % busy, memory peaked at 2.2 GB
