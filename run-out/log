@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 20 of the 20 files train-balance2 reaches, 4 at a time
+ok  tests/test_cite_guard_docs.py 6.1 s, 0 skipped
+ok  tests/test_durable.py 4.8 s, 0 skipped
+ok  tests/test_entrypoints.py 1.9 s, 0 skipped
+ok  tests/test_envelope_contract.py 29.7 s, 0 skipped
+ok  tests/test_envvars.py 1.9 s, 0 skipped
+ok  tests/test_getattr_ratchet.py 1.9 s, 0 skipped
+ok  tests/test_hub_startup_heavy_imports.py 3.2 s, 0 skipped
+ok  tests/test_import_cycles.py 1.6 s, 0 skipped
+ok  tests/test_imports.py 9.3 s, 0 skipped
+ok  tests/test_jitcache_guard.py 1.7 s, 0 skipped
+ok  tests/test_lazy_imports.py 2.0 s, 0 skipped
+ok  tests/test_one_implementation.py 2.0 s, 0 skipped
+ok  tests/test_private_reach_ratchet.py 1.6 s, 0 skipped
+ok  tests/test_real_no_sim_imports.py 4.6 s, 0 skipped
+ok  tests/test_removed_keys.py 6.9 s, 0 skipped
+ok  tests/test_repo_rules.py 8.8 s, 0 skipped
+ok  tests/test_script_pause.py 2.7 s, 0 skipped
+ok  tests/test_single_source.py 3.5 s, 0 skipped
+ok  tests/test_verbs_parity.py 3.3 s, 0 skipped
+ok  tests/test_wallclock_rules.py 2.3 s, 0 skipped
+cloudgreen: 20 not red, 0 red []; pushed cloud/green-train-balance2-1of1 696522e8e
