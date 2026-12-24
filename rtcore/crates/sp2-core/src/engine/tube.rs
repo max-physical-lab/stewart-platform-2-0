@@ -548,4 +548,31 @@ mod tests {
             }
         }
     }
+
+    /// Two stops can be made together when what they owe of the cranks is within the budget, to rounding, though each could be made alone.
+    #[test]
+    fn stops_are_payable_together_up_to_the_budget() {
+        let gains = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
+        for said in [None, Some(gains)] {
+            let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
+            let mut f = PoseFilter::with_spacing_window(lo, hi);
+            f.follow_with(said);
+            let payable = [
+                (0.95, true),
+                (1.0 + 0.5 * BUDGET_EQUALITY, true),
+                (1.05, false),
+            ];
+            for (share, payable) in payable {
+                let mut to = [0.0; LEGS];
+                for axis in [3, 4] {
+                    let mut unit = [0.0; LEGS];
+                    unit[axis] = 1.0;
+                    let a = 0.5 * share * f.limits.budget / f.crank_accel_est(&unit);
+                    f.v[axis] = 30.0;
+                    to[axis] = 30.0 * 30.0 / (2.0 * a) - 1e-10;
+                }
+                assert_eq!(can_stop_at(&f, &to, 1.0 / 800.0), payable, "{share}");
+            }
+        }
+    }
 }
