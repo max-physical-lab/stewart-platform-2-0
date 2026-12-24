@@ -270,7 +270,7 @@ pub fn run_serial_thread(
     let mut probes = ProbeSeqs::default();
     let mut backoff_ms = RECONNECT_MIN_MS;
     let mut connected_before = false;
-    // Preserve the uplink baseline when reopening the pipe. A late burst is not
+    // The uplink baseline: every connection starts its own (`begin_status_clock`). Within one, a late burst is not
     // a new offset, however large; only a backwards board clock starts it over.
     let mut status_clock = ClockModel::new(RISE, f64::INFINITY);
     // The stop still owed to the board. It outlives the link: see `StopOwed` (#1425).

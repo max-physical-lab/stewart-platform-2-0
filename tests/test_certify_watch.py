@@ -90,6 +90,18 @@ def test_a_stop_before_the_call_attaches_cancels_it_on_attach():
     assert fw.cancelled == [5], "a call that attaches after a Stop is cancelled at once"
 
 
+def test_a_start_that_ends_leaves_the_watch_of_one_that_began_meanwhile():
+    """The idle park's Go is certified on a thread of its own. When it ends, a Stop must still find the start that a person made beside it."""
+    live = cast(Any, SimpleNamespace(planning=None))
+    parks, persons = certify.Watch({"kind": "move", "name": "park"}), certify.Watch({"kind": "move", "name": "move"})
+    park = certify.certifying(live, parks)
+    park.__enter__()
+    with certify.certifying(live, persons):
+        park.__exit__(None, None, None)
+        assert live.planning is persons
+    assert live.planning is None
+
+
 # ---- a Stop during a certification: the worker call is cancelled, nothing it certified is installed, no half state is left ----
 
 
