@@ -778,3 +778,10 @@ pp1-k9 cmd cloud/path-precise-lab6 pp1-k9 PYTHONPATH=. uv run python review-scri
 pp1-k10 cmd cloud/path-precise-lab6 pp1-k10 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/k10.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 pp1-k11 cmd cloud/path-precise-lab6 pp1-k11 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/k11.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 pp1-k12 cmd cloud/path-precise-lab6 pp1-k12 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/k12.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
+pp1-m0 cmd cloud/path-precise-lab7 pp1-m0 sh review-scripts/precise/mut4.sh $OUT 0
+pp1-m1 cmd cloud/path-precise-lab7 pp1-m1 sh review-scripts/precise/mut4.sh $OUT 1
+pp1-m2 cmd cloud/path-precise-lab7 pp1-m2 sh review-scripts/precise/mut4.sh $OUT 2
+pp1-m3 cmd cloud/path-precise-lab7 pp1-m3 sh review-scripts/precise/mut4.sh $OUT 3
+pp1-m4 cmd cloud/path-precise-lab7 pp1-m4 sh review-scripts/precise/mut4.sh $OUT 4
+pp1-m5 cmd cloud/path-precise-lab7 pp1-m5 sh review-scripts/precise/mut4.sh $OUT 5
+pp1-same cmd cloud/path-precise-lab7 pp1-same sh review-scripts/precise/same.sh $OUT 0f6bad84c91ff99faef1bc04fd3f367bb8ce190b
