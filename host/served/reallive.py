@@ -273,15 +273,7 @@ class RealLive:
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
         with self.swap:  # the whole swap, the check, the new try and its start: one step against shutdown, which sets `_closed` under this lock
-            try:  # (a recording under way is written with what it has: its worker is the old session's; best effort, as in the shutdown)
-                realsessionrec.finish(self, "closed")
-            except Exception as e:  # noqa: BLE001 (said, not raised: the swap and the port's release below still follow)
-                jsonlog.event(
-                    _LOG,
-                    logging.ERROR,
-                    "recording_end_failed",
-                    f"demote: ending the recording failed: {type(e).__name__}: {e}",
-                )
+            realhold.close(self)
             old, cur_spec = self._active
             absent = Session.absent(why, cause, twin=self.twin)
             with self.cal_publication:
@@ -606,10 +598,13 @@ class RealLive:
                     # playback's frames say how far into it they are
                     recording.meta["script_t0"] = mode.t0 + mode.home.T
                     recording.meta["script_T"] = mode.script.duration
+            what = "park" if isinstance(mode, realmove.Go) and mode.park else mode.label
+            why = f"a {what} took its place"
+            self.make_way(s, why, given)
             if recording is not None:
                 realsessionrec.yield_auto(self, recording, given)
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self), ball=self.opening.ball)
-            cut(h, f"a {mode.label} took its place")
+            cut(h, why)
             h.mode, self.started_by, self.recs.recording = (
                 mode,
                 page,
@@ -620,6 +615,9 @@ class RealLive:
             self.started_hold = (
                 s.machine.motion_hold()
             )  # (a run asked for during a hold is its explicit end: realhold.broken)
+
+    def make_way(self, s, why: str, given: list) -> None:
+        realhold.make_way(self, s, why, given)
 
     def check_install(self, s, page, since, epoch: int | None, watch: certify.Watch | None) -> None:
         """What the start of a move, a script, a stream or a trial by `page` was let through on, looked at again where its mode replaces the hold, under

@@ -3,15 +3,18 @@
 On the Mac, in the branch's checkout, with everything committed:
 
     uv run python -m source.cloudgreen ask [--machines 8]     push the branch and ask for its verdict: the tests it reaches (source/affected.py, the
-                                                              gate's own selection; timing files stay with `jobdesk timing`) that nothing has judged
-                                                              yet, and the push gate, cut into shares (source/cloudplan.py) on the branch cloud/gate
+                                                              gate's own selection; timing files stay with `jobdesk timing`) and the page tests
+                                                              that nothing has judged yet, and the push gate, cut into shares
+                                                              (source/cloudplan.py) on the branch cloud/gate
     uv run python -m source.cloudgreen status                 what is judged, what is red, what is missing, and the time since `ask`
-                                                              (exit 0: all green; 1: something is red; 3: not finished)
+                                                              (exit 0: all green; 1: something is red; 3: not finished;
+                                                              4: origin did not answer)
 
 and what tools/ship.sh asks:
 
-    uv run python -m source.cloudgreen left <branch> <test files>     those with no green verdict (source/cloudverdict.py), those with a test the
-                                                                      machine skipped, and those that what changed since the tested commit reaches
+    uv run python -m source.cloudgreen left <branch> <test files>     those with no green verdict (source/cloudverdict.py) and those that what
+                                                                      changed since the tested commit reaches; of the others the tests that
+                                                                      the machine skipped, as <file>::<test>
     uv run python -m source.cloudgreen lint <branch>                  exit 0 when the push gate ran green on these commits
     uv run python -m source.cloudgreen note <branch> <test files>     keeps, in this repository only, what ship itself ran green
 
@@ -30,6 +33,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import pages
 from .affected import DEPTH, git, select
 from .closure import ROOT
 from .cloudplan import CORES, LINT, LINT_S, Part, deal, learn, parts, predict, shares
@@ -50,7 +54,7 @@ from .cloudverdict import (
     remove,
     verdict,
 )
-from .cloudwork import GATE, Share, at_gate, machine, names, run, work
+from .cloudwork import GATE, Share, at_gate, machine, names, origin, run, work
 
 TIMING = re.compile(r"^pytestmark = pytest\.mark\.timing", re.M)  # tools/ship.sh sends these files to `jobdesk timing`
 ASKED = 8  # commits the gate's branch lists at most, newest first
@@ -62,7 +66,9 @@ def base() -> str:
 
 
 def reached() -> list[str]:
-    return [f for f in select(f"{base()}..HEAD", depth=DEPTH) if not TIMING.search((ROOT / f).read_text())]
+    """What tools/ship.sh runs before the merge: the pytest files the branch reaches, and every page test."""
+    files = [f for f in select(f"{base()}..HEAD", depth=DEPTH) if not TIMING.search((ROOT / f).read_text())]
+    return files + pages.every()
 
 
 def clean() -> str:
@@ -151,7 +157,9 @@ def with_plan(files: dict[str, str], plan: dict, commit: str) -> dict[str, str]:
 
 def forget_gone_branches() -> None:
     """Removes the verdicts at origin whose branch is not there any more."""
-    heads = {line.split()[1].removeprefix("refs/heads/") for line in git("ls-remote", "--heads", "origin").splitlines()}
+    heads = {
+        line.split()[1].removeprefix("refs/heads/") for line in origin("ls-remote", "--heads", "origin").splitlines()
+    }
     if gone := [name for name in heads if (m := SHARE.fullmatch(name)) and m[1] not in heads]:
         remove(gone)
 
@@ -160,7 +168,7 @@ def ask(branch: str, machines: int) -> int:
     commit = clean()
     if branch in ("main", "HEAD"):
         sys.exit("cloudgreen: ask judges a branch before it is shipped: git switch <branch>")
-    git("fetch", "-q", "origin")
+    origin("fetch", "-q", "origin")
     if not git("rev-list", "origin/main..HEAD").strip():
         sys.exit(f"cloudgreen: {branch} has no commit that origin/main lacks: nothing to judge")
     if not push_own(commit, branch):
@@ -169,7 +177,7 @@ def ask(branch: str, machines: int) -> int:
             f"git pull --rebase origin {branch} takes them in), or takes no push"
         )
     for _ in range(5):  # someone else may ask at the same time
-        git("fetch", "-q", "origin")
+        origin("fetch", "-q", "origin")
         files, was = gate(), tip(GATE)
         now = Asked(branch, files)
         if now.commit == commit and now.open:
@@ -213,7 +221,7 @@ def ran_lines(ran: list[dict]) -> list[str]:
     out = [f"--- RED {r['file']} rc={r['rc']} ({r['s']} s)\n{r['tail']}" for r in ran if is_red(r)]
     out += [f"--- red once, green when it ran again alone: {r['file']}" for r in ran if "red_once" in r]
     here = sorted({r["file"] for r in ran if r["rc"] == 5 or (r["rc"] == 0 and r.get("skipped"))})
-    return out + ([f"--- not all of it ran there, so ship runs it here: {' '.join(here)}"] if here else [])
+    return out + ([f"--- not all of it ran there, so ship runs the rest here: {' '.join(here)}"] if here else [])
 
 
 def summary(branch: str, now: Asked, ran: list[dict]) -> str:
@@ -226,7 +234,7 @@ def summary(branch: str, now: Asked, ran: list[dict]) -> str:
 
 
 def status(branch: str) -> int:
-    git("fetch", "-q", "origin")
+    origin("fetch", "-q", "origin")
     now = Asked(branch, gate())
     if not now.commit:
         sys.exit(f"cloudgreen: nothing was asked for {branch}: uv run python -m source.cloudgreen ask")
@@ -278,7 +286,12 @@ def main(argv: list[str]) -> int:
     a = p.parse_args(argv)
     if a.verb == "left":
         rest = left(a.branch, a.tests)
-        print(f"cloudgreen: {len(a.tests) - len(rest)} of {len(a.tests)} files are green already", file=sys.stderr)
+        some = {of for r in rest if (of := r.partition("::")[0]) != r}
+        done = f"{len(a.tests) - len(set(rest) & set(a.tests))} of {len(a.tests)} files are green already"
+        print(
+            f"cloudgreen: {done}{f', {len(some)} of them but for tests that were skipped there' if some else ''}",
+            file=sys.stderr,
+        )
         print("\n".join(rest))
         return 0
     if a.verb == "note":

@@ -75,8 +75,8 @@ def test_a_leg_read_once_is_not_known_to_be_at_rest_so_enable_and_release_wait_f
 
 
 def test_a_leg_that_falls_silent_while_it_turns_does_not_read_as_moving_for_ever():
-    """#1968: a leg with no read keeps the rate of its last two, so after a Stop Enable and Release were refused as `moving` for good; the
-    leg's reboot, the one way to read it again, waits for the Release."""
+    """#1968: a leg with no read keeps the rate of its last two, so after a Stop Enable and Release were refused as `moving` while it
+    stayed unread, and the leg's reboot waits for the Release."""
     t, q, turning = np.full(6, 1.0), np.zeros(6), np.eye(6)[2]
     enc = Reading.first(t, q).update(Status(t + 0.02, q + 0.02 * turning))  # leg 2 at 1 rad/s, the others at rest
 

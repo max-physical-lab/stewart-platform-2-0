@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 from types import SimpleNamespace
 from typing import Any
 
@@ -17,6 +16,7 @@ from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from host.base.fwcfg import QOK_ALL
+from tests.livestub import runner_stub
 from tests.machinestub import MachineStub
 
 
@@ -47,7 +47,7 @@ def platform(machine, h) -> Any:
         machine, IDENTITY, Clock(), EventLog()
     )  # (its own constructor: a field it adds is there; the machine and host are the test's)
     s.host, s.waiting = h, None
-    s.runner = SimpleNamespace(lock=threading.Lock(), failed=None)
+    s.runner = runner_stub()
     return s
 
 

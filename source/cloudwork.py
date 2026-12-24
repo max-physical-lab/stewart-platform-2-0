@@ -19,11 +19,12 @@ import psutil
 
 from .affected import git
 from .closure import ROOT
-from .cloudplan import CORES, LINT, Part
+from .cloudplan import CORES, LINT, Part, digest
 from .cloudverdict import FETCHED, FILE, is_red, push, ref, verdict
 
 GATE = "cloud/gate"
 WAITS = (0, 2, 8, 30)  # s before each try of something origin has to answer
+AWAY = 4  # the exit code when origin never did: not 1, which says that something is red
 LOOK_S = 60.0  # s between two looks at the gate's branch
 GRACE_S, SLOW = (
     120.0,
@@ -53,7 +54,7 @@ class Running:
 
     def __init__(self, part: Part, base: str):
         self.part, self.peak, self.dir = part, 0, tempfile.TemporaryDirectory(prefix="cloudgreen-")
-        self.spec, self.log = Path(self.dir.name) / "part.json", Path(self.dir.name) / "log"
+        self.spec, self.out, self.log = (Path(self.dir.name) / name for name in ("part.json", "part.json.out", "log"))
         self.spec.write_text(json.dumps(part.tests()))
         env = {"SP2_NO_JOBDESK": "cloud session: no jobdesk", **os.environ}
         if part.file == LINT:
@@ -61,6 +62,10 @@ class Running:
                 ["sh", "tools/lint.sh"],
                 env | {"BASE": base, "SP2_LINT_KEEP_GOING": "1", "SP2_LINT_AT_ONCE": "1"},
             )
+        elif part.file.endswith(".mjs"):
+            says = ["--test-reporter=./tests/part.mjs", f"--test-reporter-destination={self.out}"]
+            shows = ["--test-reporter=spec", "--test-reporter-destination=stdout"]
+            command = ["sh", "tools/test-one.sh", part.file, *shows, *says]
         else:
             command = ["sh", "tools/test-one.sh", part.file, "-p", "tests.part", "--part", str(self.spec)]
         self.ooms, self.t0 = oom_kills(), time.monotonic()
@@ -86,13 +91,15 @@ class Running:
 
     def record(self) -> dict:
         """What came of it, once the process is over."""
-        rc, out = self.proc.returncode, self.spec.with_name(self.spec.name + ".out")
+        rc, said = self.proc.returncode, self.out.read_text() if self.out.exists() else ""
         tail = self.log.read_text(errors="replace")[-TAIL:]
         if oom_kills() > self.ooms:
             rc, tail = rc or 137, f"{tail}\ncloudgreen: the kernel killed a process for want of memory while this ran"
         r = {"file": self.part.file, "rc": rc, "s": round(time.monotonic() - self.t0, 1), "peak": self.peak}
         r |= {"part": True} if self.part.tests() else {}
-        r |= json.loads(out.read_text()) if out.exists() else {}
+        r |= json.loads(said or "{}")  # (node makes the file when it starts, and fills it at the end)
+        if "tests" in r and "all" not in r:  # tests/part.mjs tells of all tests of a file: node runs no part of one
+            r["all"] = digest([*r["tests"], *r["skipped"], *r["red"]])
         self.dir.cleanup()
         return r | ({"tail": tail} if is_red(r) else {})
 
@@ -217,12 +224,17 @@ def names(plan: dict) -> dict[str, list[dict]]:
 
 
 def origin(*args: str) -> str:
-    """git() for a command that talks to origin: a network that is away for a moment ends no run."""
+    """git() for a command that talks to origin: a network that is away for a moment, or another fetch in this repository that holds a ref,
+    ends no run. When it stays so, one line says why and the exit code is AWAY."""
+    said = ""
     for wait in WAITS:
         time.sleep(wait)
-        with suppress(subprocess.CalledProcessError):
+        try:
             return git(*args)
-    return git(*args)
+        except subprocess.CalledProcessError as err:
+            said = " ".join(err.stderr.split())
+    print(f"cloudgreen: `git {' '.join(args)}` failed {len(WAITS)} times: {said}", file=sys.stderr)
+    sys.exit(AWAY)
 
 
 class Taker:
@@ -288,7 +300,12 @@ class Taker:
 
 def work(branch: str, commit: str, jobs: int, again: Path) -> int:
     """Runs shares of the plan the gate holds for `commit`, the one checked out, until none is free. `again` gets the time at which a share
-    that another machine still runs may be taken over; it is left empty when every share has its verdict."""
+    that another machine still runs may be taken over; it is left empty when every share has its verdict, or nothing is asked."""
+    origin("fetch", "-q", "origin", f"+refs/heads/{GATE}:{FETCHED}{GATE}")
+    if [branch, commit] not in [line.split()[:2] for line in at_gate("list").splitlines()]:
+        print(f"cloudgreen: nothing is asked for {branch} {commit[:9]}", flush=True)
+        again.write_text("")
+        return 0
     taker = Taker(branch, commit)
     base = taker.plan["base"]
     done = Bench(jobs, base, taker.take, lambda s: give(branch, commit, base, s)).work(taker.outdated)
