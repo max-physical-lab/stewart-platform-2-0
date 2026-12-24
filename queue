@@ -242,3 +242,5 @@ path-re cmd cloud/path-precise-lab path-re PYTHONPATH=. uv run python review-scr
 path-rc cmd cloud/path-precise-lab path-rc PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rb cmd cloud/path-precise-lab path-rb PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_b.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rf cmd cloud/path-precise-lab path-rf PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_f.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
+path-rmut cmd cloud/path-precise-lab path-rmut PYTHONPATH=. uv run python review-scripts/precise/mutants.py > $OUT/mutants.txt 2>&1; rc=$?; cat $OUT/mutants.txt; exit $rc
+path-rsame cmd cloud/path-precise-lab path-rsame sh review-scripts/precise/same.sh $OUT path-ladder
