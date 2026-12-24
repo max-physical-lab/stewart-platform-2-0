@@ -664,3 +664,4 @@ sp-f cmd cloud/tilt-speed-t1 sp-f export SP2_NO_JOBDESK='cloud session: no jobde
 hb-mf-1 cmd cloud/law-held-b-mf hb-mf-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' F7,F8,F9,F10,F11,F12,F13,F15 0-9 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
+hb-mo-1 cmd cloud/law-held-b-mo hb-mo-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G1,G3,H3,F2 0-9 free,old,hold -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
