@@ -3,20 +3,15 @@ host/rtclient/machine.py over a pty). Link time runs at SCALE of wall time; ever
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
 import dataclasses
-import os
 
 import numpy as np
 import pytest
 
 from host.session import machsel
-from tests.emufix import cold_fixture, powered
+from tests.emufix import SCALE, cold_fixture, powered
 from host.served import realsession
 from host.base.linkvocab import LinkError
 from host.served.realsession import Session
-
-SCALE = float(
-    os.environ.get("SP2_EMU_SCALE", "0.25")
-)  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
 
 class Late:

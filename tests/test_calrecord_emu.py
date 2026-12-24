@@ -3,7 +3,6 @@ they pass the analysis on the emulated machine (its G474 and plant, lane n = 2).
 tests/test_calrecord.py. The servo and latency recordings (stage b) need the trial path and are not here."""
 
 import math
-import os
 from types import SimpleNamespace
 
 import pytest
@@ -18,10 +17,9 @@ from ident.step_can import analyse_can, analyse_h5
 from tests.realws import enable_at_rest, on_again
 from core.profile import smoothstep
 from host.session.host import Follow
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 
 H5_MOVE = 1.5  # link s: ident/step_can.py's move to home
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
 @pytest.fixture(scope="module")

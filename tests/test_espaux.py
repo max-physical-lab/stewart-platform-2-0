@@ -1,7 +1,6 @@
 """The ESP32-C3 tunnel on the host side (host/machine/espaux.py): an answer is the lines after our write, ended by a quiet spell or `wait`;
 lines the G474's USB lost show as a gap in its AUXLINE count; and the emulated G474, which has no ESP, refuses through the whole path."""
 
-import os
 import threading
 from collections import deque
 from typing import Any, cast
@@ -16,8 +15,6 @@ from host.machine import espaux
 from host.rtclient.machine import RtMachine
 from tests.emufix import cold_fixture
 from tests.rtstub import AuxRtMachine
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
 class _Clock:

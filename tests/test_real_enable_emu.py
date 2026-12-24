@@ -6,14 +6,14 @@ import numpy as np
 
 from host.session import machsel
 from host.served.realsession import Session
-from tests.emufix import powered, sent_with_status
+from tests.emufix import SCALE, powered, sent_with_status
 
 CAL = np.radians([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6])
 SMALL = np.radians([-4.0, -3.0, 2.0, 3.5, -2.0, 3.0])
 
 
 def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
     try:
         with sent_with_status(s) as sent:
             with s.runner.lock:
@@ -36,7 +36,7 @@ def test_enable_before_the_trim_ramp_has_finished_moves_no_crank():
     """2026-11-27 on the real machine, 1 s after connect: the calibrated trim was still ramping (2.9°/s) when the drives came on, and the
     ramp then carried on in what the cranks were sent: legs crept 2-6° after Enable. Nothing is driven while off: the trim is the calibration
     at once (a frame, not a move), so what is sent at the first 'on' tick is what is sent at the last."""
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
     try:
         with sent_with_status(s) as sent:
             with s.runner.lock:

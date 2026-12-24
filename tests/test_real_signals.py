@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 from aiohttp import ClientConnectorError, ClientSession, WSMsgType
 
+from tests.emufix import SCALE
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -50,7 +52,18 @@ def test_a_signal_closes_the_link_and_the_server_exits(sig, tmp_path):
     log, port, err = tmp_path / "link.jsonl", _port(), tmp_path / "server.err"
     with err.open("w") as errf:
         proc = subprocess.Popen(
-            [sys.executable, "-m", "host.server", str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)],
+            [
+                sys.executable,
+                "-m",
+                "host.server",
+                str(port),
+                "--machine",
+                "emu",
+                "--scale",
+                str(SCALE),
+                "--log",
+                str(log),
+            ],
             cwd=ROOT,
             stdout=subprocess.DEVNULL,
             stderr=errf,
