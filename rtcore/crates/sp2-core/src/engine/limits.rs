@@ -5,8 +5,8 @@ use crate::LEGS;
 use crate::tag_grid::{A_G, V_G, a_cap_at};
 
 /// The gains of a stream with no region: those near home, not a bound over the motion space.
-const GAINS_NEAR_HOME: [f64; LEGS] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60]; // deg/mm and deg/deg
-const STREAM_A_MAX: [f64; LEGS] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0]; // mm/s² and deg/s²
+pub(super) const GAINS_NEAR_HOME: [f64; LEGS] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60]; // deg/mm and deg/deg
+pub(super) const STREAM_A_MAX: [f64; LEGS] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0]; // mm/s² and deg/s²
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Limits {

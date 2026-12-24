@@ -1,0 +1,156 @@
+use super::*;
+use crate::tag_grid::{V_G, filter_spacing_window};
+
+const DT: f64 = 1.0 / 800.0;
+/// Crank gains of a cone (deg per mm, deg per deg).
+const CONE: [f64; LEGS] = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
+const ROLL: usize = 3;
+
+/// Cranks that turn `gains` for each unit of an axis, the same everywhere; no pose with a roll past `wall` (deg) is reached.
+struct Straight {
+    gains: [f64; LEGS],
+    wall: f64,
+}
+
+impl CrankMap for Straight {
+    fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
+        let turned: f64 = self.gains.iter().zip(pose).map(|(g, x)| g * x).sum();
+        (pose[ROLL] <= self.wall).then_some([turned.to_radians(); LEGS])
+    }
+}
+
+/// The cranks a cone of `CONE` gives, `steep` times over.
+fn cranks(steep: f64) -> Straight {
+    Straight {
+        gains: CONE.map(|g| steep * g),
+        wall: f64::INFINITY,
+    }
+}
+
+/// The engine's filter at 800 Hz on a stream of the cone `CONE`, at rest at the origin.
+fn following() -> PoseFilter {
+    let (least, greatest) = filter_spacing_window(800.0);
+    let mut f = PoseFilter::with_spacing_window(least, greatest);
+    f.follow_with(Some(CONE));
+    f
+}
+
+fn roll(deg: f64) -> [f64; LEGS] {
+    let mut pose = [0.0; LEGS];
+    pose[ROLL] = deg;
+    pose
+}
+
+/// A way in the cone uses all the cranks are held to and no more: they speed up at `A_G` as the board reads it, and go on at `V_G`, at every spacing.
+#[test]
+fn the_cranks_get_the_whole_budget_and_the_whole_speed() {
+    let map = cranks(1.0);
+    for dt in [DT, 5.0 * DT, FILTER_DT_MAX_S] {
+        for way in [1.0, -1.0] {
+            let mut f = following();
+            let (mut fastest, mut read) = (0.0f64, 0.0f64);
+            let (mut x, mut v) = (0.0, 0.0);
+            for _ in 0..(1.0 / dt) as usize {
+                let to = CONE[ROLL] * f.step_with(&roll(way * 200.0), dt, &map)[ROLL];
+                let now = (to - x) / dt;
+                read = read.max((now - v).abs() / dt);
+                (x, v) = (to, now);
+                fastest = fastest.max(CONE[ROLL] * f.v[ROLL].abs());
+            }
+            assert_eq!(f.crank_shortfalls(), 0);
+            let of = fastest / V_G;
+            assert!((0.98..=1.0 + 1e-9).contains(&of), "{dt} s: {of} of V_G");
+            let of = read / A_G;
+            assert!(of <= 1.0 + 1e-9, "{dt} s: {of} of A_G");
+            assert!(dt > DT || of > 0.99, "{dt} s: only {of} of A_G");
+        }
+    }
+}
+
+/// A target that moves at nearly `V_G` is kept up with, also in the longest frame, late after regular ones: it turns the cranks further than any other,
+/// and is not cut for it.
+#[test]
+fn a_late_frame_at_nearly_the_whole_speed_is_not_cut() {
+    let (map, v) = (cranks(1.0), 0.97 * V_G / CONE[ROLL]);
+    for late in [DT, 5.0 * DT, FILTER_DT_MAX_S] {
+        let mut f = following();
+        for k in 1..=800 {
+            f.step_with(&roll(v * DT * f64::from(k)), DT, &map);
+        }
+        let from = f.x[ROLL];
+        let x = f.step_with(&roll(v * (1.0 + late)), late, &map)[ROLL];
+        let went = (x - from) / late;
+        assert!((went / v - 1.0).abs() < 0.02, "{late} s: {went} of {v}");
+    }
+}
+
+/// Where going on for the longest frame would take the plate out of the reach, it is too fast, however short a way its target asks.
+#[test]
+fn a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame() {
+    let map = Straight {
+        gains: CONE,
+        wall: 3.0,
+    };
+    let mut f = following();
+    let mut nearest = f64::INFINITY;
+    for k in 0..800 {
+        f.step_with(&roll(2.9), DT, &map);
+        let ahead = f.x[ROLL] + f.v[ROLL] * FILTER_DT_MAX_S;
+        assert!(ahead <= map.wall + 1e-9, "tick {k}: {ahead} deg ahead");
+        nearest = nearest.min(map.wall - ahead);
+    }
+    assert!(
+        nearest < 0.1,
+        "the wall was never what held it: {nearest} deg"
+    );
+    assert!((f.x[ROLL] - 2.9).abs() < 1e-3, "it arrives: {}", f.x[ROLL]);
+}
+
+/// With no stop the board would read within the budget (a filter in motion whose cranks were at rest), the step taken is the one that asks least and still
+/// ends at the target, and it is counted.
+#[test]
+fn with_no_stop_within_the_budget_the_gentlest_one_is_taken() {
+    let v = 20.0;
+    for way in [1.0, -1.0] {
+        let mut f = following();
+        f.v[ROLL] = way * v;
+        let to = 0.5;
+        f.step_with(&roll(way * to), DT, &cranks(1.0));
+        assert_eq!(f.crank_shortfalls(), 1);
+        let after = v - v * v / (2.0 * to) * DT;
+        let x = 0.5 * (v + after) * DT;
+        assert!((way * f.v[ROLL] - after).abs() < 1e-6, "{:?}", f.v);
+        assert!((way * f.x[ROLL] - x).abs() < 1e-9, "{:?}", f.x);
+    }
+}
+
+/// The tick after a stop that ended inside a step reads what was left of the motion: held to the budget too, and no harder. On cranks steeper than the
+/// gains say, for there the check is what holds a stop.
+#[test]
+fn the_tick_after_a_stop_reads_within_the_budget() {
+    let mut most = 0.0f64;
+    for (steep, first) in (10..=40).flat_map(|k| (0..8).map(move |n| (0.1 * f64::from(k), n))) {
+        for ticks in 0..=12 {
+            let map = cranks(steep);
+            let mut f = following();
+            // (a first tick of another spacing, for speeds between those of whole ticks)
+            f.step_with(&roll(50.0), DT * (0.55 + 0.05 * f64::from(first)), &map);
+            for _ in 0..ticks {
+                f.step_with(&roll(50.0), DT, &map);
+            }
+            let mut left = 0.0;
+            for _ in 0..PLAN_STEPS {
+                let from = f.x[ROLL];
+                let (x, stopped) = f.brake_with(DT, &map);
+                left = steep * CONE[ROLL] * (x[ROLL] - from) / DT;
+                if stopped {
+                    break;
+                }
+            }
+            assert_eq!((f.crank_shortfalls(), f.v[ROLL]), (0, 0.0));
+            most = most.max(left / DT);
+        }
+    }
+    let of = most / A_G;
+    assert!((0.97..=1.0 + 1e-9).contains(&of), "{of} of A_G");
+}
