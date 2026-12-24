@@ -123,9 +123,9 @@ class Watch:
         """A Stop (or `why`, with its refusal's `code`: a later command that supersedes it, a bench hold that ended): the certification's call is cancelled (checked by the walk between samples); what
         it returns is not installed."""
         with self._lock:
-            self.stopped = True
             if why is not None:
                 self.why, self.code = why, code
+            self.stopped = True  # (last: `check` reads the three with no lock)
             if self.worker is not None and self.future is not None and not self.future.done():
                 self.worker.cancel(self.future)
                 restart_after_grace(self.worker, self.future)
