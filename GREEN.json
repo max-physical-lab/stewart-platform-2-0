@@ -1,0 +1,322 @@
+{
+ "commit": "bcbfb152d12cd2638e028b01afcfb060125e5f9b",
+ "files": {
+  "tests/test_assets_fresh.py": {
+   "ran": 30,
+   "rc": 0,
+   "s": 6.8,
+   "skipped": 0
+  },
+  "tests/test_balance_crank.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 321.5,
+   "skipped": 0
+  },
+  "tests/test_balance_sensing.py": {
+   "ran": 25,
+   "rc": 0,
+   "s": 30.0,
+   "skipped": 0
+  },
+  "tests/test_ball_lag.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 6.1,
+   "skipped": 0
+  },
+  "tests/test_ballrun.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_calrecord_marks_emu.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 88.8,
+   "skipped": 0
+  },
+  "tests/test_card.py": {
+   "ran": 36,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_client_argtypes.py": {
+   "ran": 22,
+   "rc": 0,
+   "s": 5.3,
+   "skipped": 0
+  },
+  "tests/test_client_hub.py": {
+   "ran": 20,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_client_runs.py": {
+   "ran": 12,
+   "rc": 1,
+   "s": 1.8,
+   "skipped": 0,
+   "tail": "........F...                                                             [100%]\n=================================== FAILURES ===================================\n_ test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked _\n\nfake = <class 'tests.client_box.Fake'>\ncapsys = <_pytest.capture.CaptureFixture object at 0x7f9f55fe1cd0>\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-125/test_an_out_file_that_cannot_b0')\n\n    def test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked(fake, capsys, tmp_path):\n        doc = ended_with(capsys, [\"runs\", \"tape\", \"x\", \"--out\", str(tmp_path / \"no\" / \"such\" / \"x.gz\")], 64)\n        assert (\n            doc[\"error\"][\"code\"] == \"usage\"\n            and \"does not exist\" in doc[\"error\"][\"message\"]\n            and \"no/such\" in doc[\"error\"][\"message\"]\n        )\n        locked = tmp_path / \"ro\"\n        locked.mkdir()\n        locked.chmod(0o500)\n        try:\n            assert (\n                \"not writable\"\n>               in ended_with(capsys, [\"runs\", \"tape\", \"x\", \"--out\", str(locked / \"x.gz\")], 64)[\"error\"][\"message\"]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n            )\n\ntests/test_client_runs.py:168: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncapsys = <_pytest.capture.CaptureFixture object at 0x7f9f55fe1cd0>\nargv = ['runs', 'tape', 'x', '--out', '/tmp/pytest-of-root/pytest-125/test_an_out_file_that_cannot_b0/ro/x.gz']\ncode = 64\n\n    def ended_with(capsys, argv: list[str], code: int) -> dict:\n        \"\"\"A command's end: the exit code and, last on stdout, the one document (#640).\"\"\"\n        capsys.readouterr()\n        with pytest.raises(SystemExit) as e:\n            cli.main(argv)\n>       assert e.value.code == code\n               ^^^^^^^^^^^^^^^^^^^^\nE       AssertionError\n\ntests/client_box.py:86: AssertionError\n----------------------------- Captured stdout call -----------------------------\n{\"ok\": false, \"verb\": \"runs tape\", \"error\": {\"code\": \"connection\", \"message\": \"URLError: <urlopen error [Errno 111] Connection refused>\"}}\n=========================== short test summary info ============================\nFAILED tests/test_client_runs.py::test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked\n1 failed, 11 passed in 0.65s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_continuity_emu.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 60.0,
+   "skipped": 0
+  },
+  "tests/test_dailyreport.py": {
+   "ran": 27,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  },
+  "tests/test_drive_gate.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_emuworld.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 24.7,
+   "skipped": 0
+  },
+  "tests/test_espota.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 8.2,
+   "skipped": 0
+  },
+  "tests/test_felix_recover.py": {
+   "ran": 8,
+   "rc": 1,
+   "s": 11.4,
+   "skipped": 0,
+   "tail": " ]; do echo...a0-21213  running  1s ago  63509e6  i=1; while [ $i -le 12 ]; do echo tick $i; sleep 0.2; i=$((i+1)); done  | tick 5\\n'\n\ntests/test_felix_recover.py:78: AssertionError\n___ test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started ____\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-126/test_a_rerun_refuses_when_a_sh0')\n\n    def test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started(tmp_path):\n        \"\"\"--rerun ships the inputs from this checkout as they are now. The record keeps each input's digest from the start; an input that changed\n        (or has no digest, from an older record) makes the rerun a different job, so it is refused and nothing new starts.\"\"\"\n        s = Sandbox(tmp_path)\n        (s.client / \"input.txt\").write_text(\"v1\\n\")\n        p = subprocess.Popen(\n            [\"sh\", str(FELIX_RUN), \"-m\", \"0.5\", \"-i\", \"input.txt\", \"1\", \"HEAD\", TICKS.format(n=12)],\n            cwd=s.client,\n            env=s.env,\n            stdout=subprocess.PIPE,\n            stderr=subprocess.PIPE,\n            start_new_session=True,\n        )\n        until(lambda: len(s.records()) == 1)\n        (rec,) = s.records()\n        until(lambda: mirror_has(s, b\"tick 2\\n\"))\n        os.killpg(p.pid, signal.SIGKILL)\n        p.wait()\n        os.killpg(int((rec / \"pgid\").read_text().strip()), signal.SIGKILL)\n        until(lambda: not (rec / \"rc\").exists())\n        time.sleep(0.5)\n        (s.client / \"input.txt\").write_text(\"v2\\n\")  # the input is rebuilt before the rerun\n        r = run_felix(s, \"--rerun\", rec.name)\n        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)\n>       assert \"input.txt is not the bytes the job started with\" in r.stderr, r.stderr\nE       AssertionError: felix-run: 63509e636f71540f0fd078fe574a7c0185f910a0-21827 is running - 0: only a lost job reruns (--attach follows a running one)\nE         \nE       assert 'input.txt is not the bytes the job started with' in 'felix-run: 63509e636f71540f0fd078fe574a7c0185f910a0-21827 is running - 0: only a lost job reruns (--attach follows a running one)\\n'\nE        +  where 'felix-run: 63509e636f71540f0fd078fe574a7c0185f910a0-21827 is running - 0: only a lost job reruns (--attach follows a running one)\\n' = CompletedProcess(args=['sh', '/home/user/stewart-platform-2-0/tools/felix-run.sh', '--rerun', '63509e636f71540f0fd078f...09e636f71540f0fd078fe574a7c0185f910a0-21827 is running - 0: only a lost job reruns (--attach follows a running one)\\n').stderr\n\ntests/test_felix_recover.py:143: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_felix_recover.py::test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start\nFAILED tests/test_felix_recover.py::test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started\n2 failed, 6 passed in 10.60s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_gate_rows.py": {
+   "ran": 17,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_handler_registry.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_holding.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_host_cut_motion.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.6,
+   "skipped": 0
+  },
+  "tests/test_host_trim.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.1,
+   "skipped": 0
+  },
+  "tests/test_ident_latency.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 43.2,
+   "skipped": 0
+  },
+  "tests/test_imports.py": {
+   "ran": 737,
+   "rc": 0,
+   "s": 7.1,
+   "skipped": 0
+  },
+  "tests/test_imurec_tap.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_job_stopped_contract.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_ladder_overrun.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 1.4,
+   "skipped": 0
+  },
+  "tests/test_lint_base.py": {
+   "ran": 27,
+   "rc": 0,
+   "s": 5.6,
+   "skipped": 0
+  },
+  "tests/test_mcaptape.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_move_end_verdict.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_page_contract.py": {
+   "ran": 20,
+   "rc": 0,
+   "s": 41.9,
+   "skipped": 0
+  },
+  "tests/test_playframe.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_read_path_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 15.8,
+   "skipped": 0
+  },
+  "tests/test_real_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "red_once": " home); built as the trial's Balance is (realmodes.start)\n        ctx = modectx.from_real(SimpleNamespace(session=s), 1.0)\n        with s.runner.lock:\n            s.require_on()\n        mode = automodes.build(ctx, \"balance\", s.way_home())\n        with s.runner.lock:\n            automodes.rebase(mode, s.runner.next)\n            s.host.mode = mode\n        with s.runner.lock:\n            assert mode.approach is not None\n            approach = mode.approach[0].T\n        s.clock.sleep(approach + 1.5)\n        with s.runner.lock:\n            home = s._twin[0].home.copy()\n        assert s.runner.failed is None, (s.runner.failed, s.log.events()[-8:])\n        held = _pose(s)\n        assert np.abs(held[:3] - home[:3]).max() < 1.0 and np.abs(held[3:5]).max() < 0.3, (\n            held,\n            home,\n            s.report(),\n            approach,\n            s.log.events(\"lost\"),\n        )  # at home, level\n        assert s.runner.failed is None and s.status().state == \"on\", (\n            s.status().fault,\n            [(e[\"kind\"], e.get(\"why\")) for e in s.log.events()[-12:]],\n        )\n        # the uplink goes silent (SIGUSR1: the emulated G474 keeps listening): the host sees a loss and stops the drives\n        emu = s.emulator.proc\n        trace = [(\"held\", s.clock.now(), held.round(3).tolist())]\n        for _ in range(5):  # (still: a second of Balance's own motion)\n            s.clock.sleep(0.2)\n            trace.append((\"pre\", s.clock.now(), _pose(s).round(3).tolist()))\n        os.kill(emu.pid, signal.SIGUSR1)\n        end = s.clock.now() + 10\n        while s.machine.stats[\"losses\"] == 0 and s.clock.now() < end:\n            s.clock.sleep(0.01)\n        assert s.machine.stats[\"losses\"] == 1\n        st = s.status()\n>       assert st.state == \"fault\" and st.fault and \"link lost\" in st.fault\nE       AssertionError: assert ('on' == 'fault'\nE         \nE         - fault\nE         + on)\n\ntests/test_real_emu.py:162: AssertionError\n---------------------------- Captured stderr setup -----------------------------\n{\"ts\": \"2026-12-24T17:35:21.253+00:00\", \"level\": \"INFO\", \"event\": \"geometry\", \"logger\": \"__main__\", \"msg\": \"emulator geometry: CAD\"}\nsp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held\nsp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded\nsp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held\n--------------------------- Captured stderr teardown ---------------------------\nsp2-daemon ipc: client disconnected: it asked the daemon to shut down\nsp2-daemon ipc: client disconnected: it asked the daemon to shut down\n=========================== short test summary info ============================\nFAILED tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash\n1 failed, 1 passed, 2 deselected in 42.79s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n",
+   "s": 55.5,
+   "skipped": 0
+  },
+  "tests/test_real_safety.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 96.7,
+   "skipped": 0
+  },
+  "tests/test_real_stop_modes.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 6.3,
+   "skipped": 0
+  },
+  "tests/test_realrecord_short.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 4.4,
+   "skipped": 0
+  },
+  "tests/test_recovery_forward.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_relink_freeze.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 3.7,
+   "skipped": 0
+  },
+  "tests/test_report_next.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 12.4,
+   "skipped": 0
+  },
+  "tests/test_routinerun.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_rtclient_health.py": {
+   "ran": 27,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_rtclient_stop_rows.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 6.4,
+   "skipped": 0
+  },
+  "tests/test_run_fault_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 94.4,
+   "skipped": 0
+  },
+  "tests/test_score_tapes.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_session_freed_emu.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 150.6,
+   "skipped": 0
+  },
+  "tests/test_sim_enable_gate_emu.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 102.4,
+   "skipped": 0
+  },
+  "tests/test_stop_gaps_round7.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_streamana.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_tape_route.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_units.py": {
+   "ran": 736,
+   "rc": 0,
+   "s": 5.5,
+   "skipped": 0
+  },
+  "tests/test_wallclock_rules.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 9.4,
+   "skipped": 0
+  },
+  "tests/test_write_path_primitive_names.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 7.3,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
