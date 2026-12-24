@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+today-R-tennis-3.npz swing 7.60 deg at 3.00 Hz, ball 15.8 / 4.8 mm, 1 s pieces over 1 deg rms 100 %, tilt rate 41.4 deg/s rms
+today-R-tennis-4.npz swing 0.25 deg at 5.37 Hz, ball 5.4 / 5.2 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 3.9 deg/s rms
+today-R2-tennis-3.npz swing 1.25 deg at 3.37 Hz, ball 5.0 / 4.5 mm, 1 s pieces over 1 deg rms 0 %, tilt rate 15.0 deg/s rms
+today-R2-tennis-4.npz swing 2.31 deg at 3.27 Hz, ball 3.8 / 2.5 mm, 1 s pieces over 1 deg rms 30 %, tilt rate 19.2 deg/s rms
+today-R3-tennis-3.npz swing 7.22 deg at 2.27 Hz, ball 15.7 / 7.1 mm, 1 s pieces over 1 deg rms 90 %, tilt rate 38.6 deg/s rms
+today-R3-tennis-4.npz swing 2.01 deg at 3.27 Hz, ball 2.5 / 1.6 mm, 1 s pieces over 1 deg rms 20 %, tilt rate 19.1 deg/s rms
+today-R4-tennis-3.npz swing 7.76 deg at 0.45 Hz, ball 15.4 / 8.0 mm, 1 s pieces over 1 deg rms 90 %, tilt rate 34.8 deg/s rms
+today-R4-tennis-4.npz swing 1.46 deg at 3.45 Hz, ball 2.7 / 1.8 mm, 1 s pieces over 1 deg rms 10 %, tilt rate 15.5 deg/s rms
+swinging (over 20 % of the pieces): 4 of 8; tilt rate of the others p50 15.25 deg/s
+runs 8: swing > 2 deg in 5, > 1 deg in 7, > 0.5 deg in 7; swing p50 2.16 max 7.76 deg; ball 99 % p50 5.2 max 15.8 mm, median off p50 4.7 max 8.0 mm
