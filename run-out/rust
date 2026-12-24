@@ -1,0 +1,30 @@
+RED  
+   V_G: no ramps
+   rc=101
+     test tag_grid::tests::a_crank_at_the_greatest_speed_is_no_jump_at_any_spacing ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --lib`
+     error: 1 target failed:
+GREEN
+   V_G: no ramps
+   rc=0
+                                          [100%]
+5 passed in 3.23s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+RED  
+   V_G: half
+   rc=101
+     test tag_grid::tests::a_crank_at_the_greatest_speed_is_no_jump_at_any_spacing ... FAILED
+     test a_region_ended_in_motion_leaves_the_chain ... FAILED
+     test a_real_balance_stream_is_followed_without_falling_behind ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --lib`
+     error: test failed, to rerun pass `-p sp2-core --test region_ends`
+     error: test failed, to rerun pass `-p sp2-core --test tube_region`
+     error: 3 targets failed:
+GREEN
+   V_G: half
+   rc=0
+                                          [100%]
+5 passed in 3.50s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
