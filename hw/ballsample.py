@@ -174,7 +174,9 @@ def sample_ball(seed: int) -> Ball:
 def _drawn(base: Ball, seed: int) -> Ball:
     """`base` with what OWN says of it drawn; its unevenness lies differently under it for every seed."""
     if (own := OWN.get(base.name)) is None:
-        raise ValueError(f"nothing of {base.name} was measured to differ from one time to the next (only of {', '.join(OWN)})")
+        raise ValueError(
+            f"nothing of {base.name} was measured to differ from one time to the next (only of {', '.join(OWN)})"
+        )
     rng = np.random.default_rng(seed)
     r = {name: rg.draw(rng) for name, rg in own.items()}
     return replace(base, relief=math.tan(math.radians(r["relief_deg"])), relief_seed=float(seed))

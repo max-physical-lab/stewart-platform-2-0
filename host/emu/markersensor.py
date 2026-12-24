@@ -27,7 +27,9 @@ class MarkerSensor(Sensor):
 
     @staticmethod
     def nominal(fps: float) -> CameraSpec:
-        return CameraSpec(fps)  # (the marks' stream is another camera mode: the ball's lag and noise say nothing of it, #1056)
+        return CameraSpec(
+            fps
+        )  # (the marks' stream is another camera mode: the ball's lag and noise say nothing of it, #1056)
 
     def _expose(self, t: float) -> Frame:
         p = self.plant

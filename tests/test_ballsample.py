@@ -83,7 +83,9 @@ def test_the_bench_ball_of_a_study_is_the_bench_ball_with_its_unevenness_drawn_a
     own, tennis = OWN["tennis"]["relief_deg"], BALLS["tennis"]
     balls = [resolve(of_run("tennis", s)) for s in range(40)]
     deg = [math.degrees(math.atan(b.relief)) for b in balls]
-    assert own.lo <= min(deg) < own.lo + 0.2 * (own.hi - own.lo) and own.hi - 0.2 * (own.hi - own.lo) < max(deg) <= own.hi
+    assert (
+        own.lo <= min(deg) < own.lo + 0.2 * (own.hi - own.lo) and own.hi - 0.2 * (own.hi - own.lo) < max(deg) <= own.hi
+    )
     assert own.lo < math.degrees(math.atan(tennis.relief)) < own.hi and "MEASURED" in own.origin
     assert len({b.relief_seed for b in balls}) == 40, "another place of its surface under it every time"
     for b in balls:
