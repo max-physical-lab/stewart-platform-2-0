@@ -1,6 +1,6 @@
 // Adversarial streams through ControlEngine; the firmware's own fw_admit.c judges every frame. Shared by the binaries (include!).
 use sp2_core::engine::modes::ControlMode;
-use sp2_core::engine::tube::{Tube, ball_dist};
+use sp2_core::engine::tube::{Tube, ball_dist, dist_to_segment};
 use sp2_core::engine::{ControlEngine, EngineCmd, StatusSnapshot, TickInput, TickOutput, TiltRegion};
 use sp2_core::kin::rot::rpy_matrix;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
@@ -85,7 +85,7 @@ impl Gaps {
     }
 }
 #[derive(Default, Clone)]
-struct End { peak: f64, peak_nt: f64, stride: f64, what: String, trip: Option<String>, lost: Option<String>, far: f64, short: u64, unver: u64, budget: u64, exits: u64, viol: u64, ticks: u64, mode: String, stood: bool, farat: String, nonhold: u64, vmax: f64 }
+struct End { peak: f64, peak_nt: f64, stride: f64, what: String, trip: Option<String>, lost: Option<String>, far: f64, short: u64, unver: u64, budget: u64, exits: u64, viol: u64, ticks: u64, mode: String, stood: bool, farat: String, nonhold: u64, vmax: f64, off: f64, offat: String }
 struct Bench { rig: Rig, eng: ControlEngine, t: f64, seq: u16, q: P, j: Judge, jl: Judge, lossy: f64, g: AccelGuard, e: End, prev_sent: Option<P>, out: Option<TickOutput>, trim: bool, tube: Tube, fake: bool, us: Vec<f32> }
 impl Bench {
     fn at(rig: Rig, pose: &P) -> Self {
@@ -169,6 +169,11 @@ fn run(fam: &str, seed: u64, rig: Rig, trace: bool) -> End {
     let mut cone = Cone::new(&mut r); if let Ok(k) = std::env::var("CK") { cone.kind = k.parse().unwrap(); }
     let start = if r.n() < 0.5 { rig.tilted(0.0, 0.0) } else { let (l, a) = (rig.cap * r.n(), r.n() * TAU); rig.tilted(l * a.cos(), l * a.sin()) };
     let start = if start[3].hypot(start[4]) > 20.9 { rig.tilted(0.0, 0.0) } else { start };
+    // a balance that starts at rest with its nudge on and finds the ball `found` s into it: from there the law, or an adversary that jumps in the cone
+    let ball = fam.starts_with("ball");
+    let start = if ball { rig.tilted(0.0, 0.0) } else { start };
+    let found = if ball { r.r(0.0, 1.0) } else { 0.0 };
+    let mut told: Vec<P> = vec![start];
     let mut b = Bench::at(rig, &start);
     b.lossy = if r.n() < 0.5 { 0.05 } else { 0.4 };
     let other = Rig { home: [r.r(-6.0, 6.0), r.r(-6.0, 6.0), 32.5 + r.r(-3.0, 8.0)], pivot: [0.0, 0.0, 94.925 + r.r(-15.0, 15.0)], cap: r.r(8.0, 16.0), ..rig };
@@ -220,7 +225,10 @@ fn run(fam: &str, seed: u64, rig: Rig, trace: bool) -> End {
                 let lv = now_rig.tilted(0.0, 0.0); let rm = [25.0, 25.0, 12.0, 9.0, 9.0, 9.0];
                 let p: P = std::array::from_fn(|i| lv[i] + room * rm[i] * if jumpy { fj[i] } else { (TAU * (fr[i] * t + ph[i])).sin() });
                 if rig.ik.solve(&p, None, None).is_ok() { last_ok = p; } last_ok
-            } else if fam == "law" { if t >= law_next { law_next = t + r.r(0.02, 0.25); let a = r.n() * TAU; law_a = (1500.0 * a.cos(), 1500.0 * a.sin()); if r.n() < 0.3 { law_a = (0.0, 0.0); } } let h = 1.0 / 120.0; law_v.0 += law_a.0 * h; law_v.1 += law_a.1 * h; let n = law_v.0.hypot(law_v.1); if n > 52.0 { law_v.0 *= 52.0 / n; law_v.1 *= 52.0 / n; } law_x.0 += law_v.0 * h; law_x.1 += law_v.1 * h; let l = (law_x.0.to_radians().cos() * law_x.1.to_radians().cos()).acos().to_degrees(); if l > rig.cap { let k = rig.cap / l * (1.0 - 1e-9); law_x = (law_x.0 * k, law_x.1 * k); } rig.tilted(law_x.0, law_x.1) } else { let (tg, f) = cone.at(t, &x, dt.max(1.0 / 120.0), &mut r, now_rig.cap); fast = f; now_rig.tilted(tg.0, tg.1) };
+            } else if ball && t < found { rig.tilted(0.0, 0.0) } else if fam == "law" || fam == "balllaw" { if t >= law_next { law_next = t + r.r(0.02, 0.25); let a = r.n() * TAU; law_a = (1500.0 * a.cos(), 1500.0 * a.sin()); if r.n() < 0.3 { law_a = (0.0, 0.0); } } let h = 1.0 / 120.0; law_v.0 += law_a.0 * h; law_v.1 += law_a.1 * h; let n = law_v.0.hypot(law_v.1); if n > 52.0 { law_v.0 *= 52.0 / n; law_v.1 *= 52.0 / n; } law_x.0 += law_v.0 * h; law_x.1 += law_v.1 * h; let l = (law_x.0.to_radians().cos() * law_x.1.to_radians().cos()).acos().to_degrees(); if l > rig.cap { let k = rig.cap / l * (1.0 - 1e-9); law_x = (law_x.0 * k, law_x.1 * k); } rig.tilted(law_x.0, law_x.1) } else { let (tg, f) = cone.at(t, &x, dt.max(1.0 / 120.0), &mut r, now_rig.cap); fast = f; now_rig.tilted(tg.0, tg.1) };
+            let mut p = p;
+            if ball && t < 1.0 { p[0] += 6.0 * 64.0 * (t * (1.0 - t)).powi(3); }
+            told.push(p);
             if trace { let c = b.tube.coords(&p); println!("target {:.5} off the cone {:.4} mm; plate {:.4} mm", b.t - t0, b.rig.region().dist(&c), b.rig.region().dist(&b.tube.coords(&b.eng.setpoint))); }
             b.send(p);
         }
@@ -234,6 +242,13 @@ fn run(fam: &str, seed: u64, rig: Rig, trace: bool) -> End {
         } else {
             if dt >= 0.25 { let q = b.q; b.j.enable(&q); b.jl.enable(&q); b.g.reset(); }
             b.tick(dt, BoardState::On, &mut r);
+        }
+        if ball {
+            // from what is certified: the cone, and the chords between the targets told
+            let x = b.eng.setpoint;
+            let cone = b.rig.region().dist(&b.tube.coords(&x));
+            let off = told.windows(2).rev().take(240).map(|w| dist_to_segment(&x, &w[0], &w[1])).fold(cone, f64::min);
+            if off > b.e.off { b.e.off = off; b.e.offat = format!("t {:.4} found {found:.3}", b.t - t0); }
         }
         if trace { println!("{:.6} {:.6} {:?} v {:.1} a {:.0} short {} unv {} mode {:?}", b.t - t0, dt, b.eng.setpoint.map(|v| (v * 1e3).round() / 1e3), b.g.prev_v_deg_s.iter().fold(0.0f64, |m, v| m.max(v.abs())), b.g.last_a.map_or(0.0, |a| a.iter().fold(0.0f64, |m, v| m.max(*v))), b.e.short, b.e.unver, format!("{:?}", b.eng.mode).chars().take(10).collect::<String>()); }
     }

@@ -24,6 +24,12 @@ fn main() {
     println!("  FAR over 0.75: {} over 1.0: {} over 1.25: {} over 1.5: {}", over(0.75), over(1.0), over(1.25), over(1.5));
     let mut w: Vec<_> = ends.iter().collect(); w.sort_by(|a, b| b.far.total_cmp(&a.far));
     for e in w.iter().take(14) { println!("  FAR {:.3} stride {:.3} | {} | at {}", e.far, e.stride, e.what, e.farat); }
+    if a[1].starts_with("ball") {
+        let over = |mm: f64| ends.iter().filter(|e| e.off > mm).count();
+        println!("  OFF what is certified: most {:.3} mm; over 0.75: {} over 1.0: {} over 1.5: {} of {}", mx(&|e| e.off), over(0.75), over(1.0), over(1.5), ends.len());
+        let mut w: Vec<_> = ends.iter().collect(); w.sort_by(|a, b| b.off.total_cmp(&a.off));
+        for e in w.iter().take(8) { println!("  OFF {:.3} exits {} | {} | at {}", e.off, e.exits, e.what, e.offat); }
+    }
     let mut trips: BTreeMap<String, (u32, String)> = BTreeMap::new();
     for e in &ends { for t in e.trip.iter().chain(e.lost.iter()) { let key: String = t.chars().filter(|c| !c.is_ascii_digit()).take(50).collect(); let x = trips.entry(key).or_insert((0, format!("{t} | {}", e.what))); x.0 += 1; } }
     for (k, (c, eg)) in trips { println!("  TRIP {c} x {k} :: {eg}"); }
