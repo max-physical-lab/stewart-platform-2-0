@@ -74,25 +74,27 @@ def _locked_here(rel: str, node: ast.AST) -> bool:
     return False
 
 
-def _imports_module(rel: str, base: str) -> bool:
-    return any(
-        (
-            isinstance(n, ast.ImportFrom)
-            and (any(a.name == base for a in n.names) or (n.module or "").split(".")[-1] == base)
-        )
-        or (isinstance(n, ast.Import) and any(a.name.split(".")[-1] == base for a in n.names))
-        for n in ast.walk(_index(rel)[0])
-    )
+@functools.cache
+def _imported_names(rel: str) -> frozenset[str]:
+    """The last part of every name and module the file imports."""
+    out: set[str] = set()
+    for n in ast.walk(_index(rel)[0]):
+        if isinstance(n, ast.ImportFrom):
+            out |= {(n.module or "").split(".")[-1], *(a.name for a in n.names)}
+        elif isinstance(n, ast.Import):
+            out |= {a.name.split(".")[-1] for a in n.names}
+    return frozenset(out)
 
 
 @functools.cache
 def _importers(def_rel: str) -> tuple[str, ...]:
-    return tuple(r for r in _all_files() if r == def_rel or _imports_module(r, Path(def_rel).stem))
+    return tuple(r for r in _all_files() if r == def_rel or Path(def_rel).stem in _imported_names(r))
 
 
+@functools.cache
 def _imported_by(rel: str) -> tuple[str, ...]:
     """The files `rel` can call into: itself and every module it imports (the reverse of _importers)."""
-    return tuple(r for r in _all_files() if r == rel or _imports_module(rel, Path(r).stem))
+    return tuple(r for r in _all_files() if r == rel or Path(r).stem in _imported_names(rel))
 
 
 def _aliases(rel: str, def_rel: str) -> set[str]:
@@ -141,13 +143,27 @@ def _module_refs(def_rel: str, name: str) -> list[tuple[str, str, bool]]:
     return out
 
 
-def _injected_keywords(name: str) -> set[str]:
-    kws = set()
+@functools.cache
+def _handed_in() -> dict[str, set[str]]:
+    """{name: the keywords some call in host/ hands it in by}."""
+    out: dict[str, set[str]] = {}
     for rel in _all_files():
         for n in ast.walk(_index(rel)[0]):
-            if isinstance(n, ast.Call):
-                kws |= {k.arg for k in n.keywords if k.arg and _ref_name(k.value) == name}
-    return kws
+            for k in n.keywords if isinstance(n, ast.Call) else ():
+                if k.arg:
+                    out.setdefault(_ref_name(k.value), set()).add(k.arg)
+    return out
+
+
+@functools.cache
+def _attribute_loads() -> dict[str, list[tuple[str, ast.Attribute]]]:
+    """{attribute: every read of it in host/, as (file, node)}."""
+    out: dict[str, list[tuple[str, ast.Attribute]]] = {}
+    for rel in _all_files():
+        for n in ast.walk(_index(rel)[0]):
+            if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load):
+                out.setdefault(n.attr, []).append((rel, n))
+    return out
 
 
 def _ref_name(node: ast.AST) -> str:
@@ -156,13 +172,11 @@ def _ref_name(node: ast.AST) -> str:
 
 def _injected_refs(name: str) -> list[tuple[str, str, bool]]:
     """The callers of `.kw(` for each keyword `kw=<unit>` that hands the unit in (`settle=trimsettle.settle_trim` -> `self.settle(...)`)."""
-    out = []
-    for kw in _injected_keywords(name):
-        for rel in _all_files():
-            for n in ast.walk(_index(rel)[0]):
-                if isinstance(n, ast.Attribute) and n.attr == kw and isinstance(n.ctx, ast.Load):
-                    out.append((rel, _unit_of(rel, n), _locked_here(rel, n)))
-    return out
+    return [
+        (rel, _unit_of(rel, n), _locked_here(rel, n))
+        for kw in _handed_in().get(name, ())
+        for rel, n in _attribute_loads().get(kw, ())
+    ]
 
 
 @functools.cache
@@ -256,13 +270,7 @@ def _p_sections(rel: str, name: str, guarded: frozenset, done: frozenset) -> boo
 @functools.cache
 def _method_callers(name: str) -> frozenset[tuple[str, str]]:
     """A backend method can be called without importing the implementation. Check every reference by attribute."""
-    callers = {
-        (path, _unit_of(path, node))
-        for path in _all_files()
-        for node in ast.walk(_index(path)[0])
-        if isinstance(node, ast.Attribute) and node.attr == name and isinstance(node.ctx, ast.Load)
-    }
-    return frozenset(callers)
+    return frozenset((path, _unit_of(path, node)) for path, node in _attribute_loads().get(name, ()))
 
 
 def _p_method_callers(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
