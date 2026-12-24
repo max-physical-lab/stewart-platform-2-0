@@ -89,6 +89,15 @@ def test_a_ladder_with_no_level_in_it_is_refused_and_names_no_level_as_passed(wo
     assert end.value.code == 2 and why in out.err and out.out == ""
 
 
+@pytest.mark.parametrize("words", [["--kf", "accel=60"], ["--truth", "rand"], ["--ball", "golf"]])
+def test_what_only_the_simulator_can_do_is_refused_on_a_hub(words, capsys, tmp_path, monkeypatch):
+    """Dropped without a word, the runs would be read as those of a filter, or a ball, they never had."""
+    monkeypatch.setattr(bt, "on_hub", lambda *_: runs(lambda *_: "ok", []))
+    with pytest.raises(SystemExit) as end:
+        bt.main(["G", "--to", "1", *words, "--hub", "real", "-o", str(tmp_path)])
+    assert end.value.code == 2 and f"{words[0]} is for the simulator" in capsys.readouterr().err
+
+
 def test_each_balls_ladder_is_told_apart_and_a_failure_names_the_ball_the_host_did_not_know():
     known, _ = climb(lambda test, s, _: "rail" if test == "G5" else "ok")
     unknown, _ = climb(lambda test, s, _: "rail" if (test, s) == ("G3", 2) else "ok")
