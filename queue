@@ -10,7 +10,6 @@ tb3a-9 cmd train-balance3 tb3a-9 git fetch -q origin +refs/heads/cloud/gate:refs
 tb3a-10 cmd train-balance3 tb3a-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 cj1-1 cmd cloud-judge cj1-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj1-2 cmd cloud-judge cj1-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
-cj1-3 cmd cloud-judge cj1-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 tbh-1 cmd train-balance2 tbh-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-2 cmd train-balance2 tbh-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-3 cmd train-balance2 tbh-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
@@ -47,6 +46,9 @@ srec-green-r0 cmd cloud/served-record-green srec-green-r0 sh probe.sh $OUT reach
 srec-green-r1 cmd cloud/served-record-green srec-green-r1 sh probe.sh $OUT reach 1 2
 calm-loss2 cmd cloud/calm-loss calm-loss2 sh review-scripts/calm/loss.sh 6 c6fc8a416 "now,last 150,aged,sent,sent-in,sent-in 0,sent0-in"
 cj1-mut cmd cloud-judge-proof cj1-mut uv run python mut6.py
+cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+cj2-mut cmd cloud-judge-proof cj2-mut uv run python mut6.py
 calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
 sh61-lint cmd served-host sh61-lint npm run lint
 ch-suite cmd cone-bound ch-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
