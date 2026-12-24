@@ -617,3 +617,4 @@ cr6-r6 cmd camera-reopen-r2 cr6-r6 export SP2_NO_JOBDESK='cloud session: no jobd
 hb-h1-0 cmd cloud/law-held-b-lab hb-h1-0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 0 60 $OUT/h.jsonl -j 4  > $OUT/log.txt 2>&1
 hb-h1-1 cmd cloud/law-held-b-lab hb-h1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 1 60 $OUT/h.jsonl -j 4  > $OUT/log.txt 2>&1
 hb-h1-2 cmd cloud/law-held-b-lab hb-h1-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 2 60 $OUT/h.jsonl -j 4  > $OUT/log.txt 2>&1
+hb-h1-3 cmd cloud/law-held-b-lab hb-h1-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py 3 60 $OUT/h.jsonl -j 4  > $OUT/log.txt 2>&1
