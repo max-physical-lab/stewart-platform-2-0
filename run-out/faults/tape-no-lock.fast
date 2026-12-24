@@ -1,0 +1,13 @@
+..............................F
+=================================== FAILURES ===================================
+E   assert False
+     +  where False = _waits_for(<unlocked _thread.RLock object owner=0 count=0 at 0x7f8685fa34c0>, mirror_host)
+     +    where <unlocked _thread.RLock object owner=0 count=0 at 0x7f8685fa34c0> = <host.served.rtrun.RtRunner object at 0x7f867fc63110>.lock
+     +      where <host.served.rtrun.RtRunner object at 0x7f867fc63110> = <test_plate_pose_history.Daemon object at 0x7f867fcf4910>.runner
+     +    and   mirror_host = <host.served.rtrun.RtRunner object at 0x7f867fc63110>.mirror_host
+     +      where <host.served.rtrun.RtRunner object at 0x7f867fc63110> = <test_plate_pose_history.Daemon object at 0x7f867fcf4910>.runner
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:319: assert False
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 30 passed in 3.20s

@@ -1,0 +1,11 @@
+........F
+=================================== FAILURES ===================================
+E   assert (7.0, 0.0) == (7, -13)
+      
+      At index 1 diff: 0.0 != -13
+      Use -v to get more diff
+/home/user/stewart-platform-2-0/tests/test_heard.py:79: assert (7.0, 0.0) == (7, -13)
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_past_the_last_tick_and_the_next_with_nothing_asked_the_setpoint_stands_and_its_age_is_said
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 8 passed in 2.94s

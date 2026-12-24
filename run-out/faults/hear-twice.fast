@@ -1,0 +1,12 @@
+F
+=================================== FAILURES ===================================
+E   assert [1.0, 1.00125... 1.00625, ...] == [1.0, 1.00125... 1.00625, ...]
+      
+      At index 16 diff: 1.02 != 1.01875
+      Right contains 2 more items, first extra item: 1.03875
+      Use -v to get more diff
+/home/user/stewart-platform-2-0/tests/test_heard.py:39: assert [1.0, 1.00125... 1.00625, ...] == [1.0, 1.00125... 1.00625, ...]
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_whatever_the_order_ticks_come_in_the_history_is_the_same
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 3.07s

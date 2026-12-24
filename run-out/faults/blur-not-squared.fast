@@ -1,0 +1,12 @@
+.......................................F
+=================================== FAILURES ===================================
+E   AssertionError: np.float64(8.29999651275073)
+    assert (35 > 30 and np.False_)
+     +  where 35 = len(array([0.        , 0.        , 0.        , 0.        , 0.56333319,\n       0.95373458, 1.22299666, 1.43883512, 1.621658...48, 3.17436551, 3.21870389, 3.25983159, 3.29764092,\n       3.33163477, 3.36135797, 3.38640375, 3.40641216, 3.42095936]))
+     +  and   np.False_ = <built-in method all of numpy.ndarray object at 0x7fa894700210>()
+     +    where <built-in method all of numpy.ndarray object at 0x7fa894700210> = array([ 0.07000838,  0.06971075,  0.06933746,  0.06888986,  0.23168399,\n        0.82436191,  1.41105682,  1.98636574, ...59866 , 10.34448572, 10.61595075, 10.86889875,\n       11.09920864, 11.30299901, 11.47672259, 11.61720408, 11.72095588]) <= (array([0.        , 0.        , 0.        , 0.        , 0.56333319,\n       0.95373458, 1.22299666, 1.43883512, 1.621658...48, 3.17436551, 3.21870389, 3.25983159, 3.29764092,\n       3.33163477, 3.36135797, 3.38640375, 3.40641216, 3.42095936]) + 0.5).all
+/home/user/stewart-platform-2-0/tests/test_balance_heard.py:168: AssertionError: np.float64(8.29999651275073)
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate stands-both streams]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 39 passed in 4.41s

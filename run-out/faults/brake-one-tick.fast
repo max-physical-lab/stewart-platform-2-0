@@ -1,0 +1,8 @@
+............................F
+=================================== FAILURES ===================================
+E   IndexError: deque index out of range
+/home/user/stewart-platform-2-0/host/session/brake.py:58: IndexError: deque index out of range
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_stop_with_one_tick_known_holds_the_setpoint
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 28 passed in 3.09s

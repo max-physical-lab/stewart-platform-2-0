@@ -1,0 +1,10 @@
+.........................F
+=================================== FAILURES ===================================
+E   assert (not deque([(5.04999999999999, array([ 0.        ,  0.        , 30.        ,  2.35114101,  3.23606798,\n        0.        ])...5.056249999999989, array([ 0.        ,  0.        , 30.        ,  2.59779219,  3.04162386,\n        0.        ])), ...]))
+     +  where deque([(5.04999999999999, array([ 0.        ,  0.        , 30.        ,  2.35114101,  3.23606798,\n        0.        ])...5.056249999999989, array([ 0.        ,  0.        , 30.        ,  2.59779219,  3.04162386,\n        0.        ])), ...]) = <host.session.host.Host object at 0x7f044265c410>.ticks
+     +    where <host.session.host.Host object at 0x7f044265c410> = <test_plate_pose_history.Daemon object at 0x7f04425d4d50>.host
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:236: assert (not deque([(5.04999999999999, array([ 0.        ,  0.        , 30.        ,  2.35114101,  3.23606798,\n        0.        ])...5.056249999999989, array([ 0.        ,  0.        , 30.        ,  2.59779219,  3.04162386,\n        0.        ])), ...]))
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_tape_from_before_the_link_time_was_lost_is_not_read_as_now
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 25 passed in 3.19s

@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+passed   (none) [fast] 
+CAUGHT   lost-time-tape-read [fast] tests/test_plate_pose_history.py::test_a_tape_from_before_the_link_time_was_lost_is_not_read_as_now
+CAUGHT   hear-twice [fast] tests/test_heard.py::test_whatever_the_order_ticks_come_in_the_history_is_the_same
+CAUGHT   tape-no-lock [fast] tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop
+CAUGHT   tape-only-with-telemetry [fast] tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop
+CAUGHT   at-first [fast] tests/test_heard.py::test_before_the_first_tick_nothing_is_known
+CAUGHT   at-hole-jumps-at-once [fast] tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]
+CAUGHT   at-old-passes-for-told [fast] tests/test_heard.py::test_past_the_last_tick_and_the_next_with_nothing_asked_the_setpoint_stands_and_its_age_is_said
+CAUGHT   brake-one-tick [fast] tests/test_plate_pose_history.py::test_a_stop_with_one_tick_known_holds_the_setpoint
+CAUGHT   followed-newest-ask [fast] tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it
+CAUGHT   ask-cleared-each-pass [fast] tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+CAUGHT   ask-no-lock [fast] tests/test_plate_pose_history.py::test_what_was_asked_changes_hands_under_the_lock_too_and_the_pose_is_sent_without_it
+CAUGHT   blur-not-squared [fast] tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the
+CAUGHT   ball-no-lock [fast] tests/test_sense_ball.py::test_sense_asks_for_the_plates_pose_under_the_runners_lock
+passed   approach-shared [fast] 
+CAUGHT   blur-first-frame [fast] tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames
