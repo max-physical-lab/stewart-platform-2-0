@@ -1,0 +1,28 @@
+................F
+=================================== FAILURES ===================================
+_____ test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot ______
+
+    def test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot():
+        """The next one has a new detector behind it, and has sent nothing yet: it is opening, not live on what the last one left."""
+        camd = Camd(silent=1)
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        run = rs.hold()
+        assert rs.sensor.wait(3)
+        rs.still = object()
+        camd.drop()
+        assert until(lambda: rs.fault is not None)
+        run.release()
+        assert rs.sensor.update() == []
+        again = rs.hold()
+        assert until(lambda: rs.sensor.sock is not None) and camd.opened == 2
+>       assert rs.state == "opening" and rs.still is None
+E       AssertionError: assert ('live' == 'opening'
+E         
+E         - opening
+E         + live)
+
+tests/test_camera_hold.py:395: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 16 passed, 1 deselected in 6.29s
