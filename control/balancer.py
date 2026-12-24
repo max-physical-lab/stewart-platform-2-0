@@ -230,9 +230,9 @@ class Balancer:
         self.thrown = vel
 
     def check_path(self, path: Path, reach: float) -> None:
-        """Infeasible (control/reference.py check), with the numbers, where `path` leaves `reach` mm or asks more of the plate than its cone, its tilt
-        rate or its tilt acceleration. Milliseconds: before the run, not in a tick."""
-        check(path, self.a_cap, self.w_cap, self.dw, reach)
+        """Infeasible (control/reference.py check), with the numbers, where `path` leaves `reach` mm or needs more tilt than the cone. Milliseconds:
+        before the run, not in a tick."""
+        check(path, self.a_cap, reach)
 
     def set_path(self, path: Path, t0: float) -> None:
         """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), then rest the ball where it ends."""
