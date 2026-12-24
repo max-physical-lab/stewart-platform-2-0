@@ -1,3 +1,5 @@
+path-limA cmd cloud/path-ladder-check path-limA PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F14 > $OUT/lim.txt 2> $OUT/err
+path-limB cmd cloud/path-ladder-check path-limB PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F15 > $OUT/lim.txt 2> $OUT/err
 lad-d cmd path-ladder lad-d uv run python -m evals.balltests F9 F10 F11 F12 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-e cmd path-ladder lad-e uv run python -m evals.balltests F14 F15 F16 F17 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-c cmd path-ladder lad-c uv run python -m evals.balltests F13 F14 F15 --truth tennis --seeds 0-3 -j 4 > $OUT/lad.jsonl 2> $OUT/err
