@@ -102,6 +102,11 @@ class Meter:
         """The ball is scored up to link time t (the first of several calls holds: a Balance goes on after it to put the ball down)."""
         self.end = min(t, self.end)
 
+    @property
+    def cut(self) -> bool:
+        """The ball is scored up to a time before the trial's own end: the trial did not run its length."""
+        return self.end < self.trial.t0 + self.trial.secs
+
     def ball(self) -> dict[str, Any]:
         """What the recording keeps of the ball (`meta.ball`): {secs, off, unread, score}; score is tracking.ball_score of them at S2_BALL_MM."""
         if self._ball is None:
