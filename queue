@@ -1,3 +1,4 @@
+give-acc1 cmd ball-give give-acc1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --seeds 1 --cases a,c,e --truth tennis:relief=0.0314 -o $OUT/now > $OUT/now.txt 2>&1; uv run python -m evals.servedbalance --secs 30 -j 1 --seeds 1 --cases a,c,e --truth tennis:relief=0.0314 --ctl accel=120,bias_walk=30 -o $OUT/quiet > $OUT/quiet.txt 2>&1
 tb2-s1 cmd train-balance2 tb2-s1 uv run python -m source.cloudgreen run train-balance2 --shard 1/5
 tb2-s2 cmd train-balance2 tb2-s2 uv run python -m source.cloudgreen run train-balance2 --shard 2/5
 tb2-s3 cmd train-balance2 tb2-s3 uv run python -m source.cloudgreen run train-balance2 --shard 3/5
