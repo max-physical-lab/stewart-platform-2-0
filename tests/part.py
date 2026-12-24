@@ -6,8 +6,9 @@ takes the tests nobody has timed yet). `<file>.out` is written when the session 
 
     all      a digest of every node id the file has in the default and slow tiers, whichever part this is: parts of one file fit together
              only when it is the same, and together they are the file only when their node ids give it (source/cloudplan.py digest)
-    tests    {node id: [seconds, shared, ...]} of the tests that passed; the seconds leave out the shared fixtures' setup
-    skipped  the node ids of those that were skipped or failed as expected
+    tests    {node id: [seconds, shared, ...]} of the tests that passed, or failed as expected: those ran, and what they are marked for is no
+             matter of the machine; the seconds leave out the shared fixtures' setup
+    skipped  the node ids of those that were skipped
     red      the node ids of those that failed
     shared   {shared: seconds} the setup of each fixture that serves more than one test (module, class, package or session scope)"""
 
@@ -79,7 +80,7 @@ class Part:
                 self.seconds[self.item.nodeid] = self.seconds.get(self.item.nodeid, 0.0) - own
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        now = "red" if report.failed else "skipped" if report.skipped else "tests"
+        now = "red" if report.failed else "skipped" if report.skipped and not hasattr(report, "wasxfail") else "tests"
         self.seconds[report.nodeid] = self.seconds.get(report.nodeid, 0.0) + report.duration
         was = self.outcome.get(report.nodeid, "tests")
         self.outcome[report.nodeid] = min(
