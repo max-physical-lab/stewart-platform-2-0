@@ -28,8 +28,8 @@ LINK_TIMEOUT = _daemon_const(
     "serial_io.rs", "LINK_TIMEOUT_S"
 )  # s: the daemon's silence bound on the board's link (serial_io.rs)
 LINK_STALL = _daemon_const(
-    "serial_io.rs", "LINK_STALL_S"
-)  # s: the daemon's stall cut, one source for both cuts (serial_io.rs)
+    "serial_io/status_clock.rs", "LINK_STALL_S"
+)  # s: the daemon's stall cut, one source for both cuts (serial_io/status_clock.rs)
 USB_QUIET = const("USB_QUIET")  # s: the G474 holds (host_quiet) after this much host silence (fw_cfg.h FW_USB_QUIET)
 
 
@@ -38,6 +38,6 @@ def test_a_status_period_is_no_lost_link_and_a_lost_link_comes_before_the_boards
 
 
 def test_a_stall_is_reported_before_it_costs_the_link():
-    """The daemon's stall cut (serial_io.rs LINK_STALL_S, 40 ms) is under its link bound (LINK_TIMEOUT_S, 50 ms): a stall is reported
-    before it costs the link."""
+    """The daemon's stall cut (serial_io/status_clock.rs LINK_STALL_S, 40 ms) is under its link bound (LINK_TIMEOUT_S,
+    50 ms): a stall is reported before it costs the link."""
     assert LINK_STALL < LINK_TIMEOUT
