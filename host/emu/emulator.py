@@ -524,6 +524,19 @@ def main(argv=None) -> None:
         addr=None if args.addr is None else [int(x) for x in args.addr.split(",")],
         powered=args.powered,
     )  # runs for days: bounded records
+    if args.plant == "mujoco":  # LAB: the table's level (deg, the way the ball is driven) and the drives (kp, kv, td as shares of the fitted)
+        import math
+        import os
+
+        from plant.whatif import set_servo
+
+        lab = board.world.p.plant
+        if os.environ.get("LAB_LEVEL"):
+            lx, ly = (math.radians(float(x)) for x in os.environ["LAB_LEVEL"].split(","))
+            lab.flush()
+            lab.m.opt.gravity[:] = [9.80665 * math.sin(lx), 9.80665 * math.sin(ly), -9.80665 * math.sqrt(1 - math.sin(lx) ** 2 - math.sin(ly) ** 2)]
+        if os.environ.get("LAB_SERVO"):
+            set_servo(lab, *(float(x) for x in os.environ["LAB_SERVO"].split(",")))
     clock = Clock(args.timescale, args.clock)
     cam = None
     plant = board.world.p
