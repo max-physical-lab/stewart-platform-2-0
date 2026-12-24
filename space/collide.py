@@ -18,7 +18,7 @@ so a part's tree, built once on its mesh, serves every variant that moves
 it (cache: BVHs, kept by the caller across colliders).
 
 check(state)  every contact and every clearance under the margin: the
-              report (inspection, heat maps)
+              report (inspection)
 distance(i, k, tf)  one pair's mesh distance and closest points
 With joint tables (space/limits.py) the pairs one joint alone moves are
 decided by that joint's angle instead of the meshes.

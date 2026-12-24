@@ -125,7 +125,7 @@
 - **脈絡**：未記錄；文件只說明現行的分工。
 - **決定**：Python 是唯一判定；頁面只畫主機回報的結果，不做碰撞或動作空間判定。
 - **理由**：[`architecture.md`](architecture.md)〈動作空間的 Python 實作〉：「主機的安全閘、資產、`npm run reach`／`collide` 與設計研究都走這一份。Python 是唯一判定；頁面只畫結果。」
-- **後果**：頁面的碰撞與熱圖都要問主機（`/api/report`、`/api/heat`）。
+- **後果**：頁面的碰撞都要問主機（`/api/report`、`/api/joint`）。
 
 ## ADR-0015 Release 不設位姿守衛
 
