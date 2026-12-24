@@ -56,6 +56,8 @@ class Fake:
             started_by=None,
             _out=self.answers.append,
             hold=lambda why=None: self.held_still.append(why),
+            hold_locked=self.hold_locked,
+            hold_after=lambda end, why, session=None: self.held_still.append(why),
             end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
             snapshot=lambda: (self.s, None),
         )
@@ -64,6 +66,9 @@ class Fake:
     def start(self, live, page, msg, epoch=None) -> None:
         self.parked.append((page, msg))
         self.admitted.append(epoch)
+
+    def hold_locked(self, why, stopped, session=None, label="idle", spec=None) -> None:
+        self.s.host.mode = Hold.__new__(Hold)
 
     def restart(self) -> None:
         """A new hub process on the same state directory: the Stop count is its own again."""
@@ -315,6 +320,26 @@ def test_a_script_that_plays_is_led_or_is_resumed_is_not_parked(monkeypatch):
     assert f.after(idlepark.PARK_AFTER - 1) == []
     script.progress.want = True  # another page resumed it in time
     assert f.after(idlepark.PARK_AFTER * 2) == [] and f.held_still == []
+
+
+def test_a_resume_that_waited_for_the_pass_which_ends_a_paused_script_finds_no_script(monkeypatch):
+    """Let in between the decision and the hold, the resume was accepted and its script cut at once."""
+    f = Fake(monkeypatch)
+    f.s.host.mode = paused_script()
+    f.idle.watch()
+    found: list = []
+
+    class Lock:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            found.append(f.s.host.mode)  # (the resume's look, host/session/scriptverb.py: it has the lock next)
+
+    f.s.runner.lock = Lock()
+    f.t += idlepark.PARK_AFTER
+    f.idle.watch()
+    assert isinstance(found[0], Hold) and "paused" in f.held_still[0]
 
 
 def test_the_idle_parks_own_move_gives_way_to_whoever_takes_the_machine(monkeypatch):
