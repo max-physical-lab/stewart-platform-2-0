@@ -24,10 +24,10 @@ def _here(monkeypatch, tmp_path):
 
 
 def test_a_balance_reads_each_frame_on_the_setpoint_the_tape_holds_for_its_time(monkeypatch):
-    asked: list[tuple[float, np.ndarray | None]] = []
+    asked: list[tuple[float, tuple[np.ndarray, float] | None]] = []
     pose_at = Host.pose_at
 
-    def heard(self: Host, t: float) -> np.ndarray | None:
+    def heard(self: Host, t: float) -> tuple[np.ndarray, float] | None:
         asked.append((t, pose_at(self, t)))
         return asked[-1][1]
 
@@ -47,7 +47,7 @@ def test_a_balance_reads_each_frame_on_the_setpoint_the_tape_holds_for_its_time(
 
     (t, pose, _q), host = run(go(), 500)
     at = np.array([s for s, x in asked if x is not None])
-    got = np.array([x for _, x in asked if x is not None])[:, 3:5]
+    got = np.array([x[0] for _, x in asked if x is not None])[:, 3:5]
     before = pose[np.searchsorted(t, at - LAG, "right") - 1, 3:5]
     turned = np.hypot(*(pose[:, 3:5] - pose[0, 3:5]).T).max()
     off = np.hypot(*(got - before).T)
