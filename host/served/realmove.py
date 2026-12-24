@@ -145,7 +145,7 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
         raise ValueError("still moving: Stop it, or wait for it to end")
     epoch = live.admitted_epoch() if epoch is None else epoch  # (before the waits below)
     watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
-    with certify.certifying(live, watch):
+    with certify.certifying(live, watch, gives_way=page is None):
         s.require_on(
             planning=dry, settle=True, still=None if dry else watch
         )  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose

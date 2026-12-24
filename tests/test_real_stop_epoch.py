@@ -7,6 +7,7 @@ fake session; a Stop is admitted from inside the build step (its certification's
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 from types import SimpleNamespace
@@ -393,6 +394,25 @@ def test_a_start_cancelled_after_its_last_certification_installs_nothing(monkeyp
     with pytest.raises(ValueError, match="not run: superseded by mode idle"):
         start()
     assert live.session.host.mode is None and not installed and live.planning is None, "nothing is installed"
+
+
+@pytest.mark.parametrize("which", STARTS)
+def test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages(monkeypatch, which):
+    """The park looks whether a start is under way and then starts on a thread of its own: a page's start can begin in between."""
+    parks: list[str] = []
+
+    def park_then_idle(live_):
+        if parks:
+            return  # (the park's own certification, if it gets that far)
+        parks.append("begun")
+        with contextlib.suppress(ValueError):
+            realmove.start(live_, None, GO, park=True, epoch=0)
+        live_.waiting.queued({"type": "mode", "mode": "idle"}, live_.policy, live_.planning)
+
+    live, start, installed = start_with(monkeypatch, which, park_then_idle)
+    with pytest.raises(ValueError, match="not run: superseded by"):
+        start()
+    assert parks and live.session.host.mode is None and not installed, "nothing is installed"
 
 
 @pytest.mark.parametrize("which", STARTS)
