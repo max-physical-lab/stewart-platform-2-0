@@ -366,3 +366,4 @@ calm-g1 shard calm-ball 1 4
 calm-g2 shard calm-ball 2 4
 calm-g3 shard calm-ball 3 4
 calm-g4 shard calm-ball 4 4
+hb-d-1 cmd cloud/law-held-b-lab hb-d-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main;gov' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
