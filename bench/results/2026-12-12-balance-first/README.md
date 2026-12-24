@@ -50,7 +50,7 @@ S2 **未通過**：只有 `ball from target` 101 mm。它是後半段（15–30 
 
 ```sh
 uv run python -m bench.ballrun bench/results/2026-12-12-balance-first/s2-1212-h.tape.jsonl.gz --calib bench/results/2026-12-12-balance-first/calibration.json --video <影片資料夾> -o out
-PYTHONPATH=. uv run python bench/results/2026-12-12-balance-first/ab_hand.py
+PYTHONPATH=. uv run python bench/results/2026-12-12-balance-first/ab_hand.py  # 只在 commit 32a23c04b 上重現（當天的控制律）
 ```
 
 在 felix 上用紀錄名直接分析要指到常駐服務的 state：`SP2_STATE_DIR=~/sp2-state uv run python -m bench.ballrun NAME -o DIR`。
