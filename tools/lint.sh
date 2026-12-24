@@ -1,7 +1,6 @@
 #!/bin/sh
 # npm run lint [-- --all]: the push gate (CLAUDE.md rule 8). Static checks, and the repo-rule tests (source scans; their conftest and
-# a few imports load numba/space, ~0.5 GB each, which the memory gate sees): they run outside the lane (basedpyright peaks ~1.6 GB; the
-# memory gate stops it if the machine is short).
+# a few imports load numba/space, ~0.4 GB each, which the memory gate sees): they run outside the lane.
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (rule set and max-complexity: pyproject.toml [tool.ruff.lint])
 #   ruff format --check .   zero files to reformat, whole repo, ~0.2 s (line-length: pyproject.toml; swept once 2026-12-07, #158)
@@ -41,10 +40,11 @@
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
-# The steps run in TIERS (see `step`/`settle` below), each tier's steps in parallel: 0 the environment (1 s); 1 the cheap static checks, the formatters
-# and the gates (≤1.5 GB; the six JS checks — tsc, strict-js, eslint, knip, depcruise, depcruise-agent — only when the diff touches a JS-relevant file, see
+# The steps run in TIERS (see `step`/`apart`/`settle` below): 0 the environment (1 s); 1 the cheap static checks, the formatters
+# and the gates (the six JS checks — tsc, strict-js, eslint, knip, depcruise, depcruise-agent — only when the diff touches a JS-relevant file, see
 # js_changed below); 2 the repo-rule tests, the type check and the two import-isolation tests, the likeliest failures and the longest
-# steps (~2 GB together), with vulture. A tier with a failure ends the run (exit 1, that tier's failures printed): the 25 failed runs of 12-14 lost 40-120 s
+# steps, with vulture. Within a tier the steps run at once, but for its memory-heavy groups, which take turns (`apart`): the peak is one
+# group's, under 1.5 GB, not their sum. A tier with a failure ends the run (exit 1, that tier's failures printed): the 25 failed runs of 12-14 lost 40-120 s
 # each to stages that could not change the verdict (#1022). SP2_LINT_KEEP_GOING=1 runs every tier (CI). Each is timed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
@@ -88,6 +88,7 @@ step() { # step <name> <command …>
     if "$@" >"$res/$name.out" 2>&1; then r=ok; else r=FAILED; fi
     echo "lint: $name $r ($(($(date +%s) - t0)) s)" >"$res/$name.status" ) &
 }
+apart() { wait; } # apart: the steps started so far end before the next ones start (no verdict yet: settle still prints every failure of the tier)
 settle() { # settle: wait for the stages of this tier, print the failures' output and every stage's status line in the order named;
   # exit 1 after a tier with a failure (unless KEEP_GOING). A passing stage's output stays in its file: ~40 success lines buried the
   # Tier-2 statuses at the end of a jobdesk wait's tail.
@@ -158,6 +159,7 @@ step suppression uv run python -I tools/suppression_gate.py
 step regen uv run python -I tools/regen.py --check
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
 if [ -n "$all" ] || [ -n "$js_changed" ]; then
+  apart
   step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/main.js web/replay web/shared web/look web/control  # no import cycle under web/; control's window rules (.dependency-cruiser.control.cjs)
   step depcruise-agent node tools/depcruise_agent.mjs  # the read-only agent page takes no UI kit (.dependency-cruiser.cjs via the API, rule 6)
 fi
@@ -184,14 +186,15 @@ rs_inputs=$(grep -v -e '^#' -e '^$' deploy/rtcore-inputs.txt)  # the files outsi
 # shellcheck disable=SC2086
 rs_changed=$( { git diff --name-only --no-renames "$base" -- 'rtcore/**' $rs_inputs; git ls-files --others --exclude-standard -- 'rtcore/**' $rs_inputs; } | head -n 1)
 if [ -f rtcore/Cargo.toml ] && { [ -n "$all" ] || [ -n "$rs_changed" ]; }; then
+  apart
   # a node without cargo fails this gate with the fix (tools/rust_toolchain_check.sh, #1283): a skipped Rust gate is not a pass
   step rust sh tools/rust_gate.sh
 fi
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
 settle
 
-# Tier 2, the likely failures (in the 12-14 census: the repo rules 14 of 25, the types 10), which take the longest: the rule tests and the type check at once
-# (~2 GB together), with vulture (one core; a name is dead only if no file uses it, so it has no per-file part; it failed in none of those runs).
+# Tier 2, the likely failures (in the 12-14 census: the repo rules 14 of 25, the types 10), which take the longest: the type check (1.3 GB alone) beside
+# vulture (one core, 0.1 GB; a name is dead only if no file uses it, so it has no per-file part; it failed in none of those runs), then the rule tests.
 # The Python types (one stage, tools/strict_gate.py: basedpyright's own check and the strict-typing ratchet in one run, #160 #920; the
 # scope is computed in it). The check's scope: the changed files and their
 # importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it (--no-renames: a moved
@@ -216,6 +219,10 @@ stage_basedpyright() {
   types $pyfiles --scope $scoped || rc=1  # (it runs with nothing changed too: a listed path's closure may have changed under it)
   return $rc
 }
+step basedpyright stage_basedpyright  # (the biggest step: nothing heavy beside it)
+# vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
+step vulture uv run vulture
+apart
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
 # each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed.
 step rules $pt tests/test_jobdesk_guard.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_python_runner_retired.py tests/test_regen.py tests/test_jobdesk_rules.py
@@ -225,11 +232,8 @@ if [ -n "$all" ] || printf '%s\n' "$pyfiles" | grep -q '^host/'; then
   step write-guard $pt tests/test_write_path_guard.py
 fi
 # hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded. They sat in Tier 1
-# at ~10 s each and bounded it; in Tier 2 they run beside the type check, which is longer.
+# at ~10 s each and bounded it; in Tier 2 they run beside the rule tests, which are longer.
 step hub-imports $pt tests/test_hub_startup_heavy_imports.py
 step real-imports $pt tests/test_real_no_sim_imports.py
-# vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
-step vulture uv run vulture
-step basedpyright stage_basedpyright  # (the biggest step, ~1.4 GB warm and 2.2 cold)
 settle
 [ -z "$failed" ] || { echo "lint: failed:$failed" >&2; exit 1; }
