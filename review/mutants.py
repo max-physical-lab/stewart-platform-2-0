@@ -3,8 +3,10 @@ import pathlib, subprocess, sys, os
 R = pathlib.Path("rtcore/crates/sp2-core/src")
 CC, TB, LV, TR, SW, RG = (R / p for p in ("engine/crank_check.rs", "engine/tube.rs", "safety/level.rs", "engine/trim.rs", "safety/switch.rs", "engine/region.rs"))
 M = [
-    ("share 1.07", CC, "STRAIGHT_SHARE: f64 = 0.97", "STRAIGHT_SHARE: f64 = 1.07"),
-    ("share 0.87", CC, "STRAIGHT_SHARE: f64 = 0.97", "STRAIGHT_SHARE: f64 = 0.87"),
+    ("no room for the curvature", RG, "CURVATURE: f64 = 1.03", "CURVATURE: f64 = 1.0"),
+    ("room for the curvature 10 %", RG, "CURVATURE: f64 = 1.03", "CURVATURE: f64 = 1.1"),
+    ("the straight stop at 0.9 of the budget", CC, "crank_accel_est(&self.v) / self.limits.budget", "crank_accel_est(&self.v) / (0.9 * self.limits.budget)"),
+    ("the straight stop at 1.1 of the budget", CC, "crank_accel_est(&self.v) / self.limits.budget", "crank_accel_est(&self.v) / (1.1 * self.limits.budget)"),
     ("room is AIM_MM only", CC, "map(|now| now.max(AIM_MM))", "map(|_| AIM_MM)"),
     ("room 1.1 AIM_MM", CC, "map(|now| now.max(AIM_MM))", "map(|now| now.max(1.1 * AIM_MM))"),
     ("a step is never refused for the room", CC, "is_none_or(|off| off > room)", "is_none_or(|off| off > 1e9 * room)"),
@@ -16,8 +18,7 @@ M = [
     ("the stop ends 10 % on", CC, "self.x[i] + 0.5 * lasts * self.v[i]", "self.x[i] + 0.55 * lasts * self.v[i]"),
     ("only where it stands counts", CC, ".max(map.off_region(&self.straight_stop())?)", ".max(0.0)"),
     ("only where it stops counts", CC, "map.off_region(&self.x)?\n", "map.off_region(&self.x)?.min(0.0)\n"),
-    ("free wherever the cone is in force", TB, "free: self.direct && self.in_force", "free: self.in_force"),
-    ("free after the cone is not in force", TB, "free: self.direct && self.in_force", "free: self.direct"),
+    ("free wherever the cone is in force", TB, "free: self.direct,", "free: self.in_force,"),
     ("enters without its stop inside", TB, "near(&f.x) && near(&f.straight_stop())", "near(&f.x)"),
     ("enters without standing inside", TB, "near(&f.x) && near(&f.straight_stop())", "near(&f.straight_stop())"),
     ("asked again on every tick", TB, "(self.direct || near", "(near"),
