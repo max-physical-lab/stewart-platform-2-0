@@ -1,7 +1,6 @@
 """Probes of the zeros lens on 97fe445d8 and 6ea2b2650 (review, not for main). Each prints what it measured (PROBE lines)."""
 
 import contextlib
-import dataclasses
 import json
 import threading
 import time
@@ -293,7 +292,7 @@ def test_p6_how_often_the_hosts_zeros_differ_from_the_told_ones_while_off(jitter
                 n[0] += 1
                 pose = list(snap.pose)
                 pose[2] += jitter * (n[0] % 2)
-                was(dataclasses.replace(snap, pose=tuple(pose)))
+                was(snap._replace(pose=tuple(pose)))
 
             r.machine.telemetry_cb = shaken
             with r.lock:
