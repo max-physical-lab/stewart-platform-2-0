@@ -18,6 +18,39 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+te-sn4 cmd cloud/tilt-speed-t2 te-sn4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; git fetch -q origin train-camera; BASE=0ee87c5da2dd9d954f0cb00ba8e8424c77814ddd npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt; sh tools/test-one.sh tests/test_command_age.py > $OUT/age.txt 2>&1
+te-sn5 cmd cloud/tilt-speed-t2 te-sn5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for i in 1 2 3; do sh tools/test-one.sh tests/test_command_age_emu.py > $OUT/emu$i.txt 2>&1; echo rc=$? >> $OUT/emu$i.txt; done
+te-sn3 cmd cloud/tilt-speed-t2 te-sn3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; git fetch -q origin train-camera; BASE=0ee87c5da2dd9d954f0cb00ba8e8424c77814ddd npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt
+te-sn2 cmd cloud/tilt-speed-t2 te-sn2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in test_balance_feasible test_pathlimits test_modectx test_balancer test_balance_heard; do sh tools/test-one.sh tests/$t.py > $OUT/$t.txt 2>&1; echo rc=$? >> $OUT/$t.txt; done
+te-sr1 cmd cloud/te-s-x te-sr1 (for s in 3 4; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr2 cmd cloud/te-s-x te-sr2 (for s in 5 6; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 5 6; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr3 cmd cloud/te-s-x te-sr3 (for s in 7 8; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr4 cmd cloud/te-s-x te-sr4 (for s in 9 10; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 9 10; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr5 cmd cloud/te-s-x te-sr5 (for s in 11 12; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr6 cmd cloud/te-s-x te-sr6 (for s in 13 14; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 13 14; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr7 cmd cloud/te-s-y te-sr7 (for s in 3 4; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 5 6; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr8 cmd cloud/te-s-y te-sr8 (for s in 7 8; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 9 10; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sr9 cmd cloud/te-s-y te-sr9 (for s in 11 12; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 13 14; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sl3 cmd cloud/tilt-speed-t3 te-sl3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; BASE=85aa8fc691f047d268d91305b38230012e322be2 npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt
+te-sl1 cmd cloud/tilt-speed-t3 te-sl1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; BASE=85aa8fc691f047d268d91305b38230012e322be2 npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt
+te-sl2 cmd cloud/tilt-speed-t3 te-sl2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for i in 1 2 3; do sh tools/test-one.sh tests/test_command_age_emu.py > $OUT/emu$i.txt 2>&1; echo rc=$? >> $OUT/emu$i.txt; done
+te-sx1 cmd cloud/te-s-x te-sx1 (for s in 3 4 5 6; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4 5 6; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sx2 cmd cloud/te-s-x te-sx2 (for s in 7 8 9 10; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8 9 10; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sx3 cmd cloud/te-s-x te-sx3 (for s in 11 12 13 14; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12 13 14; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sy1 cmd cloud/te-s-y te-sy1 (for s in 3 4 5 6; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4 5 6; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sy2 cmd cloud/te-s-y te-sy2 (for s in 7 8 9 10; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8 9 10; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-sy3 cmd cloud/te-s-y te-sy3 (for s in 11 12 13 14; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12 13 14; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-s3 cmd cloud/tilt-speed-lab te-s3 (for s in 3 4 5 6; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4 5 6; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-s4 cmd cloud/tilt-speed-lab te-s4 (for s in 7 8 9 10; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8 9 10; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-s5 cmd cloud/tilt-speed-lab te-s5 (for s in 11 12 13 14; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12 13 14; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-gd1 cmd cloud/te-s-x te-gd1 (for s in 3; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 4; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-gd2 cmd cloud/te-s-x te-gd2 (for s in 5; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 6; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-gd3 cmd cloud/te-s-x te-gd3 (for s in 7; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 8; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-gd4 cmd cloud/te-s-x te-gd4 (for s in 9; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 10; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-ga1 cmd cloud/te-s-y te-ga1 (for s in 3; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 4; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-ga2 cmd cloud/te-s-y te-ga2 (for s in 5; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 6; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-ga3 cmd cloud/te-s-y te-ga3 (for s in 7; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 8; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
+te-ga4 cmd cloud/te-s-y te-ga4 (for s in 9; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 10; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
 crp7-tilt cmd cloud/cr-prio4 crp7-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
 crl-w-why cmd cloud/cr-life-train3 crl-w-why sh crl/run.sh 4 tests/test_camera_train.py
 crl-w-once cmd cloud/cr-life-train3 crl-w-once env CRL_SEEDS=8 CRL_LATE_MS=50 CRL_READ=once sh crl/run.sh 8 tests/test_camera_train.py
@@ -99,91 +132,6 @@ crl-u-m9 cmd cloud/cr-life-train2 crl-u-m9 uv run python crl/mutants.py 9/12
 crl-u-m10 cmd cloud/cr-life-train2 crl-u-m10 uv run python crl/mutants.py 10/12
 crl-u-m11 cmd cloud/cr-life-train2 crl-u-m11 uv run python crl/mutants.py 11/12
 crl-u-m12 cmd cloud/cr-life-train2 crl-u-m12 uv run python crl/mutants.py 12/12
-calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
-calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
-calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
-calm-mut4 cmd cloud/calm-loss3 calm-mut4 sh review-scripts/calm/prove.sh 3f253fd43
-calm-loss2 cmd cloud/calm-loss calm-loss2 sh review-scripts/calm/loss.sh 6 c6fc8a416 "now,last 150,aged,sent,sent-in,sent-in 0,sent0-in"
-calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
-calm-mid cmd cloud/calm-new calm-mid sh review-scripts/calm/after.sh 20 30/300,30/150,60/300,60/500,120/500
-calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
-calm-after cmd cloud/calm-new calm-after sh review-scripts/calm/after.sh 20
-calm-r1 shard calm-ball 1 4
-calm-r2 shard calm-ball 2 4
-calm-r3 shard calm-ball 3 4
-calm-r4 shard calm-ball 4 4
-calm-table cmd cloud/calm-new calm-table sh review-scripts/calm/table.sh 20
-calm-t1 cmd cloud/calm-new calm-t1 sh review-scripts/calm/tests.sh tests/test_rtclient_e2e.py tests/test_brake_emu.py tests/test_balltest_emu.py tests/test_balance_ending_emu.py tests/test_balance_score_emu.py
-calm-red cmd cloud/calm-red calm-red sh review-scripts/calm/tests.sh tests/test_plate_pose_history.py tests/test_balance_heard.py tests/test_plate_pose_emu.py
-calm-mut cmd cloud/calm-new calm-mut uv run python review-scripts/calm/mutants.py
-calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
-calm-f1 shard calm-ball 1 4
-calm-f2 shard calm-ball 2 4
-calm-f3 shard calm-ball 3 4
-calm-f4 shard calm-ball 4 4
-calm-loss5 cmd cloud/calm-loss5 calm-loss5 sh review-scripts/calm/loss.sh 12 fbdc686a0 48
-calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0-4 new
-calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
-calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
-calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
-calm-gab-a cmd cloud/calm-loss5 calm-gab-a sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
-calm-gab-c cmd cloud/calm-loss5 calm-gab-c sh review-scripts/calm/goalsab.sh 0 4 cloud/calm-main5
-calm-gab-d cmd cloud/calm-loss5 calm-gab-d sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
-calm-gab-e cmd cloud/calm-loss5 calm-gab-e sh review-scripts/calm/goalsab.sh 10 14 cloud/calm-main5
-crp6-quick0 cmd cloud/cr-prio4 crp6-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
-crp6-quick1 cmd cloud/cr-prio4 crp6-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
-crp6-tilt cmd cloud/cr-prio4 crp6-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
-crp6-timers cmd cloud/cr-prio4 crp6-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1
-te-sr1 cmd cloud/te-s-x te-sr1 (for s in 3 4; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr2 cmd cloud/te-s-x te-sr2 (for s in 5 6; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 5 6; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr3 cmd cloud/te-s-x te-sr3 (for s in 7 8; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr4 cmd cloud/te-s-x te-sr4 (for s in 9 10; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 9 10; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr5 cmd cloud/te-s-x te-sr5 (for s in 11 12; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr6 cmd cloud/te-s-x te-sr6 (for s in 13 14; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 13 14; do uv run python lab/hub.py step1 R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr7 cmd cloud/te-s-y te-sr7 (for s in 3 4; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 5 6; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr8 cmd cloud/te-s-y te-sr8 (for s in 7 8; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 9 10; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sr9 cmd cloud/te-s-y te-sr9 (for s in 11 12; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 13 14; do uv run python lab/hub.py today R,R2,R3,R4 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sl3 cmd cloud/tilt-speed-t3 te-sl3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; BASE=85aa8fc691f047d268d91305b38230012e322be2 npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt
-te-sl1 cmd cloud/tilt-speed-t3 te-sl1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; BASE=85aa8fc691f047d268d91305b38230012e322be2 npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt
-te-sl2 cmd cloud/tilt-speed-t3 te-sl2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for i in 1 2 3; do sh tools/test-one.sh tests/test_command_age_emu.py > $OUT/emu$i.txt 2>&1; echo rc=$? >> $OUT/emu$i.txt; done
-te-sn4 cmd cloud/tilt-speed-t2 te-sn4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; git fetch -q origin train-camera; BASE=0ee87c5da2dd9d954f0cb00ba8e8424c77814ddd npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt; sh tools/test-one.sh tests/test_command_age.py > $OUT/age.txt 2>&1
-te-sn5 cmd cloud/tilt-speed-t2 te-sn5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for i in 1 2 3; do sh tools/test-one.sh tests/test_command_age_emu.py > $OUT/emu$i.txt 2>&1; echo rc=$? >> $OUT/emu$i.txt; done
-te-sn3 cmd cloud/tilt-speed-t2 te-sn3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; git fetch -q origin train-camera; BASE=0ee87c5da2dd9d954f0cb00ba8e8424c77814ddd npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt
-te-sn2 cmd cloud/tilt-speed-t2 te-sn2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in test_balance_feasible test_pathlimits test_modectx test_balancer test_balance_heard; do sh tools/test-one.sh tests/$t.py > $OUT/$t.txt 2>&1; echo rc=$? >> $OUT/$t.txt; done
-te-sx1 cmd cloud/te-s-x te-sx1 (for s in 3 4 5 6; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4 5 6; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sx2 cmd cloud/te-s-x te-sx2 (for s in 7 8 9 10; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8 9 10; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sx3 cmd cloud/te-s-x te-sx3 (for s in 11 12 13 14; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12 13 14; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sy1 cmd cloud/te-s-y te-sy1 (for s in 3 4 5 6; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4 5 6; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sy2 cmd cloud/te-s-y te-sy2 (for s in 7 8 9 10; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8 9 10; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-sy3 cmd cloud/te-s-y te-sy3 (for s in 11 12 13 14; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12 13 14; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-s3 cmd cloud/tilt-speed-lab te-s3 (for s in 3 4 5 6; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 3 4 5 6; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-s4 cmd cloud/tilt-speed-lab te-s4 (for s in 7 8 9 10; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 7 8 9 10; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-s5 cmd cloud/tilt-speed-lab te-s5 (for s in 11 12 13 14; do uv run python lab/hub.py today R $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 11 12 13 14; do uv run python lab/hub.py step1 R $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-gd1 cmd cloud/te-s-x te-gd1 (for s in 3; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 4; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-gd2 cmd cloud/te-s-x te-gd2 (for s in 5; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 6; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-gd3 cmd cloud/te-s-x te-gd3 (for s in 7; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 8; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-gd4 cmd cloud/te-s-x te-gd4 (for s in 9; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 10; do uv run python lab/hub.py step1 G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-ga1 cmd cloud/te-s-y te-ga1 (for s in 3; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 4; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-ga2 cmd cloud/te-s-y te-ga2 (for s in 5; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 6; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-ga3 cmd cloud/te-s-y te-ga3 (for s in 7; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 8; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-te-ga4 cmd cloud/te-s-y te-ga4 (for s in 9; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/a.jsonl; done) > $OUT/a.log 2>&1 & (sleep 15; for s in 10; do uv run python lab/hub.py today G1,G2,H1,H6 $s tennis --scale 1 -o $OUT/b.jsonl; done) > $OUT/b.log 2>&1; wait
-tsl-m1 cmd cloud/tsl-read tsl-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/mut.sh $OUT 24
-tsl-r1 cmd cloud/tsl-read tsl-r1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 0-2 | tee $OUT/rust
-tsl-r2 cmd cloud/tsl-read tsl-r2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 2-4 | tee $OUT/rust
-tsl-r3 cmd cloud/tsl-read tsl-r3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 4-6 | tee $OUT/rust
-tsl-r4 cmd cloud/tsl-read tsl-r4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 6-7 | tee $OUT/rust
-tsl-b1 cmd cloud/tsl-read tsl-b1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; seq 1 4 | xargs -P4 -I{} uv run python tsl/bound.py $OUT/b{}.jsonl 10 {}
-tsl-a1 cmd cloud/tsl-read tsl-a1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT tennis:regular:0 grid,late1-4,stalls,any 0
-tsl-a2 cmd cloud/tsl-read tsl-a2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'tennis:regular:0 tennis:8ms:0 tennis:late1-4:0 tennis:uneven:0 tennis:gaps:0' grid,late1-4,stalls,any,least-greatest,jitter 0,1
-tsl-a3 cmd cloud/tsl-read tsl-a3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'level:regular:1 level:late1-4:1 golf:regular:1 golf:late1-4:1 golf:gaps:1 pingpong:regular:1 pingpong:late1-4:1' grid,late1-4,stalls,any,least-greatest,jitter 0,1
-tsl-a4 cmd cloud/tsl-read tsl-a4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'tennis:regular:2 tennis:late1-4:2 golf:regular:2 pingpong:late1-4:2' grid,late1-4,jitter,stalls 0
-tsl-a5 cmd cloud/tsl-read tsl-a5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS=wild; sh tsl/one.sh $OUT 'tennis:regular:3 tennis:late1-4:3 golf:uneven:3 pingpong:gaps:3' grid,late1-4,jitter,stalls,any,least-greatest 0,1
-tsl-g1 cmd cloud/tsl-read tsl-g1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS='new wild'; uv run python tsl/gate.py $OUT 'tennis:regular:3 golf:late1-4:3' grid,late1-4,stalls,jitter | tee $OUT/g
-tsl-a6 cmd cloud/tsl-read tsl-a6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'tennis:regular:2 tennis:late1-4:2 golf:regular:2 pingpong:late1-4:2' grid,late1-4,jitter,stalls 0
-tsl-a7 cmd cloud/tsl-read tsl-a7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS=wild; sh tsl/one.sh $OUT 'tennis:regular:3 tennis:late1-4:3 golf:uneven:3 pingpong:gaps:3' grid,late1-4,jitter,stalls,any,least-greatest 0,1
-tsl-g2 cmd cloud/tsl-read tsl-g2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS='new wild'; uv run python tsl/gate.py $OUT 'tennis:regular:3 golf:late1-4:3' grid,late1-4,stalls,jitter | tee $OUT/g
-tsl-r5 cmd cloud/tsl-read tsl-r5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 6-8 | tee $OUT/rust
-tsl-r6 cmd cloud/tsl-read tsl-r6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 8-9 | tee $OUT/rust
 tsw-t1n cmd review/tsw-new tsw-t1n sh lab/many.sh 3 "stop:0:cross idle:40:out stall_100:0:cross ball_lost:90:cross" "natural:from_home:1 natural:targets:1" "release:0:cross dstall_60:0:cross secs:0:cross lease:0:cross"
 tsw-an cmd review/tsw-n2 tsw-an sh lab/many.sh 4 "stop:0:cross stop:40:out stop:75:flip stop:110:spin idle:20:cross idle:55:out idle:95:flip" "none:0:flip none:30:flip none:60:flip none:90:flip none:15:spin none:200:spin release:30:cross release:80:flip" "ball_lost:0:cross ball_lost:45:out ball_lost:70:flip ball_lost:10:spin camera_dead:25:cross camera_dead:65:flip secs:30:cross" "lease:15:cross lease:60:flip move:10:cross move:50:flip park:20:cross park:85:flip balance:35:cross stopscript:5:cross"
 tsw-ao cmd review/tsw-o2 tsw-ao sh lab/many.sh 4 "stop:0:cross stop:40:out stop:75:flip stop:110:spin idle:20:cross idle:55:out idle:95:flip" "none:0:flip none:30:flip none:60:flip none:90:flip none:15:spin none:200:spin release:30:cross release:80:flip" "ball_lost:0:cross ball_lost:45:out ball_lost:70:flip ball_lost:10:spin camera_dead:25:cross camera_dead:65:flip secs:30:cross" "lease:15:cross lease:60:flip move:10:cross move:50:flip park:20:cross park:85:flip balance:35:cross stopscript:5:cross"
@@ -220,15 +168,66 @@ tsw-jn cmd review/tsw-p tsw-jn sh lab/many.sh 4 "stop:0:cross idle:55:out none:0
 tsw-jo cmd review/tsw-q tsw-jo sh lab/many.sh 4 "stop:0:cross idle:55:out none:0:flip none:200:spin release:80:flip lease:60:flip" "ball_lost:0:cross ball_lost:70:flip camera_dead:25:cross secs:30:cross stall_100:40:flip stall_300:60:flip" "natural:first_sight:1 natural:lost_and_back:1 natural:camera_quiet:1 natural:camera_quiet:2" "natural:targets:1 natural:hand:1 natural:rail:1 dstall_60:40:flip"
 tsw-k1 cmd review/tsw-q tsw-k1 env TESTS="test_balancer test_balance_feasible test_balance_crank test_balance_control test_balance_target test_ballplay" uv run python lab/mutants.py $OUT/m.jsonl stall_not_split x1_unbound_from_a rate_no_ring_out
 tsw-k2 cmd review/tsw-p tsw-k2 env TESTS="test_camera_lost test_real_camera_fault_emu test_remote_sensor" uv run python lab/mutants.py $OUT/m.jsonl none camera_dead_goes_on
+calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
+calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
+calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
+calm-mut4 cmd cloud/calm-loss3 calm-mut4 sh review-scripts/calm/prove.sh 3f253fd43
+calm-loss2 cmd cloud/calm-loss calm-loss2 sh review-scripts/calm/loss.sh 6 c6fc8a416 "now,last 150,aged,sent,sent-in,sent-in 0,sent0-in"
+calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
+calm-mid cmd cloud/calm-new calm-mid sh review-scripts/calm/after.sh 20 30/300,30/150,60/300,60/500,120/500
+calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
+calm-after cmd cloud/calm-new calm-after sh review-scripts/calm/after.sh 20
+calm-r1 shard calm-ball 1 4
+calm-r2 shard calm-ball 2 4
+calm-r3 shard calm-ball 3 4
+calm-r4 shard calm-ball 4 4
+calm-table cmd cloud/calm-new calm-table sh review-scripts/calm/table.sh 20
+calm-t1 cmd cloud/calm-new calm-t1 sh review-scripts/calm/tests.sh tests/test_rtclient_e2e.py tests/test_brake_emu.py tests/test_balltest_emu.py tests/test_balance_ending_emu.py tests/test_balance_score_emu.py
+calm-red cmd cloud/calm-red calm-red sh review-scripts/calm/tests.sh tests/test_plate_pose_history.py tests/test_balance_heard.py tests/test_plate_pose_emu.py
+calm-mut cmd cloud/calm-new calm-mut uv run python review-scripts/calm/mutants.py
+calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
+calm-f1 shard calm-ball 1 4
+calm-f2 shard calm-ball 2 4
+calm-f3 shard calm-ball 3 4
+calm-f4 shard calm-ball 4 4
+calm-loss5 cmd cloud/calm-loss5 calm-loss5 sh review-scripts/calm/loss.sh 12 fbdc686a0 48
+calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0-4 new
+calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
+calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
+calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
+calm-gab-a cmd cloud/calm-loss5 calm-gab-a sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
+calm-gab-c cmd cloud/calm-loss5 calm-gab-c sh review-scripts/calm/goalsab.sh 0 4 cloud/calm-main5
+calm-gab-d cmd cloud/calm-loss5 calm-gab-d sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
+calm-gab-e cmd cloud/calm-loss5 calm-gab-e sh review-scripts/calm/goalsab.sh 10 14 cloud/calm-main5
+tsl-m1 cmd cloud/tsl-read tsl-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/mut.sh $OUT 24
+tsl-r1 cmd cloud/tsl-read tsl-r1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 0-2 | tee $OUT/rust
+tsl-r2 cmd cloud/tsl-read tsl-r2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 2-4 | tee $OUT/rust
+tsl-r3 cmd cloud/tsl-read tsl-r3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 4-6 | tee $OUT/rust
+tsl-r4 cmd cloud/tsl-read tsl-r4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 6-7 | tee $OUT/rust
+tsl-b1 cmd cloud/tsl-read tsl-b1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; seq 1 4 | xargs -P4 -I{} uv run python tsl/bound.py $OUT/b{}.jsonl 10 {}
+tsl-a1 cmd cloud/tsl-read tsl-a1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT tennis:regular:0 grid,late1-4,stalls,any 0
+tsl-a2 cmd cloud/tsl-read tsl-a2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'tennis:regular:0 tennis:8ms:0 tennis:late1-4:0 tennis:uneven:0 tennis:gaps:0' grid,late1-4,stalls,any,least-greatest,jitter 0,1
+tsl-a3 cmd cloud/tsl-read tsl-a3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'level:regular:1 level:late1-4:1 golf:regular:1 golf:late1-4:1 golf:gaps:1 pingpong:regular:1 pingpong:late1-4:1' grid,late1-4,stalls,any,least-greatest,jitter 0,1
+tsl-a4 cmd cloud/tsl-read tsl-a4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'tennis:regular:2 tennis:late1-4:2 golf:regular:2 pingpong:late1-4:2' grid,late1-4,jitter,stalls 0
+tsl-a5 cmd cloud/tsl-read tsl-a5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS=wild; sh tsl/one.sh $OUT 'tennis:regular:3 tennis:late1-4:3 golf:uneven:3 pingpong:gaps:3' grid,late1-4,jitter,stalls,any,least-greatest 0,1
+tsl-g1 cmd cloud/tsl-read tsl-g1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS='new wild'; uv run python tsl/gate.py $OUT 'tennis:regular:3 golf:late1-4:3' grid,late1-4,stalls,jitter | tee $OUT/g
+tsl-a6 cmd cloud/tsl-read tsl-a6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/one.sh $OUT 'tennis:regular:2 tennis:late1-4:2 golf:regular:2 pingpong:late1-4:2' grid,late1-4,jitter,stalls 0
+tsl-a7 cmd cloud/tsl-read tsl-a7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS=wild; sh tsl/one.sh $OUT 'tennis:regular:3 tennis:late1-4:3 golf:uneven:3 pingpong:gaps:3' grid,late1-4,jitter,stalls,any,least-greatest 0,1
+tsl-g2 cmd cloud/tsl-read tsl-g2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export TSL_LAWS='new wild'; uv run python tsl/gate.py $OUT 'tennis:regular:3 golf:late1-4:3' grid,late1-4,stalls,jitter | tee $OUT/g
+tsl-r5 cmd cloud/tsl-read tsl-r5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 6-8 | tee $OUT/rust
+tsl-r6 cmd cloud/tsl-read tsl-r6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 8-9 | tee $OUT/rust
+ck-suite cmd cone-bound ck-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+ck-lint cmd cone-bound ck-lint SP2_LINT_KEEP_GOING=1 npm run lint
+ck-py cmd cone-bound ck-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
+cj-suite cmd cone-bound cj-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+cj-lint cmd cone-bound cj-lint SP2_LINT_KEEP_GOING=1 npm run lint
+cj-py cmd cone-bound cj-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
 hb-m1-1 cmd cloud/law-held-b-lab hb-m1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G,F2gap,G3gap 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m2-1 cmd cloud/law-held-b-lab hb-m2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 0-19 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m3-1 cmd cloud/law-held-b-lab hb-m3-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-mf-1 cmd cloud/law-held-b-mf hb-mf-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' F7,F8,F9,F10,F11,F12,F13,F15 0-9 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-mo-1 cmd cloud/law-held-b-mo hb-mo-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G1,G3,H3,F2 0-9 free,old,hold -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no jobdesk"; for t in sense_ball fake_names private_reach_ratchet session_stub_ratchet repo_rules; do echo tests/test_$t.py; done | xargs -P4 -I{} sh -c "sh tools/test-one.sh {} > $OUT/\$(basename {}).txt 2>&1; echo {} rc=\$?"; uv run basedpyright tests/test_sense_ball.py | tail -5
-cj-suite cmd cone-bound cj-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
-cj-lint cmd cone-bound cj-lint SP2_LINT_KEEP_GOING=1 npm run lint
-cj-py cmd cone-bound cj-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
 le17-arms1 cmd cloud/law-edge-lab-17 le17-arms1 export SP2_NO_JOBDESK="cloud session: no jobdesk"; sh lab/arms.sh 'bench_too or leaves_its_ball_at_rest' 'main LAW_HELD=0 LAW_STRAY=0' 'stray LAW_HELD=0' > $OUT/arms.txt 2>&1; cat $OUT/arms.txt
 le17-arms2 cmd cloud/law-edge-lab-17 le17-arms2 export SP2_NO_JOBDESK="cloud session: no jobdesk"; sh lab/arms.sh 'bench_too or leaves_its_ball_at_rest' 'held LAW_STRAY=0' 'both LAW_STRAY=1' > $OUT/arms.txt 2>&1; cat $OUT/arms.txt
 le17-ta cmd cloud/law-edge-lab-17 le17-ta export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mHELD=0,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03+mSTRAY=0,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 tennis G6,H1,H6 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
@@ -274,39 +273,9 @@ hb-t1-4 cmd cloud/law-held-b-t1 hb-t1-4 export SP2_NO_JOBDESK='cloud session: no
 hb-t1-5 cmd cloud/law-held-b-t1 hb-t1-5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; git fetch -q origin train-camera; BASE=0ee87c5da2dd9d954f0cb00ba8e8424c77814ddd SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/table.txt 2>&1; echo rc=$? >> $OUT/table.txt
 hb-red-1 cmd cloud/law-held-b-red hb-red-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_balance_still_emu test_balltest_emu test_balance_target test_ballplay | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
 hb-t2-1 cmd cloud/law-held-b-t2 hb-t2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; echo test_balance_still_emu test_ballsample test_balance_envelope | tr ' ' '\n' | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/{}.py > $OUT/{}.txt 2>&1; echo {} rc=$? $(tail -1 $OUT/{}.txt)' > $OUT/table.txt; grep -hE '^(FAILED|ERROR)' $OUT/test_*.txt >> $OUT/table.txt
-cl1-s1 cmd cloud/cl1-probe cl1-s1 sh tools/cl1.sh probe test_pause+go+1.3 test_go_waiting+1.3+True test_stream+one-late test_every_other
-cl1-s2 cmd cloud/cl1-probe cl1-s2 sh tools/cl1.sh probe test_stop_latency+True+stopScript test_idle_park_pinned test_dark_open test_stream+host-still
-cl1-r1 cmd cloud/cl1-probe cl1-r1 sh tools/cl1.sh probe test_ready_meets_rest
-cl1-m1 cmd cloud/cl1-probe cl1-m1 sh tools/cl1.sh mut base O1 O2 O3 O4 O5 O6 O7
-cl1-m2 cmd cloud/cl1-probe cl1-m2 sh tools/cl1.sh mut L1 L2 L3 L4 L5 L6
-cl1-m3 cmd cloud/cl1-probe cl1-m3 sh tools/cl1.sh mut L7 L8 L9 L10 L11
-cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
-cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
-cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
-cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
-sp-a cmd cloud/tilt-speed-t1 sp-a export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_balance_feasible.py > $OUT/test_balance_feasible.txt 2>&1 & sh tools/test-one.sh tests/test_pathlimits.py > $OUT/test_pathlimits.txt 2>&1 & sh tools/test-one.sh tests/test_modectx.py > $OUT/test_modectx.txt 2>&1 & sh tools/test-one.sh tests/test_balancer.py > $OUT/test_balancer.txt 2>&1 &  wait; tail -n 3 $OUT/*.txt
-sp-b cmd cloud/tilt-speed-t1 sp-b export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_balance_crank.py > $OUT/test_balance_crank.txt 2>&1 & sh tools/test-one.sh tests/test_balance_target.py > $OUT/test_balance_target.txt 2>&1 & sh tools/test-one.sh tests/test_ballplay.py > $OUT/test_ballplay.txt 2>&1 & sh tools/test-one.sh tests/test_balltest_emu.py > $OUT/test_balltest_emu.txt 2>&1 &  wait; tail -n 3 $OUT/*.txt
-sp-c cmd cloud/tilt-speed-t1 sp-c export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_balance_control.py > $OUT/test_balance_control.txt 2>&1 & sh tools/test-one.sh tests/test_balance_envelope.py > $OUT/test_balance_envelope.txt 2>&1 & sh tools/test-one.sh tests/test_balance_reference.py > $OUT/test_balance_reference.txt 2>&1 & sh tools/test-one.sh tests/test_command_age.py > $OUT/test_command_age.txt 2>&1 &  wait; tail -n 3 $OUT/*.txt
-sp-r cmd cloud/tilt-speed-t1 sp-r export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/rust-test.sh -p sp2-core --test tube_region > $OUT/tube.txt 2>&1; echo rc=$? >> $OUT/tube.txt; tail -n 30 $OUT/tube.txt
-sp-lint cmd cloud/tilt-speed-t1 sp-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt; tail -n 20 $OUT/lint.txt
-sp-path cmd cloud/tilt-speed-t1 sp-path export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.pathlimits > $OUT/new.txt; git checkout -q e81521d18 -- control evals host; uv run python -m evals.pathlimits > $OUT/main.txt; cat $OUT/*.txt
-sp-f cmd cloud/tilt-speed-t1 sp-f export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.balltests F12 F13 F14 F15 F16 F17 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl 2> $OUT/err.txt; wc -l $OUT/*; tail -n 5 $OUT/err.txt
-sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 0-7 > $OUT/m.txt 2>&1
-sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
-sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
-sm-4 cmd cloud/tilt-speed-mut sm-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py rust 0-3 > $OUT/m.txt 2>&1
-cbl-s1 cmd cloud/cbl-probe cbl-s1 sh review/cbl3.sh 120 'a reset leaves it free' 'the check is free only in force' 'a brake forgets the target' 'out of reach: the chain stays'
-cbl-s2 cmd cloud/cbl-probe cbl-s2 sh review/cbl3.sh 120 'a dropped trim leaves the chain' 'a dropped trim leaves the plan' "a start keeps the last stream's cranks" "a source switch keeps the ramp's speed"
-cbl-e3 cmd cloud/cbl-probe cbl-e3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for p in "stop mode" "power move"; do for k in $p; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; done; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|TOP|CUT|passed|failed|Error" $OUT/stop.txt $OUT/mode.txt $OUT/power.txt $OUT/move.txt
-cbl-e4 cmd cloud/cbl-probe cbl-e4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; git fetch -q origin cc94cacef 2>/dev/null; git checkout -q cc94cacef -- rtcore/crates/sp2-core/src host/rules/level.py host/served/cmdage.py || exit 9; for p in "stop mode" "power move"; do for k in $p; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; done; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|TOP|CUT|passed|failed|Error" $OUT/stop.txt $OUT/mode.txt $OUT/power.txt $OUT/move.txt
-cbl-mx0 cmd cloud/cbl-probe cbl-mx0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 0 2
-cbl-mx1 cmd cloud/cbl-probe cbl-mx1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 1 2
-cbl-e1 cmd cloud/cbl-probe cbl-e1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for k in stop mode; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|CUT|passed|failed" $OUT/stop.txt $OUT/mode.txt
-cbl-e2 cmd cloud/cbl-probe cbl-e2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for k in power move; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|CUT|passed|failed" $OUT/power.txt $OUT/move.txt
-cbl-pair1 cmd cloud/cbl-probe cbl-pair1 sh review/cbl2.sh cc94cacef old:ends 0 2400 old:take 0 2000
-cbl-pair2 cmd cloud/cbl-probe cbl-pair2 sh review/cbl2.sh cc94cacef old:ends 2400 2400 old:take 2000 2000
-cbl-fam1 cmd cloud/cbl-probe cbl-fam1 sh review/cbl2.sh cc94cacef into 0 1100 leave 0 900 lean 0 900
-cbl-fam2 cmd cloud/cbl-probe cbl-fam2 sh review/cbl2.sh cc94cacef drop 0 1100 hop 0 700 frames 0 1100
+hf-lint cmd test-health hf-lint npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
+hf-emua cmd test-health hf-emua export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in idlepark_emu real_scripts keeper_winddown stop_rests session_rec; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
+hf-emub cmd test-health hf-emub export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in wiring_motion_emu gyro_alarm_emu zerocheck zerocheck_write command_age_emu homing_emu rtclient_board_fw rtclient_stop_rows rtclient_e2e motionprobe camd_uds; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
 cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
 cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
 cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
@@ -341,6 +310,39 @@ cb2-t0 cmd camera-beat cb2-t0 export SP2_NO_JOBDESK='cloud session: no jobdesk';
 cb2-t1 cmd camera-beat cb2-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' balance_stamp ball_ladder balljudge balltests camera_hold cite_guard_docs crashreport deploy_info entrypoints fw_pins hold_finish_thread ident_extrinsics ident_turns imports jobdesk_rules mechanics_doc one_implementation python_runner_retired real_stop_modes realmodes_plan regression_test_check sag_settled server_check stop_admission_latency stop_trim_freeze_writes through trim_freeze_owners vision_detect balltest_emu real_emu | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
 cb2-t2 cmd camera-beat cb2-t2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' balance_start ball_score ballplay camd certify_warm client_hub dailyskips drive envvars geometry_docs ident_board ident_servo ident_validate imu_stream ladder modectx plan_ids real_signals realframe_mode realsensor repo_rules script_verb skip_rules stop_sends_trim_freeze stream_gravity trial_finish uvc vision_still command_age_emu real_modes_emu | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
 cb2-t3 cmd camera-beat cb2-t3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' balance_heard plate_pose_emu playframe private_reach_ratchet stub_conformance camera_lost | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
+cl1-s1 cmd cloud/cl1-probe cl1-s1 sh tools/cl1.sh probe test_pause+go+1.3 test_go_waiting+1.3+True test_stream+one-late test_every_other
+cl1-s2 cmd cloud/cl1-probe cl1-s2 sh tools/cl1.sh probe test_stop_latency+True+stopScript test_idle_park_pinned test_dark_open test_stream+host-still
+cl1-r1 cmd cloud/cl1-probe cl1-r1 sh tools/cl1.sh probe test_ready_meets_rest
+cl1-m1 cmd cloud/cl1-probe cl1-m1 sh tools/cl1.sh mut base O1 O2 O3 O4 O5 O6 O7
+cl1-m2 cmd cloud/cl1-probe cl1-m2 sh tools/cl1.sh mut L1 L2 L3 L4 L5 L6
+cl1-m3 cmd cloud/cl1-probe cl1-m3 sh tools/cl1.sh mut L7 L8 L9 L10 L11
+cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
+cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
+cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
+cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
+sp-a cmd cloud/tilt-speed-t1 sp-a export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_balance_feasible.py > $OUT/test_balance_feasible.txt 2>&1 & sh tools/test-one.sh tests/test_pathlimits.py > $OUT/test_pathlimits.txt 2>&1 & sh tools/test-one.sh tests/test_modectx.py > $OUT/test_modectx.txt 2>&1 & sh tools/test-one.sh tests/test_balancer.py > $OUT/test_balancer.txt 2>&1 &  wait; tail -n 3 $OUT/*.txt
+sp-b cmd cloud/tilt-speed-t1 sp-b export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_balance_crank.py > $OUT/test_balance_crank.txt 2>&1 & sh tools/test-one.sh tests/test_balance_target.py > $OUT/test_balance_target.txt 2>&1 & sh tools/test-one.sh tests/test_ballplay.py > $OUT/test_ballplay.txt 2>&1 & sh tools/test-one.sh tests/test_balltest_emu.py > $OUT/test_balltest_emu.txt 2>&1 &  wait; tail -n 3 $OUT/*.txt
+sp-c cmd cloud/tilt-speed-t1 sp-c export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_balance_control.py > $OUT/test_balance_control.txt 2>&1 & sh tools/test-one.sh tests/test_balance_envelope.py > $OUT/test_balance_envelope.txt 2>&1 & sh tools/test-one.sh tests/test_balance_reference.py > $OUT/test_balance_reference.txt 2>&1 & sh tools/test-one.sh tests/test_command_age.py > $OUT/test_command_age.txt 2>&1 &  wait; tail -n 3 $OUT/*.txt
+sp-r cmd cloud/tilt-speed-t1 sp-r export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/rust-test.sh -p sp2-core --test tube_region > $OUT/tube.txt 2>&1; echo rc=$? >> $OUT/tube.txt; tail -n 30 $OUT/tube.txt
+sp-lint cmd cloud/tilt-speed-t1 sp-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt; tail -n 20 $OUT/lint.txt
+sp-path cmd cloud/tilt-speed-t1 sp-path export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.pathlimits > $OUT/new.txt; git checkout -q e81521d18 -- control evals host; uv run python -m evals.pathlimits > $OUT/main.txt; cat $OUT/*.txt
+sp-f cmd cloud/tilt-speed-t1 sp-f export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.balltests F12 F13 F14 F15 F16 F17 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl 2> $OUT/err.txt; wc -l $OUT/*; tail -n 5 $OUT/err.txt
+sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 0-7 > $OUT/m.txt 2>&1
+sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
+sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
+sm-4 cmd cloud/tilt-speed-mut sm-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py rust 0-3 > $OUT/m.txt 2>&1
+cbl-s1 cmd cloud/cbl-probe cbl-s1 sh review/cbl3.sh 120 'a reset leaves it free' 'the check is free only in force' 'a brake forgets the target' 'out of reach: the chain stays'
+cbl-s2 cmd cloud/cbl-probe cbl-s2 sh review/cbl3.sh 120 'a dropped trim leaves the chain' 'a dropped trim leaves the plan' "a start keeps the last stream's cranks" "a source switch keeps the ramp's speed"
+cbl-e3 cmd cloud/cbl-probe cbl-e3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for p in "stop mode" "power move"; do for k in $p; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; done; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|TOP|CUT|passed|failed|Error" $OUT/stop.txt $OUT/mode.txt $OUT/power.txt $OUT/move.txt
+cbl-e4 cmd cloud/cbl-probe cbl-e4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; git fetch -q origin cc94cacef 2>/dev/null; git checkout -q cc94cacef -- rtcore/crates/sp2-core/src host/rules/level.py host/served/cmdage.py || exit 9; for p in "stop mode" "power move"; do for k in $p; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; done; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|TOP|CUT|passed|failed|Error" $OUT/stop.txt $OUT/mode.txt $OUT/power.txt $OUT/move.txt
+cbl-mx0 cmd cloud/cbl-probe cbl-mx0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 0 2
+cbl-mx1 cmd cloud/cbl-probe cbl-mx1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 1 2
+cbl-e1 cmd cloud/cbl-probe cbl-e1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for k in stop mode; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|CUT|passed|failed" $OUT/stop.txt $OUT/mode.txt
+cbl-e2 cmd cloud/cbl-probe cbl-e2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for k in power move; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|CUT|passed|failed" $OUT/power.txt $OUT/move.txt
+cbl-pair1 cmd cloud/cbl-probe cbl-pair1 sh review/cbl2.sh cc94cacef old:ends 0 2400 old:take 0 2000
+cbl-pair2 cmd cloud/cbl-probe cbl-pair2 sh review/cbl2.sh cc94cacef old:ends 2400 2400 old:take 2000 2000
+cbl-fam1 cmd cloud/cbl-probe cbl-fam1 sh review/cbl2.sh cc94cacef into 0 1100 leave 0 900 lean 0 900
+cbl-fam2 cmd cloud/cbl-probe cbl-fam2 sh review/cbl2.sh cc94cacef drop 0 1100 hop 0 700 frames 0 1100
 pg-lint cmd push-given pg-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 pg-red cmd cloud/pg-red pg-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests ballplay balljudge ball_ladder ballrun balancer trialmeter one_implementation getattr_ratchet | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
@@ -428,6 +430,7 @@ pp1-m3 cmd cloud/path-precise-lab7 pp1-m3 sh review-scripts/precise/mut4.sh $OUT
 pp1-m4 cmd cloud/path-precise-lab7 pp1-m4 sh review-scripts/precise/mut4.sh $OUT 4
 pp1-m5 cmd cloud/path-precise-lab7 pp1-m5 sh review-scripts/precise/mut4.sh $OUT 5
 pp1-same cmd cloud/path-precise-lab7 pp1-same sh review-scripts/precise/same.sh $OUT 0f6bad84c91ff99faef1bc04fd3f367bb8ce190b
+g4hold-2 cmd main g4hold-2 export SP2_NO_JOBDESK="cloud session: no jobdesk"; mkdir -p /tmp/g4; n=$(nproc); echo cores $n; for i in $(seq 1 $n); do (while :; do :; done) & done; load=$(jobs -p); for r in 1 2 3 4 5 6; do ps=; for k in 1 2 3 4; do ( uv run pytest -q -p no:cacheprovider --basetemp=/tmp/g4/$r-$k "tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release" > /tmp/g4-$r-$k.txt 2>&1; rc=$?; echo "run $r-$k rc=$rc"; if [ $rc -ne 0 ]; then mkdir -p "$OUT/red-$r-$k"; cp /tmp/g4-$r-$k.txt "$OUT/red-$r-$k/"; find /tmp/g4/$r-$k -name "link.jsonl" -exec cp {} "$OUT/red-$r-$k/" \; ; grep -E "^E  " /tmp/g4-$r-$k.txt | head -4; fi ) & ps="$ps $!"; done; wait $ps; done; kill $load
 lef3-G1 cmd cloud/law-edge-full-3 lef3-G1 export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. timeout 285 uv run python lab/fullpts.py tennis G1 0-15 > $OUT/full.txt 2>&1; tail -5 $OUT/full.txt
 lef3-G2 cmd cloud/law-edge-full-3 lef3-G2 export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. timeout 285 uv run python lab/fullpts.py tennis G2 0-15 > $OUT/full.txt 2>&1; tail -5 $OUT/full.txt
 le16-tennis cmd cloud/law-edge-lab-16 le16-tennis export SP2_NO_JOBDESK='cloud session: no jobdesk'; RAW=$OUT/raw.jsonl PYTHONPATH=. uv run python lab/gl.py fast,fast:mNOISE=.03,fast:mOM=31.5+mR0=73+mR1=52,fast:mOM=31.5+mR0=73+mR1=52+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mSTRAY=0+mNOISE=.03,p:mOM=31.5+mR0=73+mR1=52+mNOISE=.03 tennis G1,G2,H1 0-39 > $OUT/gl.txt 2>&1; tail -4 $OUT/gl.txt
@@ -481,6 +484,7 @@ cr7-core cmd camera-reopen-r2 cr7-core export SP2_NO_JOBDESK='cloud session: no 
 cr7-mut0 cmd camera-reopen-r2-x cr7-mut0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 2 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
 cr7-mut1 cmd camera-reopen-r2-x cr7-mut1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 1 2 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
 cr7-red cmd camera-reopen-r2-x cr7-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; cp tools/before/realhold.py host/served/realhold.py; uv run python -m pytest -q tests/test_real_modes_emu.py -k put_down > $OUT/red.txt 2>&1; echo red rc $?; tail -5 $OUT/red.txt
+cr8-mut cmd camera-reopen-r2-x cr8-mut export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 1 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
 cr6-t0 cmd camera-reopen cr6-t0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' balance_feasible balltest_emu camera_hold command_age delivery_version emu_marks_e2e envelope_contract frame_builders hold_finish_thread import_cycles jitcache_guard lazy_imports modegate_reads move_jobs one_implementation readiness_push real_emu real_no_sim_imports real_stop_modes realmodes_plan recovery_watch removed_keys require_on_settle rtclient_e2e rtrun_tape_ticks sense_ball silence_hold_watchdog space_search stop_rests stop_trim_freeze_writes trial_finish verbs_parity wallclock_rules zeros_injection | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
 cr6-t1 cmd camera-reopen cr6-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' balance_start brake_jump certify_watch command_age_emu drive_gate emufix envvars getattr_ratchet home_sends_end_with_the_state imports jobdesk_rules livestate modereg move_save_window page_contract readiness_push_faults real_live real_path_characterization realbuild_companions realsensor regression_test_check repo_rules rotation_alarm rtcore_contract rtrun_traj_refused session_freed_emu single_source stop_admission_latency stop_sends_trim_freeze stub_conformance trip_doubt_daemon_emu vision_still watch_session_swap | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
 cr6-t2 cmd camera-reopen cr6-t2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; printf '%s\n' ballplay build_version cite_guard_docs daemon_dropped durable entrypoints fake_names gyro_alarm_emu hub_startup_heavy_imports inbox_age ladder modegate move_end_verdict move_settle private_reach_ratchet real_camera_fault_emu real_modes_emu real_stop_epoch realmodes recovery_forward remote_sensor report_next routine_emu rtrun_host_died rtrun_trip_doubt session_snapshot space_key stop_install_window stop_trim_freeze thread_qos verbs waiting_report web_draw_bound | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; echo rc $? {} >> $OUT/rcs.txt'; sort $OUT/rcs.txt
@@ -519,9 +523,10 @@ pb-H6-tennis cmd cloud/push-before pb-H6-tennis export SP2_NO_JOBDESK='cloud ses
 lp-a cmd lint-prof lp-a sh lintprof.sh cold1 pyc1 again
 lp-b cmd lint-prof lp-b sh lintprof.sh pyc2 again cold2
 mf-mut1 cmd mac-free-proof mf-mut1 uv run --frozen python mut8.py
-ck-suite cmd cone-bound ck-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
-ck-lint cmd cone-bound ck-lint SP2_LINT_KEEP_GOING=1 npm run lint
-ck-py cmd cone-bound ck-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
+crp6-quick0 cmd cloud/cr-prio4 crp6-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
+crp6-quick1 cmd cloud/cr-prio4 crp6-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
+crp6-tilt cmd cloud/cr-prio4 crp6-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
+crp6-timers cmd cloud/cr-prio4 crp6-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1
 tc-lint-3 cmd train-camera tc-lint-3 uv run ruff format --diff . > "$OUT/format.diff" 2>&1; SP2_LINT_KEEP_GOING=1 SP2_LINT_AT_ONCE=1 npm run lint > "$OUT/lint.txt" 2>&1; rc=$?; tail -60 "$OUT/lint.txt"; exit $rc
 tc-quick-1 cmd train-camera tc-quick-1 export SP2_NO_JOBDESK="cloud session: no jobdesk"; bad=0; for f in drive_gate camera_hold camera_lost camera_replaced threadqos_role thread_qos sense_ball real_path_characterization heard plate_pose_history rtrun_tape_ticks; do sh tools/test-one.sh tests/test_$f.py > "$OUT/$f.txt" 2>&1 || { bad=1; echo "RED $f"; tail -15 "$OUT/$f.txt"; }; done; exit $bad
 tc-lint-2 cmd train-camera tc-lint-2 uv run ruff format --diff . > "$OUT/format.diff" 2>&1; SP2_LINT_KEEP_GOING=1 SP2_LINT_AT_ONCE=1 npm run lint > "$OUT/lint.txt" 2>&1; rc=$?; tail -60 "$OUT/lint.txt"; exit $rc
@@ -539,7 +544,6 @@ crp2-tilt cmd cloud/cr-prio2 crp2-tilt sh review-scripts/crp/run.sh tilt > $OUT/
 crp3-quick0 cmd cloud/cr-prio2 crp3-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
 crp3-quick1 cmd cloud/cr-prio2 crp3-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
 crp3-tilt cmd cloud/cr-prio2 crp3-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
-cr8-mut cmd camera-reopen-r2-x cr8-mut export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 1 > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
 le11-randA cmd cloud/law-edge-lab-11 le11-randA export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCALM=4+mLAND=0,p:mCALM=4,p:mCALM=6+mLAND=0,p:mLAND_WAY=1+mLEAVE=14,p:mTIP=150+mCAP_OFF=0,p:mOFF_JERK=.9,p:cplan_jerk=.6 rand G1,G2 0-39 > $OUT/gl.txt
 le11-randB cmd cloud/law-edge-lab-11 le11-randB export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52+mCALM=4+mLAND=0,p@225,p:mOM=31.5+mR0=73+mR1=52@225,fast:mOM=31.5+mR0=73+mR1=52@225 rand G1,G2 0-39 > $OUT/gl.txt
 rc5-emu cmd cloud/rcalm1-tools3 rc5-emu sh review-scripts/rcalm1/run.sh emu
@@ -843,7 +847,3 @@ h1-kw cmd cloud/health-lab h1-kw bash lab/run.sh 200 4 3 none tests/test_keeper_
 h1-tap cmd cloud/health-lab h1-tap bash lab/run.sh 200 4 2 tap tests/test_session_rec.py -k powered_time
 bt-reda cmd ball-give bt-reda export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo tests/test_balance_plant.py tests/test_balance_target.py tests/test_ballplay.py tests/test_balltest_emu.py | tr ' ' '\n' | grep . | xargs -P4 -I{} sh -c 'sh tools/test-one.sh {} > $OUT/$(basename {}).txt 2>&1; echo $? {} >> $OUT/rc.txt'; npm run lint > $OUT/lint.txt 2>&1; echo $? lint >> $OUT/rc.txt
 pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv1/p3.py carried,left; uv run python pv1/p4.py leantime) > $OUT/out.txt 2>&1; cat $OUT/out.txt
-g4hold-2 cmd main g4hold-2 export SP2_NO_JOBDESK="cloud session: no jobdesk"; mkdir -p /tmp/g4; n=$(nproc); echo cores $n; for i in $(seq 1 $n); do (while :; do :; done) & done; load=$(jobs -p); for r in 1 2 3 4 5 6; do ps=; for k in 1 2 3 4; do ( uv run pytest -q -p no:cacheprovider --basetemp=/tmp/g4/$r-$k "tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release" > /tmp/g4-$r-$k.txt 2>&1; rc=$?; echo "run $r-$k rc=$rc"; if [ $rc -ne 0 ]; then mkdir -p "$OUT/red-$r-$k"; cp /tmp/g4-$r-$k.txt "$OUT/red-$r-$k/"; find /tmp/g4/$r-$k -name "link.jsonl" -exec cp {} "$OUT/red-$r-$k/" \; ; grep -E "^E  " /tmp/g4-$r-$k.txt | head -4; fi ) & ps="$ps $!"; done; wait $ps; done; kill $load
-hf-lint cmd test-health hf-lint npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
-hf-emua cmd test-health hf-emua export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in idlepark_emu real_scripts keeper_winddown stop_rests session_rec; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
-hf-emub cmd test-health hf-emub export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in wiring_motion_emu gyro_alarm_emu zerocheck zerocheck_write command_age_emu homing_emu rtclient_board_fw rtclient_stop_rows rtclient_e2e motionprobe camd_uds; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
