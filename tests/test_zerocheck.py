@@ -40,7 +40,7 @@ READ_TOL_DEG = (
     zerocheck.TURN_DEG / 45
 )  # deg: a leg reads the camera's crank within a forty-fifth of a turn after a write
 # 2026-12-22 07:47 REAL: right zeros, trusted at home seconds before, read at the park pose (leg 2 at 14.5°).
-PARK_CORRECT = [-0.4, 2.1, -14.5, 5.2, -1.0, 3.3]
+AT_PARK_CORRECT = [-0.4, 2.1, -14.5, 5.2, -1.0, 3.3]
 OFF_HOME = home_pose() + np.array([0, 0, 35.0, 0, 0, 0])  # rho 0.875: a plate pose away from home
 NEAR_HOME = home_pose() + np.array([0, 0, 10.0, 0, 0, 0])  # rho 0.25: a plate pose near home
 
@@ -52,12 +52,12 @@ def test_the_bound_near_home_is_half_a_turn_and_elsewhere_clears_the_cameras_own
     assert zerocheck.SAFE_DEG == zerocheck.TURN_DEG / 2 == 11.25
     assert zerocheck.limit_deg(NEAR_HOME) == zerocheck.SAFE_DEG
     assert zerocheck.limit_deg(OFF_HOME) == zerocheck.limit_deg(None) == zerocheck.OFF_HOME_DEG
-    worst = max(map(abs, OFF_HOME_CORRECT + PARK_CORRECT))
+    worst = max(map(abs, OFF_HOME_CORRECT + AT_PARK_CORRECT))
     assert worst + 3 * SIGMA_STILL_DEG < zerocheck.OFF_HOME_DEG < zerocheck.TURN_DEG - zeros.TOOTH_CRANK_DEG
 
 
 def test_a_gap_the_camera_can_make_by_itself_is_no_turn_and_a_larger_one_is_the_nearest_turn():
-    gaps = [*PARK_CORRECT, 16.8, -16.9, 22.5, -30.0, 38.0]
+    gaps = [*AT_PARK_CORRECT, 16.8, -16.9, 22.5, -30.0, 38.0]
     assert zerocheck.turns_off(gaps).tolist() == [0, 0, 0, 0, 0, 0, 0, -1, 1, -1, 2]
 
 
@@ -457,7 +457,7 @@ def test_right_zeros_read_at_the_park_pose_keep_every_turn(tmp_path, monkeypatch
     try:
         zerocheck.owe(s, "slip alarm at the park pose")
         turns, zero = tuple(s.calib.turns), s.calib.zero_error.copy()
-        assert run_check(monkeypatch, s, still_row(s, PARK_CORRECT, OFF_HOME))["ok"] is True
+        assert run_check(monkeypatch, s, still_row(s, AT_PARK_CORRECT, OFF_HOME))["ok"] is True
         assert tuple(s.calib.turns) == turns and np.allclose(s.calib.zero_error, zero, atol=1e-9)
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS and zeros_of(path).state == zeros.DOUBTED
     finally:

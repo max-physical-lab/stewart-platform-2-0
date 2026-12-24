@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
+from host.base import rigdata
 from host.calrun import trusted
 from host.camera import visionzero
 from host.served import realturn
@@ -23,7 +24,8 @@ from space.scene import home_pose
 from tests.livestub import live_stub, session_stub
 
 HOME = home_pose().tolist()
-REST = [-0.3, -0.1, 134.8, 0.0, 0.1, 0.0]  # the unpowered rest (z 134.8, #1208): not near home
+# the unpowered rest (z 134.8, #1208): not near home
+REST = (np.array(rigdata.PARK_POSE) + [-0.3, -0.1, -0.2, 0.0, 0.1, 0.0]).tolist()
 
 
 class OwnLock:

@@ -96,11 +96,11 @@ test('machine: a new one is another kind of ball or a clock gone back (or a rest
 });
 
 test('the goal is where the machine was sent, by whoever: the sliders only in Stream, a move\'s end while one runs, else where it holds', () => {
-  const HOLD = [0, 0, -30, 0, 0, 0], REST = [0, 0, -80, 0, 0, 0], DRAFT = [5, 0, 0, 0, 0, 0];
+  const HOLD = [0, 0, -30, 0, 0, 0], SENT = [0, 0, -80, 0, 0, 0], DRAFT = [5, 0, 0, 0, 0, 0];
   const at = (mode, h = {}) => goalOf({ ...host(mode, HOLD), move: null, ...h }, mode, DRAFT);
   assert.deepEqual(at('move'), HOLD, 'a draft not sent is not a goal');
-  assert.deepEqual(at('move', { move: { progress: 0.1, T: 2, to: REST } }), REST, 'a Park or a calibration while the page is in Move');
-  assert.deepEqual(at('idle', { move: { progress: 0.1, T: 2, to: REST } }), REST);
+  assert.deepEqual(at('move', { move: { progress: 0.1, T: 2, to: SENT } }), SENT, 'a Park or a calibration while the page is in Move');
+  assert.deepEqual(at('idle', { move: { progress: 0.1, T: 2, to: SENT } }), SENT);
   assert.deepEqual([at('stream'), at('idle'), at('balance')], [DRAFT, HOLD, HOLD]);
   assert.deepEqual(at('stream', { playback: true }), HOLD, 'a recording says its own');
 });
