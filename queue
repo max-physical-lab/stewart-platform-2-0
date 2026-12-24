@@ -1,3 +1,4 @@
+tb3b-1 cmd train-balance3 tb3b-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 tb3a-1 cmd train-balance3 tb3a-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 tb3a-2 cmd train-balance3 tb3a-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 tb3a-3 cmd train-balance3 tb3a-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
