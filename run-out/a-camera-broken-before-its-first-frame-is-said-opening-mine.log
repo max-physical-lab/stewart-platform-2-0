@@ -1,0 +1,22 @@
+F
+=================================== FAILURES ===================================
+_____ test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening _____
+
+    def test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening():
+        camd = Camd(silent_after(0))
+        rs = _sensor(camd)
+        hold = rs.hold()
+        assert until(lambda: camd.subscribers == 1 and rs.sensor.sock is not None) and rs.state == "opening"
+        camd.drop()
+        assert until(lambda: rs.fault is not None)
+>       assert (rs.state, rs.fault, rs.wait_ready()) == ("dead", BROKE, BROKE)
+E       AssertionError: assert ('opening', '...d the socket') == ('dead', 'cam...d the socket')
+E         
+E         At index 0 diff: 'opening' != 'dead'
+E         Use -v to get more diff
+
+tests/test_camera_edges.py:33: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_edges.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 deselected in 1.17s
