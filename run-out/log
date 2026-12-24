@@ -1,0 +1,33 @@
+23
+rc=0 3s test_an_open_that_failed_is_not_the_next_ones_answer
+rc=0 3s test_a_frame_read_as_its_connection_closes_reaches_nobody
+rc=0 3s test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame
+rc=0 4s test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening
+rc=0 3s test_the_loss_stops_the_mode_at_the_tick_that_sees_it_with_a_second_run_waiting
+rc=0 3s test_a_hold_taken_while_the_last_one_lets_go_gets_a_camera
+rc=0 3s test_a_closed_session_keeps_no_look
+rc=0 3s test_a_hold_taken_as_an_abandoned_open_gives_up_gets_a_camera
+rc=0 3s test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages
+rc=0 4s test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection-True-
+rc=0 4s test_breaks_and_new_opens_leave_no_thread_no_socket_and_no_second_connection-False-
+rc=0 4s test_a_silence_of_half_a_second_is_the_end_and_the_next_look_opens_anew
+rc=0 6s test_a_camera_that_gives_nothing_while_camd_answers_is_said_stale_and_ends_no_trial
+rc=0 11s test_a_slow_camera_ends_nothing
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-0-
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-1-
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-2-
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-3-
+rc=0 3s test_a_look_under_a_broken_trial_keeps_no_camera_from_the_next
+rc=0 6s test_trials_of_an_unbroken_camera_never_end_for_it
+rc=0 3s test_a_session_closed_with_a_broken_camera_and_its_trial_lets_go_of_everything
+rc=0 28s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-4-
+rc=0 27s test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason-5-
+== prints
+states {'live': 1558} frames 380
+seed 0: 559 trials, ended {'the camera stopped': 344, 'stopped': 146, 'done': 69}, refused {'camd closed the socket': 6403}, looks {'ok': 2781, 'camd closed the socket': 94}, opened 404, most at once 2
+seed 1: 552 trials, ended {'the camera stopped': 353, 'done': 67, 'stopped': 132}, refused {'camd closed the socket': 4137}, looks {'ok': 2792, 'camd closed the socket': 89}, opened 412, most at once 2
+seed 2: 588 trials, ended {'the camera stopped': 351, 'stopped': 161, 'done': 76}, refused {'camd closed the socket': 6304}, looks {'ok': 2829, 'camd closed the socket': 88}, opened 418, most at once 2
+seed 3: 528 trials, ended {'the camera stopped': 336, 'stopped': 137, 'done': 55}, refused {'camd closed the socket': 8851}, looks {'camd closed the socket': 113, 'ok': 2763}, opened 413, most at once 2
+seed 4: 553 trials, ended {'stopped': 137, 'done': 73, 'the camera stopped': 343}, refused {'camd closed the socket': 4417}, looks {'ok': 2823, 'camd closed the socket': 84}, opened 400, most at once 2
+seed 5: 551 trials, ended {'the camera stopped': 338, 'stopped': 144, 'done': 69}, refused {'camd closed the socket': 6102}, looks {'ok': 2815, 'camd closed the socket': 76}, opened 409, most at once 2
+== failures
