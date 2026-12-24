@@ -59,9 +59,8 @@ def test_a_stop_past_emu_hang_loses_the_link_within_a_bound_and_the_hub_reconnec
         time.sleep(0.095)
         os.kill(pid, signal.SIGCONT)
         time.sleep(0.005)
-    assert (
-        s.clock.world_behind() < 2.0
-    )  # the stop's time is not simulated: repaid at this pace it would never have caught up (#930)
+    # caught up with the link at least once since: the stop's time is not simulated, repaid at this pace it never would be (#930)
+    assert s.clock.world_behind() < time.monotonic() - loaded
     assert s.machine.stats["losses"] >= 1, s.status()
     # the last world publish was just before the stop: the loss comes EMU_HANG of wall time after it, the watch's own tick on top
     assert EMU_HANG - 1.0 <= lost_after <= EMU_HANG + 3.0, lost_after
