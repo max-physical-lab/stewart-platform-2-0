@@ -1,0 +1,18 @@
+RED  
+   J in radians
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[golf]
+     FAILED tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[pingpong]
+     FAILED tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[tennis]
+     ERROR tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget
+     ERROR tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     ERROR tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget
+     ERROR tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[False]
+     ERROR tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[True]
+     ERROR tests/test_balance_feasible.py::test_a_shaper_too_fast_for_the_crank_breaks_the_budget
+     ERROR tests/test_balance_feasible.py::test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind
+     ERROR tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives
+     ERROR tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     ERROR tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt
+     ERROR tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more

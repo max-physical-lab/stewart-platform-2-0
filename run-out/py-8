@@ -1,0 +1,4 @@
+RED  
+   level read off the pose, not the disk
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law

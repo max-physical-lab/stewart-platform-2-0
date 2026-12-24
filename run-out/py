@@ -1,0 +1,142 @@
+RED  
+   r0 off the edge's J
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+RED  
+   r0 without J's margin
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+GREEN
+   H's cross term dropped
+   rc=0
+   ........................................                                 [100%]
+40 passed in 24.00s
+
+RED  
+   H halved
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+RED  
+   a frame of 12.5 ms
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget
+     FAILED tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     FAILED tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+RED  
+   the ramps added
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+RED  
+   the faster of motor and guard
+   rc=1
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+     ERROR tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives
+     ERROR tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     ERROR tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt
+     ERROR tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more
+RED  
+   A_LIM for A_PLAN, served
+   rc=1
+     FAILED tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone
+GREEN
+   A_LIM for A_PLAN, trial
+   rc=0
+   ...................................................                      [100%]
+51 passed in 151.58s (0:02:31)
+
+GREEN
+   A_LIM for A_PLAN, pathlimits
+   rc=0
+   ........................................                                 [100%]
+40 passed in 25.58s
+
+RED  
+   motor speed, pathlimits
+   rc=1
+     ERROR tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives
+     ERROR tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     ERROR tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt
+     ERROR tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more
+RED  
+   the law shaped at level's rate
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+RED  
+   J's margin dropped
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+RED  
+   the law's rate not cut to the edge
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt
+RED  
+   budget and speed swapped, served
+   rc=1
+     FAILED tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone
+RED  
+   budget twice, served
+   rc=1
+     FAILED tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone
+RED  
+   V_BALANCE 5 % up
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons
+GREEN
+   H's margin dropped
+   rc=0
+   ........................................                                 [100%]
+40 passed in 24.12s
+
+RED  
+   the larger of the two rates
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+GREEN
+   the rate read at the ring, not one out
+   rc=0
+   ........................................                                 [100%]
+40 passed in 24.74s
+
+GREEN
+   the step's own way not looked at
+   rc=0
+   ........................................                                 [100%]
+40 passed in 25.35s
+
+RED  
+   J in radians
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[golf]
+     FAILED tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[pingpong]
+     FAILED tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[tennis]
+     ERROR tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget
+     ERROR tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     ERROR tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget
+     ERROR tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[False]
+     ERROR tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[True]
+     ERROR tests/test_balance_feasible.py::test_a_shaper_too_fast_for_the_crank_breaks_the_budget
+     ERROR tests/test_balance_feasible.py::test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind
+     ERROR tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives
+     ERROR tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     ERROR tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt
+     ERROR tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more
+RED  
+   level read off the pose, not the disk
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+GREEN
+   J not accumulated outward
+   rc=0
+   ........................................                                 [100%]
+40 passed in 24.35s
+

@@ -1,0 +1,4 @@
+RED  
+   the law shaped at level's rate
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it

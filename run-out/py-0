@@ -1,0 +1,5 @@
+RED  
+   r0 off the edge's J
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law

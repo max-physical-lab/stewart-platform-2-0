@@ -1,0 +1,5 @@
+RED  
+   the law's rate not cut to the edge
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt

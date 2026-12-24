@@ -1,0 +1,7 @@
+RED  
+   motor speed, pathlimits
+   rc=1
+     ERROR tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives
+     ERROR tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does
+     ERROR tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt
+     ERROR tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more

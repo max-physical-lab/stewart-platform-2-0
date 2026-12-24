@@ -1,0 +1,5 @@
+RED  
+   V_BALANCE 5 % up
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons

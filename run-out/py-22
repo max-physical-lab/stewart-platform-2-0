@@ -1,0 +1,4 @@
+RED  
+   budget twice, served
+   rc=1
+     FAILED tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone
