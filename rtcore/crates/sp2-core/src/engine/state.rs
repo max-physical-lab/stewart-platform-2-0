@@ -316,7 +316,13 @@ pub struct TickOutput {
     pub q_read: [f64; LEGS],
     pub unreachable: bool,
     pub lost_pose: bool,
+    /// The motion in hand is a pose stream whose last target outlived its TTL: braked, and holding where the brake ended.
     pub stream_expired: bool,
+    /// Pose streams that expired since the engine was made (#1876).
+    pub stream_expiries: u64,
+    /// Seconds since the target the plate is following was received (`Tube::aim_age_s`, link time). It goes on counting while an expired
+    /// stream's stop is held, because that target is still the last one followed. NaN: no pose stream is followed.
+    pub aim_age_s: f64,
     pub tripped: Option<GuardTrip>,
     pub resynced: u64,
     pub trips: u64,

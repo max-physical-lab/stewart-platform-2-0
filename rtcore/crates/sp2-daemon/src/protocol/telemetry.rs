@@ -62,11 +62,16 @@ pub struct TelemetrySnapshot {
     /// Ticks the commanded pose stood farther than the certificate's error ball from the chain of certified stream targets (`TickOutput::tube_exits`,
     /// sp2-core tube.rs, #1539): zero while the stream is followed inside what the host certified.
     pub tube_exits: u64,
+    /// Pose streams whose last target outlived its TTL (`TickOutput::stream_expiries`, #1876): each a stop the host did not ask for.
+    pub stream_expiries: u64,
     /// The moving-gyro alarm's residual rotation over its window, degrees (`TickOutput::gyro_resid_deg`, sp2-core engine/gyro.rs, #1617); NaN
     /// while the alarm is not watching.
     pub gyro_resid_deg: f64,
     /// The alarm's state: `GyroState::code` (0 idle, 1 watching, 2 + `Blind` reason).
     pub gyro_state: u64,
+    /// The age of the command the plate is following, ms of link time (`TickOutput::aim_age_s`): since the daemon received it. NaN: no pose
+    /// stream is followed.
+    pub aim_age_ms: f64,
 }
 
 pub const TELEMETRY_BYTES: usize = 8
@@ -86,6 +91,8 @@ pub const TELEMETRY_BYTES: usize = 8
     + 8 * 8
     + 8
     + 3 * 8
+    + 8
+    + 8
     + 8
     + 8
     + 8
@@ -157,11 +164,13 @@ impl TelemetrySnapshot {
             self.abandons,
             self.resynced,
             self.tube_exits,
+            self.stream_expiries,
         ] {
             write_u64(&mut buf, &mut at, v);
         }
         write_f64(&mut buf, &mut at, self.gyro_resid_deg);
         write_u64(&mut buf, &mut at, self.gyro_state);
+        write_f64(&mut buf, &mut at, self.aim_age_ms);
         buf
     }
 
@@ -239,9 +248,11 @@ impl TelemetrySnapshot {
             abandons,
             resynced,
             tube_exits,
-        ]: [u64; 6] = core::array::from_fn(|_| read_u64(buf, &mut at));
+            stream_expiries,
+        ]: [u64; 7] = core::array::from_fn(|_| read_u64(buf, &mut at));
         let gyro_resid_deg = read_f64(buf, &mut at);
         let gyro_state = read_u64(buf, &mut at);
+        let aim_age_ms = read_f64(buf, &mut at);
         Some(Self {
             t_s,
             state,
@@ -275,8 +286,10 @@ impl TelemetrySnapshot {
             abandons,
             resynced,
             tube_exits,
+            stream_expiries,
             gyro_resid_deg,
             gyro_state,
+            aim_age_ms,
         })
     }
 }

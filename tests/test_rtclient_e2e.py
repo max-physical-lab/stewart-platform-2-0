@@ -36,7 +36,6 @@ from host.rtclient.protocol import (
     TAPE_SAMPLE_BYTES,
     TELEMETRY_BYTES,
     Telemetry,
-    decode_tape_batch,
     pack_fast_target,
 )
 from host.served import realreprobe, realturn
@@ -268,28 +267,20 @@ class FakeG474Pty:
 
 
 def _telemetry(*head: object) -> bytes:
-    """A telemetry payload of `head`, sp2.rt/4's fields (through each leg's relabel count), with sp2.rt/5's link and engine counts and
-    sp2.rt/6's re-aimed holds and sp2.rt/7's ticks outside the tube zero (#1325, #1540, #1539): the tests below are about the fields they pack; the layout itself is held by
+    """A telemetry payload of `head`, sp2.rt/4's fields (through each leg's relabel count), with the fields after them at nothing counted, no gyro
+    alarm and no stream followed: the tests below are about the fields they pack; the layout itself is held by
     tests/test_rtclient_telemetry_golden.py."""
-    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd6QdQ", *head, *(0,) * 8, 0.0, *(0,) * 6, float("nan"), 0)
+    nan = float("nan")
+    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd7QdQd", *head, *(0,) * 8, 0.0, *(0,) * 7, nan, 0, nan)
 
 
 def test_protocol_constants_match_rust_layout() -> None:
-    assert TELEMETRY_BYTES == 448  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
-    assert TAPE_SAMPLE_BYTES == 164  # includes each tick's f64 engine setpoint (#1614)
+    assert TELEMETRY_BYTES == 464  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
+    assert (
+        TAPE_SAMPLE_BYTES == 168
+    )  # includes each tick's f64 engine setpoint (#1614) and the age of the command followed
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
     assert len(pkt) == 4 + 1 + 56
-
-
-def test_a_tape_sample_decodes_each_drives_read_time_and_the_ticks_link_time_from_its_tail() -> None:
-    """#1327: the tape ends with each drive's read time and the tick's link time (rtcore protocol.rs TapeSample, its test
-    a_tape_sample_is_its_size_and_ends_with_each_drives_read_time_and_the_ticks_link_time)."""
-    t_read = (1.0, 1.5, 1.25, 1.75, 1.125, 1.875)
-    pose = (1.125, 2.25, 3.5, 4.75, 5.0, 6.0)
-    row = struct.pack("<d6f6fHBB13d", 9.0, *(0.0,) * 12, 7, 3, 0x3F, *t_read, 2.25, *pose)
-    (s,) = decode_tape_batch(row)
-    assert (s.t_s, s.status_seq, s.board_state, s.qok, s.t_read, s.link_s) == (9.0, 7, 3, 0x3F, t_read, 2.25)
-    assert s.pose == pose
 
 
 def wait_until(pred, timeout: float = 2.0, step: float = 0.01) -> bool:

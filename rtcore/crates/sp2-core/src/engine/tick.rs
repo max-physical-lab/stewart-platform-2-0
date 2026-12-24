@@ -79,6 +79,7 @@ pub struct ControlEngine {
     /// Where the last excursion of the filter from that chain began.
     tube_exit: Option<TubeExit>,
     stream_expired: bool,
+    stream_expiries: u64,
     /// The turn judge (`safety::turnjump`) and the sequence number of the last STATUS frame it judged.
     turns: TurnJudge,
     judged_seq: Option<u16>,
@@ -153,6 +154,7 @@ impl ControlEngine {
             tube: Tube::new(),
             tube_exit: None,
             stream_expired: false,
+            stream_expiries: 0,
             turns: TurnJudge::new(),
             judged_seq: None,
             pending_relabel: None,
@@ -555,6 +557,8 @@ impl ControlEngine {
             unreachable: self.unreachable,
             lost_pose: self.lost_pose,
             stream_expired: self.stream_expired,
+            stream_expiries: self.stream_expiries,
+            aim_age_s: self.aim_age_s(),
             tripped: self.tripped,
             resynced: self.resynced,
             trips: self.trips,
@@ -573,6 +577,16 @@ impl ControlEngine {
             gyro_state: self.gyro.state(),
             gyro_blinds: self.gyro.blinds(),
             gyro_blind: self.gyro.last_blind(),
+        }
+    }
+
+    /// `TickOutput::aim_age_s`.
+    fn aim_age_s(&self) -> f64 {
+        let followed = self.stream_expired || matches!(self.mode, ControlMode::PoseStream { .. });
+        if self.state == MachineState::On && followed {
+            self.tube.aim_age_s(self.last_t)
+        } else {
+            f64::NAN
         }
     }
 
@@ -612,6 +626,7 @@ impl ControlEngine {
                 self.setpoint = pose;
                 if is_on {
                     self.mode = ControlMode::Hold { pose };
+                    self.stream_expired = false;
                     self.resynced += 1;
                 }
                 now_q
@@ -662,7 +677,10 @@ impl ControlEngine {
                 rx_s,
             } => {
                 if !expires_at.is_finite() || link_t > expires_at {
-                    self.stream_expired = true;
+                    if !self.stream_expired {
+                        self.stream_expired = true;
+                        self.stream_expiries += 1;
+                    }
                     self.brake_pose_stream()
                 } else {
                     // the filter is aimed along the chain of certified targets, not at the latest of them (`Tube::aim`)

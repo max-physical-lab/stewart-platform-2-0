@@ -41,7 +41,9 @@ pub use framing::{FrameReader, write_ipc_frame};
 /// 12 (#1543): a trip clears on the first on-tick after an Enable; no command clears it.
 /// 13 (#1617): the telemetry ends with the moving-gyro alarm's residual (`gyro_resid_deg`) and state (`gyro_state`), after `tube_exits`.
 /// 14 (#1678): every host-held Stop sends `freeze_trim` (FreezeTrim); a daemon without it is refused at the ping, not silently at Stop.
-pub const PROTOCOL: &str = "sp2.rt/14";
+/// 16 (#1876): the telemetry carries the expired pose streams (`stream_expiries`, after `tube_exits`) and ends with the age of the command the
+/// plate is following (`aim_age_ms`), which every tape tick ends with too.
+pub const PROTOCOL: &str = "sp2.rt/16";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;

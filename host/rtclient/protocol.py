@@ -1,4 +1,4 @@
-"""`sp2.rt/14` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/16` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -9,13 +9,13 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
-PROTOCOL = "sp2.rt/14"  # freeze_trim is required of every host-held Stop (#1678): a daemon without FreezeTrim is refused at the ping, not silently at Stop.
+PROTOCOL = "sp2.rt/16"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 CMD_FREEZE_TRIM = "freeze_trim"  # IpcCommand::FreezeTrim (rtcore/crates/sp2-daemon/src/protocol.rs): a Stop's trim freeze, sent by the Stop's run (host/served/rtrun.py RtRunner.freeze_trim)
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd6QdQ"), struct.Struct("<d6f6fHBB13d")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd7QdQd"), struct.Struct("<d6f6fHBB13df")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -24,6 +24,7 @@ MODE_KINDS = ("Hold", "Trajectory", "PoseStream")
 FLAG_LINK_UP = 1
 FLAG_UNREACHABLE = 2
 FLAG_LOST_POSE = 4
+FLAG_STREAM_EXPIRED = 8
 FLAG_TRIM_FROZEN = 16
 FLAG_TRIPPED = 32
 FLAG_CLEARABLE = 64
@@ -32,8 +33,17 @@ FLAG_ROTATION = 128  # the latched trip is the plate IMU's rotation guard (Guard
 LINK_COUNTS = ("sent", "dropped", "status", "missed", "bad", "losses", "reconnects", "enables_acked")
 # the engine's counts after them, in their order: the pose filter's crank checks (#1515), the motions `invalidate_motion` abandoned (#1325)
 # the holds it re-aimed where it found the machine again (`resynced`, #1540) and the ticks the pose
-# filter stood outside the error ball of the certified stream targets (`tube_exits`, sp2-core tube.rs: #1539)
-ENGINE_COUNTS = ("crank_shortfalls", "crank_unverified", "crank_budget_out", "abandons", "resynced", "tube_exits")
+# filter stood outside the error ball of the certified stream targets (`tube_exits`, sp2-core tube.rs: #1539) and the pose streams braked
+# because no target came within the last one's TTL (`stream_expiries`: #1876)
+ENGINE_COUNTS = (
+    "crank_shortfalls",
+    "crank_unverified",
+    "crank_budget_out",
+    "abandons",
+    "resynced",
+    "tube_exits",
+    "stream_expiries",
+)
 # the moving-gyro alarm's state, by the code rtcore's `GyroState::code` sends (sp2-core engine/gyro.rs): 2 + the `Blind` reason from 2 up
 GYRO_STATES = (
     "idle",
@@ -88,6 +98,9 @@ class Telemetry(NamedTuple):
     # the moving-gyro alarm (#1617): the plate IMU's rotation less the encoders' over its window, degrees (None: not watching), and its state
     gyro_resid_deg: float | None = None
     gyro_state: str | None = None
+    # ms of link time since the daemon received the command the plate is following (sp2-core `TickOutput::aim_age_s`); None: no pose stream is
+    # followed (a hold, a planned move, a machine that is not on)
+    aim_age_ms: float | None = None
 
     @property
     def link_up(self) -> bool:
@@ -100,6 +113,11 @@ class Telemetry(NamedTuple):
     @property
     def lost_pose(self) -> bool:
         return bool(self.flags & FLAG_LOST_POSE)
+
+    @property
+    def stream_expired(self) -> bool:
+        """The last pose target outlived its TTL and no other came: the daemon braked the plate and holds it there (#1876)."""
+        return bool(self.flags & FLAG_STREAM_EXPIRED)
 
     @property
     def trim_frozen(self) -> bool:
@@ -130,6 +148,7 @@ class TapeSample(NamedTuple):
     ]  # each drive's encoder read time in the STATUS status_seq names, G474 s (NaN: none; #1327)
     link_s: float  # the tick's link time, as the telemetry's (NaN: unknown)
     pose: tuple[float, ...]  # engine setpoint in mm/degrees; a guard may prevent sending it
+    aim_age_ms: float = math.nan  # the age of the command followed on this tick, as the telemetry's (NaN: none)
 
 
 def pack_frame(kind: int, payload: bytes) -> bytes:
@@ -146,6 +165,11 @@ def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: 
     if len(values) != 6:
         raise ValueError(f"expected 6 values, got {len(values)}")
     return pack_frame(kind, _FAST_TARGET.pack(*values, float(ttl_s)))
+
+
+def _measured(x: float) -> float | None:
+    """A field the daemon sends as NaN where there is nothing to measure."""
+    return None if math.isnan(x) else x
 
 
 def decode_telemetry(payload: bytes) -> Telemetry:
@@ -179,9 +203,8 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     relabels = tuple(int(x) for x in v[44:50])
     link_counts: dict[str, float] = {k: int(x) for k, x in zip(LINK_COUNTS, v[50:58], strict=True)}
     link_counts["max_gap"] = float(v[58])
-    engine: dict[str, int] = dict(zip(ENGINE_COUNTS, (int(x) for x in v[59:65]), strict=True))
-    gyro_resid = float(v[65])
-    gyro_code = int(v[66])
+    engine: dict[str, int] = dict(zip(ENGINE_COUNTS, (int(x) for x in v[59:66]), strict=True))
+    gyro_code = int(v[67])
     return Telemetry(
         t0,
         st,
@@ -210,8 +233,9 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         sv,
         link_counts,
         engine,
-        None if math.isnan(gyro_resid) else gyro_resid,
+        _measured(v[66]),
         GYRO_STATES[gyro_code] if gyro_code < len(GYRO_STATES) else f"unknown gyro state {gyro_code}",
+        _measured(v[68]),
     )
 
 
@@ -232,6 +256,7 @@ def decode_tape_batch(payload: bytes) -> list[TapeSample]:
             tuple(map(float, v[16:22])),
             float(v[22]),
             tuple(map(float, v[23:29])),
+            float(v[29]),
         )
         for v in rows
     ]
