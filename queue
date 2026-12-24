@@ -639,7 +639,6 @@ pb-H1-tennis cmd cloud/push-before pb-H1-tennis export SP2_NO_JOBDESK='cloud ses
 pb-H1-rand cmd cloud/push-before pb-H1-rand export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 rand
 pb-H6-tennis cmd cloud/push-before pb-H6-tennis export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H6 tennis
 pb-H6-rand cmd cloud/push-before pb-H6-rand export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H6 rand
-h3-ab cmd cloud/health-ab h3-ab bash lab/ab.sh 170 5 tests/test_session_rec.py::test_the_automatic_recording_holds_through_a_fault_until_park
 crp-quick0 cmd cloud/cr-prio crp-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp-quick1 cmd cloud/cr-prio crp-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp-timers cmd cloud/cr-prio crp-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
