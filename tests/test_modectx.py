@@ -137,6 +137,23 @@ def test_a_balance_keeps_its_filters_settings_after_the_ball_was_lost():
     assert mode.est.spec == kf
 
 
+@pytest.mark.parametrize("on_its_way", [True, False], ids=["on its way to base", "plate with no lag"])
+def test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint(on_its_way):
+    old, new = np.array([0.0, 0, 30, 0, 0, 0]), np.array([0.0, 0, 30, 2, -1, 0])
+
+    class Way:
+        T = 1.0
+
+        def __call__(self, t: float) -> np.ndarray:
+            return old
+
+    mode = Balance(
+        lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, approach=(Way(), 0.0) if on_its_way else None, log=False
+    )  # pyright: ignore[reportArgumentType] — no frame here
+    mode.pose(0.01, SimpleNamespace(setpoint=old, ticks=deque([(0.0, old), (0.01, new)])))
+    assert np.array_equal(mode.expected, new)
+
+
 def test_balance_takes_the_level_off_the_filters_input():
     """A plate at the level home pushes the ball nowhere (#784): the base's lean is in `base` and off the input model."""
     level = np.array([0.0, 0.0, 0.0, 0.4, -1.6, 0.0])
