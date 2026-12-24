@@ -1,0 +1,40 @@
+                assert _allowed_ms(live) == bound and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, (
+                    stats
+                )
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                with monkeypatch.context() as cut:
+                    cut.setattr(link.client, "send_pose_target", lambda pose, ttl_s: unsent.append(pose))
+                    why = (await next_msg(a, "trial", timeout=120))["ended"]
+                assert "ms old" in why and f"{bound:.0f} ms" in why and "no newer command reached the plate" in why, why
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert unsent and isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+                assert [e["why"] for e in link.log.events("watchdog_hold")] == [why]
+                (row,) = link.log.events("rt_stream_expired")
+                assert (row["total"], row["new"]) == (1, 1) and row["aim_age_ms"] > 1e3 * POSE_TTL_S, row
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+        run(go(), 500)
+        capsys.readouterr()
+        ballrun.main(["late"])
+        lag = json.loads(capsys.readouterr().out)["lag"]
+        assert (
+            lag["median_ms"] < 50.0 and lag["max_ms"] > 500.0 and lag["allowed_ms"] == pytest.approx(bounds[0], abs=0.1)
+        ), lag
+>       assert lag["over_longest_s"] == lag["over_s"] > 0.5, lag  # (the one stretch the stall made)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: {'median_ms': 0.0, 'p95_ms': 490.8, 'max_ms': 622.4, 'allowed_ms': 127.2, ...}
+E       assert 0.49 > 0.5
+
+tests/test_command_age_emu.py:87: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T22:24:55.838+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was
+1 failed in 52.38s

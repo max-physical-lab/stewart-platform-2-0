@@ -1,0 +1,79 @@
+bringing up nodes...
+bringing up nodes...
+
+.....F.......................                                            [100%]
+=================================== FAILURES ===================================
+_ test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was _
+[gw2] linux -- Python 3.13.18 /home/user/stewart-platform-2-0/.venv/bin/python
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-41/popen-gw2/test_a_balance_no_command_of_w0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f00b2c6efd0>
+capsys = <_pytest.capture.CaptureFixture object at 0x7f00b2cc1400>
+
+    def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
+        tmp_path: Path, monkeypatch, capsys
+    ):
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        unsent: list[Any] = []
+        bounds: list[float] = []
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                live.stage_max = "S2"
+                a = await c.ws_connect("/ws")
+                me = (await next_msg(a, "hello"))["you"]
+                await a.send_str(json.dumps({"type": "claim"}))
+                await until(lambda: hub.lease.holder == me)
+                await enable_on(a, live, 60)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, 0], "height": 0, "v": [0, 0]}))
+                s = live.session
+                link = s.machine
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 30, "record": "late"}))
+                await until(lambda: _allowed_ms(live), 120)
+                bound = _allowed_ms(live)
+                assert bound is not None
+                bounds.append(bound)
+                t0 = s.host.t
+                await until(lambda: s.host.t > t0 + 1.5, 60)
+                stats = link.stats
+                assert _allowed_ms(live) == bound and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, (
+                    stats
+                )
+                assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
+    
+                with monkeypatch.context() as cut:
+                    cut.setattr(link.client, "send_pose_target", lambda pose, ttl_s: unsent.append(pose))
+                    why = (await next_msg(a, "trial", timeout=120))["ended"]
+                assert "ms old" in why and f"{bound:.0f} ms" in why and "no newer command reached the plate" in why, why
+                assert (await next_msg(a, "recorded", timeout=180))["name"] == "late"
+                assert unsent and isinstance(s.host.mode, Hold) and s.runner.tripped is None
+                assert s.status().state == "on" and set(s.status().drives) == {"on"}  # held, with power
+                assert [e["why"] for e in link.log.events("watchdog_hold")] == [why]
+                (row,) = link.log.events("rt_stream_expired")
+                assert (row["total"], row["new"]) == (1, 1) and row["aim_age_ms"] > 1e3 * POSE_TTL_S, row
+    
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 2}))
+                assert (await next_msg(a, "trial", timeout=120))["ended"] == "done"
+                await a.close()
+    
+        run(go(), 500)
+        capsys.readouterr()
+        ballrun.main(["late"])
+        lag = json.loads(capsys.readouterr().out)["lag"]
+        assert (
+            lag["median_ms"] < 50.0 and lag["max_ms"] > 500.0 and lag["allowed_ms"] == pytest.approx(bounds[0], abs=0.1)
+        ), lag
+>       assert lag["over_longest_s"] == lag["over_s"] > 0.5, lag  # (the one stretch the stall made)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: {'median_ms': 0.0, 'p95_ms': 478.7, 'max_ms': 607.8, 'allowed_ms': 127.2, ...}
+E       assert 0.48 > 0.5
+
+tests/test_command_age_emu.py:87: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T22:30:35.194+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was
+1 failed, 28 passed in 268.20s (0:04:28)

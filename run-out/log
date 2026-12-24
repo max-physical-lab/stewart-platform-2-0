@@ -1,0 +1,17 @@
+alone 1
+FAILED tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was
+1 failed in 51.58s
+alone 2
+FAILED tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was
+1 failed in 49.45s
+alone 3
+FAILED tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was
+1 failed in 52.38s
+beside 1
+
+.............................                                            [100%]
+29 passed in 279.90s (0:04:39)
+beside 2
+=========================== short test summary info ============================
+FAILED tests/test_command_age_emu.py::test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was
+1 failed, 28 passed in 268.20s (0:04:28)
