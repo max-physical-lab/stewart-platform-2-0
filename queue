@@ -312,3 +312,4 @@ srec-green-emu cmd cloud/served-record-green srec-green-emu sh probe.sh $OUT emu
 srec-green-r0 cmd cloud/served-record-green srec-green-r0 sh probe.sh $OUT reach 0 2
 srec-green-r1 cmd cloud/served-record-green srec-green-r1 sh probe.sh $OUT reach 1 2
 srec-green-lint cmd cloud/served-record srec-green-lint export SP2_NO_JOBDESK=cloud; npm run lint >$OUT/lint.txt 2>&1; echo rc=$? >>$OUT/lint.txt
+le3-any cmd cloud/law-edge-lab-3 le3-any export PYTHONPATH=$PWD; uv run python lab/f.py p,p:mAPART=0,fast tennis,rand 40 .012 0 1 > $OUT/f.txt 2>&1; uv run python lab/b.py p,p:mAPART=0,fast tennis,rand 24 .012 0 1 > $OUT/b.txt 2>&1
