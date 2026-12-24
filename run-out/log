@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the profile is switched with no lock
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 20.35s
+    mine: ok 13 passed, 12 warnings in 149.35s (0:02:29)
+the count of subscribers has no lock while the camera opens
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 20.00s
+    mine: ok 13 passed, 12 warnings in 149.60s (0:02:29)
+CONTROL
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 20.38s
+    mine: ok 13 passed, 12 warnings in 151.98s (0:02:31)
