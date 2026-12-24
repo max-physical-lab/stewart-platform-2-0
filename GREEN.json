@@ -1,0 +1,111 @@
+{
+ "commit": "20a500306d5f02258ec46b24623601fc55780792",
+ "files": {
+  "tests/test_assets_cache.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_assets_pull_local.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.5,
+   "skipped": 0
+  },
+  "tests/test_cite_guard_docs.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 6.0,
+   "skipped": 0
+  },
+  "tests/test_dailyreport.py": {
+   "ran": 27,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_durable.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 4.5,
+   "skipped": 0
+  },
+  "tests/test_envvars.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_felix_recover.py": {
+   "ran": 8,
+   "rc": 1,
+   "s": 11.6,
+   "skipped": 0,
+   "tail": "e 12 ]; do echo ...cf3-7424  running  1s ago  08cf0c9  i=1; while [ $i -le 12 ]; do echo tick $i; sleep 0.2; i=$((i+1)); done  | tick 5\\n'\n\ntests/test_felix_recover.py:78: AssertionError\n___ test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started ____\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-9/test_a_rerun_refuses_when_a_sh0')\n\n    def test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started(tmp_path):\n        \"\"\"--rerun ships the inputs from this checkout as they are now. The record keeps each input's digest from the start; an input that changed\n        (or has no digest, from an older record) makes the rerun a different job, so it is refused and nothing new starts.\"\"\"\n        s = Sandbox(tmp_path)\n        (s.client / \"input.txt\").write_text(\"v1\\n\")\n        p = subprocess.Popen(\n            [\"sh\", str(FELIX_RUN), \"-m\", \"0.5\", \"-i\", \"input.txt\", \"1\", \"HEAD\", TICKS.format(n=12)],\n            cwd=s.client,\n            env=s.env,\n            stdout=subprocess.PIPE,\n            stderr=subprocess.PIPE,\n            start_new_session=True,\n        )\n        until(lambda: len(s.records()) == 1)\n        (rec,) = s.records()\n        until(lambda: mirror_has(s, b\"tick 2\\n\"))\n        os.killpg(p.pid, signal.SIGKILL)\n        p.wait()\n        os.killpg(int((rec / \"pgid\").read_text().strip()), signal.SIGKILL)\n        until(lambda: not (rec / \"rc\").exists())\n        time.sleep(0.5)\n        (s.client / \"input.txt\").write_text(\"v2\\n\")  # the input is rebuilt before the rerun\n        r = run_felix(s, \"--rerun\", rec.name)\n        assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)\n>       assert \"input.txt is not the bytes the job started with\" in r.stderr, r.stderr\nE       AssertionError: felix-run: 08cf0c98b4d2f11f5dbff42056f88714887d5cf3-8040 is running - 0: only a lost job reruns (--attach follows a running one)\nE         \nE       assert 'input.txt is not the bytes the job started with' in 'felix-run: 08cf0c98b4d2f11f5dbff42056f88714887d5cf3-8040 is running - 0: only a lost job reruns (--attach follows a running one)\\n'\nE        +  where 'felix-run: 08cf0c98b4d2f11f5dbff42056f88714887d5cf3-8040 is running - 0: only a lost job reruns (--attach follows a running one)\\n' = CompletedProcess(args=['sh', '/home/user/stewart-platform-2-0/tools/felix-run.sh', '--rerun', '08cf0c98b4d2f11f5dbff42...cf0c98b4d2f11f5dbff42056f88714887d5cf3-8040 is running - 0: only a lost job reruns (--attach follows a running one)\\n').stderr\n\ntests/test_felix_recover.py:143: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_felix_recover.py::test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start\nFAILED tests/test_felix_recover.py::test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started\n2 failed, 6 passed in 10.67s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_getattr_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_imports.py": {
+   "ran": 735,
+   "rc": 0,
+   "s": 13.6,
+   "skipped": 0
+  },
+  "tests/test_lane_place.py": {
+   "ran": 21,
+   "rc": 0,
+   "s": 9.6,
+   "skipped": 0
+  },
+  "tests/test_lint_node.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.6,
+   "skipped": 0
+  },
+  "tests/test_private_reach_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_repo_rules.py": {
+   "ran": 22,
+   "rc": 1,
+   "s": 6.2,
+   "skipped": 0,
+   "tail": "F.....................                                                   [100%]\n=================================== FAILURES ===================================\n________________________ test_module_sizes_only_shrink _________________________\n\n    def test_module_sizes_only_shrink() -> None:\n        \"\"\"Rule 2's ratchet: no module is newly over its limit (400 AST statements for .py, 500 code lines otherwise),\n        none grows past its baseline count, and a baselined counting that lowered (or a module that dropped under the\n        limit, or vanished) fails until its baseline entry follows the code down. Success prints nothing.\"\"\"\n        suffixes = (\".py\", \".js\", \".mjs\", \".c\", \".h\", \".rs\", \".sh\")\n        files = tracked(*suffixes)\n        assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), (\n            \"git ls-files found no file of some kind\"\n        )\n        over = {f: size for f in files if (size := _module_size(f))[0] > size[1]}\n        baseline = json.loads(SIZE_BASELINE.read_text())\n        grew, shrank, stale = _size_ratchet(over, baseline)\n>       assert not grew, \"large modules (split by responsibility, rule 2; never a class into mixins to fit): \" + \"; \".join(\n            grew\n        )\nE       AssertionError: large modules (split by responsibility, rule 2; never a class into mixins to fit): rtcore/crates/sp2-core/src/engine/modes.rs (581>500, baseline 571): split by responsibility (rule 2); rtcore/crates/sp2-core/src/engine/tube.rs (502>500, baseline none): split by responsibility (rule 2); rtcore/crates/sp2-core/tests/tube_region.rs (661>500, baseline none): split by responsibility (rule 2)\nE       assert not ['rtcore/crates/sp2-core/src/engine/modes.rs (581>500, baseline 571): split by responsibility (rule 2)', 'rtcore/crate...ty (rule 2)', 'rtcore/crates/sp2-core/tests/tube_region.rs (661>500, baseline none): split by responsibility (rule 2)']\n\ntests/test_repo_rules.py:99: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_repo_rules.py::test_module_sizes_only_shrink - AssertionErr...\n1 failed, 21 passed in 4.35s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_rust_toolchain_check.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 1.7,
+   "skipped": 0
+  },
+  "tests/test_single_source.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_strict_cache.py": {
+   "ran": 21,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  },
+  "tests/test_wallclock_rules.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 10.5,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
