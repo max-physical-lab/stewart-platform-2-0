@@ -162,6 +162,8 @@ tsw-p6 cmd review/tsw-n2 tsw-p6 uv run python lab/mutants.py $OUT/m.jsonl coast_
 tsw-p7 cmd review/tsw-n2 tsw-p7 uv run python lab/mutants.py $OUT/m.jsonl cone_not_built margin_of_old_law margin_kept_wrong
 tsw-p8 cmd review/tsw-n2 tsw-p8 uv run python lab/mutants.py $OUT/m.jsonl age_never_judged ttl_half_second hold_not_told
 tsw-p9 cmd review/tsw-n2 tsw-p9 uv run python lab/mutants.py $OUT/m.jsonl hold_at_once_at_end camera_dead_goes_on
+tsw-en cmd review/tsw-n2 tsw-en sh lab/age.sh
+tsw-eo cmd review/tsw-o2 tsw-eo sh lab/age.sh
 sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 0-7 > $OUT/m.txt 2>&1
 sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
 sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
