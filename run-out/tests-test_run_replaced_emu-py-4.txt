@@ -1,0 +1,91 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:54:16.236+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:54:36.581+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F{"ts": "2026-12-24T20:54:59.414+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:55:15.650+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-24T20:55:25.888+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+.{"ts": "2026-12-24T20:55:29.117+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+.
+=================================== FAILURES ===================================
+_ test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then _
+
+    def test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then():
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                try:
+                    await _trial(cl, live, "one")
+                    msg = {"type": "mode", "mode": "balance", "secs": 10, "record": "two"}
+                    with pytest.raises(Fail) as e:  # (no ball: it does not pass)
+                        await off_loop(run_trial, cl, msg, 60.0)
+                    got = cast(dict, e.value.result)
+                    assert (got["trial"]["run"], got["trial"]["ended"]) == ("two", "done")
+                    assert got["recorded"]["name"] == "two" and got["recorded"]["ended"] == "done"
+                    await _ended(cl, "one", "a balance trial took its place")
+                finally:
+                    await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_run_replaced_emu.py:99: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, _, live):
+            cl = await _leader(c, live)
+            try:
+                await _trial(cl, live, "one")
+                msg = {"type": "mode", "mode": "balance", "secs": 10, "record": "two"}
+>               with pytest.raises(Fail) as e:  # (no ball: it does not pass)
+                     ^^^^^^^^^^^^^^^^^^^
+E               Failed: DID NOT RAISE Fail
+
+tests/test_run_replaced_emu.py:90: Failed
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced_emu.py::test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then
+1 failed, 4 passed in 89.99s (0:01:29)

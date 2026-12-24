@@ -1,0 +1,5 @@
+rc=0 tests/test_probe_record_emu.py
+rc=1 tests/test_run_replaced_emu.py-1
+rc=0 tests/test_run_replaced_emu.py-2
+rc=1 tests/test_run_replaced_emu.py-3
+rc=1 tests/test_run_replaced_emu.py-4

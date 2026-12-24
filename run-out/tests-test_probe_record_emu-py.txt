@@ -1,0 +1,135 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:43:39.347+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_stop", "ended": "stopped", "tape": "stopped", "verdicts": ["stopped"], "power": "stopped", "mode": "idle", "busy": false, "next": ["power enable"], "fault": null, "waiting": null}
+PROBE {"end": "_stop", "followed": ["power enable"]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:43:56.550+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_idle", "ended": "stopped", "tape": "stopped", "verdicts": ["stopped"], "power": "on", "mode": "idle", "busy": false, "next": [], "fault": null, "waiting": null}
+PROBE {"end": "_idle", "followed": []}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:44:12.863+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_release", "ended": "stopped", "tape": "stopped", "verdicts": ["stopped"], "power": "off", "mode": "idle", "busy": false, "next": ["power enable"], "fault": null, "waiting": null}
+PROBE {"end": "_release", "followed": ["power enable"]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+.{"ts": "2026-12-24T20:44:29.969+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_motor_off", "ended": "stopped", "tape": "stopped", "verdicts": ["stopped"], "power": "fault", "mode": "idle", "busy": false, "next": ["power motor on"], "fault": "motor power off (the host): every drive is unpowered, legs held where they stand, crank angles kept as their references (qok 0)", "waiting": null}
+PROBE {"end": "_motor_off", "followed": ["power motor on", "refused: motor power on refused: the supply went off 1200 ms ago and the drives need 1800 ms more (the off-dwell, FW_MPWR_DWELL_S)", "power motor on", "refused: motor power on refused: the supply went off 2634 ms ago and the drives need 366 ms more (the off-dwell, FW_MPWR_DWELL_S)", "power motor on", "(waits)", "power enable"]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:44:54.127+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_park", "ended": "a park took its place", "tape": "a park took its place", "verdicts": ["a park took its place"], "power": "off", "mode": "idle", "busy": false, "next": ["power enable (once at rest)"], "fault": null, "waiting": null}
+PROBE {"end": "_park", "followed": ["power enable"]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:45:15.481+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-24T20:45:25.809+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+PROBE {"end": "_reset", "ended": "closed", "tape": "closed", "verdicts": ["closed"], "power": "fault", "mode": "idle", "busy": false, "next": [], "fault": "no device: sim.reset: a new emulator (tennis, cold) is starting", "waiting": null}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_reset", "followed": ["(waits)", "power enable"]}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:45:37.727+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_move", "ended": "a move took its place", "tape": "a move took its place", "verdicts": ["a move took its place"], "power": "on", "mode": "move", "busy": false, "next": [], "fault": null, "waiting": null}
+PROBE {"end": "_move", "followed": []}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:45:54.261+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_fails", "ended": "a balance trial took its place", "tape": "a balance trial took its place", "verdicts": ["a balance trial took its place"], "power": "on", "mode": "idle", "busy": false, "next": [], "fault": null, "waiting": null}
+PROBE {"end": "_fails", "followed": []}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+.{"ts": "2026-12-24T20:46:11.104+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"by": "other", "msg": {"type": "move", "target": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "legs": null}, "said": "refused: another page (#2) has control: its last command 1.1 s ago; it is yours 3.9 s after its last, or when it closes (Stop and Pause are every page's)"}
+PROBE {"by": "other", "msg": {"type": "park"}, "said": "refused: another page (#2) has control: its last command 1.1 s ago; it is yours 3.9 s after its last, or when it closes (Stop and Pause are every page's)"}
+PROBE {"by": "other", "msg": {"type": "mode", "mode": "balance", "secs": 60, "record": "x"}, "said": "refused: another page (#2) has control: its last command 1.1 s ago; it is yours 3.9 s after its last, or when it closes (Stop and Pause are every page's)"}
+PROBE {"by": "other", "msg": {"type": "mode", "mode": "idle"}, "said": "refused: another page (#2) has control: its last command 1.1 s ago; it is yours 3.9 s after its last, or when it closes (Stop and Pause are every page's)"}
+PROBE {"by": "other", "msg": {"type": "power", "action": "release"}, "said": "refused: another page (#2) has control: its last command 1.1 s ago; it is yours 3.9 s after its last, or when it closes (Stop and Pause are every page's)"}
+PROBE {"by": "other", "msg": {"type": "stream", "target": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]}, "said": "refused: another page (#2) has control: its last command 1.1 s ago; it is yours 3.9 s after its last, or when it closes (Stop and Pause are every page's)"}
+PROBE {"by": "leader", "msg": {"type": "move", "target": [400.0, 0.0, 32.5, 0.0, 0.0, 0.0], "legs": null}, "said": "refused: the move leaves the motion space at 18 % (no clearance bound L2 rod_yoke/clamp_a \u00d7 L3 rod_yoke/clamp_a (needs \u2265 1.6 mm over the error)); it gets as far as [73.0, -0.0, 32.5, -0.0, -0.0, -0.0]"}
+PROBE {"by": "leader", "msg": {"type": "mode", "mode": "balance", "secs": 1000, "record": "x"}, "said": "refused: mode balance: secs 1000: want a number in (0, 120] (a trial is bounded)"}
+PROBE {"by": "leader", "msg": {"type": "mode", "mode": "balance", "secs": 60, "record": "no/name"}, "said": "refused: mode balance: record 'no/name': a name of letters, digits, '_', '.', '-' (1 to 64)"}
+PROBE {"by": "leader", "msg": {"type": "mode", "mode": "balance", "secs": 60, "at": [900, 0], "record": "x"}, "said": "refused: mode balance: at: (900, 0) is 900.0 mm out; the reach is 105.0 mm (plate 140 \u2212 edge margin 20 \u2212 approach overshoot 15)"}
+PROBE {"by": "leader", "msg": {"type": "rec", "action": "start", "name": "x"}, "said": "refused: rec start: the recording one of the run under way holds the tap: it ends with the run"}
+PROBE {"by": "leader", "msg": {"type": "runs", "action": "delete", "name": "one"}, "said": "refused: runs delete: one is being recorded or written"}
+PROBE {"by": "leader", "msg": {"type": "script", "name": "routine", "routine": "nothing-of-that-name"}, "said": "refused: routine 'nothing-of-that-name': there is no such routine (saved here: none)"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:46:23.605+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"plan": {"type": "planned", "to": 2, "T": 0.2028218274457202, "Tmin": 0.12169309646743211, "binding": {"kind": "accel", "leg": 4, "tau": 0.2039056212463778}, "dry": true}}
+PROBE {"late": -0.05, "move": "sent", "ended": "done", "verdicts": ["done"], "tape": "done"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:46:46.067+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"plan": {"type": "planned", "to": 2, "T": 0.20286281859659724, "Tmin": 0.12171769115795834, "binding": {"kind": "accel", "leg": 4, "tau": 0.2038913594716631}, "dry": true}}
+PROBE {"late": 0.0, "move": "sent", "ended": "done", "verdicts": ["done"], "tape": "done"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:47:08.876+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"plan": {"type": "planned", "to": 2, "T": 0.20282198048858546, "Tmin": 0.12169318829315127, "binding": {"kind": "accel", "leg": 0, "tau": 0.2039064629334559}, "dry": true}}
+PROBE {"late": 0.05, "move": "sent", "ended": "done", "verdicts": ["done"], "tape": "done"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:47:31.893+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"plan": {"type": "planned", "to": 2, "T": 0.20283125908374258, "Tmin": 0.12169875545024554, "binding": {"kind": "accel", "leg": 5, "tau": 0.20390393787222158}, "dry": true}}
+PROBE {"late": 0.3, "move": "sent", "ended": "done", "verdicts": ["done"], "tape": "done"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:47:54.513+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"putdown": "not run: the machine moved while it was certified", "ended": "done", "told": {"type": "trial", "id": null, "stage": "S2", "mode": "balance", "ended": "done", "ok": true, "run": "one", "checks": [{"name": "ended", "value": "done", "limit": "done", "ok": true}, {"name": "secs", "value": 12.0, "limit": ">= 10 s", "ok": true}, {"name": "overrun", "value": 0.0718, "limit": "<= 0.75 %", "ok": true}, {"name": "lost", "value": false, "limit": "none", "ok": true}, {"name": "seen after first sight", "value": 1.0, "limit": ">= 0.80", "ok": true}, {"name": "LOST resets after sight", "value": 0, "limit": "0", "ok": true}, {"name": "ball held, 2nd half only: the pass mark (report score.held_s, the whole trial)", "value": 5.983, "limit": ">= 3 s within 20 mm, in the second half", "ok": true}]}, "put_down": false, "tape": "done"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:48:38.349+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 819 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"when": "running", "second": "refused: record name 'one': a recording of that name is being taken or written: choose another", "heard": [{"type": "recorded", "name": "one", "ended": "stopped", "message": null}], "tape": "stopped"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:48:50.396+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"when": "written", "second": "refused: record name 'one': a recording of that name is being taken or written: choose another", "heard": [{"type": "recorded", "name": "one", "ended": "stopped", "message": null}], "tape": "stopped"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:49:03.558+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "page gone", "ended": "page #2 no longer leads (the lease is None)", "tape": "page #2 no longer leads (the lease is None)", "verdicts": ["page #2 no longer leads (the lease is None)"], "power": "on", "mode": "idle", "busy": false, "next": []}
+PROBE {"end": "page gone", "followed": []}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+17 passed in 346.21s (0:05:46)
