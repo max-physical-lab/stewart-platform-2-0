@@ -157,7 +157,8 @@ def check_candidates(candidates: list[str], cfg: dict) -> bool:
     """2: a candidate that passes strict must be listed. -> True when one does."""
     if not candidates:
         return False
-    clean = [f for f in candidates if f not in check(candidates, candidates, cfg)]
+    hits = check(candidates, candidates, cfg)
+    clean = [f for f in candidates if f not in hits]
     for f in clean:
         print(f"strict: {f} passes strict with 0 diagnostics: add it to [tool.basedpyright] strict", file=sys.stderr)
     return bool(clean)
