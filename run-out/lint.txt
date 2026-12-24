@@ -1,0 +1,384 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.e2e/fakecamd.py:2:19: F401 [*] `time` imported but unused
+Found 1 error.
+[*] 1 fixable with `--fix`.
+lint: ruff FAILED (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> .e2e/camloss.py:3:1
+    |
+2   | a Balance after it, on the same hub. Prints what the hub says at each point."""
+3   +
+4   | import json, os, signal, subprocess, sys, tempfile, time
+5   | from pathlib import Path
+    - root = Path(__file__).resolve().parents[1]; state = tempfile.mkdtemp(prefix="cl-", dir="/tmp"); port = "8793"
+6   +
+7   + root = Path(__file__).resolve().parents[1]
+8   + state = tempfile.mkdtemp(prefix="cl-", dir="/tmp")
+9   + port = "8793"
+10  | env = {**os.environ, "SP2_STATE_DIR": state, "PYTHONPATH": str(root)}
+11  | log = open(f"{state}/hub.txt", "w")
+    - def go(*a, **k): return subprocess.Popen([sys.executable, *a], cwd=root, env=env, start_new_session=True, **k)
+12  +
+13  +
+14  + def go(*a, **k):
+15  +     return subprocess.Popen([sys.executable, *a], cwd=root, env=env, start_new_session=True, **k)
+16  +
+17  +
+18  | def c(*a, t=90):
+    -     r = subprocess.run([sys.executable, "-m", "host.client", "--hub", f"emu:{port}", "--timeout", str(t), *a], cwd=root, env=env, capture_output=True, text=True)
+    -     try: return json.loads(r.stdout)
+    -     except ValueError: return {"raw": (r.stdout + r.stderr)[-1500:]}
+19  +     r = subprocess.run(
+20  +         [sys.executable, "-m", "host.client", "--hub", f"emu:{port}", "--timeout", str(t), *a],
+21  +         cwd=root,
+22  +         env=env,
+23  +         capture_output=True,
+24  +         text=True,
+25  +     )
+26  +     try:
+27  +         return json.loads(r.stdout)
+28  +     except ValueError:
+29  +         return {"raw": (r.stdout + r.stderr)[-1500:]}
+30  +
+31  +
+32  | def cam():
+    -     r = c("readiness", "balance"); return json.dumps(r)[:600]
+    - def short(x, n=500): return json.dumps(x)[:n]
+33  +     r = c("readiness", "balance")
+34  +     return json.dumps(r)[:600]
+35  +
+36  +
+37  + def short(x, n=500):
+38  +     return json.dumps(x)[:n]
+39  +
+40  +
+41  | procs = []
+42  | try:
+    -     camd = go(".e2e/fakecamd.py", stdout=subprocess.PIPE, stderr=log, text=True); procs.append(camd); print("camd:", camd.stdout.readline().strip())
+    -     hub = go("-m", "host.server", port, "--machine", "emu", "--booted", "--camera", "camd", "--stage-max", "S2", "--log", f"{state}/link.jsonl", stdout=log, stderr=log); procs.append(hub)
+43  +     camd = go(".e2e/fakecamd.py", stdout=subprocess.PIPE, stderr=log, text=True)
+44  +     procs.append(camd)
+45  +     print("camd:", camd.stdout.readline().strip())
+46  +     hub = go(
+47  +         "-m",
+48  +         "host.server",
+49  +         port,
+50  +         "--machine",
+51  +         "emu",
+52  +         "--booted",
+53  +         "--camera",
+54  +         "camd",
+55  +         "--stage-max",
+56  +         "S2",
+57  +         "--log",
+58  +         f"{state}/link.jsonl",
+59  +         stdout=log,
+60  +         stderr=log,
+61  +     )
+62  +     procs.append(hub)
+63  |     end = time.monotonic() + 120
+    -     while time.monotonic() < end and not c("hello", t=5).get("ok"): time.sleep(1)
+64  +     while time.monotonic() < end and not c("hello", t=5).get("ok"):
+65  +         time.sleep(1)
+66  |     print("enable:", short(c("power", "enable"), 300))
+    -     print("look before:", short(c("sense").get("result", {})) )
+67  +     print("look before:", short(c("sense").get("result", {})))
+68  |     for n, stop in ((1, True), (2, False)):
+69  |         print(f"--- balance {n}")
+    -         t = subprocess.Popen([sys.executable, "-m", "host.client", "--hub", f"emu:{port}", "--timeout", "120", "mode", "balance", "--secs", "14"], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+70  +         t = subprocess.Popen(
+71  +             [
+72  +                 sys.executable,
+73  +                 "-m",
+74  +                 "host.client",
+75  +                 "--hub",
+76  +                 f"emu:{port}",
+77  +                 "--timeout",
+78  +                 "120",
+79  +                 "mode",
+80  +                 "balance",
+81  +                 "--secs",
+82  +                 "14",
+83  +             ],
+84  +             cwd=root,
+85  +             env=env,
+86  +             stdout=subprocess.PIPE,
+87  +             stderr=subprocess.STDOUT,
+88  +             text=True,
+89  +         )
+90  |         end = time.monotonic() + 100
+91  |         while time.monotonic() < end and t.poll() is None:
+    -             f = c("frame", t=10); s = json.dumps(f)
+    -             if '"mode": "balance"' in s: break
+92  +             f = c("frame", t=10)
+93  +             s = json.dumps(f)
+94  +             if '"mode": "balance"' in s:
+95  +                 break
+96  |             time.sleep(0.2)
+97  |         time.sleep(3)
+98  |         if stop:
+    -             os.kill(camd.pid, signal.SIGSTOP); time.sleep(1.0); os.kill(camd.pid, signal.SIGCONT); time.sleep(1.0)
+    -             print("ready while the run holds the lost camera:", cam()); print("look meanwhile:", short(c("sense")))
+99  +             os.kill(camd.pid, signal.SIGSTOP)
+100 +             time.sleep(1.0)
+101 +             os.kill(camd.pid, signal.SIGCONT)
+102 +             time.sleep(1.0)
+103 +             print("ready while the run holds the lost camera:", cam())
+104 +             print("look meanwhile:", short(c("sense")))
+105 |         print("balance ended:", t.communicate(timeout=120)[0][-1200:])
+--------------------------------------------------------------------------------
+109 |     for l in open(f"{state}/link.jsonl"):
+    -         if any(k in l for k in ('"camera_fault"', '"trial', '"mode"', "camera")): print(l.strip()[:400])
+110 +         if any(k in l for k in ('"camera_fault"', '"trial', '"mode"', "camera")):
+111 +             print(l.strip()[:400])
+112 | finally:
+113 |     for p in procs:
+    -         try: os.killpg(p.pid, 9)
+    -         except OSError: pass
+114 +         try:
+115 +             os.killpg(p.pid, 9)
+116 +         except OSError:
+117 +             pass
+118 |     print(open(f"{state}/hub.txt").read()[-2500:])
+    |
+
+unformatted: File would be reformatted
+  --> .e2e/fakecamd.py:2:1
+   |
+1  | """camd's real ball head and HTTP on a drawn picture (a ball resting at the middle of the level plate), 100 frames/s. Needs SP2_STATE_DIR."""
+2  +
+3  | import threading, time
+--------------------------------------------------------------------------------
+15 | radius = float(BALLS[BENCH].radius) * (1e3 if BALLS[BENCH].radius < 1 else 1)
+   - picture = synth.render(cam, np.eye(3), x, x + np.array([0.0, 0.0, cam.plate_top + radius]), radius, synth.Imaging(), np.random.default_rng(1))
+16 + picture = synth.render(
+17 +     cam,
+18 +     np.eye(3),
+19 +     x,
+20 +     x + np.array([0.0, 0.0, cam.plate_top + radius]),
+21 +     radius,
+22 +     synth.Imaging(),
+23 +     np.random.default_rng(1),
+24 + )
+25 | (paths.run_dir()).mkdir(parents=True, exist_ok=True)
+--------------------------------------------------------------------------------
+29 | from vision.camd_http import serve
+30 +
+31 | serve(d, "127.0.0.1", paths.port("camd"))
+   |
+
+unformatted: File would be reformatted
+   --> .e2e/mutants.py:2:1
+    |
+1   | """Each mutant of the change on its own, against the tests that are to see it. Output: a line a mutant, KILLED or SURVIVED."""
+2   +
+3   | import shutil, subprocess, sys, tempfile
+4   | from concurrent.futures import ThreadPoolExecutor
+5   | from pathlib import Path
+6   +
+7   | root = Path(__file__).resolve().parents[1]
+    - S, R, M, G, P = "host/served/realsensor.py", "vision/remote.py", "host/served/realmodes.py", "host/session/modegate.py", "host/served/realreport.py"
+8   + S, R, M, G, P = (
+9   +     "host/served/realsensor.py",
+10  +     "vision/remote.py",
+11  +     "host/served/realmodes.py",
+12  +     "host/session/modegate.py",
+13  +     "host/served/realreport.py",
+14  + )
+15  | C, B, N = "tests/test_camera_hold.py", "tests/test_balance_start.py", "tests/test_sense_ball.py"
+16  | MUTANTS = [
+    -     ("a dead stream is not let go by a look that is over", S, "            self.unlinger()  # (a look", "            pass  # (a look", [C]),
+    -     ("the fault of a held camera is kept after its hold", S, "        return self.broke if self.held is None else self.held.error", "        self.broke = self.broke or (self.held.error if self.held is not None else None)\n        return self.broke", [C, B, N]),
+    -     ("a held camera has no fault", S, "        return self.broke if self.held is None else self.held.error", "        return self.broke", [C, B, N]),
+    -     ("dead is not said", S, '        if self.fault is not None:\n            return "dead"', '        if self.broke is not None:\n            return "dead"', [C]),
+    -     ("the mode goes on when the camera is lost", S, "        runner.host.mode = stop_mode(runner.host)\n", "        pass\n", [C]),
+    -     ("any mode is stopped, not only one on the frames", S, " and runner.host.mode is not None and runner.host.mode.frame is not None:", " and runner.host.mode is not None:", [C]),
+    -     ("the mode is stopped only the first time", S, "    if (why := sensor.fault) is not None and", '    if not getattr(runner, "told", False) and (why := sensor.fault) is not None and not setattr(runner, "told", True) and', [C]),
+17  +     (
+18  +         "a dead stream is not let go by a look that is over",
+19  +         S,
+20  +         "            self.unlinger()  # (a look",
+21  +         "            pass  # (a look",
+22  +         [C],
+23  +     ),
+24  +     (
+25  +         "the fault of a held camera is kept after its hold",
+26  +         S,
+27  +         "        return self.broke if self.held is None else self.held.error",
+28  +         "        self.broke = self.broke or (self.held.error if self.held is not None else None)\n        return self.broke",
+29  +         [C, B, N],
+30  +     ),
+31  +     (
+32  +         "a held camera has no fault",
+33  +         S,
+34  +         "        return self.broke if self.held is None else self.held.error",
+35  +         "        return self.broke",
+36  +         [C, B, N],
+37  +     ),
+38  +     (
+39  +         "dead is not said",
+40  +         S,
+41  +         '        if self.fault is not None:\n            return "dead"',
+42  +         '        if self.broke is not None:\n            return "dead"',
+43  +         [C],
+44  +     ),
+45  +     (
+46  +         "the mode goes on when the camera is lost",
+47  +         S,
+48  +         "        runner.host.mode = stop_mode(runner.host)\n",
+49  +         "        pass\n",
+50  +         [C],
+51  +     ),
+52  +     (
+53  +         "any mode is stopped, not only one on the frames",
+54  +         S,
+55  +         " and runner.host.mode is not None and runner.host.mode.frame is not None:",
+56  +         " and runner.host.mode is not None:",
+57  +         [C],
+58  +     ),
+59  +     (
+60  +         "the mode is stopped only the first time",
+61  +         S,
+62  +         "    if (why := sensor.fault) is not None and",
+63  +         '    if not getattr(runner, "told", False) and (why := sensor.fault) is not None and not setattr(runner, "told", True) and',
+64  +         [C],
+65  +     ),
+66  |     ("the loss is not in the log", S, '            runner.log.add("camera_fault", why=why)', "            pass", [C]),
+    -     ("the wait does not look at the fault", S, "            if self.fault is not None:\n                return self.fault\n", "", [C]),
+    -     ("the wait does not look at a refused open", S, "                return self.held.open_error", "                pass", [C, B]),
+    -     ("the first error of an open camera is not kept", S, '                self.broke = f"{type(e).__name__}: {e}"', "                pass", ["tests/test_realsensor.py"]),
+    -     ("a run's hold opens a new stream over its broken one", R, "            if self.sock is not None or self.opening:", "            if (self.sock is not None and self.error is None) or self.opening:", [C]),
+    -     ("the stream opens itself again when it breaks", R, "                self.error = why\n", "                self.error, self.sock, self.opening = None, None, True\n                threading.Thread(target=self._open, daemon=True).start()\n", [C]),
+67  +     (
+68  +         "the wait does not look at the fault",
+69  +         S,
+70  +         "            if self.fault is not None:\n                return self.fault\n",
+71  +         "",
+72  +         [C],
+73  +     ),
+74  +     (
+75  +         "the wait does not look at a refused open",
+76  +         S,
+77  +         "                return self.held.open_error",
+78  +         "                pass",
+79  +         [C, B],
+80  +     ),
+81  +     (
+82  +         "the first error of an open camera is not kept",
+83  +         S,
+84  +         '                self.broke = f"{type(e).__name__}: {e}"',
+85  +         "                pass",
+86  +         ["tests/test_realsensor.py"],
+87  +     ),
+88  +     (
+89  +         "a run's hold opens a new stream over its broken one",
+90  +         R,
+91  +         "            if self.sock is not None or self.opening:",
+92  +         "            if (self.sock is not None and self.error is None) or self.opening:",
+93  +         [C],
+94  +     ),
+95  +     (
+96  +         "the stream opens itself again when it breaks",
+97  +         R,
+98  +         "                self.error = why\n",
+99  +         "                self.error, self.sock, self.opening = None, None, True\n                threading.Thread(target=self._open, daemon=True).start()\n",
+100 +         [C],
+101 +     ),
+102 |     ("the last release keeps the error", R, "Anchor(), -np.inf, None\n", "Anchor(), -np.inf, self.error\n", [C]),
+    -     ("a start does not wait for its camera", M, "        if (why := s.runner.sensor.wait_ready()) is not None:", "        if (why := None) is not None:", [B]),
+    -     ("the readiness says no reason", G, "        camera_why=None if sensor is None else sensor.fault,\n", "", ["tests/test_modegate_reads.py"]),
+    -     ("the refusal says no reason", G, '("" if snap.camera_why is None else f": {snap.camera_why}")', '""', ["tests/test_modegate.py", "tests/test_modegate_reads.py"]),
+    -     ("the report's mode is the lost balance", P, 's.mode if camera is None or camera["fault"] is None else "idle"', "s.mode", ["tests/test_real_camera_fault_emu.py"]),
+103 +     (
+104 +         "a start does not wait for its camera",
+105 +         M,
+106 +         "        if (why := s.runner.sensor.wait_ready()) is not None:",
+107 +         "        if (why := None) is not None:",
+108 +         [B],
+109 +     ),
+110 +     (
+111 +         "the readiness says no reason",
+112 +         G,
+113 +         "        camera_why=None if sensor is None else sensor.fault,\n",
+114 +         "",
+115 +         ["tests/test_modegate_reads.py"],
+116 +     ),
+117 +     (
+118 +         "the refusal says no reason",
+119 +         G,
+120 +         '("" if snap.camera_why is None else f": {snap.camera_why}")',
+121 +         '""',
+122 +         ["tests/test_modegate.py", "tests/test_modegate_reads.py"],
+123 +     ),
+124 +     (
+125 +         "the report's mode is the lost balance",
+126 +         P,
+127 +         's.mode if camera is None or camera["fault"] is None else "idle"',
+128 +         "s.mode",
+129 +         ["tests/test_real_camera_fault_emu.py"],
+130 +     ),
+131 | ]
+132 +
+133 +
+134 | def one(m):
+135 |     name, path, old, new, tests = m
+136 |     tree = Path(tempfile.mkdtemp(prefix="mut-")) / "t"
+    -     shutil.copytree(root, tree, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".git", "run-out", ".venv"))
+    -     f = tree / path; s = f.read_text()
+    -     if s.count(old) != 1: return f"BAD {s.count(old)}x  {name}"
+137 +     shutil.copytree(
+138 +         root, tree, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".git", "run-out", ".venv")
+139 +     )
+140 +     f = tree / path
+141 +     s = f.read_text()
+142 +     if s.count(old) != 1:
+143 +         return f"BAD {s.count(old)}x  {name}"
+144 |     f.write_text(s.replace(old, new))
+    -     r = subprocess.run([str(root / ".venv/bin/python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *tests], cwd=tree, capture_output=True, text=True, timeout=900)
+145 +     r = subprocess.run(
+146 +         [str(root / ".venv/bin/python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *tests],
+147 +         cwd=tree,
+148 +         capture_output=True,
+149 +         text=True,
+150 +         timeout=900,
+151 +     )
+152 |     shutil.rmtree(tree.parent, ignore_errors=True)
+153 |     hit = [l for l in r.stdout.splitlines() if l.startswith(("FAILED", "ERROR"))]
+154 |     return f"{'SURVIVED' if r.returncode == 0 else 'KILLED' if r.returncode == 1 and hit else f'RC{r.returncode}'}  {name}  <- {hit[0][:150] if hit else r.stdout[-200:]}"
+155 +
+156 +
+157 | if __name__ == "__main__":
+158 |     if len(sys.argv) > 1:
+    -         for name, path, old, *_ in MUTANTS: assert (root / path).read_text().count(old) == 1, (name, (root / path).read_text().count(old))
+    -         print("all", len(MUTANTS), "apply"); sys.exit()
+159 +         for name, path, old, *_ in MUTANTS:
+160 +             assert (root / path).read_text().count(old) == 1, (name, (root / path).read_text().count(old))
+161 +         print("all", len(MUTANTS), "apply")
+162 +         sys.exit()
+163 |     with ThreadPoolExecutor(3) as ex:
+    -         for line in ex.map(one, MUTANTS): print(line, flush=True)
+164 +         for line in ex.map(one, MUTANTS):
+165 +             print(line, flush=True)
+    |
+
+3 files would be reformatted, 1756 files already formatted
+lint: ruff-format FAILED (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (11 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (3 s)
+lint: regen ok (3 s)
+lint: imports ok (2 s)
+lint: lizard ok (2 s)
+lint: rust ok (6 s)
+lint: failed: ruff ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 17s  (01-sh-tools-lint-sh.log)
