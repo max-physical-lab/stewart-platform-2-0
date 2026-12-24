@@ -114,7 +114,7 @@ static void only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn(
     w.f.leg[3].diag = DG_ORIGIN; /* the follow fault's 0x35 diagnosis, in q's whole turn (F4), not the window's */
     fw_reply r = {.code = 0x35, .dlc = 8, .crc_ok = true, .val = b.d[3].abs};
     fw_boot_done(&w.f, 3, RQ_DORIGIN, &r, w.now);
-    CHECK(w.f.leg[3].diag == DG_SPD && fabs(w.f.leg[3].dg_q - 2.4) < 0.01);
+    CHECK(w.f.leg[3].diag == DG_SPD && fabs(w.f.dg.origin - 2.4) < 0.01);
 }
 
 /* F3 + the restart check (OFF): the drive restarts during a short blip. Its 0x31 starts at 0 where the shaft stands (8 deg above the landing,

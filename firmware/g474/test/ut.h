@@ -28,6 +28,7 @@ void ut_qok(void);
 void ut_stop(void);
 void ut_silent(void);
 void ut_follow_diag(void);
+void ut_diag_record(void);
 void ut_read_age(void);
 void ut_fuzz(void);
 void ut_reboot(void);

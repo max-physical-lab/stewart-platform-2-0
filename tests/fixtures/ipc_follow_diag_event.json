@@ -1,0 +1,18 @@
+{
+  "event": "follow_diag",
+  "n": 2,
+  "leg": 4,
+  "end": 2,
+  "hold": 1,
+  "t": 12.5,
+  "done": 12.625,
+  "command": 12.5,
+  "read": 10.25,
+  "origin": 10.125,
+  "reads": [
+    {"code": 57, "asked": 12.53125, "answered": 12.546875, "data": "ffffec00"},
+    {"code": 53, "asked": 12.5625, "answered": 12.578125, "data": "000000001234"},
+    {"code": 50, "asked": 12.59375, "answered": null, "data": ""},
+    {"code": 144, "asked": null, "answered": null, "data": ""}
+  ]
+}
