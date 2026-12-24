@@ -34,7 +34,7 @@ def read(file, test):
     tt = t[1:][good]
     w = (tt > tt[-1] - 14) & (tt < tt[-1] - 4) if len(tt) else []
     return {"ended": end.get("ended"), "events": dict(ev), "tilt_v": [float(np.sqrt(np.mean(tv**2))), float(np.percentile(tv, 99)), float(tv.max())],
-            "crank_v": [float(np.sqrt(np.mean(qd**2))), float(np.abs(qd).max())], "crank_v_mid": float(np.sqrt(np.mean(qd[w] ** 2))) if test == "R" else None,
+            "crank_v": [float(np.sqrt(np.mean(qd**2))), float(np.abs(qd).max())], "clip_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.985 * 74.3)), "near_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.9 * 74.3)), "crank_v_mid": float(np.sqrt(np.mean(qd[w] ** 2))) if test == "R" else None,
             "lean": max(float(lean(p)) for p in sp[::8]), "late_pct": round(100 * loop["overruns"] / loop["ticks"], 3) if loop else None, "late": not loop.get("valid", False)}
 
 

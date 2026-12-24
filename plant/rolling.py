@@ -90,6 +90,69 @@ def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> 
 
 
 @numba.njit(cache=True)
+def _give(hits, B, N, x, y):
+    """The give's force on a ball at (x, y), its anchors moved on, and the slope all its elements hold together."""
+    fx = fy = given = 0.0
+    for i in range(GIVE, NH, 2):
+        f, length = B[EL + i - GIVE], B[EL + i - GIVE + 1]
+        if f == 0.0:
+            continue
+        given += f
+        ex, ey = x - hits[i], y - hits[i + 1]
+        e = math.sqrt(ex * ex + ey * ey)
+        if e > length:
+            ex, ey = ex * length / e, ey * length / e
+            hits[i], hits[i + 1] = x - ex, y - ey
+        fx, fy = fx - N * f / length * ex, fy - N * f / length * ey
+    return fx, fy, given
+
+
+@numba.njit(cache=True)
+def _hold(hits, B, N, given, x, y, vx, vy, dt):
+    """The hold's force, its anchor and its age moved on."""
+    m = B[MASS]
+    K, C = m * (1.0 + B[KI]) * W * W, 2.0 * m * (1.0 + B[KI]) * W
+    kinetic = N * (B[FK] - given)
+    lain = hits[AGE] + dt  # (from 0 it would never begin)
+    aged = min(1.0, math.log10(1.0 + lain / AGE_S) / AGE_DECADES)
+    aged += B[ONCE] * (min(1.0, lain / ONCE_S) - aged)
+    lim = kinetic + N * (B[FS] - B[FK]) * aged
+    ex, ey = x - hits[AX], y - hits[AY]
+    e = math.sqrt(ex * ex + ey * ey)
+    if K * e > lim:
+        s = lim / (K * e)
+        ex, ey = ex * s, ey * s
+        hits[AX], hits[AY] = x - ex, y - ey
+        hits[AGE] /= 1.0 + e * (1.0 - s) / WAY
+    else:
+        hits[AGE] += dt
+    hx, hy = -K * ex - C * vx, -K * ey - C * vy
+    mag = math.sqrt(hx * hx + hy * hy)
+    if mag > lim:
+        hx, hy = hx * lim / mag, hy * lim / mag
+    return hx, hy
+
+
+@numba.njit(cache=True)
+def _downhill(B, qpos, a, r, n0, n1, n2):
+    """The relief's −∇h (world) under the ball whose qpos begins at `a`, on a plate with the normal n."""
+    qw, qx, qy, qz = qpos[a + 3], qpos[a + 4], qpos[a + 5], qpos[a + 6]
+    sq = 2.0 / (qw * qw + qx * qx + qy * qy + qz * qz)  # the ball's axes in the world
+    S00, S01, S02 = 1.0 - sq * (qy * qy + qz * qz), sq * (qx * qy - qw * qz), sq * (qx * qz + qw * qy)
+    S10, S11, S12 = sq * (qx * qy + qw * qz), 1.0 - sq * (qx * qx + qz * qz), sq * (qy * qz - qw * qx)
+    S20, S21, S22 = sq * (qx * qz - qw * qy), sq * (qy * qz + qw * qx), 1.0 - sq * (qx * qx + qy * qy)
+    # the point it stands on, in its frame: a roll by dx moves it there by dx, so ∇h by the place is ∇h over the ball's surface
+    p0 = -r * (S00 * n0 + S10 * n1 + S20 * n2)
+    p1 = -r * (S01 * n0 + S11 * n1 + S21 * n2)
+    p2 = -r * (S02 * n0 + S12 * n1 + S22 * n2)
+    g0 = g1 = g2 = 0.0  # −∇h
+    for i in range(RELIEF, len(B), ROW):
+        c = B[i + 4] * math.sin(B[i] * p0 + B[i + 1] * p1 + B[i + 2] * p2 + B[i + 3])
+        g0, g1, g2 = g0 + c * B[i], g1 + c * B[i + 1], g2 + c * B[i + 2]
+    return S00 * g0 + S01 * g1 + S02 * g2, S10 * g0 + S11 * g1 + S12 * g2, S20 * g0 + S21 * g1 + S22 * g2
+
+
+@numba.njit(cache=True)
 def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
     """Before an mj_step of `dt` s: the ball's resistance and its relief's push added to xfrc (the ball body's force, world; (nbody, 6)) and
     the anchors moved on."""
@@ -118,55 +181,12 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
         hits[STATE], hits[AX], hits[AY], hits[AGE] = 1.0, x, y, LAID if speed < V_LAID else 0.0
         for i in range(GIVE, NH, 2):
             hits[i], hits[i + 1] = x, y
-    m = B[MASS]
-    K, C = m * (1.0 + B[KI]) * W * W, 2.0 * m * (1.0 + B[KI]) * W
-    N = m * abs(grav[0] * R02 + grav[1] * R12 + grav[2] * R22)
-    fx = fy = given = 0.0
-    for i in range(GIVE, NH, 2):
-        f, length = B[EL + i - GIVE], B[EL + i - GIVE + 1]
-        if f == 0.0:
-            continue
-        given += f
-        ex, ey = x - hits[i], y - hits[i + 1]
-        e = math.sqrt(ex * ex + ey * ey)
-        if e > length:
-            ex, ey = ex * length / e, ey * length / e
-            hits[i], hits[i + 1] = x - ex, y - ey
-        fx, fy = fx - N * f / length * ex, fy - N * f / length * ey
-    kinetic = N * (B[FK] - given)
-    lain = hits[AGE] + dt  # (from 0 it would never begin)
-    aged = min(1.0, math.log10(1.0 + lain / AGE_S) / AGE_DECADES)
-    aged += B[ONCE] * (min(1.0, lain / ONCE_S) - aged)
-    lim = kinetic + N * (B[FS] - B[FK]) * aged
-    ex, ey = x - hits[AX], y - hits[AY]
-    e = math.sqrt(ex * ex + ey * ey)
-    if K * e > lim:
-        s = lim / (K * e)
-        ex, ey = ex * s, ey * s
-        hits[AX], hits[AY] = x - ex, y - ey
-        hits[AGE] /= 1.0 + e * (1.0 - s) / WAY
-    else:
-        hits[AGE] += dt
-    hx, hy = -K * ex - C * vx, -K * ey - C * vy
-    mag = math.sqrt(hx * hx + hy * hy)
-    if mag > lim:
-        hx, hy = hx * lim / mag, hy * lim / mag
+    N = B[MASS] * abs(grav[0] * R02 + grav[1] * R12 + grav[2] * R22)
+    fx, fy, given = _give(hits, B, N, x, y)
+    hx, hy = _hold(hits, B, N, given, x, y, vx, vy, dt)
     fx, fy = fx + hx, fy + hy
     if len(B) > RELIEF:
-        qw, qx, qy, qz = qpos[a + 3], qpos[a + 4], qpos[a + 5], qpos[a + 6]
-        sq = 2.0 / (qw * qw + qx * qx + qy * qy + qz * qz)  # the ball's axes in the world
-        S00, S01, S02 = 1.0 - sq * (qy * qy + qz * qz), sq * (qx * qy - qw * qz), sq * (qx * qz + qw * qy)
-        S10, S11, S12 = sq * (qx * qy + qw * qz), 1.0 - sq * (qx * qx + qz * qz), sq * (qy * qz - qw * qx)
-        S20, S21, S22 = sq * (qx * qz - qw * qy), sq * (qy * qz + qw * qx), 1.0 - sq * (qx * qx + qy * qy)
-        # the point it stands on, in its frame: a roll by dx moves it there by dx, so ∇h by the place is ∇h over the ball's surface
-        p0 = -r * (S00 * R02 + S10 * R12 + S20 * R22)
-        p1 = -r * (S01 * R02 + S11 * R12 + S21 * R22)
-        p2 = -r * (S02 * R02 + S12 * R12 + S22 * R22)
-        g0 = g1 = g2 = 0.0  # −∇h
-        for i in range(RELIEF, len(B), ROW):
-            c = B[i + 4] * math.sin(B[i] * p0 + B[i + 1] * p1 + B[i + 2] * p2 + B[i + 3])
-            g0, g1, g2 = g0 + c * B[i], g1 + c * B[i + 1], g2 + c * B[i + 2]
-        w0, w1, w2 = S00 * g0 + S01 * g1 + S02 * g2, S10 * g0 + S11 * g1 + S12 * g2, S20 * g0 + S21 * g1 + S22 * g2
+        w0, w1, w2 = _downhill(B, qpos, a, r, R02, R12, R22)
         fx, fy = fx + N * (R00 * w0 + R10 * w1 + R20 * w2), fy + N * (R01 * w0 + R11 * w1 + R21 * w2)
     b = HB[BODY]
     xfrc[b, 0] += R00 * fx + R01 * fy

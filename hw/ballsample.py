@@ -73,10 +73,12 @@ RANGES: dict[str, Range] = {
         0.7,
         "ASSUMED, as hw/ball.py: MuJoCo's contact friction, the catalog's 0.4 to tennis 0.6 and a margin; raised to mu when below it",
     ),
-    "roll_over_s": Range(
-        0.1,
-        1.0,
-        "ASSUMED: rolling resistance over the breakaway length (tennis: 0.6)",
+    "roll_deg": Range(
+        0.15,
+        3.2,
+        "MEASURED 1.0 for the REAL tennis ball (docs/simulation.md), the bounds ASSUMED: the upper one is the resistance the balance law's filter leaves room "
+        "for (control/estimator.py bias_max). roll = radius·tan(angle), at most roll_s: where the draw is over the breakaway, the ball has none above its "
+        "rolling resistance",
     ),
     "cd": Range(
         0.47,
@@ -139,7 +141,7 @@ def sample_ball(seed: int) -> Ball:
         mu=r["mu"],
         ex=r["ex"],
         mu_s=max(r["mu_s"], r["mu"]),
-        roll=roll_s * r["roll_over_s"],
+        roll=min(roll_s, radius * math.tan(math.radians(r["roll_deg"]))),
         roll_s=roll_s,
         cd=r["cd"],
         tau=tau,
@@ -153,6 +155,19 @@ def sample_ball(seed: int) -> Ball:
     )
     check(ball)
     return ball
+
+
+def _bad_rolling(b: Ball) -> list[str]:
+    bad: list[str] = []
+    if not (b.roll >= 0 and (b.roll_s == 0 or b.roll_s >= b.roll)):
+        bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
+    if not 0 <= b.prompt <= 1:
+        bad.append(f"prompt {b.prompt:g} is a share: 0 to 1")
+    if not (b.give >= 0 and b.relief >= 0 and b.relief_len > 0):
+        bad.append(
+            f"give {b.give:g} and relief {b.relief:g} must not be negative, relief_len {b.relief_len:g} positive"
+        )
+    return bad
 
 
 def check(b: Ball) -> None:
@@ -171,14 +186,7 @@ def check(b: Ball) -> None:
         damping_ratio(b.restitution)
     if not (b.mu > 0 and b.mu_s >= b.mu):
         bad.append(f"friction: mu {b.mu:g} must be positive and at most mu_s {b.mu_s:g}")
-    if not (b.roll >= 0 and (b.roll_s == 0 or b.roll_s >= b.roll)):
-        bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
-    if not 0 <= b.prompt <= 1:
-        bad.append(f"prompt {b.prompt:g} is a share: 0 to 1")
-    if not (b.give >= 0 and b.relief >= 0 and b.relief_len > 0):
-        bad.append(
-            f"give {b.give:g} and relief {b.relief:g} must not be negative, relief_len {b.relief_len:g} positive"
-        )
+    bad += _bad_rolling(b)
     if not (b.cd > 0 and b.tau > 0 and b.tau_v > 0 and b.contact_w > 0):
         bad.append("cd, tau, tau_v and contact_w must be positive")
     if bad:
