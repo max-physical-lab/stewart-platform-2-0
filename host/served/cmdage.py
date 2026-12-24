@@ -1,7 +1,8 @@
 """The age of the command the plate is following, judged while a loop is closed through it (host/session/modes.py Balance).
 
 The age is the daemon's (rtcore sp2-core `TickOutput::aim_age_s`, the telemetry's `aim_age_ms`): the time since the target the plate is moving to
-came in. It grows when the plate cannot keep up with the targets, and when no new target comes. What it means depends on who sends them:
+came in. In a balance's certified cone that is the newest target (rtcore sp2-core engine/region.rs), at most 9 ms old at 120 Hz. The age grows where
+the plate cannot keep up with the targets off the cone, and when no new target comes. What it means depends on who sends them:
 
 - A Balance answers what the ball did with its last commands. Past the loop's delay margin it answers too late and feeds the swing it should stop
   (REAL 2026-12-24: commands up to 2 s old, the ball lost twice, and nothing said so). It is ended here, once the age has stayed past the margin for
@@ -18,8 +19,8 @@ from host.base.policyhooks import ClosesLoop
 from host.rtclient.protocol import Telemetry
 
 # Half a turn is the ball's way from one end of its swing to the other: one whole answer that came too late. For the law of 2026-12-24 it is 0.56 s.
-# The balances that lost the ball that day were past the margin for 1.3 s and more before it reached the rim, and targets that move, or a ball that
-# rolls in, take the age past it for 0.32 s at most (tests/fixtures/command_age_1224.json).
+# The balances that lost the ball that day were past the margin for 1.3 s and more before it reached the rim. Those that go well are past it for
+# 0.32 s at most where the plate follows its targets one by one, and for 0.17 s while it is nudged off the cone (tests/fixtures/command_age_1224.json).
 SWING = 0.5
 
 

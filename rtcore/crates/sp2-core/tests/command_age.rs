@@ -157,7 +157,7 @@ fn the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_comman
     }
 }
 
-/// The plate leans round at 1 Hz, the ball is nudged for a while (targets 6 mm off the cone, as `control/ballgate.py` sends them), and it leans round
+/// The plate leans round at 1 Hz, the ball is nudged for a while (targets 6 mm off the cone: `control/ballgate.py`, here with no easing), and it leans round
 /// again. In the cone the command followed is the newest on every tick; off it the plate follows the chain, and what it follows is older; back in the
 /// cone it is the newest again. The same stream with no cone falls behind from the first turn on.
 #[test]
