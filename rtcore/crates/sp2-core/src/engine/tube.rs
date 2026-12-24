@@ -522,6 +522,12 @@ mod tests {
                 xyz(0.4, 0.4, 0.4),
             ),
             (
+                "the board's budget could pay all three, the stream's cannot",
+                xyz(40.0, 40.0, 40.0),
+                xyz(2.0, 2.0, 2.0),
+                xyz(0.4, 0.4, 0.4),
+            ),
+            (
                 "the speed across the chord leaves the ball",
                 xyz(0.0, 40.0, 0.0),
                 xyz(0.65, 2.0, 0.0),
