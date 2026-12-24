@@ -62,4 +62,5 @@ jobs:
           # trees: the regression, STEP-trailer and test-weaken range checks judge exactly those commits, nothing more)
           BASE: ${{ github.event.merge_group.base_sha }}
           SP2_LINT_KEEP_GOING: "1"  # no queue to wait in: every tier runs, the run lists every failure (tools/lint.sh)
+          SP2_LINT_AT_ONCE: "1"  # and all at once: the runner has four cores and 16 GB for this alone
         run: npm run lint

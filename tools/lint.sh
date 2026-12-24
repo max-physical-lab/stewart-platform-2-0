@@ -46,7 +46,8 @@
 # js_changed below); 2 the repo-rule tests, the type check and the two import-isolation tests, the likeliest failures and the longest
 # steps, with vulture. Within a tier the steps run at once, but for its memory-heavy groups, which take turns (`apart`): the peak is one
 # group's, under 1.5 GB, not their sum. A tier with a failure ends the run (exit 1, that tier's failures printed): the 25 failed runs of 12-14 lost 40-120 s
-# each to stages that could not change the verdict (#1022). SP2_LINT_KEEP_GOING=1 runs every tier (CI). Each is timed. A new Python hit is fixed, not
+# each to stages that could not change the verdict (#1022). SP2_LINT_KEEP_GOING=1 runs every tier (CI), and with SP2_LINT_AT_ONCE=1, on a machine
+# that has nothing else to do, all of them are one: no step waits for another. Each is timed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -90,7 +91,8 @@ step() { # step <name> <command …>
     echo "lint: $name $r ($(($(date +%s) - t0)) s)" >"$res/$name.status" ) &
 }
 apart() { [ -n "${SP2_LINT_AT_ONCE:-}" ] || wait; } # apart: the steps started so far end before the next ones start (no verdict yet: settle still
-# prints every failure of the tier). SP2_LINT_AT_ONCE=1: they do not wait, for a machine whose memory is its own (source/cloudwork.py)
+# prints every failure of the tier). SP2_LINT_AT_ONCE=1: they do not wait, for a machine whose memory is its own (source/cloudwork.py, the merge
+# queue's runner)
 settle() { # settle: wait for the stages of this tier, print the failures' output and every stage's status line in the order named;
   # exit 1 after a tier with a failure (unless KEEP_GOING). A passing stage's output stays in its file: ~40 success lines buried the
   # Tier-2 statuses at the end of a jobdesk wait's tail.
@@ -193,7 +195,7 @@ if [ -f rtcore/Cargo.toml ] && { [ -n "$all" ] || [ -n "$rs_changed" ]; }; then
   step rust sh tools/rust_gate.sh
 fi
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
-settle
+[ -n "${SP2_LINT_KEEP_GOING:-}" ] && [ -n "${SP2_LINT_AT_ONCE:-}" ] || settle
 
 # Tier 2, the likely failures (in the 12-14 census: the repo rules 14 of 25, the types 10), which take the longest: the type check (1.3 GB alone) beside
 # vulture (one core, 0.1 GB; a name is dead only if no file uses it, so it has no per-file part; it failed in none of those runs), then the rule tests.
@@ -226,8 +228,9 @@ step basedpyright stage_basedpyright  # (the biggest step: nothing heavy beside 
 step vulture uv run vulture
 apart
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
-# each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed.
-step rules $pt tests/test_jobdesk_guard.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_agentbench_coverage.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_python_runner_retired.py tests/test_regen.py tests/test_jobdesk_rules.py
+# each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed. A new machine has
+# no such cache: 68 s there, and 28 s on four cores (12-25).
+step rules $pt ${SP2_LINT_AT_ONCE:+-n 4 --dist loadfile} tests/test_jobdesk_guard.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_agentbench_coverage.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_python_runner_retired.py tests/test_regen.py tests/test_jobdesk_rules.py
 # test_write_path_guard rescans host/** (66.6 s measured by jobdesk test, 12-21): too slow for every lint, so it runs only when the
 # diff touches host/ -- its whole subject -- or under --all. $pyfiles is Tier 1's changed Python list.
 if [ -n "$all" ] || printf '%s\n' "$pyfiles" | grep -q '^host/'; then
