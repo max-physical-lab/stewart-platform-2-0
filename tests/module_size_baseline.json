@@ -4,7 +4,7 @@
  "host/camera/visioncal.py": 454,
  "host/rtclient/machine.py": 725,
  "rtcore/crates/sp2-core/src/engine/gyro.rs": 581,
- "rtcore/crates/sp2-core/src/engine/modes.rs": 566,
+ "rtcore/crates/sp2-core/src/engine/modes.rs": 571,
  "rtcore/crates/sp2-core/src/engine/tick.rs": 549,
  "rtcore/crates/sp2-core/tests/host_stall_reseat.rs": 567,
  "rtcore/crates/sp2-daemon/src/ipc.rs": 565,
