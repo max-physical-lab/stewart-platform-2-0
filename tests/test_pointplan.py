@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from ruckig import Ruckig, RuckigError
 
-from control.balancer import ON_WAY_MM, Balancer, ControlSpec
+from control.balancer import ON_WAY_MM, SET_OFF_MM, Balancer, ControlSpec
 from control.pointplan import OUT_MM, onward, plan
 from control.reference import Path
 from host.base.tracking import RAIL_MM
@@ -248,6 +248,36 @@ def test_the_same_target_told_again_changes_nothing() -> None:
     on = _tell(law, 0.50, (-40.0, 60.0), way.at(0.50)[0])
     for tau in (0.05, 0.10):  # (nor on a way that went on)
         assert _tell(law, 0.50 + tau, (-40.0, 60.0), on.at(tau)[0]) is on and law.way_t0 == 0.50
+
+
+def _lying(law: Balancer, target, t0: float, t1: float) -> None:
+    """The law told `target` at t0 and run to t1 with the ball held at the centre: the filter reads the hold as a bias against the plate's tilt."""
+    law.set_target(target)
+    for t in np.arange(t0, t1, 1 / 400):
+        law(float(t), {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2), "bias": -law.a})
+
+
+def test_a_way_waits_for_a_ball_that_static_friction_holds() -> None:
+    """The way goes on once the ball has set off, and a target told before that is planned for from where it lies."""
+    law = _bench_law()
+    _lying(law, (100.0, 0.0), 0.0, 1.0)
+    assert law.way is not None and law.t is not None
+    assert abs(math.hypot(*law.way.at(law.t - law.way_t0)[0]) - SET_OFF_MM) < 0.2  # (it stands there, to a tick)
+    began = law.way_t0
+    for t in (1.0, 1.1, 1.2):
+        _tell(law, t, (100.0, 0.0), (SET_OFF_MM + 1, 0.0), (60, 0))
+    assert law.way_t0 == began
+
+    law = _bench_law()
+    _lying(law, (100.0, 0.0), 0.0, 0.5)
+    back = _tell(law, 0.5, (-100.0, 0.0), (0.0, 0.0))
+    assert np.allclose(back.at(0.0), 0) and law.way_t0 == 0.5
+
+
+def test_a_ball_held_as_near_its_target_as_it_may_rest_is_not_waited_for() -> None:
+    law = _bench_law()
+    _lying(law, (law.spec.rest - 1, 0.0), 0.0, 1.0)
+    assert law.way is None and law.walked is not None
 
 
 def test_a_way_onward_keeps_the_laws_three_limits() -> None:

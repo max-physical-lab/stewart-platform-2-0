@@ -62,6 +62,7 @@ from core.units import G_MM
 
 
 ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push takes it farther: the next way then starts from the ball)
+SET_OFF_MM = 3.0  # mm: a ball that lay has set off once it is this far from there (the estimate of one held under a leaning plate moves < 1)
 
 
 @dataclass(frozen=True)
@@ -236,22 +237,45 @@ class Balancer:
         self.h_prev = 0.0  # s, the step before (0: none, the first step does not move)
         self.way, self.way_t0, self.way_due = None, 0.0, True  # the planned way to the rest point (_way)
         self.walked = None  # the way that ended last, until the next one, a path, a ball lost or a reset
+        self.lay = None  # where the ball lay when its way began, until it sets off (_wait)
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
         tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
+    def _lies(self, est: dict) -> NDArray[np.float64] | None:
+        """Where the ball lies, if it does and has to leave: one within `rest` of its target may stay there (at_rest)."""
+        lies = math.hypot(*est["vel"]) < self.spec.rest_v and math.dist(est["pos"], self.r) > self.spec.rest
+        return est["pos"] if lies else None
+
+    def _wait(self, t: float, dt: float, est: dict) -> None:
+        """The way waits for a ball that static friction holds under a leaning plate: its clock stands while the ball has not set off and the way's
+        point is SET_OFF_MM ahead. A ball that has lain holds until the plate leans 7° (plant/rolling.py). A way that goes on without it has the
+        plate lean ever further to catch up, and the ball, once loose, is past the way before the plate is back: too fast to stop short of the
+        rail."""
+        if self.way is None or self.lay is None:
+            return
+        if math.dist(est["pos"], self.lay) > SET_OFF_MM:
+            self.lay = None
+        elif (
+            math.hypot(*self.a) > self.spec.rest_lean
+            and math.dist(self.way.at(t - self.way_t0)[0], self.lay) > SET_OFF_MM
+        ):
+            self.way_t0 += dt
+
     def _way(self, t: float, est: dict) -> None:
         """A way to the rest point, where one is due (a new target, a ball (re)found) and `plan` asks for it: on from the way being walked or the end
         of the one walked last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball is more
-        than ON_WAY_MM off it, or `onward` finds none that stays on the plate."""
+        than ON_WAY_MM off it or has not set off on it, or `onward` finds none that stays on the plate."""
         if self.way_due and self.spec.plan > 0:
             a_max, j_max = self.spec.plan * self.a_cap, self.spec.plan_jerk * self.w_cap
             tau, on = t - self.way_t0, self.way or self.walked
-            if on is not None and math.dist(est["pos"], on.at(tau)[0]) > ON_WAY_MM:
+            if on is not None and (self.lay is not None or math.dist(est["pos"], on.at(tau)[0]) > ON_WAY_MM):
                 on = None
             # (the same target told again: the way to it goes on)
             if on is None or not np.array_equal(on.target, self.r):
+                if self.way is None:
+                    self.lay = self._lies(est)
                 on = on and onward(on, tau, self.r, a_max, j_max, self.spec.plan_v)
                 self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
                 self.way_t0, self.walked = t, None
@@ -288,7 +312,9 @@ class Balancer:
         self.t = t
         h = min(dt, 1 / self.omega)
         r = self.rate_at(math.hypot(self.a[0], self.a[1]), h)
-        if not est["ok"]:
+        if est["ok"]:
+            self._wait(t, dt, est)
+        else:
             self.way, self.walked, self.way_due = None, None, True  # (a ball found again: from where it is found)
         u, rate = (self._want(t, est), r) if est["ok"] else (np.zeros(2), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
