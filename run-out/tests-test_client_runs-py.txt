@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"elapsed": 1.0}
+{"elapsed": 1.0}
+.{"elapsed": 1.0}
+...usage: host.client mode [-h] [--secs SECS] [--scale SCALE] [--record RECORD]
+                        [--base BASE] [--at AT] [--ctl CTL]
+                        [--test {G1,G2,G3,G4,G5,G6,H1,H2,H3,H4,H5,H6,F1,F2,F3,F4,F5,F6}]
+                        [--seed SEED]
+                        {idle,stream,move,script,balance}
+{"ok": false, "verb": "mode", "error": {"code": "usage", "message": "argument --at: '20': 2 comma-separated numbers"}}
+..{"ok": true, "verb": "sim place", "state": {"t": 1.0, "power": "off", "mode": "idle", "pose": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "next": ["power enable"]}}
+[EMU - rig=platform sha=0123456789ab]
+.....{"elapsed": 1.0}
+.{"elapsed": 1.0}
+.
+13 passed in 1.03s

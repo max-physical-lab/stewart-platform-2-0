@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.restored rev 1 as rev 3
+.restored rev 2 as rev 4
+.restored rev 2 as rev 5
+./tmp/pytest-of-root/pytest-108/test_every_calcli_write_is_ref0/cal.json
+  geom     no stamp (the first real write stamps it)
+  format   flat, no rev (written by a program that does not know the store)
+  FOREIGN  history reaches rev 2: `calcli diff` then `calcli adopt --by NAME`
+.discarded trim_pending at rev 3
+.what the file holds against history rev 1 (the write being taken in):
+  host_writes: {"current_ma": {"actor": "host:save", "at": "2026-12-24T20:30:56Z", "rev": 1}, "legmap": {"actor": "host:save", "at":... -> null
+  rev: 1 -> null
+  turns: [0, 1, -2, 0, 0, 3] -> [0, 1, -2, 0, 0, 4]
+  write: {"actor": "host:save", "at": "2026-12-24T20:30:56Z", "host": "vm", "keys": ["current_ma", "legmap", "meta", "sign", "... -> null
+adopted as rev 2
+.what the file holds against history rev 1 (the write being taken in):
+  host_writes: {"current_ma": {"actor": "host:save", "at": "2026-12-24T20:30:56Z", "rev": 1}, "legmap": {"actor": "host:save", "at":... -> null
+  rev: 1 -> null
+  turns: [0, 1, -2, 0, 0, 3] -> [0, 1, -2, 0, 0, 4]
+  write: {"actor": "host:save", "at": "2026-12-24T20:30:56Z", "host": "vm", "keys": ["current_ma", "legmap", "meta", "sign", "... -> null
+  zeros: null -> {"rev": 1, "source": "vision", "state": "trusted"}
+adopted as rev 2
+...........update() on a copy, 3 writes: p50 1.98 ms  p99 2.38 ms
+....
+22 passed in 11.22s

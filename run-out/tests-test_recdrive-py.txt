@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"recdrive": "still", "refused": "busy (zerocheck): wait for it", "try": 1}
+{"recdrive": "still", "refused": "busy (zerocheck): wait for it", "try": 2}
+{"recdrive": "still", "refused": "busy (zerocheck): wait for it", "try": 3}
+..{"recdrive": "still", "refused": "busy (zerocheck): wait for it", "try": 1}
+{"recdrive": "still", "refused": "busy (zerocheck): wait for it", "try": 2}
+{"recdrive": "still", "refused": "busy (zerocheck): wait for it", "try": 3}
+.{"recdrive": "release", "refused": "release: legs [2] have not answered a position read for 100 ms: not known to be at rest", "try": 1, "tries": 5}
+{"recdrive": "release", "refused": "release: legs [2] have not answered a position read for 100 ms: not known to be at rest", "try": 2, "tries": 5}
+.{"recdrive": "release", "refused": "...: not known to be at rest", "try": 1, "tries": 5}
+{"recdrive": "release", "refused": "...: not known to be at rest", "try": 2, "tries": 5}
+{"recdrive": "release", "refused": "...: not known to be at rest", "try": 3, "tries": 5}
+{"recdrive": "release", "refused": "...: not known to be at rest", "try": 4, "tries": 5}
+.{"recdrive": "go", "refused": "in any words", "try": 1, "tries": 3}
+..{"recdrive": "go", "refused": "not run: the machine moved while it was certified", "try": 1, "tries": 3}
+.....
+12 passed in 1.63s
