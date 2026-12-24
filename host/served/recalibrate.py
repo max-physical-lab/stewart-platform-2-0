@@ -227,6 +227,7 @@ class Recalibrate:
         self._check()
         if s.machine.status().state == "stopped":
             s.drive_power("release")
+        s.turns.boots.forget()  # (a person asks: also for the legs the wait left to one)
         s.reprobe()
         self._until(
             lambda: s.machine.qok == QOK_ALL,

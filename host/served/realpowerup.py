@@ -10,8 +10,9 @@ heartbeat (a firmware from before it) never retries a leg by itself, so its only
 asks every PERIOD (an unanswered reboot costs the G474's REPLY_TIMEOUT, so a look is made about once a second). Once every leg reads, the session
 finishes what its open does after ready and is drivable, with no reopen: power-on to drivable takes about a second.
 
-Waiting costs a bounded amount: one thread asleep between looks, one reboot command each, no session built or dropped (#398 was each try building
-the twin and a whole session). A failure of a look is said once per distinct reason, and the thread goes on."""
+Waiting costs a bounded amount: one thread asleep between looks, at most one reboot a leg each (and as many as can help where the G474 reports the
+drives: host/served/reboots.py), no session built or dropped (#398 was each try building the twin and a whole session). A failure of a look is said once
+per distinct reason, and the thread goes on."""
 
 from __future__ import annotations
 
