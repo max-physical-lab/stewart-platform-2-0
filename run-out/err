@@ -1,0 +1,53 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 255, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 204, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "/home/user/stewart-platform-2-0/review-scripts/ladder/limiter.py", line 54, in one
+    _, log = run(
+             ~~~^
+        {"kind": "test", "program": p, "level": how.get("level", level)}, "tennis", camera=how.get("camera", camera),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        control=spec, seed=seed, truth=resolve(how.get("truth", "tennis")), policy=policy,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/stewart-platform-2-0/evals/scenarios.py", line 207, in run
+    trial = Trial(
+        p,
+    ...<9 lines>...
+        host_ik=p.host_ik if pt.lash_known and pt.lash else None,
+    )
+  File "<string>", line 19, in __init__
+  File "/home/user/stewart-platform-2-0/host/session/simtrial.py", line 82, in __post_init__
+    raise ValueError(
+        f"camera latency {self.camera.latency} s: the filter needs one host tick ({1 / self.rate} s) <= latency < {HISTORY} s"
+    )
+ValueError: camera latency 0.001 s: the filter needs one host tick (0.00125 s) <= latency < 0.15 s
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/review-scripts/ladder/limiter.py", line 70, in <module>
+    for job, v in ex.map(one, jobs):
+                  ~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/process.py", line 621, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 453, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+ValueError: camera latency 0.001 s: the filter needs one host tick (0.00125 s) <= latency < 0.15 s
