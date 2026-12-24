@@ -20,8 +20,8 @@ for k in dict.fromkeys(map(key, R)):
         top = [r["sets"][0][n - 1][1] for r in g if r["sets"][0][n - 1]]
         last = [(r["sets"][0][n - 1][0], ref[r["seed"]]["sets"][0][n - 1][0]) for r in g if r["seed"] in ref and r["sets"][0][n - 1] and ref[r["seed"]]["sets"][0][n - 1]]
         gain = 100 * (1 - np.array([a / b for a, b in last])) if last else np.array([np.nan])
-        rails = sum(r["rail"] is not None for r in g)
-        line = f"{w:14s} " + " ".join(cell) + f" | max {np.median(top) if top else float('nan'):4.1f}/{max(top) if top else float('nan'):4.1f} | rail {rails}/{len(g)} | tilt {max(r.get('tilt', 0) for r in g)} rate {max(r.get('rate', 0) for r in g)} use {max(r.get('rate_use', 0) for r in g)} at limit {np.median([r.get('at_limit', 0) for r in g]):.2f}/{max(r.get('at_limit', 0) for r in g):.2f}"
+        rails = sum(r["rail"] is not None for r in g); begun = sum(r["rail"] is not None and r["rail"] < 3 and not r.get("on") for r in g)
+        line = f"{w:14s} " + " ".join(cell) + f" | max {np.median(top) if top else float('nan'):4.1f}/{max(top) if top else float('nan'):4.1f} | rail {rails}/{len(g)} ({begun} in the start) | tilt {max(r.get('tilt', 0) for r in g)} rate {max(r.get('rate', 0) for r in g)} use {max(r.get('rate_use', 0) for r in g)} at limit {np.median([r.get('at_limit', 0) for r in g]):.2f}/{max(r.get('at_limit', 0) for r in g):.2f}"
         if w != ways[0]: line += f" | gain {np.median(gain):.0f} % [{np.percentile(gain, 10):.0f}, {np.percentile(gain, 90):.0f}] better {int((gain > 0).sum())}/{len(last)}"
         s = [(r["same"], r["other"]) for r in g if "same" in r]
         if s: line += f" | same {np.median([a for a, _ in s]):.1f} other {np.median([b for _, b in s]):.1f}"
@@ -29,6 +29,8 @@ for k in dict.fromkeys(map(key, R)):
         if z: line += f" | c {np.median(z):.0f}/{max(z):.0f} mm drops {sum(r['learnt'].count('drop') for r in g)}"
         print(line)
         if len(g[0]["sets"]) > 1:
-            m = len(g[0]["sets"][1]); print(" " * 15 + "second start: " + " ".join(f"{np.median(x):5.1f} ({max(x):4.1f})" if (x := [r['sets'][1][q][0] for r in g if len(r['sets']) > 1 and r['sets'][1][q]]) else "  -" for q in range(m)))
+            m = max(len(r["sets"][1]) for r in g if len(r["sets"]) > 1); print(" " * 15 + "second start: " + " ".join(f"{np.median(x):5.1f} ({max(x):4.1f})" if (x := [r['sets'][1][q][0] for r in g if len(r['sets']) > 1 and r['sets'][1][q]]) else "  -" for q in range(m)))
     if "-v" in sys.argv:
-        for r in G: print("  ", r["way"], r["seed"], "k", r["k"], "rho", r["rho"], "roll", r["roll"], "gain", r["gain"], "rail", r["rail"], [x and x[0] for x in r["sets"][0]], r.get("learnt"), r.get("c"))
+        for r in G:
+            for q in r.get("trace", []): print("     ", r["way"], r["seed"], q)
+        for r in G: print("  ", r["way"], r["seed"], "k", r["k"], "rho", r["rho"], "start", r.get("ramp"), "roll", r["roll"], "gain", r["gain"], "rail", r["rail"], [x and x[0] for x in r["sets"][0]], r.get("learnt"), r.get("c"))
