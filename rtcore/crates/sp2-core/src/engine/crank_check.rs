@@ -26,7 +26,7 @@
 //! that the poses sent are samples of one path, whose reading at any spacing is a mean of the same crank acceleration (`tag_grid`). Measured on 52
 //! certified rays, at seven patterns of spacings that change from tick to tick or stall (0.63 to 12 ms): no trip, no shortfall, 2994 deg/s^2 at
 //! most. On two REAL balance streams, across the whole tilt cone and toward targets that jump anywhere in it, at spacings to 25 ms: every step
-//! verified, 4381 at most (`tests/tube_region.rs`). What it does not cover: a spacing that changes within half a millimetre of the reach's edge
+//! verified, 4381 at most (`tests/tube_region.rs`, `cone_ball.rs`). What it does not cover: a spacing that changes within half a millimetre of the reach's edge
 //! (max-physical-lab/stewart-platform-2-0#1518), nearer to it than any certified pose stands, where a crank's acceleration varies too much within one
 //! step; what the engine adds after the filter (the zero trim and the source switch's blend, both inside the reserve `A_G` already holds back).
 
