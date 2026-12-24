@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F2   tennis   late   0 roll           ok 3/3 rms med   1.8 worst   1.8 | max med   9.7 worst  10.8 | lag [6, 5, 5] crank 36.4 1093 th [[108, 0], [109, 0], [108, 0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F2   tennis   late   0 both           ok 3/3 rms med   1.8 worst   1.8 | max med   9.7 worst  10.8 | lag [5, 5, 5] crank 36.4 1103 th [[108, -0.0], [108, -0.01], [107, -0.01]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F2   tennis   late   0 known          ok 3/3 rms med   1.4 worst   1.5 | max med   9.6 worst  10.8 | lag [2, 2, 2] crank 35.2 1094 th [[113, 0.0], [113, 0.0], [113, 0.0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late   0 roll           ok 3/3 rms med   2.1 worst   2.4 | max med  10.7 worst  12.4 | lag [7, 6, 6] crank 40.4 1080 th [[108, 0], [109, 0], [108, 0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late   0 both           ok 3/3 rms med   2.1 worst   2.4 | max med  10.7 worst  12.4 | lag [5, 5, 5] crank 40.4 1081 th [[110, 0.0], [111, 0.0], [109, 0.0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late   0 known          ok 3/3 rms med   1.6 worst   1.8 | max med  10.7 worst  12.2 | lag [3, 3, 3] crank 40.9 1075 th [[113, 0.0], [113, 0.0], [113, 0.0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late   0 roll           ok 3/3 rms med   2.6 worst   2.9 | max med  10.4 worst  12.3 | lag [10, 9, 9] crank 43.8 1294 th [[108, 0], [109, 0], [109, 0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late   0 both           ok 3/3 rms med   2.5 worst   2.8 | max med  10.4 worst  12.3 | lag [7, 7, 8] crank 43.8 1284 th [[113, 0.01], [113, 0.01], [112, 0.0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late   0 known          ok 3/3 rms med   1.8 worst   1.9 | max med   7.6 worst  10.1 | lag [6, 6, 6] crank 45.9 1307 th [[113, 0.0], [113, 0.0], [113, 0.0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F8   tennis   late   0 roll           ok 3/3 rms med   3.1 worst   3.2 | max med  10.5 worst  11.6 | lag [8, 7, 7] crank 46.7 1229 th [[106, 0], [107, 0], [107, 0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F8   tennis   late   0 both           ok 3/3 rms med   3.1 worst   3.1 | max med  10.6 worst  11.3 | lag [6, 6, 6] crank 48.1 1199 th [[114, 0.01], [114, 0.01], [113, 0.01]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F8   tennis   late   0 known          ok 3/3 rms med   2.3 worst   2.4 | max med   9.1 worst  10.2 | lag [5, 5, 5] crank 47.5 1221 th [[113, 0.0], [113, 0.0], [113, 0.0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
