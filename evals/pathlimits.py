@@ -8,8 +8,8 @@ size, the ball's fastest speed on the shortest lap that keeps within each bound;
 
     machine   the tilt cone the plate is certified in; the grip of the ball (past it the ball slides and no longer rolls); the speed of the motors; the crank
               acceleration, under which no tooth skips (host/safety/accel.py A_PLAN)
-    ours      how fast the law lets the tilt turn, and how fast that may change (control/feasible.py, its `share` of the crank acceleration); the crank
-              speed at which the board's longest frame would read as a jump (rtcore tag_grid.rs V_G)"""
+    ours      how fast the law lets the tilt turn, and how fast that may change (control/feasible.py); the crank speed at which the board's longest
+              frame would read as a jump (host/safety/accel.py V_BALANCE), which the law's tilt rate is made of"""
 
 from __future__ import annotations
 
@@ -24,14 +24,13 @@ from control.ctlkernel import tilt_poses
 from control.reference import path
 from core.units import G_MM
 from host.rules.dynamics import model_for
-from host.safety.accel import A_PLAN
+from host.safety.accel import A_PLAN, V_BALANCE
 from hw.ball import BALLS, BENCH
 from kin.crank import CrankIK
 from plant.ballbody import pivot
 from plant.plant import Plant
 
 SIZES = {"circle": (60.0, 80.0, 100.0), "figure8": (60.0, 80.0, 100.0)}  # mm
-BOARD_DEG_S = 74.3  # rtcore/crates/sp2-core/src/tag_grid.rs V_G
 LAPS = 0.3, 10.0  # s: the cone is passed at the first of them, and every bound kept at the last
 CONE = "tilt cone"
 SAMPLES = 720  # a lap
@@ -45,8 +44,9 @@ class Bench:
         assert plant.tilt_cap is not None
         self.ball, self.home, self.ik = BALLS[ball], plant.home, CrankIK(plant.rig)
         self.law = Balancer(self.ball.k, pivot(plant), plant.tilt_cap, spec)
-        self.v_max = float(model_for(plant.rig).crank_speed_max)
-        self.law.bound(self.ik, self.home, A_PLAN, self.v_max)
+        planner = model_for(plant.rig)
+        self.v_max = planner.crank_speed_max
+        self.law.bound(self.ik, self.home, A_PLAN, planner.balance_speed_max)
 
     def uses(self, shape: str, size: float, lap: float) -> tuple[float, dict[str, float]]:
         """Of a lap at full size: the ball's fastest speed (mm/s), and of each bound the part it uses (1: all of it); past the cone of that alone."""
@@ -70,7 +70,7 @@ class Bench:
             "crank acceleration": float(np.abs(np.diff(q, 2, axis=0)).max()) / dt**2 / A_PLAN,
             "tilt rate": max(float(w) / law.limits.rate_at(a, 0.0) for w, a in zip(rate, tilt, strict=True)),
             "change of the tilt rate": float(change.max()) / law.dw,
-            "board's jump guard": turn / BOARD_DEG_S,
+            "board's jump guard": turn / V_BALANCE,
         }
 
     def _grip(self, a: float) -> float:
