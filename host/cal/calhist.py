@@ -7,6 +7,7 @@ an accelerator: the directory listing is the truth, a missing row is rebuilt fro
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import gzip
 import hashlib
@@ -76,8 +77,9 @@ def flock(lock_path: Path, timeout: float, tag: str):
                     raise LockBusy(os.pread(fd, 80, 0).decode(errors="replace").strip() or "unknown") from None
                 time.sleep(0.005)
         try:
-            os.ftruncate(fd, 0)
-            os.write(fd, f"{tag}\n".encode())
+            with contextlib.suppress(OSError):  # (a full disk takes no tag, and the lock needs none)
+                os.ftruncate(fd, 0)
+                os.write(fd, f"{tag}\n".encode())
             yield
         finally:
             fcntl.flock(fd, fcntl.LOCK_UN)

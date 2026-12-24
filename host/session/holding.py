@@ -232,7 +232,7 @@ def take_over(path: Path, by: str) -> None:
             durable.replace_file(path.with_name(TAKEN_FILE), json.dumps(newest).encode())
         except OSError as e:
             trouble = e
-        path.unlink(missing_ok=True)  # before the write: the room it leaves on a full disk is enough for the new one
+        path.unlink(missing_ok=True)  # before the write, which a full disk refuses: the job's record must not stay
         _write(path, Hold(PERSON, by, "took the machine over", time.time(), 0.0, 0.0, boot=boot_id()))
         if trouble is not None:
             raise trouble
