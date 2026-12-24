@@ -174,8 +174,6 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
                 ik,
                 lash: None,
                 rate_hz: 400.0,
-                rise: 200e-6,
-                rebase: 1.0,
                 clock: None,
                 raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,

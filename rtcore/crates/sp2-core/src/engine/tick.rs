@@ -5,6 +5,7 @@
 
 use crate::LEGS;
 use crate::clock::ClockModel;
+use crate::fw_cfg::{PLAY_REBASE, RISE};
 use crate::kin::{CrankIK, LashIK, ZERO_POSE, wrap};
 use crate::safety::turnjump::{Relabel, TurnJudge, V_MAX_RAD_S};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
@@ -101,25 +102,19 @@ pub struct ControlEngine {
 }
 
 impl ControlEngine {
-    pub fn new(
-        ik: CrankIK,
-        lash: Option<LashIK>,
-        rate_hz: f64,
-        rise: f64,
-        rebase: f64,
-        traj_capacity: usize,
-    ) -> Self {
+    pub fn new(ik: CrankIK, lash: Option<LashIK>, rate_hz: f64, traj_capacity: usize) -> Self {
         let rate_hz = if rate_hz.is_finite() && rate_hz > 0.0 {
             rate_hz
         } else {
             crate::HOST_HZ
         };
         let (q0, _) = ik.reach(&ZERO_POSE, None, None);
+        let clock = ClockModel::new(RISE, PLAY_REBASE);
         Self {
             ik,
             lash,
             rate_hz,
-            clock: ClockModel::new(rise, rebase),
+            clock,
             enc: EncoderReading::new(),
             history: SetpointHistory::new(),
             traj: TrajectoryStore::with_capacity(traj_capacity),
@@ -164,7 +159,7 @@ impl ControlEngine {
             pending_relabel: None,
             relabels: [0; LEGS],
             abandons: 0,
-            gyro: GyroAlarm::new(rise, rebase),
+            gyro: GyroAlarm::new(clock),
         }
     }
 

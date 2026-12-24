@@ -272,7 +272,7 @@ fn the_tube_counts_ticks_outside_and_tells_each_excursion_once() {
 fn the_engine_follows_a_corner_inside_the_tube() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 64);
     let mut t = 0.0;
     let mut seq = 0u16;
     let mut q = q0;

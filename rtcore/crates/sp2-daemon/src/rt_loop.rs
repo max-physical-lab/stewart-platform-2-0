@@ -939,7 +939,7 @@ mod tests {
         use sp2_core::engine::gyro::{GYRO_FULL_SCALE_DPS, THRESHOLD_DEG, WINDOW_S};
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         assert!(
@@ -984,7 +984,7 @@ mod tests {
     fn a_recovery_plan_starts_only_with_its_live_authorization_and_expires_without_the_host() {
         let ik = symmetric_ik();
         let q = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q, &mut t);
         bench.load_plan(41, true);
@@ -1127,7 +1127,7 @@ mod tests {
     fn hold_during_recovery_stops_the_board_without_a_target() {
         let ik = symmetric_ik();
         let q = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q, &mut t);
         bench.load_plan(41, true);
@@ -1164,7 +1164,7 @@ mod tests {
         for stop in [StopCause::Operator, StopCause::ClientEof] {
             let ik = symmetric_ik();
             let q = ik.solve(&ZERO_POSE, None, None).unwrap();
-            let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+            let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
             let mut t = 0.0;
             bench.bring_on(q, &mut t);
             bench.load_plan(41, true);
@@ -1206,7 +1206,7 @@ mod tests {
     fn a_recovery_plan_that_reaches_its_end_holds_during_the_hosts_settling_check() {
         let ik = symmetric_ik();
         let q = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q, &mut t);
         bench.load_plan(41, true);
@@ -1263,7 +1263,7 @@ mod tests {
     fn a_start_drained_on_a_stall_tick_is_refused_and_the_next_one_runs() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
 
@@ -1333,7 +1333,7 @@ mod tests {
     fn start_on_a_tick_that_moves(d_t: f64, d_link: f64) -> (Vec<RtEvent>, bool) {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         let mut link = t;
@@ -1436,7 +1436,7 @@ mod tests {
             mut trajs,
             _far_ends: (_serial_out, _recycled, telem, _tape),
             ..
-        } = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        } = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let shutdown = Arc::new(AtomicBool::new(false));
         let handle = {
             let shutdown = Arc::clone(&shutdown);
@@ -1561,7 +1561,7 @@ mod tests {
     fn a_board_hold_abandons_the_motion_and_refuses_a_start_until_it_ends() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         t += DT;
@@ -1626,7 +1626,7 @@ mod tests {
     fn a_stop_raised_by_the_ipc_thread_is_decided_with_its_cause() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 1.0;
         bench.tick(t, Some(status(1, BoardState::Off, t, q0)));
         assert_eq!(bench.stop, None);
@@ -1648,7 +1648,7 @@ mod tests {
     fn confirmed_stop_keeps_token_and_sends_no_replacement_target() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         let signal = StopSignal {
@@ -1678,7 +1678,7 @@ mod tests {
     fn a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         // Steady On frames, past the one-second settle of the first read.
@@ -1970,7 +1970,7 @@ mod tests {
             mut serial,
             _far_ends: (mut serial_out, _recycled, _telem, _tape),
             ..
-        } = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        } = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let shutdown = Arc::new(AtomicBool::new(false));
         let handle = {
             let shutdown = Arc::clone(&shutdown);
@@ -2047,7 +2047,7 @@ mod tests {
     fn a_trajectory_starts_at_the_ticks_own_time_not_the_commands() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         t += DT;
@@ -2153,7 +2153,7 @@ mod tests {
     fn the_tube_overflow_of_the_last_tick_is_kept_for_the_host() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
         let mut t = 0.0;
         bench.bring_on(q0, &mut t);
         t += DT;

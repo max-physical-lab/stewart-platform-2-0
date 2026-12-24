@@ -112,7 +112,7 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
 fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
@@ -180,7 +180,7 @@ fn edge_crossing(short: f64, crosses: bool) {
         }
     }
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
@@ -335,7 +335,7 @@ fn edge_crossing(short: f64, crosses: bool) {
 fn fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
@@ -381,7 +381,7 @@ fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
     let start = [0.0, 0.0, 0.0, 0.0, -6.0, 0.0];
     let target = [8.0, -8.0, 10.0, 4.0, -4.0, 6.0];
     let q0 = ik.solve(&start, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);

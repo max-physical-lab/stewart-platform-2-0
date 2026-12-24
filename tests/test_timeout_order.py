@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from host.base.fwcfg import const
+from host.base.linkvocab import REPLY_TIMEOUT
 from host.base.rate import FIRMWARE_HZ
 
 RTCORE_SRC = Path(__file__).resolve().parents[1] / "rtcore" / "crates" / "sp2-daemon" / "src"
@@ -41,3 +42,9 @@ def test_a_stall_is_reported_before_it_costs_the_link():
     """The daemon's stall cut (serial_io/status_clock.rs LINK_STALL_S, 40 ms) is under its link bound (LINK_TIMEOUT_S, 50 ms): a stall is reported
     before it costs the link."""
     assert LINK_STALL < LINK_TIMEOUT
+
+
+def test_the_host_and_the_daemon_wait_the_same_time_for_a_reply():
+    """The daemon gives a command up after REPLY_TIMEOUT_S, and host/shadow/engine.py calls the same command unanswered after REPLY_TIMEOUT
+    (#1727): two waits apart would replay a command the daemon had already given up."""
+    assert _daemon_const("serial_handshake.rs", "REPLY_TIMEOUT_S") == REPLY_TIMEOUT

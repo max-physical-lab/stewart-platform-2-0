@@ -6,10 +6,12 @@ mod common;
 
 use common::symmetric_ik;
 use sp2_core::LEGS;
+use sp2_core::clock::ClockModel;
 use sp2_core::engine::gyro::{
     BIAS_RAD_S, BLIND_TELL_S, Blind, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS,
 };
 use sp2_core::engine::{GyroAlarm, GyroState, ImuFeed};
+use sp2_core::fw_cfg::{PLAY_REBASE, RISE};
 use sp2_core::kin::{CrankIK, DEG, ZERO_POSE};
 
 const TICK: f64 = 1.0 / 800.0;
@@ -30,7 +32,7 @@ impl Rig {
         Self {
             ik,
             q,
-            alarm: GyroAlarm::new(200e-6, 1.0),
+            alarm: GyroAlarm::new(ClockModel::new(RISE, PLAY_REBASE)),
             now: 10.0,
             n: 0,
         }

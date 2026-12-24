@@ -7,7 +7,7 @@ use super::common::*;
 fn braking_from_trajectory() -> (ControlEngine, f64, u16, [f64; LEGS]) {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 256);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 256);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     let poses: Vec<[f64; LEGS]> = (0..=200)
         .map(|k| {
