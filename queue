@@ -1117,3 +1117,5 @@ pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv
 legstick-1 cmd probe-legstick legstick-1 sh tools/test-one.sh tests/test_probe_legstick.py -s
 ss-t1 cmd evidence/stream-stop ss-t1 uv run --frozen python -B lab/streamstop/emu_delay.py base $OUT/base.npz --secs 15 2>&1 | tail -60
 rrsmoke cmd cloud/restart-recovery rrsmoke sh rr/smoke.sh
+hbe-p1n cmd cloud/hbe-n1 hbe-p1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
+hbe-h1n cmd cloud/hbe-n1 hbe-h1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
