@@ -1,0 +1,80 @@
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 142, in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 58, in go
+    await until(lambda: ball, 60)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 151, in until
+    assert not budget.out(), "timed out"
+           ^^^^^^^^^^^^^^^^
+AssertionError: timed out
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 142, in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 58, in go
+    await until(lambda: ball, 60)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 151, in until
+    assert not budget.out(), "timed out"
+           ^^^^^^^^^^^^^^^^
+AssertionError: timed out
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 142, in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 58, in go
+    await until(lambda: ball, 60)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 151, in until
+    assert not budget.out(), "timed out"
+           ^^^^^^^^^^^^^^^^
+AssertionError: timed out
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 142, in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 58, in go
+    await until(lambda: ball, 60)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 151, in until
+    assert not budget.out(), "timed out"
+           ^^^^^^^^^^^^^^^^
+AssertionError: timed out
