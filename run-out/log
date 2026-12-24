@@ -1,0 +1,60 @@
+== budget2-takeover cmd fix-budget-search2 budget2-takeover sh tools/zz_sweep.sh takeover here zz_run_takeover 1 1000
+budget2-takeover cmd fix-budget-search2 084ca17b4ca1495b88ab44ac20634d7141985548 rc=0 ready_s=263 run_s=279 host=vm ended=17:08:16Z
+remote: 
+remote: Create a pull request for 'review/run-budget2-takeover' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-budget2-takeover        
+remote: 
+== push-moves0 cmd cloud/push-bias-sim push-moves0 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 0 --of 3 -j 4 -o $OUT/moves.0.json
+push-moves0 cmd cloud/push-bias-sim cba138ac9aba1610243b828284fe29dd72ce3355 rc=0 ready_s=6 run_s=942 host=vm ended=17:24:12Z
+remote: 
+remote: Create a pull request for 'review/run-push-moves0' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-push-moves0        
+remote: 
+== t1225b-7 shard train-1225 7 8
+t1225b-7 shard train-1225 0cd86b735ef389224aa57cbe1b824d9d27819aef rc=0 ready_s=73 run_s=558 host=vm ended=17:34:53Z
+remote: 
+remote: Create a pull request for 'review/run-t1225b-7' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1225b-7        
+remote: 
+== mut-h-2 cmd cloud/modes-h-mutants mut-h-2 uv run python tools/mutants_h.py push-untold push-unsaid weak-ok unmade-ok made-late back-any back-first until-end void-first no-throws tape-steps tape-pus
+mut-h-2 cmd cloud/modes-h-mutants cf30be5ae10c4d052a79927bf2b982ed6caf8af6 rc=1 ready_s=99 run_s=536 host=vm ended=17:45:35Z
+remote: 
+remote: Create a pull request for 'review/run-mut-h-2' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-mut-h-2        
+remote: 
+== path-core cmd cloud/mode-path-check path-core sh review-scripts/path/files.sh $OUT test_balance_ending_emu test_balltest_emu test_ball_ladder test_ballplay test_balance_target test_repo_rules test_
+path-core cmd cloud/mode-path-check 637bea388b6e7f97e137a675f3f4ee97a4afa96a rc=1 ready_s=7 run_s=791 host=vm ended=17:58:59Z
+remote: 
+remote: Create a pull request for 'review/run-path-core' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-path-core        
+remote: 
+== lad-e cmd path-ladder lad-e uv run python -m evals.balltests F14 F15 F16 F17 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-e cmd path-ladder 367b474bed30fafdc441fa3fe738fce7ce7170aa rc=0 ready_s=71 run_s=1335 host=vm ended=18:22:32Z
+remote: 
+remote: Create a pull request for 'review/run-lad-e' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-lad-e        
+remote: 
+== tb-lint8 cmd train-balance tb-lint8 npm run lint
+tb-lint8 cmd train-balance 8dedca522bc892f40521f5446902cb0587cbd2bd rc=0 ready_s=8 run_s=201 host=vm ended=18:26:09Z
+remote: 
+remote: Create a pull request for 'review/run-tb-lint8' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-lint8        
+remote: 
+== tb2-lint cmd train-balance2 tb2-lint npm run lint
+tb2-lint cmd train-balance2 f5fb5d7cc9848bbb2b49777697206a0ef895cc7a rc=0 ready_s=13 run_s=144 host=vm ended=18:28:54Z
+remote: 
+remote: Create a pull request for 'review/run-tb2-lint' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb2-lint        
+remote: 
+== calm-t1 cmd cloud/calm-new calm-t1 sh review-scripts/calm/tests.sh tests/test_rtclient_e2e.py tests/test_brake_emu.py tests/test_balltest_emu.py tests/test_balance_ending_emu.py tests/test_balance_
+calm-t1 cmd cloud/calm-new 3401f2aef0569d268e5cad1ca7a74b7480695eb7 rc=0 ready_s=7 run_s=503 host=vm ended=18:37:31Z
+remote: 
+remote: Create a pull request for 'review/run-calm-t1' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-calm-t1        
+remote: 
+== cb-evo3 cmd cone-bound-search cb-evo3 LAW=1 sh review/judge.sh here evo far 420 13; sh review/judge.sh here evo peak 420 14; sh review/judge.sh here evo stride 300 15
+cb-evo3 cmd cone-bound-search 5682f30e4fcdafb5acce6ecceb023576b3973b47 rc=0 ready_s=14 run_s=1146 host=vm ended=18:56:59Z
+remote: 
+remote: Create a pull request for 'review/run-cb-evo3' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-cb-evo3        
+remote: 
