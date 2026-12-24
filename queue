@@ -202,6 +202,18 @@ hb-n3-1 cmd cloud/law-held-b-n3 hb-n3-1 export SP2_NO_JOBDESK='cloud session: no
 hb-n3-2 cmd cloud/law-held-b-n3 hb-n3-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main:e=3 G,F2gap,G3gap 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-kn-1 cmd cloud/law-held-b-kn hb-kn-1 export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.3,0.3; uv run python lab/knock.py $OUT rand,tennis base nostop > $OUT/table.txt 2>&1
 hb-kn-2 cmd cloud/law-held-b-kn hb-kn-2 export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.3,0.3; uv run python lab/knock.py $OUT rand,tennis OFF_MM.half STILL_V.half > $OUT/table.txt 2>&1
+hb-k2-0 cmd cloud/law-held-b-k2 hb-k2-0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S0
+hb-k2-1 cmd cloud/law-held-b-k2 hb-k2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S1
+hb-k2-2 cmd cloud/law-held-b-k2 hb-k2-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S2
+hb-k2-3 cmd cloud/law-held-b-k2 hb-k2-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S3
+hb-k2-4 cmd cloud/law-held-b-k2 hb-k2-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S4
+hb-k2-5 cmd cloud/law-held-b-k2 hb-k2-5 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S5
+hb-k2-6 cmd cloud/law-held-b-k2 hb-k2-6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S6
+hb-k2-7 cmd cloud/law-held-b-k2 hb-k2-7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S7
+hb-k2-8 cmd cloud/law-held-b-k2 hb-k2-8 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S8
+hb-k2-9 cmd cloud/law-held-b-k2 hb-k2-9 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S9
+hb-k2-10 cmd cloud/law-held-b-k2 hb-k2-10 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S10
+hb-k2-11 cmd cloud/law-held-b-k2 hb-k2-11 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/hunt.py x x $OUT/table.txt --only S11
 tz-noise0 cmd cloud/te-z tz-noise0 export LAB_NOISE=0; (uv run python lab/hub.py 'step1' R,R2,R3,R4 3 'tennis' --scale 1 -o $OUT/a.jsonl) > $OUT/a.log 2>&1 & (sleep 15; uv run python lab/hub.py 'step1' R,R2,R3,R4 4 'tennis' --scale 1 -o $OUT/b.jsonl) > $OUT/b.log 2>&1; wait
 tz-calm0 cmd cloud/te-z tz-calm0 export LAB_NOISE=0; (uv run python lab/hub.py 'step1' R,R2 7 'tennis' --scale 1 -o $OUT/a.jsonl) > $OUT/a.log 2>&1 & (sleep 15; uv run python lab/hub.py 'step1' R,R2 8 'tennis' --scale 1 -o $OUT/b.jsonl) > $OUT/b.log 2>&1; wait
 tz-rolls cmd cloud/te-z tz-rolls export LAB_X=0; (uv run python lab/hub.py 'step1' R,R2,R3,R4 3 'tennis:roll_s=0.0006' --scale 1 -o $OUT/a.jsonl) > $OUT/a.log 2>&1 & (sleep 15; uv run python lab/hub.py 'step1' R,R2,R3,R4 4 'tennis:roll_s=0.0006' --scale 1 -o $OUT/b.jsonl) > $OUT/b.log 2>&1; wait
