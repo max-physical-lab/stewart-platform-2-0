@@ -28,6 +28,7 @@ def _row(a) -> list:
 
 
 def _tick(run, i: int) -> dict:
+    age = {} if run.aim_age_ms is None else {"aim_age_ms": json_safe(run.aim_age_ms[i])}
     return {
         "kind": "tick",
         "t": json_safe(run.tick_t[i]),
@@ -36,6 +37,7 @@ def _tick(run, i: int) -> dict:
         "stamp": _row(run.stamp[i]),
         "theta": json_safe(run.theta[i]),
         "read_q": _row(run.read_q[i]),
+        **age,
     }
 
 

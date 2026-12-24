@@ -16,13 +16,14 @@ from host.tapes.runlog import RunLog
 from host.tapes.tapeout import write_run
 from tests.test_tape_export import LEGACY_HEADER, served_run
 
-ARRAYS = ("tick_t", "sent", "setpoint", "stamp", "theta", "read_q")
+ARRAYS = ("tick_t", "sent", "setpoint", "stamp", "theta", "read_q", "aim_age_ms")
 
 
 def _a_tape(tmp_path):
-    """A tape with every kind of line a recording writes: ticks (one read missing), frames, HEALTH, sent samples, the log, a stream target, an ESP line, the end."""
+    """A tape with every kind of line a recording writes: ticks (one read missing, no stream followed in the first hundred), frames, HEALTH, sent samples, the log, a stream target, an ESP line, the end."""
     run = served_run(300)
     run.read_q[3, 2] = np.nan
+    run.aim_age_ms = np.where(np.arange(300) < 100, np.nan, np.arange(300) * 0.5)
     events = [
         {"t": 50.01, "kind": "mode", "mode": "balance"},
         {"t": 50.02, "kind": "stream_in", "ask": 1, "target": [0.0] * 6, "omega": None},
@@ -128,3 +129,23 @@ def test_a_conversion_replaces_nothing(tmp_path):
         lineio.convert(made, tmp_path / "other.gz")
     with pytest.raises(FileExistsError):
         write_run(made, LEGACY_HEADER, served_run(10), trim=None, loop=None, ended="done")
+
+
+def test_the_age_of_the_command_followed_is_kept_through_the_tape_the_array_file_and_a_cut_and_an_older_one_has_none(
+    tmp_path,
+):
+    run, _ = RunLog.read_tape(_a_tape(tmp_path))
+    assert run.aim_age_ms is not None and np.isnan(run.aim_age_ms[:100]).all()
+    np.testing.assert_array_equal(run.aim_age_ms[100:], np.arange(100, 300) * 0.5)
+    run.save(tmp_path / "a.npz")
+    kept = RunLog.load(tmp_path / "a.npz").aim_age_ms
+    assert kept is not None and kept.tobytes() == run.aim_age_ms.tobytes()
+    cut = run.between(run.tick_t[150], run.tick_t[160])
+    assert cut.aim_age_ms is not None and len(cut.aim_age_ms) == len(cut.tick_t) and cut.aim_age_ms[0] == 75.0
+
+    older = write_run(tmp_path / "old.tape.mcap", LEGACY_HEADER, served_run(10), trim=None, loop=None, ended="done")
+    assert all("aim_age_ms" not in line for line in lineio.lines(older))
+    before, _ = RunLog.read_tape(older)
+    assert before.aim_age_ms is None
+    before.save(tmp_path / "old.npz")
+    assert RunLog.load(tmp_path / "old.npz").aim_age_ms is None and before.between(50.0, 50.02).aim_age_ms is None
