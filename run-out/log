@@ -1,0 +1,58 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 52 of the 312 files mode-path reaches, 4 at a time
+ok  tests/test_assets_fresh.py 6.8 s, 0 skipped
+ok  tests/test_balance_crank.py 321.5 s, 0 skipped
+ok  tests/test_balance_sensing.py 30.0 s, 0 skipped
+ok  tests/test_ball_lag.py 6.1 s, 0 skipped
+ok  tests/test_ballrun.py 3.2 s, 0 skipped
+ok  tests/test_calrecord_marks_emu.py 88.8 s, 0 skipped
+ok  tests/test_card.py 2.7 s, 0 skipped
+ok  tests/test_client_argtypes.py 5.3 s, 0 skipped
+ok  tests/test_client_hub.py 3.4 s, 0 skipped
+RED tests/test_client_runs.py 3.3 s, 0 skipped
+ok  tests/test_continuity_emu.py 60.0 s, 0 skipped
+ok  tests/test_dailyreport.py 1.5 s, 0 skipped
+ok  tests/test_drive_gate.py 3.6 s, 0 skipped
+ok  tests/test_emuworld.py 24.7 s, 0 skipped
+ok  tests/test_espota.py 8.2 s, 0 skipped
+RED tests/test_felix_recover.py 12.7 s, 0 skipped
+ok  tests/test_gate_rows.py 2.7 s, 0 skipped
+ok  tests/test_handler_registry.py 3.2 s, 0 skipped
+ok  tests/test_holding.py 2.3 s, 0 skipped
+ok  tests/test_host_cut_motion.py 2.6 s, 0 skipped
+ok  tests/test_host_trim.py 3.1 s, 0 skipped
+ok  tests/test_ident_latency.py 43.2 s, 0 skipped
+ok  tests/test_imports.py 7.1 s, 0 skipped
+ok  tests/test_imurec_tap.py 2.2 s, 0 skipped
+ok  tests/test_job_stopped_contract.py 2.7 s, 0 skipped
+ok  tests/test_ladder_overrun.py 1.4 s, 0 skipped
+ok  tests/test_lint_base.py 5.6 s, 0 skipped
+ok  tests/test_mcaptape.py 2.1 s, 0 skipped
+ok  tests/test_move_end_verdict.py 3.2 s, 0 skipped
+ok  tests/test_page_contract.py 41.9 s, 0 skipped
+ok  tests/test_playframe.py 3.6 s, 0 skipped
+ok  tests/test_read_path_emu.py 15.8 s, 0 skipped
+RED tests/test_real_emu.py 45.0 s, 0 skipped
+ok  tests/test_real_safety.py 96.7 s, 0 skipped
+ok  tests/test_real_stop_modes.py 6.3 s, 0 skipped
+ok  tests/test_realrecord_short.py 4.4 s, 0 skipped
+ok  tests/test_recovery_forward.py 3.0 s, 0 skipped
+ok  tests/test_relink_freeze.py 3.7 s, 0 skipped
+ok  tests/test_report_next.py 12.4 s, 0 skipped
+ok  tests/test_routinerun.py 3.6 s, 0 skipped
+ok  tests/test_rtclient_health.py 2.5 s, 0 skipped
+ok  tests/test_rtclient_stop_rows.py 6.4 s, 0 skipped
+ok  tests/test_run_fault_emu.py 94.4 s, 0 skipped
+ok  tests/test_score_tapes.py 2.7 s, 0 skipped
+ok  tests/test_session_freed_emu.py 150.6 s, 0 skipped
+ok  tests/test_sim_enable_gate_emu.py 102.4 s, 0 skipped
+ok  tests/test_stop_gaps_round7.py 3.4 s, 0 skipped
+ok  tests/test_streamana.py 3.0 s, 0 skipped
+ok  tests/test_tape_route.py 2.9 s, 0 skipped
+ok  tests/test_units.py 5.5 s, 0 skipped
+ok  tests/test_wallclock_rules.py 9.4 s, 0 skipped
+ok  tests/test_write_path_primitive_names.py 7.3 s, 0 skipped
+RED twice tests/test_client_runs.py
+RED twice tests/test_felix_recover.py
+ok on its rerun tests/test_real_emu.py
+cloudgreen: 50 not red, 2 red ['tests/test_client_runs.py', 'tests/test_felix_recover.py']; pushed cloud/green-mode-path-5of6 4ca01ae49
