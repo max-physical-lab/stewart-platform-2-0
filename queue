@@ -356,12 +356,6 @@ rc1-mut0 cmd cloud/rcalm1-tools rc1-mut0 sh review-scripts/rcalm1/run.sh mut 0:1
 rc1-mut1 cmd cloud/rcalm1-tools rc1-mut1 sh review-scripts/rcalm1/run.sh mut 19:40
 rc1-emu cmd cloud/rcalm1-tools rc1-emu sh review-scripts/rcalm1/run.sh emu
 rc1-emu-main cmd cloud/rcalm1-main rc1-emu-main sh review-scripts/rcalm1/run.sh emu
-srec-red-unit cmd cloud/served-record-red srec-red-unit sh probe.sh $OUT unit
-srec-red-emu cmd cloud/served-record-red srec-red-emu sh probe.sh $OUT emu
-srec-green-emu cmd cloud/served-record-green srec-green-emu sh probe.sh $OUT emu
-srec-green-r0 cmd cloud/served-record-green srec-green-r0 sh probe.sh $OUT reach 0 2
-srec-green-r1 cmd cloud/served-record-green srec-green-r1 sh probe.sh $OUT reach 1 2
-srec-green-lint cmd cloud/served-record srec-green-lint export SP2_NO_JOBDESK=cloud; npm run lint >$OUT/lint.txt 2>&1; echo rc=$? >>$OUT/lint.txt
 path-rmut2 cmd cloud/path-precise-lab path-rmut2 PYTHONPATH=. uv run python review-scripts/precise/mutants.py > $OUT/mutants.txt 2>&1; rc=$?; cat $OUT/mutants.txt; exit $rc
 path-rh cmd cloud/path-precise-lab path-rh PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_h.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rc1 cmd cloud/path-precise-lab path-rc1 PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c1.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
