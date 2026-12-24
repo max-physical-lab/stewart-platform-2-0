@@ -111,7 +111,7 @@ def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json)
     R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
     host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))
     told: list = []
-    bal.on_sight = lambda t, off: told.append((round(t, 3), off is not None))
+    bal.on_sight = lambda t, xy, goal: told.append((round(t, 3), xy is not None))
     bal.pose(0.0, host)
     for i, up in enumerate(
         [0.0] * 30 + [120.0, 0.0], start=1

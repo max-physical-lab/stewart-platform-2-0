@@ -1,7 +1,7 @@
 """Balance trials on the served machine: does this checkout bring the ball back from where the REAL trials of 2026-12-24 lost it?
 
 Every trial is a hub of its own (evals/agentbench/hub.py) driven through host.client as a person drives it: host, daemon and emulated board, the code
-a deploy runs. The offline runners (evals/scenarios.py, evals/randomballs.py) have no daemon in them, so what the daemon does to the law's
+a deploy runs. The offline runners (evals/scenarios.py, evals/balltests.py) have no daemon in them, so what the daemon does to the law's
 commands cannot be judged there.
 
     uv run python -m evals.servedbalance [--cases a,b] [--seeds 4] [-j N] [--truth SPEC] [--ctl k=v,…] [--scale 0.5] [--shard i/k] [-o DIR]

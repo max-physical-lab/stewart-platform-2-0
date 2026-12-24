@@ -282,19 +282,21 @@ RAIL_OFF_MM = 5.0  # inside RAIL_MM: the contact is over (the camera's noise is 
 
 
 def rail_score(t: ArrayLike, xy: ArrayLike) -> dict[str, Any]:
-    """How often the ball came to the plate's rail after it was first inside, and for how long (s): the plate is to lose its rail, so each `contacts`
-    is a dropped ball, whatever the run's other scores say. `t`, `xy`: the seen samples, mm on the plate; one alone out there is the detector's jump.
+    """How often the ball came to the plate's rail after it was first inside, for how long (s) and when first (`first_s`, on the clock of `t`; None: never):
+    the plate is to lose its rail, so each of `contacts` is a dropped ball, whatever the run's other scores say. `t`, `xy`: the seen samples, mm on the plate; one alone out there is the detector's jump.
     A plate without a rail (the simulator's) is read by the same distance."""
     t, r = np.asarray(t, float), np.hypot(*np.asarray(xy, float).reshape(-1, 2).T)
-    contacts, secs, at = 0, 0.0, None  # at: whether the ball is at the rail (None: not yet inside)
+    contacts, secs, first = 0, 0.0, None
+    at = None  # whether the ball is at the rail (None: not yet inside)
     for i in range(len(t)):
         if r[i] < RAIL_MM - RAIL_OFF_MM:
             at = False
         elif at is False and r[i] >= RAIL_MM and r[i - 1] >= RAIL_MM:
             at, contacts = True, contacts + 1
+            first = float(t[i - 1]) if first is None else first
         elif at:
             secs += float(t[i] - t[i - 1])
-    return {"contacts": contacts, "secs": round(secs, 2)}
+    return {"contacts": contacts, "secs": round(secs, 2), "first_s": None if first is None else round(first, 3)}
 
 
 def rail_totals(each: list[dict[str, Any]]) -> dict[str, Any]:

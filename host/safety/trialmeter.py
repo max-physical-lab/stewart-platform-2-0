@@ -5,19 +5,23 @@ lock, and nothing here plans. Pure: no I/O, no clock of its own.
 The pose samples are kept as summaries. The ball's sightings are kept as a series (every camera frame's, `see`; a trial is at most
 TRIAL_MAX_S long): the trial's ball score is computed from it (host/base/tracking.py `ball_score`) and the recording keeps it (`meta.ball`),
 so the score can be computed again from the file.
+
+A trial that runs a ball test (`Trial.test`, control/balltests.py) is judged by the test's own marks instead (host/base/balljudge.py). Its time is first the
+start's (START_S at most); `begin` starts the program's clock, and a new meter with it.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike
 
-from host.base import tracking
+from control.balltests import Program
+from host.base import balljudge, tracking
 from host.cal.calfile import Check
 
 from .ladder import S2_BALL_MM, STAGES, CheckEntry, Evidence, Summary
@@ -34,6 +38,8 @@ class Trial:
     secs: float
     record: str | None = None
     ctl: str = ""  # the law's settings this trial ran with, 'k=v,…' ("": the deploy's)
+    test: Program | None = None  # the ball test it runs (None: the ball is only held)
+    start_s: float | None = None  # s the ball took to come to rest at the start (None: it has not yet, or no test)
 
     def __post_init__(self) -> None:
         if not 0 < self.secs <= TRIAL_MAX_S:
@@ -46,12 +52,18 @@ class Trial:
     def over(self, t: float) -> bool:
         return t >= self.t0 + self.secs
 
+    def begin(self, t: float) -> Trial:
+        """The trial from link time t on, when the ball has come to rest at the start: the program's own time."""
+        assert self.test is not None
+        return replace(self, t0=t, secs=self.test.secs, start_s=round(t - self.t0, 3))
+
 
 class Meter:
     """Accumulates one trial's samples. `home` (mm, deg) is what the pose checks measure against."""
 
-    def __init__(self, trial: Trial, home: ArrayLike):
-        self.trial, self.home = trial, np.asarray(home, float)
+    def __init__(self, trial: Trial, home: ArrayLike, cap_deg: float | None = None):
+        """`cap_deg`: the law's tilt cap (a test's verdict says how near the tilt was to it)."""
+        self.trial, self.home, self.cap_deg = trial, np.asarray(home, float), cap_deg
         self.n = 0
         self.dev = 0.0  # max |xyz − home| (mm) over the second half
         self.roll = self.pitch = 0.0  # max |roll|, |pitch| (deg) over the second half
@@ -62,21 +74,28 @@ class Meter:
             tuple[float, float, float]
         ] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
         self.unread: list[float] = []  # (s from t0) of every frame that saw a ball the gate did not take
-        self.end = trial.t0 + trial.secs  # link s the trial ended at (`close`: earlier when it was stopped)
+        self.at: list[tuple[float, float, float]] = []  # (s from t0, x, y mm on the plate) of the same frames as `off`
+        self.plate: list[
+            tuple[float, float, float]
+        ] = []  # a test's: (s from t0, the tilt asked, the plate's off it) deg, per sample
+        self.end = trial.t0 + trial.secs  # link s the ball is scored up to (`close`: earlier when it was stopped)
         self._ball: dict[str, Any] | None = None
 
-    def see(self, t: float, off: ArrayLike | None) -> None:
-        """A camera frame exposed at link time t had the ball `off` (mm, [x, y] on the plate) from where it should rest; None: it saw
+    def see(self, t: float, xy: ArrayLike | None, goal: ArrayLike = (0.0, 0.0)) -> None:
+        """A camera frame exposed at link time t had the ball at `xy` (mm on the plate), which was to rest at `goal`; None: it saw
         a ball, and the gate did not take the sighting (in the air, sunk, far)."""
-        if off is None:
-            self.unread.append(round(t - self.trial.t0, 4))
+        when = round(t - self.trial.t0, 4)
+        if xy is None:
+            self.unread.append(when)
             return
-        o = np.asarray(off, float)
-        self.off.append((round(t - self.trial.t0, 4), round(float(o[0]), 2), round(float(o[1]), 2)))
+        x, y = np.asarray(xy, float)
+        gx, gy = np.asarray(goal, float)
+        self.off.append((when, round(float(x - gx), 2), round(float(y - gy), 2)))
+        self.at.append((when, round(float(x), 2), round(float(y), 2)))
 
     def close(self, t: float) -> None:
-        """The trial ended at link time t."""
-        self.end = min(t, self.trial.t0 + self.trial.secs)
+        """The ball is scored up to link time t (the first of several calls holds: a Balance goes on after it until the plate is level)."""
+        self.end = min(t, self.end)
 
     def ball(self) -> dict[str, Any]:
         """What the recording keeps of the ball (`meta.ball`): {secs, off, unread, score}; score is tracking.ball_score of them at S2_BALL_MM."""
@@ -86,9 +105,40 @@ class Meter:
             self._ball = {"secs": secs, "off": self.off, "unread": self.unread, "score": score}
         return self._ball
 
-    def sample(self, t: float, pose: ArrayLike, *, lost: bool = False) -> None:
-        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). The ball is not sampled: `see` has every frame."""
+    def tested(self, ended: str) -> dict[str, Any] | None:
+        """What the recording keeps of a ball test (`meta.test`): its program, when its clock began (link s; None: never), what `judge` read of the plate, and
+        the verdict; None: the trial runs no test."""
+        tr = self.trial
+        if tr.test is None:
+            return None
+        began = tr.start_s is not None
+        verdict = balljudge.judge(
+            tr.test,
+            self.at,
+            round(self.end - tr.t0, 4),
+            started=began,
+            ended=ended,
+            plate=self.plate,
+            cap_deg=self.cap_deg,
+        )
+        return {
+            "program": tr.test.to_dict(),
+            "t0": tr.t0 if began else None,
+            "start_s": tr.start_s,
+            "ended": ended,
+            "plate": self.plate,
+            "cap_deg": self.cap_deg,
+            "verdict": verdict,
+        }
+
+    def sample(self, t: float, pose: ArrayLike, *, lost: bool = False, asked: ArrayLike | None = None) -> None:
+        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg), and the pose `asked` of the plate then. The ball is not sampled:
+        `see` has every frame."""
         p = np.asarray(pose, float)
+        if self.trial.test is not None and asked is not None and np.isfinite(p).all():
+            q = np.asarray(asked, float)
+            tilt, behind = math.dist(q[3:5], self.home[3:5]), math.dist(q[3:5], p[3:5])
+            self.plate.append((round(t - self.trial.t0, 3), round(tilt, 2), round(behind, 2)))
         second = t >= self.trial.t0 + self.trial.secs / 2
         self.n += 1
         if not np.isfinite(p).all():

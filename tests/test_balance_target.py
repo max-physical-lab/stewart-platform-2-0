@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
+from control.balltests import Program
 from evals.perturb import Perturb
 from evals.scenarios import TRANSITIONS, run
 from host.base.tracking import RAIL_MM
@@ -91,11 +92,13 @@ def test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_
     target takes it over the edge at the third."""
     far = TRANSITIONS["reach"]["to"]
     back = [-x for x in far]
-    case = {"kind": "steps", "at": 0.3, "every": 0.5, "to": [back, far, back, far], "duration": 2.3}
+    orders = tuple((0.5 * n, x, y) for n, (x, y) in enumerate([back, far, back, far]))
+    case = {"kind": "test", "program": Program("across", 0, 2.0, orders)}
 
     def bench(nominal, p, control, cone):
         return Balancer(nominal.k, pivot(p), 19.511, control, lag=lag("tennis"))
 
     _, log = run(case, "tennis", seed=0, perturb=Perturb(stamp_ms=10.0), policy=bench)
-    out = float(np.hypot(*log["pos"].T).max())
+    played = log["t"] <= log["began"] + case["program"].secs
+    out = float(np.hypot(*log["pos"][played].T).max())
     assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out
