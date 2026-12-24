@@ -333,7 +333,6 @@ pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; ec
 pg-t2 cmd push-given pg-t2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu balance_control balance_ending balance_target balance_reference balance_start balance_evals realmodes | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-a1t0 cmd cloud/push-after pg-a1t0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
 pg-lint2 cmd push-given pg-lint2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
-pg-t3 cmd push-given pg-t3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo balltest_emu balancer pointplan ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-m0 cmd cloud/pg-mut pg-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/pg_mut.py 0 20
 pg-hat0 cmd cloud/push-hb-after pg-hat0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
 pg-hbt0 cmd cloud/push-hb-before pg-hbt0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis 0 19
