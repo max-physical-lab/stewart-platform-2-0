@@ -1,0 +1,11 @@
+==> /tmp/run/sr-pll-25/a.log <==
+    lash = np.full(6, np.radians(float(play[0])))
+           ^^
+NameError: name 'np' is not defined
+
+
+==> /tmp/run/sr-pll-25/b.log <==
+    lash = np.full(6, np.radians(float(play[0])))
+           ^^
+NameError: name 'np' is not defined
+
