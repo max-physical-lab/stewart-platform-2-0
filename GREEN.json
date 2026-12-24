@@ -1,0 +1,296 @@
+{
+ "commit": "b56b36c478adfd20a9b7699b46c8d0fc99037081",
+ "files": {
+  "tests/test_autorecord.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_boardstate.py": {
+   "ran": 33,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_calib.py": {
+   "ran": 29,
+   "rc": 0,
+   "s": 4.4,
+   "skipped": 0
+  },
+  "tests/test_calverbs_pure.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_camtape.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 3.1,
+   "skipped": 0
+  },
+  "tests/test_command_age_emu.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 64.8,
+   "skipped": 0
+  },
+  "tests/test_current_trial_hub.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 15.1,
+   "skipped": 0
+  },
+  "tests/test_emu_parent_gone.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 6.1,
+   "skipped": 0
+  },
+  "tests/test_emufix.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.6,
+   "skipped": 0
+  },
+  "tests/test_enable_barrier.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_espaux.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 10.4,
+   "skipped": 0
+  },
+  "tests/test_fault_matrix_emu.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 718.7,
+   "skipped": 0
+  },
+  "tests/test_fw_pin_fail_closed.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_g474c_scenarios.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 34.5,
+   "skipped": 0
+  },
+  "tests/test_hold_hub.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 77.4,
+   "skipped": 0
+  },
+  "tests/test_hub_startup_heavy_imports.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_jitcache_guard.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_lazy_imports.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_machsel_rig.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 4.3,
+   "skipped": 0
+  },
+  "tests/test_move_job_emu.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 272.1,
+   "skipped": 0
+  },
+  "tests/test_page_contract.py": {
+   "ran": 20,
+   "rc": 0,
+   "s": 28.2,
+   "skipped": 0
+  },
+  "tests/test_power_dispatch.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_real_camera_fault_emu.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 18.1,
+   "skipped": 0
+  },
+  "tests/test_real_hub_routes.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 23.4,
+   "skipped": 0
+  },
+  "tests/test_real_path_characterization.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 4.0,
+   "skipped": 0
+  },
+  "tests/test_real_signals.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 85.6,
+   "skipped": 0
+  },
+  "tests/test_realdiag_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 30.4,
+   "skipped": 0
+  },
+  "tests/test_realtwin.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 4.9,
+   "skipped": 0
+  },
+  "tests/test_recalibrate_boot.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 6.3,
+   "skipped": 0
+  },
+  "tests/test_release_patience.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_remote_sensor.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_reprobe.py": {
+   "ran": 20,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_rezero_still.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 11.4,
+   "skipped": 0
+  },
+  "tests/test_rtclient_board_fw.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 5.8,
+   "skipped": 0
+  },
+  "tests/test_rtclient_enable_owed.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 5.7,
+   "skipped": 0
+  },
+  "tests/test_rtclient_origin_row.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 4.9,
+   "skipped": 0
+  },
+  "tests/test_rtclient_telemetry_golden.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 3.5,
+   "skipped": 0
+  },
+  "tests/test_script_pause.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 4.3,
+   "skipped": 0
+  },
+  "tests/test_session_freed_emu.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 86.6,
+   "skipped": 0
+  },
+  "tests/test_sim_restart_enable_emu.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 194.8,
+   "skipped": 0
+  },
+  "tests/test_stopnote.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 29.2,
+   "skipped": 0
+  },
+  "tests/test_tickwarm.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 73.5,
+   "skipped": 0
+  },
+  "tests/test_turns_away_from_home_emu.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 44.6,
+   "skipped": 0
+  },
+  "tests/test_vision_detect.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 8.8,
+   "skipped": 2
+  },
+  "tests/test_waiting_report.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 11.1,
+   "skipped": 0
+  },
+  "tests/test_wiring_emu.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 39.1,
+   "skipped": 0
+  },
+  "tests/test_zerocheck.py": {
+   "ran": 27,
+   "rc": 0,
+   "red_once": "..........F................                                              [100%]\n=================================== FAILURES ===================================\n_ test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it __\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-67/test_a_camera_twenty_degrees_o0')\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7efd1c19bc50>\n\n    def test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it(tmp_path, monkeypatch):\n        \"\"\"(a) A camera check with an encoder 20\u00b0 off: the leg reads the camera's crank after the write, and the zeros are trusted by the same commit.\"\"\"\n        s, path = rezero_once(tmp_path, monkeypatch)\n        try:\n            row = still_row(s, [0.0, 0.0, 0.0, 0.0, 20.0, 0.0], NEAR_HOME)\n            out = run_check(monkeypatch, s, row)\n>           assert out[\"ok\"] is True and zeros_of(path).state == zeros.TRUSTED\nE           assert (False is True)\n\ntests/test_zerocheck.py:195: AssertionError\n----------------------------- Captured stderr call -----------------------------\n{\"ts\": \"2026-12-24T19:40:25.503+00:00\", \"level\": \"INFO\", \"event\": \"geometry\", \"logger\": \"__main__\", \"msg\": \"emulator geometry: CAD\"}\nsp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held\nsp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded\nsp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held\nsp2-daemon ipc: client disconnected: it asked the daemon to shut down\n------------------------------ Captured log call -------------------------------\nWARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off\n=========================== short test summary info ============================\nFAILED tests/test_zerocheck.py::test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it\n1 failed, 26 passed in 66.88s (0:01:06)\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n",
+   "s": 59.5,
+   "skipped": 0
+  },
+  "tests/test_zeros_frame_log.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 23.5,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
