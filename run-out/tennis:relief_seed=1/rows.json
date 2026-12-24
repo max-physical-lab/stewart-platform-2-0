@@ -1,0 +1,42 @@
+[
+ {
+  "case": "c",
+  "seed": 0,
+  "start": [
+   -59.74,
+   -108.37
+  ],
+  "ended": "done",
+  "ok": true,
+  "settle_s": 2.361,
+  "rms_mm": 3.126,
+  "max_mm": 17.65,
+  "tilt_deg": 8.2,
+  "sway_deg": 3.91,
+  "sway_hz": 2.5,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.201,
+  "late": true
+ },
+ {
+  "case": "c",
+  "seed": 0,
+  "start": [
+   -59.74,
+   -108.37
+  ],
+  "ended": "done",
+  "ok": true,
+  "settle_s": 2.355,
+  "rms_mm": 2.434,
+  "max_mm": 19.49,
+  "tilt_deg": 8.2,
+  "sway_deg": 0.17,
+  "sway_hz": 3.95,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.185,
+  "late": false
+ }
+]
