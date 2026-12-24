@@ -38,9 +38,9 @@ class Range:
 RANGES: dict[str, Range] = {
     "breakaway_deg": Range(
         1.5,
-        6.0,
-        "MEASURED, REAL tennis ball on the PMMA plate (#644): per spot 1.7° to over 5° (bench/ballreplay.py, 30 tapes, rim excluded); closed-loop stall "
-        "median 8.5 mm (6.3–11.4 mm, 14 balance trials) = 3.9°. The bounds add margin on both sides. roll_s = radius·tan(angle).",
+        7.5,
+        "MEASURED, REAL tennis ball on the PMMA plate: 1.7° to over 5° by spot (#644: bench/ballreplay.py, 30 tapes, rim excluded), 6.6–7.2° for the ball "
+        "laid on the plate before the trial of 12-24. The bounds add margin on both sides. roll_s = radius·tan(angle).",
     ),
     "radius": Range(
         0.020,
@@ -76,7 +76,7 @@ RANGES: dict[str, Range] = {
     "roll_over_s": Range(
         0.1,
         0.6,
-        "ASSUMED: rolling resistance over the breakaway length (tennis 6e-4 / 2.3e-3 = 0.26; the kinetic value itself is unmeasured)",
+        "ASSUMED: rolling resistance over the breakaway length (tennis, measured: 6e-4 / 4.2e-3 = 0.14)",
     ),
     "cd": Range(
         0.47,
@@ -90,6 +90,23 @@ RANGES: dict[str, Range] = {
     ),
     "ex": Range(
         0.0, 0.1, "CATALOG: tangential restitution of a gripping impact, tennis and ping-pong 0, golf 0.1 (Cross 2002)"
+    ),
+    "give_mm": Range(
+        -0.5,
+        2.0,
+        "MEASURED 1.0 for the REAL tennis ball (docs/simulation.md). A draw below 0 is a smooth ball, none (golf and ping-pong: ASSUMED). The upper bound, "
+        "a felt twice as soft, is ASSUMED",
+    ),
+    "relief_deg": Range(
+        -0.5,
+        2.0,
+        "MEASURED, REAL tennis ball (docs/simulation.md): 0.9 about a target, up to 1.8 on its moves, the upper bound with a margin. A draw below 0 is a "
+        "round ball, none (golf and ping-pong: ASSUMED)",
+    ),
+    "relief_mm": Range(
+        2.7,
+        6.1,
+        "MEASURED, REAL tennis ball: 4.2 as one length, 2.7 and 6.1 as two (docs/simulation.md); another ball's is ASSUMED to lie between them",
     ),
 }
 
@@ -122,6 +139,10 @@ def sample_ball(seed: int) -> Ball:
         tau=tau,
         tau_v=tv,
         contact_w=cw,
+        give=max(0.0, r["give_mm"]) * 1e-3,
+        relief=math.tan(math.radians(max(0.0, r["relief_deg"]))),
+        relief_len=r["relief_mm"] * 1e-3,
+        relief_seed=float(seed),
     )
     check(ball)
     return ball
@@ -145,6 +166,10 @@ def check(b: Ball) -> None:
         bad.append(f"friction: mu {b.mu:g} must be positive and at most mu_s {b.mu_s:g}")
     if not (b.roll >= 0 and b.roll_s >= b.roll):
         bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
+    if not (b.give >= 0 and b.relief >= 0 and b.relief_len > 0):
+        bad.append(
+            f"give {b.give:g} and relief {b.relief:g} must not be negative, relief_len {b.relief_len:g} positive"
+        )
     if not (b.cd > 0 and b.tau > 0 and b.tau_v > 0 and b.contact_w > 0):
         bad.append("cd, tau, tau_v and contact_w must be positive")
     if bad:
