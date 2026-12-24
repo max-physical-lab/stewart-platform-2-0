@@ -298,3 +298,64 @@ def test_an_id_a_person_took_over_from_is_not_waited_for(keep, monkeypatch):
     with pytest.raises(api.Refused, match="took the machine over"):
         keep(hub, "--wait", "0.02", "--", "true")
     assert hub.heard == ["hold"]
+
+
+def test_a_command_is_ended_however_deep_its_programs_are(keep, monkeypatch, tmp_path):
+    """A REAL task is a script that runs `uv run python …`: the client is the shell's grandchild."""
+    monkeypatch.setattr(keeper_mod, "RENEW_S", 1.0)
+    pid = tmp_path / "pid"
+    middle, client = 'sh -c "$1"; true', f"echo $$ > {pid}; exec sleep 60"
+    assert keep(_Hub(), "--", "sh", "-c", 'sh -c "$1" job "$2"; true', "job", middle, client) == REFUSED
+    assert (now := state(int(pid.read_text()))) in ENDED, now
+
+
+def test_a_command_that_lost_the_bench_has_the_time_to_clean_up(keep, monkeypatch, tmp_path):
+    monkeypatch.setattr(keeper_mod, "RENEW_S", 1.0)
+    clean = tmp_path / "clean"
+    script = f"trap 'sleep 1.5; echo done > {clean}; exit 0' TERM; while :; do sleep 0.1; done"
+    assert keep(_Hub(), "--", "sh", "-c", script) == REFUSED
+    assert clean.read_text() == "done\n"
+
+
+def test_a_worker_in_a_session_of_its_own_is_let_finish(keep, monkeypatch, tmp_path):
+    """tools/fw-flash.sh writes the board from one: cut short, the board has no firmware (#954)."""
+    monkeypatch.setattr(keeper_mod, "RENEW_S", 1.5)
+    monkeypatch.setattr(keeper_mod, "END_S", 0.5)
+    flash = tmp_path / "flash"
+    worker = f"import os, pathlib, time; os.setsid(); f = pathlib.Path({str(flash)!r}); f.write_text('begun'); time.sleep(4); f.write_text('whole')"
+    assert keep(_Hub(), "--", "sh", "-c", '"$1" -c "$2"; true', "job", sys.executable, worker) == REFUSED
+    assert flash.read_text() == "begun", "the keeper waited for the worker, or it had not begun"
+    end = time.monotonic() + 15
+    while flash.read_text() != "whole" and time.monotonic() < end:
+        time.sleep(0.05)
+    assert flash.read_text() == "whole"
+
+
+def test_a_keeper_told_to_stop_while_it_ends_the_command_ends_it_at_once(keep, monkeypatch, tmp_path):
+    monkeypatch.setattr(keeper_mod, "RENEW_S", 1.0)
+    pid = tmp_path / "pid"
+    stubborn = f"trap '' TERM; echo $$ > {pid}; i=0; while [ $i -lt 200 ]; do sleep 0.1; i=$((i + 1)); done"
+    threading.Timer(2.5, os.kill, (os.getpid(), signal.SIGTERM)).start()
+    began = time.monotonic()
+    with pytest.raises(SystemExit):
+        keep(_Hub(), "--", "sh", "-c", 'sh -c "$1"; true', "job", stubborn)
+    assert time.monotonic() - began < 12, "the keeper waited for a command that ignores its end"
+    assert (now := state(int(pid.read_text()))) in ENDED, now
+
+
+class _OthersHub(_Hub):
+    """The hold ran out and another job has the bench: refused with no `taken_over`."""
+
+    def ask(self, msg):
+        self.heard.append(msg.get("action") or msg["type"])
+        if self.heard != ["hold"] and self.heard[-1] != "release":
+            raise api.Refused("hold: the bench is held by another", re="hold")
+
+
+def test_a_bench_that_went_to_another_job_is_no_persons_takeover(keep, monkeypatch, tmp_path):
+    monkeypatch.setattr(keeper_mod, "RENEW_S", 1.0)
+    pid, hub = tmp_path / "pid", _OthersHub()
+    with pytest.raises(api.Refused, match="held by another"):
+        keep(hub, "--", "sh", "-c", f"echo $$ > {pid}; exec sleep 60")
+    assert (now := state(int(pid.read_text()))) in ENDED, now
+    assert hub.heard == ["hold", "renew", "hold", "release", "claim", "park"]

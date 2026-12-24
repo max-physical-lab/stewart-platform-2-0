@@ -9,7 +9,7 @@ it with SP2_HOLD set, so everything the command starts is the holder; the hold l
 export and holds for `--for`, or until it is stopped (cancel its task) or 10 min pass with no command of the holder's.
 
 A hold that ran out while the command runs is taken again. One a person took the machine over from (`claim.take`, the hub's `taken_over`) is not: the keeper
-says so, ends the command and all it started, and exits REFUSED; the machine is the person's, so it is neither let go nor wound down here."""
+says so, ends the command and its descendants of the same session, and exits REFUSED; the machine is the person's, so it is neither let go nor wound down here."""
 
 from __future__ import annotations
 
@@ -132,20 +132,33 @@ class Keeper:
             self.client = None
 
 
+def _in_our_session(p: psutil.Process) -> bool:
+    try:
+        return os.getsid(p.pid) == os.getsid(0)
+    except OSError:  # it is gone, or the system tells nothing of another session's process
+        return False
+
+
 def _end_all(child: subprocess.Popen) -> None:
-    """End the command and everything it started: a shell heeds a TERM only once its foreground program ends, and no one else ends that program here
-    (jobdesk ends the whole tree only of a task it is told to kill)."""
+    """End the command and its descendants: a shell heeds a TERM only once its foreground program ends, and no one else ends that program here
+    (jobdesk ends the whole tree only of a task it is told to kill). One that left for a session of its own is let be: it is made to outlive its
+    caller, and the worker of tools/fw-flash.sh cut in its write leaves the board without firmware and the hub down (#954). What outlasts END_S is
+    killed, and at once when this process is itself told to stop meanwhile."""
     try:
         root = psutil.Process(child.pid)
-        tree = [root, *root.children(recursive=True)]
+        tree = [p for p in (root, *root.children(recursive=True)) if _in_our_session(p)]
     except psutil.NoSuchProcess:
         tree = []
     for p in tree:
         with contextlib.suppress(psutil.NoSuchProcess):
             p.terminate()
-    for p in psutil.wait_procs(tree, timeout=END_S)[1]:
-        with contextlib.suppress(psutil.NoSuchProcess):
-            p.kill()
+    left = tree
+    try:
+        left = psutil.wait_procs(tree, timeout=END_S)[1]
+    finally:
+        for p in left:
+            with contextlib.suppress(psutil.NoSuchProcess):
+                p.kill()
     child.wait()
 
 
