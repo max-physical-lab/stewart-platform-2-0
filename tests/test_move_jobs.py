@@ -11,64 +11,24 @@ import numpy as np
 import pytest
 
 from host.base.clock import Clock
-from host.base.linkvocab import Status
 from host.cal import calhist
 from host.client import cli
 from host.contract import verbs
-from host.rules.planning import Plan
 from host.served import jobs, realcmd, realhold, reallive, realmove
-from host.served.realmove import Go
 from host.session import powerverb
 from host.session.host import Hold
 from host.session.streammode import Stream
-from tests.built import home, rig
-from tests.livestub import LeaseStub, host_stub, live_stub, real_live, resting_machine, session_stub, stops_for
-
-BY = {"page": 1, "role": "agent"}
-TARGET = [0.0, 0.0, 32.5, 0.0, 0.0, 0.0]
-
-
-def _intent(j: jobs.Journal, go=None, target=TARGET) -> Go:
-    go = go or Go(SimpleNamespace(T=1.0))
-    j.intent(go, BY, list(target), "d", False)
-    return go
+from tests.livestub import live_stub
+from tests.movejobs import BY, TARGET
+from tests.movejobs import intent as _intent
+from tests.movejobs import job_id as _id
+from tests.movejobs import move as _move
+from tests.movejobs import mover as _mover
+from tests.movejobs import running as _running
 
 
 def _status(j: jobs.Journal, job: str) -> str:
     return j.record(job)["status"]
-
-
-def _id(go: Go) -> str:
-    assert go.job is not None
-    return go.job
-
-
-def _mover(monkeypatch, tmp_path, drive):
-    """A RealLive (its own constructor) whose move plans at once (no certification worker), with its journal at tmp_path/jobs.jsonl and
-    `drive` for its install: (live, what it told its page)."""
-    p = SimpleNamespace(signature="sig", rig=rig(), rate=1.0, home=home())
-    host = host_stub(trim_frozen=False, mode=None, setpoint=p.home.copy())
-    machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
-    s = session_stub(host=host, machine=machine)
-    s.require_on = lambda *a, **k: None
-    s.ready = lambda: [p]
-    s.plan_start = lambda: host.setpoint.copy()
-    s.runner.rate = 1.0
-    told: list = []
-    live = real_live(s, told.append, lease=LeaseStub(holder=1))
-    live.vision, live.stops, live.session, live.planning, live.wall = None, stops_for(live), s, None, None
-    live.jobs = jobs.Journal(tmp_path / "jobs.jsonl")
-    monkeypatch.setattr(realmove.zerogate, "drive_gate", lambda *a, **k: None)
-    monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace())
-    monkeypatch.setattr(
-        realmove, "ask", lambda worker, name, start, target, *a, **k: Plan(start, target, 1.0, 1.0, None)
-    )
-    monkeypatch.setattr(live, "drive", drive)
-    return live, told
-
-
-def _move(live, z=33.5):
-    realmove.start(live, 1, {"type": "move", "target": [0, 0, z, 0, 0, 0], "speed": 0.5})
 
 
 def test_the_intent_is_fsynced_before_the_go_is_installed_and_the_reply_names_the_job(monkeypatch, tmp_path):
@@ -277,35 +237,6 @@ def test_a_lookup_is_a_free_read_on_every_kind():
     (row,) = [v for v in verbs.rows() if v.type == "job"]
     assert (row.lease, row.observe, row.paused_ok, row.power, row.needs_device) == ("free", True, True, "any", False)
     assert all(("job", None) in verbs.policy_for(kind).free for kind in ("real", "emu"))
-
-
-class _Plan:
-    """A move's plan that ends at TARGET at T s."""
-
-    T = 1.0
-    end = np.array(TARGET)
-
-    def __call__(self, t: float) -> np.ndarray:
-        return np.array(TARGET)
-
-
-def _running(tmp_path, *, park: bool = False):
-    """(its Go, the session it runs on, a live with its journal): a placed job whose plate is measured at its end on fresh reads."""
-    go = Go(_Plan(), t0=0.0, park=park)
-    host = host_stub(
-        mode=go,
-        power="on",
-        t=5.0,
-        sync=SimpleNamespace(theta=0.0, local=lambda t: t),
-        enc=SimpleNamespace(t=np.full(6, 5.0)),
-        measured=lambda: np.array(TARGET),
-    )
-    s = session_stub(host=host)
-    live = real_live(s, lambda m: None)
-    live.jobs = jobs.Journal(tmp_path / "jobs.jsonl")
-    live.jobs.intent(go, BY, TARGET, "d", park)
-    live.jobs.placed(go, s)
-    return go, s, live
 
 
 def test_the_hold_writes_the_outcome_with_stopped_and_the_frames_moved_names_the_job(tmp_path):
