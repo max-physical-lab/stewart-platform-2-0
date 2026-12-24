@@ -1,6 +1,12 @@
 """One change at a time in the lines that take the filter into, through and out of the cone, each against the core's tests: which ones they see.
 mutants_trans.py K N (every N-th from K) | check | apply NAME"""
-import pathlib, subprocess, sys
+import atexit, os, pathlib, shutil, subprocess, sys, tempfile
+if sys.argv[1] not in ("check", "apply"):  # in a copy of its own: groups run side by side, and none touches the checkout
+    own = pathlib.Path(tempfile.mkdtemp(prefix="cbl-mut-"))
+    atexit.register(shutil.rmtree, own, True)
+    shutil.copytree(".", own / "r", symlinks=True, ignore=shutil.ignore_patterns(".git", "target", "node_modules", ".venv", "test-results", "out"))
+    os.chdir(own / "r")
+    os.environ.update(CARGO_BUILD_JOBS="2", RUST_TEST_THREADS="2")
 R = pathlib.Path("rtcore/crates/sp2-core/src")
 CC, TB, RG, SW, ST, BR, TK, LM, MD = (R / p for p in ("engine/crank_check.rs", "engine/tube.rs", "engine/region.rs", "safety/switch.rs", "engine/tick/stream.rs", "engine/tick/brake.rs", "engine/tick.rs", "engine/limits.rs", "engine/modes.rs"))
 M = [
