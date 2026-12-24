@@ -1,0 +1,11 @@
+........................F
+=================================== FAILURES ===================================
+E   AssertionError: (<class 'host.session.brake.Brake'>, array([ 0.        ,  0.        , 30.        ,  3.86543766,  1.06474145,
+              0.        ]))
+    assert (not True)
+     +  where True = isinstance(<host.session.brake.Brake object at 0x7f1dba0496d0>, Brake)
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:225: AssertionError: (<class 'host.session.brake.Brake'>, array([ 0.        ,  0.        , 30.        ,  3.86543766,  1.06474145,
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 24 passed in 6.92s

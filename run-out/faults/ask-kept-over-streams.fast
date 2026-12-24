@@ -1,0 +1,13 @@
+...................F
+=================================== FAILURES ===================================
+E   assert (8 == 8 and [(5.0, [np.fl...4(0.0)]), ...] == [(5.02, [0.0,...147575, 0.0])]
+     +  where 8 = len([(5.0, [5.0, 5.0, 35.0, 5.0, 9.0, 5.0]), (5.005, [5.0, 5.0, 35.0, 5.2511620781172486, 8.992106913713087, 5.0]), (5.01,... 0.0, 30.0, 0.0, 4.0, 0.0]), (5.0249999999999995, [0.0, 0.0, 30.0, 0.25116207811724817, 3.9921069137130867, 0.0]), ...])
+      
+      At index 0 diff: (5.0, [np.float64(5.0), np.float64(5.0), np.float64(35.0), np.float64(5.0), np.float64(9.0), np.float64(5.0)]) != (5.02, [0.0, 0.0, 30.0, 0.0, 4.0, 0.0])
+      Left contains 4 more items, first extra item: (5.02, [np.float64(0.0), np.float64(0.0), np.float64(30.0), np.float64(0.0), np.float64(4.0), np.float64(0.0)])
+      Use -v to get more diff)
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:186: assert (8 == 8 and [(5.0, [np.fl...4(0.0)]), ...] == [(5.02, [0.0,...147575, 0.0])]
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 19 passed in 6.04s

@@ -1,0 +1,15 @@
+.....................................F
+=================================== FAILURES ===================================
+E   AssertionError: assert (3 - 3) == (('both streams' == 'one tick'
+     +  where 3 = <host.session.host.Host object at 0x7f5629ec56d0>.unposed
+     +    where <host.session.host.Host object at 0x7f5629ec56d0> = <tests.test_plate_pose_history.Daemon object at 0x7f562e32c380>.host
+     +      where <tests.test_plate_pose_history.Daemon object at 0x7f562e32c380> = <test_balance_heard.Rolling object at 0x7f562ede69c0>.d) - 4)
+      
+      - one tick
+      + both streams + 35
+     +  and   35 = len(array([ 0.        ,  0.        ,  0.        ,  0.        ,  0.31759537,\n        0.9120009 ,  1.50214283,  2.08220333, ...16933 ,  9.96316071, 10.15336507, 10.32176739,\n       10.46613504, 10.5845304 , 10.67532377, 10.73718093, 10.76838261]))
+/home/user/stewart-platform-2-0/tests/test_balance_heard.py:172: AssertionError: assert (3 - 3) == (('both streams' == 'one tick'
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the plate goes as asked-both streams]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 37 passed in 6.99s

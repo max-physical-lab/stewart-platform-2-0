@@ -1,0 +1,8 @@
+...........................................F
+=================================== FAILURES ===================================
+E   AssertionError: the condition did not hold within 2 s
+/home/user/stewart-platform-2-0/tests/waiting.py:88: AssertionError: the condition did not hold within 2 s
+=========================== short test summary info ============================
+FAILED tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[none known]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 43 passed in 10.41s

@@ -1,0 +1,13 @@
+...........F
+=================================== FAILURES ===================================
+E   AssertionError: 4
+    assert np.float64(0.025210025900518573) < 0.005
+     +  where np.float64(0.025210025900518573) = <built-in method max of numpy.ndarray object at 0x7f47abe26b50>()
+     +    where <built-in method max of numpy.ndarray object at 0x7f47abe26b50> = array([0.02521003, 0.02521003, 0.02521003, 0.02521003, 0.02521003,\n       0.02521003]).max
+     +      where array([0.02521003, 0.02521003, 0.02521003, 0.02521003, 0.02521003,\n       0.02521003]) = <ufunc 'absolute'>((array([1.00048011, 1.00048011, 1.00048011, 1.00048011, 1.00048011,\n       1.00048011]) - (1.0256901370370528 + ((0.0 * 4) / 70))))
+     +        where <ufunc 'absolute'> = np.abs
+/home/user/stewart-platform-2-0/tests/test_heard.py:121: AssertionError: 4
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end[it went as asked]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 11 passed in 6.14s

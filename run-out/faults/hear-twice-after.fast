@@ -1,0 +1,12 @@
+.F
+=================================== FAILURES ===================================
+E   assert [1.0, 1.00087...02125, 1.0025] == [1.0, 1.00125, 1.0025]
+      
+      At index 1 diff: 1.000875 != 1.00125
+      Left contains 2 more items, first extra item: 1.002125
+      Use -v to get more diff
+/home/user/stewart-platform-2-0/tests/test_heard.py:48: assert [1.0, 1.00087...02125, 1.0025] == [1.0, 1.00125, 1.0025]
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_a_tick_heard_of_twice_is_kept_once_though_its_time_was_mapped_a_little_apart
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed in 6.60s

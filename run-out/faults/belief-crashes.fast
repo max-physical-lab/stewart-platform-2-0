@@ -1,0 +1,8 @@
+....................F
+=================================== FAILURES ===================================
+E   TypeError: cannot unpack non-iterable NoneType object
+/home/user/stewart-platform-2-0/host/session/host.py:555: TypeError: cannot unpack non-iterable NoneType object
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_with_no_tick_the_pose_is_not_known
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 20 passed in 6.34s

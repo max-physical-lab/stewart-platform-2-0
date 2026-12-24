@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+passed   (none) [fast] 
+CAUGHT   tape-only-when-recording [fast] tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time
+CAUGHT   hear-twice-after [fast] tests/test_heard.py::test_a_tick_heard_of_twice_is_kept_once_though_its_time_was_mapped_a_little_apart
+CAUGHT   lost-time-keeps-history [fast] tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from
+CAUGHT   drain-keeps [fast] tests/test_plate_pose_history.py::test_once_the_link_time_is_back_the_tape_is_heard_again_and_nothing_from_before_it_was_lost
+CAUGHT   at-hole-passes-for-told [fast] tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]
+CAUGHT   brake-same-tick [fast] tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from
+CAUGHT   at-hole-line [fast] tests/test_heard.py::test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end[it
+CAUGHT   unposed-not-said [fast] tests/test_balance_heard.py::test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_was[none
+CAUGHT   ask-kept-over-streams [fast] tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+CAUGHT   ask-shared-forever [fast] tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes
+CAUGHT   told-last-tick [fast] tests/test_balance_heard.py::test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked
+CAUGHT   unposed-uncounted [fast] tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the
+CAUGHT   belief-crashes [fast] tests/test_plate_pose_history.py::test_with_no_tick_the_pose_is_not_known
+CAUGHT   blur-just-before-the-tick [fast] tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the

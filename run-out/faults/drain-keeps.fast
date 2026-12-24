@@ -1,0 +1,8 @@
+.............................F
+=================================== FAILURES ===================================
+E   assert (5.197499999999961 >= 5.29999999999994)
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:282: assert (5.197499999999961 >= 5.29999999999994)
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_once_the_link_time_is_back_the_tape_is_heard_again_and_nothing_from_before_it_was_lost
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 29 passed in 7.68s

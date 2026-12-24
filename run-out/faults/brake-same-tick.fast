@@ -1,0 +1,11 @@
+........................F
+=================================== FAILURES ===================================
+E   assert False
+     +  where False = isinstance(<host.session.basicmodes.Hold object at 0x7fc1f45f3310>, Brake)
+     +    where <host.session.basicmodes.Hold object at 0x7fc1f45f3310> = stop_mode(<host.session.host.Host object at 0x7fc1ef609310>)
+     +      where <host.session.host.Host object at 0x7fc1ef609310> = <test_plate_pose_history.Daemon object at 0x7fc1ef6ecc00>.host
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:221: assert False
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 24 passed in 5.42s
