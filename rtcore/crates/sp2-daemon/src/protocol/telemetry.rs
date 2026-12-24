@@ -72,6 +72,9 @@ pub struct TelemetrySnapshot {
     /// The age of the command the plate is following, ms of link time (`TickOutput::aim_age_s`): since the daemon received it. NaN: no pose
     /// stream is followed.
     pub aim_age_ms: f64,
+    /// The firmware id the G474 reports in its latest STATUS (0 with no STATUS: the link is down then, and the host reads no status). The
+    /// host's status carries it, so a recording names the image that made it (#1860).
+    pub fw: u32,
 }
 
 pub const TELEMETRY_BYTES: usize = 8
@@ -97,7 +100,54 @@ pub const TELEMETRY_BYTES: usize = 8
     + 8
     + 8
     + 8
-    + 8;
+    + 8
+    + 4;
+
+#[cfg(test)]
+impl TelemetrySnapshot {
+    /// Every field at its zero: a frame for the tests that only pass one along.
+    pub(crate) fn zero() -> Self {
+        TelemetrySnapshot {
+            t_s: 0.0,
+            state: MachineState::Disconnected,
+            board_state: 0,
+            mode_kind: ModeKind::Hold,
+            qok: 0,
+            flags: 0,
+            drives_packed: 0,
+            back_byte: 0,
+            pose: [0.0; LEGS],
+            q_cmd: [0.0; LEGS],
+            q_read: [0.0; LEGS],
+            theta_s: 0.0,
+            jitter_p50_ms: 0.0,
+            jitter_p99_ms: 0.0,
+            jitter_max_ms: 0.0,
+            ticks: 0,
+            overruns: 0,
+            trips: 0,
+            cfg: 0,
+            t_read: [0.0; LEGS],
+            board_now_s: 0.0,
+            board_off_s: 0.0,
+            link_s: 0.0,
+            spacing_violations: 0,
+            relabels: [0; LEGS],
+            link: Default::default(),
+            crank_shortfalls: 0,
+            crank_unverified: 0,
+            crank_budget_out: 0,
+            abandons: 0,
+            resynced: 0,
+            tube_exits: 0,
+            stream_expiries: 0,
+            gyro_resid_deg: 0.0,
+            gyro_state: 0,
+            aim_age_ms: 0.0,
+            fw: 0,
+        }
+    }
+}
 
 impl TelemetrySnapshot {
     /// The bits of `flags` a guard's trip sets: 5, tripped; 7, the trip is the gyro guard's.
@@ -171,6 +221,7 @@ impl TelemetrySnapshot {
         write_f64(&mut buf, &mut at, self.gyro_resid_deg);
         write_u64(&mut buf, &mut at, self.gyro_state);
         write_f64(&mut buf, &mut at, self.aim_age_ms);
+        write_u32(&mut buf, &mut at, self.fw);
         buf
     }
 
@@ -253,6 +304,7 @@ impl TelemetrySnapshot {
         let gyro_resid_deg = read_f64(buf, &mut at);
         let gyro_state = read_u64(buf, &mut at);
         let aim_age_ms = read_f64(buf, &mut at);
+        let fw = read_u32(buf, &mut at);
         Some(Self {
             t_s,
             state,
@@ -290,6 +342,7 @@ impl TelemetrySnapshot {
             gyro_resid_deg,
             gyro_state,
             aim_age_ms,
+            fw,
         })
     }
 }

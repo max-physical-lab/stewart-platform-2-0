@@ -62,6 +62,7 @@ def _snap(ticks: int) -> Telemetry:
         board_off_s=float("nan"),
         link_s=float("nan"),
         relabels=(0,) * 6,
+        fw=1,
     )
 
 

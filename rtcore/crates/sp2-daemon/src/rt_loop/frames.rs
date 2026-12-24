@@ -93,6 +93,7 @@ pub(super) fn telemetry(
         gyro_resid_deg: out.gyro_resid_deg,
         gyro_state: out.gyro_state.code(),
         aim_age_ms: out.aim_age_s * 1e3,
+        fw: status.map_or(0, |s| s.fw),
     }
 }
 

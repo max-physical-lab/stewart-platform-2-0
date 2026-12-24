@@ -1,7 +1,8 @@
 //! The telemetry payload both codecs are held to (#1331): tests/fixtures/ipc_telemetry.json is the frame this daemon writes for the
 //! snapshot it names, and host/rtclient/protocol.py decodes the same bytes (tests/test_rtclient_telemetry_golden.py). The board's clock (each
 //! drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), then the link's counters and the pose filter's
-//! crank-check counts (#1325), the last fields: a layout change on either side fails one of the two.
+//! crank-check counts (#1325), the moving-gyro alarm (#1617), the followed command's age (#1876) and the board's firmware id (#1860), the
+//! last field: a layout change on either side fails one of the two.
 
 #![allow(clippy::expect_used)]
 
@@ -83,6 +84,7 @@ fn snapshot(f: &serde_json::Value) -> TelemetrySnapshot {
         gyro_resid_deg: f["gyro_resid_deg"].as_f64().expect("gyro_resid_deg"),
         gyro_state: n("gyro_state"),
         aim_age_ms: f["aim_age_ms"].as_f64().expect("aim_age_ms"),
+        fw: n("fw") as u32,
     }
 }
 
@@ -91,11 +93,11 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
     let (bytes, fields) = golden();
     assert_eq!(bytes.len(), TELEMETRY_BYTES);
     assert_eq!(
-        TELEMETRY_BYTES, 464,
+        TELEMETRY_BYTES, 468,
         "204 bytes, the board's config CRC (u32), each drive's read time, the board's now and off and the tick's link time (9 f64, #1327), \
          the pose filter's spacing violations (u64, #1495), each leg's relabel count (6 u32, #1507), the link's counters (8 u64 and \
          max_gap f64), the crank-check counts (3 u64), the abandoned motions (u64, #1325), the re-aimed holds (u64, #1540), \
-         the ticks outside the tube (u64, #1539), the expired streams (u64, #1876), the moving-gyro alarm's residual (f64) and state (u64, #1617) and the followed command's age (f64)"
+         the ticks outside the tube (u64, #1539), the expired streams (u64, #1876), the moving-gyro alarm's residual (f64) and state (u64, #1617), the followed command's age (f64) and the board's firmware id (u32, #1860)"
     );
     let snap = snapshot(&fields);
     assert_eq!(snap.to_bytes().as_slice(), bytes.as_slice());
@@ -144,6 +146,7 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
         (back.gyro_resid_deg, back.gyro_state, back.aim_age_ms),
         (0.25, 3, 62.5)
     );
+    assert_eq!(back.fw, 0x9902_286B);
 }
 
 /// The golden names the protocol the daemon speaks: a layout change that forgets `PROTOCOL` (the ping reply the host refuses another by,
