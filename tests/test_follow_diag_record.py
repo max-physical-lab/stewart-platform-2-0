@@ -15,10 +15,10 @@ from host.rules.excite import FULL, excite
 from host.served.realsession import Session
 from host.session import machsel
 from host.session.host import Follow, Hold
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 from tests.realws import enable_at_rest
 
-SCALE = 0.25
+
 AMP = 0.25 / FULL
 LEG = 4
 REGISTERS = ["0x39", "0x35", "0x32", "0x3E", "0x34", "0x90"]  # in the order the firmware asks
