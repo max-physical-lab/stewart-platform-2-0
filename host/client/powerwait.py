@@ -19,11 +19,14 @@ def answered(frame: dict, want: tuple[str | None, ...], left: Left | None) -> bo
     """True when `frame` ends the wait: its power state is one of `want`, except while it still says the fault an Enable left (#984): sent from a
     fault (#953), the frames say that fault until the machine answers. The answer is the hub's count of processed Enables rising (the G474 has
     taken it: the status beside the count is what came of it, and a fault of the same text then is a new fault, said as a refusal); a hub that
-    does not count (no `enables_acked`) is answered by another fault or by `on`."""
+    does not count (no `enables_acked`) is answered by another fault or by `on`. Another fault is one with another text: the daemon tells the text
+    apart from the state (`board_fault`), so a frame, or the one the Enable left, can say a fault without its text."""
     p = frame["host"]["power"]
     if p["state"] not in want:
         return False
-    if p["state"] != "fault" or left is None or p["fault"] != left[0]:
+    if p["state"] != "fault" or left is None:
+        return True
+    if p["fault"] != left[0] and None not in (p["fault"], left[0]):
         return True
     n = (frame["host"].get("link") or {}).get("enables_acked")
     return n is not None and left[1] is not None and n > left[1]
