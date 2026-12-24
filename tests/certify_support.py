@@ -11,7 +11,7 @@ import numpy as np
 from host.base.worker import CallFuture
 from host.rules.excite import home as stream_home
 from host.served import realmodes, realscripts
-from tests.livestub import live_stub, session_stub
+from tests.livestub import LeaseStub, live_stub, session_stub
 from host.session.modegate import Snapshot
 from host.served.realmodes import Plan, Request
 
@@ -138,6 +138,7 @@ def balance_live(monkeypatch, frames: list):
     monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: ("built", way))
     monkeypatch.setattr(automodes, "rebase", lambda mode, t: None)
     live.start_trial = lambda *a, **k: None
+    live.lease = LeaseStub(holder="page")  # (the page that sent the start)
     s.runner.lock = threading.Lock()
     s.log = SimpleNamespace(add=lambda *a, **k: None)
     return live, worker

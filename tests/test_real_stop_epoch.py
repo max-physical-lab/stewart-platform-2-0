@@ -409,6 +409,18 @@ def test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install
     assert live.session.host.mode is None and not installed, "nothing is installed"
 
 
+@pytest.mark.parametrize("lost", ["taken over", "left"])
+@pytest.mark.parametrize("which", STARTS)
+def test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing(monkeypatch, which, lost):
+    """A person's `claim.take` (Lease.hand) tells the job that it drives nothing any more: a start of the job's that was let through before is no exception."""
+    live, start, installed = start_with(
+        monkeypatch, which, lambda live_: live_.lease.hand(2) if lost == "taken over" else live_.lease.leave(1)
+    )
+    with pytest.raises(ValueError, match="not run: the lease moved on while it was certified"):
+        start()
+    assert live.session.host.mode is None and not installed, "nothing is installed"
+
+
 def _held_by_a_thread(lock) -> bool:
     """Whether `lock` is held (asked from a thread of its own: an RLock lets its holder in again)."""
     got: list[bool] = []

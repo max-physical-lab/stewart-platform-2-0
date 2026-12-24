@@ -12,13 +12,12 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-import numpy as np
 
 from core import paths
 
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
-from host.base.refused import SETPOINT_MOVED, Refused, is_number
+from host.base.refused import is_number
 from host.cal import zerogate
 from host.session import leasing
 from host.session import modegate
@@ -216,19 +215,9 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
     # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
     # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
     with realsessionrec.handover(live, s) as given, s.runner.lock:
-        live.stops.check(
-            epoch
-        )  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
-        watch.check()  # (nor before the hold of a `mode idle` or a Release that came meanwhile)
-        s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
+        live.check_install(s, page, since, epoch, watch)
         if (why := zerogate.drive_gate(live, installing=True)) is not None:
             raise ValueError(f"not run: {why}")
-        if not np.allclose(
-            s.host.setpoint, since
-        ):  # (a Balance still running or going level: the way home would start with a jump)
-            raise Refused(
-                f"mode {p.request.mode}: not run: the machine moved while it was certified", code=SETPOINT_MOVED
-            )
         if p.request.at is not None:
             if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
                 raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
