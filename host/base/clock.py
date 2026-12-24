@@ -35,7 +35,8 @@ HOLD_MAX = EMU_HANG  # wall s the emulator's world may stay AHEAD behind the lin
 
 
 REBASE_LAG = AHEAD  # link s: the hub restarts its segment at the capped time once the cap has held its link time this far behind the segment (a
-# stall's time is not repaid when the emulator runs again: the next segment starts from the held time)
+# stall the hub reads through is not repaid when the emulator runs again: the next segment starts from the held time). A release is the segment's
+# line in every process that reads the file: a span the hub did not read through is repaid, alike in the hub and the daemon
 
 
 HELD_POLL = 0.001  # wall s a waiter looks again while the link is held: a resume is seen within it. 1 kHz, a poll on the clock: a hold is bounded by
@@ -81,7 +82,10 @@ class Clock:
 
     `now()` = min(segment, world + AHEAD) while the world is AHEAD behind: the emulated machine holds link time, so a starved emulator slows the
     emulated system instead of expiring its budgets. The cap is released when the world has been silent for EMU_HANG or behind for HOLD_MAX. Monotone per process. Without a progress record, `now()` is the segment itself
-    (the real machine, I2)."""
+    (the real machine, I2). Link time is one function of the file, the same in every process that reads it (rtcore/testdata/link_clock_golden.json
+    pins the daemon's reader to it): a released cap is the segment's line for the owner too. A time only the owner has read, such as its last held
+    time, is not in the file: a segment restarted there would leave every other reader ahead of the owner, and the daemon's tick, paced on its
+    own monotone link time, would answer nothing until the owner's time caught up (#1841)."""
 
     def __init__(self, scale: float = 1.0, path: str | None = None, mono: Callable[[], float] = time.monotonic):
         if not scale > 0:
@@ -93,7 +97,6 @@ class Clock:
         self.recs = Records(path, _N)
         self.owner = self.recs.owner
         self._last = -math.inf  # the last link time this process returned: now() never goes back
-        self._held = False  # the last now() was capped (the owner's release restarts the segment at it)
         if not self.owner:
             self.k = self.scale or self.k  # (another process made it: read its link time)
             return
@@ -148,16 +151,9 @@ class Clock:
             lin = link0 + (m - wall0) * scale
             cap = _cap_of(progress, m)
             t = lin if cap is None else min(lin, cap)
-            holding = _pinned(lin, cap)
-            if (
-                self.owner and cap is None and self._held
-            ):  # released: the segment restarts at the held time, so the release does not jump
-                t = self._last
-                holding = not (fresh and self.recs.write_segment_if_pair(segment, world_record, (t, m, scale)))
-            elif self.owner and fresh and cap is not None and lin - t > REBASE_LAG:
+            if self.owner and fresh and cap is not None and lin - t > REBASE_LAG:
                 self.recs.write_segment_if_pair(segment, world_record, (t, m, scale))
             t = max(t, self._last)
-            self._held = holding
             self._last = t
             return t
 
