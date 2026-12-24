@@ -1,3 +1,4 @@
+calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
 rezero-lint2 cmd fix-rezero-1225 rezero-lint2 npm run lint
 t1225c-lint cmd train-1225 t1225c-lint npm run lint
 rezero-check cmd cloud/rezero-check rezero-check cp rezero-check.sh /tmp/c.sh && sh /tmp/c.sh 5081a1f53cef5b3305ff61ae7c6b6696666746a3 c8310888fdf83e644d8faae5f9908b082457ff27
