@@ -92,6 +92,8 @@ sp-r cmd cloud/tilt-speed-t1 sp-r export SP2_NO_JOBDESK='cloud session: no jobde
 sp-lint cmd cloud/tilt-speed-t1 sp-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint > $OUT/lint.txt 2>&1; echo rc=$? >> $OUT/lint.txt; tail -n 20 $OUT/lint.txt
 sp-path cmd cloud/tilt-speed-t1 sp-path export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.pathlimits > $OUT/new.txt; git checkout -q e81521d18 -- control evals host; uv run python -m evals.pathlimits > $OUT/main.txt; cat $OUT/*.txt
 sp-f cmd cloud/tilt-speed-t1 sp-f export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.balltests F12 F13 F14 F15 F16 F17 --seeds 0-4 --truth tennis -j 4 > $OUT/r.jsonl 2> $OUT/err.txt; wc -l $OUT/*; tail -n 5 $OUT/err.txt
+tsw-t1n cmd review/tsw-new tsw-t1n sh lab/many.sh 3 "stop:0:cross idle:40:out stall_100:0:cross ball_lost:90:cross" "natural:from_home:1 natural:targets:1" "release:0:cross dstall_60:0:cross secs:0:cross lease:0:cross"
+tsw-t1o cmd review/tsw-old tsw-t1o sh lab/many.sh 3 "stop:0:cross idle:40:out stall_100:0:cross ball_lost:90:cross" "natural:from_home:1 natural:targets:1" "release:0:cross dstall_60:0:cross secs:0:cross lease:0:cross"
 calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
 calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
 calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
