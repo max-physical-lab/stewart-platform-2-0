@@ -124,6 +124,9 @@ def repo(tmp_path: Path) -> Repo:
 
 
 def test_only_what_the_session_vouches_for_is_taken_off_the_gate(repo: Repo):
+    # (a part's memory is looked at every 0.2 s, and a fast machine is through with an empty test before that)
+    repo.write("tests/test_a.py", "import a\nimport time\n\n\ndef test_a():\n    time.sleep(1)\n    assert a.A == 2\n")
+    repo.commit("a test of a second")
     assert repo.left() == MINE, "no verdict: everything runs here"
     head = repo.git("rev-parse", "HEAD")
     p = repo.tool("run", "feature", "-j", "2")
@@ -188,9 +191,31 @@ def test_a_verdict_that_names_another_commit_is_refused(repo: Repo):
 
 
 def test_uncommitted_changes_get_no_verdict(repo: Repo):
-    repo.write("a.py", "A = 3\n")
-    p = repo.tool("run", "feature")
-    assert p.returncode != 0 and "uncommitted" in p.stderr
+    repo.tool("ask")
+    m = repo.machine("m1")
+    for where in (repo.dir, m):
+        (where / "a.py").write_text("A = 3\n")
+    for p in (repo.tool("run", "feature"), repo.tool("work", "feature", "--again", str(m / "again"), at=m)):
+        assert p.returncode != 0 and "uncommitted" in p.stderr
+    assert repo.verdicts() == []
+
+
+def test_ask_pushes_rewritten_commits_but_not_over_someone_elses(repo: Repo):
+    """Mutant: the push bound to origin's tip as just fetched, which every tip is."""
+    assert repo.tool("ask").returncode == 0
+    repo.git("commit", "-q", "--amend", "-m", "feature, said otherwise")
+    assert repo.tool("ask").returncode == 0, "its own commit, rewritten"
+    m = repo.machine("m1")
+    (m / "b.py").write_text("B = 2  # the fix of another\n")
+    subprocess.run(["git", "commit", "-qam", "a fix"], cwd=m, check=True, env=repo.env)
+    subprocess.run(["git", "push", "-q", "origin", "HEAD:feature"], cwd=m, check=True, env=repo.env)
+    repo.write("a.py", "A = 2  # more\n")
+    repo.commit("more")
+    p = repo.tool("ask")
+    assert p.returncode != 0 and "never had" in p.stderr
+    assert repo.git("log", "-1", "--format=%s", "origin/feature") == "a fix"
+    repo.git("pull", "-q", "--rebase", "origin", "feature")
+    assert repo.tool("ask").returncode == 0, "the way out it names"
 
 
 def test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it(repo: Repo):

@@ -63,17 +63,22 @@ def verdict(commit: str, title: str, **what) -> str:
     return commit_files({FILE: json.dumps(body, indent=1, sort_keys=True) + "\n"}, title, on=commit)
 
 
+def _pushed(commit: str, name: str, *how: str) -> bool:
+    command = ["git", "-c", "core.hooksPath=/dev/null", "push", "-q", *how, "origin", f"{commit}:refs/heads/{name}"]
+    return subprocess.run(command, cwd=ROOT, capture_output=True).returncode == 0
+
+
 def push(commit: str, name: str, instead_of: str | None = None) -> bool:
     """Whether origin's branch `name` is `commit` now. `instead_of`: only if the branch still is that commit ("": only if there is none); the
     server decides between two machines that push at once."""
-    how = "--force" if instead_of is None else f"--force-with-lease=refs/heads/{name}:{instead_of}"
-    p = subprocess.run(
-        ["git", "-c", "core.hooksPath=/dev/null", "push", "-q", how, "origin", f"{commit}:refs/heads/{name}"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
+    return _pushed(
+        commit, name, "--force" if instead_of is None else f"--force-with-lease=refs/heads/{name}:{instead_of}"
     )
-    return p.returncode == 0
+
+
+def push_own(commit: str, branch: str) -> bool:
+    """push() for a branch of commits someone wrote, rewritten ones too: not over a commit that this repository's `branch` never had."""
+    return _pushed(commit, branch, f"--force-with-lease=refs/heads/{branch}", "--force-if-includes")
 
 
 def remove(gone: list[str]) -> None:
@@ -111,7 +116,9 @@ def verdicts(branch: str) -> list[tuple[str, dict]]:
 
 
 def is_red(r: dict) -> bool:
-    return r["rc"] not in (0, 5)  # 5: pytest had nothing to run, as in a file of timing tests
+    return r["rc"] not in (
+        (0,) if r["file"] == LINT else (0, 5)
+    )  # 5: pytest had nothing to run, as in a file of timing tests
 
 
 def records(found: list[tuple[str, dict]]) -> dict[str, dict[str, list[dict]]]:
