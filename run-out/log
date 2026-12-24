@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:15:21.626+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+
+== a second recorded trial: accepted
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== opened under the runner's lock:
+12 open -of-root/pytest-112/test_under_the_lock0/hold.json | holding.py:126:_parsed < holding.py:137:_record < holding.py:142:read < leasing.py:335:holder < idlepark.py:238:_due < idlepark.py:200:_pass < idlepark.py:180:watch < realhold.py:372:watch
+3 open t/pytest-112/test_under_the_lock0/calibration.json | calstore.py:73:sha < tape.py:335:calibration_identity < realrecord.py:262:attach < realmodes.py:470:install_trial < reallive.py:642:start_trial < realmodes.py:265:_start < realmodes.py:204:start < realcmd.py:102:mode
+== held over 2 ms (times, longest ms, by whom):
+1 5.5 idlepark.py:187:_pass < idlepark.py:180:watch < realhold.py:372:watch
+1 2.5 realhold.py:332:watch < reallive.py:661:watchdog < threadguard.py:19:run
+.
+1 passed in 23.34s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:15:47.774+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+
+== a second recorded trial: refused: RuntimeError: another recording holds the ESP's AUX lines
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== opened under the runner's lock:
+11 open -of-root/pytest-113/test_under_the_lock0/hold.json | holding.py:126:_parsed < holding.py:137:_record < holding.py:142:read < leasing.py:335:holder < idlepark.py:238:_due < idlepark.py:200:_pass < idlepark.py:180:watch < realhold.py:329:watch
+3 open t/pytest-113/test_under_the_lock0/calibration.json | calstore.py:73:sha < tape.py:335:calibration_identity < realrecord.py:262:attach < realmodes.py:468:install_trial < reallive.py:645:start_trial < realmodes.py:263:_start < realmodes.py:204:start < realcmd.py:102:mode
+== held over 2 ms (times, longest ms, by whom):
+1 15.2 realhold.py:289:watch < reallive.py:664:watchdog < threadguard.py:19:run
+5 4.4 realframe.py:124:frame < reallive.py:506:_frames < threadguard.py:19:run
+1 3.8 realmodes.py:248:_start < realmodes.py:204:start < realcmd.py:102:mode
+.
+1 passed in 19.78s
