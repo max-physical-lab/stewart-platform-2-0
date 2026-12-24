@@ -85,5 +85,6 @@ def test_every_register_read_at_a_follow_fault_is_in_the_link_log(tmp_path):
     assert abs(d["read_deg"] - q) < 0.1 and abs(origin["value"] - q) < 0.1, (d, q)  # the drive stands where it hung
     # the command swings about it (its exact value: firmware/g474/test/ut_diag_record.c)
     assert abs(d["command_deg"] - d["read_deg"]) < 2.0, d
-    # (0x90 is unsupported on the emulated drive: host/emu/world.py _config_read)
-    assert [r["raw"] for r in rest] == ["0000", "00", "00", "ffff"], d
+    # (the drive stands, and 0x32 rounds to 1 rpm: 0 or 1 is read; 0x90 is unsupported on the emulated drive, host/emu/world.py _config_read)
+    speed, *still = rest
+    assert abs(speed["value"]) <= 2 and [r["raw"] for r in still] == ["00", "00", "ffff"], d
