@@ -79,6 +79,20 @@
   "args": {}
  },
  {
+  "verb": "job",
+  "widget": null,
+  "args": {
+   "job": {
+    "type": "str"
+   },
+   "list": {
+    "type": "int",
+    "lo": 1.0,
+    "hi": 1000.0
+   }
+  }
+ },
+ {
   "verb": "power.enable",
   "widget": "power.enable",
   "args": {}
