@@ -37,11 +37,16 @@ def test_a_finished_job_with_uncollected_outputs_keeps_its_worktree_through_the_
     )  # the sandbox's own run marker (tools/lane-lib.sh SP2_RUN_MARKER), not the real /tmp (#602)
     wt.mkdir()
     (wt / "result.txt").write_text("the output\n")
+    left = Path(
+        f"{s.run_marker}deadbeef01-4243"
+    )  # a run with no record: the sweep takes it, which says that the sweep ran
+    left.mkdir()
     old = time.time() - 7200
     os.utime(wt, (old, old))
     try:
         r = run_felix(s, "-m", "0.5", "1", "HEAD", "true")
         assert r.returncode == 0, r.stderr
+        until(lambda: not left.exists(), 60)  # (in the background: a run does not wait for it)
         assert (wt / "result.txt").exists(), "the next run's sweep removed a finished job's uncollected outputs"
     finally:
         shutil.rmtree(wt, ignore_errors=True)
