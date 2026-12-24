@@ -1,7 +1,7 @@
 """One change at a time in the lines that carry the cone's bound (`hand`) or the pose filter's budget (`ops`), each against the core's tests.
 
     mutants.py list                     every mutant, numbered
-    mutants.py run KIND K N             the K-th of N parts of KIND (hand | ops), four at a time, each in a copy of the tree of its own
+    mutants.py run KIND K N             the K-th of N parts of KIND (hand | cone | rest: `ops` in the files the cone's bound is in, and in the others), four at a time, each in a copy of the tree of its own
 
 `ops` stands in for the 234 mutants of origin/review/budget-mutants (REPORT.md), whose list was not kept: every operator below on every line of the
 same functions, thinned file by file to the numbers in QUOTA (by a hash, so the choice is the same on every run)."""
@@ -111,9 +111,14 @@ def code_lines(name):
     return text, keep
 
 
-def ops():
+CONE = {CC, TB, RG, E + "limits.rs"}
+
+
+def ops(files=tuple(QUOTA)):
     out = []
     for name, quota in QUOTA.items():
+        if name not in files:
+            continue
         text, lines = code_lines(name)
         all_of = []
         for i in lines:
@@ -185,7 +190,7 @@ def main():
             print(i, m[0])
         return
     kind, k, n = sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-    todo = [m for i, m in enumerate({"hand": hand, "ops": ops}[kind]()) if i % n == k]
+    todo = [m for i, m in enumerate({"hand": hand, "cone": lambda: ops(CONE), "rest": lambda: ops(set(QUOTA) - CONE)}[kind]()) if i % n == k]
     trees = []
     here = pathlib.Path.cwd()
     for w in range(4):
