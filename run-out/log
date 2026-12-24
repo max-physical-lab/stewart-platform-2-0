@@ -1,0 +1,70 @@
+mut rc 0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SURVIVED  (none: this line must say SURVIVED)  <- ............ [ 36%]
+........................................................................ [ 72%]
+........................................................                 [100%]
+200 passed in 5.29s
+
+KILLED  a passed run is asked too  <- FAILED tests/test_balljudge.py::test_a_run_that_passed_on_too_few_frames_has_passed[30.0]
+KILLED  counted over the whole stretch  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+KILLED  counted from the program's start  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None]
+KILLED  the order's own stretch is not known  <- FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole0-True]
+KILLED  the path's farthest is asked about to the next order  <- FAILED tests/test_balljudge.py::test_a_ball_off_its_path_is_the_cameras_only_just_before_it_was_farthest[hole0-True]
+KILLED  a frame without the ball is none  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  the meter hands no frames over  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  the balance says every frame had a ball  <- FAILED tests/test_ball_score.py::test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did_not_take
+KILLED  the tape hands over the sightings only  <- FAILED tests/test_ballrun.py::test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program
+KILLED  a hole is over two frame times  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  three holes are a beat  <- FAILED tests/test_uvc.py::test_two_holes_in_the_look_are_enough - assert 0 == 1
+KILLED  the look decodes  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  opened again for ever  <- FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+KILLED  the old stream is not closed first  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  a beat that stays is not in the log  <- FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+KILLED  every second tells all frames since the start  <- FAILED tests/test_camd_uds.py::test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave
+KILLED  the clock is over all the CPU time  <- FAILED tests/test_camd_uds.py::test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave
+KILLED  the shortest gap is told  <- FAILED tests/test_camd_uds.py::test_a_second_without_a_frame_says_so_and_the_hole_shows_when_it_ends
+RED 12  before: the opener
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[1]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[2]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[3]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[4]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[5]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[6]
+    FAILED tests/test_uvc.py::test_two_holes_in_the_look_are_enough - KeyError: '...
+    FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps0]
+    FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps1]
+    FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+    FAILED tests/test_uvc.py::test_every_reopening_fits_in_a_subscribers_wait - A...
+RED 20  before: the judge, the marks
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera0-None]
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera2-None]
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera3-45 of 60 frames]
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None]
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera5-None]
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera6-None]
+    FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera7-25 of 60 frames]
+    FAILED tests/test_balljudge.py::test_a_contact_just_after_the_start_is_not_the_cameras
+    FAILED tests/test_balljudge.py::test_a_frame_without_the_ball_is_a_frame - Ty...
+    FAILED tests/test_balljudge.py::test_a_run_that_passed_on_too_few_frames_has_passed[30.0]
+    FAILED tests/test_balljudge.py::test_a_run_that_passed_on_too_few_frames_has_passed[51.0]
+    FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole0-True]
+    FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole1-True]
+    FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole2-False]
+    FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole3-False]
+    FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order
+    FAILED tests/test_balljudge.py::test_a_ball_off_its_path_is_the_cameras_only_just_before_it_was_farthest[hole0-True]
+    FAILED tests/test_balljudge.py::test_a_ball_off_its_path_is_the_cameras_only_just_before_it_was_farthest[hole1-False]
+    FAILED tests/test_balljudge.py::test_a_ball_off_its_path_is_the_cameras_only_just_before_it_was_farthest[hole2-False]
+RED 1  before: the meter
+    FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+RED 1  before: the balance
+    FAILED tests/test_ball_score.py::test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did_not_take
+RED 4  before: the tape
+    FAILED tests/test_ballrun.py::test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program
+    FAILED tests/test_ballrun.py::test_the_pushes_a_test_made_are_read_from_its_tape
+    FAILED tests/test_ballrun.py::test_a_path_is_what_the_ball_of_its_tape_was_asked
+    FAILED tests/test_ballrun.py::test_a_test_that_never_began_is_void_on_its_tape_too
+RED 1  before: the hub's player
+    FAILED tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate
