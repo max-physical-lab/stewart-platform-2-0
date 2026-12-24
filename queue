@@ -26,3 +26,15 @@ path-3 shard mode-path 3 6
 path-4 shard mode-path 4 6
 path-5 shard mode-path 5 6
 path-6 shard mode-path 6 6
+h-0-4 cmd three-modes h-0-4 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 0-4 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-5-9 cmd three-modes h-5-9 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 5-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-10-14 cmd three-modes h-10-14 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 10-14 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-15-19 cmd three-modes h-15-19 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 15-19 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+mut-h-1 cmd cloud/modes-h-mutants mut-h-1 uv run python tools/mutants_h.py throw-stays throw-lost throw-again throw-walked throw-retold throw-zero throw-nan jerk-double ramp-only ramp-back way-shy push-anywhere push-rolling push-unseen push-whenever push-atonce > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
+mut-h-2 cmd cloud/modes-h-mutants mut-h-2 uv run python tools/mutants_h.py push-untold push-unsaid weak-ok unmade-ok made-late back-any back-first until-end void-first no-throws tape-steps tape-pushed raw-goal meter-t0 > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
+modes-1 shard three-modes 1 6
+modes-2 shard three-modes 2 6
+modes-3 shard three-modes 3 6
+modes-4 shard three-modes 4 6
+modes-5 shard three-modes 5 6
+modes-6 shard three-modes 6 6
