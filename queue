@@ -127,6 +127,9 @@ calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh
 calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
 calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
 calm-gab-a cmd cloud/calm-loss5 calm-gab-a sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
+calm-gab-c cmd cloud/calm-loss5 calm-gab-c sh review-scripts/calm/goalsab.sh 0 4 cloud/calm-main5
+calm-gab-d cmd cloud/calm-loss5 calm-gab-d sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
+calm-gab-e cmd cloud/calm-loss5 calm-gab-e sh review-scripts/calm/goalsab.sh 10 14 cloud/calm-main5
 crp6-quick0 cmd cloud/cr-prio4 crp6-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
 crp6-quick1 cmd cloud/cr-prio4 crp6-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
 crp6-tilt cmd cloud/cr-prio4 crp6-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
