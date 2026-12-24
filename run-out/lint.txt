@@ -1,0 +1,61 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (12 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (9 s)
+lint: regression ok (2 s)
+lint: step-trailer ok (2 s)
+lint: suppression ok (3 s)
+lint: regen ok (3 s)
+lint: imports ok (1 s)
+lint: depcruise ok (4 s)
+lint: depcruise-agent ok (2 s)
+lint: strict-js ok (7 s)
+lint: tsc ok (7 s)
+lint: knip ok (3 s)
+lint: eslint ok (4 s)
+lint: lizard ok (2 s)
+lint: rust ok (9 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 596B  cpu 2s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 596B  cpu 38s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  90s  out 596B  cpu 76s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  120s  out 596B  cpu 19s  silent, idle  (idle 30s)
+[lint] 1/1 sh tools/lint.sh  150s  out 596B  cpu 23s  silent, busy  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  180s  out 596B  cpu 53s  silent, busy  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 199 listed paths unchanged since their pass, not checked
+strict: control/reference.py is listed but not strict-clean (8):
+  94: Argument of type "Any | tuple[Change, ...] | tuple[Kick, ...]" cannot be assigned to parameter "terms" of type "Terms" in function "__init__" (reportArgumentType)
+  94: Argument of type "Any | tuple[Change, ...] | tuple[Kick, ...]" cannot be assigned to parameter "lap" of type "float" in function "__init__" (reportArgumentType)
+  94: Argument of type "Any | tuple[Change, ...] | tuple[Kick, ...]" cannot be assigned to parameter "ramp" of type "float" in function "__init__" (reportArgumentType)
+  94: Argument of type "Any | tuple[Change, ...] | tuple[Kick, ...]" cannot be assigned to parameter "duration" of type "float" in function "__init__" (reportArgumentType)
+  94: Argument of type "Any | tuple[Change, ...] | tuple[Kick, ...]" cannot be assigned to parameter "changes" of type "tuple[Change, ...]" in function "__init__" (reportArgumentType)
+strict: tests/test_ballrun.py is listed but not strict-clean (3):
+  123: Return type, "dict[Unknown, Unknown]", is partially unknown (reportUnknownParameterType)
+  123: Expected type arguments for generic class "dict" (reportMissingTypeArgument)
+  127: Return type, "dict[Unknown, Unknown]", is partially unknown (reportUnknownVariableType)
+strict: control/balltests.py has type errors (4):
+  181: Cannot access attribute "size" for class "Goals" (reportAttributeAccessIssue)
+  181: Cannot access attribute "size" for class "Pushes" (reportAttributeAccessIssue)
+  181: Cannot access attribute "lap" for class "Goals" (reportAttributeAccessIssue)
+  181: Cannot access attribute "lap" for class "Pushes" (reportAttributeAccessIssue)
+strict: evals/pathlimits.py has type errors (2):
+  58: No overloads for "__call__" match the provided arguments (reportCallIssue)
+  58: Argument of type "Any | float64" cannot be assigned to parameter "out" of type "ndarray[_AnyShape, dtype[Any]] | tuple[ndarray[_AnyShape, dtype[Any]]] | EllipsisType | None" in function "__call__" (reportArgumentType)
+strict: 199 listed paths, 52 of 278 candidates checked (failed)
+lint: basedpyright FAILED (93 s)
+lint: vulture ok (12 s)
+lint: rules ok (76 s)
+lint: write-guard ok (10 s)
+lint: hub-imports ok (4 s)
+lint: real-imports ok (5 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 198s  (01-sh-tools-lint-sh.log)
