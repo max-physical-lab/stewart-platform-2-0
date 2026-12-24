@@ -1,5 +1,6 @@
 //! The bench of the tests on a balance's certified cone: the engine with the drives on, two REAL balance streams and the rig they ran on, the spacings the
 //! board can show, and what the board may read on any of them.
+#![allow(dead_code)]
 
 use sp2_core::LEGS;
 use sp2_core::engine::tube::ball_dist;
