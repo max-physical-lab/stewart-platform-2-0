@@ -47,7 +47,7 @@ def main():
     from control.balancer import ControlSpec
     ball, level, pattern, seed = {"tennis": ("tennis", (0.0, 0.0)), "level": ("tennis", (0.757, -1.51)), "golf": ("golf", (0.0, 0.0)), "pingpong": ("pingpong", (0.0, 0.0))}[what.split(":")[0]] + (what.split(":")[1], int(what.split(":")[2]))
     for n, (name, secs, make) in list(enumerate(cases(seed)))[:: int(os.environ.get("TSL_EVERY", "1"))]:
-        for which in ("old", "new"):
+        for which in ("old", "new", "ag"):
             rng = np.random.default_rng(7 * seed + n)
             dts = ticks(pattern, rng, 4000)
             dts = dts[: int(np.searchsorted(np.cumsum(dts), secs))]

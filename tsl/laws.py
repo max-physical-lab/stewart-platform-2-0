@@ -40,6 +40,8 @@ def law_of(which, ball, base, cap, ik, spec=ControlSpec(plan=0.0), lag=0.015):
     law = Balancer(BALLS[ball].k, [0, 0, z], cap, spec, lag=lag)
     if which == "new":
         law.bound(ik, base, A_PLAN, V_BALANCE)
+    elif which == "ag":  # the new law on the budget the daemon's filter plans under (tag_grid.rs A_G)
+        law.bound(ik, base, 4398.2, V_BALANCE)
     else:
         lim = feasible_old.crank_limits(ik, base, law.c, law.k, cap, 0.04, A_PLAN, 937.5)
         law.shape(lim.omega, lim.w_cap)
