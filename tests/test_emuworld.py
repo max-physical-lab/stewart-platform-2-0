@@ -19,8 +19,7 @@ from host.emu.camwire import TRUTH, CamWire
 from host.emu.process import launch
 from host.base.clock import Clock
 from tests.livestub import live_stub
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_emucam.py)
+from tests.emufix import SCALE
 
 
 def _wire(t=0.0):

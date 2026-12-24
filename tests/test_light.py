@@ -1,15 +1,11 @@
 """The lamp (host/machine/light.py): a level 0-1 as the wire's per mille, and the emulated G474 (the same C core as the board) answering through the whole path."""
 
-import os
-
 import pytest
 
 from host.contract import verbs
 from host.machine import fan, light
 from host.machine.absent import AbsentMachine
 from tests.emufix import cold_fixture
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
 def test_a_level_is_sent_as_its_duty_per_mille():

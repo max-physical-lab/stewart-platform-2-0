@@ -13,7 +13,7 @@ from host.cal.calstore import CalStore
 from host.rules.applied import APPLY_NEXT
 from host.served.realsession import Session
 from host.session import machsel
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 from tests.livestub import live_stub
 from tests.realws import emu_server, next_msg, pumping, run, until
 
@@ -41,7 +41,7 @@ def write(path) -> None:
 def open_session(path) -> Session:
     return Session.open(
         machsel.parse("emu"),
-        scale=0.25,
+        scale=SCALE,
         calib_path=str(path),
         emu=powered({"plant": "crude", "seed": 3}),
         prepare=False,

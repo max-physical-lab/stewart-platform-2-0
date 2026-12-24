@@ -17,8 +17,8 @@ from plant.plant import ASSETS
 from hw.camera import CameraSpec
 from host.emu.camwire import TRUTH
 from host.emu.process import launch
+from tests.emufix import SCALE
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_real_emu.py)
 SPAN = 2.0  # plant s of frames measured, after SETTLE
 SETTLE = 0.5  # plant s for the set-down ball to come to rest
 
