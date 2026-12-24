@@ -146,6 +146,14 @@ def test_a_target_nudged_on_the_way_does_not_send_it_past() -> None:
         assert p[:, 0].max() < 84.6, (t, p[:, 0].max())
 
 
+@pytest.mark.parametrize("target", [(0.0, 60.0), (0.0, -105.0), (105.0, -40.0)])
+def test_a_target_across_the_motion_is_gone_on_to_as_well(target) -> None:
+    """The split toward the target alone leaves the axis the point rolls along too little to stop with: no such way stays on the plate."""
+    law, way = _halfway((105.0, 0.0), 0.4)
+    here = way.at(0.4)
+    assert np.allclose(np.concatenate(_tell(law, 0.4, target, here[0]).at(0.0)), np.concatenate(here), atol=1e-6)
+
+
 def test_targets_told_on_the_way_never_send_it_out_past_the_limit() -> None:
     """Targets on the rim of the reach, each told at any time on the way to the one before, the ball a little off the way. One that would go too far
     out is not walked: that way starts at the ball, on its segment."""
