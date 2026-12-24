@@ -1,3 +1,4 @@
+path-limC cmd cloud/path-ladder-check path-limC PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F14 F15 --only "camera at once, no noise,plate level" > $OUT/lim.txt 2> $OUT/err
 t1226a-lint cmd train-1226 t1226a-lint BASE=54aca3b427512b6870d6ef6994f7f6e362546c2a npm run lint
 t1226a-1 cmd train-1226 t1226a-1 uv run python -m source.cloudgreen run train-1226 --shard 1/2 -j 4 --base 54aca3b427512b6870d6ef6994f7f6e362546c2a; r=$?; for f in tests/control_*.test.mjs; do sh tools/test-one.sh $f || r=1; done; exit $r
 t1226a-2 cmd train-1226 t1226a-2 uv run python -m source.cloudgreen run train-1226 --shard 2/2 -j 4 --base 54aca3b427512b6870d6ef6994f7f6e362546c2a
