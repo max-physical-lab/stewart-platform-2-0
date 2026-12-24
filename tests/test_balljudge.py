@@ -231,3 +231,15 @@ def test_a_ball_that_never_came_to_rest_at_the_start_is_void():
 def test_nothing_seen_at_all_is_void_and_no_error():
     v = judge(program("G1", 0), [], 24.0)
     assert not v["ok"] and v["void"] is not None and v["seen_pct"] == 0.0 and v["out_mm"] is None
+
+
+def test_a_program_played_to_its_end_and_failed_is_not_void_for_what_came_after_it():
+    """A drive that trips while the ball is put down: the run made no less of its program for it, and a void run is made again."""
+    p = program("G1", 1)
+    after = "because the machine left `on`: leg 2: stall trip (0x9D)"
+    late = judge(p, ball(p, reach=2.5), p.secs, ended=after)
+    assert late["void"] is None and not late["ok"] and late["fail"]["why"] == "late", late
+    kept = judge(p, ball(p), p.secs, ended=after)
+    assert not kept["ok"] and kept["void"] == f"the program was played, then the run ended: {after}"
+    cut = judge(p, ball(p, reach=2.5), 9.0, ended=after)
+    assert not cut["ok"] and cut["void"] == f"the run ended after 9.0 of its 24 s: {after}"

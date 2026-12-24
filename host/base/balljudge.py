@@ -6,7 +6,8 @@ It reads what the camera saw and nothing else, in this order:
 2. Void: neither passed nor failed. The camera had the ball for less than SEEN_MIN of the time (up to the contact, where there is one: a ball that
    ran off unseen is not a verdict on the law), the program did not run to its end or did not ask what the level is to ask (a push not made, or too
    weak), or the ball never came to rest at the start.
-3. The mode's own marks (host/base/ballmarks.py)."""
+3. The mode's own marks (host/base/ballmarks.py). A program played to its end that missed one has failed, whatever ended the run after it; one that
+   kept them all is void when something did (a fault while the ball is put down): the machine is what has to be looked at."""
 
 from __future__ import annotations
 
@@ -56,7 +57,7 @@ def judge(
         "rail": rail,
         **asked.more,
     }
-    played = ended == "done" and secs >= p.secs - 0.05
+    played = secs >= p.secs - 0.05
     if share < SEEN_MIN:
         out["void"] = f"the camera had the ball {100 * share:.0f} % of the time (needs {100 * SEEN_MIN:g} %)"
     elif rail["first_s"] is not None:
@@ -67,6 +68,8 @@ def judge(
         out["void"] = asked.void
     elif missed := next((m for m in asked.marks if not m["ok"]), None):
         out["fail"] = {k: v for k, v in missed.items() if k != "ok"}
+    elif ended != "done":
+        out["void"] = f"the program was played, then the run ended: {ended}"
     out["ok"] = out["void"] is None and "fail" not in out
     out["checks"] = [
         _check("rail contacts", rail["contacts"], "0", not rail["contacts"]),
