@@ -34,8 +34,8 @@ NOISE_CLIP = 4.0  # × the noise: the most one frame's scatter counts (a Gaussia
 ODD_SD = 5.0  # σ: a frame this far from where the ball should be did not see it there
 
 STILL_S, STILL_V = 0.1, 8.0  # s, mm/s: a ball whose frames of so long show no more speed than this lies
-FAINT = 50.0  # mm/s²: a ball with less drag than this hardly ever lies, it turns round. So for it
-FAINT_S, FAINT_V = 0.2, 3.0  # s, mm/s: each half of so long has to show less than this
+FAINT = 50.0  # mm/s²: a ball with less drag than this is held by nothing: it shows no speed only while it turns round. One of which that is not known yet
+UNSURE_V = 3.0  # mm/s: lies once its frames show less than this twice that long
 STOPS_V = 25.0  # mm/s: a ball that the filter has faster than this does not lie
 SAYS = 0.8  # × the drag: a ball that comes to lie says that nothing pulls it, to within this
 OFF_MM, OFF_S = 0.8, 0.05  # a ball that lay rolls once a frame (4σ at least), and the line through the frames of so long, are off its place
@@ -275,18 +275,24 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
 
 
 @numba.njit(cache=True)
-def _stands(x, m, Z, t):
+def holds(x, P):
+    """Whether the ball is known to have a friction that can hold it."""
+    return x[8] - math.sqrt(P[8, 8]) >= FAINT
+
+
+@numba.njit(cache=True)
+def _stands(x, P, m, Z, t):
     """Whether a ball's last frames show no speed, and where they have it: (yes, x, y)."""
-    n, sig = int(m[COUNT]), math.sqrt(m[NOISE])
-    over, slow = STILL_S, STILL_V
-    if x[8] < FAINT:
-        over, slow = FAINT_S, FAINT_V
-        on = line(Z, n, t - over / 2, t)
-        if not math.sqrt(on[2] * on[2] + on[3] * on[3]) < slow + 1.5 * on[4] * sig < math.inf:
-            return False, 0.0, 0.0
-    on = line(Z, n, t - over, t)
-    yes = math.sqrt(on[2] * on[2] + on[3] * on[3]) < slow + 1.5 * on[4] * sig < math.inf
-    return yes, on[0] - on[2] * over / 2, on[1] - on[3] * over / 2
+    n = int(m[COUNT])
+    on = line(Z, n, t - STILL_S, t)
+    v = math.sqrt(on[2] * on[2] + on[3] * on[3])
+    if holds(x, P):
+        yes = v < STILL_V + 1.5 * on[4] * math.sqrt(m[NOISE]) < math.inf
+    else:
+        was = line(Z, n, t - 2 * STILL_S, t - STILL_S)
+        v = max(v, math.sqrt(was[2] * was[2] + was[3] * was[3]))
+        yes = v < UNSURE_V and max(on[4], was[4]) < math.inf and x[8] + math.sqrt(P[8, 8]) >= FAINT
+    return yes, on[0] - on[2] * STILL_S / 2, on[1] - on[3] * STILL_S / 2
 
 
 @numba.njit(cache=True)
@@ -305,7 +311,7 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)
     if x[2] * x[2] + x[3] * x[3] >= STOPS_V * STOPS_V:
         return
-    yes, px, py = _stands(x, m, Z, t)
+    yes, px, py = _stands(x, P, m, Z, t)
     if yes:
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0

@@ -10,7 +10,7 @@ balancer turns the plate about the point where its rotation leaves the ball alon
 - g, the pull of the place it is at: the level of the plate, and the ball itself, which is not round (a tennis ball's felt pulls it up to 350 mm/s² one way
   here and another way 5 mm on; hw/ball.py `relief`). So it changes with the way rolled and not with time, as a Matérn-3/2 process of `uneven` mm/s² over
   `uneven_mm` about the level d; J is its slope along the plate. A filter that lets one bias drift with time instead has to choose between lagging behind it
-  in motion and reading noise at rest (main's until 12-25: its bias was off by as much as the whole pull while the ball moved).
+  in motion and reading noise at rest: one of 500 mm/s² per √s is off by as much as the whole pull while a tennis ball moves (tests/test_ballfilter.py).
 - f, the drag of its rolling, which turns with the way it goes: kept apart from g, since it turns at once when the ball does.
 - c, by how much the ball feels a tilt more than one of the host's k.
 
@@ -132,7 +132,8 @@ class BallKF:
 
     def state(self) -> dict:
         """Now: `ok`, whether there is a ball; `level` (mm/s²; (2,)), the pull of the plate that the host takes for level. With a ball also its position and
-        velocity (mm, mm/s), whether it `lies`, the `pull` of the place it is at and its `drag` (mm/s²), `bias` (both together: what of its acceleration a
+        velocity (mm, mm/s), whether it `lies`, the `pull` of the place it is at and its `drag` (mm/s²), whether that is known to be enough
+        that it `holds` the ball, `bias` (both together: what of its acceleration a
         ball rolling so does not owe to the tilt), `sigma` (1σ of the position) and when it was `seen` last."""
         if (x := self.x) is None:
             return {"ok": False, "level": self._level[:2].copy()}
@@ -143,6 +144,7 @@ class BallKF:
             "lies": self.lies,
             "pull": x[4:6].copy(),
             "drag": float(x[8]),
+            "holds": bool(kfkernel.holds(x, self._P)),
             "bias": x[4:6] - x[8] * x[2:4] / math.hypot(x[2], x[3], kfkernel.SLOW),
             "level": x[6:8].copy(),
             "sigma": math.sqrt(self._P[0, 0]),

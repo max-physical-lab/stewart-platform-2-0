@@ -36,14 +36,16 @@ Without a ball (none yet, or a lost one forgotten) the plate goes to where a bal
 - where it is to rest (`_stays`: it lies within NEAR_MM of there, or rolls so slowly that its drag stops it there) it is left to its friction: u = −pull, the
   tilt under which nothing pulls it. The plate stands still, and what is not known of the pull is held by the friction as long as it is less;
 - anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose; never so hard that the plate could not
-  take it back before the ball is past (`_most`). Loose, it has the speed of a tilt that has just sufficed.
+  take it back before the ball is PAST_MM past (`_most`). Loose, it has the speed of a tilt that has just sufficed;
+- while no camera frame shows it (BLIND_S) it is left alone wherever it is: a push would go on growing on a ball long loose.
 
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
 (set_path, control/reference.py). Each says where the ball is to be, r(τ), with its speed ṙ and acceleration r̈: e = p − r(τ), and the velocity is relative
 to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
 s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
 A way to a point is there for the ball, not the other way round: its clock slows down for a ball that is BEHIND_MM[0] behind and stands at BEHIND_MM[1], so
-one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own, and waits for nobody.
+one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own and a throw
+its speed: they wait for nobody.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -75,6 +77,8 @@ BEHIND_MM = (5.0, 15.0)  # mm: how far behind its way a ball is when the way beg
 NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test of points asks for 10, control/balltests.py)
 STOP_MM, STOP_V = 5.0, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
 PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
+PAST_MM = 25.0  # mm: how far past its place a ball may roll that the push has let go
+BLIND_S = 0.1  # s: a ball that lay when it was last seen, longer ago than this, may have come loose since
 
 
 @dataclass(frozen=True)
@@ -302,7 +306,7 @@ class Balancer:
         if way is None:
             return self.r, none, none, none, none
         goes = 1.0
-        if not isinstance(way, Path):
+        if not way.thrown and not isinstance(way, Path):
             r, rd, _ = way.at(t - self.way_t0)
             if (speed := math.hypot(rd[0], rd[1])) > 1.0:
                 goes = 1.0 - _between(float((r - est["pos"]) @ rd) / speed, *BEHIND_MM)
@@ -314,6 +318,8 @@ class Balancer:
     def _stays(self, e: NDArray[np.float64], est: dict) -> bool:
         """Whether a ball `e` off its target, on no way, is where its friction may have it (the module docstring). What rolls goes on at its speed while the
         plate still turns, then its drag stops it."""
+        if not est["holds"]:
+            return False
         if est["lies"]:
             return math.hypot(e[0], e[1]) <= NEAR_MM
         v = est["vel"]
@@ -321,10 +327,19 @@ class Balancer:
         e = e + v * (self.lag + 1 / self.omega + speed / (2 * max(est["drag"], 1.0)))
         return speed < STOP_V and math.hypot(e[0], e[1]) <= STOP_MM
 
-    def _most(self, d: float, est: dict) -> float:
-        """mm/s²: the hardest push toward its place on a ball that lies `d` mm off it. Let go under a net pull a that the plate then takes back at its rate
-        bound w, a ball rolls 2/3·a³/w² before it stands: no farther than NEAR_MM past."""
-        return est["drag"] + (1.5 * self.w_cap**2 * (d + NEAR_MM)) ** (1 / 3)
+    def _past(self, a: float, late: float) -> float:
+        """mm a ball rolls that comes loose under a net pull a, which the plate begins to take back `late` s after, at its rate bound."""
+        w, v = self.w_cap, a * late
+        s = (a + math.sqrt(a * a + 2 * w * v)) / w  # s more, until it stands
+        return v * late / 2 + (v + (a / 2 - w * s / 6) * s) * s
+
+    def _most(self, d: float, age: float, est: dict) -> float:
+        """mm/s²: the hardest push toward its place on a ball that lies `d` mm off it, last seen `age` s ago: under more it would go farther than PAST_MM past."""
+        late, lo, hi = age + self.lag + 2 / self.omega, 0.0, self.a_cap
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if self._past(mid, late) < d + PAST_MM else (lo, mid)
+        return est["drag"] + lo
 
     def _want(self, t: float, dt: float, est: dict) -> np.ndarray:
         """u, the tilt the law wants from an estimate (inside the cap's disk)."""
@@ -332,16 +347,16 @@ class Balancer:
         r, rd, f0, f1, f2 = self._led(t, dt, est)
         e, b, K = est["pos"] - r, est["bias"], self.K
         assert K is not None  # (shaped: __call__)
-        held = est["lies"]
-        if self.way is None and self._stays(e, est):
+        held, age = est["lies"], max(t - est["seen"], 0.0)
+        if (self.way is None and self._stays(e, est)) or (held and age > BLIND_S):
             self.push = 0.0
             return _clip(-est["pull"], self.a_cap)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
-        if not held:
+        if not held or (self.way is not None and self.way.thrown):
             self.push = 0.0
         elif (d := math.hypot(e[0], e[1])) > 0:
             self.push += PUSH * _between(d, *BEHIND_MM) * dt
-            u = _clip(u - self.push * e / d + b, self._most(d, est)) - b
+            u = _clip(u - self.push * e / d + b, self._most(d, age, est)) - b
         return _clip(u, self.a_cap)
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
