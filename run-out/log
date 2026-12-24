@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: KILLED by 'ests/test_camera_train.py'
+  a camera broken before its first frame is said opening | fast: KILLED by 'tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening'
+  an open given up is said to be over in a later step | fast: KILLED by 'tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[None]'
+  a stale frame of a closed connection is taken | fast: survived | emu: survived | mine: KILLED by 'ests/test_camera_train.py'
+  a trial that runs loses its camera when its start is over | fast: KILLED by 'tests/test_balance_start.py::test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera'
