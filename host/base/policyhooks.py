@@ -34,6 +34,13 @@ class Targets(Protocol):
 
 
 @runtime_checkable
+class Follows(Protocol):
+    """A policy that says which path the ball is led along now (control/reference.py Path; None: none)."""
+
+    path: Any
+
+
+@runtime_checkable
 class Throws(Protocol):
     """A policy that can take the ball through a point at a velocity (mm, mm/s) and let go of it there."""
 
