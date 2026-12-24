@@ -1,0 +1,4 @@
+rc=0 30s test_what_a_supply_cut_while_the_ball_is_put_down_leaves
+rc=1 30s test_what_a_break_while_the_ball_is_put_down_leaves
+rc=1 36s test_a_balance_over_a_balance_leaves_no_hold_on_the_camera
+rc=1 78s test_a_break_while_it_is_certified_refuses_it_with_the_reason_and_the_next_one_runs

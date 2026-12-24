@@ -1,0 +1,98 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:25:57.084+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+
+over a trial: 1 verdicts of 2 trials
+
+over a trial: ended 'done', the first's hold let go False, wants 1, state live
+after camd broke: state dead, refusals ['camera is dead'], look {'why': 'RuntimeError: camera stopped: camd closed the socket'}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+__________ test_a_balance_over_a_balance_leaves_no_hold_on_the_camera __________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7f9bc90b1fd0>
+
+    def test_a_balance_over_a_balance_leaves_no_hold_on_the_camera(capsys):
+        async def body(b: Bench):
+            first = await b.balance(60)
+            await until(lambda: b.s.host.t > first.t0 + 4.0, 60)
+            hold = b.live.trials.camera
+            second = await b.balance(4)
+            assert second is not first
+            t = await b.ended()
+            time.sleep(1.0)
+            more = [m for m in b.told if m["type"] == "trial"]
+            with capsys.disabled():
+                print(f"\nover a trial: {len(more)} verdicts of 2 trials")
+                print(f"\nover a trial: ended {t['ended']!r}, the first's hold let go {hold.done}, wants {b.rs.sensor.wants}, state {b.rs.state}")
+            b.camd.drop()
+            await until(lambda: b.camd.subscribers == 0, 5)
+            time.sleep(0.5)
+            with capsys.disabled():
+                print(f"after camd broke: state {b.rs.state}, refusals {b.why_not()}, look {realball.ball(b.s) if b.rs.fault else None}")
+            assert b.rs.sensor.wants == 0 and b.rs.state == "idle" and not b.why_not(), (b.rs.report(), b.why_not())
+    
+>       bench(body, Camd())
+
+tests/test_camera_life_emu.py:214: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_camera_life_emu.py:91: in bench
+    run(go(), 600)
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_camera_life_emu.py:87: in go
+    await body(Bench(ws, live, camd))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+b = <test_camera_life_emu.Bench object at 0x7f9b9b25ecf0>
+
+    async def body(b: Bench):
+        first = await b.balance(60)
+        await until(lambda: b.s.host.t > first.t0 + 4.0, 60)
+        hold = b.live.trials.camera
+        second = await b.balance(4)
+        assert second is not first
+        t = await b.ended()
+        time.sleep(1.0)
+        more = [m for m in b.told if m["type"] == "trial"]
+        with capsys.disabled():
+            print(f"\nover a trial: {len(more)} verdicts of 2 trials")
+            print(f"\nover a trial: ended {t['ended']!r}, the first's hold let go {hold.done}, wants {b.rs.sensor.wants}, state {b.rs.state}")
+        b.camd.drop()
+        await until(lambda: b.camd.subscribers == 0, 5)
+        time.sleep(0.5)
+        with capsys.disabled():
+            print(f"after camd broke: state {b.rs.state}, refusals {b.why_not()}, look {realball.ball(b.s) if b.rs.fault else None}")
+>       assert b.rs.sensor.wants == 0 and b.rs.state == "idle" and not b.why_not(), (b.rs.report(), b.why_not())
+E       AssertionError: ({'frames': 1677, 'found': 0, 'reanchored': 81, 'heartbeats': 0, ...}, ['camera is dead'])
+E       assert (1 == 0)
+E        +  where 1 = <vision.remote.RemoteSensor object at 0x7f9bb3d83230>.wants
+E        +    where <vision.remote.RemoteSensor object at 0x7f9bb3d83230> = <host.served.realsensor.RealSensor object at 0x7f9b80ab7c50>.sensor
+E        +      where <host.served.realsensor.RealSensor object at 0x7f9b80ab7c50> = <test_camera_life_emu.Bench object at 0x7f9b9b25ecf0>.rs
+
+tests/test_camera_life_emu.py:212: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1427 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+FAILED tests/test_camera_life_emu.py::test_a_balance_over_a_balance_leaves_no_hold_on_the_camera
+1 failed in 34.62s

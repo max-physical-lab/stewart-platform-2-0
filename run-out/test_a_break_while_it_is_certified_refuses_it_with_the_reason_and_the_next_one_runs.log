@@ -1,0 +1,130 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:25:56.012+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+F
+=================================== FAILURES ===================================
+_ test_a_break_while_it_is_certified_refuses_it_with_the_reason_and_the_next_one_runs _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f118e5b6650>
+
+    def test_a_break_while_it_is_certified_refuses_it_with_the_reason_and_the_next_one_runs(monkeypatch):
+        entered, go_on, real = threading.Event(), threading.Event(), automodes.build
+    
+        def slow_build(*a, **k):
+            mode = real(*a, **k)
+            entered.set()
+            go_on.wait(60)
+            return mode
+    
+        monkeypatch.setattr(automodes, "build", slow_build)
+    
+        async def body(b: Bench):
+            await b.send(type="mode", mode="balance", secs=5)
+            await until(entered.is_set, 120)
+            await until(lambda: b.camd.subscribers == 1, 10)
+            b.camd.drop()
+            go_on.set()
+            said = (await next_msg(b.ws, "refused", re="mode", timeout=60))["message"]
+            assert f"camera: {BROKE}: the trial is not run" in said, said
+            b.held()
+            assert b.rs.state == "idle" and b.rs.sensor.wants == 0
+            await b.balance(4)
+            assert (await b.ended())["ended"] == "done" and b.camd.opened == 2
+    
+>       bench(body, Camd())
+
+tests/test_camera_life_emu.py:144: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_camera_life_emu.py:91: in bench
+    run(go(), 600)
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_camera_life_emu.py:87: in go
+    await body(Bench(ws, live, camd))
+tests/test_camera_life_emu.py:137: in body
+    said = (await next_msg(b.ws, "refused", re="mode", timeout=60))["message"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ws = <tests.realws.Pumped object at 0x7f11733b3750>, kind = 'refused'
+timeout = 60, has = None, want = {'re': 'mode'}
+
+    async def next_msg(ws, kind, timeout=30.0, has=None, **want):
+        """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
+        receive timeout does not end a wait for a message that never comes: a test must not hang).
+    
+        A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
+        else, #952) and the event loop's longest
+        stall (the hub drops a page whose ping goes unanswered for half of its 10 s HEARTBEAT: a stall that long ends the socket, #758)."""
+        loop = asyncio.get_running_loop()
+        errors: list[str] = []
+        beat = [loop.time(), 0.0]  # the watch's last tick, the longest gap beyond it
+    
+        async def watch():
+            while True:
+                await asyncio.sleep(STALL_TICK)
+                now = loop.time()
+                beat[:] = now, max(beat[1], now - beat[0] - STALL_TICK)
+    
+        def heard() -> str:
+            stall = max(beat[1], loop.time() - beat[0] - STALL_TICK)  # (the watch may not have run since the stall)
+            said = f"; errors heard: {' | '.join(errors[-3:])}" if errors else ""
+            return f"{said}; the event loop's longest stall: {stall:.1f} s"
+    
+        async def read():
+            reason = "no message yet"  # the server's last text message: what it said before the socket ended
+            while True:
+                f = await ws.receive()
+                if (
+                    f.type != aiohttp.WSMsgType.TEXT
+                ):  # a close frame's data is its code (an int): the socket ended before the message came
+                    raise AssertionError(
+                        f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}"
+                    )
+                m = json.loads(f.data)
+                if (
+                    m.get("type") == kind
+                    and all(m.get(k) == v for k, v in want.items())
+                    and (has is None or has in m.get("message", ""))
+                ):
+                    return m
+                if (
+                    m.get("type") == "error" and m.get("fatal") and kind != "error"
+                ):  # the hub stops: no live session (its build failed)
+                    raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
+                if m.get("type") in ("error", "refused"):
+                    errors.append(f"refused: {m.get('message')}" if m["type"] == "refused" else str(m.get("message")))
+                reason = m.get("message", m.get("type"))
+    
+        watching = asyncio.ensure_future(watch())
+        try:
+            return await patient(read(), loaded(timeout))
+        except TimeoutError:
+>           raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+E           AssertionError: no refused {'re': 'mode'} within 60 s; the event loop's longest stall: 0.0 s
+
+tests/realws.py:98: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_camera_life_emu.py::test_a_break_while_it_is_certified_refuses_it_with_the_reason_and_the_next_one_runs
+1 failed in 75.44s (0:01:15)

@@ -1,0 +1,88 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:25:55.978+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+
+put-down: ended 'done' ok False, plate 6.48 deg off level, log [('camera_fault', 'RuntimeError: camera stopped: camd closed the socket')]
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_____________ test_what_a_break_while_the_ball_is_put_down_leaves ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb52b5be650>
+capsys = <_pytest.capture.CaptureFixture object at 0x7fb5406b1fd0>
+
+    def test_what_a_break_while_the_ball_is_put_down_leaves(monkeypatch, capsys):
+        _ball_off_centre(monkeypatch)
+    
+        async def body(b: Bench):
+            trial = await b.balance(4)
+            mode = cast(Balance, b.s.host.mode)
+            await until(lambda: mode.ending, 60)
+            assert trial.over(b.s.host.t) and not mode.levelled
+            b.camd.drop()
+            t = await b.ended()
+            b.held()
+            time.sleep(0.3)
+            tilt = float(np.abs(b.s.host.setpoint - mode.base)[3:5].max())
+            with capsys.disabled():
+                print(f"\nput-down: ended {t['ended']!r} ok {t['ok']}, plate {tilt:.2f} deg off level, log {b.log('camera_fault', 'watchdog_hold')}")
+            assert b.rs.state == "idle" and b.rs.sensor.wants == 0
+            assert b.log("camera_fault") == [("camera_fault", BROKE)]
+            assert t["ended"] == CUT, f"told as {t['ended']!r}, with the plate {tilt:.2f} deg off level"
+    
+>       bench(body, Camd())
+
+tests/test_camera_life_emu.py:175: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_camera_life_emu.py:91: in bench
+    run(go(), 600)
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_camera_life_emu.py:87: in go
+    await body(Bench(ws, live, camd))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+b = <test_camera_life_emu.Bench object at 0x7fb4f7faacf0>
+
+    async def body(b: Bench):
+        trial = await b.balance(4)
+        mode = cast(Balance, b.s.host.mode)
+        await until(lambda: mode.ending, 60)
+        assert trial.over(b.s.host.t) and not mode.levelled
+        b.camd.drop()
+        t = await b.ended()
+        b.held()
+        time.sleep(0.3)
+        tilt = float(np.abs(b.s.host.setpoint - mode.base)[3:5].max())
+        with capsys.disabled():
+            print(f"\nput-down: ended {t['ended']!r} ok {t['ok']}, plate {tilt:.2f} deg off level, log {b.log('camera_fault', 'watchdog_hold')}")
+>       assert b.rs.state == "idle" and b.rs.sensor.wants == 0
+E       AssertionError: assert ('dead' == 'idle'
+E         
+E         - idle
+E         + dead)
+
+tests/test_camera_life_emu.py:171: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_camera_life_emu.py::test_what_a_break_while_the_ball_is_put_down_leaves
+1 failed in 28.40s
