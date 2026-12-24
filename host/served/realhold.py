@@ -1,12 +1,16 @@
 """The served machine's hold (host/served/reallive.py RealLive.hold): the host holds where it is, in two parts. `locked` is the part under the
 runner's lock (the mode, the label, the trial's and recording's hand-over); `after` is the part after it (the
-trial's finish on its own thread, the recording's save, the watchdog's word); `watch` is the watchdog's pass that decides which hold. Functions
+trial's finish on its own thread, the recording's save, the watchdog's word); `watch` is the watchdog's pass that decides which hold. A run
+(a trial, its camera, its recording) ends here and nowhere else: `make_way` when a mode takes its place, `close` when its session goes. Functions
 over the served machine (`live`), so RealLive stays under the 500-line rule."""
 
 from __future__ import annotations
 
+from functools import partial
+import logging
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from host import jsonlog
 from host.base.linkvocab import LinkError
 from host.calrun import calcurrent
 from host.rules import zeros
@@ -20,6 +24,9 @@ from . import realmodes, realmove, realpark, realsessionrec, runfiles
 
 if TYPE_CHECKING:
     from host.rtclient.machine import Abandon
+
+_LOG = logging.getLogger("host.served.reallive")
+CLOSED = "closed"  # how a recording or a trial ended whose machine's session went (host/served/realsessionrec.py)
 
 
 def locked(live, why: str | None, stopped: bool, session=None, label: str | None = "idle", spec=None):
@@ -125,9 +132,48 @@ def _journal_unjudged(live, s) -> None:
         s.log.add("job_end_unrecorded", error=repr(e))
 
 
+def make_way(live, s, why: str, given: list) -> None:
+    """Something is about to be installed on `s` (RealLive.drive, realmodes._start: under the runner's lock, its checks passed): the run under way, if
+    any, ends for `why` as at a hold, its taps off before the next recording's go on. Its verdict and its tape are made once the lock is let go
+    (`given`: realsessionrec.handover)."""
+    if _runs(live):
+        given.append(partial(_finish, live, s, locked(live, why, False, session=s), why))
+
+
+def close(live) -> None:
+    """The live session goes (a demote, the shutdown): the session recording and the run under way end as `closed`, written with what they hold. Best
+    effort: a failure is logged, never raised, because the stop to the drives and the port's release follow."""
+    s = live.session
+    for part in (lambda: realsessionrec.finish(live, CLOSED), lambda: _close_run(live, s)):
+        try:
+            part()
+        except Exception as e:  # noqa: BLE001 (said, not raised: the docstring)
+            why = f"the session goes: ending what it records failed: {type(e).__name__}: {e}"
+            jsonlog.event(_LOG, logging.ERROR, "recording_end_failed", why)
+
+
+def _close_run(live, s) -> None:
+    with s.runner.lock:
+        end = locked(live, CLOSED, False, session=s) if _runs(live) else None
+    if end is not None:
+        _finish(live, s, end, CLOSED)
+
+
+def _runs(live) -> bool:
+    return live.trials.trial is not None or live.recs.recording is not None
+
+
 def after(live, end, why: str | None, session=None) -> None:
-    """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
+    """hold's part after the runner's lock: the end of the run (`_finish`), the watchdog's word."""
     s = live.snapshot()[0] if session is None else session
+    _finish(live, s, end, why)
+    if why is not None:
+        s.log.add("watchdog_hold", why=why)
+        live._out({"type": "error", "hold": drives_on(s), "message": f"holding: {why}"})
+
+
+def _finish(live, s, end, why: str | None) -> None:
+    """What `locked` took off (`end`): the trial's finish (its own thread), the recording's save."""
     played, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
     realmove.pin_unfinished(live.idle, moved)
     ended = played or why or "stopped"  # (a script's own end, when it had one)
@@ -149,9 +195,6 @@ def after(live, end, why: str | None, session=None) -> None:
         )
     if rec is not None:
         runfiles.save_soon(live, rec, ended)
-    if why is not None:
-        s.log.add("watchdog_hold", why=why)
-        live._out({"type": "error", "hold": drives_on(s), "message": f"holding: {why}"})
 
 
 def _keep_ball(rec, mt, bal, test: dict | None) -> None:
