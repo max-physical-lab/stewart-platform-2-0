@@ -14,6 +14,7 @@ Closing the socket unsubscribes. The first subscriber switches camd to the ball 
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import select
@@ -23,7 +24,7 @@ import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
-from core import paths
+from core import durable, paths
 
 from .camd import Busy, Camd
 from .detect import Detector, DetectorSpec
@@ -44,14 +45,13 @@ class UdsServer:
         self.subs = 0
 
     def serve(self) -> None:
-        try:
-            os.unlink(self.path)
-        except FileNotFoundError:
-            pass
-        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        srv.bind(self.path)
-        os.chmod(self.path, 0o600)
+        srv, new = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM), self.path + ".new"
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(new)
+        srv.bind(new)
+        os.chmod(new, 0o600)
         srv.listen(8)
+        durable.replace_path(new, self.path, fullsync=False)  # (at its name only now: whoever finds the file is let in)
         while True:
             conn, _ = srv.accept()
             threading.Thread(target=self._client, args=(conn,), daemon=True, name="uds").start()

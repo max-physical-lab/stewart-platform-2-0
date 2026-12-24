@@ -20,6 +20,7 @@ from host.base import lowthread
 from tests.allowance import allowed
 from tests.camd_fakes import LiveSrc
 from tests.test_camd_uds import subscribe
+from tests.waiting import holds_within
 from vision import camd, camd_http
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="QoS classes are macOS's")
@@ -136,7 +137,9 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
     before, main, got = set(threading.enumerate()), _mine(), {}
 
     def serve(d, bind, port):  # (main's last call)
-        s, rd = subscribe(str(state / "run" / "camd.sock"))
+        sock = state / "run" / "camd.sock"
+        assert holds_within(sock.exists)  # (it is opened on a thread of its own)
+        s, rd = subscribe(str(sock))
         while "k" not in json.loads(rd.readline()):  # (up to a frame: the detector's thread runs)
             pass
         threads = {t.name: t for t in threading.enumerate() if t not in before or t is threading.current_thread()}
