@@ -9,6 +9,6 @@ tr '\n' '\0' < "$OUT/ids" | xargs -0 -P"$P" -I{} sh -c '
   s=$(date +%s); timeout 900 uv run pytest -q -p no:cacheprovider -m "not timing" -s "$1" > "$OUT/$n.log" 2>&1; rc=$?
   echo "rc=$rc $(( $(date +%s) - s ))s $n" | tee -a "$OUT/results"' _ {}
 sort "$OUT/results" > "$OUT/r"; mv "$OUT/r" "$OUT/results"
-echo "== prints"; grep -hE "^(seed|states|put-down|over a trial|after camd|slow|a move over|\.?seed)|^\.?states" "$OUT"/*.log
+echo "== prints"; grep -hE "^(seed|states|put-down|over a trial|after camd|slow|put-down, the|a move over|\.?seed)|^\.?states" "$OUT"/*.log
 echo "== failures"; grep -hE "^E  " "$OUT"/*.log | cut -c1-400 | head -80
 ! grep -qv "^rc=0" "$OUT/results"

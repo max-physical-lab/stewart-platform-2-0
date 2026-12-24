@@ -33,7 +33,9 @@ def _here(tmp_path, monkeypatch):
 
 class Bench:
     def __init__(self, ws, live, camd: Camd):
-        self.ws, self.live, self.camd = ws, live, camd
+        self.ws, self.live, self.camd, self.told = ws, live, camd, []
+        say = live._out
+        live._out = lambda m: (self.told.append(m), say(m))[1]
 
     @property
     def s(self):
@@ -93,12 +95,18 @@ def bench(body, camd: Camd) -> None:
 
 def test_a_break_while_it_balances_ends_it_at_once_and_the_next_trial_runs_on_a_new_connection():
     async def body(b: Bench):
-        trial = await b.balance(60)
+        trial = await b.balance(60, record="lost")
         await until(lambda: b.s.host.t > trial.t0 + 2.0, 60)
+        out: list = []
+        say = b.live._out
+        b.live._out = lambda m: (out.append(m), say(m))[1]
         t0 = b.s.host.t
         b.camd.drop()
         t = await b.ended()
         assert t["ended"] == CUT and not t["ok"], t
+        await until(lambda: any(m["type"] == "recorded" for m in out), 120)
+        said = [(m["type"], m.get("ended", m.get("message"))) for m in out if m["type"] in ("trial", "ended", "recorded", "error")]
+        assert sorted(said) == [("ended", CUT), ("error", f"holding: {CUT}"), ("recorded", CUT), ("trial", CUT)], said
         assert b.s.host.t - t0 < 3.0
         b.held()
         assert b.log("camera_fault", "watchdog_hold") == [("camera_fault", BROKE), ("watchdog_hold", CUT)]
@@ -167,6 +175,22 @@ def test_what_a_break_while_the_ball_is_put_down_leaves(monkeypatch, capsys):
     bench(body, Camd())
 
 
+def test_what_a_supply_cut_while_the_ball_is_put_down_leaves(monkeypatch, capsys):
+    """The other faults of the same seconds, for comparison: the machine leaves `on`."""
+    _ball_off_centre(monkeypatch)
+
+    async def body(b: Bench):
+        await b.balance(4)
+        mode = cast(Balance, b.s.host.mode)
+        await until(lambda: mode.ending, 60)
+        b.s.machine.power("stop")
+        t = await b.ended()
+        with capsys.disabled():
+            print(f"\nput-down, the machine stopped: ended {t['ended']!r} ok {t['ok']}")
+
+    bench(body, Camd())
+
+
 def test_a_balance_over_a_balance_leaves_no_hold_on_the_camera(capsys):
     async def body(b: Bench):
         first = await b.balance(60)
@@ -175,7 +199,10 @@ def test_a_balance_over_a_balance_leaves_no_hold_on_the_camera(capsys):
         second = await b.balance(4)
         assert second is not first
         t = await b.ended()
+        time.sleep(1.0)
+        more = [m for m in b.told if m["type"] == "trial"]
         with capsys.disabled():
+            print(f"\nover a trial: {len(more)} verdicts of 2 trials")
             print(f"\nover a trial: ended {t['ended']!r}, the first's hold let go {hold.done}, wants {b.rs.sensor.wants}, state {b.rs.state}")
         b.camd.drop()
         await until(lambda: b.camd.subscribers == 0, 5)
