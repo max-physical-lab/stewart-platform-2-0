@@ -1,0 +1,44 @@
+{
+ "main;gov": {
+  "laws": "main;calm:near=9.5,near2=9.5",
+  "tests": "G,H,F,F2gap,G3gap",
+  "seeds": "0-19",
+  "truths": "tennis"
+ },
+ "main;gov;conf;conf:ell=3;conf:ell=3,near=8": {
+  "laws": "main;calm;calm:near=9.5,near2=9.5;calm:near=5,near2=8;calm:near=5,near2=9.5;calm:near=7,near2=9.5;calm:near=9.5,near2=9.5,keep=4",
+  "tests": "G1,G2",
+  "seeds": "0-39",
+  "truths": "tennis"
+ },
+ "conf:ell=3,near=8,e0=15,e1=5;conf:ell=6,near=8;conf:ell=1.5,near=8;conf:ell=3,tau=0.2,near=8;conf:ell=3,tau=2,near=8": {
+  "laws": "calm:near=9.5,near2=9.5,stay=0.15;calm:near=9.5,near2=9.5,stay=0.2;calm:near=9.5,near2=9.5,stay=0.35;calm:near=9.5,near2=9.5,within=3;calm:near=9.5,near2=9.5,within=5;calm:near=9.5,near2=9.5,within=6;calm:near=9.5,near2=9.5,out=3",
+  "tests": "G1,G2",
+  "seeds": "0-39",
+  "truths": "tennis"
+ },
+ "conf:ell=3,near=8,ramp=2500;conf:ell=3,near=8,ramp=400;conf:ell=3,near=8,over=0;conf:ell=3,near=8,over=15;conf:ell=3,near=8,calm=40": {
+  "laws": "calm:near=9.5,near2=9.5,ramp=500;calm:near=9.5,near2=9.5,ramp=2000;calm:near=9.5,near2=9.5,over=0;calm:near=9.5,near2=9.5,over=15;calm:near=9.5,near2=9.5,ell=2;calm:near=9.5,near2=9.5,ell=4;calm:near=9.5,near2=9.5,ell=8",
+  "tests": "G1,G2",
+  "seeds": "0-39",
+  "truths": "tennis"
+ },
+ "conf:ell=3,near=8,back=0;conf:ell=3,near=8,back=1;conf:ell=3,near=8,stay=0.15;conf:ell=3,near=8,d_in=3,d_out=4;conf:ell=3,near=8,d_in=1.5,d_out=2": {
+  "laws": "calm:near=9.5,near2=9.5,vs=15;calm:near=9.5,near2=9.5,vs=30;calm:near=9.5,near2=9.5,vs=50;calm:near=6,near2=9.5,vs=30;calm:near=9.5,near2=9.5,vs=30,sit=4;calm:near=9.5,near2=9.5,ell=4,tau=0.3;calm:near=9.5,near2=9.5,ell=4,tau=5",
+  "tests": "G1,G2",
+  "seeds": "0-39",
+  "truths": "tennis"
+ },
+ "conf:ell=3,near=8,bias_walk=250;conf:ell=3,near=8,bias_walk=1000;conf:ell=3,near=8,accel=60;conf:ell=3,near=8,e=6;conf:ell=3,near=8,v=60": {
+  "laws": "calm:near=9.5,near2=9.5,bias_walk=250;calm:near=9.5,near2=9.5,bias_walk=800;calm:near=9.5,near2=9.5,accel=60;calm:near=9.5,near2=9.5,accel=120;calm:near=9.5,near2=9.5,e=6;calm:near=9.5,near2=9.5,e=3;calm:near=9.5,near2=9.5,v=60",
+  "tests": "G1,G2",
+  "seeds": "0-39",
+  "truths": "tennis"
+ },
+ "conf:e0=15,e1=5,near=8;conf:near=8;conf:near=8,bias_walk=250;conf:ell=3,near=8,plan=0.35;conf:ell=3,near=8,bias_max=900": {
+  "laws": "calm:near=9.5,near2=9.5,plan=0.35;calm:near=9.5,near2=9.5,plan_jerk=0.25;calm:near=9.5,near2=9.5,plan_jerk=0.6;calm:near=9.5,near2=9.5,e0=8,e1=3;calm:near=9.5,near2=9.5,e0=40,e1=15;calm:near=9.5,near2=9.5,bias_max=900;calm:near=9.5,near2=9.5,meas_mm=0.3",
+  "tests": "G1,G2",
+  "seeds": "0-39",
+  "truths": "tennis"
+ }
+}
