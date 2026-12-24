@@ -1,0 +1,12 @@
+F4 tennis 5169 b8986a27413be3ba0398c8ae86f90cf4d5be42f384fbcdc74419688a55f1dc87 F4 seed 0: passed (6.2 mm rms off the path, at most 12.4 mm at 1.04 s, 39 ms behind)
+F4 rand:3 5425 5c5e7e524dea639f955e22d0de5bde488fcd3a67e5acb8a06555d7e406cf7845 F4 seed 0: passed (4.2 mm rms off the path, at most 6.2 mm at 2.12 s, 7 ms behind)
+F6 tennis 5158 82ba978a6b50d75b96b54d00f530e5ec61193afbb62887142079150c79985e30 F6 seed 0: passed (8.1 mm rms off the path, at most 12.4 mm at 1.55 s, 41 ms behind)
+F6 rand:3 5422 0c0eeb45b1cd36ce113dd2bddad0718b0052bddbd180207ef40003d6a9c5e17e F6 seed 0: passed (9 mm rms off the path, at most 11.4 mm at 6.02 s, 23 ms behind)
+G3 tennis 5170 1488cbb5ad54a36a23d31ec31aba56ee3820995fb18c5eb75cd1a7da83699a97 G3 seed 0: passed
+G3 rand:3 5417 552ab76949a6867e8ebe97a07eed6fc601ac352c7cf3213ca889b9939b61104e G3 seed 0: passed
+G5 tennis 5395 63aa87d409df59b4bb6e2da5b60a0d78ba60fc7cc36c0836dd87dad95edbd61b G5 seed 0: passed
+G5 rand:3 5671 f36151eeb24ab554e4868f33519cbd878352ea80e4c0a6bd2b1d2c0135c59a15 G5 seed 0: passed
+H3 tennis 5175 94173cc2d8b42d63ad58f116f82425127ca31e748f889b82d6458d22cb441bfa H3 seed 0: passed
+H3 rand:3 5424 0d07b467a8cdabc8b428dae9a3957209ac2f93f2b3a55476e11e7f4ffc2c00e0 H3 seed 0: passed
+H6 tennis 5171 bc2ccb93f74dc8487fbe09f061c81a4a54db909d110780a8e5bf63c8e6e2f443 H6 seed 0: pushed at 19.8 s, to 350 mm/s, the ball went 92.3 mm out and was back after 1.642 s (asked: back within 20 mm from 1.5 s on)
+H6 rand:3 5415 216237677319706a234f5905834e9e09535148cb9d89b827dab46561885e704f H6 seed 0: pushed at 19.8 s, to 345 mm/s, the ball went 100.2 mm out and was back after 1.542 s (asked: back within 20 mm from 1.5 s on)
