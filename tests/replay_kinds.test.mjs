@@ -65,6 +65,7 @@ test('how a run ended, from the host\'s own words: a fault is never told as a ru
     done: 'Finished', stopped: 'Stopped', limit: null, ended: null, off: null,
     'because the machine left `on`: fault': 'Fault', 'because the machine left `on`: stopped': 'Stopped',
     'guard trip: leg 2 current': 'Fault', 'the G474 holds after a host silence (hold 3): the motion is abandoned, and a new motion ends the hold': 'Fault',
+    'the camera stopped: camd closed the socket': 'Fault',
     'off its path by 8.4 mm, first 4.1 s in': 'Off its path by 8.4 mm', 'something else': 'Stopped early',
   };
   for (const [ended, word] of Object.entries(said)) assert.equal(endedWord(ended), word, ended);

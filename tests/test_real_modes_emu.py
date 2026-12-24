@@ -118,6 +118,35 @@ def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
     run(go(), 400)
 
 
+def test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so(tmp_path, monkeypatch):
+    """#1970: it stood in its hold, with the camera it had lost, until its own time was up."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    secs = 60
+
+    def unplugged():
+        raise OSError("camera unplugged")
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            live.stage_max = "S2"
+            a = await _enabled(c, hub, live)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": secs}))
+            await until(lambda: live.trials.trial is not None, 120)
+            s, trial = live.session, live.trials.trial
+            await until(lambda: s.host.t > trial.t0 + 1.0, 60)
+            s.runner.sensor.sensor.update = unplugged
+            t = await next_msg(a, "trial", timeout=60)
+            assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
+            assert s.host.t < trial.t0 + secs / 2 and live.trials.trial is None and s.report()["mode"] == "idle"
+            assert isinstance(s.host.mode, Hold) and s.runner.tripped is None and s.status().state == "on"
+            refused = [m["why"] for m in modegate.missing(modegate.snapshot(cast(Any, live)), "balance")]
+            assert "camera is dead: OSError: camera unplugged" in refused, refused
+            await a.close()
+
+    run(go(), 400)
+
+
 def test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     from host.emu.emucam import EmuCam  # lazy: defers numba
