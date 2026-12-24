@@ -1,13 +1,16 @@
 """The ball's breakaway and rolling resistance (plant/rolling.py): a ball laid on the plate stays put under a tilt its kinetic resistance
 alone would not hold, leaves at the breakaway slope, rolls on against the kinetic one; one that stops holds the harder the longer it has
-lain; and the kernel does it as the Python plant does. The plate stays level in the machine; the world's gravity tilts."""
+lain; one that turns back is pulled back at first (its give); its unevenness is a slope that belongs to the ball; and the kernel does it as
+the Python plant does. The plate stays level in the machine; the world's gravity tilts."""
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from hw.ball import BALLS
+from hw.ball import BALLS, Ball
+from plant import rolling
 from plant.plant import Plant
 from plant.rolling import AGE, AX, AY, STATE
 from tests.helpers import bits
@@ -15,6 +18,8 @@ from tests.helpers import bits
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
 BALL = BALLS["tennis"]
+STIFF = replace(BALL, name="stiff", give=0.0, relief=0.0)  # its hold alone
+ROUND = replace(BALL, name="round", relief=0.0)
 HOLDS = math.degrees(math.atan(BALL.breakaway / BALL.radius))
 ROLLS = math.degrees(math.atan(BALL.roll / BALL.radius))
 
@@ -31,8 +36,8 @@ def lean(p: Plant, deg: float) -> None:
         p.advance(p.t + 0.005)
 
 
-def resting(**kw) -> Plant:
-    p = Plant("tennis", **kw)
+def resting(ball: Ball = STIFF) -> Plant:
+    p = Plant(ball)
     p.advance(0.3)
     p.place_ball((0, 0))
     p.advance(p.t + 0.5)
@@ -66,7 +71,7 @@ def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope():
 
 @pytest.mark.parametrize("deg,v0", [(0.5, 120.0), (HOLDS - 0.6, 40.0), (HOLDS + 0.5, 0.0)])
 def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
-    p = Plant("tennis")
+    p = Plant(STIFF)
     p.advance(0.3)
     tilt(p, deg)
     p.place_ball((0, 0), 0.0, (v0, 0, 0))
@@ -78,7 +83,7 @@ def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
 
 def test_a_ball_that_turns_back_does_not_stay_where_it_turned():
     """REAL, hunting about its target on 12-24 (c to f): of 128 stops 124 went on within 0.1 s, the plate leaning 2 to 4 deg."""
-    p = Plant("tennis")
+    p = Plant(STIFF)
     p.advance(0.3)
     tilt(p, 2.5)
     p.place_ball((0, 0), 0.0, (-40.0, 0, 0))
@@ -90,7 +95,7 @@ def test_a_ball_that_turns_back_does_not_stay_where_it_turned():
 def test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain(lain, holds, leaves):
     """The leans at which the REAL ball left its rests: median 2.5 deg after 0.3 s, 4.2 deg after 5 s (docs/simulation.md)."""
     for deg, stays in ((holds, True), (leaves, False)):
-        p = Plant("tennis")
+        p = Plant(STIFF)
         p.advance(0.3)
         tilt(p, 0.0)
         p.place_ball((0, 0), 0.0, (30.0, 0, 0))
@@ -99,6 +104,59 @@ def test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain(lain, holds
         x0 = along(p, 0.0)[0]
         lean(p, deg)
         assert (along(p, 0.3)[0] - x0 < 0.1) is stays, deg
+
+
+def back(ball: Ball, v0: float) -> tuple[float, float]:
+    """mm: how far a ball sent off at v0 mm/s goes, and how much of it it comes back by itself."""
+    p = Plant(ball)
+    p.advance(0.3)
+    p.place_ball((0, 0), 0.0, (v0, 0, 0))
+    far = max(along(p, 0.005)[0] for _ in range(100))
+    x, _ = along(p, 0.5)
+    assert abs(along(p, 0.3)[0] - x) < 0.02  # (it rests)
+    return far, far - x
+
+
+@pytest.mark.parametrize("v0", [12.0, 60.0])
+def test_the_give_pulls_a_ball_that_stops_back(v0):
+    """REAL, the ball swinging about a target on 12-24: pulled back as by a spring, the weaker the wider it swings (docs/simulation.md)."""
+    far, some = back(ROUND, v0)
+    assert min(0.7 * far, 0.7 * BALL.give * 1e3) < some < BALL.give * 1e3
+    assert back(STIFF, v0)[1] < 0.05
+
+
+def height(p: Plant) -> float:
+    """m: the relief at the point the ball stands on (plate level), from the constants the kernel reads."""
+    s = p.d.body("ball").xmat.reshape(3, 3)
+    w = p.world.consts[0][rolling.RELIEF :].reshape(-1, rolling.ROW)
+    return float(w[:, 4] @ np.cos(w[:, :3] @ (-p.ball.radius * s[2]) + w[:, 3]))
+
+
+def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball():
+    """½m(1+k)v² + N·h stays: h read off the ball's own surface, so a force of the place on the plate would not keep it."""
+    b = replace(ROUND, name="uneven", roll=0.0, roll_s=0.0, give=0.0, relief=BALL.relief)
+    p = Plant(b)
+    p.advance(0.3)
+    p.place_ball((0, 0), 0.0, (150.0, 60.0, 0))
+    p.advance(p.t + 0.05)
+    rows = []
+    for _ in range(100):
+        p.advance(p.t + 0.004)
+        rows.append((0.5 * (1 + b.k) * np.sum((p.ball_state()["vel"][:2] / 1e3) ** 2), 9.81 * height(p)))
+    kin, pot = np.array(rows).T
+    assert np.ptp(pot) > 1e-3 and np.ptp(kin + pot) < 0.05 * np.ptp(pot)
+
+
+def test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball():
+    rng, rows = np.random.default_rng(0), []
+    for seed in range(40):
+        w = rolling.constants(replace(BALL, relief_seed=seed))[rolling.RELIEF - rolling.FS :].reshape(-1, rolling.ROW)
+        n = rng.normal(size=(50, 3))
+        n /= np.linalg.norm(n, axis=1)[:, None]
+        g = -(w[:, 4] * np.sin(n * BALL.radius @ w[:, :3].T + w[:, 3])) @ w[:, :3]
+        rows.append(np.linalg.norm(g - (g * n).sum(1)[:, None] * n, axis=1))
+    assert math.sqrt(np.mean(np.square(rows)) / 2) == pytest.approx(BALL.relief, rel=0.1)
+    assert len(rolling.constants(ROUND)) == rolling.RELIEF - rolling.FS
 
 
 def test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does():
