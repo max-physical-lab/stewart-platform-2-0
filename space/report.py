@@ -13,9 +13,7 @@ bodies share, contact inside its zone being by design; -1 otherwise), leg};
 a joint stop {kind: 'joint', leg, joint, qDeg, limitDeg, a, b, at (the joint's
 center)}; a near miss {kind, a, b, d mm, at (the gap's midpoint), pa, pb};
 contacts [{a, b, segs: flat xyz pairs}]. place: the world transform
-{R (row-major 9), t} of every part a finding names, by catalog id; a finding
-with a bearing carries its zone {leg, joint, center, dir, radial, axial} at
-the pose (contact inside it is by design). JSON has
+{R (row-major 9), t} of every part a finding names, by catalog id. JSON has
 no infinity: minClearance is null when nothing is within the margin.
 """
 
@@ -111,7 +109,6 @@ class Inspector:
             if c["kind"] == "joint":
                 x = {k: c[k] for k in ("kind", "leg", "joint", "qDeg", "limitDeg", "a", "b")}
                 x.update(at=_f(self._joint_at(st, c["leg"], c["joint"])), bearing=self.rig["chain"].index(c["joint"]))
-                x["zone"] = self._zone(st, x["leg"], x["bearing"])
             else:
                 x = {
                     "kind": c["kind"],
@@ -123,7 +120,6 @@ class Inspector:
                 }
                 if x["bearing"] >= 0:
                     x["leg"] = int(c["leg"])
-                    x["zone"] = self._zone(st, x["leg"], x["bearing"])
             collisions.append(x)
             names |= {c["a"], c["b"]}
         near = [
@@ -153,16 +149,4 @@ class Inspector:
             "near": near,
             "contacts": contacts,
             "place": place,
-        }
-
-    def _zone(self, st, leg: int, j: int) -> dict:
-        J = self.rig["legs"][leg]["joints"][j]
-        R, t = st.leg_T(leg, j)
-        w = R @ np.asarray(J["dir"], float)
-        return {
-            "leg": leg,
-            "joint": j,
-            "center": _f(R @ bearing(self.rig["legs"][leg], j) + t),
-            "dir": _f(w / np.linalg.norm(w), 6),
-            **{k: float(v) for k, v in ZONE.items()},
         }
