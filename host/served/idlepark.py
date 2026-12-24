@@ -163,14 +163,13 @@ class IdlePark:
             return {"waits_for": self.waits_for, "after_s": self._wait()}
         return {"in_s": round(max(0.0, self._wait() - (time.monotonic() - self.since))), "after_s": self._wait()}
 
-    def _in_use(self, host) -> bool:
-        """A motion, a trial, a recording, a certification or a recalibration is under way (a paused script at rest is none, nor is its recording)."""
+    def _runs(self, host) -> bool:
+        """A motion, a trial, a recording or a recalibration is under way (a paused script at rest is none, nor is its recording)."""
         live, paused = self.live, _paused(host.mode)
         return (
             not (paused or isinstance(host.mode, Hold))
             or live.trials.trial is not None
             or (live.recs.recording is not None and not paused)
-            or live.planning is not None
             or live.recal.running
         )
 
@@ -196,8 +195,9 @@ class IdlePark:
                     self._stops, self.pinned = live.stops.epoch, None
                 return
             self.unfit = None
-            working = self._in_use(s.host)
-            act = self._working(s.host) if working else self._due(s)
+            runs = self._runs(s.host)
+            working = runs or live.planning is not None
+            act = self._working(s.host, runs) if working else self._due(s)
             paused = act and _paused(s.host.mode)
             # (ended under the lock it was judged under: a resume let in after it would be accepted, then cut)
             end = live.hold_locked(LEFT_PAUSED, False, session=s, spec=sp) if paused else None
@@ -214,16 +214,26 @@ class IdlePark:
         )
         self.worker.start()  # (its own thread: the certification takes seconds at worst, and the watchdog's passes must go on)
 
-    def _working(self, host) -> bool:
-        """Something runs: the wait is over, the pin with it. -> whether it is the idle park's own move and somebody has taken the machine."""
+    def _heed_stop(self) -> None:
+        """A Stop not yet answered for pins the hold: nothing moves on its own after it."""
+        if self._stops != self.live.stops.epoch:
+            self._stops = self.live.stops.epoch
+            self.pinned, self.after = STOPPED, None
+
+    def _working(self, host, runs: bool) -> bool:
+        """Something `runs`, or a start is certified: the wait is over, and the pin with it once something runs (a start that is refused, or a
+        plan only looked at, has moved nothing). -> whether it is the idle park's own move and somebody has taken the machine."""
         live = self.live
         if (
             self.since is not None
         ):  # (the wait `after` was for is over; said while something runs, it is the next one's)
             self.since = self.after = None
         if not self._busy:  # (once, as the work begins: a Stop that ends it must not be taken for one before it)
-            self._busy, self._stops = True, live.stops.epoch
-        self.pinned = self.waits_for = None
+            self._busy = True
+            self._heed_stop()
+        if runs:
+            self.pinned = None
+        self.waits_for = None
         if not (live.started_by is None and isinstance(host.mode, realmove.Go) and host.mode.park):
             return False
         self.waits_for = leasing.holder(live)
@@ -232,9 +242,7 @@ class IdlePark:
     def _due(self, s) -> bool:
         """The hold has waited its time with nobody having it and nothing against parking."""
         self._busy = False
-        if self._stops != self.live.stops.epoch:  # (nothing moves on its own after a Stop)
-            self._stops = self.live.stops.epoch
-            self.pinned, self.after = STOPPED, None
+        self._heed_stop()
         self.waits_for = leasing.holder(self.live)
         if self.waits_for is not None:
             self.since = None
@@ -252,7 +260,9 @@ class IdlePark:
         try:
             realpark.start(self.live, None, {}, epoch)
         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
-            if self.live.stops.epoch != epoch:  # (`_working` may have taken this Stop for one before the work it saw)
+            if (
+                self.live.stops.epoch != epoch
+            ):  # (pinned now, whoever has the machine: not only once a pass sees the Stop)
                 self.pin(STOPPED)
             elif leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
                 return
