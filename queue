@@ -462,3 +462,8 @@ ts-n1 cmd cloud/tilt-speed-lab ts-n1 uv run python lab/tilt.py 'step1|bias_walk=
 ts-n2 cmd cloud/tilt-speed-lab ts-n2 uv run python lab/tilt.py 'step1|bias_walk=350;step1|bias_walk=225;today|bias_walk=225' G1,G2,G3,G5,H1,H3,H5,H6,F2,F6,F8,R 0-39 rand -j 4 -o $OUT/r.jsonl
 ts-n3 cmd cloud/tilt-speed-lab ts-n3 uv run python lab/tilt.py 'step1|bias_walk=275,u=70;step1|u=50;3,74.3,0.2|bias_walk=350' G1,G2,G3,G5,H1,H3,H5,H6,F2,F6,F8,R 0-39 tennis -j 4 -o $OUT/r.jsonl; uv run python lab/tilt.py 'step1|bias_walk=275,u=70;step1|u=50;3,74.3,0.2|bias_walk=350' R 0-39 glued -j 4 -o $OUT/r.jsonl
 ts-n4 cmd cloud/tilt-speed-lab ts-n4 uv run python lab/tilt.py 'step1|bias_walk=275,u=70;step1|u=50;3,74.3,0.2|bias_walk=350' G1,G2,G3,G5,H1,H3,H5,H6,F2,F6,F8,R 0-39 rand -j 4 -o $OUT/r.jsonl; uv run python lab/tilt.py 'today;step1' R 0-39 glued -j 4 -o $OUT/r.jsonl
+cbl-mut0 cmd cloud/cbl-probe cbl-mut0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 0 5
+cbl-mut1 cmd cloud/cbl-probe cbl-mut1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 1 5
+cbl-mut2 cmd cloud/cbl-probe cbl-mut2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 2 5
+cbl-mut3 cmd cloud/cbl-probe cbl-mut3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 3 5
+cbl-mut4 cmd cloud/cbl-probe cbl-mut4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 4 5
