@@ -4,8 +4,10 @@ were; a Stop's end says `stopped`; a journal that cannot take the intent refuses
 Stop still works; an id the journal does not hold is `not_found`."""
 
 import json
+import threading
 from typing import Any
 
+from host.cal import calhist
 from host.cal.calibrate import HOME
 from host.served import jobs
 from host.session.host import Hold
@@ -109,6 +111,46 @@ def test_a_journal_that_cannot_take_the_intent_refuses_the_move_and_a_stop_still
             assert record["status"] == "not_sent" and "unread" in record["journal"]
             await x.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state == "stopped", 10)
+            await x.close()
+
+    run(go(), 300)
+
+
+def test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing(monkeypatch):
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            x, me = await _page(c, who="client-x")
+            await until(lambda: hub.lease.holder == me)
+            await enable_on(x, live, 30)
+            sent = _sent(live)
+            real, saving, saved = calhist.append_log, threading.Event(), threading.Event()
+
+            def slow(path, row):
+                if row["event"] == "intent":
+                    saving.set()
+                    saved.wait(30)
+                real(path, row)
+
+            monkeypatch.setattr(calhist, "append_log", slow)
+            monkeypatch.setattr(jobs, "INTENT_WAIT_S", 30.0)
+            for end, why in (
+                ({"type": "mode", "mode": "idle"}, "superseded by mode idle"),
+                ({"type": "power", "action": "release"}, "superseded by release"),
+            ):
+                saving.clear()
+                saved.clear()
+                await x.send_str(json.dumps(_move(Z0 + 4)))
+                await until(saving.is_set, 90)
+                watch = live.planning
+                await x.send_str(json.dumps(end))
+                await until(lambda w=watch: w.stopped, 10)
+                saved.set()
+                refused = await next_msg(x, "refused", re="move", timeout=30)
+                assert refused["message"] == f"not run: {why}"
+                record = live.jobs.record(refused["job"])
+                assert (record["status"], record["reason"]) == ("not_sent", f"not run: {why}")
+            await until(lambda: live.session.status().state != "on", 30)  # (the Release itself ran)
+            assert not sent
             await x.close()
 
     run(go(), 300)
