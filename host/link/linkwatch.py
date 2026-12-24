@@ -8,21 +8,17 @@ minutes, one leg or all six went silent first, or the board had rebooted).
                   never saw): the reset cause (wire.RESETS) and the uptime
   `follow_diag`   what the board read of the drive that stopped following F5 (#1866, #341): one row a diagnosis, every register with its status
                   and times (`diag_row`)
-  `fault_snapshot` the moment the G474 enters `fault` or the link is lost: the last HEALTH rows at full rate (TAIL_S) and the
-                  minutes before at 1 Hz (TREND_S), the status and the link counters (the bytes around the event are in the raw log, at its `t`)
+On the real machine every HEALTH frame between the lines is in the raw log (host/base/eventlog.py `read_raw`).
 Rows are plain dicts of numbers (a log line is read with grep and jq, not with this code). Nothing here raises into the link."""
 
 from __future__ import annotations
 
 import math
-from typing import Callable
 
 from host.base.linkvocab import DIAG_ENDS, DIAG_HOLDS, RATIO, DiagRead, FollowDiag
 from host.link import wire
 
 BASELINE, MIN_GAP = 60.0, 1.0  # s between `health` lines at least / at most
-TAIL_S, TREND_S = 10.0, 300.0  # s of HEALTH kept at full rate / at 1 Hz in a snapshot
-SNAP_GAP = 5.0  # s: snapshots closer than this to the last are one event (a flapping link would write a hundred)
 CUMULATIVE = (
     "f5_deferred",
     "f5_clipped",
@@ -38,10 +34,9 @@ CUMULATIVE = (
 )  # asks / misses move all the time; down: None on an older layout (#519); tgt: the TARGET drops (#1158)
 
 
-def row(t: float, m: wire.HealthMsg) -> dict:
-    """One HEALTH frame as numbers: host link s, then what it said."""
+def row(m: wire.HealthMsg) -> dict:
+    """What one HEALTH frame said, as numbers."""
     return {
-        "t": round(t, 3),
         "seq": m.seq,
         "f5_deferred": m.f5_deferred,
         "f5_clipped": m.f5_clipped,
@@ -158,14 +153,11 @@ def _key(m: wire.HealthMsg) -> tuple:
 
 
 class LinkWatch:
-    def __init__(self, log, health: Callable[[], list], stats: dict | Callable[[], dict]):
-        """`health()`: the link's [(t, HealthMsg)], oldest first (RtMachine.health: takes `_health_lock`, so never call this holding it)."""
-        self.log, self.health, self.stats = log, health, stats
+    def __init__(self, log):
+        self.log = log
         self.last: wire.HealthMsg | None = None
         self.last_key: tuple | None = None
         self.last_log = -math.inf
-        self.last_snap = -math.inf
-        self.snaps = 0
         self.last_diag: tuple[int, float] | None = None  # (n, t) of the last diagnosis logged
 
     def connected(self) -> None:
@@ -186,7 +178,7 @@ class LinkWatch:
             key = _key(m)
             if (key != self.last_key and now - self.last_log >= MIN_GAP) or now - self.last_log >= BASELINE:
                 self.last_key, self.last_log = key, now
-                self.log.add("health", **{k: v for k, v in row(now, m).items() if k != "t"})
+                self.log.add("health", **row(m))
         except Exception as e:  # noqa: BLE001 observing must never take the link down
             self.log.add("linkwatch_error", where="on_health", error=repr(e))
 
@@ -199,24 +191,3 @@ class LinkWatch:
                 self.last_diag = (m.n, m.t)
         except Exception as e:  # noqa: BLE001 logged in the link log
             self.log.add("linkwatch_error", where="on_diag", error=repr(e))
-
-    def snapshot(self, kind: str, **why) -> None:
-        """The G474 entered fault / the link was lost: write what explains it. Not under the link's lock (health() takes it)."""
-        try:
-            now = self.log.clock.now()
-            if now - self.last_snap < SNAP_GAP:
-                self.log.add("fault_snapshot_skipped", cause=kind, since_last=round(now - self.last_snap, 2))
-                return
-            self.last_snap = now
-            self.snaps += 1
-            rows = self.health()
-            tail = [row(t, m) for t, m in rows if now - t <= TAIL_S]
-            trend, last_sec = [], -math.inf
-            for t, m in rows:
-                if TAIL_S < now - t <= TREND_S and t - last_sec >= 1.0:
-                    trend.append(row(t, m))
-                    last_sec = t
-            snap = self.stats() if callable(self.stats) else dict(self.stats)
-            self.log.add("fault_snapshot", cause=kind, **why, health_tail=tail, health_trend=trend, link=snap)
-        except Exception as e:  # noqa: BLE001 logged in the link log
-            self.log.add("linkwatch_error", where="snapshot", error=repr(e))
