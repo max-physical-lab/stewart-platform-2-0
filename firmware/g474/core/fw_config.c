@@ -66,6 +66,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         fw_port p = f->port;
         fw_bus saved[FW_NB];
         uint32_t offs = f->bus_fault_n;
+        fw_diagrec dg = f->dg;
         bool unpowered = f->unpowered;
         unsigned fresh = 0; /* by the new leg numbers: what is waited out is a physical drive (its address), and a CONFIG may give its address to another leg */
         double up_at = f->up_at, heard[FW_N], en[FW_N], by[FW_N], ref[FW_N];
@@ -94,6 +95,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
             f->bus[k].quiet_until = saved[k].quiet_until;
         }
         f->bus_fault_n = offs;
+        f->dg = dg; /* the last diagnosis and its count are the board's: fw_app.c tells a new one from the last one sent by the count, and this one may still wait for the port */
         f->unpowered = unpowered; /* what the supply's switch said is the switch's, not the wiring's (fw_supply): the drives it powered are fresh still */
         f->fresh_mask = f->reboot_mask = fresh;
         f->up_at = up_at;
