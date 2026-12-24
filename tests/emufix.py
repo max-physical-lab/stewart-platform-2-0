@@ -3,12 +3,14 @@
 One owner for the `Session.open` arguments, so a test module keeps only the fixture scope it needs (`SCALE` is the emulator's time scale)."""
 
 import contextlib
+import math
 import os
 from collections.abc import Iterator
 
 import numpy as np
 import pytest
 
+from host.rtclient.protocol import BOARD_STATES
 from host.safety.accel import guard_readings
 from host.safety.lastpose import Keeper
 from host.served.realsession import Session
@@ -63,19 +65,20 @@ def booted_session(scale: float = SCALE) -> Session:
     return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"booted": True, "seed": 3}))
 
 
-class _SentWithStatus(list):
-    """The runner's sent log (`set_recording`'s sink: `append((t, q))` per tick), each row kept with the machine's status as it is
-    appended: (q sent, the reads, the board state)."""
+class _SentTicks(list):
+    """Ticks of the daemon's tape, each as (q, the reads, the board state) of that tick, and in `times` its time (host link s)."""
 
     def __init__(self, machine) -> None:
         super().__init__()
         self.machine = machine
-        self.times: list[float] = []  # each row's tick time (link s), as the runner logs it
+        self.times: list[float] = []
 
-    def append(self, row) -> None:
-        st = self.machine.status()
-        self.times.append(float(row[0]))
-        super().append((np.array(row[1], float), st.q.copy(), st.state))
+    def take(self, samples) -> None:
+        for x in samples:
+            t = self.machine.host_time(x.link_s)
+            if math.isfinite(t):  # (a tick with no host time is not kept, as the runner keeps none: #1327)
+                self.append((np.array(x.q_cmd, float), np.array(x.q_read, float), BOARD_STATES.get(x.board_state)))
+                self.times.append(t)
 
 
 def commanded_accel(rows) -> list[float]:
@@ -94,17 +97,23 @@ def commanded_accel(rows) -> list[float]:
 
 @contextlib.contextmanager
 def sent_with_status(s: Session) -> Iterator[list]:
-    """The crank angles the session's runner sends while the block runs, each as (q, reads, state), through the runners' own recording
-    seam (`set_recording`, the one host/served/realrecord.py uses): the Python runner logs each tick it sends, RtRunner each tick of the
-    daemon's tape, so a test records either runner alike and never wraps `machine.send`, which the daemon's machine does not play (#1284,
-    #1490). The state and reads are the machine's latest as the row is logged: on RtRunner the tape's rows arrive in batches, so that
-    status can lag the tick it is kept with by up to a batch."""
-    rows = _SentWithStatus(s.machine)
-    s.runner.set_recording(rows)
+    """Every tick of the daemon while the block runs, each as (q, reads, state), all three from the tick's own tape row. The machine's newest
+    status is no substitute: it comes on a stream of its own and can be a tick ahead of the rows it arrives with, so the last tick before the
+    board is on would be kept as an on one. That tick sent nothing: with the board not on, q is the engine's angle before the trim
+    (host/rtclient/protocol.py TapeSample.q_cmd), which is off the reads by the calibrated zero. Beside the runner's tap, which it leaves in
+    place."""
+    rows, runner = _SentTicks(s.machine), s.machine.on_tape_cb
+
+    def tap(samples) -> None:
+        if runner is not None:
+            runner(samples)
+        rows.take(samples)
+
+    s.machine.on_tape_cb = tap
     try:
         yield rows
     finally:
-        s.runner.set_recording(None)
+        s.machine.on_tape_cb = runner
 
 
 def restart_keeper(s) -> None:
