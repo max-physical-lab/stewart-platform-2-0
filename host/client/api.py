@@ -335,7 +335,7 @@ class Client:
         )
         with self._cv:
             if (r := refusal()) is not None:
-                raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"))
+                raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"), job=r.get("job"))
         if until is not None and not done:
             raise TimeoutError(f"{msg} did not take effect within {timeout:g} s")
 
