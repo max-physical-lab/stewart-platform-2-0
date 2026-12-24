@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sys
+import uuid
 
 from control.balltests import SECS, START_S
 
@@ -164,16 +165,24 @@ PUT_DOWN_S = 10.0  # s from a trial's end to its verdict, at most: the ball is b
 
 def run_trial(c: Client, msg: dict, timeout: float) -> dict:
     """A timed trial (`mode balance --secs`) or a ball test (`--test`): holds the lease until it ends, prints its verdict and checks, the ball's score as
-    the hub measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked."""
-    mark, rec = len(c.trials), msg.get("record")
+    the hub measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked. The hub says every trial's verdict to every client
+    (the one this start replaced, another client's), so its own is told by the id the command gave."""
+    rec, mine = msg.get("record"), uuid.uuid4().hex
+    mark = len(c.trials)
+
+    def own() -> list[dict]:
+        return [
+            t for t in c.trials[mark:] if t.get("id", mine) == mine
+        ]  # (no `id` at all: a hub older than this client)
+
     lasts = float(msg["secs"]) if "secs" in msg else START_S + SECS
     wait = lasts + PUT_DOWN_S + max(timeout, 180.0)  # (the way home is certified first)
-    c.command(msg, lambda: len(c.trials) > mark, wait)
+    c.command({**msg, "id": mine}, lambda: bool(own()), wait)
     c.wait_for(
         lambda f: f["host"]["mode"] != "balance", SETTLE_S
     )  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)
     c.let_go()
-    trial = dict(c.trials[mark])
+    trial = {k: v for k, v in own()[0].items() if k != "id"}
     out: dict = {"trial": trial, "score": trial.pop("score", None)}
     if recorded := attach_recording(
         c, out, rec, timeout
