@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+today-R-tennis-13.npz swing 0.00 deg at 0.45 Hz, ball 9.4 / 9.1 mm
+today-R-tennis-14.npz swing 0.00 deg at 0.45 Hz, ball 2.4 / 2.2 mm
+today-R2-tennis-13.npz swing 0.00 deg at 0.45 Hz, ball 3.8 / 3.5 mm
+today-R2-tennis-14.npz swing 0.00 deg at 0.45 Hz, ball 2.4 / 2.2 mm
+today-R3-tennis-13.npz swing 0.00 deg at 0.45 Hz, ball 3.0 / 2.8 mm
+today-R3-tennis-14.npz swing 0.00 deg at 0.45 Hz, ball 2.4 / 2.2 mm
+today-R4-tennis-13.npz swing 0.00 deg at 0.45 Hz, ball 3.2 / 2.9 mm
+today-R4-tennis-14.npz swing 0.00 deg at 0.45 Hz, ball 2.5 / 2.2 mm
+runs 8: swing > 2 deg in 0, > 1 deg in 0, > 0.5 deg in 0; swing p50 0.00 max 0.00 deg; ball 99 % p50 2.7 max 9.4 mm, median off p50 2.5 max 9.1 mm
