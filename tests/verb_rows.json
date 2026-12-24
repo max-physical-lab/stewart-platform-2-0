@@ -175,7 +175,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); with the drives already off (after `park`, say) it is refused `not while off`: the machine is as released as it gets"
+    "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); the lease holder's, and outside a fault not while a crank moves (`moving`); with the drives already off (after `park`, say) it is a success that sends nothing"
   },
   {
     "type": "power",
@@ -190,7 +190,7 @@
     "stop": true,
     "power": "any",
     "args": {},
-    "summary": "brake and hold (every page's, never refused here)"
+    "summary": "brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)"
   },
   {
     "type": "power",
@@ -404,7 +404,7 @@
       "dry?": "bool",
       "after?": "num"
     },
-    "summary": "Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable` and go on (a trial and a script go home first). Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
+    "summary": "Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (a `power release` then is a success that sends nothing); to use it again `power enable` and go on (a trial and a script go home first). Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
     "bounds": {
       "speed": [
         0.0,
