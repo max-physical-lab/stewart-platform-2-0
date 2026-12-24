@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.served import realmodes, realmove
+from host.served import jobs, realhold, realmodes, realmove
 from host.served.realsensor import RealSensor
 from tests.certify_support import CTX, TWIN_RIG, balance_live
 
@@ -35,6 +35,66 @@ def test_a_move_a_balance_replaces_keeps_that_as_its_reason(monkeypatch):
     s.host.mode = go
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.session.host.mode[0] == "built" and go.cut == "a balance trial took its place"
+
+
+def _over_a_move(monkeypatch, tmp_path):
+    """(a stub hub whose host still has a Move's Go, its job's id, `start`): the Balance start that finds it."""
+    live, _ = balance_live(monkeypatch, [])
+    live.jobs, go = jobs.Journal(tmp_path / "jobs.jsonl"), realmove.Go(SimpleNamespace(T=1.0))
+    job = live.jobs.intent(go, {"page": "page", "role": "agent"}, [0.0] * 6, "d", False)
+    live.jobs.placed(go, live.session)
+    live.session.host.mode = go
+    return live, go, job
+
+
+def _refuse(why: str):
+    def refuse(*a, **k):
+        raise ValueError(why)
+
+    return refuse
+
+
+@pytest.mark.parametrize(
+    "last, why",
+    [
+        ("the install's look", "not on"),
+        ("the drive gate", "doubted"),
+        ("a target", "this mode has no target"),
+        ("the way home's rebase", "no next tick"),
+    ],
+)
+def test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_reason(monkeypatch, tmp_path, last, why):
+    """What a trial that never took the machine would have replaced is not what ended the Move: its Go goes on and its journal says so."""
+    live, go, job = _over_a_move(monkeypatch, tmp_path)
+    msg = {"type": "mode", "mode": "balance"}
+    if last == "the install's look":
+        live.session.require_on = lambda *a, settle=False, **k: None if settle else _refuse("not on")()
+    elif last == "the drive gate":
+        monkeypatch.setattr(
+            realmodes.zerogate, "drive_gate", lambda live, installing=False, **k: "doubted" if installing else None
+        )
+    elif last == "a target":
+        p = realmodes.Plan(realmodes.Request("balance", 20.0, 1.0, None, "home", at=(1.0, 2.0)), "s", 1.0)
+        monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
+        monkeypatch.setattr(realmodes, "check_reach", lambda *a: None)  # (the stub plant has no plate)
+    else:
+        monkeypatch.setattr("host.session.automodes.rebase", _refuse("no next tick"))
+    with pytest.raises(ValueError, match=why):
+        realmodes.start(live, "page", msg)
+    realhold.ended_unjudged(live)
+    assert live.session.host.mode is go and go.cut is None and live.jobs.record(job)["status"] == "running"
+
+
+def test_a_balance_that_fails_just_after_its_install_leaves_no_move_running_in_the_journal(monkeypatch, tmp_path):
+    live, go, job = _over_a_move(monkeypatch, tmp_path)
+    live.start_trial = _refuse("a Stop came")
+    live.hold = lambda *a, **k: setattr(live.session.host, "mode", "held")
+    with pytest.raises(ValueError, match="a Stop came"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.session.host.mode == "held", "a Balance with no trial drove on"
+    realhold.ended_unjudged(live)
+    record = live.jobs.record(job)
+    assert record["status"] == "ended" and record["evidence"][-1]["why"] == "a balance trial took its place"
 
 
 def test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the_way_was_planned(monkeypatch):

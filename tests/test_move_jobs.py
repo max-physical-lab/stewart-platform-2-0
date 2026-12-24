@@ -35,7 +35,7 @@ def _intent(j: jobs.Journal, go=None, target=TARGET) -> Go:
     return go
 
 
-def _status(j: jobs.Journal, job: str) -> str:
+def status_of(j: jobs.Journal, job: str) -> str:
     return j.record(job)["status"]
 
 
@@ -44,9 +44,9 @@ def _id(of: Go | jobs.JobRefused) -> str:
     return of.job
 
 
-def _mover(monkeypatch, tmp_path, drive):
+def mover(monkeypatch, tmp_path, drive=None):
     """A RealLive (its own constructor) whose move plans at once (no certification worker), with its journal at tmp_path/jobs.jsonl and
-    `drive` for its install: (live, what it told its page)."""
+    `drive` for its install (None: its own): (live, what it told its page)."""
     p = SimpleNamespace(signature="sig", rig=rig(), rate=1.0, home=home())
     host = host_stub(trim_frozen=False, mode=None, setpoint=p.home.copy())
     machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
@@ -64,7 +64,7 @@ def _mover(monkeypatch, tmp_path, drive):
     monkeypatch.setattr(
         realmove, "ask", lambda worker, name, start, target, *a, **k: Plan(start, target, 1.0, 1.0, None)
     )
-    monkeypatch.setattr(live, "drive", drive)
+    monkeypatch.setattr(live, "drive", drive or live.drive)
     return live, told
 
 
@@ -72,7 +72,7 @@ def _move(live, z=33.5):
     realmove.start(live, 1, {"type": "move", "target": [0, 0, z, 0, 0, 0], "speed": 0.5})
 
 
-def _refused(live, told) -> dict:
+def refused_move(live, told) -> dict:
     """The refusal the page hears of a Move that ran as the command queue runs it: under the lease it was sent with."""
     msg = {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5}
     leasing.stamp(live, msg, 1)
@@ -91,16 +91,16 @@ def test_the_intent_is_fsynced_before_the_go_is_installed_and_the_reply_names_th
         events.append(("install", [(r["job"], r["event"]) for r in on_disk]))
         live.jobs.placed(mode, live.session)
 
-    live, told = _mover(monkeypatch, tmp_path, drive)
+    live, told = mover(monkeypatch, tmp_path, drive)
     _move(live)
     (planned,) = [m for m in told if m["type"] == "planned"]
     job = planned["job"]
     assert events == ["fsync", ("install", [(job, "intent")])]
-    assert planned["dry"] is False and _status(live.jobs, job) == "running"
+    assert planned["dry"] is False and status_of(live.jobs, job) == "running"
 
 
 def test_a_dry_move_is_no_job(monkeypatch, tmp_path):
-    live, told = _mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("a dry move installs nothing"))
+    live, told = mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("a dry move installs nothing"))
     realmove.start(live, 1, {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "dry": True})
     assert "job" not in told[-1] and not (tmp_path / "jobs.jsonl").exists()
 
@@ -109,7 +109,7 @@ def test_an_intent_the_journal_cannot_save_refuses_the_move_before_its_install_n
     monkeypatch, tmp_path
 ):
     (tmp_path / "file").write_text("")
-    live, told = _mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed with no intent on disk"))
+    live, told = mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed with no intent on disk"))
     live.jobs = jobs.Journal(tmp_path / "file" / "jobs.jsonl")  # (its folder is a file: the append fails)
     with pytest.raises(jobs.JobRefused) as e:
         _move(live)
@@ -127,8 +127,8 @@ def test_the_refusal_of_a_journaled_move_carries_its_job(monkeypatch, tmp_path):
     def drive(*a, **k):
         raise ValueError("not run: the lease moved on while it was certified")
 
-    live, told = _mover(monkeypatch, tmp_path, drive)
-    refused = _refused(live, told)
+    live, told = mover(monkeypatch, tmp_path, drive)
+    refused = refused_move(live, told)
     assert refused["re"] == "move" and refused["job"]
     record = live.jobs.record(refused["job"])
     assert record["status"] == "not_sent" and "lease moved on" in record["reason"]
@@ -140,9 +140,9 @@ def test_a_move_refused_at_its_install_for_its_setpoint_keeps_that_code_beside_i
     def drive(*a, **k):
         raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
 
-    live, told = _mover(monkeypatch, tmp_path, drive)
-    refused = _refused(live, told)
-    assert refused["code"] == SETPOINT_MOVED and _status(live.jobs, refused["job"]) == "not_sent"
+    live, told = mover(monkeypatch, tmp_path, drive)
+    refused = refused_move(live, told)
+    assert refused["code"] == SETPOINT_MOVED and status_of(live.jobs, refused["job"]) == "not_sent"
 
 
 def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_as_sent(monkeypatch, tmp_path):
@@ -160,7 +160,7 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
         assert time.monotonic() < deadline, "the late rows were never written"
         time.sleep(0.01)
     assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "refused"]
-    assert _status(jobs.Journal(tmp_path / "jobs.jsonl"), _id(e.value)) == "not_sent"  # (a restart reads it so too)
+    assert status_of(jobs.Journal(tmp_path / "jobs.jsonl"), _id(e.value)) == "not_sent"  # (a restart reads it so too)
 
 
 @pytest.mark.parametrize(
@@ -168,7 +168,7 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
     [({"type": "power", "action": "release"}, "release"), ({"type": "mode", "mode": "idle"}, "mode idle")],
 )
 def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path, msg, why):
-    live, told = _mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed past the command that ended it"))
+    live, told = mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed past the command that ended it"))
     real = calhist.append_log
 
     def append(path, row):
@@ -191,10 +191,10 @@ def test_the_four_statuses(tmp_path):
     old.placed(ended, "session")
     old.ended(ended, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
     old.refused(refused, "not run: a Stop came")
-    _flushed(old)
+    flushed(old)
     now = jobs.Journal(path)  # (the hub restarted)
     running = _intent(now)
-    got = {_id(g): _status(now, _id(g)) for g in (unknown, ended, refused, running)}
+    got = {_id(g): status_of(now, _id(g)) for g in (unknown, ended, refused, running)}
     assert got == {_id(unknown): "unknown", _id(ended): "ended", _id(refused): "not_sent", _id(running): "running"}
     assert now.record(_id(ended))["outcome"] == "done" and now.record(_id(ended))["stopped"] is False
 
@@ -207,17 +207,17 @@ def test_an_earlier_boots_intent_stays_unknown_after_a_later_move_to_the_same_ta
     later.placed(b, "session")
     later.ended(b, {"outcome": "done", "t": 2.0}, stopped=False, pose=TARGET)
     assert _id(a).split("-")[0] != _id(b).split("-")[0]  # (a boot of its own)
-    assert (_status(later, _id(a)), _status(later, _id(b))) == ("unknown", "ended")
+    assert (status_of(later, _id(a)), status_of(later, _id(b))) == ("unknown", "ended")
     assert [r["event"] for r in later.record(_id(a))["evidence"]] == ["intent"]
-    _flushed(later)
-    assert _status(jobs.Journal(path), _id(a)) == "unknown"
+    flushed(later)
+    assert status_of(jobs.Journal(path), _id(a)) == "unknown"
 
 
 def test_a_torn_last_line_is_left_out_and_the_next_row_starts_its_own(tmp_path):
     path = tmp_path / "jobs.jsonl"
     old = jobs.Journal(path)
     a = _intent(old)
-    _flushed(old)
+    flushed(old)
     with open(path, "a", encoding="utf-8") as f:
         f.write('{"job": "x-9", "boot": "x", "event": "outc')  # (the crash cut this row)
     now = jobs.Journal(path)
@@ -232,13 +232,13 @@ def test_a_line_with_a_bad_byte_is_left_out_and_every_other_row_is_read(tmp_path
     path = tmp_path / "jobs.jsonl"
     old = jobs.Journal(path)
     a = _intent(old)
-    _flushed(old)
+    flushed(old)
     with open(path, "ab") as f:
         f.write(b'{"job": "x-9", "boot": "x", "event": "int\xffent"}\n')
     b = _intent(old)
-    _flushed(old)
+    flushed(old)
     now = jobs.Journal(path)
-    assert (_status(now, _id(a)), _status(now, _id(b))) == ("unknown", "unknown")
+    assert (status_of(now, _id(a)), status_of(now, _id(b))) == ("unknown", "unknown")
     listed = now.recent(10)["journal"]
     assert listed["jobs"] == 2 and "unread" not in listed
 
@@ -258,7 +258,7 @@ def test_a_not_found_says_that_the_earlier_rows_were_not_read_and_why(monkeypatc
     path = tmp_path / "jobs.jsonl"
     old = jobs.Journal(path)
     earlier = _intent(old)
-    _flushed(old)
+    flushed(old)
     now = jobs.Journal(path)
     for _ in range(own):
         _intent(now)
@@ -341,7 +341,7 @@ def test_the_hold_writes_the_outcome_with_stopped_and_the_frames_moved_names_the
 def test_the_watchdog_ends_a_job_whose_go_left_with_no_hold_and_skips_one_still_running(tmp_path):
     go, s, live = _running(tmp_path, park=True)
     realhold.ended_unjudged(live)
-    assert _status(live.jobs, _id(go)) == "running"  # (still the host's mode)
+    assert status_of(live.jobs, _id(go)) == "running"  # (still the host's mode)
     s.host.mode = Hold(np.array(TARGET), "idle")  # (a park's release: the mode replaced with no hold's verdict)
     realhold.ended_unjudged(live)
     record = live.jobs.record(_id(go))
@@ -437,7 +437,7 @@ def test_the_command_line(argv, msg):
     assert cli.message(cli.parser().parse_args(argv)) == msg
 
 
-def _flushed(j: jobs.Journal) -> None:
+def flushed(j: jobs.Journal) -> None:
     """Until every row this journal handed its writer is on disk."""
     deadline = time.monotonic() + 5.0
     while any("unsaved" in row for record in j.recent(1000)["jobs"] for row in record["evidence"]):
@@ -450,7 +450,7 @@ def test_rows_are_json_lines_with_the_contracts_fields(tmp_path):
     go = _intent(j)
     j.placed(go, "session")
     j.ended(go, {"outcome": "short", "t": 3.0}, stopped=False, pose=TARGET)
-    _flushed(j)
+    flushed(j)
     rows = [json.loads(line) for line in (tmp_path / "jobs.jsonl").read_text().splitlines()]
     assert [r["event"] for r in rows] == ["intent", "outcome"]
     for r in rows:
@@ -484,7 +484,7 @@ def test_a_row_a_full_disk_refused_is_saved_with_the_next_one_in_order(monkeypat
         (first.job, "outcome"),
         (second.job, "intent"),
     ]
-    assert _status(jobs.Journal(tmp_path / "jobs.jsonl"), _id(first)) == "ended"  # (after a restart too)
+    assert status_of(jobs.Journal(tmp_path / "jobs.jsonl"), _id(first)) == "ended"  # (after a restart too)
 
 
 def test_a_row_written_but_not_synced_is_written_again_and_shown_once(monkeypatch, tmp_path):
@@ -502,7 +502,7 @@ def test_a_row_written_but_not_synced_is_written_again_and_shown_once(monkeypatc
     monkeypatch.setattr(calhist.os, "fsync", sync)
     j.ended(go, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
     _intent(j)
-    _flushed(j)
+    flushed(j)
     assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "outcome", "outcome", "intent"]
     after = jobs.Journal(tmp_path / "jobs.jsonl").record(_id(go))
     assert [r["event"] for r in after["evidence"]] == ["intent", "outcome"]
