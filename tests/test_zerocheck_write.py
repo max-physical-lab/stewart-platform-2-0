@@ -23,9 +23,7 @@ def test_a_check_while_held_on_is_refused_and_stops_nothing(tmp_path, monkeypatc
     time), nothing is written, and the machine is left held exactly as it was — the operator stops it first."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))[
-            "ok"
-        ]  # trusted at rest first
+        run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))  # trusted at rest first
         zerocheck.owe(s, "legs slipped (test)")  # doubted again, as a slip doubts them
         for _ in range(100):  # (Enable waits for rest: the re-zero's settle may still be moving)
             try:
@@ -39,8 +37,8 @@ def test_a_check_while_held_on_is_refused_and_stops_nothing(tmp_path, monkeypatc
             s.clock.sleep(0.1)
         assert s.machine.status().state == "on"
         rev = CalStore(path).rev()
-        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
-        assert out["ok"] is False and "the machine is on" in out["msg"] and "nothing checked" in out["msg"]
+        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0), ok=False)
+        assert "the machine is on" in out["msg"] and "nothing checked" in out["msg"]
         assert zeros_of(path).state == zeros.DOUBTED and CalStore(path).rev() == rev  # (nothing written)
         assert s.machine.zeros_unverified is not None
         assert s.machine.status().state == "on"  # (not settled: still held, untouched)
@@ -57,7 +55,7 @@ def test_calwrites_refuses_while_on_without_naming_camera_kinds(tmp_path, monkey
 
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]
+        run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
         zerocheck.owe(s, "legs slipped (test)")
         for _ in range(100):  # (Enable waits for rest: the re-zero's settle may still be moving)
             try:
@@ -125,8 +123,8 @@ def test_motion_between_the_still_and_the_write_refuses_the_write(tmp_path, monk
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         rev = CalStore(path).rev()
-        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))
-        assert out["ok"] is False and "moved" in out["msg"] and "since the camera still" in out["msg"]
+        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0), ok=False)
+        assert "moved" in out["msg"] and "since the camera still" in out["msg"]
         assert zeros_of(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
         assert s.machine.zeros_unverified is not None
     finally:
@@ -142,13 +140,13 @@ def test_an_off_home_still_whose_turns_already_match_proves_without_writing(tmp_
         rev = CalStore(path).rev()
         fraction = s.calib.zero_error.copy()
         out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
-        assert out["ok"] is True and out.get("wrote") is False and out["rev"] == rev
+        assert out.get("wrote") is False and out["rev"] == rev
         assert "nothing written" in out["msg"] and "fraction is pending near home" in out["msg"]
         assert CalStore(path).rev() == rev and zeros_of(path).state == zeros.DOUBTED
         assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
-        out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
-        assert out["ok"] is True and CalStore(path).rev() == rev  # (the refused-path re-ask writes nothing either)
+        run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
+        assert CalStore(path).rev() == rev  # (the refused-path re-ask writes nothing either)
     finally:
         s.close()
 
@@ -173,8 +171,8 @@ def test_an_off_home_still_while_held_on_proves_nothing(tmp_path, monkeypatch):
             s.clock.sleep(0.1)
         assert s.machine.status().state == "on"
         rev = CalStore(path).rev()
-        out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
-        assert out["ok"] is False and "nothing checked" in out["msg"] and "the machine is on" in out["msg"]
+        out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0), ok=False)
+        assert "nothing checked" in out["msg"] and "the machine is on" in out["msg"]
         assert CalStore(path).rev() == rev and zeros.trust_of(s.machine) is not zeros.ZeroTrust.WHOLE_TURNS
         assert s.machine.status().state == "on"
     finally:
@@ -196,7 +194,8 @@ def test_an_end_during_the_still_voids_the_proof_but_not_the_turns_write(tmp_pat
 
         monkeypatch.setattr(zerocheck, "trusted_still", still_then_end)
         out = zerocheck.run(check_vc(s))
-        assert out["ok"] is True and "proof voided" in out["msg"]
+        assert out["ok"] is True, out["msg"]
+        assert "proof voided" in out["msg"]
         assert s.calib.turns[5] == turns[5] + 1  # (the camera's whole turn was written)
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.UNCONFIRMED  # (but nothing was proven from that still)
     finally:
@@ -212,8 +211,8 @@ def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_st
     carrier(s)
     try:
         # (prove the turns: WHOLE_TURNS, the state a recovery move_home is admitted under)
-        out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
-        assert out["ok"] is True and zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
+        run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
         epoch = zeros.turns_epoch(s.machine)
         rev = CalStore(path).rev()
         calls: list = []
@@ -262,11 +261,11 @@ def test_the_write_match_bound_is_a_quarter_degree_on_both_sides(tmp_path, monke
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         rev = CalStore(path).rev()
-        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=later_deg))
+        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=later_deg), ok=written)
         if written:
-            assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED
+            assert zeros_of(path).state == zeros.TRUSTED
         else:
-            assert out["ok"] is False and "moved" in out["msg"] and "since the camera still" in out["msg"]
+            assert "moved" in out["msg"] and "since the camera still" in out["msg"]
             assert zeros_of(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
             assert s.machine.zeros_unverified is not None
     finally:
@@ -291,7 +290,7 @@ def test_an_end_during_the_write_voids_the_proof_but_not_the_turns_write(tmp_pat
 
         monkeypatch.setattr(rezero, "still", still_then_end)
         out = run_check(monkeypatch, s, row)
-        assert out["ok"] is True and "proof voided" in out["msg"] and "unproven" in out["msg"]
+        assert "proof voided" in out["msg"] and "unproven" in out["msg"]
         assert s.calib.turns[5] == turns[5] + 1  # (the camera's whole turn was written)
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.UNCONFIRMED  # (but nothing was proven across the end)
     finally:
@@ -307,12 +306,12 @@ def test_a_still_older_than_the_write_latency_budget_writes_nothing(tmp_path, mo
         rev = CalStore(path).rev()
         stale = still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0)
         stale["at"] = time.time() - (rezero.STILL_WRITE_MAX_S + 5.0)
-        out = run_check(monkeypatch, s, stale)
-        assert out["ok"] is False and "old" in out["msg"] and "measure again" in out["msg"]
+        out = run_check(monkeypatch, s, stale, ok=False)
+        assert "old" in out["msg"] and "measure again" in out["msg"]
         assert zeros_of(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
         fresh = still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0)
         fresh["at"] = time.time() - (rezero.STILL_WRITE_MAX_S - 2.0)
-        out = run_check(monkeypatch, s, fresh)
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED
+        run_check(monkeypatch, s, fresh)
+        assert zeros_of(path).state == zeros.TRUSTED
     finally:
         s.close()

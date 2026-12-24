@@ -104,7 +104,7 @@ def test_a_correct_zero_off_home_writes_whole_turns_only_and_proves_them(tmp_pat
     try:
         fraction = s.calib.zero_error.copy()
         out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
-        assert out["ok"] is True and "fraction is pending near home" in out["msg"]
+        assert "fraction is pending near home" in out["msg"]
         assert zeros_of(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
         assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)  # (the encoder kept its fraction)
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
@@ -119,12 +119,12 @@ def test_a_near_home_check_after_a_turns_only_check_completes_the_trust(tmp_path
     s, path = rezero_once(tmp_path, monkeypatch)
     carrier(s)
     try:
-        out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
-        assert out["ok"] is True and zeros_of(path).state == zeros.DOUBTED
+        run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
+        assert zeros_of(path).state == zeros.DOUBTED
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
         row = still_row(s, AT_HOME_WRONG, NEAR_HOME, later_deg=0.0)
-        out = run_check(monkeypatch, s, row)
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
+        run_check(monkeypatch, s, row)
+        assert zeros_of(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.HOME_VERIFIED
         assert (
             abs(reads_now(s)[1] - (row["read_deg"][1] + AT_HOME_WRONG[1])) < READ_TOL_DEG
@@ -137,8 +137,8 @@ def test_a_still_at_the_re_zeros_own_pose_is_written_and_trusted_too(tmp_path, m
     """The pose a still is taken at is not a gate: the camera is the truth wherever the plate stands, the re-zero's own pose included."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        out = run_check(monkeypatch, s, still_row(s, SAME_POSE_WRONG, NEAR_HOME, later_deg=0.0))
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED
+        run_check(monkeypatch, s, still_row(s, SAME_POSE_WRONG, NEAR_HOME, later_deg=0.0))
+        assert zeros_of(path).state == zeros.TRUSTED
         assert s.machine.zeros_unverified is None
     finally:
         s.close()
@@ -150,8 +150,8 @@ def test_a_camera_still_3_46_off_at_home_is_written_and_trusted(tmp_path, monkey
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         row = still_row(s, AT_HOME_WRONG, NEAR_HOME, later_deg=0.0)
-        out = run_check(monkeypatch, s, row)
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
+        run_check(monkeypatch, s, row)
+        assert zeros_of(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
         assert abs(reads_now(s)[1] - (row["read_deg"][1] + AT_HOME_WRONG[1])) < READ_TOL_DEG
     finally:
         s.close()
@@ -165,8 +165,8 @@ def test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose(tmp_path, 
     s, path = rezero_once(tmp_path / "near", monkeypatch)
     try:
         row = still_row(s, whole, NEAR_HOME, later_deg=0.0)
-        out = run_check(monkeypatch, s, row)
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED
+        run_check(monkeypatch, s, row)
+        assert zeros_of(path).state == zeros.TRUSTED
         assert s.machine.zeros_unverified is None
         assert abs(reads_now(s)[5] - (row["read_deg"][5] + whole[5])) < READ_TOL_DEG
     finally:
@@ -175,8 +175,8 @@ def test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose(tmp_path, 
     try:
         fraction, turns = s.calib.zero_error.copy(), s.calib.turns
         row = still_row(s, whole, OFF_HOME, later_deg=0.0)
-        out = run_check(monkeypatch, s, row)
-        assert out["ok"] is True and zeros_of(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
+        run_check(monkeypatch, s, row)
+        assert zeros_of(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
         assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)  # (the fraction is the encoder's, away from home)
         assert s.calib.turns[5] == turns[5] + 1  # (the camera's whole turn is written: 18.1° rounds to the next turn)
         assert (
@@ -191,8 +191,8 @@ def test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it(
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         row = still_row(s, [0.0, 0.0, 0.0, 0.0, 20.0, 0.0], NEAR_HOME)
-        out = run_check(monkeypatch, s, row)
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED
+        run_check(monkeypatch, s, row)
+        assert zeros_of(path).state == zeros.TRUSTED
         assert abs(reads_now(s)[4] - (row["read_deg"][4] + 20.0)) < READ_TOL_DEG, (
             "the leg does not read the camera's crank after the write"
         )
@@ -204,8 +204,8 @@ def test_the_camera_write_moves_the_sessions_rev_with_the_files(tmp_path, monkey
     """The camera write bumps the file's rev; the memory takes it, so the rev read from the file is the one zero.apply compares against."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
-        assert out["ok"] and s.calib.rev == CalStore(path).read()["rev"] == s.machine.calib.rev
+        run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
+        assert s.calib.rev == CalStore(path).read()["rev"] == s.machine.calib.rev
     finally:
         s.close()
 
@@ -213,8 +213,8 @@ def test_the_camera_write_moves_the_sessions_rev_with_the_files(tmp_path, monkey
 def test_a_camera_still_from_a_later_pose_trusts_the_zeros(tmp_path, monkeypatch):
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        out = run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
-        assert out["ok"] and s.machine.zeros_unverified is None
+        run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
+        assert s.machine.zeros_unverified is None
         z = zeros_of(path)
         assert z.state == zeros.TRUSTED and z.source == zeros.VISION and z.rev == CalStore(path).read()["rev"]
         assert zerocheck.pending(CalStore(path).read()) is None
@@ -230,7 +230,7 @@ def test_no_plate_pose_at_the_park_cranks_writes_turns_only(tmp_path, monkeypatc
     try:
         fraction = s.calib.zero_error.copy()
         out = run_check(monkeypatch, s, still_row(s, OFF_HOME_CORRECT, None, later_deg=0.0))
-        assert out["ok"] is True and out["near"] is False  # (the FK plate: the rest pose, far from home)
+        assert out["near"] is False  # (the FK plate: the rest pose, far from home)
         assert "fraction is pending near home" in out["msg"]
         assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)
         assert zeros_of(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
@@ -268,7 +268,7 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
         )  # writes the session's file, not the environment's
         assert not env_path.exists()
         assert zeros_of(own).state == zeros.DOUBTED
-        assert run_check(monkeypatch, s, still_row(s, [0.0] * 6, NEAR_HOME, later_deg=0.0))["ok"] is True
+        run_check(monkeypatch, s, still_row(s, [0.0] * 6, NEAR_HOME, later_deg=0.0))
         assert zeros_of(own).state == zeros.TRUSTED and not env_path.exists()
     finally:
         s.close()
@@ -295,7 +295,8 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
         monkeypatch.setattr(
             zerocheck, "trusted_still", lambda _vc, label: row
         )  # (the leg fixed: the next check verifies, and clears the refusal)
-        assert zerocheck.run(check_vc(s))["ok"] is True
+        out = zerocheck.run(check_vc(s))
+        assert out["ok"] is True, out["msg"]
         assert zeros_of(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
     finally:
         s.close()
@@ -334,7 +335,8 @@ def test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_c
 
         monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
         out = zerocheck.run(check_vc(s))
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
+        assert out["ok"] is True, out["msg"]
+        assert zeros_of(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
     finally:
         s.close()
 
@@ -441,7 +443,7 @@ def test_a_write_that_leaves_the_reads_keeps_their_verdict(tmp_path, monkeypatch
     assert other["zeros"]["state"] == zeros.DOUBTED and other["zeros"]["reason"] == zerocheck.RESTORED_UNREAD
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]
+        run_check(monkeypatch, s, still_row(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
         before = CalStore(path).read()["zeros"]
         assert before["state"] == zeros.TRUSTED
         rezero.rezero(s, s.machine.status().q + s.calib.zero_error, [0, 4])
@@ -457,7 +459,7 @@ def test_right_zeros_read_at_the_park_pose_keep_every_turn(tmp_path, monkeypatch
     try:
         zerocheck.owe(s, "slip alarm at the park pose")
         turns, zero = tuple(s.calib.turns), s.calib.zero_error.copy()
-        assert run_check(monkeypatch, s, still_row(s, AT_PARK_CORRECT, OFF_HOME))["ok"] is True
+        run_check(monkeypatch, s, still_row(s, AT_PARK_CORRECT, OFF_HOME))
         assert tuple(s.calib.turns) == turns and np.allclose(s.calib.zero_error, zero, atol=1e-9)
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS and zeros_of(path).state == zeros.DOUBTED
     finally:
@@ -475,15 +477,15 @@ def test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_wi
         assert zeros_of(path).state == zeros.DOUBTED
         assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is not None
         whole = [-7.2, 0.5, 1.0, -2.0, zerocheck.TURN_DEG, -6.0]  # one leg a turn off: the camera's turn is the truth
-        out = run_check(monkeypatch, s, still_row(s, whole, OFF_HOME))
-        assert out["ok"] is True and zeros_of(path).state == zeros.DOUBTED
+        run_check(monkeypatch, s, still_row(s, whole, OFF_HOME))
+        assert zeros_of(path).state == zeros.DOUBTED
         assert s.machine.zeros_unverified is not None
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
         assert zerogate.gate(SimpleNamespace(session=s, vision=None), "move_home") is None
-        out = run_check(
+        run_check(
             monkeypatch, s, still_row(s, [0.0] * 6, NEAR_HOME, later_deg=0.0)
         )  # (home again: the fraction, trusted)
-        assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED
+        assert zeros_of(path).state == zeros.TRUSTED
         assert s.machine.zeros_unverified is None
         assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is None
     finally:
@@ -500,7 +502,7 @@ def test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read(tmp_path, monkey
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.UNCONFIRMED
         out = run_check(monkeypatch, s, still_row(s, [0.0] * 6, NEAR_HOME))
         # begin, then commit: the two writes of a clean re-zero (test_rezero)
-        assert out["ok"] and out["rev"] == before + 2
+        assert out["rev"] == before + 2
         assert zeros_of(path).source == zeros.VISION
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.HOME_VERIFIED
     finally:
