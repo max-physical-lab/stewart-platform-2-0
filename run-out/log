@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F9   rand     late   0 today          ok 3/4 rms med  10.6 worst  21.1 | max med  29.5 worst 138.2 | lag [64, 34, 13, 19] crank 57.0 1198 th [[0], [0], [0]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F9   rand     late   0 learnt         ok 2/4 rms med   6.3 worst  18.5 | max med  36.9 worst 130.9 | lag [17, -9, 9, 1] crank 56.9 1208 th [[195], [0], [24]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F10  rand     late   0 today          ok 4/4 rms med   7.7 worst  13.0 | max med  14.2 worst  26.7 | lag [47, 31, 12, 10] crank 52.9 1364 th [[0], [0], [0]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F10  rand     late   0 learnt         ok 3/4 rms med   5.7 worst  18.3 | max med  18.1 worst  50.8 | lag [17, -15, 7, -5] crank 55.4 1459 th [[198], [223], [26]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F11  rand     late   0 today          ok 3/4 rms med   9.2 worst  16.0 | max med  32.2 worst  55.4 | lag [59, 36, 14, 13] crank 57.5 1490 th [[0], [0], [0]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F11  rand     late   0 learnt         ok 2/4 rms med   8.9 worst  21.0 | max med  37.8 worst 132.2 | lag [17, 23, 9, 1] crank 57.4 1627 th [[201], [0], [26]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F12  rand     late   0 today          ok 1/4 rms med  11.6 worst  14.6 | max med  37.4 worst  60.0 | lag [73, 32, 10, 2] crank 57.9 1232 th [[0], [0], [0]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
+F12  rand     late   0 learnt         ok 2/4 rms med   8.8 worst  13.2 | max med  36.7 worst  57.8 | lag [17, -15, 4, -13] crank 57.9 1135 th [[202], [183], [29]] true [(246, 0.098), (95, -0.259), (40, 0.057)] 
