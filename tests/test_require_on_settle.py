@@ -17,7 +17,7 @@ import pytest
 
 from host.cal import zerogate
 from host.served import realmodes, realmove, realscripts
-from host.served.realsession import ON_SETTLE_S, STILL_FRAMES, Session
+from host.served.realsession import ON_SETTLE_S, STOOD_S, Session
 from host.base.linkvocab import Status
 from host.base.refused import SETPOINT_MOVED, Refused
 from host.rtclient.conn import RtError
@@ -218,7 +218,7 @@ def test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever():
     s.clock.sleep(1.0)
     s.require_on(settle=True, still=start_watch())
     assert now[0] == 1.0
-    s.clock.sleep(0.2)  # (past what the history keeps: host/session/host.py HISTORY)
+    s.clock.sleep(0.2)  # (past what the history keeps: control/estimator.py HISTORY)
     with pytest.raises(Refused, match=NOT_AT_REST):
         s.require_on(settle=True, still=start_watch())
 
@@ -233,7 +233,7 @@ def test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand():
 def test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at(told):
     """The setpoint stood in the last hold. Until the daemon has taken the next one, nothing says where that one leaves it."""
     s, now = holding(moves_until=0.0)
-    s.clock.sleep(STILL_FRAMES * FRAME)
+    s.clock.sleep(STOOD_S + FRAME)
     s.require_on(settle=True, still=start_watch())
     s.host.mode = Hold(s.host.setpoint.copy(), "stopped")
 
@@ -250,7 +250,7 @@ def test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_tak
     taken = now[0]
     assert taken >= ON_SETTLE_S
     s.require_on(settle=True, still=start_watch())
-    assert now[0] == pytest.approx(taken + STILL_FRAMES * FRAME, abs=0.011 + FRAME)
+    assert now[0] == pytest.approx(taken + STOOD_S + FRAME, abs=0.011 + FRAME)
 
 
 def test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time():
@@ -293,7 +293,7 @@ def test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_
     """A mode that drives is the start's own checks' to refuse ("still moving"); a hold of its own (`mode idle`) is installed on a moving
     setpoint as it is."""
     resting, now = holding(moves_until=0.0)
-    resting.clock.sleep(STILL_FRAMES * FRAME)
+    resting.clock.sleep(STOOD_S + FRAME)
     at = now[0]
     resting.require_on(settle=True, still=start_watch())
     assert now[0] == at
