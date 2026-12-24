@@ -67,6 +67,7 @@ class RtRunner:
     # the loop thread (rt-sync): public, the name tests/test_real_safety.py `ticking` reads (#1527)
     thread: threading.Thread | None = None
     _held: Any = None
+    _hold_unheard = False  # the last `hold` was not taken: a second one in a row raises (_tell_hold)
     _traj: Any = None
     _stream: Any = None  # the pose-stream mode the board was last asked to move for (SC3, #1199: one resume_motion per mode, never per tick)
     _last_cal: tuple[float, ...] | None = None
@@ -80,9 +81,7 @@ class RtRunner:
         # Replaced by StopAdmission.bind when served; an unattached runner has no pending Stop.
         self.stop_pending: Callable[[], bool] = lambda: False
         self.trim_freeze_failed: str | None = None  # the last trim freeze the daemon did not confirm (freeze_trim)
-        self._freeze_latch = (
-            False  # a freeze_trim is in flight or stands: a hold's tail sends no pose target (it would thaw the daemon)
-        )
+        self._freeze_latch = False  # a freeze_trim is in flight or stands: a pose target sent over it would thaw it
         self.clock = clock
         self.rate = float(rate)
         self.log = log
@@ -98,7 +97,6 @@ class RtRunner:
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
         self._stop = threading.Event()
         self._applied_ticks = -1
-        self._settle_ok = 0
         self._traj_id = 0
         self._recovery_expiry_sent = 0.0
         self.motion_pose_tap: Callable[[Telemetry], None] | None = None
@@ -265,7 +263,7 @@ class RtRunner:
         held the machine in the host (a stopScript) is not one the daemon saw, so its run sends this before it returns (its confirming reply
         is the daemon's apply). Raises when the daemon does not confirm (no client, unanswered, refused; the failure itself); the failure is recorded
         (`trim_freeze_failed`, the log's `trim_freeze_failed` row) before it raises, so the Stop riding on it still stops with the failure on
-        record (rule 13). A confirmed freeze clears the record. The latch goes up before the send: a hold tail pose target that reached the
+        record (rule 13). A confirmed freeze clears the record. The latch goes up before the send: a stream's pose target that reached the
         daemon after the freeze applied would thaw it again, and the mirror of the daemon's bit cannot be trusted to win that race. Only a
         refusal the daemon itself answered (`RtRpcRefused`) proves the freeze did not apply, so only it puts the latch down: a timeout after
         the send is ambiguous (the FreezeTrim may be applied), and any other failure settles the same way, recorded and raised with the latch
@@ -390,22 +388,30 @@ class RtRunner:
             if self.log is not None:
                 self.log.add(kind, why=str(e))
 
-    def _step_hold(self, mode: Hold) -> tuple[bool, list[float] | None]:
-        tail = mode.label != "idle" and self.host.power == "on" and self._traj is None
-        self._settle_ok = (
-            (0 if np.abs(self.host.setpoint - mode.target).max() > 0.02 else self._settle_ok + 1) if tail else 12
-        )
-        if tail and self._settle_ok < 12:
-            self._held = None
-            if (
-                self.host.trim_frozen or self._freeze_latch
-            ):  # a Stop froze the trim: the tail's pose targets would thaw it (#1678)
-                return False, None
-            return False, [float(x) for x in mode.target]
+    def _step_hold(self, mode: Hold) -> bool:
+        """Whether the daemon is to be told to hold: once for each Hold the host is put in, whatever it replaces and whatever its label.
+        Where the machine stops is the daemon's alone: it brakes from its own command's velocity (#1684, `brake_or_hold`), and holds the end
+        of a trajectory that has run its length. `mode.target` is only the host's estimate of that place, from telemetry: sent as a pose, it
+        would pull the plate off where it stopped (#1873)."""
         if mode is self._held:
-            return False, None
-        send_hold, self._held, self._traj = (self._traj is None or mode.label == "idle"), mode, None
-        return send_hold, None
+            return False
+        self._held, self._traj = mode, None
+        return True
+
+    def _tell_hold(self, client: Any) -> None:
+        """The daemon's `hold`. One it did not take (no answer in 1 s, or its queue full) is sent again in the next round: one late answer is
+        not a dead daemon, and a hold that did arrive is only repeated (brake.rs `brake_or_hold`: a brake under way brakes on, a hold stands).
+        The second in a row raises: the loop's death, which tells the drives to stop (`_died`)."""
+        try:
+            client.rpc("hold", timeout_s=1.0)
+        except RtError as e:
+            if self._hold_unheard:
+                raise
+            self._hold_unheard, self._held = True, None  # (no hold is told: `_step_hold` asks for this one again)
+            if self.log is not None:
+                self.log.add("hold_unanswered", why=str(e))
+            return
+        self._hold_unheard = False
 
     def _renew_recovery(self, client: Any, mode: Any) -> None:
         try:
@@ -432,14 +438,15 @@ class RtRunner:
             stream = None
             if not isinstance(mode, Hold):
                 self._freeze_latch = False  # a motion is installed: it thaws the daemon's trim itself
+                self._hold_unheard = False  # (the lost hold was the one before this motion)
             if isinstance(mode, Hold):
-                send_hold, pose_vec = self._step_hold(mode)
+                send_hold = self._step_hold(mode)
             elif self.host.power != "on":
                 self._traj = None
             elif hasattr(mode, "plan") and hasattr(mode.plan, "T"):
-                self._held, self._settle_ok, start_mode = None, 0, (None if mode is self._traj else mode)
+                self._held, start_mode = None, (None if mode is self._traj else mode)
             else:
-                self._held, self._settle_ok, self._traj, stream = None, 0, None, mode
+                self._held, self._traj, stream = None, None, mode
                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
             new_stream, self._stream = stream is not None and stream is not self._stream, stream
         return mode, send_hold, pose_vec, start_mode, stream, new_stream
@@ -455,7 +462,7 @@ class RtRunner:
         elif zeros.recovering(mode) and mode is self._traj:
             self._renew_recovery(client, mode)
         elif send_hold:
-            client.rpc("hold", timeout_s=1.0)
+            self._tell_hold(client)
         elif pose_vec is not None and not self._freeze_latch:
             # re-checked here, not only at decide time: a freeze that landed after the decision must not be thawed by this send
             client.send_pose_target(pose_vec, POSE_TTL_S)

@@ -3,7 +3,7 @@ Hold has none: when the runner puts it in Hold at the measured pose (rtcore/crat
 from the command to that pose, and a stop then (the watchdog's, host/served/realhold.py) read the step as a velocity and braked along it: a
 3 mm step braked 72 mm on (27.6 deg of crank), and on EMU the setpoint went to z -31.35 mm on a move from z -0.08 to +5.9 (job 32834,
 the runner's hold first). Two ticks close in time at a move's pace (the other candidate) brake no further than the pace allows. The daemon
-runner sends a labelled hold's target as its pose target (host/served/rtrun.py _step_hold), so the target is what the board is sent."""
+runner sends no hold's target (host/served/rtrun.py _step_hold): the daemon is told to hold, and stays where its own command stopped."""
 
 from __future__ import annotations
 
@@ -94,10 +94,10 @@ class _Client:
         self.rpcs.append(name)
 
 
-def test_the_daemon_runner_sends_a_stopped_holds_pose_where_the_host_was_held() -> None:
+def test_the_daemon_runner_sends_a_stopped_hold_as_a_hold_and_no_pose() -> None:
     """The daemon path: the runner held the host at the measured pose, one tick STEP mm from the command; the watchdog then stops the run
-    (realhold.py: stop_mode(host, label)). The pose the runner sends (rtrun.py _step_hold) is the hold's: inside the move's envelope, not
-    braked along the step."""
+    (realhold.py: stop_mode(host, label)). The daemon is told to hold, once, and never sent a pose (rtrun.py _step_hold): neither the step's
+    brake nor the measured pose can move the plate from where the command stands."""
     h = _host(STEP, DT, Hold(np.zeros(6), "idle"))
     h.power = "on"
     machine = MachineStub()
@@ -108,8 +108,9 @@ def test_the_daemon_runner_sends_a_stopped_holds_pose_where_the_host_was_held() 
         h.mode = stop_mode(h, "move")
     runner.start()  # (its sync loop forwards the host's mode to the daemon client)
     try:
-        wait_until(lambda: len(client.poses) >= 3, 2.0, "the labelled hold's pose targets")
+        wait_until(lambda: "hold" in client.rpcs, 2.0, "the daemon's hold")
+        passes = runner.beat_at
+        wait_until(lambda: runner.beat_at != passes, 2.0, "another pass of the runner's loop")
     finally:
         runner.stop()
-    for pose in list(client.poses):
-        assert _off(h, pose) < 1e-6, pose
+    assert client.rpcs.count("hold") == 1 and client.poses == [], (client.rpcs, client.poses)

@@ -500,9 +500,9 @@ class Session:
     def wait_still(self, watch: certify.Watch, timeout: float = ON_SETTLE_S) -> bool:
         """The setpoint a start is certified from at rest (False after `timeout` link s): the host holds and its setpoint stood through the last
         STILL_FRAMES telemetry frames, by the comparison a start's install makes (np.allclose: reallive.drive, realmodes). A hold's setpoint
-        goes on moving after the hold is installed: the daemon's pose filter closes on a streamed run's end (1e-4 mm a frame after a routine),
-        a brake, the runner's hold tail (host/served/rtrun.py _step_hold); a start certified from it meanwhile is refused at its install as a
-        machine that moved (#1833). A mode that drives is not waited for: the start's own checks refuse it. `watch`: the start's; cancelled (a
+        goes on moving after the hold is installed: the daemon brakes what drove (sp2-core brake.rs), and its pose filter closes on a streamed
+        run's end (1e-4 mm a frame after a routine); a start certified from it meanwhile is refused at its install as a machine that moved
+        (#1833). A mode that drives is not waited for: the start's own checks refuse it. `watch`: the start's; cancelled (a
         Stop, a `mode idle`, a Release), the wait ends and refuses in its words. Never call it holding the runner's lock: the tick that mirrors
         the setpoint takes it."""
         end = self.clock.now() + timeout
