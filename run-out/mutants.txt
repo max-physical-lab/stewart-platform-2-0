@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+KILLED  too few frames are nobody's  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+KILLED  half as many missing are too many  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera2-None]
+KILLED  counted from before the stretch  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None]
+KILLED  only the last half second is asked  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+KILLED  a mark not kept is not asked of the camera  <- FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole0-True]
+KILLED  a push off a path lasts to the end  <- FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order
+KILLED  a frame the gate did not take is none  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  the meter of the program has no rate  <- FAILED tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate
+KILLED  a ball seen while the plate's pose is unknown counts as read  <- FAILED tests/test_ball_score.py::test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did_not_take
+KILLED  the tape hands no frames over  <- FAILED tests/test_ballrun.py::test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program
+KILLED  a hole is over six frame times  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  the look is half as long  <- FAILED tests/test_uvc.py::test_two_holes_in_the_look_are_enough - assert 0 == 1
+KILLED  the board rate is looked at too  <- FAILED tests/test_uvc.py::test_open_source_on_macos_opens_with_none_then_sets_through_uvc
+KILLED  once more than it says  <- FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+KILLED  the look is before the exposure is set  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  how often it was opened again is not kept  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  the machine is told since the start  <- FAILED tests/test_camd_uds.py::test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave
+KILLED  the slow cores' clock counts the fast ones' cycles  <- FAILED tests/test_camd_uds.py::test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave
+KILLED  the last second's times are told where no frame came  <- FAILED tests/test_camd_uds.py::test_a_second_without_a_frame_says_so_and_the_hole_shows_when_it_ends
