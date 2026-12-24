@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]'
+  the tick keeps no reason for the look | fast: KILLED by 'tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one'
+  the last release decides in one step and closes in another | fast: KILLED by 'tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera'
+  the next open says the last one's failure | fast: KILLED by 'tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]'
+  a refused start leaves its hold | fast: KILLED by 'tests/test_balance_start.py::test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go'
+  a look whose camera stopped says only that no frame came | fast: KILLED by 'tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why'

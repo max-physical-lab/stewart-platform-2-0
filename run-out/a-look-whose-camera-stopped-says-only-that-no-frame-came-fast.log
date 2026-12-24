@@ -1,0 +1,27 @@
+........................................................................ [ 45%]
+F
+=================================== FAILURES ===================================
+___________ test_a_look_whose_camera_stops_before_its_frame_says_why ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f2303091c50>
+
+    def test_a_look_whose_camera_stops_before_its_frame_says_why(monkeypatch):
+        """Not that no frame came: the camera it had found live is gone, and the tick has let go of it."""
+        fake = FakeCamd()
+        remote = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, lazy=True)
+        with _ticked(remote, Camera(rig_of())) as sensor:
+            kept = sensor.linger
+            with monkeypatch.context() as m:
+                m.setattr(sensor, "linger", lambda hold: (fake.drop(), kept(hold)))
+>               assert realball.ball(_session(sensor)) == {"why": "camd closed the socket"}
+E               AssertionError: assert {'why': 'no f...s of the ask'} == {'why': 'camd...d the socket'}
+E                 
+E                 Differing items:
+E                 {'why': 'no frame exposed within 0.5 s of the ask'} != {'why': 'camd closed the socket'}
+E                 Use -v to get more diff
+
+tests/test_sense_ball.py:215: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 72 passed, 1 deselected in 13.39s
