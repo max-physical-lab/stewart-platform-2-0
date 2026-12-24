@@ -39,6 +39,7 @@ FILE = "idlepark"  # the record of {pinned, hold}: its stem in the hub's state d
 # home (0.30 N·m a crank) plus the gearbox's friction (<= 0.35) is <= 0.21 A a motor, 0.43 W of copper loss for six. No drive's current or temperature is
 # logged (no CAN read for either, no sensor on the G474). `park --after` says another wait.
 PARK_AFTER = 600.0
+STOPPED = "held after a Stop: `park` parks it, `power enable` takes it again"
 
 
 def _passes(e: Exception) -> bool:
@@ -230,7 +231,7 @@ class IdlePark:
         self._busy = False
         if self._stops != self.live.stops.epoch:  # (nothing moves on its own after a Stop)
             self._stops = self.live.stops.epoch
-            self.pinned, self.after = "held after a Stop: `park` parks it, `power enable` takes it again", None
+            self.pinned, self.after = STOPPED, None
         self.waits_for = leasing.holder(self.live)
         if self.waits_for is not None:
             self.since = None
@@ -248,11 +249,11 @@ class IdlePark:
         try:
             realpark.start(self.live, None, {}, epoch)
         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
-            if (
-                leasing.holder(self.live) is not None
-            ):  # (refused because somebody took it meanwhile: it waits for them, unpinned)
+            if self.live.stops.epoch != epoch:  # (`_working` may have taken this Stop for one before the work it saw)
+                self.pin(STOPPED)
+            elif leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
                 return
-            if not _passes(e):
+            elif not _passes(e):
                 self.pin(f"park refused: {e}")
             self.live.snapshot()[0].log.add("park_refused", why=str(e))
 
