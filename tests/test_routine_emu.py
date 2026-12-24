@@ -16,7 +16,8 @@ from host.client import cli
 from host.routines import compiled, store
 from host.rules.dynamics import model_for
 from host.served import realscripts, runbundle
-from host.session.scriptrun import ScriptRun
+from host.served.rtrun import POSE_TTL_S
+from host.session.scriptrun import FOLLOW_S, ScriptRun
 from host.tapes.runlog import RunLog
 
 from tests.realws import away, emu_server, run, until
@@ -134,11 +135,17 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
     _ticks_are_the_compile_walks(tmp_path, seen["home"])
 
 
+STREAM_OMEGA = 135.0  # rad/s: the daemon's pose filter (rtcore/crates/sp2-core/src/engine/modes.rs)
+CLOCK_S = 0.05  # s: the tape's tick times against the run's clock (RtMachine.host_time); up to 20 ms early with three emulated runs at once on 4 cores
+
+
 def _ticks_are_the_compile_walks(tmp_path, home):
-    """Per tick, what the host commanded is what the compile walked: the tick's pose is the table at the tick's time about home, bit for bit, and its crank
-    angles are the walk's IK of that pose (host.ik is the walk's `dyn.crank_many`, the same closed form on the same rig) less the drives' trim, which is the
-    calibration's and constant here: sent = q - trim is one subtraction per angle, so within 1e-12 rad (the rounding of that subtraction, ~1e-16), not a
-    tolerance of the IK. Not stored with the routine: the table is the artifact, and this test is what keeps the host's IK and the walk's one."""
+    """Per tick, what the machine was commanded is what the compile walked. The host asks for the table's poses (to the bit: tests/test_script_pause.py)
+    and the daemon's pose filter follows them. That filter does not overshoot, so each axis lies between the least and the greatest the table had from
+    FOLLOW_S before to CLOCK_S after, but for what is left of older asks: a critically damped filter keeps (1 + wt) e^-wt of one t old, and the asks are
+    at most POSE_TTL_S late, or the stream ends. The crank angles are the walk's IK of the commanded pose (the same closed form on the same rig) less
+    the drives' trim, which is the calibration's and constant here, sent as a TARGET's 32-bit float. Not stored with the routine: the table is the
+    artifact, and this test is what keeps the daemon's IK and the walk's one."""
     log = RunLog.from_tape(tmp_path / "state" / "tapes" / "lift-a.tape.mcap")
     _, r = store.load(paths.routines_dir(), "lift")
     script = r.script()
@@ -146,11 +153,21 @@ def _ticks_are_the_compile_walks(tmp_path, home):
     u = log.tick_t - t0
     on = (u >= 0) & (u <= script.duration)
     assert on.sum() > 0.9 * script.duration * 200  # (the whole table was commanded, at the host's tick)
-    pose = np.array([home + script.trajectory(float(x)) for x in u[on]])
-    assert np.array_equal(log.setpoint[on], pose), "the commanded pose per tick is the table's, bit for bit"
+    pose, dt = log.setpoint[on], 1e-3
+    back, ahead = round(FOLLOW_S / dt), round(CLOCK_S / dt)
+    at = dt * np.arange(-back, round(script.duration / dt) + ahead + 1)
+    table = np.array([home + script.trajectory(min(max(float(x), 0.0), script.duration)) for x in at])
+    # row k: the table from FOLLOW_S before k dt to CLOCK_S after it
+    span = np.lib.stride_tricks.sliding_window_view(table, back + ahead + 1, axis=0)
+    k = (u[on] / dt).astype(int)
+    late = STREAM_OMEGA * (FOLLOW_S - POSE_TTL_S)
+    left = np.ptp(table, axis=0) * (1 + late) * np.exp(-late) + 1e-9
+    off = np.maximum(span[k].min(axis=2) - pose, pose - span[k].max(axis=2)).max(axis=0)
+    assert (off <= left).all(), f"the commanded pose left the table's by {off} mm/deg, past {left}"
     q, ok = model_for(rig_of()).crank_many(pose)
     assert ok.all()
-    assert np.abs(log.sent[on] - (q - log.trim)).max() < 1e-12
+    wire = np.spacing(np.abs(log.sent[on]).astype(np.float32)).astype(float) / 2
+    assert (np.abs(log.sent[on] - (q - log.trim)) <= wire + 1e-12).all()
 
 
 def test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id(

@@ -63,7 +63,6 @@ pub struct ControlEngine {
     sample_reseat: bool,
     /// Sequence number of the last status fed to the encoder.
     fed_seq: Option<u16>,
-    prev_board: Option<BoardState>,
     was_on: bool,
     lost_pose: bool,
     unreachable: bool,
@@ -131,7 +130,6 @@ impl ControlEngine {
             last_stalled: false,
             sample_reseat: false,
             fed_seq: None,
-            prev_board: None,
             was_on: false,
             lost_pose: false,
             unreachable: false,
@@ -243,7 +241,7 @@ impl ControlEngine {
                     return false;
                 }
                 self.trim.frozen = false;
-                self.take_stream(expires_at);
+                self.take_stream();
                 self.mode = ControlMode::PoseStream {
                     target: pose,
                     expires_at,
@@ -251,7 +249,7 @@ impl ControlEngine {
                 true
             }
             EngineCmd::StreamRegion(region) => {
-                self.stream.region = region.map(|r| (r, self.last_t + stream::REGION_IDLE_S));
+                self.stream.region = region;
                 true
             }
             EngineCmd::SetCalZero(cal) => {
@@ -309,7 +307,6 @@ impl ControlEngine {
             };
             self.halting = true;
             self.was_on = false;
-            self.prev_board = board;
             self.last_sent = None;
             self.accel.reset();
             self.switch.reset();
@@ -344,7 +341,6 @@ impl ControlEngine {
         }
         if !t.is_finite() || !link_t.is_finite() {
             self.was_on = false;
-            self.prev_board = board;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, relabeled, input.status);
         }
@@ -360,7 +356,7 @@ impl ControlEngine {
 
         let is_on = input.link_up && board == Some(BoardState::On) && qok == QOK_ALL;
         let was_on = self.was_on;
-        self.prev_board = board;
+        self.note_board(board);
 
         // A relabel with the drives on stops them on this tick, a new trip or not: the output carries the power stop.
         if relabeled {

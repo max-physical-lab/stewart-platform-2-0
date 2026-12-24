@@ -612,7 +612,8 @@ def stood(host, since: float | None, now: float) -> bool:
     if since is None:
         return False
     known = [(t, p) for t, p in host.ticks if t > max(since, now - HISTORY)]
-    before = sum(t <= known[-1][0] - STOOD_S + 1e-9 for t, _ in known)  # (the last of these was in force as that time began)
+    # the ticks no later than that time's start: the last of them was in force then
+    before = sum(t <= known[-1][0] - STOOD_S + 1e-9 for t, _ in known)
     return before > 0 and np.allclose([p for _, p in known[before - 1 :]], host.setpoint)
 
 

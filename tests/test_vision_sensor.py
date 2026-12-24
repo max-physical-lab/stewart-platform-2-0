@@ -12,10 +12,11 @@ import cv2
 import numpy as np
 import pytest
 
+from control.ballgate import R_MM, V_MAX
 from hw.camera import Frame
 from vision import cli, synth
 from vision.detect import Detection
-from vision.sensor import CHECK_S, CONFIRM, GONE, HOLD, VisionSensor
+from vision.sensor import CHECK_S, CONFIRM, GONE, HOLD, NEAR_D, VisionSensor
 from vision.source import Grab, Source, VideoSource
 from vision.validate import Case, camera, scene
 
@@ -224,7 +225,8 @@ FRAME = 1 / 120  # s
     [
         ((0.2, 0.2, 0.2), (60.0, 62.0, 64.0, 66.0), (0,), (1, 2, 3)),  # every frame slow: followed, and told
         ((FRAME, 0.1, FRAME), (60.0, 65.0, 125.0, 130.0), (0,), (1, 2, 3)),  # one slow frame: followed all the way
-        ((FRAME, HOLD + 0.1, FRAME), (60.0, 61.0, 61.0, 61.0), (0, 2), (1, 3)),  # too long to say where it went
+        ((FRAME, HOLD + 0.1, FRAME), (60.0, 61.0, 61.0, 61.0), (0,), (1, 3)),  # too late to confirm: told a frame later
+        ((FRAME, HOLD + 0.1, FRAME), (60.0,) * 4, (0,), (1, 3)),  # and so with a ball at rest
         ((FRAME,) * 10, (60.0, 61.0, *(None,) * 8, 71.0), (0, 9, 10), (1, 10)),  # frames without it for 67 ms: gone
     ],
 )
@@ -244,6 +246,121 @@ def test_a_slow_frame_does_not_lose_the_ball(cam, gaps, script, searched, told):
     s.stop()
     assert tuple(k for k, prior in enumerate(detector.priors) if prior is None) == searched
     assert tuple(k for k, f in enumerate(frames) if f.px is not None) == told
+
+
+class Rolling(Source):
+    """A camera and its detector on a slow machine: a ball rolling at `px_s` from the first frame on, a search that takes `search_s` and a track
+    that takes a tenth of it (one that does not find the ball where it was sent searches too). The next frame is the one there when it is done."""
+
+    virtual = True
+
+    def __init__(self, px_s: float, search_s: float, n: int):
+        self.px_s, self.search_s, self.left, self.t, self.info = px_s, search_s, n, 1.0, {}
+
+    def read(self, want=None):
+        self.left -= 1
+        return Grab(blank(), self.t, None, 0) if self.left >= 0 else None
+
+    def detect(self, gray, prior=None, decoys=None, spots=()):
+        px = np.array((60.0 + self.px_s * (self.t - 1.0), 60.0))
+        tracked = prior is not None and abs(px[0] - prior[0]) <= 0.3 * 40.0
+        self.t += self.search_s * (0.1 if tracked else 1.0 if prior is None else 1.1)
+        return Detection(px, 40.0, 0.9, px, (40.0, 40.0), 64, 64, 10.0, 0.2, "track" if tracked else "acquire")
+
+
+@pytest.mark.parametrize("search_s", [0.065, 0.1, 0.19, 0.4, 0.846])
+@pytest.mark.parametrize("px_s", [0.0, 40.0, 80.0, 160.0, 320.0])
+def test_a_rolling_ball_is_told_however_long_a_search_takes(cam, search_s, px_s):
+    """#1939: a ball that rolled half its diameter (20 px here) during one search was taken for another one, its speed never learned, and
+    every frame was a search. The longest search of trial zd took 846 ms."""
+    n = 9
+    rolling = Rolling(px_s, search_s, n)
+    s = VisionSensor(rolling, cam, cast(Any, rolling), queue_max=n, autostart=False)
+    s.start()
+    frames = drain(s, n)
+    s.stop()
+    told = [f.px is not None for f in frames]
+    assert all(told[4:]), (
+        told
+    )  # (two searches for the line, a third frame on it, and one more where they are over HOLD apart)
+
+
+def test_a_camera_gap_does_not_carry_the_ball_s_size_on_without_bound(cam):
+    """A size that changes by a pixel a frame is told on over the gap by the gap's length in frames: a detector asked for a ball of 38000 px dies of
+    it, and the camera with it, so the size looked for stays one that the next sighting could still have (`_same`)."""
+
+    class Coming(Asked):
+        def __init__(self, sizes):
+            super().__init__((60.0,) * len(sizes))
+            self.sizes = list(sizes)
+
+        def detect(self, gray, prior=None, decoys=None, spots=()):
+            det = super().detect(gray, prior, decoys, spots)
+            assert det is not None
+            return dataclasses.replace(det, d_px=self.sizes.pop(0))
+
+    def asked(sizes):
+        det = Coming(sizes)
+        times = (1.0, 1.0 + FRAME, 1.0 + FRAME + 600.0)
+        s = VisionSensor(
+            ListSource([Grab(blank(), t, None, k) for k, t in enumerate(times)]),
+            cam,
+            cast(Any, det),
+            queue_max=3,
+            autostart=False,
+        )
+        s.start()
+        drain(s, 3)
+        s.stop()
+        return det.priors[2]
+
+    assert asked((40.0, 42.0, 42.0)) == pytest.approx((60.0, 60.0, 42.0 * NEAR_D))
+    assert asked((42.0, 40.0, 40.0)) == pytest.approx((60.0, 60.0, 40.0 / NEAR_D))
+
+
+@pytest.mark.parametrize("gap", [FRAME, 0.1, 0.4])
+def test_outlines_on_no_line_are_never_a_ball_however_slow_the_frames(cam, gap):
+    script = (60.0, 200.0, 90.0, 250.0, 20.0, 150.0, 60.0, 110.0)
+    s = VisionSensor(
+        ListSource([Grab(blank(), 1 + gap * k, None, k) for k in range(len(script))]),
+        cam,
+        cast(Any, Seen(script)),
+        queue_max=len(script),
+        autostart=False,
+    )
+    s.start()
+    frames = drain(s, len(script))
+    s.stop()
+    assert [f.px for f in frames] == [None] * len(script)
+
+
+def test_a_second_outline_no_ball_could_have_reached_or_of_another_size_gives_no_line(cam):
+    """The line the next frame must lie on is only that of two sightings one ball can have made."""
+
+    class Two(Asked):
+        def __init__(self, script, sizes):
+            super().__init__(script)
+            self.sizes = list(sizes)
+
+        def detect(self, gray, prior=None, decoys=None, spots=()):
+            det = super().detect(gray, prior, decoys, spots)
+            assert det is not None
+            return dataclasses.replace(det, d_px=self.sizes.pop(0))
+
+    def third_prior(gap, second_u, second_d):
+        det = Two((60.0, second_u, 60.0), (40.0, second_d, 40.0))
+        grabs = [Grab(blank(), 1 + gap * k, None, k) for k in range(3)]
+        s = VisionSensor(ListSource(grabs), cam, cast(Any, det), queue_max=3, autostart=False)
+        s.start()
+        drain(s, 3)
+        s.stop()
+        return det.priors[2]
+
+    far = V_MAX * FRAME * 40.0 / (2 * R_MM[0])  # px: the smallest ball at its fastest, 40 px across
+    assert third_prior(FRAME, 60.0 + far - 1, 40.0) == pytest.approx((60.0 + 2 * (far - 1), 60.0, 40.0))
+    assert third_prior(FRAME, 60.0 + far + 1, 40.0) == pytest.approx((60.0 + far + 1, 60.0, 40.0))
+    assert third_prior(0.1, 100.0, 50.0) == pytest.approx((140.0, 60.0, 60.0))
+    assert third_prior(0.1, 100.0, 60.0) == pytest.approx((100.0, 60.0, 60.0))
 
 
 def test_stamp_lag_moves_the_exposure_not_the_arrival(cam, clip):

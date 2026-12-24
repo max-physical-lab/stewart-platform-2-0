@@ -17,7 +17,7 @@ from host.rules.opening import Opening
 from host.safety import continuity as c
 from host.served.realsession import Session
 from host.session import machsel
-from tests.emufix import SCALE
+from tests.emufix import SCALE, dark_start
 
 
 def _open(tmp_path, monkeypatch):
@@ -96,7 +96,8 @@ def test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs(tmp_path, 
         fed.close()
     c.write_last_pose(path, [float(x) for x in left(reads.copy())], frame, 10**6, time.time())
 
-    dark = Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+    with dark_start():
+        dark = Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
     try:
         dark.clock.sleep(5.0)
         dark.machine.motor_power(1)

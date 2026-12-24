@@ -13,6 +13,7 @@ import pytest
 from host.rtclient.protocol import BOARD_STATES
 from host.safety.accel import guard_readings
 from host.safety.lastpose import Keeper
+from host.served import realsession
 from host.served.realsession import Session
 from host.session import machsel
 
@@ -26,6 +27,20 @@ def powered(emu: dict) -> dict:
     """The emulator's launch arguments for a machine whose motor supply is on from the start (`unpowered: False`, the emulator's `--powered`).
     The bench starts dark (launch's default, #511): only a test that is not about power-up asks for a fed machine, through this one owner."""
     return {**emu, "unpowered": False}
+
+
+DARK_READY_S = 2.0  # link s
+
+
+@contextlib.contextmanager
+def dark_start() -> Iterator[None]:
+    """For a machine opened with its motor supply off: no drive can read, so the open waits all of its READY_TIMEOUT (15 link s,
+    host/served/realsession.py) before the session stands connected and `waiting`. Here it waits DARK_READY_S, enough for the link and its
+    clock. Not for a fed machine: its drives' first reads take longer."""
+    wait = realsession.await_ready
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(realsession, "await_ready", lambda s, timeout: wait(s, min(timeout, DARK_READY_S)))
+        yield
 
 
 def crude_session() -> Session:

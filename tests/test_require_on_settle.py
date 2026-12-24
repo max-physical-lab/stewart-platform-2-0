@@ -224,6 +224,13 @@ def test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apar
     assert stood(host, 0.9, 1.0)
 
 
+def test_a_setpoint_that_moved_and_came_back_within_the_40_ms_does_not_stand():
+    """The one in force as that time began and the newest agree: a tick between them tells that it moved."""
+    there, away = np.zeros(6), np.full(6, 1.0)
+    assert not stood(host_stub(setpoint=there, ticks=deque([(0.955, there), (0.98, away), (1.0, there)])), 0.9, 1.0)
+    assert stood(host_stub(setpoint=there, ticks=deque([(0.955, there), (0.98, there), (1.0, there)])), 0.9, 1.0)
+
+
 def test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever():
     s, now = holding(moves_until=0.0, last_frame=1.0)
     s.clock.sleep(1.0)

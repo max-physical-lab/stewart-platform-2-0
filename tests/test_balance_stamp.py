@@ -30,7 +30,7 @@ def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it(rig_json):
     bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
     host.setpoint = np.array([0.0, 0, 30, 0, 0, 0])
     bal.pose(0.0, host)
-    bal.frame(seen[0], SimpleNamespace(setpoint=host.setpoint, belief=lambda t: (R, x)))
+    bal.frame(seen[0], SimpleNamespace(setpoint=host.setpoint, ticks=deque(), belief=lambda t: (R, x)))
     bal.pose(0.04, host)  # the host's next tick: the filter is not ahead of it
     assert bal.est.t == 0.04
 

@@ -17,6 +17,7 @@ from host.rules.opening import Opening
 from host.server import make_app
 from hwc.serve.app import HUB
 
+from tests.emufix import dark_start
 from tests.realws import SCALE, frame_where, next_msg, pumping, run, until
 
 
@@ -29,7 +30,8 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
             hub = app[HUB]
             a, b = await c.ws_connect("/ws"), await c.ws_connect("/ws")
             # both read at once: a page not reading for the build's length misses the server's heartbeat and is closed (a real page always reads)
-            ha, hb = await asyncio.gather(next_msg(a, "hello", 120), next_msg(b, "hello", 120))
+            with dark_start():
+                ha, hb = await asyncio.gather(next_msg(a, "hello", 120), next_msg(b, "hello", 120))
             live = hub.live
             assert isinstance(live, reallive.RealLive) and "kMax" in ha["sim"] and ha["you"] != hb["you"]
             fa = await next_msg(a, "frame")
@@ -87,7 +89,8 @@ def test_a_host_that_died_is_not_rebuilt_by_the_next_page(monkeypatch):
         async with TestClient(TestServer(app)) as c:
             hub = app[HUB]
             ws = await c.ws_connect("/ws")
-            await next_msg(ws, "hello", 120)
+            with dark_start():
+                await next_msg(ws, "hello", 120)
             first = hub.live
             assert isinstance(first, reallive.RealLive)
             first.session.runner.failed = (
