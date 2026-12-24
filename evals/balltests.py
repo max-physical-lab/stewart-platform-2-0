@@ -307,18 +307,27 @@ def part(tests: list[str], some: range, runs: Runs) -> None:
             print(json.dumps({k: x for k, x in v.items() if k != "trial"}), flush=True)
 
 
+def _simulators(a: argparse.Namespace) -> str | None:
+    """The first word given that a hub would not hear of (None: there is none)."""
+    if a.seeds is not None:
+        return "--seeds is for the simulator: a hub runs its level whole"
+    given = {"--kf": a.kf != "", "--truth": a.truth is not None, "--ball": a.ball != BENCH}
+    name = next((k for k, is_given in given.items() if is_given), None)
+    return name and f"{name} is for the simulator: a hub has its own ball, and takes the filter's settings in --ctl"
+
+
 def _refusal(a: argparse.Namespace) -> str | None:
-    """Why the words ask for no ladder that can be run (None: they do)."""
+    """Why the words ask for no ladder that can be run, or for something it would leave out without a word (None: they do not)."""
     known = list(balltests.LEVELS) if a.seeds is None else list(balltests.TESTS)
     if bad := [m for m in a.modes if m not in known]:
         return f"no {', '.join(bad)}{'' if a.seeds is None else ' to run with --seeds'}: one of {', '.join(known)}"
     if a.seeds is not None:
-        return None if a.hub is None else "--seeds is for the simulator: a hub runs its level whole"
+        return None if a.hub is None else _simulators(a)
     if a.last is not None and a.first > a.last:
         return f"--from {a.first} is after --to {a.last}: no level to run"
     if short := next((m for m in a.modes if a.first > len(balltests.LEVELS[m])), None):
         return f"--from {a.first}: {short} has levels 1 to {len(balltests.LEVELS[short])}"
-    return None
+    return None if a.hub is None else _simulators(a)
 
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
