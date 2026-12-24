@@ -1,0 +1,26 @@
+"""Hashes of whole simulated runs with nothing learnt (roll_max 0 where the filter has it), to compare two trees bit for bit."""
+import dataclasses, hashlib, json, sys
+from concurrent.futures import ProcessPoolExecutor
+import numpy as np
+from control.balancer import Balancer
+from control.balltests import program
+from control.estimator import BallKF, KFSpec
+from evals.balltests import draw, verdict
+from evals.scenarios import run
+from host.base.balljudge import said
+from host.session import modes
+from host.session.simtrial import lag
+from hw.ballsample import resolve
+from plant.ballbody import pivot
+off = {"roll_max": 0.0} if "roll_max" in {f.name for f in dataclasses.fields(KFSpec)} else {}
+def one(job):
+    test, truth = job
+    modes.BallKF = lambda k, spec: BallKF(k, dataclasses.replace(spec, **off))
+    level, camera = draw(0); p = program(test, 0)
+    _, log = run({"kind": "test", "program": p, "level": level}, "tennis", camera=camera, seed=0, truth=resolve(truth), policy=lambda n, plant, c, cone: Balancer(n.k, pivot(plant), cone, c, lag=lag("tennis")))
+    h = hashlib.sha256()
+    for k in ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "crank_q"): h.update(np.ascontiguousarray(log[k]).tobytes())
+    return f"{test} {truth} {len(log['t'])} {h.hexdigest()} {said(verdict(p, log))}"
+if __name__ == "__main__":
+    with ProcessPoolExecutor(4) as ex:
+        for r in ex.map(one, [(t, b) for t in ("F4", "F6", "G5", "H3") for b in ("tennis", "rand:3")]): print(r, flush=True)
