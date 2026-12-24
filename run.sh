@@ -1,6 +1,7 @@
 #!/bin/sh
 # A cloud session as a plain test runner (branch cloud/runner, not part of main).
-#   sh run.sh start pool                    take the tasks of the branch cloud/queue one after the other, until none is left for 10 minutes
+#   sh run.sh start pool                    judge what `python -m source.cloudgreen ask` asks for (main's tools/cloud-runner.sh), and between that
+#                                           take the tasks of the branch cloud/queue one after the other, until none is left for 10 minutes
 #   sh run.sh start shard BRANCH I K        one task: shard I of K of the files BRANCH reaches (source.cloudgreen pushes the green verdict itself)
 #   sh run.sh start cmd BRANCH NAME CMD     one task: CMD in BRANCH's checkout, with OUT set to a folder for its files
 #   sh run.sh wait                          returns within 9 minutes; prints ENDED once the run is over
@@ -73,6 +74,8 @@ do)
     while [ $(($(now) - idle)) -lt "${IDLE_S:-600}" ] && [ $(($(now) - began)) -lt 6000 ] && [ "$bad" -lt 2 ]; do
       git fetch -q origin +refs/heads/cloud/runner:refs/remotes/origin/cloud/runner && git show refs/remotes/origin/cloud/runner:run.sh > "$D/new.sh" &&
         ! cmp -s "$D/new.sh" "$0" && n="$D/run-$(now).sh" && cp "$D/new.sh" "$n" && BEGAN=$began exec sh "$n" do pool
+      git fetch -q origin +refs/heads/main:refs/remotes/origin/main && git show refs/remotes/origin/main:tools/cloud-runner.sh > "$D/judge.sh" &&
+        RUN_DIR="$D/gate" sh "$D/judge.sh" judge && idle=$(now) && continue
       line=$(next)
       if [ -n "$line" ]; then
         printf '== %s\n' "$line" | cut -c1-200
