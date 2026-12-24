@@ -46,3 +46,7 @@ modes-3 shard three-modes 3 6
 modes-4 shard three-modes 4 6
 modes-5 shard three-modes 5 6
 modes-6 shard three-modes 6 6
+path-lint cmd mode-path path-lint npm run lint
+path-same cmd cloud/mode-path-check path-same sh review-scripts/path/same.sh $OUT
+path-cli cmd cloud/mode-path-check path-cli sh review-scripts/path/f1cli.sh $OUT; sh review-scripts/path/red.sh $OUT
+path-mutants cmd cloud/mode-path-check path-mutants sh review-scripts/path/mutants.sh $OUT
