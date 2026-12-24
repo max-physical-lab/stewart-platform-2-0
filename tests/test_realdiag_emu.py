@@ -1,8 +1,6 @@
 """fw.log on the emulated G474 (RealMachine.diag over the pty, the reader held): the answer is the core's own text, parsed by
 host/link/fwdiag.py exactly as the board's is; a machine that streams (a drive on) refuses it with its code and reads nothing."""
 
-import os
-
 import pytest
 
 from host.session import machsel
@@ -10,9 +8,7 @@ from host.link.fwdiag import parse_log
 from host.machine.machine import DiagRefused
 from host.served.realsession import Session
 from tests.realws import on_again
-from tests.emufix import cold_fixture, powered
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
+from tests.emufix import SCALE, cold_fixture, powered
 
 
 cold = cold_fixture("cold")

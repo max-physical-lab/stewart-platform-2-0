@@ -3,8 +3,6 @@ written to a pipe the host's tick reads, host/emu/emucam.py), the camera's read 
 (host/served/rtrun.py `_loop`), with the session alive: the tick loop runs, the link answers, Balance is refused until the session is opened
 again. The emulator loads the simulator (lane n = 2)."""
 
-import os
-
 import numpy as np
 import pytest
 
@@ -14,10 +12,9 @@ from host.session.host import Hold
 from host.served.realsession import Session
 from tests.waiting import holds_within
 from tests.realws import on_again
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 from tests.livestub import live_stub
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 SETTLE = 0.5  # link s of frames before the fault is injected
 
 

@@ -17,12 +17,13 @@ from host.rules.opening import Opening
 from host.safety import continuity as c
 from host.served.realsession import Session
 from host.session import machsel
+from tests.emufix import SCALE
 
 
 def _open(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    return Session.opened(machsel.parse("emu"), Opening(scale=0.25, booted=False, powered=True))
+    return Session.opened(machsel.parse("emu"), Opening(scale=SCALE, booted=False, powered=True))
 
 
 def test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable(tmp_path, monkeypatch):
@@ -86,7 +87,7 @@ def test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs(tmp_path, 
     a moved leg was refused as ambiguous once the supply came on (only a camera could pick), a whole number of turns was believed."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    fed = Session.opened(machsel.parse("emu"), Opening(scale=0.25, powered=True))
+    fed = Session.opened(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
     try:
         fed.clock.sleep(5.0)
         assert fed.keeper is not None
@@ -95,7 +96,7 @@ def test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs(tmp_path, 
         fed.close()
     c.write_last_pose(path, [float(x) for x in left(reads.copy())], frame, 10**6, time.time())
 
-    dark = Session.opened(machsel.parse("emu"), Opening(scale=0.25))
+    dark = Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
     try:
         dark.clock.sleep(5.0)
         dark.machine.motor_power(1)

@@ -14,6 +14,7 @@ from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
 from tests.livestub import real_live
+from tests.emufix import SCALE
 
 SEED_TRUTH_LEG3 = math.radians(1.4)
 
@@ -22,7 +23,7 @@ SEED_TRUTH_LEG3 = math.radians(1.4)
 def sim_hub(request, tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.opened(machsel.parse("emu"), Opening(scale=0.25, powered=True))
+    s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
     try:
         yield s
     finally:
