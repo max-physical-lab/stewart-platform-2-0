@@ -28,6 +28,7 @@ from .cmdage import CommandAge
 from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
+CAL_ZERO = "set_cal_zero"  # the daemon's command that takes the crank zeros it drives by (`_sync_cal_if_changed`)
 _USB_QUIET_MS = const("USB_QUIET") * 1e3
 
 
@@ -69,7 +70,6 @@ class RtRunner:
     thread: threading.Thread | None = None
     _held: Any = None
     _held_at: float | None = None  # link s the daemon answered the `hold` of `_held` at (held_since); None: not yet
-    _hold_unheard = False  # the last `hold` was not taken: a second one in a row raises (_tell_hold)
     _traj: Any = None
     _stream: Any = None  # the pose-stream mode the board was last asked to move for (SC3, #1199: one resume_motion per mode, never per tick)
     _last_cal: tuple[float, ...] | None = None
@@ -84,6 +84,7 @@ class RtRunner:
         self.stop_pending: Callable[[], bool] = lambda: False
         self.trim_freeze_failed: str | None = None  # the last trim freeze the daemon did not confirm (freeze_trim)
         self._freeze_latch = False  # a freeze_trim is in flight or stands: a pose target sent over it would thaw it
+        self._unheard: dict[str, str] = {}  # the commands whose last send the daemon did not take, and why (_tell)
         self.clock = clock
         self.rate = float(rate)
         self.log = log
@@ -300,9 +301,35 @@ class RtRunner:
                 if (base is None and not np.any(z))
                 else tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
             )
-        if cur != self._last_cal:
-            client.rpc("set_cal_zero", {"cal": list(cur) if cur is not None else None}, timeout_s=1.0)
+        # (after a lost answer the daemon may hold either zero: it is told again, though the host's be back at what it last took)
+        if (cur != self._last_cal or CAL_ZERO in self._unheard) and self._tell(
+            client, CAL_ZERO, "cal_sync_late", {"cal": list(cur) if cur is not None else None}
+        ):
             self._last_cal = cur
+
+    @property
+    def cal_late(self) -> str | None:
+        """Why the zeros the daemon drives by are not known to be the host's; None: it took the last ones it was told. Until it takes them no motion is
+        forwarded (`decide_forward_mode`), and no motion or Enable is let start (host/cal/zerogate.py drive_gate, Session.power_rules): the
+        zeros that arrive on a machine that is on turn its cranks to them. A trajectory the daemon plays already runs on, by the zeros it began with."""
+        if (why := self._unheard.get(CAL_ZERO)) is None:
+            return None
+        return f"the realtime daemon has not confirmed the calibrated zeros ({why}): the host tells it again by itself, try again in a moment"
+
+    def _tell(self, client: Any, cmd: str, row: str, *params: dict[str, Any]) -> bool:
+        """Whether the daemon took `cmd`. One it did not take (no answer in 1 s, or its queue full) is said (`row`) and is the caller's to send again in
+        the next round: one late answer is not a dead daemon. The second in a row raises: the loop's death, which tells the drives to stop (`_died`)."""
+        try:
+            client.rpc(cmd, *params, timeout_s=1.0)
+        except RtError as e:
+            if cmd in self._unheard:
+                raise
+            self._unheard[cmd] = str(e)
+            if self.log is not None:
+                self.log.add(row, why=str(e))
+            return False
+        self._unheard.pop(cmd, None)
+        return True
 
     def traj_id_of(self, mode: Any) -> int | None:
         """The id the daemon was given for `mode` (`load_trajectory`), while it is the trajectory this runner forwarded last; else None. What
@@ -410,19 +437,11 @@ class RtRunner:
         return self._held_at if mode is self._held else None
 
     def _tell_hold(self, client: Any) -> None:
-        """The daemon's `hold`. One it did not take (no answer in 1 s, or its queue full) is sent again in the next round: one late answer is
-        not a dead daemon, and a hold that did arrive is only repeated (brake.rs `brake_or_hold`: a brake under way brakes on, a hold stands).
-        The second in a row raises: the loop's death, which tells the drives to stop (`_died`)."""
-        try:
-            client.rpc("hold", timeout_s=1.0)
-        except RtError as e:
-            if self._hold_unheard:
-                raise
-            self._hold_unheard, self._held = True, None  # (no hold is told: `_step_hold` asks for this one again)
-            if self.log is not None:
-                self.log.add("hold_unanswered", why=str(e))
-            return
-        self._hold_unheard, self._held_at = False, self.clock.now()
+        """The daemon's `hold` (`_tell`). One that did arrive is only repeated (brake.rs `brake_or_hold`: a brake under way brakes on, a hold stands)."""
+        if self._tell(client, "hold", "hold_unanswered"):
+            self._held_at = self.clock.now()
+        else:
+            self._held = None  # (no hold is told: `_step_hold` asks for this one again)
 
     def _renew_recovery(self, client: Any, mode: Any) -> None:
         try:
@@ -444,12 +463,13 @@ class RtRunner:
             mode = self.host.mode
             # A Stop has already been admitted, but its host Hold may be waiting for this lock.
             # pending() is a lock-free read: it never takes the admission lock under the runner lock.
-            if self.stop_pending() and not isinstance(mode, Hold):
+            # Nor does a motion go out on zeros the daemon has not taken (`cal_late`). A hold waits for neither.
+            if (self.stop_pending() or self.cal_late is not None) and not isinstance(mode, Hold):
                 return None, False, None, None, None, False
             stream = None
             if not isinstance(mode, Hold):
                 self._freeze_latch = False  # a motion is installed: it thaws the daemon's trim itself
-                self._hold_unheard = False  # (the lost hold was the one before this motion)
+                self._unheard.pop("hold", None)  # (the lost hold was the one before this motion)
             if isinstance(mode, Hold):
                 send_hold = self._step_hold(mode)
             elif self.host.power != "on":

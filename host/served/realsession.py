@@ -411,7 +411,11 @@ class Session:
         # (a link that is down or a supply switched off is said as such, by the rules or by the machine: not as the wait)
         waiting = powerrules.effective_waiting(view, self.waiting)
         realreprobe.refuse_while_waiting(waiting, action, leg, back, reads_all=view.reads_all)
-        return powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
+        nothing = powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
+        # (the zeros the daemon has yet to take would turn the cranks of drives that are on: an Enable waits for them)
+        if action == "enable" and (late := self.runner.cal_late) is not None:
+            raise Refused(f"enable: {late}", code="cal_late")
+        return nothing
 
     def send_power(self, action: str, leg: int | None = None) -> None:
         """The machine's action: the one write of a power verb, no reads before it."""
