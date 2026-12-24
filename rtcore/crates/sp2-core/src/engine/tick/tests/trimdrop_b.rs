@@ -397,3 +397,116 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
         "the trim drop stepped the sent command: {max_acc:.0} deg/s^2 over the guard"
     );
 }
+
+/// The engine following a stream certified for a cone, at rest at a pose of it that leans 5 deg.
+fn on_a_cone() -> (ControlEngine, f64, TiltRegion) {
+    let region = TiltRegion::new([0.0; 3], [0.0, 0.0, 60.0], 20.0).unwrap();
+    let ik = symmetric_ik();
+    let leans = region.pose(&[0.0, 0.0, 0.0, 5.0, 0.0, 0.0]);
+    let q = ik.solve(&leans, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let (t, _, _) = bring_on(&mut eng, q);
+    assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
+    assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        pose: leans,
+        expires_at: t + 1.0,
+    }));
+    assert_eq!(eng.tube.region(), Some(region));
+    (eng, t, region)
+}
+
+/// Wherever the filter is seated anew it stands for the pose the plate has, in the coordinates it runs in: seated on the pose's own numbers it would
+/// stand 5 mm away on this cone.
+#[test]
+fn the_filter_is_seated_in_the_coordinates_of_its_region() {
+    let off = |eng: &ControlEngine| {
+        crate::engine::tube::ball_dist(&eng.tube.pose(&eng.pose_filter.x), &eng.setpoint)
+    };
+    // (the region not in force: the chain alone counts, and it starts at the pose the plate has)
+    let on_chain = |eng: &mut ControlEngine| {
+        let mut tube = eng.tube.clone();
+        tube.certify(None);
+        tube.observe(&eng.setpoint).is_none()
+    };
+    let (mut eng, t, region) = on_a_cone();
+    assert!(off(&eng) < 1e-4 && on_chain(&mut eng), "at the start");
+    let held = eng.setpoint;
+    eng.command_filtered(&[0.0, 0.0, 500.0, 5.0, 0.0, 0.0]);
+    assert!(eng.unreachable && eng.setpoint == held);
+    assert!(
+        off(&eng) < 1e-4 && on_chain(&mut eng),
+        "after a pose out of reach"
+    );
+    let sent = eng
+        .ik
+        .solve(
+            &region.pose(&[0.0, 0.0, 0.1, 5.1, 0.0, 0.0]),
+            Some(&eng.q),
+            None,
+        )
+        .unwrap();
+    eng.reseat_after_trim_drop(t, sent, [0.0; LEGS]);
+    assert!(eng.setpoint != held, "premise: the plate stands elsewhere");
+    assert!(off(&eng) < 1e-4 && on_chain(&mut eng), "after a trim drop");
+}
+
+/// On every tick of a stream in its region and of the brake that ends it, the filter takes the step the crank check allows for the plate's own cranks:
+/// the same step as a filter asked in the region's coordinates.
+#[test]
+fn the_filter_s_steps_are_checked_in_the_coordinates_of_its_region() {
+    let (mut eng, mut t, region) = on_a_cone();
+    let (mut q_sim, mut seq) = (eng.q, 100);
+    let far = region.pose(&[0.0, 0.0, 0.0, 12.0, -6.0, 0.0]);
+    let mut braked = 0;
+    for k in 0..400 {
+        if k < 40 {
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose: far,
+                expires_at: t + 1.0,
+            }));
+        } else if k == 40 {
+            assert!(eng.apply_cmd(EngineCmd::Hold));
+        }
+        let (mode, mut f, mut tube) = (eng.mode, eng.pose_filter, eng.tube.clone());
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(out.tripped.is_none(), "{:?}", out.tripped);
+        q_sim = out.send_q.unwrap();
+        let dt = eng.filter_dt();
+        match mode {
+            ControlMode::PoseStream { target, .. } => {
+                let aim = tube.aim(&f, dt, &target);
+                tube.with_map(&eng.ik, |map| f.step_with(&aim, dt, map));
+            }
+            ControlMode::PoseBrake => {
+                braked += 1;
+                tube.with_map(&eng.ik, |map| f.brake_with(dt, map));
+            }
+            _ => break,
+        }
+        assert_eq!(
+            format!("{f:?}"),
+            format!("{:?}", eng.pose_filter),
+            "tick {k}"
+        );
+    }
+    assert!(braked > 5, "premise: it braked for {braked} ticks");
+}
+
+/// A stream with corners still ahead of the filter keeps its chain when another cone is said, even on a tick the filter stands still: started anew there,
+/// the way to the next target would cut the corners.
+#[test]
+fn a_region_is_not_taken_with_corners_ahead() {
+    let (mut eng, t, region) = on_a_cone();
+    assert!(eng.apply_cmd(EngineCmd::StreamRegion(None)));
+    eng.take_stream(t + 1.0);
+    assert_eq!(eng.tube.region(), None, "at rest with nothing ahead");
+    let mut corner = eng.setpoint;
+    for i in [0, 1] {
+        corner[i] += 10.0;
+        eng.tube.aim(&eng.pose_filter, DT, &corner);
+    }
+    assert!(!eng.tube.caught_up() && !eng.pose_filter.is_moving());
+    assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
+    eng.take_stream(t + 1.0);
+    assert!(eng.tube.region().is_none() && !eng.tube.caught_up());
+}

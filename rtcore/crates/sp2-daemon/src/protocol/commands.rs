@@ -245,6 +245,29 @@ mod tests {
         assert!(matches!(cmd, IpcCommand::FreezeTrim { id: 7 }));
     }
 
+    /// A cone a field short, or with one nobody knows, is no command: never a cone about a pivot of zeros.
+    #[test]
+    fn a_cone_is_named_whole() {
+        let parses = |cone: &str| {
+            let json = format!(r#"{{"cmd":"resume_motion","id":7,"cone":{{{cone}}}}}"#);
+            serde_json::from_str::<IpcCommand>(&json).is_ok()
+        };
+        let (home, pivot, cap) = (
+            r#""home":[0,0,32.5]"#,
+            r#""pivot":[0,0,94.925]"#,
+            r#""cap_deg":21.2"#,
+        );
+        assert!(parses(&format!("{home},{pivot},{cap}")));
+        for bad in [
+            format!("{pivot},{cap}"),
+            format!("{home},{cap}"),
+            format!("{home},{pivot}"),
+            format!(r#"{home},{pivot},{cap},"yaw_deg":3"#),
+        ] {
+            assert!(!parses(&bad), "{bad}");
+        }
+    }
+
     /// The host matches these words (host/served/realhold.py `daemon_dropped`): a renamed variant must not change the wire (#1525).
     #[test]
     fn an_abandon_goes_out_with_fixed_mode_words_and_its_trajectory_id() {

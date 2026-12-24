@@ -104,3 +104,66 @@ impl CrankMap for InRegion<'_> {
         self.ik.cranks(&self.region.pose(coords))
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::super::tube::ball_dist;
+    use super::*;
+
+    const HOME: [f64; 3] = [0.0, 0.0, 32.5];
+    const PIVOT: [f64; 3] = [0.0, 0.0, 94.925];
+
+    /// What is no cone is no region: a cap outside (0, 90) deg, or a number that is not finite.
+    #[test]
+    fn what_is_no_cone_is_no_region() {
+        assert!(TiltRegion::new(HOME, PIVOT, 21.2).is_some());
+        for cap in [0.0, -5.0, 90.0, 180.0, f64::NAN, f64::INFINITY] {
+            assert!(TiltRegion::new(HOME, PIVOT, cap).is_none(), "cap {cap}");
+        }
+        for bad in [f64::NAN, f64::INFINITY] {
+            assert!(TiltRegion::new([0.0, bad, 32.5], PIVOT, 21.2).is_none());
+            assert!(TiltRegion::new(HOME, [bad, 0.0, 94.925], 21.2).is_none());
+        }
+    }
+
+    /// Past the cap the nearest pose of the cone is the one at the cap toward the same azimuth, and the distance told is no less than the ball metric's to it.
+    #[test]
+    fn a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate() {
+        let region = TiltRegion::new(HOME, PIVOT, 21.2).unwrap();
+        let at = |roll: f64| [HOME[0], HOME[1], HOME[2], roll, 0.0, 0.0];
+        for over in [0.1, 0.5, 1.0, 3.0] {
+            let (past, cap) = (at(21.2 + over), at(21.2));
+            let (said, is) = (
+                region.dist(&past),
+                ball_dist(&region.pose(&past), &region.pose(&cap)),
+            );
+            assert!(
+                said >= is - 1e-4,
+                "{over} deg past the cap: {is} mm away, said {said}"
+            );
+        }
+    }
+
+    /// The crank check asks for the cranks of the pose the coordinates stand for.
+    #[test]
+    fn the_kinematics_are_asked_for_the_pose_of_the_coordinates() {
+        struct Told;
+        impl CrankMap for Told {
+            fn cranks(&self, pose: &Pose) -> Option<Pose> {
+                Some(*pose)
+            }
+        }
+        let region = TiltRegion::new(HOME, PIVOT, 21.2).unwrap();
+        let x = [0.3, -0.2, 32.5, 12.0, -9.0, 0.0];
+        let map = InRegion {
+            ik: &Told,
+            region: &region,
+        };
+        assert_eq!(map.cranks(&x), Some(region.pose(&x)));
+        assert!(
+            ball_dist(&x, &region.pose(&x)) > 1.0,
+            "premise: the two differ"
+        );
+    }
+}

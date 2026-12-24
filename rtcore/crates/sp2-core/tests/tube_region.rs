@@ -6,7 +6,7 @@
 use sp2_core::LEGS;
 use sp2_core::engine::modes::ControlMode;
 use sp2_core::engine::tube::{E_MM, Tube, ball_dist};
-use sp2_core::engine::{ControlEngine, EngineCmd, TickInput, TickOutput, TiltRegion};
+use sp2_core::engine::{Abandon, ControlEngine, EngineCmd, TickInput, TickOutput, TiltRegion};
 use sp2_core::kin::rot::rpy_matrix;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
 use sp2_core::wire::BoardState;
@@ -272,16 +272,33 @@ fn a_balance_enters_and_leaves_its_region_without_a_jump() {
 
 type End = (&'static str, fn(&mut Bench));
 
-/// A region ends with the stream it was said for: after a hold, after a second with no target (also when the same stream then goes on), and at the next
-/// stream's own word, a stream is followed as one no region was ever said for.
+/// A region ends with the stream it was said for: after a hold, a Stop, a lost link, a host stall, a planned move, after a second with no target (also when
+/// the same stream then goes on), and at the next stream's own word, a stream is followed as one no region was ever said for.
 #[test]
 fn a_region_does_not_outlive_its_stream() {
     let tape = Tape::load();
     let stream: Vec<_> = tape.stream("a").into_iter().filter(|s| s.0 < 3.0).collect();
     let level = stream[0].1;
     // what ends the balance before, and how many ticks pass until the next stream
-    let ends: [End; 3] = [
+    let ends: [End; 7] = [
         ("a hold", |b| assert!(b.eng.apply_cmd(EngineCmd::Hold))),
+        ("a Stop", |b| assert!(b.eng.apply_cmd(EngineCmd::Stop))),
+        // (what the daemon's intake asks of the engine: rt_loop.rs)
+        ("a lost link", |b| {
+            b.eng.invalidate_motion(Abandon::LinkInterrupted);
+        }),
+        ("a host stall", |b| {
+            b.tick_after(0.3, BoardState::On);
+        }),
+        ("a planned move", |b| {
+            let stay = [b.eng.setpoint; 8];
+            assert!(b.eng.traj.load(1, DT, &stay, &[[0.0; LEGS]; 8]));
+            assert!(b.eng.apply_cmd(EngineCmd::StartTrajectory { start_t: b.t }));
+            for _ in 0..16 {
+                b.tick(BoardState::On);
+            }
+            assert!(matches!(b.eng.mode, ControlMode::Hold { .. }));
+        }),
         ("a second without a target", |b| {
             for _ in 0..900 {
                 b.tick(BoardState::On);
@@ -308,6 +325,28 @@ fn a_region_does_not_outlive_its_stream() {
         let apart = apart.fold(0.0, f64::max);
         assert!(apart < SAME_POSE_MM, "after {what}: {apart} mm apart");
     }
+}
+
+/// A region whose stream never came is void a second later: the next stream is followed as one no region was said for.
+#[test]
+fn a_region_no_stream_came_for_lapses() {
+    let tape = Tape::load();
+    let stream: Vec<_> = tape.stream("a").into_iter().filter(|s| s.0 < 3.0).collect();
+    let run = |region: Option<TiltRegion>| {
+        let mut b = Bench::at(tape.ik, &stream[0].1);
+        b.say(region);
+        for _ in 0..810 {
+            b.tick(BoardState::On);
+        }
+        b.play(&stream).0
+    };
+    let (with, without) = (run(Some(tape.region())), run(None));
+    let apart = with
+        .iter()
+        .zip(&without)
+        .map(|(a, b)| ball_dist(&a.1, &b.1))
+        .fold(0.0, f64::max);
+    assert!(apart < SAME_POSE_MM, "{apart} mm apart");
 }
 
 /// The next stream's word takes the region from under a balance in full motion: the filter goes on along the chain, with no jump, and off the way it
@@ -455,6 +494,10 @@ fn the_tube_counts_against_the_region_while_it_is_in_force() {
     assert!(tube.observe(&far).is_none(), "a certified pose is no exit");
     let mut off = far;
     off[1] += 1.2 * E_MM;
+    let mut above = tape.tilted(0.0, 0.0);
+    above[2] += 1.2 * E_MM;
+    assert!(tube.observe(&above).is_some(), "off the cone in height");
+    assert!(tube.observe(&far).is_none());
     let exit = tube.observe(&off).unwrap();
     assert_eq!(
         exit.pose, off,
@@ -472,10 +515,16 @@ fn the_tube_counts_against_the_region_while_it_is_in_force() {
     );
     assert!(tube.observe(&target).is_none());
     tube.certify(None);
-    assert!(tube.observe(&far).is_some(), "the region is not in force");
+    let exit = tube.observe(&far);
+    assert!(exit.is_some(), "the region is not in force");
+    let (said, is) = (exit.unwrap().dist, ball_dist(&far, &target));
+    assert!(
+        said >= is,
+        "the count reads {said} mm where the poses are {is} mm apart"
+    );
     tube.certify(Some(tape.region()));
     assert!(tube.observe(&far).is_none(), "the same stream said again");
-    assert_eq!(tube.exits(), 3);
+    assert_eq!(tube.exits(), 4);
 }
 
 /// The filter's coordinates stand for their pose, and the distance from the region there bounds the ball metric's distance to a certified pose.

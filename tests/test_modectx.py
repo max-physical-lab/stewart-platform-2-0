@@ -59,7 +59,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
         runner=runner_stub(clock=ManualClock(7.5)),
     )
     live = live_stub(session=sess, spec=SimpleNamespace(kind="real"))
-    monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
+    monkeypatch.setattr(ball_mod, "pivot", lambda p: np.array([0.0, 0.0, 94.925]))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
     monkeypatch.setattr(balllag, "ball_lag", lambda name: 0.05)
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
@@ -70,9 +70,13 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
     assert ctx.cone == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
     assert (ctx.certified.cap_deg, list(ctx.certified.home)) == (3.0, [0.0] * 6)
+    assert list(ctx.certified.pivot) == [0.0, 0.0, 94.925]
     assert ctx.next_tick() == 7.5 and ctx.ik == "ik"  # (the crank the law is held to)
     monkeypatch.setattr(modectx, "level_pose", lambda: np.array([0.0, 0, 0, 0.6, -0.8, 0]))
-    assert modectx.from_real(live, 1.0).cone == pytest.approx(3.0 - 1.0)  # what the level leaves of the cap
+    levelled = modectx.from_real(live, 1.0)
+    assert levelled.cone == pytest.approx(3.0 - 1.0)  # what the level leaves of the cap
+    lean = levelled.certified.place([0.0, 0, 0, 0.6, -0.8, 0])
+    assert np.abs(lean[:3]).max() > 1.0 and np.allclose(levelled.base, lean)  # home at that lean, on the cone
     assert modectx.from_real(live, 0.25).cone == pytest.approx(0.25 * 3.0)  # (the rung's share, where that is less)
     tuned = modectx.from_real(live, 0.25, {"e": 1.5, "rest": 5.0})  # (a trial's `ctl`, the tilt cap still the rung's)
     assert (tuned.spec.e, tuned.spec.rest, tuned.cone) == (1.5, 5.0, pytest.approx(0.25 * 3.0))
@@ -267,3 +271,32 @@ def test_a_cone_is_about_a_level_home():
 
     with pytest.raises(ValueError, match="not level"):
         TiltCone(np.array([0.0, 0, 30, 1, 0, 0]), np.zeros(3), 10.0)
+
+
+def test_the_balance_is_built_on_the_certified_cone(monkeypatch):
+    """automodes.build: the mode carries the cone its poses are placed in and the daemon is told, and works about the levelled pose on it."""
+    from host.session import automodes
+
+    bound: list = []
+    law = SimpleNamespace(bound=lambda ik, base, *a: bound.append(base), warm=lambda: None)
+    monkeypatch.setattr(automodes, "Balancer", lambda *a, **k: law)
+    cone, level = _certified_ball(), np.array([0.0, 0.0, 0.0, 0.757, -1.510, 0.0])
+    base = cone.place(home_pose() + level)
+    ctx: Any = SimpleNamespace(
+        ball=SimpleNamespace(k=0.55, radius_mm=33.5),
+        pivot=cone.pivot,
+        cone=cone.room(level),
+        certified=cone,
+        home=home_pose(),
+        level=level,
+        base=base,
+        spec=None,
+        lag=0.05,
+        kf=modectx.KF,
+        ik=None,
+        camera=None,
+        planner=SimpleNamespace(crank_speed_max=1.0),
+        next_tick=lambda: 0.0,
+    )
+    mode = automodes.build(ctx, "balance", plan=None)
+    assert mode.cone is cone and np.array_equal(mode.base, base) and np.array_equal(bound[0], base)

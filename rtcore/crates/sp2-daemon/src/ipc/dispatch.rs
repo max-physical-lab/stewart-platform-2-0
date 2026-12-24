@@ -335,6 +335,11 @@ mod tests {
             r#","cone":{"home":[0,0,32.5],"pivot":[0,0,94.925],"cap_deg":90}"#,
         );
         assert!(cmd_rx.pop().is_err() && serial_rx.pop().is_err());
+        // (a full ring to the engine: refused too)
+        for n in 0..=8 {
+            said(&mut ch, cone);
+            assert_eq!(serial_rx.pop().is_ok(), n < 8, "{n} words untaken");
+        }
     }
 
     #[test]
