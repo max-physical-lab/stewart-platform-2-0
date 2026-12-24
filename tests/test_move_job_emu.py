@@ -30,7 +30,7 @@ import pytest
 from host.base.refused import Refused
 from host.client.api import START
 from tests.jobhub import JOURNAL, SLOW, Hub, during, events, go, names, page, record, records, same, under_way, verdict
-from tests.realws import loaded
+from tests.realws import loaded, rested
 
 pytestmark = pytest.mark.slow
 
@@ -133,7 +133,7 @@ def stopped_part_way(hub: Hub, x, target) -> tuple[dict, dict]:
     assert moved.get("stopped") is True and moved["outcome"] == "short", (
         f"(harness) the Move was not stopped short: {moved}"
     )
-    hub.watch(lambda f: f["power_can"]["enable"] is None, 30.0, "Enable offered once the platform is at rest")
+    hub.watch(rested(), 30.0, "Enable offered once the platform is at rest")
     x.power("enable", loaded(60))
     return plan, moved
 
