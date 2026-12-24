@@ -428,3 +428,35 @@ def test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_go
             await b.close()
 
     run(go())
+
+
+# ---- a command that has no use for the machine takes no lease (#1890) ----
+WAIT = {"type": "park", "after": 20.0}
+
+
+def test_saying_how_long_the_hold_waits_takes_no_lease(hub):
+    """Whoever takes the lease stops the idle park's own move: the bench release that said `park --after 20` stopped the park of its own job's keeper."""
+    hub.send(A, dict(WAIT))
+    hub.turn()
+    assert hub.ran == [(A, WAIT)] and leasing.holder(hub.live) is None and hub.lease.holder is None
+
+    hub.send(B, dict(CLAIM))
+    hub.lease.clock.t += LEASE - 0.1
+    hub.send(B, dict(WAIT))  # (from the page that leads it renews, as each of its commands does)
+    hub.lease.clock.t += 0.2
+    assert hub.lease.holder == B and leasing.holder(hub.live) is not None
+
+
+def test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_as_it_is(hub):
+    hub.send(B, dict(CLAIM))
+    assert not leasing.leads(hub.live, WAIT, A, hub.live.policy)
+    hub.lease.clock.t += LEASE + 0.1
+    hub.send(A, dict(WAIT))
+    hub.turn()
+    assert hub.ran == [(A, WAIT)] and hub.refusals(A) == [] and hub.lease.holder == B
+    hub.send(A, dict(IDLE))  # any other command: a lapsed lease is still taken by a claim only
+    assert "page #9 has control" in hub.refusals(A)[0]
+
+
+def test_only_the_wait_of_the_idle_park_takes_no_lease():
+    assert {(v.name, v.unled) for v in rows() if v.unled} == {("park", ("after",))}
