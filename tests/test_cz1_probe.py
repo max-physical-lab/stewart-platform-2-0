@@ -1,5 +1,6 @@
 """Probes of the zeros lens on 97fe445d8 and 6ea2b2650 (review, not for main). Each prints what it measured (PROBE lines)."""
 
+import asyncio
 import contextlib
 import json
 import threading
@@ -112,7 +113,7 @@ def test_p1_script_over_a_lost_answer(case):
 
 
 @pytest.mark.parametrize("stop_first", [True, False])
-@pytest.mark.parametrize("delay", [0.0, 0.7])
+@pytest.mark.parametrize("delay", [0.0, 0.7, 1.0])
 def test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait(delay, stop_first):
     async def body():
         async with emu_server(booted=True) as (c, hub, live):
@@ -129,15 +130,21 @@ def test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait(delay, stop_f
             time.sleep(0.5)
             late = Late(s.machine.client)
             if delay:
-                late.take((delay, False))
+                late.take((delay, delay == 1.0))  # (1.0: lost)
             nudge(s, 1e-4)
             if delay:
                 await until(late.inflight.is_set, 5)
             with tapped(s.runner) as rows:
                 nudge(s, np.radians(3.0), leg=1)  # what a calibration writes at rest
                 t0 = time.monotonic()
-                await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-                await until(lambda: s.status().state == "on" or s.runner.failed, 20)
+                asks, whys = 0, set()
+                while s.status().state != "on" and not s.runner.failed and time.monotonic() < t0 + 20:
+                    if s.status().state == "off":
+                        with s.runner.lock:
+                            whys.add((s.runner.enable_late or "none")[:75])
+                        await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+                        asks += 1
+                    await asyncio.sleep(0.05)
                 on = time.monotonic()
                 told = [round(t - on, 3) for t, _ in late.seen if t >= t0]
                 await until(lambda: time.monotonic() > on + 2.5, 5)
@@ -156,7 +163,7 @@ def test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait(delay, stop_f
                 k = np.searchsorted(w, w - 0.1).clip(0)  # (over 0.1 s: the daemon's telemetry comes at 50 Hz)
                 speed = [float((np.abs(q[a:b] - q[k[a:b]]).max(1) / np.maximum(w[a:b] - w[k[a:b]], 0.05)).max()) for a, b in ((0, n), (n, len(w)))]
                 print(
-                    "PROBE P2 delay", delay, "| stop first", stop_first, "| trim frozen while held:", frozen,
+                    "PROBE P2 delay", delay, "| stop first", stop_first, "| asked", asks, sorted(whys), "| trim frozen while held:", frozen,
                     "| Move planned over mm:", round(dist(np.asarray(up), pose_held[None]), 2), "in s", round(go.plan.T, 2) if isinstance(go, Go) else None,
                     "| fastest crank deg/s held, moving:", [round(x, 1) for x in speed], "| enable to on", round(on - t0, 3), "s | zeros sent, s after on:", told,
                     "| cranks turned while held 2.5 s, deg:", hold.round(2).tolist(), "| by a 0.5 mm Move after, deg:", moved.round(2).tolist(),

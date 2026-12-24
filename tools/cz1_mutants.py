@@ -28,11 +28,17 @@ M = [
     ("go-sent-again", RUN, FWD + "\n                return", FWD + "\n                self._traj = None\n                return"),
     ("only-idle-holds", RUN, FWD, 'if (self.stop_pending() or self.cal_late is not None) and not (isinstance(mode, Hold) and mode.label == "idle"):'),
     ("enable-no-code", SES, 'raise refused_for("enable", late)', 'raise Refused(f"enable: {late}")'),
-    ("reason-plain", RUN, '        return Reason(\n            f"the realtime daemon', '        return (lambda words, _code: words)(\n            f"the realtime daemon'),
+    ("reason-plain", RUN, '    return Reason(\n        f"the realtime daemon', '    return (lambda words, _code: words)(\n        f"the realtime daemon'),
     ("not-passing", REF, "HOLD_ENDED, CAL_LATE})", "HOLD_ENDED})"),
     ("mode-before-zeros", RUN, "            self._sync_cal_if_changed()\n            self.forward_mode()\n", "            self.forward_mode()\n            self._sync_cal_if_changed()\n"),
-    ("resume-not-gated", SES, 'if action == "enable" and (late :=', 'if action == "enable" and self.host.power != "stopped" and (late :='),
+    ("resume-not-gated", SES, 'if action == "enable":\n            with', 'if action == "enable" and self.host.power != "stopped":\n            with'),
     ("refusal-fatal", RUN, "            if cmd in self._unheard:\n                raise", "            if cmd in self._unheard or isinstance(e, RtRpcRefused):\n                raise"),
+    ("enable-only-lost", RUN, "return late if late is not None or self._calibration() == self._told_cal else", "return late if True else"),
+    ("told-not-emptied", RUN, "                self._told_cal = ()\n", "                pass\n"),
+    ("told-is-now", RUN, "self._last_cal, self._told_cal = cur, cal\n", "self._last_cal, self._told_cal = cur, self._calibration()\n"),
+    ("same-sum-never-told", RUN, "        if not tell or self._tell(client, CAL_ZERO", "        if tell and self._tell(client, CAL_ZERO"),
+    ("compares-the-trim", RUN, "return None if self.host.cal is None else tuple(map(float, self.host.cal))", "return None if self.host.cal is None else tuple(map(float, self.host.trim_target()))"),
+    ("release-gated", SES, 'if action == "enable":\n            with', 'if action in ("enable", "release"):\n            with'),
     ("recal-late-endless", REC, 'if e.code not in ("moving", CAL_LATE) or time.monotonic() > end:', 'if e.code != CAL_LATE and (e.code != "moving" or time.monotonic() > end):'),
     ("recal-not-waiting", REC, '("moving", CAL_LATE)', '("moving",)'),
     ("recal-unstoppable", REC, "        while True:\n            self._check()\n            try:\n                powerverb.energize", "        self._check()\n        while True:\n            try:\n                powerverb.energize"),
@@ -45,8 +51,16 @@ SLOW = [
     ["tests/test_rtrun_host_died.py"],
     ["tests/test_cz1_probe.py", "-s", "-k", "p4 and none"],
 ]
+QUICK = [
+    ["tests/test_cal_sync.py", "-k", "not still_for_a_second"],
+    ["tests/test_stop_rests.py", "-k", "not half_way and not its_length and not answers_nothing"],
+    ["tests/test_power_dispatch.py"],
+    ["tests/test_idlepark.py", "-k", "not hub"],
+]
 if "slow" in sys.argv:
     FAST = SLOW
+if "quick" in sys.argv:
+    FAST = QUICK
 LIMIT = 260 if "slow" in sys.argv else 100
 
 
