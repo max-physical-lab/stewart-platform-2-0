@@ -40,6 +40,7 @@ class Trial:
     ctl: str = ""  # the law's settings this trial ran with, 'k=v,…' ("": the deploy's)
     test: Program | None = None  # the ball test it runs (None: the ball is only held)
     start_s: float | None = None  # s the ball took to come to rest at the start (None: it has not yet, or no test)
+    asked: str | None = None  # the id its command gave (None: it gave none)
 
     def __post_init__(self) -> None:
         if not 0 < self.secs <= TRIAL_MAX_S:
