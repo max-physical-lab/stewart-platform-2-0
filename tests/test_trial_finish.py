@@ -104,6 +104,18 @@ def _no_real_store(monkeypatch):
     monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True, checks=[]))
 
 
+def test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate():
+    """Without it a failure on too few of the camera's frames would count against the law (#2000)."""
+    tr = Trial("balance", "S2", 1.0, 10.0, START_S, "t", test=program("G4", 2))
+    live, mode = (
+        _live([]),
+        SimpleNamespace(policy=SimpleNamespace(r=None, set_target=print, check_path=print, set_path=print)),
+    )
+    live.session.log = SimpleNamespace(add=lambda *a, **k: None)
+    realmodes._player(live, cast(Any, mode), tr, Meter(tr, np.zeros(6), 12.0), {"camera": {"fps": 90}}).start(12.5)
+    assert (live.trials.meter.fps, live.trials.meter.cap_deg) == (90.0, 12.0) and mode.on_sight == live.trials.meter.see
+
+
 def test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it(monkeypatch):
     monkeypatch.setattr(
         realmodes, "finish", lambda *a, **k: pytest.fail("a ball test wrote evidence for the tilt's ladder")

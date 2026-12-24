@@ -103,8 +103,8 @@ class Balance:
         )
         self.seen = None  # the last of them
         self.read_mm: float | None = None  # the ball radius the last one taken was read with
-        # a trial's meter: each frame that saw a ball, as (exposure s, where it was; None: the gate did not take it, where it was to be)
-        self.on_sight: Callable[[float, np.ndarray | None, np.ndarray], None] | None = None
+        # a trial's meter: each frame, as (exposure s, where the ball was; None: the gate did not take it, where it was to be, whether it saw one)
+        self.on_sight: Callable[[float, np.ndarray | None, np.ndarray, bool], None] | None = None
         self.play: Play | None = None  # a ball test's program, played by the ticks
         self.end_by: float | None = None  # host s the plate goes to rest at the latest, once ending
         self.lean = np.zeros(2)  # mm/s², the ball's acceleration on a plate at `base`, as learnt (`_learn`)
@@ -207,6 +207,7 @@ class Balance:
         (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
             self.est.predict(f.t, ball_accel(host.setpoint - self.level, self.k))
+        took = False
         if f.px is not None:
             R, x = host.belief(f.t)
             radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
@@ -217,11 +218,13 @@ class Balance:
             took = seen in ("track", "new")
             if took:
                 self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
-            if self.on_sight is not None:
-                self.on_sight(f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t))
             if took:
                 f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
+        if self.on_sight is not None:
+            self.on_sight(
+                f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t), f.px is not None
+            )
         self.seen = f
         if self.log:
             self.frames.append(f)
