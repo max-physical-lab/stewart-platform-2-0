@@ -1,0 +1,15 @@
+6
+rc=0 50s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-1-
+rc=0 50s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-2-
+rc=0 51s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-0-
+rc=0 48s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-3-
+rc=0 49s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-4-
+rc=0 50s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-5-
+== prints
+STORM seed=0 openings=20 fast=12 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=1 openings=15 fast=9 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=2 openings=19 fast=11 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=3 openings=22 fast=14 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=4 openings=17 fast=10 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=5 openings=20 fast=12 errs=[] n_errs=0 slow=[] n_slow=0
+== failures

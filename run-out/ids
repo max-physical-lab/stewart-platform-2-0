@@ -1,0 +1,6 @@
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[0]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[1]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[2]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[3]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[4]
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[5]
