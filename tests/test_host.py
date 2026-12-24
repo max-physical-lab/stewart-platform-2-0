@@ -5,6 +5,7 @@ import inspect
 import numpy as np
 import pytest
 
+from control.estimator import HISTORY
 from core.profile import min_jerk
 from kin.crank import CrankIK
 from plant.plant import Plant
@@ -119,3 +120,11 @@ def test_the_host_has_one_belief_of_the_plate_the_lagged_one():
     from evals.montecarlo import result
 
     assert "belief" not in result(0, 0, "", "", [])
+
+
+def test_a_host_that_runs_the_ticks_itself_keeps_no_more_of_them_than_a_late_frame_needs(rig_json):
+    host, m = Host(rig_json), CMachine(None)
+    st, dt = m.status(), 1e-3
+    for k in range(400):
+        host.tick(k * dt, st)
+    assert host.ticks[0][0] <= 399 * dt - HISTORY < host.ticks[1][0]
