@@ -45,7 +45,7 @@ FILE = "jobs.jsonl"
 INTENT_WAIT_S = 1.0
 CLOSE_WAIT_S = 2.0  # s the hub's orderly end waits for the rows to be on disk (a working disk: ms, as above)
 READ_WAIT_S = 2.0  # s a lookup waits for the file's read before it answers with this process's rows alone (and says so); the client waits 10
-LIST_N = 10  # the jobs `job --list` gives when it names no number (the verb row's default)
+LIST_N = 10  # the jobs `job` and `job --list` give when they name no number
 _LOG = logging.getLogger("host.served.jobs")
 
 
