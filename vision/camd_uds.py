@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, cast
 
 from core import durable, paths
 
+from . import camd_seconds
 from .camd import Busy, Camd
 from .detect import Detector, DetectorSpec
 from .lines import send
@@ -80,6 +81,7 @@ class UdsServer:
             sensor = None
             try:
                 sensor = self._sensor(req, tap)
+                threading.Thread(target=camd_seconds.log, args=(sensor,), daemon=True, name="ball-seconds").start()
                 send(conn, {"op": "ok", "info": self.camd.src.info, "clock": "monotonic"})
                 self._pump(conn, sensor, tap)
             except (OSError, ValueError, KeyError, TypeError) as e:
