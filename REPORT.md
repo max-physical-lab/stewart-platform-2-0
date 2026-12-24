@@ -1,6 +1,6 @@
 SHIP. No path a hub can be asked for gets past the check, and the law holds the plate on every path that passes; one hole only our own code could reach is closed on `cloud/path-read-refuse`.
 
-Lens `refuse`. Read: `origin/path-ladder` tip `e8c8bd7b3` (`caf06c944` whole; of the second commit `host/session/ballplay.py` and `control/balltests.py`). Fixes: `cloud/path-read-refuse`, two commits on that tip.
+Lens `refuse`. Read: `origin/path-ladder` tip `e8c8bd7b3` (`caf06c944` whole; of the second commit `host/session/ballplay.py` and `control/balltests.py`). Fixes: `cloud/path-read-refuse` f25336b0a, two commits on that tip; this report lies on top of them.
 
 ## The one fault (made it happen; fixed)
 
@@ -89,7 +89,7 @@ The six that got past: only the first push is made; `back` after a change uses t
 | at-late | `test_a_handling_that_is_not_on_the_path_is_refused[9.1]` |
 | at-neg | `test_a_handling_that_is_not_on_the_path_is_refused[-0.1]` |
 | back-lap | `test_a_path_is_taken_back_or_stopped_on_the_curve_it_went_over_to_last` (new test or case) |
-| change-first | `test_a_path_stopped_rests_where_it_was_and_goes_on_from_there` (new test or case) |
+| change-first | `test_a_path_stopped_rests_where_it_was_and_goes_on_from_there` |
 | changes-unheld | `test_a_handling_too_short_for_the_check_to_see_is_no_path[-1.0]` |
 | check-no-accel | `test_check_refuses_a_path_the_plate_cannot_give_with_the_numbers` |
 | check-no-reach | `test_check_refuses_a_path_the_plate_cannot_give_with_the_numbers` |
@@ -125,6 +125,6 @@ The six that got past: only the first push is made; `back` after a change uses t
 
 ## Checks
 
-`npm run lint` rc 0 (before the last edit, which is one comment; `ruff` was run again). The 73 test files the change touches (`source.affected`, depth 2) are still running: this is the first report.
+`npm run lint` rc 0 on `cloud/path-read-refuse` f25336b0a. The 73 test files the change touches (`source.affected`, depth 2): all rc 0, each with `tools/test-one.sh`, four at a time.
 
 Scripts: `review-scripts/path-read-refuse/` on this branch.
