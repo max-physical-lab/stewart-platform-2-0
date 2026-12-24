@@ -26,8 +26,9 @@
 #                           machine): a run parses the files that changed, and its verdict is the cold run's. hub-imports and real-imports: a
 #                           fresh process imports the hub / the real modules and names what got loaded (10 s each, so one stage each). They see no
 #                           built products (SP2_ASSETS_DIR). The rules stage also holds test_python_runner_retired (the #1303 tombstone),
-#                           test_regen (the .gitattributes driver list is regen.py's table) and test_jobdesk_rules (.jobdesk.toml's own
-#                           regexes). test_write_path_guard rescans host/** (66 s measured): its own stage, only when the diff touches
+#                           test_agentbench_coverage (every agent verb has its place in the benchmark's tables), test_regen (the
+#                           .gitattributes driver list is regen.py's table) and test_jobdesk_rules (.jobdesk.toml's own regexes).
+#                           test_write_path_guard rescans host/** (66 s measured): its own stage, only when the diff touches
 #                           host/ (or --all). Left out: the tests that need built web/assets (test_imports, test_calib,
 #                           test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
 #   regression, step-trailer
@@ -225,7 +226,7 @@ step vulture uv run vulture
 apart
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
 # each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed.
-step rules $pt tests/test_jobdesk_guard.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_python_runner_retired.py tests/test_regen.py tests/test_jobdesk_rules.py
+step rules $pt tests/test_jobdesk_guard.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_agentbench_coverage.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_rust_gate.py tests/test_test_weaken_check.py tests/test_python_runner_retired.py tests/test_regen.py tests/test_jobdesk_rules.py
 # test_write_path_guard rescans host/** (66.6 s measured by jobdesk test, 12-21): too slow for every lint, so it runs only when the
 # diff touches host/ -- its whole subject -- or under --all. $pyfiles is Tier 1's changed Python list.
 if [ -n "$all" ] || printf '%s\n' "$pyfiles" | grep -q '^host/'; then
