@@ -253,21 +253,8 @@ cbm-h4 cmd cloud/cbm-probe cbm-h4 sh review/cbm/cbm.sh here hunt chain 120 4; ./
 cbm-h5 cmd cloud/cbm-probe cbm-h5 sh review/cbm/cbm.sh 30e447837 hunt far 70 1; ./review/cbm/target/release/hunt play 100 1; ./review/cbm/target/release/hunt read 70 2
 cbm-h6 cmd cloud/cbm-probe cbm-h6 export PIV=-22.0546 CAP=23.61; sh review/cbm/cbm.sh here hunt far 70 6; ./review/cbm/target/release/hunt read 80 6; ./review/cbm/target/release/hunt work 80 6
 cbm-mh1 cmd cloud/cbm-probe cbm-mh1 python3 review/cbm/mutants.py run hand 1 4; python3 review/cbm/mutants.py run hand 2 4; python3 review/cbm/mutants.py run hand 3 4
-cbm-mo0 cmd cloud/cbm-probe cbm-mo0 python3 review/cbm/mutants.py run ops 0 10
-cbm-mo1 cmd cloud/cbm-probe cbm-mo1 python3 review/cbm/mutants.py run ops 1 10
-cbm-mo2 cmd cloud/cbm-probe cbm-mo2 python3 review/cbm/mutants.py run ops 2 10
-cbm-mo3 cmd cloud/cbm-probe cbm-mo3 python3 review/cbm/mutants.py run ops 3 10
-cbm-mo4 cmd cloud/cbm-probe cbm-mo4 python3 review/cbm/mutants.py run ops 4 10
-cbm-mo5 cmd cloud/cbm-probe cbm-mo5 python3 review/cbm/mutants.py run ops 5 10
-cbm-mo6 cmd cloud/cbm-probe cbm-mo6 python3 review/cbm/mutants.py run ops 6 10
-cbm-mo7 cmd cloud/cbm-probe cbm-mo7 python3 review/cbm/mutants.py run ops 7 10
-cbm-mo8 cmd cloud/cbm-probe cbm-mo8 python3 review/cbm/mutants.py run ops 8 10
-cbm-mo9 cmd cloud/cbm-probe cbm-mo9 python3 review/cbm/mutants.py run ops 9 10
-cbm-a-cone cmd cone-bound-search cbm-a-cone sh review/judge.sh b7ee6d3ec adv cone 700000 1500
 cbm-a-law cmd cone-bound-search cbm-a-law sh review/judge.sh b7ee6d3ec adv law 700000 1200
-cbm-a-late cmd cone-bound-search cbm-a-late sh review/judge.sh b7ee6d3ec adv late 700000 1200
 cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
-cbm-a-nudge cmd cone-bound-search cbm-a-nudge sh review/judge.sh b7ee6d3ec adv nudge 700000 800
 hf-lint cmd test-health hf-lint npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
 hf-emua cmd test-health hf-emua export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in idlepark_emu real_scripts keeper_winddown stop_rests session_rec; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
 hf-emub cmd test-health hf-emub export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in wiring_motion_emu gyro_alarm_emu zerocheck zerocheck_write command_age_emu homing_emu rtclient_board_fw rtclient_stop_rows rtclient_e2e motionprobe camd_uds; do echo $t; done | xargs -P4 -I{} sh -c 'sh tools/test-one.sh tests/test_{}.py > $OUT/{}.txt 2>&1; r=$?; echo {} $r $(tail -1 $OUT/{}.txt); exit $r'
