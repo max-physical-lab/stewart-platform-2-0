@@ -1,0 +1,16 @@
+............F
+=================================== FAILURES ===================================
+_ test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes _
+
+    def test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes():
+        ticks, asked = deque(_ticks(0)), deque()
+        for n in range(0, 8000, 6):
+            heard.ask(asked, 1.0 + n * P, _pose(n * P))
+>       assert asked[0][0] <= asked[-1][0] - 2 * HISTORY < asked[1][0]
+E       assert (10.9975 - (2 * 0.15)) < 10.6975
+
+tests/test_heard.py:110: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 12 passed in 6.22s

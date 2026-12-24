@@ -1,0 +1,23 @@
+.....F
+=================================== FAILURES ===================================
+____ test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16] ____
+
+hole = 16
+
+    @pytest.mark.parametrize("hole", [16, 40, 90])
+    def test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said(hole):
+        """16 ticks: the telemetry's alone."""
+        ticks = deque(_ticks(0, hole, hole + 1))
+>       assert [_at(ticks, n) for n in (0, 4, hole / 2, hole - 3, hole)] == [
+            (0, 0), (4, -4), (hole / 2, -hole / 2), (hole - 3, 3), (hole, 0)
+        ]  # fmt: skip
+E       assert [(0.0, 0.0), ..., (16.0, 0.0)] == [(0, 0), (4, ..., 3), (16, 0)]
+E         
+E         At index 1 diff: (0.0, 0.0) != (4, -4)
+E         Use -v to get more diff
+
+tests/test_heard.py:71: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 passed in 6.60s

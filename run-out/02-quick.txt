@@ -1,0 +1,17 @@
+...........F
+=================================== FAILURES ===================================
+________________________ test_the_filter_is_the_daemons ________________________
+
+    def test_the_filter_is_the_daemons():
+        source = Path(__file__).parents[1] / "rtcore/crates/sp2-core/src/engine/modes.rs"
+        omega = re.search(r"^const STREAM_OMEGA: f64 = ([0-9.]+);", source.read_text(), re.M)
+>       assert omega is not None and float(omega[1]) == heard.STREAM_OMEGA
+E       AssertionError: assert (<re.Match object; span=(13711, 13743), match='const STREAM_OMEGA: f64 = 135.0;'> is not None and 135.0 == 100.0)
+E        +  where 135.0 = float('135.0')
+E        +  and   100.0 = heard.STREAM_OMEGA
+
+tests/test_heard.py:103: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_the_filter_is_the_daemons - AssertionError: ...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 11 passed in 6.00s

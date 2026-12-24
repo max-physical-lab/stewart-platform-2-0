@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT  no fault | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 9 s
+CAUGHT  past the last tick its pose as it was | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was where it was asked to be]' | 10 s
+CAUGHT  the filter is slower than the daemon's | quick rc 1 'FAILED tests/test_heard.py::test_the_filter_is_the_daemons - AssertionError: ...' | 9 s
+CAUGHT  a first-order filter | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was where it was asked to be]' | 11 s
+CAUGHT  only one HISTORY of what was asked | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 9 s
+CAUGHT  only the newest of what was asked | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was where it was asked to be]' | 9 s
+CAUGHT  what was asked is never forgotten | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 10 s
+CAUGHT  the distance at the last tick never goes | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was 2 deg off]' | 9 s
+CAUGHT  the distance at the last tick is left out | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was 2 deg off]' | 9 s
+CAUGHT  the newest pose asked for is the plate's at once | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was where it was asked to be]' | 9 s
+CAUGHT  the age has the wrong sign | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_and_the_next_with_nothing_asked_the_setpoint_stands_and_its_age_is_said' | 10 s
+CAUGHT  in a hole the far end is the nearest | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]' | 9 s
+CAUGHT  in a hole the reading counts in full | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]' | 10 s
+CAUGHT  the line across a hole runs backwards | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]' | 10 s
+CAUGHT  in a hole the pose at its start | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]' | 10 s
+CAUGHT  the last tick's setpoint stands 20 ms | quick rc 1 'FAILED tests/test_heard.py::test_past_the_last_tick_and_the_next_with_nothing_asked_the_setpoint_stands_and_its_age_is_said' | 11 s
+CAUGHT  a hole of 20 ms is none | quick rc 1 'FAILED tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]' | 9 s
