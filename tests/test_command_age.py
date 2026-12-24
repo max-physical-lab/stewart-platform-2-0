@@ -73,13 +73,13 @@ def test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_b
     assert at is not None and why is not None and at < run["rim_s"] - 0.5, (at, run["rim_s"])
 
 
-@pytest.mark.parametrize("tape", ["sim", "real_steps"])
+@pytest.mark.parametrize("tape", ["sim", "real_steps", "nudge"])
 def test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended(tape: str):
     ages = REPLAYED[tape]["age_ms"]
     assert ended(balance(), ages) == (None, None)
     bound = loop_margin(balance().policy.K, OMEGA, LAG).max_command_age_s * 1e3
     # the stretches are there: what keeps the balance is how long they last
-    assert (max(ages) > bound) is (tape == "real_steps")
+    assert (max(ages) > bound) is (tape != "sim")
 
 
 def test_the_quiet_part_before_the_loss_is_never_ended():
