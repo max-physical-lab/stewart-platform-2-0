@@ -2,6 +2,7 @@
 depends on the wall clock."""
 
 import fcntl
+import itertools
 import os
 import random
 import threading
@@ -49,17 +50,48 @@ def test_a_held_world_never_ages_a_read_past_half_the_firmwares_limit():
     assert c.now() - 0.0 < const("READ_FRESH") / 2
 
 
-def test_a_silent_emulator_releases_the_cap_without_a_jump():
+TICK = 0.005  # wall s between the hub's reads while its runner runs (host/served/rtrun.py SYNC_HZ 200)
+
+
+def test_a_silent_emulator_read_through_releases_the_cap_without_a_jump():
+    """The hub's runner reads link time every tick: each read rebases the segment at the held time, so the release (the segment's line) is
+    no further on than one read's gap."""
     m = Mono()
     c = Clock(mono=m)
     c.publish(0.0)
     m.t = 1.0
     held = c.now()
-    m.t = EMU_HANG + 1.0  # silent for more than EMU_HANG since its publish at 0
-    assert c.now() == pytest.approx(held)  # the release restarts the segment at the held time
-    assert not c.held()
+    for k in range(1, int((EMU_HANG - 1.0) / TICK)):  # silent; read every tick up to EMU_HANG since its publish at 0
+        m.t = 1.0 + k * TICK
+        assert c.now() == pytest.approx(held)
+    last = m.t
+    m.t = EMU_HANG + TICK  # past EMU_HANG
+    assert c.now() == pytest.approx(held + (m.t - last))  # the line from the last read: one gap on, not the silence
+    assert m.t - last <= 2 * TICK + 1e-9 and not c.held()
     m.t += 0.5
-    assert c.now() == pytest.approx(held + 0.5)
+    assert c.now() == pytest.approx(held + (m.t - last))
+
+
+def test_a_release_reads_the_same_in_the_hub_and_in_another_reader_of_its_file(tmp_path):
+    """#1841: the daemon reads the hub's clock file as any other reader does, and a released cap is the segment's line
+    (rtcore/testdata/link_clock_golden.json). While the hub does not read (an open: its runner has not started), the world falls silent past
+    EMU_HANG and another reader reads the release. The hub then reads the same time, never one behind it: a reader's time never goes back,
+    and the daemon's tick, paced on its own, would answer nothing until the hub caught up."""
+    m = Mono()
+    path = str(tmp_path / "clock")
+    hub = Clock(path=path, mono=m)
+    emulator, daemon = Clock(path=path, mono=m), Clock(path=path, mono=m)
+    emulator.publish(0.0)
+    m.t = 1.0
+    held = hub.now()
+    assert hub.held() and daemon.now() == pytest.approx(held)
+    m.t = EMU_HANG + 1.0  # silent past EMU_HANG since its publish at 0; neither read in between
+    seen = daemon.now()
+    assert seen == pytest.approx(held + EMU_HANG)  # released: the segment's line, from the hub's last read
+    assert hub.now() == pytest.approx(seen)
+    m.t += 0.5
+    in_hub, in_daemon = hub.now(), daemon.now()
+    assert in_hub == pytest.approx(in_daemon) and in_hub == pytest.approx(seen + 0.5)
 
 
 def test_link_time_never_goes_back_across_publishes():
@@ -107,7 +139,7 @@ def test_only_the_owner_rebases_the_segment(tmp_path):
     assert other.now() == pytest.approx(AHEAD)
     assert other.segment_version == version  # a non-owner never writes the segment
     owner.now()
-    assert other.segment_version != version  # the owner restarts the segment at the held time
+    assert other.segment_version != version  # the owner rebases the segment at the held time
 
 
 def test_a_writer_stopped_mid_record_leaves_the_last_consistent_value_standing(tmp_path):
@@ -183,15 +215,18 @@ def test_a_stalled_world_releases_the_cap_after_emu_hang_and_the_link_time_goes_
     m.t = 1.0
     held = c.now()
     assert c.held() and held == pytest.approx(AHEAD)
-    for k in range(1, 120):  # publishes with no advance, past EMU_HANG
+    reads = []
+    for k in range(1, 120):  # publishes with no advance, past EMU_HANG, and the hub's read after each
         m.t = 1.0 + 0.1 * k
         c.publish(0.0)
+        reads.append(c.now())
     silent = c.world_silence()
     assert silent is not None and silent > EMU_HANG and not c.held()
-    m.t = 1.0 + 0.1 * 120
-    assert c.now() == pytest.approx(held)  # the release restarts the segment at the held time: no jump
+    steps = [b - a for a, b in itertools.pairwise(reads)]
+    assert max(steps) <= 0.1 + 1e-9  # the release went on from the held time: no step longer than a read's gap
+    assert reads[-1] > held + 1.0  # released: the link time goes on
     m.t += 0.5
-    assert c.now() == pytest.approx(held + 0.5)
+    assert c.now() == pytest.approx(reads[-1] + 0.5)
 
 
 def test_a_world_that_creeps_without_catching_up_is_released_at_hold_max():
