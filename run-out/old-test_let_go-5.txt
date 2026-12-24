@@ -1,0 +1,72 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T19:12:20.945+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_________________________________ test_let_go __________________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-34/test_let_go0')
+
+    @pytest.mark.usefixtures("patient_emulator")
+    def test_let_go(tmp_path):
+        async def go():
+            async with emu_server(booted=True) as (c, hub, _):
+                live = await machine_on(c, hub)
+                b = await said(c, live, {**TAKE, "ttl_s": 600}, {"type": "park", "after": 0})
+                await until(lambda: live.idle.hold_id == "j1" and live.idle.after == 0, 30)
+                await b.send_str(json.dumps({"type": "hold", "action": "release"}))
+                await b.close()
+                await wound_down(live)
+    
+>       run(go(), 400)
+
+tests/test_proof_holdend.py:37: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_proof_holdend.py:35: in go
+    await wound_down(live)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+live = <host.served.reallive.RealLive object at 0x7f608a1b4440>
+
+    async def wound_down(live):
+        """The idle park's own move is under way within START_S of the hold's end, and ends with the machine at the park pose, off."""
+    
+        def parking() -> bool:
+            mode = live.session.host.mode
+            return live.session.status().state == "off" or (isinstance(mode, realmove.Go) and mode.park)
+    
+        try:
+            await until(parking, START_S)
+        except AssertionError:
+>           raise AssertionError(
+                f"the machine was not wound down within {START_S:g} s: the park says {live.idle.view(live.session)}"
+            ) from None
+E           AssertionError: the machine was not wound down within 20 s: the park says {'in_s': 580, 'after_s': 600.0}
+
+tests/test_keeper_winddown.py:91: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_proof_holdend.py::test_let_go - AssertionError: the machine...
+1 failed in 35.89s

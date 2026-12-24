@@ -1,0 +1,26 @@
+new test_let_go 2 rc=0
+new test_let_go 1 rc=0
+new test_let_go 3 rc=0
+new test_let_go 6 rc=0
+new test_let_go 4 rc=0
+new test_let_go 5 rc=0
+new test_ran_out 2 rc=0 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker None
+new test_ran_out 1 rc=0 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker None
+new test_ran_out 3 rc=0 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker None
+new test_ran_out 4 rc=0 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker None
+new test_ran_out 6 rc=0 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker None
+new test_ran_out 5 rc=0 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker None
+ host/served/idlepark.py | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+old test_let_go 2 rc=1 E AssertionError: the machine was not wound down within 20 s: the park says {'in_s': 580, 'after_s': 600.0}
+old test_let_go 3 rc=1 E AssertionError: the machine was not wound down within 20 s: the park says {'in_s': 580, 'after_s': 600.0}
+old test_let_go 1 rc=1 E AssertionError: the machine was not wound down within 20 s: the park says {'in_s': 580, 'after_s': 600.0}
+old test_let_go 4 rc=1 E AssertionError: the machine was not wound down within 20 s: the park says {'in_s': 580, 'after_s': 600.0}
+old test_let_go 6 rc=1 E AssertionError: the machine was not wound down within 20 s: the park says {'in_s': 580, 'after_s': 600.0}
+old test_let_go 5 rc=1 E AssertionError: the machine was not wound down within 20 s: the park says {'in_s': 580, 'after_s': 600.0}
+old test_ran_out 1 rc=1 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker <Thread(idle-park, stopped daemon 139740407920320)> E AssertionError: assert (not [] and 'a hold on th...e` lets it go' == 'a hold on th...e` lets it go'
+old test_ran_out 3 rc=1 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker <Thread(idle-park, stopped daemon 140679195895488)> E AssertionError: assert (not [] and 'a hold on th...e` lets it go' == 'a hold on th...e` lets it go'
+old test_ran_out 2 rc=1 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker <Thread(idle-park, stopped daemon 140650337007296)> E AssertionError: assert (not [] and 'a hold on th...e` lets it go' == 'a hold on th...e` lets it go'
+old test_ran_out 5 rc=1 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker <Thread(idle-park, stopped daemon 140062119425728)> E AssertionError: assert (not [] and 'a hold on th...e` lets it go' == 'a hold on th...e` lets it go'
+old test_ran_out 4 rc=1 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker <Thread(idle-park, stopped daemon 140544103675584)> E AssertionError: assert (not [] and 'a hold on th...e` lets it go' == 'a hold on th...e` lets it go'
+old test_ran_out 6 rc=1 RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker <Thread(idle-park, stopped daemon 139981456643776)> E AssertionError: assert (not [] and 'a hold on th...e` lets it go' == 'a hold on th...e` lets it go'

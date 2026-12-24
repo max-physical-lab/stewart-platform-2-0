@@ -1,0 +1,84 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T19:13:32.187+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+RANOUT moved 0 pinned a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go worker <Thread(idle-park, stopped daemon 140062119425728)>
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_________________________________ test_ran_out _________________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-40/test_ran_out0')
+
+    @pytest.mark.usefixtures("patient_emulator")
+    def test_ran_out(tmp_path):
+        async def go():
+            async with emu_server(booted=True) as (c, hub, _):
+                live = await machine_on(c, hub)
+                b = await said(c, live, TAKE, {"type": "park", "after": 0})
+                await until(lambda: live.idle.hold_id == "j1" and live.idle.after == 0, 30)
+                await b.close()
+                await until(lambda: live.idle.hold_id is None, 60)
+                moved = []
+                for _ in range(200):
+                    m = live.session.host.mode
+                    if isinstance(m, realmove.Go):
+                        moved.append(m.park)
+                    await asyncio.sleep(0.05)
+                print("RANOUT moved", len(moved), "pinned", live.idle.pinned, "worker", live.idle.worker)
+                assert not moved and live.idle.pinned == leasing.RAN_OUT and live.idle.worker is None
+                assert live.session.status().state == "on"
+    
+>       run(go(), 400)
+
+tests/test_proof_holdend.py:59: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            live = await machine_on(c, hub)
+            b = await said(c, live, TAKE, {"type": "park", "after": 0})
+            await until(lambda: live.idle.hold_id == "j1" and live.idle.after == 0, 30)
+            await b.close()
+            await until(lambda: live.idle.hold_id is None, 60)
+            moved = []
+            for _ in range(200):
+                m = live.session.host.mode
+                if isinstance(m, realmove.Go):
+                    moved.append(m.park)
+                await asyncio.sleep(0.05)
+            print("RANOUT moved", len(moved), "pinned", live.idle.pinned, "worker", live.idle.worker)
+>           assert not moved and live.idle.pinned == leasing.RAN_OUT and live.idle.worker is None
+E           AssertionError: assert (not [] and 'a hold on th...e` lets it go' == 'a hold on th...e` lets it go'
+E             
+E             Skipping 92 identical leading characters in diff, use -v to show
+E                lets it go and <Thread(idle-park, stopped daemon 140062119425728)> is None)
+E            +  where <Thread(idle-park, stopped daemon 140062119425728)> = <host.served.idlepark.IdlePark object at 0x7f631bbd5010>.worker
+E            +    where <host.served.idlepark.IdlePark object at 0x7f631bbd5010> = <host.served.reallive.RealLive object at 0x7f631bbd41a0>.idle
+
+tests/test_proof_holdend.py:56: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_proof_holdend.py::test_ran_out - AssertionError: assert (no...
+1 failed in 30.27s
