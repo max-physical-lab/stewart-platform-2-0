@@ -231,6 +231,9 @@ calm-gab-c cmd cloud/calm-loss5 calm-gab-c sh review-scripts/calm/goalsab.sh 0 4
 calm-gab-d cmd cloud/calm-loss5 calm-gab-d sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
 calm-gab-e cmd cloud/calm-loss5 calm-gab-e sh review-scripts/calm/goalsab.sh 10 14 cloud/calm-main5
 calm-cpu2 cmd cloud/calm-prof calm-cpu2 sh review-scripts/calm/cpu.sh 2 old=411ee76e2 main=0f6bad84c camera=d113cdf27 calm=85aa8fc69
+calm-over-a cmd cloud/calm-loss5 calm-over-a env TESTS=G2 sh review-scripts/calm/goalsab.sh "0 1 2 3 4 5 6 7 8 9" cloud/calm-main5
+calm-over-b cmd cloud/calm-loss5 calm-over-b env TESTS=G2 sh review-scripts/calm/goalsab.sh "10 11 12 13 14 15 16 17 18 19" cloud/calm-main5
+calm-over-3 cmd cloud/calm-loss5 calm-over-3 env TESTS=G2 sh review-scripts/calm/goalsab.sh "3 3 3 3 3 3 3 3" cloud/calm-main5
 tsl-m1 cmd cloud/tsl-read tsl-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tsl/mut.sh $OUT 24
 tsl-r1 cmd cloud/tsl-read tsl-r1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 0-2 | tee $OUT/rust
 tsl-r2 cmd cloud/tsl-read tsl-r2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tsl/mut.py rust 2-4 | tee $OUT/rust
