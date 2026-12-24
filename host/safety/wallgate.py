@@ -157,12 +157,12 @@ def _serve(box: Mailbox, send: Callable[[Reply], object], signature: str | None)
         if closed:
             return
         if start is not None:
-            _out(send, _safely(lambda m=start: work.start(*m[1:]), "start"))
+            _out(send, _safely(lambda m=start: work.start(*m[1:]), "start", start[1]))
         for msg in asked:
             jobs.pop(msg[1], None)  # a newer request of that page replaces the one under way
             jobs[msg[1]] = work.ranges(*msg[1:])
         if stream is not None:
-            _out(send, _safely(lambda p=stream: work.stream(*p[1:]), "stream"))
+            _out(send, _safely(lambda p=stream: work.stream(*p[1:]), "stream", stream[1], stream[3]))
             continue
         if jobs:
             key = next(iter(jobs))
@@ -182,11 +182,12 @@ def _out(send: Callable[[Reply], object], out: Reply | list[Reply] | None) -> No
         send(msg)
 
 
-def _safely[T](fn: Callable[[], T], what: object) -> T | tuple[str, object, str]:
+def _safely[T](fn: Callable[[], T], what: object, *of: object) -> T | Reply:
+    """`fn()`, or its exception as this call's reply; `of`: the stream it was for (a start's gen, a target's gen and seq)."""
     try:
         return fn()
     except Exception as e:  # noqa: BLE001 the error is returned as this call's result
-        return "error", what, f"{type(e).__name__}: {e}"
+        return "error", what, f"{type(e).__name__}: {e}", *of
 
 
 def _is_walk(m: Reply) -> bool:
@@ -227,9 +228,9 @@ class WallGate:
 
                 out = _safely(lambda: run(work.ranges(*msg[1:])), f"ranges {msg[1]}")
             elif msg[0] == "start":
-                out = _safely(lambda: work.start(*msg[1:]), "start")
+                out = _safely(lambda: work.start(*msg[1:]), "start", msg[1])
             else:
-                out = _safely(lambda: work.stream(*msg[1:]), "stream")
+                out = _safely(lambda: work.stream(*msg[1:]), "stream", msg[1], msg[3])
             _out(self.replies.append, out)
             return
         if not self._alive():
