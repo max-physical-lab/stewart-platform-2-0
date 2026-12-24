@@ -1,0 +1,1 @@
+{"tests": ["F4", "F6"], "seeds": [0, 1, 2], "truths": ["tennis"], "late": [0.015], "variants": {"today": {"roll_max": 0}, "learnt": {}, "x0.5": {"times": 0.5}, "x1.5": {"times": 1.5}, "x2": {"times": 2}}}
