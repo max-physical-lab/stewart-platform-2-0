@@ -202,10 +202,11 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 | 指令 | 作用 |
 |---|---|
-| `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`，18 萬項檢查）＋ 5 組 pytest 對 Python 模型的逐位元比對 |
-| `npm run fw:build` | PlatformIO 編譯 G474 目標（Flash 59 KB／512 KB，RAM 25 KB／128 KB）；燒錄 `sh tools/pio.sh run -d firmware/g474 -t upload` |
+| `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`；`build/fwtest` 最後一行印出檢查數）＋ G474 的 pytest 逐位元比對（檔案清單只在 `tools/stages.py` 的 `PIPELINES["fw-test"]`）。排隊形式：`jobdesk fw-test`（C 單元測試）、`jobdesk test <那些檔>` |
+| `npm run fw:build` | PlatformIO 編譯 `firmware/g474/platformio.ini` 的每個 env（`tools/fw-build.sh`；Flash／RAM 用量看建置輸出） |
+| `sh tools/fw-flash.sh <image>` | 燒錄只走這一條（#938）：settle、停 hub、燒、起 hub，並以 `<image>.fw_id` 驗映像（#1564）；用法與續燒在檔頭。`firmware/g474/flash.sh` 是它呼叫的 DFU 寫入器 |
 
-**建置工具鏈（釘版，issue #168）**：PlatformIO Core **6.1.19**，由 `tools/pio.sh` 經 `uvx --from platformio==6.1.19 pio` 執行（不再用 `~/.platformio/penv`）；平台 `ststm32@20.0.0`，框架 `framework-stm32cubeg4@1.6.3`，編譯器 `toolchain-gccarmnoneeabi@1.70201.0`（三者在 `firmware/g474/platformio.ini` 的 `platform`／`platform_packages` 釘死）。升版：改 `tools/pio.sh` 的 `PIO_VERSION` 或 ini 的版本，跑 `npm run fw:build`，此行一起改。已知：`drg_st10_trace*` 四個 env RAM 溢出 952 B（[#174](https://github.com/max-physical-lab/stewart-platform-2-0/issues/174)），其餘六個 env 通過。
+**建置工具鏈（釘版，issue #168）**：PlatformIO Core **6.1.19**，由 `tools/pio.sh` 經 `uvx --from platformio==6.1.19 pio` 執行（不再用 `~/.platformio/penv`）；平台 `ststm32@20.0.0`，框架 `framework-stm32cubeg4@1.6.3`，編譯器 `toolchain-gccarmnoneeabi@1.70201.0`（三者在 `firmware/g474/platformio.ini` 的 `platform`／`platform_packages` 釘死）。升版：改 `tools/pio.sh` 的 `PIO_VERSION` 或 ini 的版本，跑 `npm run fw:build`，此行一起改。
 
 **已驗證（主機端，逐位元）**：核心與 Python 韌體（E4 前的規格，12-01 退役）在同一組真實 `Drive`／`Bus` 模型上鎖步共模擬，逐步比對驅動器收到的命令、匯流排上的幀、內部狀態（`-ffp-contract=off`，連加法結合順序都照抄）；退役時各情境錄成每平台 golden（`tests/test_g474c_scenarios.py`、`tests/test_g474c_app.py`），改了送出內容要以 `--force-regen` 重錄並審查；線上格式與 `host/link/wire.py` 的編解碼器逐位元組互比；`fw_bittime`、`fw_canbits` 對獨立的第二實作。**未驗證（無法在主機端驗證）＝下列 bench 項**；每項寫了怎麼驗。
 
@@ -261,7 +262,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 - **HEALTH 幀 `0x83`**：10 Hz（每 80 個 STATUS，`FW_HEALTH_TICKS`），序號自己一套；承載 `f5_deferred／f5_clipped／stray／bad_crc／tx_refused`（各 u32，開機累計，低 32 位），以及每腿 `asks／misses／skips／slips／giveups`（`misses` 是連續計數，收到回覆歸零；`giveups` 才是累計）。尾端另有：`reset`（u8，`wire.RESETS`：power／pin／software／watchdog／lowpower，開機時鎖存；power 是上電或欠壓，STM32 同一旗標分不開）、`up_ms`（u32，開機後毫秒）、各腿整圈數 `turns`（6×i16）與 `turns_crc`（u32，以這組圈數算的 CONFIG CRC；與 STATUS 的 CRC 相同即沒有不同）。再尾端（wire rev 3，在馬達電源之後）是整圈模糊的結構化欄位：`amb`（u8，bit i = 第 i 腿的上一次原點被判模糊拒絕、之後未被接受）與 6×i16 Δ（十分之一度，與故障文字印的數字相同）。主機以它判定哪幾腿模糊（`host/served/realturn.py` `named_legs`），**不讀故障文字**（192 位元組，三腿同時模糊時放不下）。放在 HEALTH 而非 STATUS：STATUS 以精確長度解碼，加尾會讓舊主機丟掉每一幀；STATUS 的旗標位元也已用盡。舊版長度仍可解（缺的欄位為 `None`，不是零）。
 - **主機端**：`host/tapes/runlog.py` `RunLog.health`（`Health`，必填；模擬機與缺 `h_tec0` 的舊檔 `present=False`）；`tec0／tec1／rec0／rec1` 是當下值不是累計；`Recorder.attach(host, machine)` 需傳 machine，`Machine.has_firmware` 區分有無 G474。整圈數連續性由 `host/safety/continuity.py` 記錄並以 ORIGIN 採用；故障現場由 `host/link/linkwatch.py` 留存（`health` 計數變動或每 60 s、`g474_boot`、`fault_snapshot`：進入 fault 或連線中斷當下的最後 10 s 全速率與前 5 分鐘 1 Hz 的 HEALTH，原始紀錄以 hard link 釘住）。
 
-**驗收**：`make -C firmware/g474 test`（C 單元測試）、`uv run pytest tests/test_g474c_*.py`（金標準幀 `tests/fixtures/wire_frames.json`）、`npm run fw:test`。
+**驗收**：`jobdesk fw-test`（C 單元測試）、`jobdesk test tests/test_g474c_*.py`（金標準幀 `tests/fixtures/wire_frames.json`；pytest 只在 jobdesk 任務內跑，CLAUDE.md 規則 3）。
 - **馬達電源開關（使用者 2026-12-11）**：PE4 → MOSFET 閘，切 24 V 到驅動器；板上有 10 kΩ 閘源下拉＋約 100 Ω 串聯閘電阻，所以從上電到韌體說 ON 之前閘一定是低（電源關）。極性常數 `board.h` `BOARD_MPWR_ON_LEVEL`＝1（**假設，未實測**：N 通道、閘高＝通電）；上板後以板子自己的遙測驗證（`power motor on` 後驅動器有回、`no_motor_power` 消失），錯了只改這一個常數。規則全在 C 核心（`firmware/g474/core/fw_mpwr.c`，模擬器跑同一份）：開機為 OFF；OFF 任何狀態都收；ON 只在目前為 OFF 且過了 off-dwell（`FW_MPWR_DWELL_S`＝3 s，**假設**：大電容放電與驅動器重啟）才收，否則 REPLY 拒絕並說明；OFF 時六顆驅動器視為斷電（讀值無回、不再算 enabled）；ON 之後的整段開機由韌體自己做完（§6〈開關上電後的開機〉），主機不送任何復原指令。線上（`host/link/wire.py`，純加法）：下行 `MPWR`（seq、level：0 關／1 開／`MPWR_QUERY` 只問）→ 上行 `MPWRST`；HEALTH 多一個能力尾段，舊韌體沒有（`HealthMsg.mpwr = None`），`DFU!` 路徑位元不變。 HEALTH 再接一段下行丟棄計數（`HealthMsg.down`：bad COBS／bad CRC／overrun／其他，依原因計，`fw_wire.c` `fw_deframer`，#519；接在馬達尾段之後，舊韌體沒有＝`None`；只計數、不重送）。主機動詞 `power motor on|off|ask`（`host/machine/motorsupply.py`），frames 帶 `motor_supply`；主機等待迴圈與板子狀態（`host/safety/boardstate.py`）據此區分「沒供電」與「驅動器故障」。
 
 

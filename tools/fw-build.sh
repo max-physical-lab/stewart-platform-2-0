@@ -1,5 +1,5 @@
 #!/bin/sh
-# npm run fw:build (#521): all ten G474 environments (platformio.ini), then the production image's result on a line of its own,
+# npm run fw:build (#521): every G474 environment in firmware/g474/platformio.ini, then the production image's result on a line of its own,
 # so a failing trace image does not hide the production one. The exit status is the build's: any failing environment exits 1.
 set -u
 log=$(mktemp "${TMPDIR:-/tmp}/fw-build.XXXXXX") || exit 1
