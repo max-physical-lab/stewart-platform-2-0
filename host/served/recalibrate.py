@@ -21,12 +21,14 @@ import numpy as np
 from host import jsonlog
 from host.base import tracking
 from host.base.fwcfg import QOK_ALL
+from host.base.linkvocab import Unanswered
 from host.base.refused import Refused
 from host.link import stopnote
 from host.rules import zeros
 from host.served import realmove, realturn
 from host.session import leasing, powerverb
 from host.session.basicmodes import cut
+from host.session.ready import NotReady
 
 ROUNDS = 4  # looks: the park pose, home on turns alone, home on a coarse fraction, one lost to a dropped move
 TRIES = 3  # calibrations at one pose before the camera is said not to see the plate
@@ -233,17 +235,27 @@ class Recalibrate:
         if s.machine.status().state == "stopped":
             s.drive_power("release")
         s.turns.boots.forget()  # (a person asks: also for the legs the wait left to one)
-        s.reprobe()
+        unanswered: list[str] = []  # why the last try went unanswered
+
+        def attempt() -> None:
+            unanswered.clear()
+            try:
+                s.reprobe()
+            except (NotReady, Unanswered) as e:  # (one lost frame: asked again, as a waiting session does)
+                if s.machine.status().back is None:
+                    raise
+                unanswered.append(str(e))
 
         def reads() -> bool:
             if s.machine.qok == QOK_ALL:
                 return True
             # (a waiting session's own looks try its legs; a G474 that reports no drive back counts no try, so it is asked the once)
             if s.waiting is None and s.machine.status().back is not None:
-                s.reprobe()
+                attempt()
             return False
 
-        self._until(reads, BOOT_S, "no_leg", self._no_angle)
+        attempt()
+        self._until(reads, BOOT_S, "no_leg", lambda: "; ".join([self._no_angle(), *unanswered]))
 
     def _no_angle(self) -> str:
         """The legs that give no angle now, and why where the host knows: the G474 refused the boot, or no whole turn could be named."""
