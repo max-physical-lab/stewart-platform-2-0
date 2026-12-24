@@ -45,6 +45,8 @@ def main():
                 row |= json.loads(got) if got.strip() else {"error": r.stderr[-1500:]}
                 row["tape"] = name
                 part.unlink(missing_ok=True)
+                kit = subprocess.run([sys.executable, "lab/realkit.py", "-o", str(Path(a.o).parent / "kit"), str(file)], capture_output=True, text=True, env={**os.environ, "SP2_STATE_DIR": str(hub.state_dir)}, timeout=300)
+                row["kit"] = kit.returncode == 0 or kit.stderr[-600:]
             except (RuntimeError, TimeoutError, OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
                 row["error"] = f"{type(e).__name__}: {e}"[:600]
             out.write(json.dumps(row, default=float) + "\n")
