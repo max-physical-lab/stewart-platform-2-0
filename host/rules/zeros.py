@@ -43,9 +43,10 @@ REMEDIES: dict[str, tuple[str, str]] = {
 # The text motion and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason, {remedy} its kind's remedy.
 REFUSAL = "motion refused: zeros doubted ({reason}): {remedy}"  # (Enable is never refused for the zeros, #1559)
 
-# Turns proven (phase 2, #1030, #1191): a camera still at rest saw every leg less than a half turn off, so no whole turn is in doubt; the encoder's
-# fraction is not proven. While that holds the zeros stay doubted, and only these two actions pass: Enable, and a slow `move home` (its speed cap is
-# host/cal/zerogate.py). Every other action is refused, and the refusal names this state and the one step that ends it.
+# Turns proven (phase 2, #1030, #1191): a camera still at rest away from home set every leg's whole turn (written from it, or already the file's:
+# host/calrun/zerocheck.py), so no whole turn is in doubt; the encoder's fraction is not proven. While that holds the zeros stay doubted, and only
+# these two actions pass: Enable, and a slow `move home` (its speed cap is host/cal/zerogate.py). Every other action is refused, and the refusal
+# names this state and the one step that ends it.
 PROVEN_ACTIONS = ("enable", "move_home")
 
 
@@ -151,8 +152,8 @@ CAMERA_AGE_BOUND_S = 0.105
 # Expiry is measured from the receipt stamp; the mechanical cap also budgets capture to receipt.
 RECOVERY_EVIDENCE_MAX_S = 0.30
 E_DEG = math.degrees(E_BALL_MM / CRANK_LEN_MM)
-# The whole-turn test's fraction bound (SAFE_DEG = TURN/2, host/calrun/zerocheck.py): the largest one-event belt tooth slip in crank degrees (stage 2,
-# the 80-tooth crank pulley: 360/80, docs/mechanics.md §1), the rest-pose model error, and the camera's still-to-still precision p99 at rest (felix
+# What the slip bound near home (SAFE_DEG, host/calrun/zerocheck.py) must stay above: the largest one-event belt tooth slip in crank degrees (stage 2,
+# the 80-tooth crank pulley: 360/80, docs/mechanics.md §1), and the camera's still-to-still precision p99 at rest (felix
 # sp2-state/board/visionlog.jsonl, 12-17: 382 trusted at-rest stills, 28 poses, 1548 leg samples; p50 0.005°, max 0.506°). Precision, not accuracy.
 TOOTH_CRANK_DEG = 360.0 / 80
 CAMERA_PRECISION_DEG = 0.238
@@ -191,10 +192,9 @@ def power_lost(prev: tuple[str, int], cur: tuple[str, int]) -> bool:
 
 @runtime_checkable
 class TurnsProvenHolder(Protocol):
-    """The machine that carries the turns-proven state: the rtcore machine (host/rtclient/machine.py). Only one that admits Enable under the
-    state takes it (admits_turns_proven); the Python machine and the emulator carry neither field, so they never take it."""
+    """The machine that carries the turns-proven state: the rtcore machine (host/rtclient/machine.py). The simulated one (host/emu/cmachine.py)
+    carries none of these fields, so it never takes the state."""
 
-    admits_turns_proven: bool
     # in memory only (a hub restart clears it); ended by the keeper's events and the rtcore machine's commands
     turns_proven: bool
     # counts every end of the state: a proof taken across an end is void (prove_turns_unless_ended)
@@ -237,7 +237,7 @@ def trust_of(machine: ZeroEvidence) -> ZeroTrust:
         return ZeroTrust.UNCONFIRMED
     if machine.zeros_unverified is None:
         return ZeroTrust.HOME_VERIFIED
-    if isinstance(machine, TurnsProvenHolder) and machine.admits_turns_proven and machine.turns_proven:
+    if isinstance(machine, TurnsProvenHolder) and machine.turns_proven:
         return ZeroTrust.WHOLE_TURNS
     return ZeroTrust.UNCONFIRMED
 

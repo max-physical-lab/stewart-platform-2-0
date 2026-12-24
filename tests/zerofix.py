@@ -37,7 +37,6 @@ def carrier(s) -> None:
     """The rtcore machine carries the turns-proven state (host/rules/zeros.py TurnsProvenHolder); the emulated one given the same fields, turns_writes
     (no origin or set_calib in flight) included, and the rtcore machine's own end and proof (RtMachine.end_turns_proven, RtMachine.prove_turns), so these
     tests can read what the check does to the state. Production sets none of them on the emulator (it never takes the state)."""
-    s.machine.admits_turns_proven = True
     s.machine.turns_proven = False
     s.machine.turns_epoch = 0
     s.machine.turns_writes = 0
