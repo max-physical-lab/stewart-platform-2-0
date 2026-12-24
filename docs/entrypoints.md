@@ -44,7 +44,7 @@
 | `com.stewart2.sim` | `deploy/launchd/com.stewart2.sim.plist.in` | `sp2-host.sh sim`，:8730 | `~/deploy/sim` |
 | `com.stewart2.real` | `deploy/launchd/com.stewart2.real.plist.in` | `sp2-host.sh real`，:8731 | `~/deploy/real` |
 | `com.stewart2.camd` | `deploy/launchd/com.stewart2.camd.plist.in` | `sp2-host.sh camd`，:8751 | `~/deploy/camd`（現行不用，見下） |
-| `com.stewart2.backup` | `deploy/launchd/com.stewart2.backup.plist.in` | `deploy/backup.sh`，每 4 小時（:20），經 uv 啟動（取得寫冷藏碟的 FDA） | plist 寫死 `~/deploy/sim/deploy/backup.sh` |
+| `com.stewart2.backup` | `deploy/launchd/com.stewart2.backup.plist.in` | `deploy/backup.sh`，排程是該 plist 的 `StartCalendarInterval`，經 uv 啟動（取得寫外接碟的 FDA；碟由 `deploy/ops.json` 的 `backup` 指定） | plist 寫死 `~/deploy/sim/deploy/backup.sh` |
 | `com.stewart2.resume` | `deploy/launchd/com.stewart2.resume.plist.in` | `uv run python tools/stages.py resume`，登入時跑一次（RunAtLoad，無 KeepAlive，跑完即結束），無埠 | 主 checkout `~/project/max-physical-lab/stewart-platform-2-0`（WorkingDirectory） |
 
 - **部署＝兩段（使用者 2026-12-12，hw-console#13）**：切換只切換，慢的先備妥。薄殼 `sh deploy/deploy-felix.sh`，執行 hw-console 的 `hwc ops deploy`（`hwc/ops/sh/deploy.sh`；專案的部分是 `deploy/ops.json` 與 `deploy/hooks/`）。
