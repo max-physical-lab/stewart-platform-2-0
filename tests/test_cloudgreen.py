@@ -287,6 +287,9 @@ def test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_
     first = repo.git("commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "feature")
     repo.git("reset", "-q", "--hard", repo.git("commit-tree", tree, "-p", first, "-m", "only words"))
     assert lint() == 1, "the same words and the same patch, but the patch is the other commit's"
+    first = repo.git("commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "only words")
+    repo.git("reset", "-q", "--hard", repo.git("commit-tree", tree, "-p", first, "-m", "feature"))
+    assert lint() == 1, "the same commits in another order"
 
 
 def test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept(repo: Repo):
@@ -317,3 +320,38 @@ def test_a_verdict_of_an_older_version_is_not_counted_and_said(repo: Repo):
     repo.git("switch", "-q", "feature")
     p = repo.tool("left", "feature", *MINE)
     assert p.returncode == 0 and p.stdout.split() == MINE and "another version" in p.stderr
+def test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was(repo: Repo):
+    """12-25: train-1228, judged on top of train-balance2, had to run the gate again when that was on main. Mutants: the commits below not
+    looked for on main; the branch's own commits looked for anywhere in what was judged."""
+    lint = lambda: repo.tool("lint", "feature").returncode
+    repo.write("c.py", "C = 1\n")
+    repo.commit("upper")
+    assert repo.tool("run", "feature", "--shard", "lint").returncode == 0
+    lower, upper = repo.git("rev-parse", "HEAD~1"), repo.git("rev-parse", "HEAD")
+
+    def landed(*what: str) -> None:
+        """origin's main moves on by a commit and `what`; the branch keeps its upper commit."""
+        repo.git("switch", "-q", "--detach", "main")
+        repo.git("commit", "-q", "--allow-empty", "-m", "another")
+        for step in what:
+            repo.git(*step.split())
+        repo.git("push", "-q", "--force", "origin", "HEAD:main")
+        repo.git("switch", "-q", "-C", "feature", "HEAD")
+        repo.git("cherry-pick", upper)
+        repo.git("fetch", "-q", "origin")
+
+    landed(f"cherry-pick {lower}")
+    assert lint() == 0
+    landed()
+    assert lint() == 1, "the lower commit was dropped"
+    landed(f"cherry-pick {lower}", "commit --amend -q -m changed")
+    assert lint() == 1, "it landed as something else"
+    landed(f"cherry-pick {lower}")
+    repo.git("reset", "-q", "--hard", "HEAD~1")
+    repo.git("commit", "-q", "--allow-empty", "-m", "never judged")
+    assert lint() == 1
+    repo.git("reset", "-q", "--hard", upper)
+    repo.git("commit", "-q", "--allow-empty", "-m", "one more")
+    assert lint() == 1
+
+
