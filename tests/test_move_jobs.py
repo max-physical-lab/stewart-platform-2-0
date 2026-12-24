@@ -61,7 +61,6 @@ def _mover(monkeypatch, tmp_path, drive):
     monkeypatch.setattr(
         realmove, "ask", lambda worker, name, start, target, *a, **k: Plan(start, target, 1.0, 1.0, None)
     )
-    monkeypatch.setattr(realmove.certify, "Watch", lambda info: SimpleNamespace(cancel=lambda: None, worker=None))
     monkeypatch.setattr(live, "drive", drive)
     return live, told
 
@@ -140,6 +139,27 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
         time.sleep(0.01)
     assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "refused"]
     assert _status(jobs.Journal(tmp_path / "jobs.jsonl"), e.value.job) == "not_sent"  # (a restart reads it so too)
+
+
+@pytest.mark.parametrize(
+    "msg, why",
+    [({"type": "power", "action": "release"}, "release"), ({"type": "mode", "mode": "idle"}, "mode idle")],
+)
+def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path, msg, why):
+    live, told = _mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed past the command that ended it"))
+    real = calhist.append_log
+
+    def append(path, row):
+        if row["event"] == "intent":
+            live.waiting.queued(msg, live.policy, live.planning)  # (RealLive.command's own call)
+        real(path, row)
+
+    monkeypatch.setattr(calhist, "append_log", append)
+    with pytest.raises(jobs.JobRefused, match=f"^not run: superseded by {why}$") as e:
+        _move(live)
+    record = live.jobs.record(e.value.job)
+    assert (record["status"], record["reason"]) == ("not_sent", f"not run: superseded by {why}")
+    assert not told and live.planning is None
 
 
 def test_the_four_statuses(tmp_path):
