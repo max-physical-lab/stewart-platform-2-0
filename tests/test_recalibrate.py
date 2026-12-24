@@ -21,6 +21,7 @@ from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
 from host.served import realmove, reboots, recalibrate
+from host.served.realreprobe import Waiting
 from host.session import holding
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
@@ -77,13 +78,14 @@ class World:
         self.pose, self.state, self.fault_code = np.array(pose), state, fault_code
         self.moves: list[Any] = []
         self.boots, self.answers = 0, True  # answers: a silent leg comes back when booted
+        self.back: tuple[int, ...] | None = None  # the drives the G474 reports (None: a G474 without the heartbeat)
         self.powers: list[str] = []
         self.settling = 0  # Enables the board refuses while the platform still moves
         self.move_ends = lambda go: self.arrive()
         self.stopped_since = False
         world = self
         machine = resting_machine(
-            status=lambda: SimpleNamespace(state=world.state),
+            status=lambda: SimpleNamespace(state=world.state, back=world.back),
             qok=QOK_ALL,
             power=self._power,
             motor_supply=lambda: "on",
@@ -380,6 +382,42 @@ def test_a_leg_that_stays_silent_ends_it_naming_the_leg(monkeypatch):
     got = w.run()
     assert got["code"] == "no_leg" and "[2]" in got["why"]
     assert w.live.vision.calls == 0 and w.moves == []
+
+
+def test_a_leg_the_g474_refused_to_boot_ends_it_with_the_g474s_words(monkeypatch):
+    """#1913: the job ended on the leg's number alone, though the host had the reason."""
+    w = World(monkeypatch)
+    monkeypatch.setattr(recalibrate, "BOOT_S", 0.2)
+    w.machine.qok, w.answers, w.back = QOK_ALL & ~(1 << 2 | 1 << 4), False, (2, 4)
+    boots, turns = w.session.turns.boots, w.session.turns
+    w.session.reprobe = lambda: boots.tried(2, w.session.clock.now(), "reboot: the drive holds torque")
+    turns.refused[4] = "leg 4: no fresh trusted camera pose"
+    got = w.run()
+    assert got["code"] == "no_leg" and "[2, 4]" in got["why"]
+    assert "leg 2: reboot: the drive holds torque" in got["why"]
+    assert "leg 4: no fresh trusted camera pose" in got["why"]
+
+
+def test_a_leg_the_g474_did_not_boot_at_once_is_tried_again_while_the_job_waits(monkeypatch):
+    """#1913: one refused try, and a leg that the next one would have brought back ended the job."""
+    w = World(monkeypatch)
+    w.machine.qok, w.answers, w.back = QOK_ALL & ~(1 << 2), False, (2,)
+    reprobe = w.session.reprobe
+
+    def second_try_answers():
+        w.answers = w.boots > 0
+        return reprobe()
+
+    w.session.reprobe = second_try_answers
+    assert w.run()["ok"] and w.boots == 2
+
+
+def test_a_waiting_sessions_own_looks_try_its_legs_again_not_the_job(monkeypatch):
+    w = World(monkeypatch)
+    monkeypatch.setattr(recalibrate, "BOOT_S", 0.2)
+    w.machine.qok, w.answers, w.back = QOK_ALL & ~(1 << 2), False, (2,)
+    w.session.waiting = Waiting([2], "the motor power is off", None, True)
+    assert w.run()["code"] == "no_leg" and w.boots == 1
 
 
 def test_a_session_that_ends_under_it_ends_it(monkeypatch):
