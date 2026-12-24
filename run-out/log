@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unchanged tests/test_cal_sync.py 0 9 passed, 1 deselected, 1 warning in 1.85s
+unchanged tests/test_stop_rests.py 1 TIMEOUT 100 s
+unchanged tests/test_power_dispatch.py 0 6 passed in 1.34s
+unchanged tests/test_recalibrate.py 1 TIMEOUT 100 s
+unchanged tests/test_idlepark.py 0 53 passed, 5 deselected in 1.33s
+unchanged tests/test_rtrun_host_died.py 1 TIMEOUT 100 s
+MUTANT key-hold killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-timed out]'), ('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
+MUTANT any-loss-raises killed: [('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
+MUTANT heard-clears-all killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed'), ('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
+MUTANT waits-30s killed: [('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
+MUTANT home-not-gated killed: [('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
+MUTANT install-not-gated killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_nothing_starts_and_no_drive_is_enabled_while_the_zeros_are_not_confirmed'), ('tests/test_stop_rests.py', 'TIMEOUT 100 s'), ('tests/test_rtrun_host_died.py', 'TIMEOUT 100 s')]
