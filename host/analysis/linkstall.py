@@ -90,7 +90,7 @@ def _last_t(path: Path) -> float | None:
 
 
 def _level(e: dict[str, Any]) -> int | None:
-    """The SoC thermal pressure level a stall event carries (`thermal`: 0 nominal, 1 moderate, 2 heavy; host/base/stallctx.py); None: an older hub or not macOS."""
+    """The SoC thermal pressure level a stall event carries (`thermal`: 0 nominal, 1 moderate, 2 heavy; core/cpuuse.py); None: an older hub or not macOS."""
     level = e.get("thermal")
     return level if isinstance(level, int) else None
 
