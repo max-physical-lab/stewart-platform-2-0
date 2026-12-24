@@ -575,3 +575,4 @@ cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
 cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
 cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
 cbm-a-nudge cmd cone-bound-search cbm-a-nudge sh review/judge.sh b7ee6d3ec adv nudge 700000 800
+le12-tennisA cmd cloud/law-edge-lab-12 le12-tennisA export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,p:mSTRAY=0,p:mSTRAY=2,p:mFRZ=6,p:mFRZ=6+mFRZ_B=0,p:mFRZ=6+mSTRAY=2,p:mFRZ=6+mSTRAY=2+mFRZ_V=40 tennis G1,G2 0-39 > $OUT/gl.txt
