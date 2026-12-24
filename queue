@@ -34,6 +34,11 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+rc4-emu cmd cloud/rcalm1-tools2 rc4-emu sh review-scripts/rcalm1/run.sh emu
+rc4-emu-main cmd cloud/rcalm1-main rc4-emu-main sh review-scripts/rcalm1/run.sh emu
+rc4-mut0 cmd cloud/rcalm1-tools2 rc4-mut0 sh review-scripts/rcalm1/run.sh mut 0:17
+rc4-mut1 cmd cloud/rcalm1-tools2 rc4-mut1 sh review-scripts/rcalm1/run.sh mut 17:34
+rc4-mut2 cmd cloud/rcalm1-tools2 rc4-mut2 sh review-scripts/rcalm1/run.sh mut 34:50
 cbl-tr-here cmd cloud/cbl-probe cbl-tr-here sh review/cbl.sh here trace leave 50 leave 147 into 0 into 66 into 93 frames 21 hop 13 drop 8 drop 1
 cbl-tr-base cmd cloud/cbl-probe cbl-tr-base sh review/cbl.sh cc94cacef trace leave 50 leave 147 into 0 into 66 into 93 frames 21 hop 13 drop 8 drop 1
 calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
