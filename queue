@@ -1,3 +1,4 @@
+t1228c-lint cmd train-1228 t1228c-lint B=$(git log --format=%H --grep='^Saying how long the idle park waits' -1)~1; B=$(git rev-parse $B); BASE=$B npm run lint
 sh55-mutc cmd cloud/served-mutants3 sh55-mutc export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/mutants_served.py way-always way-no-why-judged runs-only-trial close-idle trial-no-cut trial-second-tap > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
 cord-quick cmd cloud/calm-order-check cord-quick uv run python run-order/run.py quick
 cord-join cmd cloud/calm-order-check cord-join sh run-order/joined.sh
