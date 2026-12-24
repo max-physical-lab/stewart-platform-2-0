@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF........                                                               [100%]
+=================================== FAILURES ===================================
+_______________ test_the_limits_hold_the_crank_within_the_budget _______________
+
+setup = (<plant.plant.Plant object at 0x7fdb2a61e660>, <kin.crank.CrankIK object at 0x7fdb32f542d0>, 0.4, array([ 0.    ,  0.    , 72.8704]), 23.61, <control.balancer.Balancer object at 0x7fdb2a61eba0>, ...)
+
+    def test_the_limits_hold_the_crank_within_the_budget(setup):
+        *_, L = setup
+        worst = _worst(setup, 4 * L.omega * L.w_cap)  # (the whole cone's: the edge's rate and dw)
+>       assert worst <= L.budget
+E       assert 7486.651190277471 <= 4942.704220486918
+E        +  where 4942.704220486918 = CrankLimits(omega=31.457186609238722, rho=array([   0.        ,  233.40088873,  466.80177746,  700.20266619,\n        9...1]), J=0.011401092332811363, H=5.437642145703727e-06, v_peak=74.3, budget=4942.704220486918, margin=0.0861972443449067).budget
+
+tests/test_balance_feasible.py:60: AssertionError
+______ test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it ______
+
+setup = (<plant.plant.Plant object at 0x7fdb2a61e660>, <kin.crank.CrankIK object at 0x7fdb32f542d0>, 0.4, array([ 0.    ,  0.    , 72.8704]), 23.61, <control.balancer.Balancer object at 0x7fdb2a61eba0>, ...)
+
+    def test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it(setup):
+        """The crank's speed, its acceleration and the certified cone are the law's only limits: the budget is spent to the last deg/s² (share of it on
+        the rate's own term, the rest on dw = 4·ω·r), and the cone is the plant's, not a cap of the law's own."""
+        p, _, _, _, tm, b, L = setup
+        assert b.cone == tm == p.tilt_cap and tm > 20  # (golf: 23.6°; the law capped itself at 12° until 12-14)
+        assert b.omega == L.omega and b.w_cap == L.w_cap == L.rate[-1]
+        assert (
+            np.all(np.diff(L.rate) <= 0) and L.rate[0] > 1.2 * L.rate[-1]
+        )  # (the crank has more room near level: read where the plate is)
+>       assert L.H * L.w_cap**2 + L.J * 4 * L.omega * L.w_cap == pytest.approx(L.budget, rel=1e-9)  # the edge: spent whole
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 9580.013820099959 == 4942.704220486918 ± 4.9e-06
+E         
+E         comparison failed
+E         Obtained: 9580.013820099959
+E         Expected: 4942.704220486918 ± 4.9e-06
+
+tests/test_balance_feasible.py:74: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget
+FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+2 failed, 8 passed in 9.74s

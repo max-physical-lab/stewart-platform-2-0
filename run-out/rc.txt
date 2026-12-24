@@ -1,0 +1,10 @@
+test_balance_crank rc=0
+test_balance_feasible rc=1
+test_balancer rc=0
+test_command_age rc=0
+test_pointplan rc=0
+test_balance_envelope rc=0
+test_pathlimits rc=0
+test_balance_reference rc=0
+test_ball_push rc=1
+test_ball_roll rc=0
