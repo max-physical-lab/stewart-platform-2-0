@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+LEVEL_WALK.double 41.857011556625366
+LEVEL_WALK.half 81.21267104148865
+NEAR_MM.half 119.30537843704224
+ODD_SD.double 162.10961937904358
+ODD_SD.half 200.96284294128418
+OFF_MM.double 239.33090996742249
