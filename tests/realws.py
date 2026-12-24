@@ -15,6 +15,7 @@ import aiohttp
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
+from host.base.refused import PASSING, Refused
 from host.base.rigdata import HOME_TOL
 from host.session import machsel
 from host.served import reallive, realbuild
@@ -44,9 +45,19 @@ async def claimed_ws(c, hub):
     return ws, me
 
 
-async def next_msg(ws, kind, timeout=30.0, has=None, **want):
+def _complaint(m: dict, answers: str | None) -> str:
+    """What an error or a refusal of the hub's says; the refusal of the command `answers` is raised."""
+    if m["type"] == "error":
+        return str(m.get("message"))
+    if answers is not None and m.get("re") == answers:
+        raise Refused(m.get("message", "refused"), re=answers, code=m.get("code"))
+    return f"refused: {m.get('message')}"
+
+
+async def next_msg(ws, kind, timeout=30.0, has=None, answers=None, **want):
     """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
-    receive timeout does not end a wait for a message that never comes: a test must not hang).
+    receive timeout does not end a wait for a message that never comes: a test must not hang). `answers`: the command (its type) the message
+    answers: the hub's refusal of it is raised (Refused, with its code), as a client gets it.
 
     A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
     else, #952) and the event loop's longest
@@ -88,7 +99,7 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
             ):  # the hub stops: no live session (its build failed)
                 raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
             if m.get("type") in ("error", "refused"):
-                errors.append(f"refused: {m.get('message')}" if m["type"] == "refused" else str(m.get("message")))
+                errors.append(_complaint(m, answers))
             reason = m.get("message", m.get("type"))
 
     watching = asyncio.ensure_future(watch())
@@ -188,14 +199,24 @@ def rested() -> Callable[[dict], bool]:
 
 
 STALL_S = 60.0  # awake wall s the plate may stand without coming closer to home before a Move home is called stuck
+ASK_S = 30.0  # awake wall s a Move home that is refused for the moment is asked again
 
 
 async def home_on(ws, live, timeout: float = 240.0) -> None:
     """A booted emulator rests at pose 0 and a test that wants it at home first: Move to home over the hub, certified as its own command, and wait
     for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
     (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
-    times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline."""
-    await ws.send_str(json.dumps({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}))
+    times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline. The hub's answer is read first: a refusal
+    fails at once with its words, and one that passes by itself (host/base/refused.py PASSING) is asked again for ASK_S."""
+    move, budget = {"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, Budget(ASK_S)
+    while True:
+        await ws.send_str(json.dumps(move))
+        try:
+            await next_msg(ws, "planned", 90, answers="move")
+            break
+        except Refused as e:
+            assert e.code in PASSING and not budget.out(), f"Move home refused ({e.code}): {e}"
+        await asyncio.sleep(0.2)
     await landed(live, timeout)
 
 

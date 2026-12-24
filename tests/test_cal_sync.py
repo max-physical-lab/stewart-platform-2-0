@@ -297,7 +297,6 @@ def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub(
             a, _me = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
-            await next_msg(a, "planned", timeout=90)
             await until(lambda: isinstance(live.session.host.mode, Hold), 60)
             s = live.session
             path = str(sp2_daemon_binary())
@@ -321,7 +320,6 @@ def test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub(
             assert s.runner.failed is None and not live.fatal and s.log.events("host_died") == []
             await enable_on(a, live, 60)
             await home_on(a, live)
-            await next_msg(a, "planned", timeout=90)
             await until(lambda: isinstance(s.host.mode, Hold) and (live.idle.moved or {}).get("outcome") == "done", 60)
             assert s.runner.failed is None and s.status().state == "on", live.idle.moved
             await a.close()
