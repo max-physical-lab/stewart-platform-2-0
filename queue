@@ -541,3 +541,6 @@ calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh
 calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
 calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
 h3-ab cmd cloud/health-ab h3-ab bash lab/ab.sh 170 5 tests/test_session_rec.py::test_the_automatic_recording_holds_through_a_fault_until_park
+cz1-r2-p2 cmd cloud/cz1-probe cz1-r2-p2 sh tools/cz1.sh probe p2
+cz1-r2-p345 cmd cloud/cz1-probe cz1-r2-p345 sh tools/cz1.sh probe p3_or_p4
+cz1-r2-m cmd cloud/cz1-probe cz1-r2-m sh tools/cz1.sh mut quick unchanged any-loss-raises home-not-gated recovery-forwarded go-sent-again enable-no-code reason-plain not-passing resume-not-gated release-gated enable-only-lost told-not-emptied told-is-now same-sum-never-told compares-the-trim key-hold heard-clears-all install-not-gated admission-not-gated only-idle-holds mode-before-zeros refusal-fatal
