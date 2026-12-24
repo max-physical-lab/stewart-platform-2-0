@@ -293,12 +293,9 @@ calm-f3 shard calm-ball 3 4
 calm-f4 shard calm-ball 4 4
 end-mut2 cmd cloud/served-mutants3 end-mut2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/mutants_ending.py rest-noclip coast-a end-twice rest-vel rest-lean learn-endless hold-left-always hold-lost-later target-while-ending hold-at-once hold-lease-now meter-cut-never hold-lost-pose > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
 path-ra cmd cloud/path-precise-lab path-ra PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_a.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
-path-rd cmd cloud/path-precise-lab path-rd PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_d.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
-path-re cmd cloud/path-precise-lab path-re PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_e.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rc cmd cloud/path-precise-lab path-rc PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_c.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rb cmd cloud/path-precise-lab path-rb PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_b.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
 path-rf cmd cloud/path-precise-lab path-rf PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_f.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/tab.txt
-path-rmut cmd cloud/path-precise-lab path-rmut PYTHONPATH=. uv run python review-scripts/precise/mutants.py > $OUT/mutants.txt 2>&1; rc=$?; cat $OUT/mutants.txt; exit $rc
 path-rsame cmd cloud/path-precise-lab path-rsame sh review-scripts/precise/same.sh $OUT path-ladder
 rc1-mut0 cmd cloud/rcalm1-tools rc1-mut0 sh review-scripts/rcalm1/run.sh mut 0:19
 rc1-mut1 cmd cloud/rcalm1-tools rc1-mut1 sh review-scripts/rcalm1/run.sh mut 19:40
