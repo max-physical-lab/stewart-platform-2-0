@@ -314,8 +314,12 @@ def record(live, page, msg: dict) -> None:
         "machine": str(spec),
         **leasing.owner_meta(live, page),
     }  # (the rate: ServedRecording.attach)
+    taken = live.recs.names()
     rec = realrecord.ServedRecording(
-        msg.get("record") or routinerun.run_name(loaded.name), f"{spec} machine: {loaded.script().label}", meta
+        msg.get("record") or routinerun.run_name(loaded.name, taken=taken),
+        f"{spec} machine: {loaded.script().label}",
+        meta,
+        taken=taken,
     )
     realmodes.refuse_second_tap(live, rec)  # (drive checks it again under the tick's lock)
     realscripts.start(live, page, loaded, rec)

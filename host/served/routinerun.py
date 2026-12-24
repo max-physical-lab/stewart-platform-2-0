@@ -13,6 +13,7 @@ characters on a real machine's serial)."""
 from __future__ import annotations
 
 import time
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from core import paths
@@ -87,12 +88,13 @@ def refuse(loaded: Loaded) -> None:
         )
 
 
-def run_name(routine: str, now: float | None = None) -> str:
-    """`<routine>-<MMDDHHMMSS>`, with -2, -3 … when that name has a tape or a document (the check is here, before the recording is made)."""
+def run_name(routine: str, now: float | None = None, taken: Collection[str] = frozenset()) -> str:
+    """`<routine>-<MMDDHHMMSS>`, with -2, -3 … when that name is under way (`taken`: RecordingState.names), has a tape or has a document (the check is
+    here, before the recording is made)."""
     base = f"{routine}-{time.strftime('%m%d%H%M%S', time.localtime(now))}"
     n = 1
     name = base
-    while runbundle.tape_file(name).exists() or realrecord.doc_path(name).exists():
+    while name in taken or runbundle.tape_file(name).exists() or realrecord.doc_path(name).exists():
         n += 1
         name = f"{base}-{n}"
     return name
