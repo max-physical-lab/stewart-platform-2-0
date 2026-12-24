@@ -5,8 +5,8 @@ bench only**: "fair" gives both axes 1/√2 of every limit; "line" is the straig
 file is changed on this branch.
 
 **In short.** With that fault out, the clean pattern never touches the edge: 0 of 200. Push the ball once during the move, at 150 mm/s, and it touches in
-28 of 190. Two parts carry it there, and mending one alone does not end it: the way, which still leaves the plate when the plate is tilted
-(finding 1), and the bias, which takes a short push for a lasting one (finding 2). The daemon's lag (finding 3) is in no simulator run and makes both worse.
+28 of 190. Two parts carry it there: the way, which still leaves the plate when the plate is tilted (finding 1), and the bias, which takes a short
+push for a lasting one (finding 2). On the same 96 pushed moves: as it is 14 contacts, the way mended 4, the bias left out 2, **both 0**. The daemon's lag (finding 3) is in no simulator run and makes both worse.
 
 A **contact** is the ball's centre 125 mm or more from the middle, read from the simulator's truth. A **move**: target out by 40, 60, 80 or 100 mm,
 back after 1.2 s, one every 5 s, directions a golden angle apart, the bench's tennis ball. A **push** is a force of 0.1 s that gives a rolling ball
@@ -26,6 +26,18 @@ count without a word is full. No run has the daemon in it unless the text says s
 By radius, with a push: 40 mm 6 of 47, 60 mm 6 of 47, 80 mm 4 of 47, 100 mm 12 of 49. Ten of the 200 moves are left out: each began in the loss before it,
 because the bench puts the ball back on a plate that may still be tilted. Overshoot of the clean pattern, p50 / p90 / max: out 1.4 / 1.7 / 2.1 mm, back
 1.7 / 2.0 / 2.3 mm. With frames missing: 1.3 / 1.9 / 2.3 and 1.7 / 2.0 / 2.4 mm.
+
+The same first 96 moves with a push, the parts changed for the whole run:
+
+| | contacts | farthest out |
+|---|---|---|
+| "fair" way | 14 of 93 | gone |
+| the straight way, not walked where it strays 10 mm | 4 of 96 (39, 63, 67, 71: all to 100 mm) | gone |
+| "fair" way, the law reads no bias | 2 of 94 (52, 73) | gone |
+| **both** | **0 of 96** | 123 mm |
+| for scale: the branch's own `plan()` | 8 of 44 (of the first 48; "fair" 5 of 46) | gone |
+
+Unknown balls, level errors and cameras (drawn per run as `evals/randomballs.py` does), clean pattern: 0 of 48, 111 mm at most.
 
 ### The contacts again, one part changed at a time
 
@@ -67,7 +79,7 @@ target it runs 129 mm past the middle.
 
 - Case: move 18 (80 mm, push at 0.87 s). At the return the plate gives 1047 mm/s²; the way planned there peaks at 261 mm; contact 0.69 s later.
 - One part changed: a way that strays 10 mm is not walked: 13 contacts become 3, no new one. With no way at all: 2, and 2 new.
-- With the straight way and that rule, all moves: (running)
+- With the straight way and that rule, the same 96 moves: 14 contacts become 4, and those four are finding 2.
 
 ### 2. The filter takes a push for a bias, and the law goes on tilting against it after it is over
 
@@ -157,8 +169,8 @@ None could. Each half exists, never both together, and none counts the edge:
 - `tests/test_balance_target.py:61` sends the target out once, from rest, one seed; `tests/test_balance_control.py:82` flicks without a new target.
 - The REAL pattern is `host/client/trials.py:145` `disturb_loop` (out, back after 1.2 s); the simulator has no such loop.
 
-**Adding the pattern alone is not enough**: with the branch's own `plan()` it gives 0 contacts of 48 on the light plant (full: running), because a ball nobody
-touches is almost not accelerating sideways at the return. It needs the push as well.
+**Adding the pattern alone is not enough**: with the branch's own `plan()` it gives 0 contacts of 48, 102 mm at most, because a ball nobody
+touches is almost not accelerating sideways at the return. It needs the push as well: then 8 of 44.
 
 ## How to run it again, and what the numbers cannot say
 
