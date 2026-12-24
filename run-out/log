@@ -1,0 +1,8 @@
+killed | room 1.1 AIM_MM | rc 101 | the_stream_that_once_left_the_ball_stays_in_it eight_edge_patterns_stay_in_the_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+SURVIVED | the fallback stays in a region | rc 0 | 
+killed | only where it stands counts | rc 101 | engine::crank_check::tests::a_filter_off_its_region_comes_back eight_edge_patterns_stay_in_the_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+killed | enters without its stop inside | rc 101 | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+SURVIVED | lands at any speed | rc 0 | 
+killed | none while it still moves | rc 101 | the_trim_and_the_switch_go_on_by_the_time_that_passed
+killed | switch: four periods at most | rc 101 | the_trim_and_the_switch_go_on_by_the_time_that_passed
+SURVIVED | off the region, 1.1 times | rc 0 | 
