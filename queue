@@ -1,3 +1,4 @@
+calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
 sh61-lint cmd served-host sh61-lint npm run lint
 ch-suite cmd cone-bound ch-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
 ch-lint cmd cone-bound ch-lint SP2_LINT_KEEP_GOING=1 npm run lint
