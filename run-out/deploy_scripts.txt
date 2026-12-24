@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.s....................                                                   [100%]
+----------- declared skips and xfails: 1 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_deploy_scripts.py::test_plist_templates_lint_with_plutil: plutil -lint is macOS's: this host is not darwin
+21 passed, 1 skipped in 11.21s
