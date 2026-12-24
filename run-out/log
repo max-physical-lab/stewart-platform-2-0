@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT  the lag starts from the telemetry's | quick rc 1 'FAILED tests/test_balance_heard.py::test_the_filter_follows_a_rolling_ball_by_the_newest_setpoint' | 6 s
+CAUGHT  without a lag the telemetry's | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 16 s
+CAUGHT  a frame with no pose leaves no sight of a frame | quick rc 1 'FAILED tests/test_balance_heard.py::test_a_frame_of_a_time_the_plates_pose_is_not_known_for_is_not_read' | 5 s
+CAUGHT  a new ball does not start the filter afresh | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 16 s
+CAUGHT  nobody is told of a sighting not taken | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 16 s
+CAUGHT  a reading not taken is taken | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 16 s
+CAUGHT  a stop has the average speed of the history | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 16 s
+CAUGHT  a stop has the slowest crank | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 16 s
+CAUGHT  a hold stands by the ticks from before it | quick rc 1 'FAILED tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands' | 16 s
+CAUGHT  a hold stands by ticks of long ago | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever' | 16 s
+CAUGHT  a hold stands after 20 ms | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 16 s
+CAUGHT  a hold stands when its last tick does | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 17 s
+CAUGHT  a hold stands when the ticks inside the 40 ms do (calm-ball a13c8ecfe) | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 16 s
+CAUGHT  a hold stands however short its ticks | quick rc 1 'FAILED tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]' | 16 s
+CAUGHT  a tick is in force 16 ticks | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_with_the_tape_stalled_the_pose_is_on_the_way_between_two_telemetry_ticks' | 6 s
+CAUGHT  the drives' lateness counts twice | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_a_frame_is_read_against_the_setpoint_of_its_own_time' | 6 s
+CAUGHT  the simulator's host forgets nothing | quick rc 1 'FAILED tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it' | 16 s
+CAUGHT  a pose not known is home | quick rc 1 'FAILED tests/test_plate_pose_history.py::test_before_the_first_tick_the_pose_is_not_known' | 5 s

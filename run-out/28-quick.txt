@@ -1,0 +1,19 @@
+...........................................F
+=================================== FAILURES ===================================
+___ test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever ____
+
+    def test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever():
+        s, now = holding(moves_until=0.0, last_frame=1.0)
+        s.clock.sleep(1.0)
+        s.require_on(settle=True, still=start_watch())
+        assert now[0] == 1.0
+        s.clock.sleep(0.2)  # (past what the history keeps: control/estimator.py HISTORY)
+>       with pytest.raises(Refused, match=NOT_AT_REST):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_require_on_settle.py:233: Failed
+=========================== short test summary info ============================
+FAILED tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 43 passed in 14.38s

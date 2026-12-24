@@ -1,0 +1,21 @@
+.....................................F
+=================================== FAILURES ===================================
+_________ test_the_frames_from_before_a_hold_do_not_say_that_it_stands _________
+
+    def test_the_frames_from_before_a_hold_do_not_say_that_it_stands():
+        """The first Go after a fresh Enable and `mode move`: the frames of the rest before the hold were the same, so the start took a setpoint the
+        hold then moved, and its install refused it (5 of 5 on the emulator)."""
+        s, now = holding(moves_until=0.1, stood_before=True)
+        s.require_on(settle=True, still=start_watch())
+>       assert now[0] == pytest.approx(0.12, abs=0.011)
+E       assert 0.0 == 0.12 ± 0.011
+E         
+E         comparison failed
+E         Obtained: 0.0
+E         Expected: 0.12 ± 0.011
+
+tests/test_require_on_settle.py:205: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 37 passed in 14.16s
