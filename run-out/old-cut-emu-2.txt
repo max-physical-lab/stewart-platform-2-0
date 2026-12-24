@@ -1,0 +1,110 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T19:49:18.481+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=b37f678c524f]
+MOVE {"ok": false, "error": {"code": "failed", "message": "the move ended on stale reads: where it stands is not known: the G474 read a whole turn under drive (leg 0 from -8.7 deg)"}}
+[EMU - rig=platform sha=b37f678c524f]
+FAULT {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+[EMU - rig=platform sha=b37f678c524f]
+STOP {"ok": true, "error": null}
+[EMU - rig=platform sha=b37f678c524f]
+STOPPED {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)", "qd": [0.0, 0.0, -0.303, 0.0, 0.0, 0.0], "reads": [true, true, false, true, true, true], "qok": "0b111011"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power release => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+STILL CUT {"ran": ["power release", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first"], "end": {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}, "board": "fault"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}
+NOT BACK {"rule": "old", "cable": "cut", "camera": "emu", "ran": ["power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first"], "end": {"power": "fault", "fault": "the G474 read a whole turn under drive (leg 0 from -8.7 deg)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose", "held": "turn_doubt: guard trip (the G474 read a whole turn under drive (leg 0 from -8.7 deg)): calibrate from the camera (cal vision-apply)"}, "why": "None"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+.
+1 passed in 46.74s

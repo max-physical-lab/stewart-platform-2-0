@@ -1,0 +1,134 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T19:47:21.116+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power enable => {"power": "on"}
+[EMU - rig=platform sha=b37f678c524f]
+MOVE {"ok": false, "error": {"code": "failed", "message": "the move ended on stale reads: where it stands is not known: legs [2]: no reply 3× 150 ms (§6)"}}
+[EMU - rig=platform sha=b37f678c524f]
+FAULT {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=b37f678c524f]
+STOP {"ok": true, "error": null}
+[EMU - rig=platform sha=b37f678c524f]
+STOPPED {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power release"], "lost": "the crank angles have no platform pose", "qd": [0.0, 0.0, -0.215, 0.0, 0.0, 0.0], "reads": [true, true, false, true, true, true], "qok": "0b111011"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power release => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose"}
+STILL CUT {"ran": ["power release", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first", "power reboot 2 -> refused: reboot: leg 2 is not disabled (drive held or running, 0x3A = 1): Release first"], "end": {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6)", "next": ["power reboot 2", "power release"], "lost": "the crank angles have no platform pose"}, "board": "fault"}
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP power reboot 2 => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6); leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=b37f678c524f]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP cal vision-measure => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6); leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=b37f678c524f]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP cal vision-measure => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6); leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+[EMU - rig=platform sha=b37f678c524f]
+client cal vision.measure: no history for `client cal vision.measure` on unknown yet; this run sets it
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+[EMU - rig=platform sha=b37f678c524f]
+STEP cal vision-measure => {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6); leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}
+NOT BACK {"rule": "old", "cable": "cut", "camera": "emu", "ran": ["power reboot 2", "cal vision-measure", "cal vision-measure", "cal vision-measure"], "end": {"power": "fault", "fault": "legs [2]: no reply 3× 150 ms (§6); leg 2 ambiguous: Δ+7.4 deg from the last angle (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it", "next": ["cal vision-measure", "power reboot 2"], "lost": "the crank angles have no platform pose", "waiting": {"legs": [2], "why": "legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose", "turns": {"2": "refused: see why"}, "next": ["cal vision-measure"]}}, "why": "Waiting(legs=[2], why='legs [2] (no valid encoder read: is the motor power on?); the platform at rest (an enable would be refused: it is moving); leg 2: no fresh trusted camera pose', finish=None, heartbeat=True)"}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+1 passed in 56.85s
