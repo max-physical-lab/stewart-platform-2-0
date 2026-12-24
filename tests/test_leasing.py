@@ -25,6 +25,7 @@ def _live(kind: str, paused: bool = False):
     live = live_stub(
         _out=out.append,
         lease=lease,
+        idle=_IdlePark(),
         gate=gate,
         still=None,
         spec=SimpleNamespace(kind=kind),
@@ -73,7 +74,8 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(kind):
         admit(live, {"type": "power", "action": "release"}, 8) is False
     )  # Release: the holder's (guarded on every kind)
     assert admit(live, {"type": "claim", "who": "bench script " * 9}, 7) == "claimed"
-    assert leasing.lease_frame(live) == {"holder": 7, "who": ("bench script " * 9)[: leasing.WHO_MAX], "ttl": LEASE}
+    who = ("bench script " * 9)[: leasing.WHO_MAX]
+    assert leasing.lease_frame(live) == {"holder": 7, "who": who, "ttl": LEASE, "held": False}
     assert "(bench script" in leasing.not_leading(live, mode)
 
 
@@ -156,6 +158,22 @@ class _IdlePark:
     def lift(self, why: str) -> None:
         if self.pinned == why:
             self.pinned = None
+
+
+def test_the_frame_says_the_bench_is_held_with_nobody_leading_and_only_a_take_ends_it(monkeypatch, tmp_path):
+    """#1886: between two of its commands a job's connections lead nothing, and the page read "nobody" and offered no way to take over."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
+    live, _ = _live("real")
+    nobody = {"holder": None, "who": None, "ttl": None}
+    assert leasing.lease_frame(live) == {**nobody, "held": False}
+    holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
+    leasing.watch_hold(live)
+    assert leasing.lease_frame(live) == {**nobody, "held": True}
+    leasing.on_page(live.lease)(8, _req("gui"))
+    assert realcmd.admit(live, {"type": "claim"}, 8) is False
+    assert realcmd.admit(live, {"type": "claim", "action": "take"}, 8) == "claimed"
+    frame = leasing.lease_frame(live)
+    assert (frame["holder"], frame["held"]) == (8, False)
 
 
 def test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_that_ran_out(monkeypatch, tmp_path):
