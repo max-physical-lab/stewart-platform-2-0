@@ -123,7 +123,7 @@ class Program:
         if path := d.get("path"):
             from control.reference import Path  # lazy: numpy (the verb table reads this module, and loads without it)
 
-            path = Path(**{**path, "terms": tuple(tuple(x) for x in path["terms"])})
+            path = Path.from_dict(path)
         return cls(**{**d, **rows, "path": path, "off_mm": tuple(d.get("off_mm", OFF_MM))})
 
 
