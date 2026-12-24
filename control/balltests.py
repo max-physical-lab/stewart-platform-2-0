@@ -5,6 +5,7 @@ to look at:
 
     G  goals    the point the ball is to rest at jumps; nothing pushes the ball
     H  hold     the point stays; the ball is thrown through it, as a hand's push there would send it, as fast as the level says
+    F  follow   the point the ball is to be at goes along a path; nothing pushes the ball
 
 Each mode has levels, each harder than the one before. A test (`G4`) with a seed is a `Program`: the same orders at the same times on every machine.
 
@@ -19,8 +20,10 @@ import random
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from control import reference
+
 CENTRE = (0.0, 0.0)  # mm, plate: where every run starts and ends
-REACH_MM = 100.0  # a point's farthest from the centre: 20 inside the rail (host/base/tracking.py RAIL_MM), for the approach's overshoot
+REACH_MM = 100.0  # a point's or a path's farthest from the centre: 20 inside the rail (host/base/tracking.py RAIL_MM), for the approach's overshoot
 SECS = 24.0  # s a program lasts: four pushes, or six points at the slowest rate; a 30 s run with its start and end
 
 REST_MM, REST_S = 20.0, 0.5  # the ball rests at CENTRE: within this of it, for this long
@@ -49,14 +52,27 @@ class Pushes:
     speed: float
 
 
+@dataclass(frozen=True)
+class Follow:
+    """A level of F: a path of `shape` (control/reference.py SHAPES; `irregular`: the one `drawn` draws), `size` mm at its farthest from the centre, gone
+    round once every `lap` s. The run's seed turns it about the centre."""
+
+    shape: str
+    size: float
+    lap: float
+    drawn: int = 0
+
+
 ARRIVE_S, ARRIVE_MM = 1.5, 10.0  # G: a point is reached within this long, and kept, to this distance
 BACK_S, BACK_MM = 1.5, 20.0  # H: this long after a push the ball is within this of CENTRE again, and stays
 PUSH_EVERY_S = 6.0  # H: s from one push to the next
 PUSH_FROM_MM = 90.0  # its run-up: from a point this far before CENTRE (at 300 mm/s the ball needs 88 to come to speed: control/pointplan.py `throw`)
 PUSH_AT_S = 1.8  # s from the order to that point to the push
 PUSH_WAIT_S = 0.6  # s the push then waits for the ball to rest there
+RAMP_S = 3.0  # s in which F's path grows from the centre to its size, and shrinks back to it at the end
+OFF_MM = (15.0, 40.0)  # F: the ball's distance from where it is to be, in the whole program: rms and largest
 
-LEVELS: dict[str, tuple[Goals | Pushes, ...]] = {
+LEVELS: dict[str, tuple[Goals | Pushes | Follow, ...]] = {
     "G": (
         Goals((40.0, 40.0), 4.0, arrive_s=ARRIVE_S),
         Goals((40.0, 80.0), 3.0, arrive_s=ARRIVE_S),
@@ -66,6 +82,14 @@ LEVELS: dict[str, tuple[Goals | Pushes, ...]] = {
         Goals((200.0, 200.0), 0.45),  # from one side of the reach to the other
     ),
     "H": tuple(Pushes(v) for v in (50.0, 100.0, 150.0, 200.0, 250.0, 300.0)),
+    "F": (  # each asks the plate for a larger tilt than the one before; the ball's fastest:
+        Follow("circle", 40.0, 6.0),  # 42 mm/s
+        Follow("circle", 60.0, 4.0),  # 94
+        Follow("figure8", 60.0, 4.0),  # 133
+        Follow("circle", 60.0, 2.5),  # 151
+        Follow("irregular", 80.0, 7.5, drawn=4),  # 184
+        Follow("circle", 60.0, 1.8),  # 209
+    ),
 }
 TESTS = tuple(f"{mode}{n}" for mode, levels in LEVELS.items() for n in range(1, len(levels) + 1))
 
@@ -84,6 +108,8 @@ class Program:
     pushes: Rows = ()  # (t, vx, vy mm/s), increasing in t: CENTRE is the target from each on
     arrive_s: float | None = None
     arrive_mm: float = ARRIVE_MM
+    path: reference.Path | None = None  # what the ball is to follow, from 0 to `secs`
+    off_mm: tuple[float, float] = OFF_MM
 
     def to_dict(self) -> dict[str, Any]:
         """As a tape keeps it: what was asked of that run, whatever the table says later."""
@@ -91,8 +117,11 @@ class Program:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> Program:
+        """`to_dict`'s, or one a tape kept before there were pushes or paths."""
         rows = {k: tuple((float(t), float(x), float(y)) for t, x, y in d.get(k, ())) for k in ("targets", "pushes")}
-        return cls(**{**d, **rows})
+        path = d.get("path")
+        path = path and reference.Path(**{**path, "terms": tuple(tuple(x) for x in path["terms"])})
+        return cls(**{**d, **rows, "path": path, "off_mm": tuple(d.get("off_mm", OFF_MM))})
 
 
 def program(test: str, seed: int) -> Program:
@@ -106,6 +135,10 @@ def program(test: str, seed: int) -> Program:
     if isinstance(level, Pushes):
         targets, pushes = _pushes(rng, level.speed)
         return Program(test, seed, SECS, targets, pushes)
+    if isinstance(level, Follow):
+        turn = rng.uniform(0, 2 * math.pi)
+        path = reference.path(level.shape, level.size, level.lap, RAMP_S, SECS, level.drawn, turn)
+        return Program(test, seed, SECS, path=path)
     return Program(test, seed, SECS, _points(rng, level), arrive_s=level.arrive_s)
 
 
