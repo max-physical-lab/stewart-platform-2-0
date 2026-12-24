@@ -1,0 +1,44 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............FF...                                                     [100%]
+=================================== FAILURES ===================================
+_______ test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball _______
+
+    def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball():
+        """½m(1+k)v² + N·h stays: h read off the ball's own surface, so a force of the place on the plate would not keep it."""
+        b = replace(ROUND, name="uneven", roll=0.0, roll_s=0.0, give=0.0, relief=BALL.relief)
+        p = held(b)
+        p.place_ball((0, 0), 0.0, (150.0, 60.0, 0))
+        p.advance(p.t + 0.15)  # (put down without spin, it slips at first)
+        rows = []
+        for _ in range(100):
+            p.advance(p.t + 0.004)
+            rows.append((0.5 * (1 + b.k) * np.sum((p.ball_state()["vel"][:2] / 1e3) ** 2), 9.81 * height(p)))
+        kin, pot = np.array(rows).T
+>       assert np.ptp(pot) > 1e-3 and np.ptp(kin + pot) < 0.05 * np.ptp(pot)
+E       assert (np.float64(0.0) > 0.001)
+E        +  where np.float64(0.0) = <function ptp at 0x7fa4b07cd9f0>(array([0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,\n       0., 0., 0., 0., 0., 0., 0., 0., 0., ...0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,\n       0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.]))
+E        +    where <function ptp at 0x7fa4b07cd9f0> = np.ptp
+
+tests/test_rolling.py:183: AssertionError
+_______ test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball _______
+
+    def test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball():
+        rng, rows = np.random.default_rng(0), []
+        for seed in range(40):
+            w = rolling.constants(replace(BALL, relief_seed=seed))[rolling.RELIEF - rolling.FS :].reshape(-1, rolling.ROW)
+            n = rng.normal(size=(50, 3))
+            n /= np.linalg.norm(n, axis=1)[:, None]
+            g = -(w[:, 4] * np.sin(n * BALL.radius @ w[:, :3].T + w[:, 3])) @ w[:, :3]
+            rows.append(np.linalg.norm(g - (g * n).sum(1)[:, None] * n, axis=1))
+>       assert math.sqrt(np.mean(np.square(rows)) / 2) == pytest.approx(BALL.relief, rel=0.1)
+E       assert 0.0 == 0.028 ± 0.0028
+E         
+E         comparison failed
+E         Obtained: 0.0
+E         Expected: 0.028 ± 0.0028
+
+tests/test_rolling.py:194: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball
+FAILED tests/test_rolling.py::test_the_reliefs_slope_is_the_balls_and_its_seed_is_another_ball
+2 failed, 18 passed in 112.21s (0:01:52)

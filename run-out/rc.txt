@@ -1,0 +1,16 @@
+1 nogive rolling
+0 nogive ballreplay
+1 norelief rolling
+0 norelief ballreplay
+1 neverlost rolling
+0 neverlost ballreplay
+1 lostatonce rolling
+1 lostatonce ballreplay
+1 heldatonce rolling
+0 heldatonce ballreplay
+1 nogrowth rolling
+0 nogrowth ballreplay
+1 laidfresh rolling
+0 laidfresh ballreplay
+1 wronggrad rolling
+0 wronggrad ballreplay

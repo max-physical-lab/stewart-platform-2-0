@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............FF.....                                                     [100%]
+=================================== FAILURES ===================================
+_______________ test_the_give_pulls_a_ball_that_stops_back[12.0] _______________
+
+v0 = 12.0
+
+    @pytest.mark.parametrize("v0", [12.0, 60.0])
+    def test_the_give_pulls_a_ball_that_stops_back(v0):
+        """REAL, the ball swinging about a target on 12-24: pulled back as by a spring, the weaker the wider it swings (docs/simulation.md)."""
+        far, some = back(ROUND, v0)
+>       assert min(0.3 * far, 0.6 * BALL.give * 1e3) < some < BALL.give * 1e3
+E       AssertionError: assert 0.09607076492520593 < 0.011158815047563775
+E        +  where 0.09607076492520593 = min((0.3 * 0.3202358830840198), ((0.6 * 0.001) * 1000.0))
+E        +    where 0.001 = Ball(name='tennis', radius=0.0335, mass=0.0577, k=0.55, restitution=0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=0.0006, roll_...=0.001, relief=0.028, relief_len=0.0042, relief_seed=0.0, spin=0.0001, cd=0.55, tau=0.005, tau_v=10.0, contact_w=400.0).give
+
+tests/test_rolling.py:161: AssertionError
+_______________ test_the_give_pulls_a_ball_that_stops_back[60.0] _______________
+
+v0 = 60.0
+
+    @pytest.mark.parametrize("v0", [12.0, 60.0])
+    def test_the_give_pulls_a_ball_that_stops_back(v0):
+        """REAL, the ball swinging about a target on 12-24: pulled back as by a spring, the weaker the wider it swings (docs/simulation.md)."""
+        far, some = back(ROUND, v0)
+>       assert min(0.3 * far, 0.6 * BALL.give * 1e3) < some < BALL.give * 1e3
+E       AssertionError: assert 0.6 < 0.01132400880483786
+E        +  where 0.6 = min((0.3 * 6.893341970769209), ((0.6 * 0.001) * 1000.0))
+E        +    where 0.001 = Ball(name='tennis', radius=0.0335, mass=0.0577, k=0.55, restitution=0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=0.0006, roll_...=0.001, relief=0.028, relief_len=0.0042, relief_seed=0.0, spin=0.0001, cd=0.55, tau=0.005, tau_v=10.0, contact_w=400.0).give
+
+tests/test_rolling.py:161: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[12.0]
+FAILED tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[60.0]
+2 failed, 18 passed in 123.08s (0:02:03)

@@ -1,0 +1,51 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......F......FF.....                                                     [100%]
+=================================== FAILURES ===================================
+_______ test_a_ball_that_turns_back_does_not_stay_where_it_turned[ball1] _______
+
+ball = Ball(name='prompt', radius=0.0335, mass=0.0577, k=0.55, restitution=0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=0.0006, roll_...give=0.0, relief=0.0, relief_len=0.0042, relief_seed=0.0, spin=0.0001, cd=0.55, tau=0.005, tau_v=10.0, contact_w=400.0)
+
+    @pytest.mark.parametrize("ball", [STIFF, PROMPT])
+    def test_a_ball_that_turns_back_does_not_stay_where_it_turned(ball):
+        """REAL, hunting about its target on 12-24 (c to f): of 128 stops 124 went on within 0.1 s, the plate leaning 2 to 4 deg."""
+        p = held(ball)
+        tilt(p, 2.5)
+        p.place_ball((0, 0), 0.0, (-40.0, 0, 0))
+        turned = next(x for x in (along(p, 0.01) for _ in range(60)) if x[1] >= 0)[0]
+>       assert along(p, 0.3)[0] - turned > 3.0
+E       assert (-0.42697160344308693 - -0.5039880353520747) > 3.0
+
+tests/test_rolling.py:103: AssertionError
+_______________ test_the_give_pulls_a_ball_that_stops_back[12.0] _______________
+
+v0 = 12.0
+
+    @pytest.mark.parametrize("v0", [12.0, 60.0])
+    def test_the_give_pulls_a_ball_that_stops_back(v0):
+        """REAL, the ball swinging about a target on 12-24: pulled back as by a spring, the weaker the wider it swings (docs/simulation.md)."""
+        far, some = back(ROUND, v0)
+>       assert min(0.3 * far, 0.6 * BALL.give * 1e3) < some < BALL.give * 1e3
+E       AssertionError: assert 0.12049733401644049 < 0.00922053944712209
+E        +  where 0.12049733401644049 = min((0.3 * 0.4016577800548016), ((0.6 * 0.001) * 1000.0))
+E        +    where 0.001 = Ball(name='tennis', radius=0.0335, mass=0.0577, k=0.55, restitution=0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=0.0006, roll_...=0.001, relief=0.028, relief_len=0.0042, relief_seed=0.0, spin=0.0001, cd=0.55, tau=0.005, tau_v=10.0, contact_w=400.0).give
+
+tests/test_rolling.py:161: AssertionError
+_______________ test_the_give_pulls_a_ball_that_stops_back[60.0] _______________
+
+v0 = 60.0
+
+    @pytest.mark.parametrize("v0", [12.0, 60.0])
+    def test_the_give_pulls_a_ball_that_stops_back(v0):
+        """REAL, the ball swinging about a target on 12-24: pulled back as by a spring, the weaker the wider it swings (docs/simulation.md)."""
+        far, some = back(ROUND, v0)
+>       assert min(0.3 * far, 0.6 * BALL.give * 1e3) < some < BALL.give * 1e3
+E       AssertionError: assert 0.6 < 0.07264541930799062
+E        +  where 0.6 = min((0.3 * 6.701002298994934), ((0.6 * 0.001) * 1000.0))
+E        +    where 0.001 = Ball(name='tennis', radius=0.0335, mass=0.0577, k=0.55, restitution=0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=0.0006, roll_...=0.001, relief=0.028, relief_len=0.0042, relief_seed=0.0, spin=0.0001, cd=0.55, tau=0.005, tau_v=10.0, contact_w=400.0).give
+
+tests/test_rolling.py:161: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rolling.py::test_a_ball_that_turns_back_does_not_stay_where_it_turned[ball1]
+FAILED tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[12.0]
+FAILED tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[60.0]
+3 failed, 17 passed in 108.44s (0:01:48)

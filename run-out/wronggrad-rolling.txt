@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...............F....                                                     [100%]
+=================================== FAILURES ===================================
+_______ test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball _______
+
+    def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball():
+        """½m(1+k)v² + N·h stays: h read off the ball's own surface, so a force of the place on the plate would not keep it."""
+        b = replace(ROUND, name="uneven", roll=0.0, roll_s=0.0, give=0.0, relief=BALL.relief)
+        p = held(b)
+        p.place_ball((0, 0), 0.0, (150.0, 60.0, 0))
+        p.advance(p.t + 0.15)  # (put down without spin, it slips at first)
+        rows = []
+        for _ in range(100):
+            p.advance(p.t + 0.004)
+            rows.append((0.5 * (1 + b.k) * np.sum((p.ball_state()["vel"][:2] / 1e3) ** 2), 9.81 * height(p)))
+        kin, pot = np.array(rows).T
+>       assert np.ptp(pot) > 1e-3 and np.ptp(kin + pot) < 0.05 * np.ptp(pot)
+E       assert (np.float64(0.003403061616599589) > 0.001 and np.float64(0.009575275259685661) < (0.05 * np.float64(0.003403061616599589)))
+E        +  where np.float64(0.003403061616599589) = <function ptp at 0x7f5e4bd39ff0>(array([ 6.65748974e-04,  7.01689177e-04,  7.01247958e-04,  6.61711208e-04,\n        5.84104935e-04,  4.73391957e-04,  3...1489e-03,  1.60242426e-03,  1.32460087e-03,\n        1.02970364e-03,  7.28389946e-04,  4.31047791e-04,  1.47279507e-04]))
+E        +    where <function ptp at 0x7f5e4bd39ff0> = np.ptp
+E        +  and   np.float64(0.009575275259685661) = <function ptp at 0x7f5e4bd39ff0>((array([0.01136228, 0.01156329, 0.01177595, 0.01200139, 0.01224055,\n       0.01249417, 0.01276271, 0.01304624, 0.013344...89, 0.01866049, 0.01847065, 0.01825963, 0.01802922,\n       0.01778146, 0.01751851, 0.0172426 , 0.01695608, 0.01666156]) + array([ 6.65748974e-04,  7.01689177e-04,  7.01247958e-04,  6.61711208e-04,\n        5.84104935e-04,  4.73391957e-04,  3...1489e-03,  1.60242426e-03,  1.32460087e-03,\n        1.02970364e-03,  7.28389946e-04,  4.31047791e-04,  1.47279507e-04])))
+E        +    where <function ptp at 0x7f5e4bd39ff0> = np.ptp
+E        +  and   np.float64(0.003403061616599589) = <function ptp at 0x7f5e4bd39ff0>(array([ 6.65748974e-04,  7.01689177e-04,  7.01247958e-04,  6.61711208e-04,\n        5.84104935e-04,  4.73391957e-04,  3...1489e-03,  1.60242426e-03,  1.32460087e-03,\n        1.02970364e-03,  7.28389946e-04,  4.31047791e-04,  1.47279507e-04]))
+E        +    where <function ptp at 0x7f5e4bd39ff0> = np.ptp
+
+tests/test_rolling.py:183: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball
+1 failed, 19 passed in 112.81s (0:01:52)
