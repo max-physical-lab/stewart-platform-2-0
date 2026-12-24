@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+circle 60 mm: tilt rate 275 mm/s (1.37 s a lap), board's jump guard 299 mm/s (1.26 s a lap), tilt cone 370 mm/s (1.02 s a lap)
+circle 80 mm: tilt rate 330 mm/s (1.52 s a lap), board's jump guard 360 mm/s (1.40 s a lap), tilt cone 428 mm/s (1.18 s a lap)
+circle 100 mm: tilt rate 381 mm/s (1.65 s a lap), board's jump guard 415 mm/s (1.52 s a lap), tilt cone 478 mm/s (1.31 s a lap)
+figure8 60 mm: tilt rate 254 mm/s (2.10 s a lap), board's jump guard 278 mm/s (1.92 s a lap), tilt cone 359 mm/s (1.48 s a lap)
+figure8 80 mm: tilt rate 306 mm/s (2.32 s a lap), board's jump guard 337 mm/s (2.11 s a lap), tilt cone 415 mm/s (1.71 s a lap)
+figure8 100 mm: tilt rate 355 mm/s (2.50 s a lap), board's jump guard 391 mm/s (2.27 s a lap), tilt cone 464 mm/s (1.92 s a lap)
+never before the cone: change of the tilt rate, crank acceleration, grip, motor speed
+circle 60 mm: tilt rate 287 mm/s (1.32 s a lap), board's jump guard 299 mm/s (1.26 s a lap), tilt cone 370 mm/s (1.02 s a lap)
+circle 80 mm: tilt rate 345 mm/s (1.46 s a lap), board's jump guard 360 mm/s (1.40 s a lap), tilt cone 428 mm/s (1.18 s a lap)
+circle 100 mm: tilt rate 397 mm/s (1.58 s a lap), board's jump guard 415 mm/s (1.52 s a lap), tilt cone 478 mm/s (1.31 s a lap)
+figure8 60 mm: tilt rate 266 mm/s (2.01 s a lap), board's jump guard 278 mm/s (1.92 s a lap), tilt cone 359 mm/s (1.48 s a lap)
+figure8 80 mm: tilt rate 321 mm/s (2.21 s a lap), board's jump guard 337 mm/s (2.11 s a lap), tilt cone 415 mm/s (1.71 s a lap)
+figure8 100 mm: tilt rate 372 mm/s (2.39 s a lap), board's jump guard 391 mm/s (2.28 s a lap), tilt cone 464 mm/s (1.92 s a lap)
+never before the cone: change of the tilt rate, crank acceleration, grip, motor speed
