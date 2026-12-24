@@ -1,0 +1,100 @@
+stall 0:
+{"k": 0, "over": true, "held_ms": 0.0, "off": 0.0466, "axis": 0, "off_at_hold": 0.0592, "tilt_off": 0.0281, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.103,
+{"k": 1, "over": true, "held_ms": 0.0, "off": 0.0403, "axis": 0, "off_at_hold": 0.0584, "tilt_off": 0.0243, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.779,
+{"k": 2, "over": true, "held_ms": 0.0, "off": 0.0381, "axis": 0, "off_at_hold": 0.0516, "tilt_off": 0.023, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.728, 
+{"k": 3, "over": true, "held_ms": 0.0, "off": 0.0401, "axis": 0, "off_at_hold": 0.0402, "tilt_off": 0.0242, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.773,
+{"k": 4, "over": true, "held_ms": 0.0, "off": 0.0478, "axis": 0, "off_at_hold": 0.0597, "tilt_off": 0.0288, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.094,
+{"k": 5, "over": true, "held_ms": 0.0, "off": 0.043, "axis": 0, "off_at_hold": 0.0546, "tilt_off": 0.0259, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.947, 
+{"k": 6, "over": true, "held_ms": 0.0, "off": 0.0402, "axis": 0, "off_at_hold": 0.0529, "tilt_off": 0.0242, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.817,
+{"k": 7, "over": true, "held_ms": 0.0, "off": 0.0335, "axis": 0, "off_at_hold": 0.0412, "tilt_off": 0.0202, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.482,
+{"k": 0, "over": true, "held_ms": 0.0, "off": 0.0455, "axis": 0, "off_at_hold": 0.054, "tilt_off": 0.0275, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.018, 
+{"k": 1, "over": true, "held_ms": 0.0, "off": 0.036, "axis": 0, "off_at_hold": 0.0619, "tilt_off": 0.0217, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.598, 
+{"k": 2, "over": true, "held_ms": 0.0, "off": 0.0427, "axis": 0, "off_at_hold": 0.049, "tilt_off": 0.0258, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.832, 
+{"k": 3, "over": true, "held_ms": 0.0, "off": 0.0375, "axis": 0, "off_at_hold": 0.0562, "tilt_off": 0.0226, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.627,
+{"k": 4, "over": true, "held_ms": 0.0, "off": 0.0366, "axis": 0, "off_at_hold": 0.0521, "tilt_off": 0.0221, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.682,
+{"k": 5, "over": true, "held_ms": 0.0, "off": 0.0394, "axis": 0, "off_at_hold": 0.0521, "tilt_off": 0.0238, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.739,
+{"k": 6, "over": true, "held_ms": 0.0, "off": 0.0467, "axis": 0, "off_at_hold": 0.0499, "tilt_off": 0.0282, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.108,
+{"k": 7, "over": true, "held_ms": 0.0, "off": 0.0474, "axis": 0, "off_at_hold": 0.0752, "tilt_off": 0.0286, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.101,
+{"k": 0, "over": true, "held_ms": 0.0, "off": 0.048, "axis": 0, "off_at_hold": 0.061, "tilt_off": 0.029, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.145, "a
+{"k": 1, "over": true, "held_ms": 0.0, "off": 0.0326, "axis": 0, "off_at_hold": 0.0326, "tilt_off": 0.0197, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.405,
+{"k": 2, "over": true, "held_ms": 0.0, "off": 0.0461, "axis": 0, "off_at_hold": 0.0548, "tilt_off": 0.0279, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.045,
+{"k": 3, "over": true, "held_ms": 0.0, "off": 0.0372, "axis": 0, "off_at_hold": 0.0609, "tilt_off": 0.0224, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.661,
+{"k": 4, "over": true, "held_ms": 0.0, "off": 0.051, "axis": 0, "off_at_hold": 0.0635, "tilt_off": 0.0308, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.198, 
+{"k": 5, "over": true, "held_ms": 0.0, "off": 0.0397, "axis": 0, "off_at_hold": 0.0703, "tilt_off": 0.024, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.85, "
+{"k": 6, "over": true, "held_ms": 0.0, "off": 0.042, "axis": 0, "off_at_hold": 0.065, "tilt_off": 0.0254, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.847, "
+{"k": 7, "over": true, "held_ms": 0.0, "off": 0.0495, "axis": 0, "off_at_hold": 0.0808, "tilt_off": 0.0299, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.114,
+{"k": 0, "over": true, "held_ms": 0.0, "off": 0.0437, "axis": 0, "off_at_hold": 0.0452, "tilt_off": 0.0264, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.946,
+{"k": 1, "over": true, "held_ms": 0.0, "off": 0.0411, "axis": 0, "off_at_hold": 0.0473, "tilt_off": 0.0248, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.771,
+{"k": 2, "over": true, "held_ms": 0.0, "off": 0.0359, "axis": 0, "off_at_hold": 0.0693, "tilt_off": 0.0217, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.602,
+{"k": 3, "over": true, "held_ms": 0.0, "off": 0.0465, "axis": 0, "off_at_hold": 0.057, "tilt_off": 0.0281, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.042, 
+{"k": 4, "over": true, "held_ms": 0.0, "off": 0.0376, "axis": 0, "off_at_hold": 0.0478, "tilt_off": 0.0227, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.639,
+{"k": 5, "over": true, "held_ms": 0.0, "off": 0.0428, "axis": 0, "off_at_hold": 0.0522, "tilt_off": 0.0258, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.862,
+{"k": 6, "over": true, "held_ms": 0.0, "off": 0.0449, "axis": 0, "off_at_hold": 0.0609, "tilt_off": 0.0271, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 2.02, 
+{"k": 7, "over": true, "held_ms": 0.0, "off": 0.0423, "axis": 0, "off_at_hold": 0.0425, "tilt_off": 0.0256, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 1.848,
+stall 30:
+{"k": 0, "over": true, "held_ms": 30.0, "off": 0.0276, "axis": 0, "off_at_hold": 0.0612, "tilt_off": 0.0167, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 1, "over": true, "held_ms": 30.6, "off": 0.038, "axis": 0, "off_at_hold": 0.0862, "tilt_off": 0.0229, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 2, "over": true, "held_ms": 30.6, "off": 0.0336, "axis": 0, "off_at_hold": 0.0852, "tilt_off": 0.0203, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 3, "over": true, "held_ms": 30.1, "off": 0.0297, "axis": 0, "off_at_hold": 0.0854, "tilt_off": 0.0179, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 4, "over": true, "held_ms": 30.0, "off": 0.0377, "axis": 0, "off_at_hold": 0.0849, "tilt_off": 0.0227, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 5, "over": true, "held_ms": 30.1, "off": 0.0303, "axis": 0, "off_at_hold": 0.0862, "tilt_off": 0.0183, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 6, "over": true, "held_ms": 30.0, "off": 0.0315, "axis": 0, "off_at_hold": 0.0408, "tilt_off": 0.019, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 7, "over": true, "held_ms": 30.1, "off": 0.0338, "axis": 0, "off_at_hold": 0.086, "tilt_off": 0.0204, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 0, "over": true, "held_ms": 30.1, "off": 0.0274, "axis": 0, "off_at_hold": 0.0666, "tilt_off": 0.0166, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 1, "over": true, "held_ms": 30.0, "off": 0.0337, "axis": 0, "off_at_hold": 0.0857, "tilt_off": 0.0203, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 2, "over": true, "held_ms": 30.1, "off": 0.0332, "axis": 0, "off_at_hold": 0.0859, "tilt_off": 0.02, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "a
+{"k": 3, "over": true, "held_ms": 30.2, "off": 0.0336, "axis": 0, "off_at_hold": 0.0754, "tilt_off": 0.0203, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 4, "over": true, "held_ms": 30.2, "off": 0.0298, "axis": 0, "off_at_hold": 0.0586, "tilt_off": 0.018, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 5, "over": true, "held_ms": 30.1, "off": 0.0315, "axis": 0, "off_at_hold": 0.0871, "tilt_off": 0.019, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 6, "over": true, "held_ms": 30.1, "off": 0.0398, "axis": 0, "off_at_hold": 0.0776, "tilt_off": 0.024, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 7, "over": true, "held_ms": 30.1, "off": 0.0376, "axis": 0, "off_at_hold": 0.0859, "tilt_off": 0.0227, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 0, "over": true, "held_ms": 30.1, "off": 0.0278, "axis": 0, "off_at_hold": 0.0893, "tilt_off": 0.0168, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 1, "over": true, "held_ms": 30.2, "off": 0.0395, "axis": 0, "off_at_hold": 0.0864, "tilt_off": 0.0239, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 2, "over": true, "held_ms": 30.2, "off": 0.0301, "axis": 0, "off_at_hold": 0.0717, "tilt_off": 0.0181, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 3, "over": true, "held_ms": 30.0, "off": 0.0298, "axis": 0, "off_at_hold": 0.0749, "tilt_off": 0.018, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 4, "over": true, "held_ms": 30.0, "off": 0.0337, "axis": 0, "off_at_hold": 0.0884, "tilt_off": 0.0204, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 5, "over": true, "held_ms": 30.1, "off": 0.0305, "axis": 0, "off_at_hold": 0.0545, "tilt_off": 0.0184, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 6, "over": true, "held_ms": 30.3, "off": 0.0344, "axis": 0, "off_at_hold": 0.0547, "tilt_off": 0.0208, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 7, "over": true, "held_ms": 30.1, "off": 0.0273, "axis": 0, "off_at_hold": 0.0397, "tilt_off": 0.0165, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 0, "over": true, "held_ms": 30.0, "off": 0.0277, "axis": 0, "off_at_hold": 0.0612, "tilt_off": 0.0167, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 1, "over": true, "held_ms": 30.1, "off": 0.0343, "axis": 0, "off_at_hold": 0.087, "tilt_off": 0.0207, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 2, "over": true, "held_ms": 30.0, "off": 0.0273, "axis": 0, "off_at_hold": 0.0865, "tilt_off": 0.0165, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 3, "over": true, "held_ms": 30.2, "off": 0.0306, "axis": 0, "off_at_hold": 0.0658, "tilt_off": 0.0184, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 4, "over": true, "held_ms": 30.1, "off": 0.0298, "axis": 0, "off_at_hold": 0.0586, "tilt_off": 0.018, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 5, "over": true, "held_ms": 30.1, "off": 0.0296, "axis": 0, "off_at_hold": 0.0789, "tilt_off": 0.0179, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 6, "over": true, "held_ms": 30.1, "off": 0.0348, "axis": 0, "off_at_hold": 0.0669, "tilt_off": 0.021, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 7, "over": true, "held_ms": 30.2, "off": 0.0369, "axis": 0, "off_at_hold": 0.079, "tilt_off": 0.0222, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+stall 60:
+{"k": 0, "over": true, "held_ms": 60.2, "off": 0.0315, "axis": 0, "off_at_hold": 0.0845, "tilt_off": 0.019, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 1, "over": true, "held_ms": 60.2, "off": 0.0345, "axis": 0, "off_at_hold": 0.0663, "tilt_off": 0.0209, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 2, "over": true, "held_ms": 60.1, "off": 0.0373, "axis": 0, "off_at_hold": 0.0838, "tilt_off": 0.0225, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 3, "over": true, "held_ms": 60.2, "off": 0.0303, "axis": 0, "off_at_hold": 0.0859, "tilt_off": 0.0183, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 4, "over": true, "held_ms": 60.0, "off": 0.0268, "axis": 0, "off_at_hold": 0.0685, "tilt_off": 0.0162, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 5, "over": true, "held_ms": 60.1, "off": 0.0371, "axis": 0, "off_at_hold": 0.083, "tilt_off": 0.0224, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 6, "over": true, "held_ms": 60.5, "off": 0.0272, "axis": 0, "off_at_hold": 0.0857, "tilt_off": 0.0164, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 7, "over": true, "held_ms": 60.1, "off": 0.0376, "axis": 0, "off_at_hold": 0.0843, "tilt_off": 0.0227, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 0, "over": true, "held_ms": 60.0, "off": 0.0206, "axis": 0, "off_at_hold": 0.0836, "tilt_off": 0.0125, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 1, "over": true, "held_ms": 60.3, "off": 0.0302, "axis": 0, "off_at_hold": 0.0649, "tilt_off": 0.0182, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 2, "over": true, "held_ms": 60.2, "off": 0.0333, "axis": 0, "off_at_hold": 0.0583, "tilt_off": 0.0201, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 3, "over": true, "held_ms": 60.0, "off": 0.0276, "axis": 0, "off_at_hold": 0.0777, "tilt_off": 0.0167, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 4, "over": true, "held_ms": 60.1, "off": 0.0259, "axis": 0, "off_at_hold": 0.0479, "tilt_off": 0.0157, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 5, "over": true, "held_ms": 60.1, "off": 0.032, "axis": 0, "off_at_hold": 0.0798, "tilt_off": 0.0193, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 6, "over": true, "held_ms": 60.1, "off": 0.0337, "axis": 0, "off_at_hold": 0.0347, "tilt_off": 0.0203, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 7, "over": true, "held_ms": 60.0, "off": 0.0308, "axis": 0, "off_at_hold": 0.0496, "tilt_off": 0.0186, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 0, "over": true, "held_ms": 60.0, "off": 0.0374, "axis": 0, "off_at_hold": 0.0746, "tilt_off": 0.0226, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 1, "over": true, "held_ms": 60.1, "off": 0.0263, "axis": 0, "off_at_hold": 0.0688, "tilt_off": 0.0159, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 2, "over": true, "held_ms": 60.1, "off": 0.0235, "axis": 0, "off_at_hold": 0.0851, "tilt_off": 0.0142, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 3, "over": true, "held_ms": 60.1, "off": 0.0352, "axis": 0, "off_at_hold": 0.045, "tilt_off": 0.0212, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 4, "over": true, "held_ms": 60.0, "off": 0.0307, "axis": 0, "off_at_hold": 0.0867, "tilt_off": 0.0186, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 5, "over": true, "held_ms": 60.1, "off": 0.0331, "axis": 0, "off_at_hold": 0.0849, "tilt_off": 0.02, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "a
+{"k": 6, "over": true, "held_ms": 60.1, "off": 0.0302, "axis": 0, "off_at_hold": 0.031, "tilt_off": 0.0182, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "
+{"k": 7, "over": true, "held_ms": 60.2, "off": 0.0333, "axis": 0, "off_at_hold": 0.0834, "tilt_off": 0.0201, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 0, "over": true, "held_ms": 60.0, "off": 0.0435, "axis": 0, "off_at_hold": 0.0781, "tilt_off": 0.0263, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 1, "over": true, "held_ms": 60.0, "off": 0.0274, "axis": 0, "off_at_hold": 0.0865, "tilt_off": 0.0165, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 2, "over": true, "held_ms": 60.0, "off": 0.0332, "axis": 0, "off_at_hold": 0.0834, "tilt_off": 0.02, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, "a
+{"k": 3, "over": true, "held_ms": 60.1, "off": 0.0279, "axis": 0, "off_at_hold": 0.0729, "tilt_off": 0.0168, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 4, "over": true, "held_ms": 60.1, "off": 0.0335, "axis": 0, "off_at_hold": 0.0835, "tilt_off": 0.0202, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 5, "over": true, "held_ms": 60.2, "off": 0.0339, "axis": 0, "off_at_hold": 0.0648, "tilt_off": 0.0205, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 6, "over": true, "held_ms": 60.2, "off": 0.0275, "axis": 0, "off_at_hold": 0.0608, "tilt_off": 0.0166, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+{"k": 7, "over": true, "held_ms": 60.1, "off": 0.0344, "axis": 0, "off_at_hold": 0.0443, "tilt_off": 0.0208, "base": [0.0, 0.0, 32.5, 0.0, 0.0, 0.0], "omega": 31.48, "levelled": true, "level_a": 0.0, 
+tail: option used in invalid context -- 5
