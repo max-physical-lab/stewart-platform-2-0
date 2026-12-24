@@ -143,7 +143,7 @@ def one(doc: dict, i: int, window, kind: str, hz: int) -> dict:
         k=1.0,
         rt=1.0,
         driver=None,
-        lease={"holder": None, "who": None, "ttl": None},
+        lease={"holder": None, "who": None, "ttl": None, "held": False},
         power_can={},
         machine={"kind": kind, "link": "connected", "why": None, "device": None, "sn": None},
         board=boardstate.classify(boardstate.Facts(state="on", mode=mode)),
