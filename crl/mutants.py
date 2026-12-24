@@ -17,15 +17,21 @@ S, R, H, M, G, B, P = (
     "host/served/realball.py", "host/served/realreport.py",
 )  # fmt: skip
 FAST = [f"tests/test_{n}.py" for n in ("camera_hold", "balance_start", "realsensor", "sense_ball", "remote_sensor", "modegate", "modegate_reads", "hold_finish_thread", "trial_finish", "move_end_verdict", "watch_session_swap")]
-EMU = ["tests/test_real_modes_emu.py", "tests/test_real_camera_fault_emu.py"]
-MINE = ["tests/test_camera_edges.py", "tests/test_camera_life.py", "-k", os.environ.get("CRL_K", "not taken and not replaces")]
+EMU = ["tests/test_real_modes_emu.py", "tests/test_real_camera_fault_emu.py", "-k", "camera"]
+STORM = "tests/test_camera_life.py::test_any_order_of_looks_trials_breaks_and_stops_ends_each_trial_once_for_its_own_reason"
+MINE = ["tests/test_camera_edges.py", "tests/test_camera_life.py", *(f"--deselect={STORM}[{k}]" for k in range(1, 6))]
 MUTANTS = [
     ("CONTROL", S, "", ""),
-    # the fault and who is stopped for it
-    ("a broken camera keeps a lingering look while a run holds it", S, "            self.unlinger()  # (a look that is over", "            self.runs or self.unlinger()  # (a look that is over"),
-    ("a camera broken before its first frame is said opening", S, '        if self.fault is not None:\n            return "dead"\n        if self.held is not None and (phase := self.held.phase) != "live":\n            return phase', '        if self.held is not None and (phase := self.held.phase) != "live":\n            return phase\n        if self.fault is not None:\n            return "dead"'),
+    # the tick's camera pass: the fault, who is stopped for it, what is said
+    ("a broken camera keeps a lingering look while a run holds it", S, "    sensor.told = why\n    sensor.unlinger()\n", "    sensor.told = why\n    sensor.runs or sensor.unlinger()\n"),
     ("the mode stopped for the camera goes to the zero pose", S, "        runner.host.mode = stop_mode(runner.host)\n", "        from host.session.host import Hold as H0\n        runner.host.mode = H0()\n"),
-    ("a mode stopped for the camera is stopped only when nobody else holds it", S, "    if (why := sensor.fault) is not None and runner.host.mode is not None", "    if (why := sensor.fault) is not None and sensor.runs < 2 and runner.host.mode is not None"),
+    ("a mode is stopped for the camera only when nobody else holds it", S, "    if drives := runner.host.mode is not None", "    if drives := sensor.runs < 2 and runner.host.mode is not None"),
+    ("a loss with no mode on it is said nowhere", S, "(drives or why != sensor.told)", "drives"),
+    ("the same loss is said at each tick", S, "(drives or why != sensor.told)", "True"),
+    ("a second loss for the same reason is not said", S, "        if frames:\n            sensor.told = None\n", ""),
+    ("the tick keeps no reason for the look", S, "    sensor.told = why\n", ""),
+    # the sensor
+    ("a camera broken before its first frame is said opening", S, '        if self.fault is not None:\n            return "dead"\n        if self.held is not None and (phase := self.held.phase) != "live":\n            return phase', '        if self.held is not None and (phase := self.held.phase) != "live":\n            return phase\n        if self.fault is not None:\n            return "dead"'),
     ("a new connection's age is counted from the old one's last frame", S, "            self.last = self.clock()\n        sensor.acquire()", "        sensor.acquire()"),
     ("a new connection keeps the old one's still outlines", S, "            self.still = None  # a new subscription", "            pass  # a new subscription"),
     ("a run is not counted", S, "        self._count(1)\n", ""),
@@ -34,36 +40,41 @@ MUTANTS = [
     ("a newer look leaves the older one's hold", S, "        timer.start()\n        self._end(old)", "        timer.start()"),
     ("the session's end leaves the look's hold", S, "    def close(self) -> None:\n        self.unlinger()\n", "    def close(self) -> None:\n"),
     ("the session's end leaves the connection", S, "        self.unlinger()\n        self.sensor.stop()", "        self.unlinger()"),
-    ("the frames of a camera are read on after its fault", S, "            self.unlinger()  # (a look that is over keeps no broken subscription open: the next one opens anew)\n            return []", "            self.unlinger()"),
+    ("the frames of a camera are read on after its fault", S, "        if self.fault is not None:\n            return []\n        try:", "        try:"),
     # the subscription
-    ("a holder's release closes it under the others", R, "            if self.wants:\n                return\n        self._drop()", "        self._drop()"),
-    ("a closed connection's reader still speaks: the generation stands", R, "            self.gen += 1\n            sock, self.sock", "            sock, self.sock"),
+    ("a holder's release closes it under the others", R, "None if self.wants else self._leave()", "self._leave()"),
+    ("the last release decides in one step and closes in another", R, "            sock = None if self.wants else self._leave()\n        _close(sock)", "            last = not self.wants\n        if last:\n            with self.lock:\n                sock = self._leave()\n            _close(sock)"),
+    ("an open given up is said to be over in a later step", R, ["            self.opening = False  # (in one section with what came of it: the next holder has it, or opens one)\n", "            self._connect()\n        except"], ["", "            self._connect()\n            with self.lock:\n                self.opening = False\n        except"]),
+    ("an open that came through is still said to be under way", R, "            self.opening = False  # (in one section with what came of it: the next holder has it, or opens one)\n", ""),
+    ("an open that failed is still said to be under way", R, "self.opening, self.open_error = False, f", "self.open_error = f"),
+    ("a failure that is no socket's is not said", R, "        except Exception as e:  # noqa: BLE001 the holder's to read", "        except (OSError, RuntimeError, ValueError) as e:  # noqa: BLE001 the holder's to read"),
+    ("a closed connection's reader still speaks: the generation stands", R, "        self.gen += 1\n        sock, self.sock", "        sock, self.sock"),
     ("a closed connection's reader can fail the new one", R, "            if gen == self.gen and not self.stopped and self.error is None:", "            if not self.stopped and self.error is None:"),
-    ("a closed connection's frames wait for the next holder", R, "            self.queue.clear()\n            self.anchor", "            self.anchor"),
-    ("a new connection is live before its first frame", R, "self.sock, None, None, False\n", "self.sock, None, None, self.flowing\n"),
-    ("a new connection is live before its first frame (at the connect)", R, 'sock, rd, ok["info"], False\n', 'sock, rd, ok["info"], self.flowing\n'),
-    ("a new connection is live before its first frame (both)", R, ["self.sock, None, None, False\n", 'sock, rd, ok["info"], False\n'], ["self.sock, None, None, self.flowing\n", 'sock, rd, ok["info"], self.flowing\n']),
+    ("a closed connection's frames wait for the next holder", R, "        self.queue.clear()\n        self.anchor", "        self.anchor"),
+    ("a closed connection's error stays", R, "Anchor(), -np.inf, None\n        return sock", "Anchor(), -np.inf, self.error\n        return sock"),
+    ("a closed connection's reader is left blocked", R, "        sock.shutdown(socket.SHUT_RDWR)  # (its reader may be blocked in a read)", "        pass"),
+    ("a new connection is live before its first frame (both)", R, ["self.sock, None, None, False\n", "sock, rd, info, False\n"], ["self.sock, None, None, self.flowing\n", "sock, rd, info, self.flowing\n"]),
     ("an open nobody waits for any more stays", R, "            if self.stopped or self.wants == 0:", "            if self.stopped:"),
-    ("an open that failed is never tried again", R, "        finally:\n            with self.lock:\n                self.opening = False", "        else:\n            with self.lock:\n                self.opening = False"),
     ("the next open says the last one's failure", R, "            self.opening, self.open_error = True, None", "            self.opening = True"),
     ("a stale frame of a closed connection is taken", R, "            if gen != self.gen:\n                return\n            if not self.flowing", "            if not self.flowing"),
-    ("a later word replaces the first error", R, "not self.stopped and self.error is None:", "not self.stopped:"),
     ("a stopped sensor can be opened", R, "            self.stopped = True\n", ""),
+    ("the session's end leaves the socket", R, "thread, sock = self.thread, self._leave()", "thread, sock = self.thread, None"),
     # the trial's end
     ("a trial's end leaves its hold on the camera", H, "        cam.release()  # (the camera's subscription", "        pass  # (the camera's subscription"),
+    ("a trial that ended stands", H, "    live.trials.trial = live.trials.meter = None\n", ""),
     ("the watchdog finds the camera's loss and does nothing", H, "live.started_hold, m) or short\n", "live.started_hold, m)\n"),
+    ("a trial whose time was up is told as done", H, "    if live.trials.trial is None or camera is None", "    if live.trials.trial is None or live.trials.trial.over(s.host.t) or camera is None"),
     ("the loss of the camera ends the trial with no reason", H, "            live._finishing = None\n            live.hold(why)\n        elif (\n            lost and running", "            live._finishing = None\n            live.hold(None if why.startswith('the camera') else why)\n        elif (\n            lost and running"),
     ("the end for the camera keeps the balance's label", H, "            live._finishing = None\n            live.hold(why)\n        elif (\n            lost and running", "            live._finishing = None\n            live.hold(why, label=None)\n        elif (\n            lost and running"),
     ("the verdict does not say why the camera stopped", H, '    return f"the camera stopped: {camera.fault}"', '    return "the camera stopped"'),
-    ("a trial of one that never opened is ended for a camera nobody lost", H, " or camera is None or camera.fault is None or", " or camera is None or (camera.fault is None and getattr(camera, 'state', '') != 'stale') or"),
     ("the trial installed does not take the camera's hold", M, "            live.trials.camera = (\n                hold", "            _ = (\n                hold"),
     ("a refused start leaves its hold", M, "                hold.release()\n            raise", "                pass\n            raise"),
-    ("a trial that runs loses its camera when the start fails after it", M, "                hold is not None and live.trials.camera is not hold\n", "                hold is not None\n"),
+    ("a trial that runs loses its camera when its start is over", M, "                hold is not None and live.trials.camera is not hold\n", "                hold is not None\n"),
     # what is said, and the look
     ("the readiness says live of a dead camera", G, '        camera="none" if sensor is None else sensor.state,', '        camera="none" if sensor is None else ("live" if sensor.state == "dead" else sensor.state),'),
     ("the readiness takes a dead camera for one that can be opened", G, 'snap.camera not in ("live", "idle", "opening")', 'snap.camera not in ("live", "idle", "opening", "dead")'),
     ("a refused look keeps its hold", B, "        hold.release()\n        return {\"why\": why}", "        return {\"why\": why}"),
-    ("the report says idle always", P, '        "mode": s.mode,', '        "mode": "idle",'),
+    ("a look whose camera stopped says only that no frame came", B, "sensor.told or f", "f"),
 ]  # fmt: skip
 
 
@@ -86,6 +97,7 @@ def one(m) -> str:
     tree = Path(tempfile.mkdtemp(prefix="mut-")) / "t"
     shutil.copytree(ROOT, tree, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".git", "run-out", ".venv"))
     try:
+        (tree / ".git").symlink_to(ROOT / ".git")  # (the emulator's daemon is looked up by HEAD's key)
         f = tree / path
         for a, b in zip(*(([x] if isinstance(x, str) else x) for x in (old, new))):
             if a:

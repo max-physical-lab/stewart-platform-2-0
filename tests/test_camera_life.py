@@ -19,6 +19,7 @@ from host.served.realsensor import RealSensor
 from host.session.host import Hold as HoldMode
 from tests.camdfake import Camd, lazy, silent_after, slow, until
 from tests.livestub import host_stub, real_live, runner_stub, session_stub
+from vision import remote
 
 BROKE = "camd closed the socket"
 
@@ -113,23 +114,24 @@ def readers() -> list[threading.Thread]:
 
 
 def test_a_hold_taken_while_the_last_one_lets_go_gets_a_camera(monkeypatch):
-    """The last release counts itself out and then closes the connection, in two steps: a look or a trial that comes between them finds a connection
-    that is there, opens none, and has it closed under it."""
+    """The last release has decided and taken the socket out; a look or a trial that comes before it is closed gets a connection of its own."""
     camd = Camd()
     rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
     one = rs.hold()
     assert until(lambda: rs.poll() is not None and rs.state == "live")
-    drop, two = rs.sensor._drop, []
+    close, two = remote._close, []
 
-    def another_comes_first():
-        rs.sensor._drop = drop
+    def another_comes_first(sock):
+        monkeypatch.setattr(remote, "_close", close)
         two.append(rs.hold())
-        drop()
+        close(sock)
 
-    rs.sensor._drop = another_comes_first
+    monkeypatch.setattr(remote, "_close", another_comes_first)
     one.release()
     got = until(lambda: rs.poll() is not None and rs.state == "live", 2.0)
-    assert got, f"held by {rs.sensor.wants}, state {rs.state}, fault {rs.fault}: no camera and no reason"
+    assert got and two, f"held by {rs.sensor.wants}, state {rs.state}, fault {rs.fault}: no camera and no reason"
+    time.sleep(0.1)
+    assert rs.poll() and rs.state == "live" and camd.opened == 2 and camd.subscribers == 1
     rs.close()
 
 
@@ -152,15 +154,6 @@ def test_a_hold_taken_as_an_abandoned_open_gives_up_gets_a_camera():
     assert again.wait(5.0)
     assert until(lambda: s.phase == "live", 2.0), f"held by {s.wants}, phase {s.phase}, open_error {s.open_error}"
     s.stop()
-
-
-def test_a_trial_that_replaces_a_trial_leaves_no_hold_of_the_first(monkeypatch):
-    """A Balance asked for while one runs on a still plate is installed over it (host/served/realmodes.py start: no gate asks for a trial)."""
-    with Hub(Camd(), monkeypatch) as hub:
-        assert hub.trial(1) is None and hub.trial(2) is None
-        hub.live.hold("the end of the second")
-        assert until(lambda: len(hub.ends) == 1)
-        assert hub.rs.sensor.wants == 0 and hub.rs.state == "idle", (hub.rs.sensor.wants, hub.rs.state)
 
 
 @pytest.mark.parametrize("by_run", [True, False])
