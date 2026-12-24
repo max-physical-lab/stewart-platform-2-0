@@ -47,7 +47,7 @@ def sock(tmp_path, monkeypatch):
 def subscribe(path: str):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(5)
-    assert holds_within(lambda: s.connect_ex(path) == 0)  # (the file is there from `bind`, before `listen`)
+    s.connect(path)
     s.sendall(
         json.dumps(
             {
@@ -63,6 +63,33 @@ def subscribe(path: str):
         + b"\n"
     )
     return s, s.makefile("rb")
+
+
+def test_whoever_finds_the_socket_file_is_let_in(tmp_path, monkeypatch):
+    """The server's thread loses the CPU before it listens (#1980): the file is not at its name until then. The file an earlier camd left there
+    (nobody listens on it) is replaced."""
+    monkeypatch.setattr(camd, "OUT", tmp_path / "board")
+    path, real = os.path.join(tempfile.mkdtemp(), "camd.sock"), os.chmod
+
+    def slow(p, mode):
+        real(p, mode)
+        time.sleep(0.3)
+
+    monkeypatch.setattr(camd_uds.os, "chmod", slow)
+    server = camd_uds.UdsServer(camd.Camd(lambda p: Endless(), Target()), path)
+    threading.Thread(target=server.serve, daemon=True).start()
+    assert holds_within(lambda: os.path.exists(path))
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(path)
+    assert os.stat(path).st_mode & 0o777 == 0o600 and os.listdir(os.path.dirname(path)) == ["camd.sock"]
+    left = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    left.bind(old := path + "2")
+    left.close()
+    server = camd_uds.UdsServer(server.camd, old)
+    threading.Thread(target=server.serve, daemon=True).start()
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        assert holds_within(lambda: s.connect_ex(old) == 0)
+    server.camd.src.close()
 
 
 def test_subscribe_streams_frames_with_monotonic_stamps(sock):
