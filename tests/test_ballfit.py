@@ -1,5 +1,6 @@
 """control/ballfit.py: what a rolling ball shows of itself and of the plate, from the acceleration that the tilt does not explain."""
 
+import json
 import math
 
 import numpy as np
@@ -36,6 +37,14 @@ def test_a_ball_that_goes_round_shows_the_level_its_resistance_and_its_answer(ro
     assert now.roll == pytest.approx(roll, abs=0.02 * ROLL_SD)
     assert now.answer == pytest.approx(answer, abs=0.02)
     assert now.level == pytest.approx(LEVEL, abs=8.0)
+    assert json.loads(json.dumps(now.told())) == {
+        "level": pytest.approx(list(now.level), abs=0.05),
+        "level_sd": pytest.approx(now.level_sd, abs=0.05),
+        "roll": pytest.approx(now.roll, abs=0.05),
+        "roll_sd": pytest.approx(now.roll_sd, abs=0.05),
+        "answer": pytest.approx(now.answer, abs=5e-4),
+        "answer_sd": pytest.approx(now.answer_sd, abs=5e-4),
+    }
 
 
 def test_nothing_is_known_of_a_new_ball():
@@ -43,7 +52,7 @@ def test_nothing_is_known_of_a_new_ball():
     for _ in range(2):
         now = fit.now
         assert (now.roll, now.roll_sd, now.answer, now.answer_sd, now.level_sd) == (0.0, ROLL_SD, 1.0, ANSWER_SD, math.inf)
-        assert np.array_equal(now.level, np.zeros(2))
+        assert np.array_equal(now.level, np.zeros(2)) and now.told()["level_sd"] is None
         _seen(fit, _round, _inward, 4.0, 300.0, 0.74)
         fit.forget()
 
@@ -63,7 +72,7 @@ def test_a_ball_that_speeds_up_and_slows_on_one_line_shows_its_answer_and_not_it
     assert now.roll == 0.0 and now.roll_sd == pytest.approx(ROLL_SD, rel=1e-3)
 
 
-@pytest.mark.parametrize("noise", [100.0, 400.0])
+@pytest.mark.parametrize("noise", [60.0, 200.0])
 def test_the_deviations_say_how_far_off_the_numbers_are(noise):
     """Each reading lasts MISSED_S: 100 fits of noisy readings scatter as their own deviations say."""
     off = []

@@ -20,7 +20,7 @@ Only a ball that rolls for certain is learnt from (`add`'s callers say when): on
 from __future__ import annotations
 
 import math
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -38,6 +38,13 @@ class Fit(NamedTuple):
     roll_sd: float
     answer: float
     answer_sd: float
+
+    def told(self) -> dict[str, Any]:
+        """As json (host/schema/page.schema.json): `level_sd` None while nothing is known."""
+        level = [round(float(v), 1) for v in self.level]
+        sd = round(self.level_sd, 1) if math.isfinite(self.level_sd) else None
+        roll, answer = (round(self.roll, 1), round(self.roll_sd, 1)), (round(self.answer, 3), round(self.answer_sd, 3))
+        return dict(zip(self._fields, (level, sd, *roll, *answer), strict=True))
 
 
 UNKNOWN = Fit(np.zeros(2), math.inf, 0.0, ROLL_SD, 1.0, ANSWER_SD)

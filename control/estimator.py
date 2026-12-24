@@ -23,11 +23,13 @@ ball rests farther off its target, 0.073 mm for each mm/s² past the bound (19 m
 **What of the bias is the ball's own.** Its resistance to rolling turns with its motion, and what it answers the tilt more or less than the model says
 turns with the tilt. In b both are always late: a tennis ball going round a path stays 6–8 mm off it for its resistance alone (docs/balance-limits.md).
 So the filter fits the two and the plate's level to what it saw of the rolling ball (control/ballfit.py; `state`'s `fit`), at all times and with nothing
-known of a ball beforehand. The bias answers a change `_lag` later, and is held against the motion and the tilt of that long ago. On a circle a plate
-later than the input model reads as less resistance, and what is learnt there stands for both.
+known of a ball beforehand. The bias answers a change `_lag` later, and is held against the motion and the tilt of that long ago; one at `bias_max` is cut
+short, and tells nothing (a hand rolls the ball, a push). On a circle a plate later than the input model reads as less resistance, and what is learnt
+there stands for both.
 
 Along a path (`predict`'s `led`) b is turned with the motion and the tilt as the fit says, so only what the fit does not know is late; `state`'s `led` tells
 the law b without these two parts, which the law reckons for the way ahead. b goes on where it was when a path begins or is left, and when the fit changes.
+What the law leans against, the resistance and the rest of b, stays within `bias_max` as b does without them: where the two are more, the rest gives way.
 Off a path b is the bias alone: a move to a point or a push is over in a second, too short to gain by it.
 
 Frames come `latency` s after their exposure. The filter keeps its history
@@ -233,7 +235,7 @@ class BallKF:
         rest = self._rest(x, a)
         b = math.hypot(rest[0], rest[1])
         if b > self.spec.bias_max:
-            x[:, 2] += rest * (self.spec.bias_max / b - 1)
+            x[:, 2] = x[:, 2] - rest + rest * (self.spec.bias_max / b)
         return x
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
@@ -290,8 +292,8 @@ class BallKF:
         self.fit.forget()
 
     def state(self) -> dict:
-        """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s², |bias| ≤ bias_max), 1σ position; `fit` (control/ballfit.py Fit); `led`, along a path:
-        (the bias without what is the ball's own, its resistance, its answer to the tilt), else None."""
+        """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s²; off a path |bias| ≤ bias_max), 1σ position; `fit` (control/ballfit.py Fit); `led`, along
+        a path: (the bias without what is the ball's own, its resistance, its answer to the tilt; |the first| + the second ≤ bias_max), else None."""
         if self.x is None:
             return {"ok": False}
         fit, led = self.fit.now, None

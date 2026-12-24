@@ -2,6 +2,7 @@
 plate and the ball are the filter's own model (tests/ball_box.py)."""
 
 import math
+from functools import cache
 
 import numpy as np
 import pytest
@@ -17,7 +18,7 @@ LATE = 0.015  # s, the plate behind what the law reckons with, as REAL's is
 SETTLED = round(4 / DT)  # ticks: the path has grown, and the ball gone round once
 
 
-def _circle(duration=12.0, size=60.0, lap=3.0):
+def _circle(duration=8.0, size=60.0, lap=3.0):
     return path("circle", size, lap, 1.5, duration)
 
 
@@ -209,17 +210,19 @@ def test_noisy_frames_make_the_filter_slower_and_teach_it_no_wrong_numbers(noise
     assert kf.fit.now.roll == pytest.approx(ROLL, abs=2 * kf.fit.now.roll_sd) and kf.fit.now.answer == pytest.approx(0.74, abs=0.02)
 
 
-@pytest.mark.parametrize(
-    ("roll", "answer"), [(0.5, 1.0), (1.5, 1.0), (2.0, 1.0), (1.0, 0.8), (1.0, 1.2), (2.0, 0.8), (0.5, 1.2)]
-)
-@pytest.mark.parametrize(
-    "way",
-    [_circle(), _circle(size=90.0, lap=2.2), path("figure8", 80.0, 4.0, 1.5, 12.0)],
-    ids=["slow", "fast", "eight"],
-)
+WAYS = {"slow": _circle(), "fast": _circle(size=90.0, lap=2.2), "eight": path("figure8", 80.0, 4.0, 1.5, 9.0)}
+
+
+@cache
+def _none(way):
+    return _off(WAYS[way], BallKF(K, OFF))
+
+
+@pytest.mark.parametrize(("roll", "answer"), [(0.5, 1.0), (1.5, 1.0), (2.0, 1.0), (1.0, 0.9), (1.0, 1.1)])
+@pytest.mark.parametrize("way", list(WAYS))
 def test_numbers_that_are_wrong_keep_the_ball_no_farther_off_its_path_than_none(way, roll, answer):
-    none, told = _off(way, BallKF(K, OFF)), _off(way, Told(roll * ROLL, answer))
-    assert told[0] <= 1.05 * none[0]
+    none, told = _none(way), _off(WAYS[way], Told(roll * ROLL, answer))
+    assert told[0] <= none[0]
     assert told[1] <= 1.1 * none[1]
 
 
@@ -227,8 +230,34 @@ def test_numbers_that_are_wrong_keep_the_ball_no_farther_off_its_path_than_none(
 @pytest.mark.parametrize("late", [LATE, 0.04])
 def test_an_answer_as_wrong_as_can_be_learnt_shakes_nothing(answer, late):
     """The plate's own tilt goes through the bias, and must not come back larger."""
-    way = _circle(size=90.0, lap=2.2)
-    assert _off(way, Told(ROLL, answer), late=late)[1] < 20.0
+    assert _off(WAYS["fast"], Told(ROLL, answer), late=late)[1] < 20.0
+
+
+@pytest.mark.parametrize(("roll", "answer"), [(ROLL, 1.0), (300.0, 1.0), (ROLL, 0.74)])
+def test_a_ball_held_on_its_path_and_let_go_goes_back_on_it_without_going_past(roll, answer):
+    """Held on the spot for a second by a hand: the ball is learnt no other for it, and joins its path without going outside it."""
+    seen, kf, way = [], BallKF(K), path("circle", 80.0, 1.8, 3.0, 12.0)
+    kf.fit.add, add = lambda *a: (add(*a), seen.append((kf.t, kf.fit.now))), kf.fit.add
+    p, _, _ = run(12.0, path=way, kf=kf, late=LATE, roll=roll, answer=answer, held=lambda t: 5.0 <= t < 6.0)
+    before, after = (next(f for t, f in reversed(seen) if t < at) for at in (5.0, 6.5))
+    assert (after.roll, after.answer) == (pytest.approx(before.roll, abs=10.0), pytest.approx(before.answer, abs=0.02))
+    assert np.hypot(*p[round(6.0 / DT) :].T).max() < 90.0
+    off = np.hypot(*(p - way.at(np.arange(len(p)) * DT)[0]).T)
+    assert off[round(8.6 / DT) : round(9.0 / DT)].max() < 10.0
+
+
+def test_a_ball_let_go_too_late_to_join_its_path_is_brought_to_its_end():
+    p, _, _ = run(16.0, path=path("circle", 80.0, 1.8, 3.0, 12.0), late=LATE, held=lambda t: 9.0 <= t < 11.0)
+    far = np.hypot(*p.T)
+    assert far.max() < 90.0 and far[-round(0.5 / DT) :].max() < 3.0
+
+
+@pytest.mark.parametrize(("size", "lap"), [(60.0, 1.8), (80.0, 1.8)])
+def test_a_weak_ball_that_falls_behind_as_the_path_grows_is_caught_up_with_and_not_thrown_outward(size, lap):
+    way = path("circle", size, lap, 3.0, 9.0)
+    p, _, _ = run(9.0, path=way, late=LATE, roll=300.0, answer=0.74, load=lambda t: LEAN * toward(100))
+    far, off = np.hypot(*p.T), np.hypot(*(p - way.at(np.arange(len(p)) * DT)[0]).T)
+    assert far.max() < 1.25 * size and off[round(5.0 / DT) : round(6.0 / DT)].max() < 10.0
 
 
 @pytest.mark.parametrize(

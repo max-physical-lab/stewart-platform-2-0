@@ -156,7 +156,7 @@ def after(live, end, why: str | None, session=None) -> None:
 
 def _keep_ball(rec, mt, bal, test: dict | None) -> None:
     """What the trial's meter `mt` has of the ball, and of its ball test, into the tape's header and the document's meta."""
-    read = {} if bal is None or bal.read_mm is None else {"radius_mm": round(bal.read_mm, 2)}
+    read = {} if bal is None or bal.read_mm is None else {"radius_mm": round(bal.read_mm, 2), "fit": bal.est.fit.now.told()}
     rec.meta["ball"] = {**mt.ball(), **read}
     if test is not None:
         rec.meta["test"] = test

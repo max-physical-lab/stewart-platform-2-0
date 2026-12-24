@@ -345,7 +345,7 @@ class Balancer:
             e = at_rest(e, est["vel"], self.a, self.spec)
         elif isinstance(way, Path):
             left = rate * answer - math.dist(f0, f2) * self.omega / 2
-            e = _clip(e, max(left / K[0] ** 1.5, self.spec.near))
+            e = _clip(e, max(left / (K[0] * math.hypot(K[1], K[0] ** 0.5)), self.spec.near))
         x1, a = self.x1 * answer, self.a * answer
         u = (f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (x1 + b - f1) + K[3] * (a + b - f0))) / answer
         return _clip(u, self.a_cap)
