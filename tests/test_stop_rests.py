@@ -19,6 +19,7 @@ from host.cal.calibrate import HOME
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
+from host.session.basicmodes import cut
 from host.session.host import Hold
 
 from tests.livestub import host_stub, resting_machine
@@ -225,6 +226,23 @@ def test_the_daemon_is_told_to_hold_once_whatever_the_hold_is_labelled(label):
     for _ in range(20):
         runner.forward_mode()
     assert client.sent == ["load_trajectory", "start_trajectory", "hold"]
+
+
+def test_a_hold_that_ends_a_move_is_logged_once_with_what_ended_it_before_the_daemon_hears_it():
+    """#1891: a recovery move that a person stopped read in the log like one that lost its camera evidence: no row said the host asked, or why."""
+    host = host_stub(power="on", mode=Go(_Plan()))
+    rows: list = []
+    runner, client = _runner(host, lambda cmd: rows.append(cmd))
+    runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+    runner.forward_mode()
+    cut(host, "recalibrate: stopped: job stop by page #3")
+    host.mode = Hold(np.zeros(6), "idle")
+    for _ in range(3):
+        runner.forward_mode()
+    host.mode = Hold(np.zeros(6), "move")  # (a hold over a hold ends no move)
+    runner.forward_mode()
+    assert rows == ["start_trajectory", ("hold", {"why": "recalibrate: stopped: job stop by page #3"}), "hold", "hold"]
+    assert client.sent == ["load_trajectory", "start_trajectory", "hold", "hold"]
 
 
 def test_a_stop_that_lands_while_the_trajectory_is_being_started_is_held_at_the_next_pass():

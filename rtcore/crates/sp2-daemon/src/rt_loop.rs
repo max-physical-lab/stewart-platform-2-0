@@ -192,7 +192,7 @@ fn expire_recovery(engine: &mut ControlEngine, flags: &LinkFlags, mono: f64) -> 
 }
 
 /// Steps 1–3 of one tick: fold in the serial status (every STATUS frame judged, the freshest kept), stage uploaded
-/// trajectories and apply the IPC commands.
+/// trajectories and apply the IPC commands. Returns the cause of the stop that ends a recovery move on this tick, if one does.
 /// A link loss or a host stall on this tick refuses the drive commands and trajectory loads drained with it. So does a host-silence hold
 /// the board reports (`held`, SC3 #1199): the motion under way is abandoned when it begins, and none starts until a MOTION ends it.
 fn intake(
@@ -202,7 +202,7 @@ fn intake(
     latest_status: &mut Option<StatusSnapshot>,
     time: StepTimes,
     stop_pending: bool,
-) -> bool {
+) -> Option<StopCause> {
     // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
     // tick that drains several loses none of them; the freshest one is this tick's status.
     while let Ok(feed) = ch.imu_rx.pop() {
@@ -228,7 +228,7 @@ fn intake(
     // A host stall abandons motion before anything drained on this tick is applied (see `observe_clock`).
     let stalled = engine.observe_clock(time.link);
     let expired = expire_recovery(engine, flags, time.mono);
-    let mut recovery_stop = expired;
+    let mut recovery_stop = expired.then_some(StopCause::Recovery);
     let mut driving_allowed =
         flags.up && !interrupted && !stalled && !expired && !flags.held && !stop_pending;
     if !driving_allowed {
@@ -276,10 +276,10 @@ fn intake(
                         driving_allowed && !recovering && engine.apply_cmd(cmd)
                     }
                     EngineCmd::Hold | EngineCmd::Stop => {
-                        if flags.recovery.is_some() {
-                            recovery_stop |= flags
-                                .recovery
-                                .is_some_and(|plan| running_trajectory(engine, plan.id));
+                        if let Some(plan) = flags.recovery {
+                            if running_trajectory(engine, plan.id) {
+                                recovery_stop = Some(StopCause::RecoveryHeld);
+                            }
                             flags.cancel_recovery();
                             driving_allowed = false;
                         }
@@ -337,10 +337,9 @@ fn control_step(
 
     // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF): its cause, 0 for none.
     let emergency = estop.swap(0, Ordering::AcqRel);
-    let emergency = if emergency == 0 && recovery_stop {
-        StopCause::Recovery as u64
-    } else {
-        emergency
+    let emergency = match recovery_stop {
+        Some(cause) if emergency == 0 => cause as u64,
+        _ => emergency,
     };
     if emergency != 0 {
         flags.cancel_recovery();
@@ -1078,7 +1077,7 @@ mod tests {
         t += DT;
         let out = bench.tick_at(t, t, Some(status(5, BoardState::On, t, q)));
         assert!(out.power_stop && out.send_q.is_none());
-        assert_eq!(bench.stop, Some(StopCause::Recovery));
+        assert_eq!(bench.stop, Some(StopCause::RecoveryHeld));
         bench.action(
             44,
             RtAction::StartRecovery {
