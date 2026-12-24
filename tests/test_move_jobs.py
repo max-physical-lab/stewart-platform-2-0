@@ -19,7 +19,7 @@ from host.contract import verbs
 from host.rules.planning import Plan
 from host.served import jobs, realcmd, realhold, reallive, realmove
 from host.served.realmove import Go
-from host.session import powerverb
+from host.session import leasing, powerverb
 from host.session.host import Hold
 from host.session.streammode import Stream
 from tests.built import home, rig
@@ -72,6 +72,15 @@ def _move(live, z=33.5):
     realmove.start(live, 1, {"type": "move", "target": [0, 0, z, 0, 0, 0], "speed": 0.5})
 
 
+def _refused(live, told) -> dict:
+    """The refusal the page hears of a Move that ran as the command queue runs it: under the lease it was sent with."""
+    msg = {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5}
+    leasing.stamp(live, msg, 1)
+    assert live.run_command(1, msg) is not None
+    (refused,) = [m for m in told if m["type"] == "refused"]
+    return refused
+
+
 def test_the_intent_is_fsynced_before_the_go_is_installed_and_the_reply_names_the_job(monkeypatch, tmp_path):
     events: list = []
     fsync = calhist.os.fsync
@@ -119,8 +128,7 @@ def test_the_refusal_of_a_journaled_move_carries_its_job(monkeypatch, tmp_path):
         raise ValueError("not run: the lease moved on while it was certified")
 
     live, told = _mover(monkeypatch, tmp_path, drive)
-    assert live.run_command(1, {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5}) is not None
-    (refused,) = [m for m in told if m["type"] == "refused"]
+    refused = _refused(live, told)
     assert refused["re"] == "move" and refused["job"]
     record = live.jobs.record(refused["job"])
     assert record["status"] == "not_sent" and "lease moved on" in record["reason"]
@@ -133,8 +141,7 @@ def test_a_move_refused_at_its_install_for_its_setpoint_keeps_that_code_beside_i
         raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
 
     live, told = _mover(monkeypatch, tmp_path, drive)
-    live.run_command(1, {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5})
-    (refused,) = [m for m in told if m["type"] == "refused"]
+    refused = _refused(live, told)
     assert refused["code"] == SETPOINT_MOVED and _status(live.jobs, refused["job"]) == "not_sent"
 
 
