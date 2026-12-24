@@ -1,3 +1,4 @@
+path-lmut2 cmd cloud/path-ladder-check path-lmut2 sh review-scripts/ladder/mutants.sh $OUT
 calm-table cmd cloud/calm-new calm-table sh review-scripts/calm/table.sh 20
 lad-lint4 cmd path-ladder lad-lint4 npm run lint > $OUT/lint.txt 2>&1
 cb-min2 cmd cone-bound-search cb-min2 sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 min
