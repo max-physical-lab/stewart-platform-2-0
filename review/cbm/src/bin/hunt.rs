@@ -16,6 +16,9 @@ type G = [f64; N];
 
 fn play(goal: &str, g: &G, rig: Rig, trace: bool) -> Seen {
     let (lo, hi) = filter_spacing_window(800.0);
+    // HI: no tick longer than that (s); PAST: every target past the cap is by exactly that (mm)
+    let env = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<f64>().ok());
+    let hi = env("HI").unwrap_or(hi);
     let chain = goal.starts_with("chain");
     let rho = 150.0 + rig.pivot.iter().map(|v| v * v).sum::<f64>().sqrt();
     let az = |u: f64| u * std::f64::consts::TAU;
@@ -30,7 +33,7 @@ fn play(goal: &str, g: &G, rig: Rig, trace: bool) -> Seen {
     for k in 0..NT {
         let u = &g[2 + 3 * k..5 + 3 * k];
         // a chain's goal: a target a hair off the cone (past the cap by up to 0.05 mm, or its home moved)
-        let past = if chain && u[1] > 0.5 { (u[1] - 0.5) * 2.0 * 0.05 / rho / DEG } else { 0.0 };
+        let past = if chain && u[1] > 0.5 { env("PAST").unwrap_or((u[1] - 0.5) * 2.0 * 0.05) / rho / DEG } else { 0.0 };
         let share = if u[1] > 0.4 { 1.0 - 1e-12 } else { (u[1] / 0.4).sqrt() };
         targets[k] = (at, rig.leaned(rig.cap * share + past, az(u[2])));
         at += 0.004 * 60f64.powf(u[0]);
@@ -97,8 +100,9 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let rig = rig_asked();
     if a[0] == "show" {
-        let g: Vec<f64> = a[2..].iter().map(|v| v.parse().unwrap()).collect();
-        println!("{:?}", play(&a[1], &g.try_into().unwrap(), rig, true));
+        // hunt show GOAL FILE [quiet]
+        let g: Vec<f64> = std::fs::read_to_string(&a[2]).unwrap().split_whitespace().map(|v| v.parse().unwrap()).collect();
+        println!("{:?}", play(&a[1], &g.try_into().unwrap(), rig, a.len() < 4));
         return;
     }
     let (goal, secs, seed) = (a[0].clone(), a[1].parse::<u64>().unwrap(), a[2].parse::<u64>().unwrap());

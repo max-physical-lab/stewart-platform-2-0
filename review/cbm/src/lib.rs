@@ -235,7 +235,9 @@ impl Bench {
                     }
                 }
                 if let Some((x0, v0)) = self.was {
-                    let along = |t: f64| -> P { std::array::from_fn(|i| way(x0[i], v0[i], x[i], v[i], dt, t)) };
+                    // (how long the straight stop from there would have lasted)
+                    let lasts = (0..6).map(|i| self.gains[i] * v0[i].abs()).sum::<f64>() / sp2_core::tag_grid::A_G;
+                    let along = |t: f64| -> P { std::array::from_fn(|i| way(x0[i], v0[i], x[i], v[i], dt, lasts, t)) };
                     if dt > 3e-3 {
                         for k in 1..=5 {
                             self.s.arc = self.s.arc.max(self.off(&along(dt * f64::from(k) / 6.0)));
@@ -272,15 +274,25 @@ impl Bench {
         }
     }
 }
-/// Where an axis is at `t` of a step of `dt` that took it from (x0, v0) to (x1, v1) at one acceleration, or to a stop inside the step.
-fn way(x0: f64, v0: f64, x1: f64, v1: f64, dt: f64, t: f64) -> f64 {
-    let rests = if v1 == 0.0 && v0 != 0.0 { (2.0 * (x1 - x0) / v0).clamp(0.0, dt) } else { dt };
-    if rests < dt * (1.0 - 1e-9) {
-        if t >= rests || rests <= 0.0 { return x1; }
-        return x0 + v0 * t - 0.5 * v0 / rests * t * t;
+/// Where an axis is at `t` of a step of `dt` that took it from (x0, v0) to (x1, v1): at one acceleration, or to a stop inside the step, or by a blend of
+/// the straight stop (which lasts `lasts`) and of a step at one acceleration.
+fn way(x0: f64, v0: f64, x1: f64, v1: f64, dt: f64, lasts: f64, t: f64) -> f64 {
+    let left = x1 - x0 - 0.5 * (v0 + v1) * dt;
+    if left.abs() < 1e-9 || v0 == 0.0 {
+        return x0 + v0 * t + 0.5 * (v1 - v0) / dt * t * t;
     }
-    // (the speed it ends at is told; the acceleration is (v1 - v0) / dt)
-    x0 + v0 * t + 0.5 * (v1 - v0) / dt * t * t
+    let stops = |by: f64| { let t = t.min(by); v0 * (t - 0.5 * t * t / by) };
+    if v1 == 0.0 {
+        return x0 + stops((2.0 * (x1 - x0) / v0).clamp(1e-9, dt));
+    }
+    let part = (x1 - x0 - 0.5 * v1 * dt - 0.5 * v0 * lasts) / (0.5 * v0 * (dt - lasts));
+    if lasts < dt && (0.0..=1.0).contains(&part) {
+        let own = (v1 - part * v0) / dt;
+        return x0 + (1.0 - part) * stops(lasts) + part * v0 * t + 0.5 * own * t * t;
+    }
+    // (neither: the cubic through both ends)
+    let (u, d) = (t / dt, x1 - x0);
+    x0 + v0 * dt * (u - 2.0 * u * u + u * u * u) + v1 * dt * (u * u * u - u * u) + d * (3.0 * u * u - 2.0 * u * u * u)
 }
 pub fn apart(a: &P, b: &P) -> f64 {
     ball_dist(a, b)
