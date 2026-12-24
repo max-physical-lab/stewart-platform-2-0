@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import time
+from datetime import UTC, datetime
 
 import pytest
 
@@ -73,6 +74,41 @@ def test_a_record_the_ledger_knows_and_no_disk_holds_says_so_and_names_its_hash(
     with pytest.raises(FileNotFoundError, match=f"{_sha(b'c')}.*backup") as e:
         storage.resolve("tapes/c.tape.mcap", state, offload)
     assert "check the id" not in str(e.value)
+
+
+def test_a_record_not_found_is_answered_with_up_to_when_each_copy_read_is_complete(tmp_path):
+    """#1926: a record made after the last backup and one that never was got the same words."""
+    state, offload = tmp_path / "state", tmp_path / "offload"
+    state.mkdir()
+    offload.mkdir()
+
+    def said():
+        with pytest.raises(FileNotFoundError, match="no ledger line names it") as e:
+            storage.resolve("tapes/none.tape.mcap", state, offload)
+        return str(e.value)
+
+    assert f"{offload} does not say up to when it is complete" in said() and str(state) not in said()
+    (offload / "COMPLETE_TO").write_text("2026-12-24T15:20:35Z\n")
+    assert f"{offload}: it is complete to 2026-12-24T15:20:35Z, unknown after" in said()
+    (state / "COMPLETE_TO").write_text("2026-12-24T08:20:26Z\n")  # (a state dir restored from a copy)
+    assert f"{state}: it is complete to 2026-12-24T08:20:26Z, unknown after" in said()
+
+
+@pytest.mark.parametrize("text", [None, "", "2026-12-24T15:2", "2026-12-24 15:20:35"])
+def test_a_copy_with_no_whole_time_does_not_say_up_to_when_it_is_complete(tmp_path, text):
+    if text is not None:
+        (tmp_path / "COMPLETE_TO").write_text(text)
+    assert storage.complete_to(tmp_path) is None
+
+
+def test_a_services_part_of_a_copy_is_complete_to_the_copys_time(tmp_path):
+    (tmp_path / "sim").mkdir()
+    (tmp_path / "COMPLETE_TO").write_text("2026-12-24T15:20:35Z\n")
+    assert (
+        storage.complete_to(tmp_path / "sim")
+        == storage.complete_to(tmp_path)
+        == datetime(2026, 12, 24, 15, 20, 35, tzinfo=UTC)
+    )
 
 
 def test_a_ledger_that_grew_is_read_again_and_a_path_outside_the_state_dir_is_refused(tmp_path):
