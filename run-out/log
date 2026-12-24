@@ -1,0 +1,170 @@
+0.01493 dt 0.01493 roll -11.003 pitch -1.207 dist 0.000 v 14 a 1752
+0.01851 dt 0.00358 roll -11.068 pitch -1.114 dist 0.000 v 32 a 1898
+0.02038 dt 0.00188 roll -11.108 pitch -1.058 dist 0.000 v 37 a 1900
+0.03075 dt 0.01037 roll -11.397 pitch -0.645 dist 0.000 v 49 a 1898
+0.03229 dt 0.00154 roll -11.449 pitch -0.570 dist 0.000 v 60 a 1894
+0.03574 dt 0.00345 roll -11.577 pitch -0.387 dist 0.000 v 65 a 1898
+0.05211 dt 0.01637 roll -12.240 pitch 0.560 dist 0.000 v 70 a 581
+0.05407 dt 0.00197 roll -12.322 pitch 0.678 dist 0.000 v 73 a 457
+0.05767 dt 0.00360 roll -12.473 pitch 0.894 dist 0.000 v 72 a 301
+0.05870 dt 0.00102 roll -12.516 pitch 0.955 dist 0.000 v 72 a 300
+0.06848 dt 0.00979 roll -12.925 pitch 1.539 dist 0.000 v 72 a 283
+0.07582 dt 0.00733 roll -13.230 pitch 1.975 dist 0.000 v 71 a 287
+0.08608 dt 0.01026 roll -13.654 pitch 2.582 dist 0.000 v 70 a 285
+0.08858 dt 0.00250 roll -13.757 pitch 2.729 dist 0.000 v 70 a 282
+0.09174 dt 0.00316 roll -13.888 pitch 2.915 dist 0.000 v 70 a 334
+0.09990 dt 0.00816 roll -14.224 pitch 3.396 dist 0.000 v 69 a 278
+0.12387 dt 0.02397 roll -15.202 pitch 4.794 dist 0.000 v 67 a 278
+0.13355 dt 0.00968 roll -15.596 pitch 5.357 dist 0.000 v 67 a 292
+0.13478 dt 0.00123 roll -15.644 pitch 5.429 dist 0.000 v 66 a 344
+0.13710 dt 0.00232 roll -15.720 pitch 5.563 dist 0.000 v 65 a 3093
+0.14643 dt 0.00933 roll -15.843 pitch 6.096 dist 0.000 v 67 a 3103
+0.16648 dt 0.02005 roll -15.756 pitch 7.230 dist 0.000 v 70 a 1037
+0.16991 dt 0.00343 roll -15.734 pitch 7.431 dist 0.000 v 73 a 257
+0.17754 dt 0.00763 roll -15.679 pitch 7.879 dist 0.000 v 73 a 193
+0.17836 dt 0.00083 roll -15.673 pitch 7.927 dist 0.000 v 73 a 237
+0.18467 dt 0.00630 roll -15.622 pitch 8.297 dist 0.000 v 73 a 220
+0.19074 dt 0.00607 roll -15.569 pitch 8.652 dist 0.000 v 73 a 246
+0.19252 dt 0.00179 roll -15.552 pitch 8.756 dist 0.000 v 73 a 230
+0.20985 dt 0.01733 roll -15.380 pitch 9.755 dist 0.000 v 73 a 261
+0.21859 dt 0.00874 roll -15.284 pitch 10.256 dist 0.000 v 72 a 235
+0.21922 dt 0.00063 roll -15.277 pitch 10.293 dist 0.000 v 73 a 172
+0.22025 dt 0.00103 roll -15.265 pitch 10.352 dist 0.000 v 73 a 187
+0.22673 dt 0.00649 roll -15.188 pitch 10.725 dist 0.000 v 73 a 234
+0.24533 dt 0.01860 roll -14.954 pitch 11.786 dist 0.000 v 72 a 228
+0.25900 dt 0.01367 roll -14.770 pitch 12.560 dist 0.000 v 72 a 218
+0.26170 dt 0.00270 roll -14.732 pitch 12.713 dist 0.000 v 71 a 207
+0.26522 dt 0.00352 roll -14.682 pitch 12.912 dist 0.000 v 71 a 210
+0.28853 dt 0.02331 roll -14.311 pitch 14.213 dist 0.000 v 70 a 269
+0.29756 dt 0.00902 roll -14.149 pitch 14.718 dist 0.000 v 70 a 241
+0.29961 dt 0.00205 roll -14.112 pitch 14.833 dist 0.000 v 70 a 187
+0.30628 dt 0.00667 roll -13.991 pitch 15.206 dist 0.000 v 69 a 181
+0.30725 dt 0.00097 roll -13.973 pitch 15.260 dist 0.000 v 69 a 180
+0.32451 dt 0.01726 roll -13.734 pitch 15.993 dist 0.000 v 52 a 1837
+0.32804 dt 0.00353 roll -13.711 pitch 16.086 dist 0.000 v 33 a 1901
+0.34545 dt 0.01741 roll -13.922 pitch 16.261 dist 0.362 v 19 a 1776
+0.34809 dt 0.00264 roll -13.988 pitch 16.257 dist 0.533 v 23 a 1318
+0.37308 dt 0.02498 roll -13.454 pitch 16.271 dist 0.000 v 20 a 3056
+0.37672 dt 0.00365 roll -13.203 pitch 16.281 dist 0.000 v 63 a 2998
+0.37854 dt 0.00182 roll -13.070 pitch 16.291 dist 0.000 v 64 a 1334
+0.38339 dt 0.00484 roll -12.715 pitch 16.329 dist 0.000 v 62 a 1017
+0.38462 dt 0.00123 roll -12.627 pitch 16.341 dist 0.000 v 60 a 899
+0.39432 dt 0.00971 roll -11.955 pitch 16.462 dist 0.000 v 55 a 876
+0.39631 dt 0.00199 roll -11.822 pitch 16.492 dist 0.000 v 50 a 831
+0.40151 dt 0.00520 roll -11.480 pitch 16.581 dist 0.000 v 48 a 706
+0.40340 dt 0.00189 roll -11.359 pitch 16.617 dist 0.000 v 46 a 718
+0.40758 dt 0.00419 roll -11.093 pitch 16.701 dist 0.000 v 45 a 670
+0.41128 dt 0.00369 roll -10.864 pitch 16.781 dist 0.000 v 43 a 675
+0.41253 dt 0.00126 roll -10.787 pitch 16.807 dist 0.000 v 43 a 533
+0.41409 dt 0.00156 roll -10.693 pitch 16.833 dist 0.000 v 43 a 3182
+0.43869 dt 0.02460 roll -9.436 pitch 16.454 dist 0.000 v 59 a 2753
+0.44116 dt 0.00247 roll -9.332 pitch 16.338 dist 0.000 v 75 a 2499
+0.45765 dt 0.01649 roll -8.725 pitch 15.436 dist 0.000 v 75 a 850
+0.46200 dt 0.00435 roll -8.591 pitch 15.161 dist 0.000 v 75 a 811
+0.48544 dt 0.02344 roll -8.042 pitch 13.624 dist 0.000 v 70 a 561
+0.50630 dt 0.02086 roll -7.756 pitch 12.212 dist 0.000 v 70 a 524
+far 0.533 mm, tube exits 0, trip None
+1.25 ms, +-10 deg at 1 Hz: lag 18.6 to 19.2 ms, peak 3209, far 0.000
+1.25 ms, +-5 deg at 2 Hz: lag 18.6 to 19.3 ms, peak 3180, far 0.000
+1.25 ms, +-2 deg at 3 Hz: lag 18.3 to 18.8 ms, peak 3130, far 0.000
+1.25 ms, +-8 deg at 1 Hz: lag 18.5 to 18.9 ms, peak 3130, far 0.000
+1.25 ms, +-10 deg at 2 Hz: lag 48.6 to 87.0 ms, peak 3378, far 0.000
+25 ms every 40, +-10 deg at 1 Hz: lag 30.9 to 34.7 ms, peak 3230, far 0.000
+25 ms every 40, +-5 deg at 2 Hz: lag 30.0 to 35.1 ms, peak 3205, far 0.000
+25 ms every 40, +-2 deg at 3 Hz: lag 26.9 to 30.9 ms, peak 3167, far 0.000
+25 ms every 40, +-8 deg at 1 Hz: lag 29.4 to 33.5 ms, peak 3225, far 0.000
+25 ms every 40, +-10 deg at 2 Hz: lag 62.3 to 89.6 ms, peak 3378, far 0.000
+0.65 to 2.4 ms, +-10 deg at 1 Hz: lag 18.5 to 19.4 ms, peak 3226, far 0.000
+0.65 to 2.4 ms, +-5 deg at 2 Hz: lag 18.5 to 19.4 ms, peak 3199, far 0.000
+0.65 to 2.4 ms, +-2 deg at 3 Hz: lag 18.1 to 18.6 ms, peak 3159, far 0.000
+0.65 to 2.4 ms, +-8 deg at 1 Hz: lag 18.3 to 18.7 ms, peak 3205, far 0.000
+0.65 to 2.4 ms, +-10 deg at 2 Hz: lag 49.1 to 86.8 ms, peak 3378, far 0.000
+sines: ticks 413280, median 17.5 us, p99 195.6, most 1461.2
+a: ticks 30025, median 12.7 us, p99 35.0, most 95.6
+b: ticks 26070, median 15.3 us, p99 39.7, most 188.2
+jumps: ticks 89865, median 38.4 us, p99 230.9, most 718.2
+0.01493 dt 0.01493 roll -11.007 pitch -1.202 dist 0.000 v 15 a 1805
+0.01851 dt 0.00358 roll -11.074 pitch -1.106 dist 0.000 v 33 a 1955
+0.02038 dt 0.00188 roll -11.115 pitch -1.048 dist 0.000 v 38 a 1957
+0.03075 dt 0.01037 roll -11.412 pitch -0.623 dist 0.000 v 50 a 1955
+0.03229 dt 0.00154 roll -11.466 pitch -0.545 dist 0.000 v 62 a 1951
+0.03574 dt 0.00345 roll -11.598 pitch -0.357 dist 0.000 v 66 a 1955
+0.05211 dt 0.01637 roll -12.269 pitch 0.602 dist 0.000 v 71 a 535
+0.05407 dt 0.00197 roll -12.352 pitch 0.720 dist 0.000 v 72 a 401
+0.05767 dt 0.00360 roll -12.503 pitch 0.936 dist 0.000 v 72 a 317
+0.05870 dt 0.00102 roll -12.546 pitch 0.997 dist 0.000 v 72 a 303
+0.06848 dt 0.00979 roll -12.955 pitch 1.581 dist 0.000 v 72 a 288
+0.07582 dt 0.00733 roll -13.259 pitch 2.016 dist 0.000 v 71 a 274
+0.08608 dt 0.01026 roll -13.683 pitch 2.623 dist 0.000 v 70 a 293
+0.08858 dt 0.00250 roll -13.786 pitch 2.770 dist 0.000 v 70 a 310
+0.09174 dt 0.00316 roll -13.917 pitch 2.957 dist 0.000 v 70 a 285
+0.09990 dt 0.00816 roll -14.252 pitch 3.436 dist 0.000 v 69 a 262
+0.12387 dt 0.02397 roll -15.229 pitch 4.832 dist 0.000 v 67 a 275
+0.13355 dt 0.00968 roll -15.622 pitch 5.394 dist 0.000 v 67 a 292
+0.13478 dt 0.00123 roll -15.670 pitch 5.466 dist 0.000 v 66 a 352
+0.13710 dt 0.00232 roll -15.745 pitch 5.600 dist 0.000 v 66 a 3191
+0.14643 dt 0.00933 roll -15.859 pitch 6.132 dist 0.000 v 68 a 3203
+0.16648 dt 0.02005 roll -15.754 pitch 7.282 dist 0.000 v 71 a 1011
+0.16991 dt 0.00343 roll -15.730 pitch 7.483 dist 0.000 v 73 a 193
+0.17754 dt 0.00763 roll -15.674 pitch 7.931 dist 0.000 v 73 a 205
+0.17836 dt 0.00083 roll -15.667 pitch 7.979 dist 0.000 v 73 a 225
+0.18467 dt 0.00630 roll -15.616 pitch 8.349 dist 0.000 v 73 a 220
+0.19074 dt 0.00607 roll -15.564 pitch 8.703 dist 0.000 v 73 a 230
+0.19252 dt 0.00179 roll -15.548 pitch 8.808 dist 0.000 v 73 a 221
+0.20985 dt 0.01733 roll -15.380 pitch 9.811 dist 0.000 v 73 a 242
+0.21859 dt 0.00874 roll -15.288 pitch 10.313 dist 0.000 v 73 a 230
+0.21922 dt 0.00063 roll -15.281 pitch 10.349 dist 0.000 v 73 a 198
+0.22025 dt 0.00103 roll -15.270 pitch 10.409 dist 0.000 v 73 a 158
+0.22673 dt 0.00649 roll -15.196 pitch 10.781 dist 0.000 v 73 a 234
+0.24533 dt 0.01860 roll -14.973 pitch 11.838 dist 0.000 v 72 a 231
+0.25900 dt 0.01367 roll -14.796 pitch 12.608 dist 0.000 v 71 a 217
+0.26170 dt 0.00270 roll -14.760 pitch 12.760 dist 0.000 v 71 a 198
+0.26522 dt 0.00352 roll -14.712 pitch 12.959 dist 0.000 v 71 a 200
+0.28853 dt 0.02331 roll -14.339 pitch 14.266 dist 0.000 v 70 a 283
+0.29756 dt 0.00902 roll -14.173 pitch 14.769 dist 0.000 v 69 a 270
+0.29961 dt 0.00205 roll -14.135 pitch 14.883 dist 0.000 v 69 a 199
+0.30628 dt 0.00667 roll -14.007 pitch 15.255 dist 0.000 v 69 a 247
+0.30725 dt 0.00097 roll -13.988 pitch 15.309 dist 0.000 v 69 a 255
+0.32451 dt 0.01726 roll -13.731 pitch 16.024 dist 0.000 v 51 a 1940
+0.32804 dt 0.00353 roll -13.707 pitch 16.110 dist 0.000 v 30 a 2002
+0.34545 dt 0.01741 roll -13.921 pitch 16.244 dist 0.305 v 17 a 1828
+0.34809 dt 0.00264 roll -13.989 pitch 16.233 dist 0.457 v 21 a 1356
+0.37308 dt 0.02498 roll -14.004 pitch 16.680 dist 1.961 v 23 a 1829
+0.37672 dt 0.00365 roll -13.912 pitch 16.824 dist 2.184 v 46 a 1742
+0.37854 dt 0.00182 roll -13.857 pitch 16.900 dist 2.288 v 48 a 1183
+0.38339 dt 0.00484 roll -13.685 pitch 17.114 dist 2.542 v 50 a 999
+0.38462 dt 0.00123 roll -13.637 pitch 17.170 dist 2.602 v 51 a 903
+0.39432 dt 0.00971 roll -13.240 pitch 17.593 dist 3.009 v 48 a 563
+0.39631 dt 0.00199 roll -13.156 pitch 17.676 dist 3.078 v 45 a 533
+0.40151 dt 0.00520 roll -12.930 pitch 17.886 dist 3.239 v 43 a 475
+0.40340 dt 0.00189 roll -12.846 pitch 17.960 dist 3.290 v 42 a 488
+0.40758 dt 0.00419 roll -12.657 pitch 18.120 dist 3.391 v 42 a 447
+0.41128 dt 0.00369 roll -12.486 pitch 18.257 dist 3.462 v 41 a 512
+0.41253 dt 0.00126 roll -12.426 pitch 18.302 dist 3.482 v 40 a 565
+0.41409 dt 0.00156 roll -12.352 pitch 18.357 dist 3.503 v 40 a 618
+0.43869 dt 0.02460 roll -10.972 pitch 19.000 dist 2.770 v 37 a 1152
+0.44116 dt 0.00247 roll -10.813 pitch 19.043 dist 2.596 v 47 a 1097
+0.45765 dt 0.01649 roll -9.714 pitch 19.299 dist 1.394 v 50 a 362
+0.46200 dt 0.00435 roll -9.415 pitch 19.358 dist 1.066 v 54 a 367
+0.48544 dt 0.02344 roll -8.257 pitch 19.573 dist 0.000 v 40 a 1035
+0.50630 dt 0.02086 roll -7.708 pitch 19.038 dist 0.000 v 45 a 1646
+far 3.503 mm, tube exits 15, trip None
+1.25 ms, +-10 deg at 1 Hz: lag 18.6 to 19.1 ms, peak 3299, far 0.000
+1.25 ms, +-5 deg at 2 Hz: lag 18.6 to 19.1 ms, peak 3274, far 0.000
+1.25 ms, +-2 deg at 3 Hz: lag 18.3 to 18.7 ms, peak 3224, far 0.000
+1.25 ms, +-8 deg at 1 Hz: lag 18.5 to 18.9 ms, peak 3224, far 0.000
+1.25 ms, +-10 deg at 2 Hz: lag 47.0 to 84.7 ms, peak 3480, far 0.000
+25 ms every 40, +-10 deg at 1 Hz: lag 30.8 to 34.6 ms, peak 3327, far 0.000
+25 ms every 40, +-5 deg at 2 Hz: lag 29.8 to 34.9 ms, peak 3301, far 0.000
+25 ms every 40, +-2 deg at 3 Hz: lag 26.8 to 30.8 ms, peak 3263, far 0.000
+25 ms every 40, +-8 deg at 1 Hz: lag 29.2 to 33.4 ms, peak 3322, far 0.000
+25 ms every 40, +-10 deg at 2 Hz: lag 63.1 to 88.2 ms, peak 3480, far 0.000
+0.65 to 2.4 ms, +-10 deg at 1 Hz: lag 18.5 to 19.2 ms, peak 3323, far 0.000
+0.65 to 2.4 ms, +-5 deg at 2 Hz: lag 18.5 to 19.2 ms, peak 3294, far 0.000
+0.65 to 2.4 ms, +-2 deg at 3 Hz: lag 18.1 to 18.6 ms, peak 3244, far 0.000
+0.65 to 2.4 ms, +-8 deg at 1 Hz: lag 18.3 to 18.7 ms, peak 3300, far 0.000
+0.65 to 2.4 ms, +-10 deg at 2 Hz: lag 48.2 to 84.9 ms, peak 3479, far 0.000
+sines: ticks 413280, median 21.9 us, p99 243.3, most 1580.8
+a: ticks 30025, median 17.2 us, p99 44.3, most 130.4
+b: ticks 26070, median 19.7 us, p99 44.3, most 187.5
+jumps: ticks 89865, median 41.8 us, p99 306.5, most 639.8
