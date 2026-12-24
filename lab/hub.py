@@ -33,7 +33,10 @@ def read(file, test, keep):
     qd = np.diff(q, axis=0)[good] / dt[good, None]
     tv = np.hypot(*(np.diff(sp[:, 3:5], axis=0)[good] / dt[good, None]).T)
     tt = t[1:][good]
-    off = (tape.run_meta(doc.header).get("ball") or {}).get("off") or []
+    kept = tape.run_meta(doc.header).get("ball") or {}
+    down = next((e["t"] for e in doc.events if e.get("type") == "log" and e.get("what") == "put_down"), None)
+    t0 = (down if down is not None else t[-1]) - (kept.get("secs") or 0.0)  # the trial's clock on the ticks'
+    off = [[x[0] + t0, *x[1:]] for x in kept.get("off") or []]
     np.savez_compressed(keep, t=t[::4].astype(np.float64), pose=sp[::4, 3:5].astype(np.float32), ball=np.array([[x if x is not None else np.nan for x in q[:3]] for q in off], float) if off else np.zeros((0, 3)))
     w = (tt > tt[-1] - 14) & (tt < tt[-1] - 4) if len(tt) else []
     return {"ended": end.get("ended"), "events": dict(ev), "tilt_v": [float(np.sqrt(np.mean(tv**2))), float(np.percentile(tv, 99)), float(tv.max())],

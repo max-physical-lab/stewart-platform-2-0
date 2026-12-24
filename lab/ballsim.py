@@ -100,23 +100,3 @@ def step(s, P, waves, n0, n1, nn0, nn1, dt, m):
                 q = 1.5 - 0.5 * q
                 for i in range(3):
                     s[4 + 3 * j + i] *= q
-
-
-@numba.njit(cache=True)
-def relief(s, P, waves, dx, dy):
-    """mm/s², the relief's pull where the ball is once it has rolled on by (dx, dy)."""
-    gk, r = G / (1.0 + P[0]), P[1]
-    R = s[4:13].copy()
-    m = max(1, int(math.sqrt(dx * dx + dy * dy) / 0.2))
-    wx, wy = -dy / r / m, dx / r / m
-    for _ in range(m):
-        for j in range(3):
-            a, b, c = R[j], R[3 + j], R[6 + j]
-            a2, b2, c2 = a + wy * c, b - wx * c, c + wx * b - wy * a
-            R[j], R[3 + j], R[6 + j] = a2, b2, c2
-    p0, p1, p2 = -r * R[6], -r * R[7], -r * R[8]
-    g0 = g1 = g2 = 0.0
-    for i in range(len(waves)):
-        c = waves[i, 4] * math.sin(waves[i, 0] * p0 + waves[i, 1] * p1 + waves[i, 2] * p2 + waves[i, 3])
-        g0, g1, g2 = g0 + c * waves[i, 0], g1 + c * waves[i, 1], g2 + c * waves[i, 2]
-    return gk * (R[0] * g0 + R[1] * g1 + R[2] * g2), gk * (R[3] * g0 + R[4] * g1 + R[5] * g2)
