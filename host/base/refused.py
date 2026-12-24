@@ -19,8 +19,11 @@ JOURNAL_LATE = "journal_late"  # the job journal's disk did not take the intent 
 HOLD_ENDED = (
     "hold_ended"  # the bench hold a start was sent under ended before its install (host/session/leasing.py watch_hold)
 )
+CAL_LATE = (
+    "cal_late"  # the realtime daemon has yet to confirm the crank zeros it was told (host/served/rtrun.py cal_late)
+)
 # the refusals that pass by themselves: the same request may go a while later with nobody doing anything (host/served/idlepark.py asks again)
-PASSING = frozenset({SETPOINT_MOVED, LOOK_STALE, HOST_STALLED, START_UNDER_WAY, JOURNAL_LATE, HOLD_ENDED})
+PASSING = frozenset({SETPOINT_MOVED, LOOK_STALE, HOST_STALLED, START_UNDER_WAY, JOURNAL_LATE, HOLD_ENDED, CAL_LATE})
 
 
 class Reason(str):
