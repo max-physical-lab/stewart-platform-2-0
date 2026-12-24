@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+memory | speed off by 0.0 of 26.9 | acceleration off by 0.0 of 211.9 | ends 0.0001 0.0001
+two numbers | speed off by 5.102 of 151.2 | acceleration off by 336.12 of 1955.5 | ends 0.0999 0.0277
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+# {'took': 283, 'runs': 306}
+# not run, no time left: 71
+
+== C60@1.4 tennis trap None  (1 seeds)  rms mm of lap [1]: median (worst)
+law               -         | max  nan/ nan | rail 1/1 (1 in the start) | tilt 0 rate 0 use 0 at limit 0.00/0.00
+told              -         | max  nan/ nan | rail 1/1 (1 in the start) | tilt 0 rate 0 use 0 at limit 0.00/0.00 | gain nan % [nan, nan] better 0/0
+
+== C60@1.4 free trap None  (1 seeds)  rms mm of lap [1]: median (worst)
+law               -         | max  nan/ nan | rail 1/1 (1 in the start) | tilt 0 rate 0 use 0 at limit 0.00/0.00
+told              -         | max  nan/ nan | rail 1/1 (0 in the start) | tilt 13.1 rate 50 use 0.99 at limit 1.00/1.00 | gain nan % [nan, nan] better 0/0
+
+== F6 rand trap None  (8 seeds)  rms mm of lap [1, 2, 3, 5, 10]: median (worst)
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/lapstab.py", line 20, in <module>
+    top = [r["sets"][0][n - 1][1] for r in g if r["sets"][0][n - 1]]
+                                                ~~~~~~~~~~~~^^^^^^^
+IndexError: list index out of range
