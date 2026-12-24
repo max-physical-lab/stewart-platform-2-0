@@ -349,6 +349,7 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
     eng.last_sent = None;
     eng.accel.reset();
     eng.switch.reset();
+    let received = t;
     let mut hist = Vec::new();
     for _ in 0..2 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
@@ -371,6 +372,12 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
         out.tripped.is_none(),
         "drop tick tripped: {:?}",
         out.tripped
+    );
+    assert!(
+        (out.aim_age_s - (t - received)).abs() < 1e-9,
+        "the command followed is still the one received {} s ago: {}",
+        t - received,
+        out.aim_age_s
     );
     q_sim = out.send_q.unwrap();
     hist.push(q_sim);
