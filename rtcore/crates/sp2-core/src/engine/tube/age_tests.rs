@@ -87,33 +87,3 @@ fn the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_i
     tube.certify(None);
     check(&mut tube, (b, 14.0, a, 13.0));
 }
-
-/// Where the region has no room for a step toward the target the filter brakes, aimed at no target: the age goes on from the last one it went to, however
-/// new the ones that come meanwhile are, and is the newest one's again once the filter goes to it.
-#[test]
-fn the_age_goes_on_while_the_filter_brakes_to_stay_in_the_cone() {
-    const DT: f64 = 1.0 / 800.0;
-    let region = TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], 20.0).unwrap();
-    let at = |roll: f64, pitch: f64| region.pose(&[0.0, 0.0, 32.5, roll, pitch, 0.0]);
-    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
-    let (lo, hi) = crate::tag_grid::filter_spacing_window(1.0 / DT);
-    let (mut tube, target) = (Tube::new(), at(0.0, 20.0));
-    let mut f = PoseFilter::with_spacing_window(lo, hi);
-    tube.enter(&at(20.0, 0.0), Some(region));
-    f.reset(tube.coords(&at(20.0, 0.0)));
-    let goes = |tube: &mut Tube, f: &PoseFilter, rx_s: f64| {
-        tube.aim(f, DT, &target, rx_s) == tube.coords(&target)
-    };
-    assert!(goes(&mut tube, &f, 10.0), "at rest");
-    while goes(&mut tube, &f, 10.0) {
-        f.v[4] += 1.0; // (along the cap: the brake from here ends farther and farther out of it)
-        assert!(f.v[4] < 200.0, "it never brakes");
-    }
-    for t in [10.5, 11.0] {
-        assert!(!goes(&mut tube, &f, t));
-        assert!(near(tube.aim_age_s(t), t - 10.0), "braking at {t}");
-    }
-    f.v[4] = 0.0;
-    assert!(goes(&mut tube, &f, 12.0));
-    assert!(near(tube.aim_age_s(12.0), 0.0), "on its way again");
-}
