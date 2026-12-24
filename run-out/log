@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]'
+  a run is not counted | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_train.py::test_a_trial_installed_between_the_watchdogs_word_and_its_hold_is_on_the_same_broken_camera'
+  a failure that is no socket's is not said | fast: KILLED by 'tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]'
+  a trial's end leaves its hold on the camera | fast: KILLED by 'tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera'
+  train: a trial over a trial does not end it | fast: KILLED by 'tests/test_balance_start.py::test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance'
