@@ -127,6 +127,7 @@ def block(
         "trim": None if h.trim is None else known(h.trim),
         "trimDropped": h.trim_dropped,
         "resynced": h.resynced,
+        "unposed": h.unposed,  # camera frames whose plate pose no tick told (host/session/modes.py Balance)
     }
 
 

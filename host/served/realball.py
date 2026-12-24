@@ -78,15 +78,19 @@ def _frame_after_open(session, sensor, cold: bool) -> Frame | None:
     return f
 
 
-def _plate(session, t: float) -> tuple[np.ndarray, np.ndarray] | None:
-    """(R, origin mm) of the plate for a frame exposed at `t`: with the drives on, the pose balance reads it on (Host.belief); else as the
-    encoders last read it. None when it is not known."""
+def _plate(session, t: float) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """(R, origin mm, s to the nearest command known, 0: that pose's own) of the plate for a frame exposed at `t`: with the drives on, the pose balance
+    reads it on (Host.belief); else as the encoders last read it. None when it is not known."""
     with session.runner.lock:  # (the tick appends to the history belief reads)
-        return session.host.belief(t) if session.host.power == "on" else measured_plate(session.host)
+        if session.host.power == "on":
+            return session.host.belief(t)
+        at = measured_plate(session.host)
+    return None if at is None else (*at, 0.0)
 
 
 def ball(session) -> dict:
-    """{t (host clock, s: the exposure), age_ms, seen, px, d_px, conf, xy_mm, radius_mm, on_plate} of the ball now, or {why}."""
+    """{t (host clock, s: the exposure), age_ms, seen, px, d_px, conf, xy_mm, radius_mm, on_plate} of the ball now, or {why}. `pose_age_ms` too where the
+    daemon has not told the plate's pose of that time: how far the nearest of its ticks is that `xy_mm` is worked out from."""
     sensor = session.runner.sensor
     if sensor is None:
         return {"why": "this session has no camera"}
@@ -113,14 +117,16 @@ def ball(session) -> dict:
     reply["px"] = [round(float(v), 1) for v in f.px]
     reply["d_px"] = None if f.d_px is None else round(float(f.d_px), 1)
     reply["conf"] = None if f.conf is None else round(float(f.conf), 2)
-    if (at := _plate(session, f.t)) is None:
+    if (known := _plate(session, f.t)) is None:
         return reply | {
             "why": "the plate's pose is not known (a drive not read, or no word of its commands): no position"
         }
+    *at, to = known
+    aged = {"pose_age_ms": round(abs(to) * 1e3, 1)} if to else {}
     placed = _placed(sensor.cam, f, *at)
     if placed.get("on_plate") is False:
-        return _off_plate(session, sensor, reply, at)
-    return reply | placed
+        return _off_plate(session, sensor, reply, at) | aged
+    return reply | placed | aged
 
 
 def _off_plate(session, sensor, reply: dict, at) -> dict:

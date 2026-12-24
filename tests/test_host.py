@@ -72,7 +72,9 @@ def test_the_belief_reads_the_setpoint_the_platform_follows_late(rig_json):
         host.mode = Hold(np.array([0.0, 0, k, 0, 0, 0]))
         host.tick(k * 1e-3, m.status())
     at = host.pose_at(9.5e-3)
-    assert at is not None and at[2] == 5  # LAG (4 ms) earlier: the tick at 5 ms was in force at 5.5 ms
+    assert (
+        at is not None and at[0][2] == 5 and at[1] == 0
+    )  # LAG (4 ms) earlier: the tick at 5 ms was in force at 5.5 ms
 
 
 def test_rates_come_from_each_drives_own_reads():

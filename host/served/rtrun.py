@@ -286,7 +286,9 @@ class RtRunner:
                 with self.lock:
                     poll_sensor(self, sensor)
                 if self.log is not None:
-                    self._rises.say(self.log, "frames_unposed", self.host.unposed, self.clock.now())
+                    age = self.host.unposed_s
+                    row = {"age_ms": None if age is None else round(age * 1e3, 1)}
+                    self._rises.say(self.log, "frames_unposed", self.host.unposed, self.clock.now(), **row)
             self._sync_cal_if_changed()
             self.forward_mode()
             self._stop.wait(1.0 / SYNC_HZ)
@@ -521,7 +523,10 @@ class RtRunner:
             else:
                 self._held, self._traj, stream = None, None, mode
                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
-            new_stream, self._stream = stream is not None and stream is not self._stream, stream
+            changed, self._stream = stream is not self._stream, stream
+            new_stream = changed and stream is not None
+            if changed:
+                self.host.asked.clear()  # (the daemon follows what the last stream asked for no more)
         return mode, send_hold, pose_vec, start_mode, stream, new_stream
 
     def forward_mode(self) -> None:
@@ -539,6 +544,8 @@ class RtRunner:
         elif pose_vec is not None and not self._freeze_latch:
             # re-checked here, not only at decide time: a freeze that landed after the decision must not be thawed by this send
             client.send_pose_target(pose_vec, POSE_TTL_S)
+            with self.lock:
+                heard.ask(self.host.asked, self.clock.now(), pose_vec)
 
     def mark(self) -> tuple[int, int, int | None, dict[str, int]]:
         """The counters a run's `since` takes its share from. Its ticks are the tape's (#1528), not the telemetry snapshot's: the
