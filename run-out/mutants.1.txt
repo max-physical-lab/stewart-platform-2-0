@@ -1,0 +1,15 @@
+law-reach killed
+gen-dds killed
+gen-kick-until killed
+gen-back-way killed
+gen-last killed
+gen-round killed
+tab-every killed
+tab-speed killed
+play-told killed
+mark-void killed
+prec-sort killed
+prec-least killed
+prec-median killed
+report-order killed
+14 of 14 killed; left: []
