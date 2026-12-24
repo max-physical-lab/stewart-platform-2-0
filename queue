@@ -445,18 +445,8 @@ cz1-p45 cmd cloud/cz1-probe cz1-p45 sh tools/cz1.sh probe p4_or_p5
 cz1-m1 cmd cloud/cz1-probe cz1-m1 sh tools/cz1.sh mut key-hold any-loss-raises heard-clears-all waits-30s home-not-gated install-not-gated
 cz1-m2 cmd cloud/cz1-probe cz1-m2 sh tools/cz1.sh mut admission-not-gated recovery-forwarded go-sent-again only-idle-holds code-renamed mode-before-zeros
 ilc-1 cmd cloud/ilc-lab ilc-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/laps.py lab/j1.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl -v > $OUT/table.txt 2>&1; tail -5 $OUT/err
-pv1-told cmd cloud/pv1-probe pv1-told PYTHONPATH=.:pv1 uv run python pv1/p1.py > $OUT/out.txt 2>&1; cat $OUT/out.txt
 pv1-est cmd cloud/pv1-probe pv1-est PYTHONPATH=.:pv1 uv run python pv1/p4.py > $OUT/out.txt 2>&1; cat $OUT/out.txt
 pv1-ev1 cmd cloud/pv1-probe pv1-ev1 PYTHONPATH=.:pv1 uv run python pv1/p3.py held,railed,carried,left > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-ev2 cmd cloud/pv1-probe pv1-ev2 PYTHONPATH=.:pv1 uv run python pv1/p3.py pushed,blinded > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-rnd1 cmd cloud/pv1-probe pv1-rnd1 PYTHONPATH=.:pv1 uv run python pv1/p2.py 1,2,3,4,5,6,7,8 > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-rnd2 cmd cloud/pv1-probe pv1-rnd2 PYTHONPATH=.:pv1 uv run python pv1/p2.py 9,10,11,12,13,14,15,16,17 > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-mut0 cmd cloud/pv1-probe pv1-mut0 uv run python pv1/mutants.py 0 3 > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-mut1 cmd cloud/pv1-probe pv1-mut1 uv run python pv1/mutants.py 1 3 > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-mut2 cmd cloud/pv1-probe pv1-mut2 uv run python pv1/mutants.py 2 3 > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-fullA cmd cloud/pv1-probe pv1-fullA PYTHONPATH=.:pv1 uv run python pv1/full.py '[["F4",0,"tennis","kick",8,400],["F4",1,"tennis","kick",8,400],["F8",0,"tennis","kick",8,400],["F8",1,"tennis","kick",8,400],["F8",2,"tennis","kick",8,600],["F8",3,"tennis","kick",8,600]]' > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-fullB cmd cloud/pv1-probe pv1-fullB PYTHONPATH=.:pv1 uv run python pv1/full.py '[["F8",0,"rand","kick",8,400],["F8",1,"rand","kick",8,400],["F8",2,"rand","kick",8,400],["F8",3,"rand","kick",8,400],["F14",4,"rand","kick",8,300],["F14",5,"rand","kick",8,300]]' > $OUT/out.txt 2>&1; cat $OUT/out.txt
-pv1-fullC cmd cloud/pv1-probe pv1-fullC PYTHONPATH=.:pv1 uv run python pv1/full.py '[["F8",0,"tennis","end",9.3,0],["F14",0,"tennis","end",9.3,0],["F14",1,"tennis","end",8.7,0],["F8",0,"rand","end",9.3,0],["F14",3,"rand","end",9.3,0],["F17",0,"tennis","end",9.3,0]]' > $OUT/out.txt 2>&1; cat $OUT/out.txt
 ilc-2 cmd cloud/ilc-lab ilc-2 export SP2_NO_JOBDESK="cloud session: no jobdesk"; nproc > $OUT/table.txt; uv run python lab/selfcheck.py >> $OUT/table.txt 2>&1; uv run python lab/laps.py lab/j2.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl >> $OUT/table.txt 2>&1; tail -5 $OUT/err
 let2a cmd cloud/law-edge-t2 let2a export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in balance_held pointplan kfkernel balancer repo_rules estimate; do sh tools/test-one.sh tests/test_$t.py > $OUT/$t.txt 2>&1; echo $t $? >> $OUT/rc.txt; done; npm run lint > $OUT/lint.txt 2>&1; echo lint $? >> $OUT/rc.txt
 let2b cmd cloud/law-edge-t2 let2b export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in ballplay balance_target ball_push ballgate; do sh tools/test-one.sh tests/test_$t.py > $OUT/$t.txt 2>&1; echo $t $? >> $OUT/rc.txt; done
