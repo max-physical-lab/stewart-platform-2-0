@@ -110,6 +110,7 @@ class VisionSensor:
         self.checked, self.turn = -np.inf, 0  # source s of the last look at a spot, and which is next
         self.n = dict(frames=0, found=0, acquire=0, track=0, dropped_queue=0, dropped_driver=0, reanchored=0)
         self.ms: deque[float] = deque(maxlen=1000)  # detection wall ms
+        self.cpu_ms: deque[float] = deque(maxlen=1000)  # of those, what this thread was on a core for
         self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s
         self.period: deque[float] = deque(maxlen=1000)  # spacing of the stamps, s
         self.conf: deque[float] = deque(maxlen=1000)
@@ -251,21 +252,13 @@ class VisionSensor:
         self.stamp = "driver" if driver else "host"
         t_src = g.t_capture if g.t_capture is not None else g.t_recv
         t = t_src + self.offset - self.stamp_lag
-        if self.last_cap is not None:
-            dt = t_src - self.last_cap
-            with self.lock:  # (every statistic is written under the lock `report` reads them under)
-                self.period.append(dt)
-                if len(self.period) > 20 and dt > 1.5 * float(np.median(self.period)):
-                    self.n["dropped_driver"] += max(int(round(dt / float(np.median(self.period)))) - 1, 1)
-        self.last_cap = t_src
-        t0 = time.perf_counter()
+        dt, self.last_cap = None if self.last_cap is None else t_src - self.last_cap, t_src
+        t0, c0 = time.perf_counter(), time.thread_time()
         gray = self.last_image = _gray(g)
         dec = self.decoys(t) if self.decoys is not None else None
         prior = self._prior(t)
         det = self.detector.detect(gray, prior, dec, self.spots)
-        took = (time.perf_counter() - t0) * 1e3
-        with self.lock:
-            self.ms.append(took)
+        took, ran = (time.perf_counter() - t0) * 1e3, (time.thread_time() - c0) * 1e3
         ready = g.t_recv + self.offset if self.source.virtual else self._now()
         t = min(
             max(t, self.last_t), ready
@@ -281,8 +274,14 @@ class VisionSensor:
         if self.probe is not None:
             self.probe(gray, f, g)
         self._forget_gone(t_src, gray, dec)
-        with self.lock:
+        with self.lock:  # (all of a frame at once: vision/camd_seconds.py takes the last n of each list for n frames)
             self.n["frames"] += 1
+            if dt is not None:
+                self.period.append(dt)
+                if len(self.period) > 20 and dt > 1.5 * float(np.median(self.period)):
+                    self.n["dropped_driver"] += max(int(round(dt / float(np.median(self.period)))) - 1, 1)
+            self.ms.append(took)
+            self.cpu_ms.append(ran)
             self.lat.append(ready - t)
             if told is not None:
                 self.n["found"] += 1
