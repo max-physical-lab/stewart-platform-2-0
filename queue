@@ -18,6 +18,7 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+en-3 cmd cloud/served-joined5 en-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-3.sh
 lf-mut4 cmd land-faster-proof lf-mut4 uv run python mut7.py
 crl-join-stub cmd cloud/cr-life-m crl-join-stub sh crl/run.sh 4 tests/test_camera_life.py
 crl-join-emu cmd cloud/cr-life-m crl-join-emu sh crl/run.sh 4 tests/test_camera_life_emu.py
