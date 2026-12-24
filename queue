@@ -1,3 +1,4 @@
+tb-lint2 cmd train-balance tb-lint2 npm run lint
 path-base cmd three-modes path-base export SP2_NO_JOBDESK='cloud session: no jobdesk'; for f in test_client_runs test_felix_recover test_repo_rules test_delivery_version test_agentbench_coverage test_park_fault test_balance_score_emu test_verbs; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; echo "$f rc $?"; done
 path-reds cmd mode-path path-reds export SP2_NO_JOBDESK='cloud session: no jobdesk'; for f in test_client_runs test_felix_recover test_repo_rules test_delivery_version test_agentbench_coverage test_park_fault test_balance_score_emu test_verbs test_balltests; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; echo "$f rc $?"; done
 t1225e-1 shard train-1225 1 2
