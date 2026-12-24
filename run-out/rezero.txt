@@ -1,0 +1,59 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F.................                                                     [100%]
+=================================== FAILURES ===================================
+__ test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration ___
+
+s = <host.served.realsession.Session object at 0x7f848322f620>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-0/test_rezero_while_off_and_stop0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f848322bce0>
+
+    def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(s, tmp_path, monkeypatch):
+        monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+        wait_booted(s)  # booted: off
+        assert s.machine.status().state == "off"
+        before = s.machine.status().q.copy()
+        truth = before + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
+        out = rezero.rezero(s, truth, [0, 1, 4])
+        s.clock.sleep(0.3)
+        now = s.machine.status().q
+        read = now + s.calib.zero_error
+        assert np.allclose(read[[0, 1, 4]], truth[[0, 1, 4]], atol=1e-3)  # they read what they were told
+        assert np.allclose(now[[2, 3, 5]], before[[2, 3, 5]], atol=1e-6)  # the others did not change
+        assert s.machine.msg.cfg == s.machine.expect == s.calib.config().crc  # the G474 holds the new turns
+        saved = C.load(tmp_path / "cal.json")
+        assert saved.turns == s.calib.turns and saved.zero == s.calib.zero and out["legs"] == [0, 1, 4]
+        assert saved.rev == 2 and [e.rev for e in CalStore(tmp_path / "cal.json").history()] == [
+            1,
+            2,
+        ]  # begin, then commit
+        assert s.host.cal is not None and np.allclose(s.host.cal, s.calib.zero_error)
+        rezero.rezero(
+            s, before, [0, 1, 4]
+        )  # back to the pose the platform really has (a pose of the rig: Enable needs one)
+        s.clock.sleep(0.3)
+        assert np.allclose((s.machine.status().q + s.calib.zero_error)[[0, 1, 4]], before[[0, 1, 4]], atol=1e-3)
+        now = s.machine.status().q
+        assert s.machine.zeros_unverified is not None  # a re-zero's zeros wait for a still (host/calrun/zerocheck.py)
+        _verify_zeros(s, monkeypatch)
+        with sent_with_status(s) as sent:
+            s.drive_power("enable")  # holds where it is: in the new frame, no leg is sent anywhere
+            s.clock.sleep(2.0)
+        assert s.machine.status().state == "on" and s.runner.failed is None
+        on = [(q, r) for q, r, state in sent if state == "on"]
+>       assert len(on) > 100 and max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert (1553 > 100 and np.float64(0.13801518897525966) < np.float64(0.008726646259971648))
+E        +  where 1553 = len([(array([-0.11164507, -0.00891626, -0.00350783, -0.00325485, -0.11245991,\n        0.00148756]), array([-0.11164504, -0...      0.11643873]), array([-0.11164504, -0.00891626,  0.10809771, -0.14127004, -0.11245997,\n        0.11643873])), ...])
+E        +  and   np.float64(0.13801518897525966) = max(<generator object test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration.<locals>.<genexpr> at 0x7f847c12ce40>)
+E        +  and   np.float64(0.008726646259971648) = <ufunc 'radians'>(0.5)
+E        +    where <ufunc 'radians'> = np.radians
+
+tests/test_rezero.py:153: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-24T16:56:54.317+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+=========================== short test summary info ============================
+FAILED tests/test_rezero.py::test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration
+1 failed, 19 passed in 21.73s
