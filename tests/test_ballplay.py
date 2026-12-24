@@ -131,6 +131,19 @@ def test_a_path_begins_when_the_ball_has_rested_at_home_and_the_ball_follows_it_
     assert b.law.path is None and off[-1] < 2.0
 
 
+def test_the_filter_is_told_the_balls_resistance_on_a_path_and_nowhere_else(rig_json):
+    b = Bench(rig_json, drag=113.0)
+    p = program("F4", 0)
+    told = played(b, p)
+    b.run(START_S, lambda: bool(told))
+    assert b.bal.est.told == 0.0
+    b.run(p.secs - 3.0)
+    assert b.bal.est.told == b.bal.est.roll == pytest.approx(113.0, rel=0.25)
+    b.law.set_target((60.0, 0.0))
+    b.run(0.2)
+    assert b.bal.est.roll > 80.0 and b.bal.est.told == 0.0
+
+
 def test_a_push_off_the_path_is_told_as_the_ball_leaves_it_and_the_law_brings_it_back(rig_json):
     b = Bench(rig_json)
     test = next(f"F{n}" for n, x in enumerate(LEVELS["F"], 1) if isinstance(x, Follow) and x.do == "push")
