@@ -130,16 +130,16 @@ def append_index(hdir: Path, row: dict, *, fsync: bool = True) -> None:
 
 
 def read_log(path: Path) -> list[dict]:
-    """The rows of the append-only log `path`, in order; a line cut by a crash is left out. OSError when it cannot be read (missing: none)."""
+    """The rows of the append-only log `path`, in order; a line that is no JSON (cut by a crash, a bad byte in it) is left out. OSError when it cannot be read (missing: none)."""
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = path.read_bytes().splitlines()  # (each line decoded on its own, by json.loads)
     except FileNotFoundError:
         return []
     rows = []
     for ln in lines:
         try:
             row = json.loads(ln)
-        except ValueError:  # (a line cut by a crash)
+        except ValueError:  # (a UnicodeDecodeError is one)
             continue
         if isinstance(row, dict):
             rows.append(row)
