@@ -18,6 +18,9 @@ def camd_name(record: str) -> str:
     return re.sub(r"[^a-z0-9_-]", "-", record.lower())[:40]
 
 
+_FILMING = threading.Lock()  # a film's, from its record to its stop: camd films one run at a time and refuses a second
+
+
 class Video:
     def __init__(self, record: str, seconds: float):
         self.name, self._over = camd_name(record), threading.Event()
@@ -46,7 +49,10 @@ class Video:
         return True
 
     def _run(self, seconds: float) -> None:
-        if not self._post("record", name=self.name, mode="video", seconds=seconds):
-            return  # (not ours: no stop, which would end another's)
-        if self._over.wait(seconds):  # (not waited out: camd ends it by itself at `seconds`)
-            self._post("stop", mode="video")
+        with _FILMING:  # (a run that takes another's place starts its film as that one's is being stopped)
+            if self._over.is_set():
+                return  # (over before its turn came: the lock is no queue, so its blip could also fall after a later run's film)
+            if not self._post("record", name=self.name, mode="video", seconds=seconds):
+                return  # (not ours: no stop, which would end another's)
+            if self._over.wait(seconds):  # (not waited out: camd ends it by itself at `seconds`)
+                self._post("stop", mode="video")
