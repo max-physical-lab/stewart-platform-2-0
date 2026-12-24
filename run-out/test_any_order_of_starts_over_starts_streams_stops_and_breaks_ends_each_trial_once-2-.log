@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+train seed 2: untold [], the last started t502
+train seed 2: 252 started, ended {'a stream took its place': 29, 'a balance trial took its place': 98, 'the camera stopped': 86, 'stopped': 39}, refused {'camera: camd closed the socket: the trial is not run': 92, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 8}, opened 178
+.
+1 passed in 22.64s
