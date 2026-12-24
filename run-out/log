@@ -1,0 +1,67 @@
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+    Finished `release` profile [optimized] target(s) in 3.91s
+     Running tests/cone_ball.rs (rtcore/target/release/build/sp2-core/0c942a1b47aff27a/out/cone_ball-0c942a1b47aff27a)
+
+running 4 tests
+test the_stream_that_once_left_the_ball_stays_in_it ... FAILED
+test eight_edge_patterns_stay_in_the_ball ... ok
+test targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball ... ok
+test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball ... ok
+
+failures:
+
+---- the_stream_that_once_left_the_ball_stays_in_it stdout ----
+found: 3.523 mm, 3202 deg/s^2
+
+thread 'the_stream_that_once_left_the_ball_stays_in_it' (24342) panicked at crates/sp2-core/tests/cone_ball.rs:70:5:
+found: 3.523 mm off the cone
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_stream_that_once_left_the_ball_stays_in_it
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.25s
+
+error: test failed, to rerun pass `-p sp2-core --test cone_ball`
+     Running tests/trim_ramp.rs (rtcore/target/release/build/sp2-core/a7d481996d420e7f/out/trim_ramp-a7d481996d420e7f)
+
+running 5 tests
+test a_gap_moves_the_trim_and_the_switch_as_the_longest_tick_does ... ok
+test the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps ... FAILED
+test the_trim_and_the_switch_go_on_by_the_time_that_passed ... FAILED
+test the_ramp_does_not_pass_a_target_that_stays ... ok
+test a_trim_that_moves_under_a_balance_stays_in_its_share ... FAILED
+
+failures:
+
+---- the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps stdout ----
+
+thread 'the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps' (24349) panicked at crates/sp2-core/tests/trim_ramp.rs:38:13:
+step 74: went at 0.003001706669581564, said 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_trim_and_the_switch_go_on_by_the_time_that_passed stdout ----
+
+thread 'the_trim_and_the_switch_go_on_by_the_time_that_passed' (24350) panicked at crates/sp2-core/tests/trim_ramp.rs:87:9:
+trim at 0.01602932396859196: 184.57338999494257 deg/s^2
+
+---- a_trim_that_moves_under_a_balance_stays_in_its_share stdout ----
+
+thread 'a_trim_that_moves_under_a_balance_stays_in_its_share' (24347) panicked at crates/sp2-core/tests/common/cone_bench.rs:151:9:
+tripped: Some(Accel { leg: 5, accel_deg_s2: 5477.609803790206, t: 2.647149004485727 })
+
+
+failures:
+    a_trim_that_moves_under_a_balance_stays_in_its_share
+    the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps
+    the_trim_and_the_switch_go_on_by_the_time_that_passed
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p sp2-core --test trim_ramp`
+error: 2 targets failed:
+    `-p sp2-core --test cone_ball`
+    `-p sp2-core --test trim_ramp`
