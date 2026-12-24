@@ -183,6 +183,55 @@ static void a_diagnosis_whose_fault_was_left_before_it_went_up_goes_up_once(void
     CHECK(healths(2 * FW_DIAG_AGAIN) == 0);
 }
 
+/* ---- a CONFIG of another wiring (here another working current) starts the core over (fw_config.c) ---- */
+static bool config(int ma) {
+    static const uint8_t addr[FW_N] = {1, 2, 3, 4, 5, 6};
+    static const int8_t sign[FW_N] = {1, 1, 1, 1, 1, 1};
+    static const int16_t turns[FW_N];
+    uint16_t current[FW_N];
+    for (int i = 0; i < FW_N; i++) current[i] = (uint16_t)ma;
+    return fw_config(&r.a.core, r.a.core.now, addr, sign, turns, current);
+}
+
+static void diagnosed(void) { /* a follow fault out of ON, its diagnosis over at once */
+    fw_t *f = &r.a.core;
+    f->state = FW_ON;
+    fw_fail_defer(f, "leg 2: a test cause", LEG);
+    fw_diag_end(f, LEG, DE_COMPLETE);
+}
+
+static void released(void) { /* off, and nothing left to carry out: a CONFIG is taken */
+    fw_t *f = &r.a.core;
+    f->state = FW_OFF;
+    f->ndue = f->nctl = 0;
+}
+
+static void a_diagnosis_after_a_config_goes_up_like_any_other(void) {
+    ua_start(FW_RESET_POWER, false);
+    CHECK(config(1000));
+    for (int k = 1; k <= 2; k++) {
+        diagnosed();
+        CHECK(r.a.core.dg.n == k); /* (counted since boot) */
+        CHECK(healths(1) == 1);
+        released();
+        CHECK(healths(1) == 0);
+        CHECK(config(1000 + k));
+    }
+}
+
+static void a_diagnosis_still_to_go_up_outlives_a_config(void) {
+    uint8_t was[FW_WIRE_OUT], is[FW_WIRE_OUT];
+    ua_start(FW_RESET_POWER, false);
+    CHECK(config(1000));
+    diagnosed();
+    size_t n = fw_wire_fdiag(was, &r.a.core.dg);
+    released();
+    CHECK(config(1001));
+    CHECK(fw_wire_fdiag(is, &r.a.core.dg) == n && memcmp(was, is, n) == 0);
+    CHECK(healths(1) == 1);
+    CHECK(healths(2 * FW_DIAG_AGAIN) == 0);
+}
+
 void ut_diag_record(void) {
     every_register_is_kept_with_its_bytes_and_its_times();
     an_unanswered_register_is_told_from_one_that_was_never_sent();
@@ -191,4 +240,6 @@ void ut_diag_record(void) {
     the_app_sends_a_diagnosis_when_it_is_over_and_the_port_takes_it();
     the_app_sends_it_again_once_a_second_while_the_fault_stands();
     a_diagnosis_whose_fault_was_left_before_it_went_up_goes_up_once();
+    a_diagnosis_after_a_config_goes_up_like_any_other();
+    a_diagnosis_still_to_go_up_outlives_a_config();
 }
