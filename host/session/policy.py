@@ -68,7 +68,7 @@ def _admit_driver(live, msg, page, kind: str, policy: Policy):
     k = msg["type"]
     if k == "hold":  # moves nothing either: whose the bench is (host/session/leasing.py)
         return _no(live, msg, page, kind, why) if (why := leasing.admit_hold(live, msg, page)) else "claimed"
-    if why := leasing.held_refusal(live, msg, page, policy):
+    if why := leasing.held_refusal(live, msg, leasing.names_hold(live, page), policy):
         return _no(live, msg, page, kind, why)
     if (
         k == "claim"

@@ -1,5 +1,5 @@
 """#1122 (#1109): a drive command that waited in the hub's inbox with no command running is refused, not run late, and one that waited behind a
-running command (or is urgent) is not; a start a `mode idle` came after (certifying or queued) is not run either."""
+running command (or only ends something) is not; a start a `mode idle` came after (certifying or queued) is not run either."""
 
 from __future__ import annotations
 
@@ -47,14 +47,35 @@ def test_time_spent_running_another_command_is_not_waiting():
     assert w.refusal(second, POLICY) == ""
 
 
-def test_an_urgent_command_and_a_non_drive_are_never_stale():
+@pytest.mark.parametrize(
+    "msg",
+    [
+        STOP,
+        {"type": "power", "action": "release"},
+        {"type": "power", "action": "motor", "state": "off"},
+        {"type": "mode", "mode": "idle"},
+        {"type": "script", "action": "pause"},
+        {"type": "calrun", "action": "job.stop"},
+        {"type": "ping"},
+    ],
+    ids=lambda m: " ".join(m.values()),
+)
+def test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale(msg):
+    """Refused for its age, a Hold leaves what it was sent to end running."""
     clock = ManualClock(100.0)
     w = Waiting(clock)
-    read = {"type": "ping"}
-    w.queued(STOP)
-    w.queued(read)
+    w.queued(msg, POLICY)
     clock.t += 30.0
-    assert w.refusal(STOP, POLICY) == "" and w.refusal(read, POLICY) == ""
+    assert w.refusal(msg, POLICY) == ""
+
+
+def test_a_follow_off_is_run_though_a_hold_came_after_it():
+    """A hold makes the starts before it moot, and turning Follow off is none: Follow would stay on."""
+    w = Waiting(ManualClock(100.0))
+    off, on = ({"type": "calrun", "action": "vision.follow", "on": x} for x in (False, True))
+    for m in (off, on, {"type": "mode", "mode": "idle"}):
+        w.queued(m, POLICY)
+    assert w.refusal(off, POLICY) == "" and w.refusal(on, POLICY) == "superseded by mode idle: not run"
 
 
 def test_a_dropped_command_leaves_nothing_behind():
