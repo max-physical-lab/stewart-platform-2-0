@@ -422,16 +422,18 @@ def refuse_second_tap(live, rec) -> None:
         )
 
 
-def _player(live, mode: Balance, tr: Trial, meter: Meter) -> ballplay.Play:
+def _player(live, mode: Balance, tr: Trial, meter: Meter, rig: dict) -> ballplay.Play:
     """The player of the trial's test in the running Balance: its orders are logged as `target`'s are (bench/ballrun.py reads both), a push also in the
     meter, and the trial's clock and meter begin where the program does (in the tick, so under the runner's lock)."""
+    from hw.camera import camera_fps  # lazy: defers numba (here the Balance's own camera has loaded it)
+
     test = tr.test
     assert test is not None and isinstance(mode.policy, Targets)  # (`_start`: ballplay.check)
-    log = live.session.log
+    log, fps = live.session.log, camera_fps(rig)
 
     def start(t: float) -> None:
         live.trials.trial = begun = tr.begin(t)
-        live.trials.meter = fresh = Meter(begun, meter.home, meter.cap_deg)
+        live.trials.meter = fresh = Meter(begun, meter.home, meter.cap_deg, fps)
         mode.on_sight = fresh.see
         log.add("ball_test", test=test.test, seed=test.seed, start_s=begun.start_s)
 
@@ -459,7 +461,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         if isinstance(h.mode, Balance):
             h.mode.on_sight = meter.see
             if req.test is not None:
-                h.mode.play = _player(live, h.mode, tr, meter)
+                h.mode.play = _player(live, h.mode, tr, meter, plant.rig)
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.trials.trial, live.trials.meter = tr, meter

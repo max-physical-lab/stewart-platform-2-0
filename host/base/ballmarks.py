@@ -186,6 +186,16 @@ def precision_said(of: list[dict[str, Any]]) -> str:
     return "rms off the path " + ", ".join(said)
 
 
+def stretch(p: Program, f: dict[str, Any]) -> tuple[float, float]:
+    """(from, to) s of the program that the failure `f` is about. A point not kept and a ball not back from a push: from that order to the next one. At
+    the rail, and farthest off a path: the BACK_S up to it, in which a law that works puts a ball right again."""
+    at = f["at_s"]
+    if f["why"] in ("rail", "off"):
+        return at - BACK_S, at
+    orders = [m[0] for m in p.targets] if p.path is None else [k.at - k.over for k in p.path.kicks]
+    return at, min((t for t in orders if t > at), default=p.secs)
+
+
 def last_order(p: Program, at: float) -> dict[str, Any]:
     """What the program had asked last by `at` s, and how long before (`told_s`); empty: nothing yet."""
     path = p.path
