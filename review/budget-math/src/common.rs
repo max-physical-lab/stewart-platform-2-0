@@ -221,6 +221,7 @@ fn run(fam: &str, seed: u64, rig: Rig, trace: bool) -> End {
                 let p: P = std::array::from_fn(|i| lv[i] + room * rm[i] * if jumpy { fj[i] } else { (TAU * (fr[i] * t + ph[i])).sin() });
                 if rig.ik.solve(&p, None, None).is_ok() { last_ok = p; } last_ok
             } else if fam == "law" { if t >= law_next { law_next = t + r.r(0.02, 0.25); let a = r.n() * TAU; law_a = (1500.0 * a.cos(), 1500.0 * a.sin()); if r.n() < 0.3 { law_a = (0.0, 0.0); } } let h = 1.0 / 120.0; law_v.0 += law_a.0 * h; law_v.1 += law_a.1 * h; let n = law_v.0.hypot(law_v.1); if n > 52.0 { law_v.0 *= 52.0 / n; law_v.1 *= 52.0 / n; } law_x.0 += law_v.0 * h; law_x.1 += law_v.1 * h; let l = (law_x.0.to_radians().cos() * law_x.1.to_radians().cos()).acos().to_degrees(); if l > rig.cap { let k = rig.cap / l * (1.0 - 1e-9); law_x = (law_x.0 * k, law_x.1 * k); } rig.tilted(law_x.0, law_x.1) } else { let (tg, f) = cone.at(t, &x, dt.max(1.0 / 120.0), &mut r, now_rig.cap); fast = f; now_rig.tilted(tg.0, tg.1) };
+            if trace { let c = b.tube.coords(&p); println!("target {:.5} off the cone {:.4} mm; plate {:.4} mm", b.t - t0, b.rig.region().dist(&c), b.rig.region().dist(&b.tube.coords(&b.eng.setpoint))); }
             b.send(p);
         }
         dt = gaps.next(&mut r, fast);
