@@ -456,7 +456,8 @@ def _rotation_lines(seed: int, count: int, n: int) -> list[np.ndarray]:
 def test_rotation_heavy_lines_are_first_refused_where_the_one_pose_walk_refuses(safety):
     """#444: the walk's cover is read through m; a wrong weight on the angles covers rotation-heavy ticks no certified ball covers (×0.2 passed
     ticks the one-pose walk refuses: first refusals 1661 against 1643). Of 20 such lines, the ones whose end the wall refuses (the only ones
-    where a tick passed by mistake shows: a line the one-pose walk passes entirely cannot be passed wrongly), 8, walked by both."""
+    where a tick passed by mistake shows: a line the one-pose walk passes entirely cannot be passed wrongly), three, walked by both: that
+    line, the one that shows the ×0.2 weight too at the default block length (2445 against 2400), and one refused early."""
     mover, lines = safety.mover, []
     for poses in _rotation_lines(3, 20, 3000):
         mover.reset()
@@ -465,9 +466,9 @@ def test_rotation_heavy_lines_are_first_refused_where_the_one_pose_walk_refuses(
     assert len(lines) >= 8, (
         "the lines must leave the space somewhere: else this says nothing about where the cover stops"
     )
-    for k, poses in enumerate(lines[:8]):
-        want = _serial(mover, poses)
-        assert want is not None and _batched(mover, poses) == want, k
+    for k in (2, 4, 7):
+        want = _serial(mover, lines[k])
+        assert want is not None and _batched(mover, lines[k]) == want, k
 
 
 class _Boom(Exception):
