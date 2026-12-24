@@ -82,6 +82,11 @@ class ControlSpec:
         0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
     )
     plan_v: float = 1000.0  # mm/s: the ball's speed on the way
+    soft: float = 0.0  # LAB: how much of the feedback goes once the ball has stayed near its place
+    soft_mm: float = 12.0  # LAB: near: |e + soft_t v| within this
+    soft_t: float = 0.1
+    soft_s: float = 0.5  # LAB: s of staying until all of `soft` is gone
+    soft_tau: float = 1.0  # LAB: s, how slowly the bias is then followed
 
 
 def overrides(text: str) -> dict[str, float]:
@@ -254,6 +259,7 @@ class Balancer:
         self.way_t0, self.way_due = 0.0, True  # (due: planned at the next tick, _way)
         self.walked: PointPlan | Path | None = None  # the last to end, until the next, a ball lost or a reset
         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
+        self.near, self.b_slow, self.dt = 0.0, np.zeros(2), 0.0  # LAB
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
@@ -316,9 +322,17 @@ class Balancer:
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
+        g, sp = 1.0, self.spec
+        if sp.soft > 0:
+            q = e + sp.soft_t * est["vel"]
+            self.near = min(self.near + self.dt, sp.soft_s) if way is None and math.hypot(q[0], q[1]) < sp.soft_mm else max(self.near - 10 * self.dt, 0.0)
+            part = self.near / sp.soft_s
+            g = 1.0 - sp.soft * part
+            self.b_slow = b.copy() if part <= 0 else self.b_slow + (b - self.b_slow) * min(1.0, self.dt / (sp.soft_tau * part))
+            b = self.b_slow
         if way is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
-        u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
+        u = f2 - b - (g * K[0] * e + g * K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
         return _clip(u, self.a_cap)
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
@@ -327,6 +341,7 @@ class Balancer:
             raise RuntimeError("Balancer: not bound to a crank (bound) nor shaped: it has no rate bound to run within")
         dt = 0.0 if self.t is None else max(t - self.t, 0.0)
         self.t = t
+        self.dt = dt
         h = min(dt, 1 / self.omega)
         r = self.rate_at(math.hypot(self.a[0], self.a[1]), h)
         if not est["ok"] and (self.path is None or t - self.way_t0 > self.path.duration):
