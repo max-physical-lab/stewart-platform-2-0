@@ -1,0 +1,19 @@
+6
+rc=0 48s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-1-
+rc=0 48s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-2-
+rc=0 50s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-0-
+rc=0 49s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-4-
+rc=0 50s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-3-
+rc=1 49s test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home-5-
+== prints
+STORM seed=0 openings=21 fast=13 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=1 openings=16 fast=10 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=2 openings=14 fast=8 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=3 openings=28 fast=19 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=4 openings=17 fast=10 errs=[] n_errs=0 slow=[] n_slow=0
+STORM seed=5 openings=27 fast=18 errs=['19 frames in 0.5 s, profile ball, live, None'] n_errs=1 slow=[] n_slow=0
+== failures
+E       AssertionError: assert (1 == 1 and None is None and not ['19 frames in 0.5 s, profile ball, live, None'])
+E        +  where 1 = <test_beat_life.Device object at 0x7f22e09ec980>.most
+E        +  and   None = <vision.camd.Camd object at 0x7f22e09ecad0>.dead
+E        +    where <vision.camd.Camd object at 0x7f22e09ecad0> = namespace(d=<vision.camd.Camd object at 0x7f22e09ecad0>, path='/tmp/tmphpgcnr5d/camd.sock', srv=<vision.camd_uds.UdsServer object at 0x7f22e09ed550>, dev=<test_beat_life.Device object at 0x7f22e09ec980>, url='http://127.0.0.1:46481').d

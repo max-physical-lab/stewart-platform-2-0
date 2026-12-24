@@ -1,0 +1,115 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+STORM seed=5 openings=27 fast=18 errs=['19 frames in 0.5 s, profile ball, live, None'] n_errs=1 slow=[] n_slow=0
+F
+=================================== FAILURES ===================================
+____ test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[5] _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f22e09d83e0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-155/test_any_order_of_trials_looks0')
+seed = 5
+
+    @pytest.mark.parametrize("seed", range(6))
+    def test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home(monkeypatch, tmp_path, seed):
+        r = random.Random(seed)
+        dice = random.Random(seed + 100)
+        dev = Device((0.25, 0.2), (dice.random() < 0.5 for _ in itertools.count()))
+        c = serve(monkeypatch, tmp_path, dev, http=True)
+        until, slow, errs = time.monotonic() + 45, [], []
+    
+        def trials(r):
+            s = hub(c.path)
+            while time.monotonic() < until:
+                hold = s.hold()
+                if r.random() < 0.5:
+                    time.sleep(r.uniform(0, 2.0))
+                elif (why := s.wait_ready()) is not None:
+                    errs.append(why)
+                else:
+                    n = s.frames
+                    time.sleep(0.5)
+                    if s.frames - n < 20 or c.d.profile != "ball":
+                        errs.append(f"{s.frames - n} frames in 0.5 s, profile {c.d.profile}, {s.state}, {s.fault}")
+                hold.release()
+                time.sleep(r.choice([0, 0, r.uniform(0, 1.5)]))
+            s.over.set()
+            s.close()
+    
+        def reads():
+            while time.monotonic() < until:
+                for p in ("/status", "/detections?wait=0.02", "/snap"):
+                    dt, code, _ = get(c.url + p)
+                    if dt > (1.6 if p == "/snap" else 0.6) or code != 200:
+                        slow.append((p, round(dt, 2), code))
+                time.sleep(0.05)
+    
+        def dies(r):
+            """Subscribers that ask and are gone at once, or half way through their line."""
+            while time.monotonic() < until:
+                x = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                x.connect(c.path)
+                line = json.dumps({"op": "subscribe", "head": "ball", "spec": {}, "f": 650.0, "center": [640, 480], "stamp_lag": 0.0, "queue": 16}).encode() + b"\n"
+                x.sendall(line[: r.choice([10, len(line)])])
+                time.sleep(r.choice([0, 0.1, 0.5]))
+                x.close()
+                time.sleep(r.uniform(0.2, 3))
+    
+        ts = [threading.Thread(target=trials, args=(random.Random(r.random()),)) for _ in range(2)]
+        ts += [threading.Thread(target=reads), threading.Thread(target=dies, args=(random.Random(r.random()),))]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        ok, how = quiet(c, 20.0)
+        print(f"STORM seed={seed} openings={dev.all} fast={dev.fast} errs={errs[:5]} n_errs={len(errs)} slow={slow[:5]} n_slow={len(slow)}")
+        assert ok, how
+>       assert dev.most == 1 and c.d.dead is None and not errs and not slow
+E       AssertionError: assert (1 == 1 and None is None and not ['19 frames in 0.5 s, profile ball, live, None'])
+E        +  where 1 = <test_beat_life.Device object at 0x7f22e09ec980>.most
+E        +  and   None = <vision.camd.Camd object at 0x7f22e09ecad0>.dead
+E        +    where <vision.camd.Camd object at 0x7f22e09ecad0> = namespace(d=<vision.camd.Camd object at 0x7f22e09ecad0>, path='/tmp/tmphpgcnr5d/camd.sock', srv=<vision.camd_uds.UdsServer object at 0x7f22e09ed550>, dev=<test_beat_life.Device object at 0x7f22e09ec980>, url='http://127.0.0.1:46481').d
+
+tests/test_beat_life.py:332: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  vision.camd:jsonlog.py:44 the camera's frames come in bunches (macOS's USB driver, #1999; opening 4): used as it is, with holes of about 45 ms
+=============================== warnings summary ===============================
+tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[5]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread uds
+  
+  Traceback (most recent call last):
+    File "/home/user/stewart-platform-2-0/vision/camd_uds.py", line 64, in _client
+      req = json.loads(rd.readline() or b"{}")
+    File "/usr/local/lib/python3.13/json/__init__.py", line 352, in loads
+      return _default_decoder.decode(s)
+             ~~~~~~~~~~~~~~~~~~~~~~~^^^
+    File "/usr/local/lib/python3.13/json/decoder.py", line 345, in decode
+      obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+                 ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.13/json/decoder.py", line 361, in raw_decode
+      obj, end = self.scan_once(s, idx)
+                 ~~~~~~~~~~~~~~^^^^^^^^
+  json.decoder.JSONDecodeError: Unterminated string starting at: line 1 column 8 (char 7)
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/vision/camd_uds.py", line 66, in _client
+      return send(conn, {"op": "error", "why": "not JSON"})
+    File "/home/user/stewart-platform-2-0/vision/lines.py", line 10, in send
+      conn.sendall((json.dumps(msg) + "\n").encode())
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  BrokenPipeError: [Errno 32] Broken pipe
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_beat_life.py::test_any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[5]
+1 failed, 1 warning in 48.45s
