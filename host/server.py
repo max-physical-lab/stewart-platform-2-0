@@ -34,7 +34,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from host import jsonlog
-from host.base import heap, threadqos
+from host.base import heap
 from host.base.buildid import BUILD
 from aiohttp import web
 from hwc.serve import gzipped
@@ -52,7 +52,7 @@ from host.rtclient import env as rtenv
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
 from host.contract import verbs
-from core import paths
+from core import paths, threadqos
 from .served import reallive
 from host.rules.opening import Opening
 from core.rig import rig_of
