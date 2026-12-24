@@ -147,6 +147,13 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
         (0.25, 3, 62.5)
     );
     assert_eq!(back.fw, 0x9902_286B);
+    let longer = [bytes.as_slice(), &[0; 4]].concat();
+    assert_eq!(TelemetrySnapshot::from_bytes(&longer), None);
+    assert_eq!(
+        TelemetrySnapshot::from_bytes(&bytes[..TELEMETRY_BYTES - 4]),
+        None,
+        "sp2.rt/16's frame, without the firmware id"
+    );
 }
 
 /// The golden names the protocol the daemon speaks: a layout change that forgets `PROTOCOL` (the ping reply the host refuses another by,
