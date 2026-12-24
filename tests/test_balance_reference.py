@@ -1,19 +1,20 @@
 """control/reference.py Path and control/balancer.py set_path: a path's derivatives, its start and end at rest, its limits, and the law that follows it and
 leaves it (an ideal plate: the ball's acceleration is the law's own state)."""
 
+import dataclasses
 import inspect
+import json
 import math
 
 import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
-from control.reference import SHAPES, Infeasible, Path, check, path
+from control.reference import SHAPES, Infeasible, Path, asks, check, path
 from core.angle import DEG
 from core.units import G_MM
 
 PIVOT = (0.0, 0.0, 60.0)
-CAPS = {"a_cap": 1369.0, "w_cap": 12000.0}
 
 
 def of(
@@ -22,9 +23,17 @@ def of(
     return path(shape, size, lap, ramp, duration, **kw)
 
 
-@pytest.mark.parametrize("shape", list(SHAPES))
-def test_a_paths_speed_and_acceleration_are_those_of_its_position(shape):
-    p, h = of(shape, seed=3, turn=0.7), 1e-5
+HANDLED = {
+    "back": of("figure8").back(4.0, 1.0),
+    "stop": of("irregular", seed=3).stop(4.0, 5.0, 0.8),
+    "change": of("circle").change(4.0, 1.2, of("figure8").terms, 3.0).back(6.0, 0.5),
+    "kick": of("circle").kick(4.0, 1.0, 120.0, -50.0).kick(6.0, 0.6, 0.0, 90.0),
+}
+
+
+@pytest.mark.parametrize("p", [*(of(x, seed=3, turn=0.7) for x in SHAPES), *HANDLED.values()], ids=[*SHAPES, *HANDLED])
+def test_a_paths_speed_and_acceleration_are_those_of_its_position(p):
+    h = 1e-5
     t = np.linspace(0.05, 8.95, 200)  # growing, at its size and shrinking
     (r, v, a), (rp, vp, _), (rm, vm, _) = p.at(t), p.at(t + h), p.at(t - h)
     assert np.abs((rp - rm) / (2 * h) - v).max() < 1e-4 and np.abs((vp - vm) / (2 * h) - a).max() < 1e-3
@@ -82,18 +91,93 @@ def test_what_makes_no_path_is_refused(bad, match):
         of(**bad)
 
 
+def test_a_path_taken_back_goes_the_way_it_came():
+    p = of("figure8").back(4.0, 1.0)
+    for d in (0.5, 1.0, 1.4):
+        assert np.allclose(p.at(4.0 + d)[0], of("figure8").at(4.0 - d)[0], atol=1e-3)
+        assert np.allclose(p.at(4.0 + d)[1], -of("figure8").at(4.0 - d)[1], atol=1e-2)
+    assert np.array_equal(p.at(3.49)[0], of("figure8").at(3.49)[0])
+
+
+def test_a_path_stopped_rests_where_it_was_and_goes_on_from_there():
+    p, whole = of("figure8").stop(4.0, 5.5, 0.6), of("figure8")
+    for t in (4.31, 4.75, 5.19):
+        assert np.allclose(p.at(t)[0], whole.at(4.0)[0], atol=1e-3) and np.allclose(p.at(t)[1:], 0.0, atol=1e-6)
+    for t in (5.81, 6.4):
+        assert all(np.allclose(a, b, atol=1e-2) for a, b in zip(p.at(t), whole.at(t - 1.5), strict=True))
+
+
+def test_a_path_changed_goes_over_to_the_other_curve():
+    p, other = of("circle").change(4.0, 1.0, of("figure8").terms, 3.0), of("figure8", lap=3.0)
+    assert np.array_equal(p.at(3.49)[0], of("circle").at(3.49)[0]) and np.allclose(p.at(4.51)[0], other.at(4.51)[0])
+    assert np.allclose(p.at(4.0)[0], (of("circle").at(4.0)[0] + other.at(4.0)[0]) / 2)
+
+
+def test_a_kick_is_a_run_up_that_leaves_the_path_at_its_speed():
+    p, plain = of("circle").kick(5.0, 1.0, 120.0, -50.0), of("circle")
+    t = np.linspace(0.0, 9.0, 901)
+    off = p.at(t)[0] - plain.at(t)[0]
+    assert not off[(t <= 4.0) | (t >= 5.0)].any(), "the path itself goes on without it"
+    way = off @ np.array([120.0, -50.0]) / 130.0
+    assert way[(t > 4.0) & (t < 5.0)].max() < 0.0 and way.min() == pytest.approx(-20.7, abs=0.1), "a run-up from behind"
+    now = [a - b for a, b in zip(p.at(5.0 - 1e-9), plain.at(5.0 - 1e-9), strict=True)]
+    assert np.allclose(now[:2], [[0.0, 0.0], [120.0, -50.0]], atol=1e-3) and np.allclose(now[2], 0.0, atol=1e-2)
+    assert np.array_equal(p.at(t, kicked=False)[0], plain.at(t)[0])
+
+
+@pytest.mark.parametrize("name", list(HANDLED))
+def test_a_handled_path_is_read_back_from_its_tape(name):
+    kept = json.loads(json.dumps(dataclasses.asdict(HANDLED[name])))
+    assert Path.from_dict(kept) == HANDLED[name]
+
+
+def test_a_path_kept_before_it_could_be_handled_is_read_back():
+    kept = dataclasses.asdict(of())
+    assert Path.from_dict({k: v for k, v in kept.items() if k not in ("changes", "kicks")}) == of()
+
+
 def test_check_refuses_a_path_the_plate_cannot_give_with_the_numbers():
-    ok = check(of(), **CAPS)
+    most = asks(of())
     steady = (2 * math.pi / 2.5) ** 2 * 40.0  # ω²R, the acceleration of the full-size circle
-    assert steady <= ok["accel"] <= 1.25 * steady and ok["reach"] == pytest.approx(40.0, abs=0.01)
+    assert steady <= most["accel"] <= 1.25 * steady and most["reach"] == pytest.approx(40.0, abs=0.01)
+    assert most["speed"] == pytest.approx(math.sqrt(steady * 40.0), rel=0.15)
+    check(of(), 1369.0, 40.0)
     with pytest.raises(Infeasible, match=r"asks 2\d\d\d mm/s² of acceleration, more than the tilt cap gives \(1369\)"):
-        check(of(size=60.0, lap=1.0), **CAPS)
-    with pytest.raises(Infeasible, match=r"mm/s³ of jerk, more than the plate's tilt rate gives \(500\)"):
-        check(of(), a_cap=1369.0, w_cap=500.0)
-    with pytest.raises(Infeasible, match=r"mm/s⁴ of jerk rate, .* tilt acceleration gives \(1000\)"):
-        check(of(), **CAPS, dw=1000.0)
-    with pytest.raises(Infeasible, match=r"asks 40 mm from the centre, past the reach \(30\)"):
-        check(of(), **CAPS, reach=30.0)
+        check(of(size=60.0, lap=1.0), 1369.0, 100.0)
+    with pytest.raises(Infeasible, match=r"asks 40 mm from the centre, past the reach \(39\.98\)"):
+        check(of(), 1369.0, 39.98)
+
+
+def test_check_refuses_a_path_that_is_no_number():
+    with pytest.raises(Infeasible, match="asks nan mm"):
+        check(of().kick(4.0, 1.0, math.nan, 0.0), 1369.0, 100.0)
+
+
+@pytest.mark.parametrize("over", [-1.0, 0.0, 1e-4, 0.039, math.nan])
+def test_a_handling_too_short_for_the_check_to_see_is_no_path(over):
+    with pytest.raises(ValueError, match="over at least 0.04 s"):
+        of().change(4.0007, over, ((0, 30.0, 30.0),), 2.5)
+    with pytest.raises(ValueError, match="over at least 0.04 s"):
+        of().kick(4.0007, over, 400.0, 0.0)
+
+
+@pytest.mark.parametrize("at", [-0.1, 9.1, math.nan])
+def test_a_handling_that_is_not_on_the_path_is_refused(at):
+    with pytest.raises(ValueError, match="on the path"):
+        of().change(at, 0.8, ((0, 30.0, 30.0),), 2.5)
+    with pytest.raises(ValueError, match="on the path"):
+        of().kick(at, 0.8, 100.0, 0.0)
+
+
+def test_the_check_sees_the_most_that_the_shortest_handling_asks():
+    for p in (of().change(4.0007, 0.04, ((0, 30.0, 30.0),), 2.5), of().kick(4.0007, 0.04, 400.0, 0.0)):
+        most = np.hypot(*p.at(np.linspace(3.95, 4.05, 20001))[2].T).max()
+        assert asks(p)["accel"] == pytest.approx(most, rel=0.02)
+
+
+def test_a_curve_that_is_no_finite_number_is_refused_wherever_it_comes_on_the_path():
+    with pytest.raises(ValueError, match="finite"):
+        of().change(4.0, 1.0, ((1, math.nan, 0.0),), 2.0)
 
 
 def _law(k: float = 0.4, plan: float = 0.5) -> Balancer:
@@ -139,6 +223,30 @@ def test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there(shape, lap):
     plate.run(12.5)
     assert law.path is None and law.way is None and np.array_equal(law.goal(plate.t), (0.0, 0.0))
     assert math.hypot(*plate.p) < 0.5 and math.hypot(*plate.v) < 2.0
+
+
+@pytest.mark.parametrize("name", ["back", "stop", "change"])
+def test_the_law_takes_the_ball_along_a_path_that_is_handled(name):
+    p = {
+        "back": of(lap=4.0).back(4.0, 1.5),
+        "stop": of(lap=4.0).stop(4.0, 5.5, 1.5),
+        "change": of(lap=4.0).change(4.0, 1.5, of("figure8").terms, 5.0),
+    }[name]
+    law = _law()
+    plate = Plate(law)
+    law.set_path(p, 0.0)
+    assert plate.run(9.0).max() < 1.5
+
+
+def test_a_kick_leaves_the_law_to_bring_the_ball_back_to_its_path():
+    law = _law()
+    plate = Plate(law)
+    p = of(lap=4.0).kick(5.0, 1.2, 80.0, 0.0)
+    law.set_path(p, 0.0)
+    plate.run(5.0)
+    assert (plate.v - p.at(5.0)[1])[0] == pytest.approx(80.0, rel=0.1) and math.dist(plate.p, p.at(5.0)[0]) < 3.0
+    off = plate.run(8.0)
+    assert 5.0 < off.max() < 25.0 and off[1200:].max() < 1.0
 
 
 def test_the_law_leads_the_path_by_what_the_drives_lag():
@@ -258,13 +366,9 @@ def test_a_paths_check_by_the_law_is_against_its_own_limits():
     for bad, match in ((of(size=60.0, lap=1.0), "acceleration"), (of(size=101.0, lap=8.0), "reach")):
         with pytest.raises(Infeasible, match=match):
             law.check_path(bad, reach=100.0)
-    for omega, w_cap, match in (
-        (15.0, 500.0, r"tilt rate gives \(500\)"),
-        (0.1, 5000.0, r"tilt acceleration gives \(1000\)"),
-    ):
-        law.shape(omega, w_cap)
-        with pytest.raises(Infeasible, match=match):
-            law.check_path(of(), reach=100.0)
+    law.shape(15.0, 100.0)
+    # past its rate, not refused: the plate keeps to it, and the ball falls behind
+    law.check_path(of(), reach=100.0)
 
 
 def test_the_law_is_led_by_one_way_and_following_has_no_switch():
