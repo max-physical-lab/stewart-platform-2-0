@@ -99,6 +99,20 @@ def test_a_pause_on_the_way_home_holds_there_and_a_run_starts_where_it_is_instal
     assert run.elapsed(t) > 0
 
 
+def test_a_run_asks_for_the_table_s_pose_to_the_bit():
+    """What the host sends is the script at the run's clock about home, not a copy resampled on the way (what the daemon makes of it:
+    tests/test_routine_emu.py)."""
+    home = np.array([0.1, -0.2, 32.5, 0.3, 0.0, 0.7])
+    run, still = ScriptRun("sway", AtHome(home), 14.249634486), SimpleNamespace(setpoint=home)
+    t = 14.249634486
+    while not run.over(t):
+        t += 0.0051
+        asked = run.pose(t, still)
+        at = min(t - 14.249634486, run.script.duration)
+        assert run.elapsed(t) == pytest.approx(at, abs=1e-9)
+        assert np.array_equal(asked, home + run.script.trajectory(run.elapsed(t)))
+
+
 def played(command, pause=()):
     """`sway` run from home at 200 looks a second; `command(t, asks)` is where the machine's setpoint is, from what was asked so far. -> the run"""
     run, host, asks = (
