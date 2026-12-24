@@ -2,8 +2,8 @@
 //   node tests/scene_hash.mjs <assets dir> tests/fixtures/scene_cases.json  ->  ["<sha256>", …]
 // The model as loaded, then after each of the cases (a pose and the joints the host solved for it), is placed by this
 // machine's page code (hwc's organize and drawing, rig.js) without a GPU, and every node of the scene is hashed:
-// its name (a batch: its parts), visibility and the 16 bytes-exact doubles of its matrix. The same script ran
-// on the code before the move to hwc (origin/main 25a84a75): the digests are the same.
+// its name (a batch: its parts), visibility and the 16 elements of its matrix, each to 1e-9 (mm, or a cosine). V8's sines are not the same bits
+// on ARM and x86: 10 of these 73 440 elements differ, by 7e-15 at most.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
@@ -33,7 +33,7 @@ function digest() {
   const walk = (o, path) => {
     const label = o.userData?.batch ? `batch:${o.userData.ids.join(',')}` : `${path}/${o.name}`;
     h.update(`${label}|${o.visible}|`);
-    h.update(Buffer.from(new Float64Array(o.matrix.elements).buffer));
+    h.update(o.matrix.elements.map((x) => Math.round(x * 1e9)).join());
     for (const c of o.children) walk(c, label);
   };
   walk(scene, '');
