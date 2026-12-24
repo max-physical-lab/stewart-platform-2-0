@@ -1,0 +1,3 @@
+test_balance_score_emu rc=0 2 passed in 57.48s
+test_balltest_emu rc=0 4 passed in 218.08s (0:03:38)
+test_run_replaced_emu rc=0 5 passed in 156.90s (0:02:36)
