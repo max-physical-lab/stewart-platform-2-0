@@ -1,0 +1,327 @@
+{
+ "commit": "9f94b885122fb4d9c338ea41ac2ff0ab5ac98f02",
+ "files": {
+  "tests/test_admission.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 91.9,
+   "skipped": 0
+  },
+  "tests/test_assets_fresh.py": {
+   "ran": 30,
+   "rc": 0,
+   "s": 11.0,
+   "skipped": 0
+  },
+  "tests/test_balance_plant.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 89.7,
+   "skipped": 0
+  },
+  "tests/test_bank.py": {
+   "ran": 22,
+   "rc": 0,
+   "s": 83.4,
+   "skipped": 0
+  },
+  "tests/test_calgeom.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.5,
+   "skipped": 0
+  },
+  "tests/test_calstore.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_camera_authority.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_certify_watch.py": {
+   "ran": 17,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_client_ladder.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 74.8,
+   "skipped": 0
+  },
+  "tests/test_cmachine.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 39.8,
+   "skipped": 0
+  },
+  "tests/test_crank_install_choke.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.8,
+   "skipped": 0
+  },
+  "tests/test_decomp.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 9.6,
+   "skipped": 0
+  },
+  "tests/test_durable.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 5.1,
+   "skipped": 0
+  },
+  "tests/test_emu_stall_deaf.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_envvars.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 1.8,
+   "skipped": 0
+  },
+  "tests/test_felix_state.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 1.4,
+   "skipped": 0
+  },
+  "tests/test_fw_pins.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_g474c_scenarios.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 29.7,
+   "skipped": 0
+  },
+  "tests/test_handler_registry.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_host_chatter.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 12.7,
+   "skipped": 0
+  },
+  "tests/test_hubenv.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 1.4,
+   "skipped": 0
+  },
+  "tests/test_ident_turns.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_imuid.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 83.6,
+   "skipped": 0
+  },
+  "tests/test_jobrec_unreadable.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 1.3,
+   "skipped": 0
+  },
+  "tests/test_lane_place.py": {
+   "ran": 21,
+   "rc": 1,
+   "s": 10.1,
+   "skipped": 0,
+   "tail": "............F........                                                    [100%]\n=================================== FAILURES ===================================\n________ test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing ________\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-22/test_felix_run_goes_to_the_mac0')\n\n    def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):\n        b = Box(tmp_path)\n        r = felix_run(b, \"-i\", \"design/out/nope.json\", \"2\", \"HEAD\", \"true\")\n        assert (\n            r.returncode == 2 and \"no such file\" in r.stderr and sshes(b) == []\n        )  # before anything is started on the other Mac\n        r = felix_run(b, \"-i\", \"../x\", \"2\", \"HEAD\", \"true\")\n        assert r.returncode == 2 and sshes(b) == []\n        marker = tmp_path / \"started\"\n        r = felix_run(b, \"2\", \"HEAD\", \"true\", SP2_RUN_STARTED=str(marker))\n        assert r.returncode == 69 and not marker.exists()  # failed before the job: tools/run.sh runs it here\n        calls = sshes(b)\n        assert (\n            calls\n            and all(FELIX in c for c in calls)\n            and any(\"origin +refs/heads/main:refs/remotes/origin/main\" in c for c in calls)\n            and not any(\"FETCH_HEAD\" in c for c in calls)\n        )  # felix: its main is fast-forwarded from origin by name, never FETCH_HEAD\n        (tmp_path / \"ssh-calls\").unlink()\n        r = felix_run(b, \"2\", \"HEAD\", \"true\", SP2_REMOTE=\"oscar\", SP2_RUN_STARTED=str(marker))\n        calls = sshes(b)\n>       assert r.returncode == 69 and calls and all(OSCAR in c for c in calls), calls\nE       AssertionError: ['-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o ControlMaster=auto -o Co...fd2c22df1f8-30836' '0d3a2a91fbd02ec1fe1d8e8121ed4fd2c22df1f8-30836' 'project/max-physical-lab/stewart-platform-2-0'\nE         \"]\nE       assert (69 == 69 and ['-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o ControlMaster=auto -o Co...fd2c22df1f8-30836' '0d3a2a91fbd02ec1fe1d8e8121ed4fd2c22df1f8-30836' 'project/max-physical-lab/stewart-platform-2-0'\\n\"] and False)\nE        +  where 69 = CompletedProcess(args=['sh', '/home/user/stewart-platform-2-0/tools/felix-run.sh', '2', 'HEAD', 'true'], returncode=69, stdout='', stderr='felix-run: 0d3a2a9 could not be fetched on oscar (not on the other repo or origin?)\\nTerminated\\n').returncode\nE        +  and   False = all(<generator object test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing.<locals>.<genexpr> at 0x7f954a728fb0>)\n\ntests/test_lane_place.py:201: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_lane_place.py::test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing\n1 failed, 20 passed in 9.39s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_live_session_fresh.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 4.2,
+   "skipped": 0
+  },
+  "tests/test_mechanics_doc.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_move_end_verdict.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_one_implementation.py": {
+   "ran": 95,
+   "rc": 0,
+   "s": 6.5,
+   "skipped": 0
+  },
+  "tests/test_platform_enable_command_path.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.6,
+   "skipped": 0
+  },
+  "tests/test_private_reach_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_readhist_clock.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 1.4,
+   "skipped": 0
+  },
+  "tests/test_real_move.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 104.8,
+   "skipped": 0
+  },
+  "tests/test_realbuild_notready.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_realwall.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_recovery_watch.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_repo_rules.py": {
+   "ran": 23,
+   "rc": 1,
+   "s": 8.1,
+   "skipped": 0,
+   "tail": "F......................                                                  [100%]\n=================================== FAILURES ===================================\n________________________ test_module_sizes_only_shrink _________________________\n\n    def test_module_sizes_only_shrink() -> None:\n        \"\"\"Rule 2's ratchet: no module is newly over its limit (400 AST statements for .py, 500 code lines otherwise),\n        none grows past its baseline count, and a baselined counting that lowered (or a module that dropped under the\n        limit, or vanished) fails until its baseline entry follows the code down. Success prints nothing.\"\"\"\n        suffixes = (\".py\", \".js\", \".mjs\", \".c\", \".h\", \".rs\", \".sh\")\n        files = tracked(*suffixes)\n        assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), (\n            \"git ls-files found no file of some kind\"\n        )\n        over = {f: size for f in files if (size := _module_size(f))[0] > size[1]}\n        baseline = json.loads(SIZE_BASELINE.read_text())\n        grew, shrank, stale = _size_ratchet(over, baseline)\n>       assert not grew, \"large modules (split by responsibility, rule 2; never a class into mixins to fit): \" + \"; \".join(\n            grew\n        )\nE       AssertionError: large modules (split by responsibility, rule 2; never a class into mixins to fit): tests/test_recalibrate.py (409>400, baseline none): split by responsibility (rule 2)\nE       assert not ['tests/test_recalibrate.py (409>400, baseline none): split by responsibility (rule 2)']\n\ntests/test_repo_rules.py:99: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_repo_rules.py::test_module_sizes_only_shrink - AssertionErr...\n1 failed, 22 passed in 7.04s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_rotation_alarm.py": {
+   "ran": 36,
+   "rc": 0,
+   "s": 14.0,
+   "skipped": 0
+  },
+  "tests/test_rtclient_config_ref.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 4.0,
+   "skipped": 0
+  },
+  "tests/test_rtcore_contract.py": {
+   "ran": 43,
+   "rc": 0,
+   "s": 13.8,
+   "skipped": 2
+  },
+  "tests/test_sag_settled.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 9.9,
+   "skipped": 0
+  },
+  "tests/test_session_ready.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 25.4,
+   "skipped": 0
+  },
+  "tests/test_sim_restart_enable_emu.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 132.4,
+   "skipped": 0
+  },
+  "tests/test_space_box_pivot.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 11.6,
+   "skipped": 0
+  },
+  "tests/test_space_ratios.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 4.2,
+   "skipped": 0
+  },
+  "tests/test_stepper.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 52.3,
+   "skipped": 0
+  },
+  "tests/test_stopnote.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 17.9,
+   "skipped": 0
+  },
+  "tests/test_suppression_gate.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 1.4,
+   "skipped": 0
+  },
+  "tests/test_timeout_order.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 1.2,
+   "skipped": 0
+  },
+  "tests/test_uvc.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 1.4,
+   "skipped": 0
+  },
+  "tests/test_visioncal_proof.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_web_fk.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_zero_lock_hold.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 49.7,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
