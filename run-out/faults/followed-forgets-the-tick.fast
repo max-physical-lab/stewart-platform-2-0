@@ -1,0 +1,17 @@
+..........F
+=================================== FAILURES ===================================
+E   AssertionError: 3
+    assert ((array([1., 1., 1., 1., 1., 1.]), -0.00374999999999992) is not None and -0.00374999999999992 == -0.00375 ± 3.7e-09
+      
+      comparison failed
+      Obtained: -0.00374999999999992
+      Expected: -0.00375 ± 3.7e-09 and np.float64(1.8152037176325941) < 0.005)
+     +  where np.float64(1.8152037176325941) = <built-in method max of numpy.ndarray object at 0x7f8b69fba5b0>()
+     +    where <built-in method max of numpy.ndarray object at 0x7f8b69fba5b0> = array([1.81520372, 1.81520372, 1.81520372, 1.81520372, 1.81520372,\n       1.81520372]).max
+     +      where array([1.81520372, 1.81520372, 1.81520372, 1.81520372, 1.81520372,\n       1.81520372]) = <ufunc 'absolute'>((array([1., 1., 1., 1., 1., 1.]) - 2.815203717632594))
+     +        where <ufunc 'absolute'> = np.abs
+/home/user/stewart-platform-2-0/tests/test_heard.py:108: AssertionError: 3
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was 2 deg off]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 10 passed in 3.90s

@@ -1,0 +1,10 @@
+........................................................................ [ 32%]
+........................................................................ [ 64%]
+.F
+=================================== FAILURES ===================================
+E   TypeError: cannot unpack non-iterable NoneType object
+/home/user/stewart-platform-2-0/host/served/realball.py:124: TypeError: cannot unpack non-iterable NoneType object
+=========================== short test summary info ============================
+FAILED tests/test_sense_ball.py::test_sense_says_why_there_is_no_position_where_the_plates_pose_is_not_known
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 145 passed in 9.40s

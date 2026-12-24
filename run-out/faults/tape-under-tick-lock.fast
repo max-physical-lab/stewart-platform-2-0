@@ -1,0 +1,11 @@
+..............................F
+=================================== FAILURES ===================================
+E   assert not True
+     +  where True = _waits_for(<unlocked _thread.RLock object owner=0 count=0 at 0x7f6473789980>, <function test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop.<locals>.<lambda> at 0x7f646d7d3880>)
+     +    where <unlocked _thread.RLock object owner=0 count=0 at 0x7f6473789980> = <host.served.rtrun.RtRunner object at 0x7f646d7bf110>.lock
+     +      where <host.served.rtrun.RtRunner object at 0x7f646d7bf110> = <test_plate_pose_history.Daemon object at 0x7f646d7cc830>.runner
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:321: assert not True
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 30 passed in 4.70s

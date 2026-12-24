@@ -1,0 +1,13 @@
+...........................F
+=================================== FAILURES ===================================
+E   assert (True and np.float64(24.624999999995097) == 39.62499999999203 ± 4.0e-05
+     +  where True = isinstance(<host.session.brake.Brake object at 0x7fa0e5bcb450>, Brake)
+      
+      comparison failed
+      Obtained: 24.624999999995097
+      Expected: 39.62499999999203 ± 4.0e-05)
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:261: assert (True and np.float64(24.624999999995097) == 39.62499999999203 ± 4.0e-05
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_a_stop_of_a_move_that_speeds_up_brakes_from_the_speed_it_had_last
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 27 passed in 3.75s

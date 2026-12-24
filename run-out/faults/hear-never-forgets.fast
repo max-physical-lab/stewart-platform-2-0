@@ -1,0 +1,8 @@
+..F
+=================================== FAILURES ===================================
+E   assert 1.3487500000000001 < 1.00125
+/home/user/stewart-platform-2-0/tests/test_heard.py:55: assert 1.3487500000000001 < 1.00125
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 2 passed in 3.50s

@@ -1,0 +1,10 @@
+...................F
+=================================== FAILURES ===================================
+E   assert not deque([(5.02, array([ 0.,  0., 30.,  0.,  4.,  0.])), (5.0249999999999995, array([ 0.        ,  0.        , 30.       ...)), (5.034999999999999, array([ 0.        ,  0.        , 30.        ,  0.74952526,  3.929149  ,\n        0.        ]))])
+     +  where deque([(5.02, array([ 0.,  0., 30.,  0.,  4.,  0.])), (5.0249999999999995, array([ 0.        ,  0.        , 30.       ...)), (5.034999999999999, array([ 0.        ,  0.        , 30.        ,  0.74952526,  3.929149  ,\n        0.        ]))]) = <host.session.host.Host object at 0x7fcaa2be0190>.asked
+     +    where <host.session.host.Host object at 0x7fcaa2be0190> = <host.served.rtrun.RtRunner object at 0x7fcaa2be02d0>.host
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:189: assert not deque([(5.02, array([ 0.,  0., 30.,  0.,  4.,  0.])), (5.0249999999999995, array([ 0.        ,  0.        , 30.       ...)), (5.034999999999999, array([ 0.        ,  0.        , 30.        ,  0.74952526,  3.929149  ,\n        0.        ]))])
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 19 passed in 3.60s

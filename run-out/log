@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+passed   (none) [fast] 
+CAUGHT   hear-never-forgets [fast] tests/test_heard.py::test_the_history_is_the_last_that_many_seconds_and_the_tick_then_in_force
+CAUGHT   heard-short [fast] tests/test_plate_pose_history.py::test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed
+CAUGHT   hear-appends [fast] tests/test_heard.py::test_whatever_the_order_ticks_come_in_the_history_is_the_same
+CAUGHT   tape-under-tick-lock [fast] tests/test_plate_pose_history.py::test_the_ticks_change_hands_under_the_locks_and_the_link_never_waits_for_the_runners_loop
+CAUGHT   at-old-after-last [fast] tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it
+CAUGHT   brake-first-and-last [fast] tests/test_plate_pose_history.py::test_a_stop_of_a_move_that_speeds_up_brakes_from_the_speed_it_had_last
+CAUGHT   at-hole-misses-its-end [fast] tests/test_heard.py::test_in_a_hole_the_plate_went_straight_and_the_nearest_end_is_said[16]
+CAUGHT   followed-forgets-the-tick [fast] tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it
+CAUGHT   ask-forgets-early [fast] tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes
+CAUGHT   ask-cleared-only-by-a-new-stream [fast] tests/test_plate_pose_history.py::test_what_one_stream_sent_the_daemon_is_kept_as_asked_and_a_pose_a_stop_held_back_is_not
+CAUGHT   told-crashes [fast] tests/test_balance_heard.py::test_the_ball_is_read_on_the_plate_of_the_frames_own_time
+CAUGHT   blur-never [fast] tests/test_balance_heard.py::test_the_filter_is_told_how_far_off_a_reading_may_be_where_no_tick_tells_the_pose[the
+CAUGHT   ball-no-pose-crash [fast] tests/test_sense_ball.py::test_sense_says_why_there_is_no_position_where_the_plates_pose_is_not_known
+CAUGHT   blur-unused [fast] tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames

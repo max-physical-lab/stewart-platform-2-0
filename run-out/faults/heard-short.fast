@@ -1,0 +1,9 @@
+.......................F
+=================================== FAILURES ===================================
+E   assert 0.91189309639903 < (1.1 * 0.06283185307179587)
+     +  where 0.91189309639903 = max(<generator object test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed.<locals>.<genexpr> at 0x7f5313fe3220>)
+/home/user/stewart-platform-2-0/tests/test_plate_pose_history.py:211: assert 0.91189309639903 < (1.1 * 0.06283185307179587)
+=========================== short test summary info ============================
+FAILED tests/test_plate_pose_history.py::test_after_the_runner_was_held_up_the_history_is_the_last_of_what_it_missed
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 23 passed in 3.62s
