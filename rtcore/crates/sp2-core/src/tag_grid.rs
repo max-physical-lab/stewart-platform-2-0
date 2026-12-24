@@ -1,25 +1,23 @@
 //! What the board reads of the tag spacing, and the one crank-acceleration budget every producer of crank angles plans under.
 //!
 //! The board (`accel_check`, `firmware/g474/core/fw_admit.c`) takes `v = dq / dt` over each TARGET's tag spacing and reads
-//! `|v2 - v1| / ((dt + dt_prev) / 2)` against `FW_ACCEL_LIM`. A producer that steps its velocity by `a * dt` per tag (the pose filter's
-//! semi-implicit Euler step: `v += a dt; x += v dt`) is read at `a * 2 rho / (1 + rho)`, `rho = dt / dt_prev`: its own acceleration when the
-//! spacing is steady, twice that when a spacing grows without bound. So the acceleration a step may plan is capped by the ratio of the spacing
-//! to the one before it (`a_cap`), and the cap leaves room for what the filter does not plan: the trim and switch ramps and the host's f32.
+//! `|v2 - v1| / ((dt + dt_prev) / 2)` against `FW_ACCEL_LIM`. Of angles that are samples of one path that reading is a mean of the path's own
+//! acceleration over the two spacings (the second divided difference; the weights are positive and sum to one), so it is never over the most
+//! the path was planned at, whatever the spacings are. The pose filter sends such samples (`engine/modes.rs` `shed`, `propose`). (A producer that steps its
+//! velocity instead, `v += a dt; x += v dt`, is read at `a * 2 rho / (1 + rho)`, `rho = dt / dt_prev`: twice `a` when a spacing grows without bound.)
 //!
 //! `A_G` is that budget, the single owner of the number: `firmware/g474/test/ut_accel_spacing.c` derives it the same way on the firmware side
 //! and asserts the board does not fault at it with every term at its worst (`budget_a_g`); `a_g_is_the_firmwares_derivation` below pins the two
 //! to one value. The filter must be the LAST stage on the crank angles with the ramps after it: a filter in pose space adds the inverse
-//! kinematics' own curvature (`Jdot qdot`) as a fourth term. `PoseFilter` shares `A_G` among the pose axes by fixed Jacobian gains
-//! (`engine/modes.rs`, `QDD_BUDGET`), which are an estimate, not a bound (#1515); `engine/crank_check.rs` takes the board's own reading of the
-//! cranks before each step.
+//! kinematics' own curvature (`Jdot qdot`) as a fourth term. `PoseFilter` shares `A_G` among the pose axes by Jacobian gains (`engine/modes.rs`), which
+//! are an estimate, not a bound (#1515); `engine/crank_check.rs` takes the board's own reading of the cranks before each step.
 
 use crate::fw_cfg::{PLAY_DT, Q_HI_EVEN, Q_LO_EVEN};
 use crate::safety::accel::{A_LIM, A_TRIM};
 
 /// The longest span the pose filter steps in one tick (`PoseFilter::step`, `brake`), the top of the spacing window `filter_spacing_window`
-/// gives it: a longer gap is stepped this much and counted (`PoseFilter::spacing_violations`). The margin a stop keeps from its target scales
-/// with it (`PoseFilter::need`), so it costs peak speed and settling time; the budget hardly does (`a_cap_at` falls to half of `A_G` as the
-/// ratio grows, 2254 deg/s^2 at 25 ms / 0.624 ms).
+/// gives it: a longer gap is stepped this much and counted (`PoseFilter::spacing_violations`). A stop costs nothing for it (`PoseFilter::need`); the
+/// budget hardly does (`a_cap_at` falls to half of `A_G` as the ratio grows, 2254 deg/s^2 at 25 ms / 0.624 ms).
 ///
 /// Derived from the daemon's measured tag spacing (max-physical-lab/stewart-platform-2-0#1495, contract-review's table): the longest the
 /// daemon wrote was 22.9 ms (SIM, 20 spinners, 60 s hold, job 33837; 14.2 ms unloaded, p99.99 4.26 ms); 25 ms is that plus about 10 %. The
@@ -39,10 +37,10 @@ pub const LATE_REBASE_FRACTION: f64 = 0.5;
 /// What the µs wire does to a tag: it rounds it to a whole microsecond, so a spacing may read up to this much under the one planned.
 const TAG_ROUNDING_S: f64 = 1e-6;
 
-/// The window `[least, greatest]` (s) the spacing of the pose filter's steps lies in for a loop at `rate_hz`, the one declaration the bound of
-/// `PoseFilter::need` is proved for (`engine/modes.rs`): the least is the loop's pacing floor (`LATE_REBASE_FRACTION` of a period, less the
+/// The window `[least, greatest]` (s) the spacing of the pose filter's steps lies in for a loop at `rate_hz`, as it is declared to the filter
+/// (`PoseFilter::with_spacing_window`): the least is the loop's pacing floor (`LATE_REBASE_FRACTION` of a period, less the
 /// µs rounding, and not under the board's playout spacing `PLAY_DT`), the greatest the longest span the filter steps (`FILTER_DT_MAX_S`).
-/// The ratio of the two is the `rho` a stop is budgeted for (`a_cap_at`). A rate whose period is over the greatest has no window (the filter
+/// The ratio of the two is the `rho` of `a_cap_at`. A rate whose period is over the greatest has no window (the filter
 /// then plans at the spacing it is given).
 pub fn filter_spacing_window(rate_hz: f64) -> (f64, f64) {
     let least = (LATE_REBASE_FRACTION / rate_hz - TAG_ROUNDING_S).max(PLAY_DT);
@@ -72,26 +70,17 @@ const Q_ULP_RAD: f64 = {
 pub const F32_WORST_DEG_S2: f64 =
     2.0 * Q_ULP_RAD / (PLAY_DT * PLAY_DT) * (180.0 / std::f64::consts::PI);
 
-/// The crank acceleration the filter may plan, deg/s^2, at a steady spacing: the guard less two ramps (trim and switch, `RAMP_ACC` = 1 rad/s^2
-/// each, `A_TRIM` in deg/s^2; the ramp rides on top of the filter at the same sign and is not limited by `rho`, so it is not under `a_cap`), less
-/// the f32 rounding at the least spacing, less `MARGIN_DEG_S2`. The board then reads, at a ratio `rho`, at most
+/// The crank acceleration the filter may plan, deg/s^2: the guard less two ramps (trim and switch, `RAMP_ACC` = 1 rad/s^2 each, `A_TRIM` in deg/s^2;
+/// they step their velocity on top of the filter at the same sign), less the f32 rounding at the least spacing, less `MARGIN_DEG_S2`. The board
+/// then reads, at a ratio `rho`, at most
 /// `A_G + 2 A_TRIM 2rho/(1+rho) + F32/rho`: largest at `rho = 1` for `rho >= 1` (4950 deg/s^2) and 4627 as `rho` grows, under the guard's 5000.
 pub const A_G: f64 = A_LIM - 2.0 * A_TRIM - F32_WORST_DEG_S2 - MARGIN_DEG_S2;
 
-/// The most crank acceleration (deg/s^2) a step may plan for the board to read at most `A_G` when its spacing is `rho` times the one before:
-/// `A_G (1 + rho) / (2 rho)`; for `rho >= 1` it falls as `rho` grows (from `A_G` to half of it).
+/// The most crank acceleration (deg/s^2) for the board to read at most `A_G` of a velocity stepped by it, over a spacing `rho` times the one before:
+/// `A_G (1 + rho) / (2 rho)`; for `rho >= 1` it falls as `rho` grows (from `A_G` to half of it). What the stops of a pose
+/// stream (`PoseFilter::budget`) and the crank brake are planned at.
 pub fn a_cap_at(rho: f64) -> f64 {
     A_G * (1.0 + rho) / (2.0 * rho)
-}
-
-/// `a_cap_at` for a step of `dt` after a step of `dt_prev`. No previous spacing (`dt_prev` not a positive number) is a steady one.
-pub fn a_cap(dt: f64, dt_prev: f64) -> f64 {
-    let rho = if dt_prev.is_finite() && dt_prev > 0.0 {
-        dt / dt_prev
-    } else {
-        1.0
-    };
-    a_cap_at(rho)
 }
 
 #[cfg(test)]
@@ -119,8 +108,8 @@ mod tests {
         const { assert!(A_G > 4390.0 && A_G < 4400.0) };
     }
 
-    /// The window the engine declares at 800 Hz: half a period less the wire's µs, to the filter's longest span; its ratio is the `rho` the
-    /// stops are budgeted for (about 40: `a_cap_at(40)` = 2254 deg/s^2 of the 3600 the filter plans at a steady spacing).
+    /// The window the engine declares at 800 Hz: half a period less the wire's µs, to the filter's longest span; its ratio is the `rho` of
+    /// `a_cap_at` (about 40: 2254 deg/s^2 of `A_G`'s 4398).
     #[test]
     fn the_window_at_800_hz_is_half_a_period_to_the_longest_span() {
         let (least, greatest) = filter_spacing_window(800.0);
@@ -135,13 +124,12 @@ mod tests {
 
     #[test]
     fn the_cap_is_the_budget_over_the_boards_factor() {
-        assert_eq!(a_cap(1.0, 0.0), A_G);
-        assert_eq!(a_cap(1.0, 1.0), A_G);
+        assert_eq!(a_cap_at(1.0), A_G);
         for rho in [0.0625, 0.25, 1.0, 1.1, 2.5, 16.0] {
             // the board reads a * 2 rho / (1 + rho): at the cap, exactly A_G
-            let read = a_cap(rho, 1.0) * 2.0 * rho / (1.0 + rho);
+            let read = a_cap_at(rho) * 2.0 * rho / (1.0 + rho);
             assert!((read - A_G).abs() < 1e-9, "rho {rho}: {read}");
         }
-        assert!(a_cap(16.0, 1.0) > A_G / 2.0);
+        assert!(a_cap_at(16.0) > A_G / 2.0);
     }
 }

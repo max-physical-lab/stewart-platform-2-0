@@ -109,8 +109,7 @@ fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
     let dt_min = f.dt_min(dt);
     let stops: [(f64, bool); LEGS] = std::array::from_fn(|i| f.stop(i, tgt[i], dt_min));
     stops.iter().all(|s| s.1)
-        && f.crank_accel_est(&stops.map(|s| s.0))
-            <= f.budget(dt, f.dt_prev) * (1.0 + BUDGET_EQUALITY)
+        && f.crank_accel_est(&stops.map(|s| s.0)) <= f.budget * (1.0 + BUDGET_EQUALITY)
 }
 
 /// Where the filter comes to rest if it brakes from here in steps of `dt`; `None`: not within `STOP_TICKS`.
