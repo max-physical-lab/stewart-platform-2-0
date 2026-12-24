@@ -15,7 +15,7 @@ import pytest
 
 from host.base import rigdata
 from host.base.fwcfg import QOK_ALL
-from host.base.linkvocab import MOVING
+from host.base.linkvocab import MOVING, LinkError, Unanswered
 from host.base.refused import Refused
 from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
@@ -23,6 +23,7 @@ from host.rules import zeros
 from host.served import realmove, reboots, recalibrate
 from host.served.realreprobe import Waiting
 from host.session import holding
+from host.session.ready import NotReady
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
 from tests.realws import claimed_ws, emu_server, fresh, frame_where, next_msg, pumping, run, until
@@ -410,6 +411,53 @@ def test_a_leg_the_g474_did_not_boot_at_once_is_tried_again_while_the_job_waits(
 
     w.session.reprobe = second_try_answers
     assert w.run()["ok"] and w.boots == 2
+
+
+UNANSWERED = "power reboot: no reply while the link is up"
+
+
+@pytest.mark.parametrize("lost", [1, 2], ids=["the first try", "a later try"])
+def test_a_boot_the_g474_did_not_answer_is_tried_again_while_the_job_waits(monkeypatch, lost):
+    """A waiting session's look goes on after it (host/served/realreprobe.py power_step); the job ended as `failed`."""
+    w = World(monkeypatch)
+    w.machine.qok, w.answers, w.back = QOK_ALL & ~(1 << 2), False, (2,)
+    reprobe = w.session.reprobe
+
+    def one_goes_unanswered():
+        if w.boots + 1 == lost:
+            w.boots += 1
+            raise NotReady(UNANSWERED, [2])
+        w.answers = w.boots >= lost
+        return reprobe()
+
+    w.session.reprobe = one_goes_unanswered
+    assert w.run()["ok"] and w.boots == lost + 1
+
+
+@pytest.mark.parametrize("error", [NotReady(UNANSWERED, [2]), Unanswered(UNANSWERED)], ids=["reboot", "release"])
+def test_a_g474_that_never_answers_a_boot_ends_the_job_with_that_reason(monkeypatch, error):
+    w = World(monkeypatch)
+    monkeypatch.setattr(recalibrate, "BOOT_S", 0.2)
+    w.machine.qok, w.back = QOK_ALL & ~(1 << 2), (2,)
+
+    def unanswered():
+        raise error
+
+    w.session.reprobe = unanswered
+    got = w.run()
+    assert got["code"] == "no_leg" and "[2]" in got["why"] and UNANSWERED in got["why"]
+
+
+def test_a_boot_that_failed_with_the_link_ends_the_job_at_once(monkeypatch):
+    w = World(monkeypatch)
+    w.machine.qok, w.back = QOK_ALL & ~(1 << 2), (2,)
+
+    def dropped():
+        w.boots += 1
+        raise LinkError("the link dropped")
+
+    w.session.reprobe = dropped
+    assert w.run()["code"] == "failed" and w.boots == 1
 
 
 def test_a_waiting_sessions_own_looks_try_its_legs_again_not_the_job(monkeypatch):
