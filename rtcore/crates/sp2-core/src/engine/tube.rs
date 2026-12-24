@@ -25,8 +25,9 @@
 //! balance more is certified: the whole tilt cone (`region.rs`). With the host's word for the cone (`Tube::enter`) the filter runs in the cone's
 //! coordinates, and while it stands in the cone, could brake to rest in it and its target lies in it, it is aimed at the target itself. The cone is convex
 //! in those coordinates, so every chord of it is certified, but the filter leaves the chord where its target moves on: roll and pitch then turn at
-//! different times. So a step is only taken toward the target if the brake after it still ends in the cone (`in_region`). A target off the cone, or a
-//! filter that cannot stop in it, is aimed along the chain as any stream.
+//! different times. So of a step toward the target only so much is taken as leaves it a straight stop that ends in the cone (`PoseFilter::straight_stop`,
+//! `crank_check.rs` `check`). That stop is the same path at any spacing, so on the next tick, however late, it is still there to be taken. A target off
+//! the cone, or a filter that cannot stop in it, is aimed along the chain as any stream.
 
 use crate::LEGS;
 use crate::kin::rot::{DEG, rpy_matrix};
@@ -52,8 +53,6 @@ pub const TURN_SHARE: f64 = 1.0;
 pub const CHAIN_CAP: usize = 256;
 /// A target this near (ball metric, mm) the last but one replaces the last: a stream held or crawling adds no vertices.
 const SAME_MM: f64 = 0.01;
-/// The ticks a brake is followed for to where it stops (0.6 s at 800 Hz): one that lasts longer is not known to stop in the region.
-const STOP_TICKS: usize = 512;
 
 type Pose = [f64; LEGS];
 
@@ -112,15 +111,6 @@ fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
         && f.crank_accel_est(&stops.map(|s| s.0)) <= f.limits.budget * (1.0 + BUDGET_EQUALITY)
 }
 
-/// Where the filter comes to rest if it brakes from here in steps of `dt`; `None`: not within `STOP_TICKS`, or by a pose that is not `inside`.
-fn stops_at(f: &PoseFilter, dt: f64, inside: impl Fn(&Pose) -> bool) -> Option<Pose> {
-    let mut f = *f;
-    (0..STOP_TICKS)
-        .map(|_| f.brake(dt))
-        .take_while(|(x, _)| inside(x))
-        .find_map(|(x, stopped)| stopped.then_some(x))
-}
-
 /// A tick on which the filter stood outside the tube (`Tube::observe`): where, and how far from the chain (mm, ball metric).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TubeExit {
@@ -137,15 +127,14 @@ pub struct Tube {
     len: usize,
     /// The vertex the filter was aimed at on the last tick: the aim never falls back behind it (a stop planned for it cannot be unplanned).
     aim_idx: usize,
-    /// When the vertex `aim` last returned (not the end of a brake) was received: kept beside `aim_idx`, which moves on when the chain behind the filter
-    /// is cut.
+    /// When the vertex `aim` last returned was received: kept beside `aim_idx`, which moves on when the chain behind the filter is cut.
     aimed_rx_s: f64,
     aim_mm: f64,
     margin: f64,
     /// The cone whose coordinates the filter runs in, and whether the stream now aimed is certified for it (`certify`).
     region: Option<TiltRegion>,
     in_force: bool,
-    /// Whether the last target was followed inside the region (`in_region`): the chain is then that target alone.
+    /// Whether the filter went to the last target free in the region (`in_region`): the chain is then that target alone.
     direct: bool,
     /// The ball metric's mm per radian in the coordinates in use.
     rho: f64,
@@ -220,7 +209,11 @@ impl Tube {
     pub fn with_map<T>(&self, ik: &dyn CrankMap, f: impl FnOnce(&dyn CrankMap) -> T) -> T {
         match &self.region {
             None => f(ik),
-            Some(region) => f(&InRegion { ik, region }),
+            Some(region) => f(&InRegion {
+                ik,
+                region,
+                free: self.direct,
+            }),
         }
     }
 
@@ -250,8 +243,7 @@ impl Tube {
     }
 
     /// How old the command the filter follows is at `now` (s, the clock of `aim`'s `rx_s`): the time since the vertex it is aimed at was
-    /// received, so it grows when the aim falls behind on the chain, when the filter brakes to stay in the region instead of going to the target
-    /// (`in_region`: the last one it went to is still the one followed), and when no newer target comes. NaN before a target is aimed at.
+    /// received, so it grows both when the aim falls behind on the chain and when no newer target comes. NaN before a target is aimed at.
     pub fn aim_age_s(&self, now: f64) -> f64 {
         now - self.aimed_rx_s
     }
@@ -369,37 +361,31 @@ impl Tube {
         across2.sqrt() * t <= self.margin * (E_MM - self.aim_mm)
     }
 
-    /// What the filter is aimed at in the region: `target` (coordinates) itself if, one step toward it, the filter could still brake to rest in the
-    /// region; the end of its own brake if not. `None`: no region is in force, the target is out of it, or the filter is, or cannot stop in it.
-    /// The brake this tick could make is one the last step left it, so wherever in the region the targets jump the filter stays within `AIM_MM` of it (what
-    /// the crank check cuts from a step may change where its brake ends: the rest of `E_MM` is the room for that).
-    fn in_region(&self, f: &PoseFilter, dt: f64, target: &Pose) -> Option<Pose> {
-        let region = self.region.filter(|_| self.in_force)?;
-        let inside = |x: &Pose| region.dist(x) <= self.aim_mm;
-        if region.dist(target) > SAME_MM || !inside(&f.x) {
-            return None;
-        }
-        let mut next = *f;
-        next.step(target, dt);
-        stops_at(&next, dt, inside)
-            .map(|_| *target)
-            .or_else(|| stops_at(f, dt, inside))
+    /// Whether the filter goes to `target` (coordinates) free in the region: that is in force, the target lies in it, and the filter stands within
+    /// `AIM_MM` of it and would come to rest there (`PoseFilter::straight_stop`). From then on it takes no step after which it would not
+    /// (`crank_check.rs` `check`), so it stays free, wherever in the region the targets jump and whatever the spacings are.
+    fn in_region(&self, f: &PoseFilter, target: &Pose) -> bool {
+        let inside = |region: TiltRegion| {
+            let near = |x: &Pose| region.dist(x) <= self.aim_mm;
+            region.dist(target) <= SAME_MM
+                && (self.direct || near(&f.x) && near(&f.straight_stop()))
+        };
+        self.region.filter(|_| self.in_force).is_some_and(inside)
     }
 
-    /// What the filter is aimed at on this tick, in its coordinates, for the pose `target` (the latest): inside the region what `in_region` says; else the
-    /// target if the chord to it holds, or the farthest vertex whose chord does. `rx_s` is when `target` was received (s), what `aim_age_s` counts from.
+    /// What the filter is aimed at on this tick, in its coordinates, for the pose `target` (the latest): the target while it is free in the region
+    /// (`in_region`) or where the chord to it holds, else the farthest vertex whose chord does. `rx_s` is when `target` was received (s), what
+    /// `aim_age_s` counts from.
     pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose, rx_s: f64) -> Pose {
         let target = &self.coords(target);
         let x = &f.x;
-        if let Some(aim) = self.in_region(f, dt, target) {
+        if self.in_region(f, target) {
             (self.pts[0], self.rx_s[0]) = (*target, rx_s);
             self.len = 1;
             self.aim_idx = 1;
-            if aim == *target {
-                self.aimed_rx_s = rx_s;
-            }
+            self.aimed_rx_s = rx_s;
             self.direct = true;
-            return aim;
+            return *target;
         }
         if self.direct
             && let Some(region) = self.region

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use super::*;
 use crate::tag_grid::{V_G, filter_spacing_window};
 
@@ -6,16 +8,22 @@ const DT: f64 = 1.0 / 800.0;
 const CONE: [f64; LEGS] = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
 const ROLL: usize = 3;
 
-/// Cranks that turn `gains` for each unit of an axis, the same everywhere; no pose with a roll past `wall` (deg) is reached.
+/// Cranks that turn `gains` for each unit of an axis, the same everywhere; no pose with a roll past `wall` (deg) is reached. `free`: in a region, the poses
+/// with x 0.
 struct Straight {
     gains: [f64; LEGS],
     wall: f64,
+    free: bool,
 }
 
 impl CrankMap for Straight {
     fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
         let turned: f64 = self.gains.iter().zip(pose).map(|(g, x)| g * x).sum();
         (pose[ROLL] <= self.wall).then_some([turned.to_radians(); LEGS])
+    }
+
+    fn off_region(&self, pose: &[f64; LEGS]) -> Option<f64> {
+        self.free.then(|| pose[0].abs())
     }
 }
 
@@ -24,6 +32,7 @@ fn cranks(steep: f64) -> Straight {
     Straight {
         gains: CONE.map(|g| steep * g),
         wall: f64::INFINITY,
+        free: false,
     }
 }
 
@@ -90,6 +99,7 @@ fn a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame() {
     let map = Straight {
         gains: CONE,
         wall: 3.0,
+        free: false,
     };
     let mut f = following();
     let mut nearest = f64::INFINITY;
@@ -153,4 +163,107 @@ fn the_tick_after_a_stop_reads_within_the_budget() {
     }
     let of = most / A_G;
     assert!((0.97..=1.0 + 1e-9).contains(&of), "{of} of A_G");
+}
+
+/// A filter that stands farther off its region than it may go comes back, and never farther out, also from a speed that takes it out.
+#[test]
+fn a_filter_off_its_region_comes_back() {
+    let map = Straight {
+        free: true,
+        ..cranks(1.0)
+    };
+    for speed in [0.0, 60.0, -60.0] {
+        let mut f = following();
+        f.x[0] = 2.0 * AIM_MM;
+        f.v[0] = speed;
+        let most = f.off_region(&map).unwrap();
+        for _ in 0..800 {
+            f.step_with(&[0.0; LEGS], DT, &map);
+            assert!(f.x[0].abs() <= most + 1e-9, "{} of {most} mm", f.x[0]);
+        }
+        assert!(f.x[0].abs() < 1e-3, "from {speed} mm/s: {} mm", f.x[0]);
+    }
+}
+
+/// A filter in motion at `v` from `x`, and the cranks with it, as `map` turns them.
+fn in_motion(x: [f64; LEGS], v: [f64; LEGS], map: &Straight) -> PoseFilter {
+    let mut f = following();
+    (f.x, f.v) = (x, v);
+    f.hist = Some(Hist {
+        q_deg: degrees(map.cranks(&x).unwrap()),
+        v_deg_s: degrees(map.cranks(&v).unwrap()),
+        dt: DT,
+    });
+    f
+}
+
+/// In a region the step taken when no stop is verified is the straight stop's too, toward a target or braking: it ends where that one would have. (No stop
+/// holds from cranks at rest under a filter in motion, nor on cranks steeper than the gains say.)
+#[test]
+fn with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region() {
+    let v = [0.0, 0.0, 0.0, 20.0, 14.0, 0.0];
+    let map = |steep| Straight {
+        free: true,
+        ..cranks(steep)
+    };
+    let mut from_rest = following();
+    from_rest.v = v;
+    let steep = in_motion([0.0; LEGS], v, &map(1.2));
+    for (map, from, to) in [
+        (map(1.0), from_rest, Some(0.5)),
+        (map(1.0), from_rest, None),
+        (map(1.2), steep, Some(50.0)),
+        (map(1.2), steep, None),
+    ] {
+        let mut f = from;
+        if let Some(deg) = to {
+            f.step_with(&roll(deg), DT, &map);
+        } else {
+            f.brake_with(DT, &map);
+        }
+        let counted = f.crank_shortfalls() + f.crank_unverified();
+        assert_eq!(counted, 1, "{to:?}");
+        for (now, end) in f.straight_stop().iter().zip(from.straight_stop()) {
+            assert!((now - end).abs() < 1e-9, "{to:?}: {now} of {end}");
+        }
+    }
+}
+
+/// A filter that comes into a region stops in it, not where it had planned to before.
+#[test]
+fn the_plan_from_before_a_region_is_not_followed_in_it() {
+    let map = Straight {
+        free: true,
+        ..cranks(1.0)
+    };
+    let along = |mm: f64| [mm, 0.0, 0.0, 0.0, 0.0, 0.0];
+    let mut f = in_motion(along(0.5), along(70.0), &map);
+    (f.plan_tgt, f.plan_dt) = (Some(along(1.2)), DT);
+    for _ in 0..200 {
+        f.step_with(&along(9.0), DT, &map);
+        assert!(f.x[0] <= AIM_MM + 1e-9, "{} mm off", f.x[0]);
+    }
+}
+
+/// In a region a step is taken only with the straight stop after it verified, and that is the plan it leaves: no target that jumps leaves the filter
+/// without one, at spacings that change where the gains are the cranks' own, and at one where the cranks turn more than they say.
+#[test]
+fn the_stop_a_step_in_a_region_leaves_is_the_straight_one() {
+    let changing = [1.0, 0.5, 20.0, 0.6, 3.0, 0.5, 7.0].as_slice();
+    for (steep, spacings) in [(1.0, changing), (1.02, &[1.0]), (1.2, &[1.0])] {
+        let map = Straight {
+            free: true,
+            ..cranks(steep)
+        };
+        let mut f = following();
+        for (k, of) in (0..1600).zip(spacings.iter().cycle()) {
+            let way = if k / 40 % 2 == 0 { 1.0 } else { -1.0 };
+            let mut to = roll(way * 12.0);
+            to[4] = if k / 56 % 2 == 0 { 9.0 } else { -9.0 };
+            f.step_with(&to, of * DT, &map);
+            assert_eq!(f.plan_tgt, Some(f.straight_stop()), "{steep}: tick {k}");
+        }
+        let counts = (f.crank_shortfalls(), f.crank_unverified());
+        assert_eq!(counts, (0, 0), "{steep}");
+    }
 }
