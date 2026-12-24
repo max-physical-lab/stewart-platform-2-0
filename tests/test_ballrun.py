@@ -1,11 +1,13 @@
 """bench/ballrun.py: the pushes and target returns of a run, and the video's clock."""
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
+from bench.ballplots import Run, session
 from bench.ballrun import (
     ball_frames,
     camera_tau,
@@ -88,6 +90,19 @@ def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():
     (push,) = got["pushes"]
     assert push["peak_mm"] == 80 and 8.0 < push["t_s"] < 8.2 and push["back_s"] is not None
     assert got["detector_jumps"] == 0  # (the offset jumps 100 mm in one frame with the target; the ball did not)
+
+
+def test_a_run_whose_camera_never_saw_the_ball_still_gives_its_report_and_figures(tmp_path: Path):
+    t, xy = 50.0 + np.arange(100) * 0.01, np.full((100, 2), np.nan)
+    marks = [(50.2, 50.0, 0.0), (50.6, 0.0, 0.0)]
+    doc = summary(t, xy - goals_at(t, marks), np.zeros((100, 6)), [0.2, 0.6])
+    assert (doc["secs"], doc["seen_pct"], doc["start_r_mm"], doc["max_tilt_deg"]) == (0.99, 0.0, None, 0.0)
+    assert (doc["pushes"], doc["quiet"], doc["centred_after_s"]) == ([], {}, None)
+    assert goal_steps(t, xy, marks, np.empty(0))["n"] == 0
+    unseen = Run("bal-x-hold-1", 50.0, np.empty(0), np.empty(0), doc)
+    seen = Run("bal-x-hold-2", 60.0, np.arange(3.0), np.zeros(3), doc)
+    session([seen, unseen], False, tmp_path / "session.png")
+    assert (tmp_path / "session.png").stat().st_size > 0
 
 
 def test_only_a_velocity_change_the_plate_could_not_give_is_an_outside_force():

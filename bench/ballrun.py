@@ -226,7 +226,7 @@ def summary(t: np.ndarray, off: np.ndarray, pose: np.ndarray, cuts: list[float] 
     return {
         "secs": round(float(t[-1] - t[0]), 2),
         "seen_pct": round(float(ok.mean()) * 100, 1),
-        "start_r_mm": round(float(r[0])),
+        "start_r_mm": round(float(r[0])) if len(r) else None,
         "centred_after_s": None if start is None else round(start, 2),
         "quiet": _quiet(ts, r, spans),
         "max_tilt_deg": round(float(np.nanmax(tilt)), 2),
@@ -420,6 +420,8 @@ def goal_steps(
     """host/base/tracking.py step_score of the run, each step with when (s into it) something outside first pushed the ball."""
     ok = np.isfinite(xy[:, 0])
     steps = tracking.step_score(t[ok], xy[ok], marks)
+    if not steps["each"]:
+        return steps
     moves = np.array([m[0] for m in marks]) - t[0]
     for step in steps["each"]:  # (step_score's clock starts at the first sighting, this report's at the first frame)
         # the move's own time: a rounded one can put the next target's first frame into this step
