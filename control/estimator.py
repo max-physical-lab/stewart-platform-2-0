@@ -165,15 +165,15 @@ class BallKF:
             x[:, 2] *= self.spec.bias_max / b
         return x
 
-    def correct(self, t_meas: float, xy: np.ndarray) -> None:
-        """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm). A frame whose position is not finite saw nothing: one such
-        number would stay in the state for good (every later correction of a NaN is NaN)."""
+    def correct(self, t_meas: float, xy: np.ndarray, blur: float = 0.0) -> None:
+        """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm); `blur` (mm²): this one's noise beyond every frame's. A frame whose position
+        is not finite saw nothing: one such number would stay in the state for good (every later correction of a NaN is NaN)."""
         if t_meas > self.t + 1e-12:
             raise ValueError(f"frame at {t_meas} s is ahead of the filter ({self.t} s): predict first")
         if np.isfinite(xy).all():
-            self._correct(t_meas, xy)
+            self._correct(t_meas, xy, blur)
 
-    def _correct(self, t_meas: float, xy: np.ndarray) -> None:
+    def _correct(self, t_meas: float, xy: np.ndarray, blur: float) -> None:
         s = self.spec
         hist = list(self.hist)
         i = bisect_right(hist, t_meas, key=_TIME) - 1  # the last entry at or before t_meas (they are in time order)
@@ -188,11 +188,11 @@ class BallKF:
             self.x is None or i is None or hist[i][1] is None
         ):  # (no entry, with a state: returned above)  # the first frame: start at its exposure
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
-            P = np.diag([s.meas_mm**2, s.v0**2, s.b0**2])
+            P = np.diag([s.meas_mm**2 + blur, s.v0**2, s.b0**2])
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            K = P[:, 0] / (P[0, 0] + self._noise_var())
+            K = P[:, 0] / (P[0, 0] + self._noise_var() + blur)
             x = self._bounded(x + np.outer(xy - x[:, 0], K))
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (control/kfkernel.py replay: `_step` after

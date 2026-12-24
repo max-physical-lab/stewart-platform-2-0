@@ -51,7 +51,7 @@ class Bench:
         self.law.shape(60.0, 9000.0)
         self.bal = Balance(self.law, BALL.k, BALL.radius_mm, self.cam, log=False)
         self.t, self.p, self.v = 0.0, np.array(xy, float), np.array(v, float)
-        self.host = host_stub(belief=lambda t: (np.eye(3), self.cam.center.copy()))
+        self.host = host_stub(belief=lambda t: (np.eye(3), self.cam.center.copy(), 0.0))
         self.asked = [np.zeros(6)] * (1 + round(late / DT))
         self.blind = False
         self.lean, self.drag = np.array(lean, float), drag

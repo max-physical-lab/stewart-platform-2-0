@@ -1011,7 +1011,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
         m.telemetry_cb(snap2)
         assert wait_until(lambda: runner.host.ticks and np.allclose(runner.host.ticks[-1][1], pose, atol=1e-6), 1.0)
         got = runner.host.pose_at(runner.host.ticks[-1][0] + 0.005)
-        assert got is not None and np.allclose(got, pose, atol=1e-6)
+        assert got is not None and np.allclose(got[0], pose, atol=1e-6)
     finally:
         runner.stop()
 

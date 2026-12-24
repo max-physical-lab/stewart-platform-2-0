@@ -96,7 +96,7 @@ class StubHost:
         self.ticks = ()  # (no command history: a stop holds, host/session/brake.py stop_mode)
 
     def belief(self, t):
-        return np.eye(3), np.zeros(3)
+        return np.eye(3), np.zeros(3), 0.0
 
     def tick(self, t, status):
         return np.zeros(6)
