@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798143361-26of37, 15 parts
+ok  tests/test_script_verb.py 10.1 s 713 MB
+ok  tests/test_relabel_reach_emu.py 15.3 s 623 MB
+ok  tests/test_balance_feasible.py 10.1 s 623 MB
+ok  tests/test_emu_stall.py 41.8 s 874 MB
+ok  tests/test_hold_takeover.py 41.8 s 1272 MB
+ok  tests/test_machine_view.py 3.0 s 275 MB
+ok  tests/test_rtclient_rawlog_e2e.py 4.2 s 318 MB
+ok  tests/test_job_stop_reports.py 3.4 s 313 MB
+ok  tests/test_stop_never_lost.py 3.0 s 313 MB
+ok  tests/test_score_tapes.py 2.4 s 283 MB
+ok  tests/test_vision_stream_guard.py 2.8 s 246 MB
+ok  tests/test_remote_sensor.py 2.2 s 265 MB
+cloudgreen: took 1798143361-28of37, 15 parts
+ok  tests/test_emu_relabel.py 4.6 s 173 MB
+ok  tests/test_routine_predict.py 57.5 s 1316 MB
+ok  tests/test_balance_reference.py 24.0 s 274 MB
+cloudgreen: 15 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance3-a451cae02-1798143361-26of37
+ok  tests/test_g474c_scenarios.py 33.3 s 323 MB
+ok  tests/test_cmachine_enable_emu.py 44.1 s 796 MB
+ok  tests/test_real_safety.py 43.7 s 1095 MB
+ok  tests/test_getattr_ratchet.py 3.3 s 269 MB
+ok  tests/test_currentsweep.py 6.1 s 389 MB
+ok  tests/test_wiring_emu.py 51.9 s 1204 MB
+ok  tests/test_move_jobs.py 4.3 s 339 MB
+ok  tests/test_emucam.py 13.4 s 590 MB
+ok  tests/test_gate_rows.py 2.9 s 313 MB
+ok  tests/test_modegate.py 3.1 s 277 MB
+ok  tests/test_drive_label.py 3.1 s 336 MB
+ok  tests/test_relink_swap.py 3.1 s 308 MB
+ok  tests/test_zero_commit_guard.py 3.0 s 171 MB
+ok  tests/test_routine_model.py 2.4 s 73 MB
+ok  tests/test_emu_usb_ring.py 1.9 s 74 MB
+cloudgreen: 15 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance3-a451cae02-1798143361-28of37
+cloudgreen: the cores were 86 % busy, memory peaked at 2.4 GB
