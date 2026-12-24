@@ -281,21 +281,45 @@ def test_a_corrupt_or_unmeasured_earlier_file_does_not_stop_the_change_column(tm
     assert got["date"] == "2026-12-15" and dr.part(got, "waits") == {}
 
 
-def test_metric_8_is_not_measured_until_1272_even_when_felix_links_are_there(tmp_path, monkeypatch):
-    """The Rust core writes no stall events the link reader can count (#1272): the number is `not measured: #1272` whatever the logs hold, and the
-    reader is not called (a zero from the wrong data would be a lie). Without links/ the reason names the missing fetch."""
+def _link_log(root, events, *, watched=True, name="link-20261217-042055.jsonl"):
+    """One REAL hub session's event log under `root`/links, its link time 0 an hour ago (inside the report's 24 h), written now."""
+    wall = time.time() - 3600
+    head = [
+        {"t": 0.0, "kind": "clock", "wall": wall, "mono": 1.0, "scale": 1.0, "segment": 0},
+        {"t": 0.05, "kind": "session", "machine": "real:sn:X"},
+        *([{"t": 0.1, "kind": "stall_watch", "who": "rust"}] if watched else []),
+    ]
+    (root / "links").mkdir(exist_ok=True)
+    (root / "links" / name).write_text(
+        "".join(json.dumps(e) + "\n" for e in [*head, *events, {"t": 1800.0, "kind": "health"}])
+    )
 
-    def reader_called(_root):
-        raise AssertionError("linkstall.daily must not run until #1272 lands")
 
-    monkeypatch.setattr(dr.linkstall, "daily", reader_called)
+def test_metric_8_reads_the_link_reader_and_only_a_watched_quiet_span_is_zero(tmp_path, monkeypatch):
+    """Metric 8 is host/analysis/linkstall.py `daily` over the fetched logs (#1850). No links/, no REAL hub session, or sessions without a stall
+    watch are "not measured" with the reason, never 0; a watched span with no silence is a measured 0, one with a silence counts it."""
+    monkeypatch.setattr(
+        dr.linkstall.storage, "offload_root", lambda: None
+    )  # this machine's offload disk holds no fixture
     assert str(dr.link_stall(tmp_path)).startswith(NM + ": no links/")  # felix's logs not fetched: named, not zero
-    assert dr.LINK_READER_NOT_YET.startswith("#1272")
     (tmp_path / "links").mkdir()
-    (tmp_path / "links" / "link-20261217-042055.jsonl").write_text("{}\n")
-    assert dr.link_stall(tmp_path) == dr.nm(dr.LINK_READER_NOT_YET)
-    text = "\n".join(dr.render(_report(link_stall=dr.link_stall(tmp_path)), {}))
-    assert "link reader (metric 8): not measured: #1272" in text
+    assert str(dr.link_stall(tmp_path)) == NM + ": no REAL hub session in the span"
+    _link_log(tmp_path, [], watched=False)
+    unwatched = dr.link_stall(tmp_path)
+    assert str(unwatched).startswith(
+        NM + ": link reader silences NOT MEASURED: 1 REAL hub session(s) in the span, none with a stall watch"
+    )
+    _link_log(tmp_path, [])
+    quiet = dr.link_stall(tmp_path)
+    assert isinstance(quiet, dict) and quiet["measured"] == 1 and quiet["reader"]["n"] == 0, quiet
+    _link_log(tmp_path, [{"t": 600.0, "kind": "thread_stall", "thread": "real-link", "ms": 900.0}])
+    stalled = dr.link_stall(tmp_path)
+    assert isinstance(stalled, dict) and stalled["reader"]["n"] == 1 and stalled["reader"]["max_ms"] == 900.0, stalled
+    report = _report(link_stall=stalled)
+    text = "\n".join(dr.render(report, {}))
+    assert "link reader (metric 8): link reader (thread) silent >= 250 ms: 1 (" in text
+    assert dr.numbers(report) == 1 and dr.numbers(_report(link_stall=unwatched)) == 0
+    json.dumps(stalled)  # the day's file holds it as it is
 
 
 def test_the_report_names_a_zone_over_its_budget_first(tmp_path):
@@ -495,7 +519,8 @@ def test_a_day_with_its_inputs_is_measured_not_marked_as_unmeasured(tmp_path, mo
     """The good variant of the broken-input test: with a card, a links dir and an agentbench index, those numbers are measured."""
     (tmp_path / "card").mkdir()
     (tmp_path / "card" / "real.json").write_text(_card_doc("r15mm", {"rest8": 9}, ["rest8"]))
-    (tmp_path / "links").mkdir()
+    _link_log(tmp_path, [])
+    monkeypatch.setattr(dr.linkstall.storage, "offload_root", lambda: None)
     (tmp_path / "agentbench").mkdir()
     (tmp_path / "agentbench" / "index.jsonl").write_text(
         json.dumps(
@@ -509,4 +534,5 @@ def test_a_day_with_its_inputs_is_measured_not_marked_as_unmeasured(tmp_path, mo
     monkeypatch.setattr(dailyops, "pool_exit", lambda now, rows=None: {"cut": "x", "before": {}, "after": {}})
     got = dr.collect(tmp_path)
     assert isinstance(got["card"], dict) and isinstance(got["bench"], dict) and isinstance(got["real_trials"], dict)
-    assert got["link_stall"] == dr.nm(dr.LINK_READER_NOT_YET) and isinstance(got["issues"], dict)
+    assert isinstance(got["issues"], dict)
+    assert got["link_stall"]["reader"]["n"] == 0  # a watched quiet half hour: a measured 0
