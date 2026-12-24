@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:17:46.767+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P6 pose jitter mm 0.0 | state off | telemetry a second 31.2 | zeros sent a second 8.6 | looks 5823 | zeros not the told ones, %: 2.5 | host.cal changed, %: 0.0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:18:01.732+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P6 pose jitter mm 0.001 | state off | telemetry a second 31.2 | zeros sent a second 25.4 | looks 5757 | zeros not the told ones, %: 7.0 | host.cal changed, %: 0.0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+__ test_p6_how_often_the_hosts_zeros_differ_from_the_told_ones_while_off[0.0] __
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 5914 ms (no request answered meanwhile)
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+_ test_p6_how_often_the_hosts_zeros_differ_from_the_told_ones_while_off[0.001] _
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 5912 ms (no request answered meanwhile)
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+PASSED tests/test_cz1_probe.py::test_p6_how_often_the_hosts_zeros_differ_from_the_told_ones_while_off[0.0]
+PASSED tests/test_cz1_probe.py::test_p6_how_often_the_hosts_zeros_differ_from_the_told_ones_while_off[0.001]
+2 passed, 14 deselected in 36.60s
