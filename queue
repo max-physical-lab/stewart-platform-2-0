@@ -175,7 +175,6 @@ cbm-a-law cmd cone-bound-search cbm-a-law sh review/judge.sh b7ee6d3ec adv law 7
 cbm-a-late cmd cone-bound-search cbm-a-late sh review/judge.sh b7ee6d3ec adv late 700000 1200
 cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
 cbm-a-nudge cmd cone-bound-search cbm-a-nudge sh review/judge.sh b7ee6d3ec adv nudge 700000 800
-cord6-fix cmd cloud/calm-order-join6 cord6-fix uv run python run-order/run.py fast approach-shared blur-never blur-not-squared
 cord6-emu cmd cloud/calm-order-join5 cord6-emu sh run-order/joined.sh
 rc6-odd0 cmd cloud/rcalm1-tools4 rc6-odd0 sh review-scripts/rcalm1/run.sh odd 1 3
 rc6-odd1 cmd cloud/rcalm1-tools4 rc6-odd1 sh review-scripts/rcalm1/run.sh odd 4 6
