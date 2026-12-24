@@ -1,3 +1,4 @@
+lane-fix cmd train-balance lane-fix for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_lane_place.py || exit 1; done
 lad-s0-4 cmd path-ladder lad-s0-4 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-s5-9 cmd path-ladder lad-s5-9 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 5-9 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-s10-14 cmd path-ladder lad-s10-14 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 10-14 -j 4 > $OUT/lad.jsonl 2> $OUT/err
