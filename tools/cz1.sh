@@ -3,7 +3,7 @@
 export SP2_NO_JOBDESK='cloud session: no jobdesk'
 what=$1; shift
 case $what in
-  probe) uv run pytest -q -s -rA -p no:cacheprovider -m 'not timing' tests/test_cz1_probe.py -k "$(echo $1 | sed 's,_or_, or ,g')" 2>&1 | grep -v '^{' | tail -150 ;;
+  probe) uv run pytest -q -s -rA -p no:cacheprovider -m 'not timing' tests/test_cz1_probe.py -k "$(echo $1 | sed 's,_or_, or ,g')" > "${OUT:-.}/full.txt" 2>&1; grep -E 'PROBE P[0-9]|^(PASSED|FAILED|ERROR|E  )|passed|failed' "${OUT:-.}/full.txt" | cut -c1-1200 ;;
   mut) uv run python tools/cz1_mutants.py "$@" ;;
   emu) uv run python - "$@" <<'PY'
 import subprocess, sys

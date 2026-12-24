@@ -88,7 +88,7 @@ def test_p1_script_over_a_lost_answer(case):
             s = live.session
             late = Late(s.machine.client)
             with tapped(s.runner) as rows:
-                await a.send_str(json.dumps({**routine_cmd("wave", params), "record": "p1"}))
+                await a.send_str(json.dumps({**routine_cmd("wave", params), "record": "p1-" + case.split()[0]}))
                 await until(lambda: isinstance(s.host.mode, ScriptRun) and s.host.mode.elapsed(0) > 2.5, 120)
                 mode = s.host.mode
                 at, before = time.monotonic(), mode.elapsed(0)
@@ -111,16 +111,19 @@ def test_p1_script_over_a_lost_answer(case):
     run(body(), 280)
 
 
+@pytest.mark.parametrize("stop_first", [True, False])
 @pytest.mark.parametrize("delay", [0.0, 0.7])
-def test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait(delay):
+def test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait(delay, stop_first):
     async def body():
         async with emu_server(booted=True) as (c, hub, live):
             a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             s = live.session
-            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
-            await until(lambda: s.status().state == "stopped", 20)
+            await until(lambda: isinstance(s.host.mode, Hold), 60)
+            if stop_first:
+                await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+                await until(lambda: s.status().state == "stopped", 20)
             await a.send_str(json.dumps({"type": "power", "action": "release"}))
             await until(lambda: s.status().state == "off", 20)
             time.sleep(0.5)
@@ -138,17 +141,24 @@ def test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait(delay):
                 on = time.monotonic()
                 told = [round(t - on, 3) for t, _ in late.seen if t >= t0]
                 await until(lambda: time.monotonic() > on + 2.5, 5)
-                q_on = next(q for t, _, q, st in rows if st == "on")
+                q_on = next(q for t, _, q, st in rows if t >= on - 0.05)
+                frozen, pose_held = s.host.trim_frozen, rows[-1][1]
                 hold = np.degrees(rows[-1][2] - q_on)
                 n = len(rows)
                 up = [*map(float, HOME[:2]), float(HOME[2]) + 0.5, *map(float, HOME[3:])]
                 await a.send_str(json.dumps({"type": "move", "target": up, "speed": 0.05}))
                 await until(lambda: isinstance(s.host.mode, Go) or time.monotonic() > on + 12, 20)
+                go = s.host.mode
                 await until(lambda: isinstance(s.host.mode, Hold), 60)
                 time.sleep(2.0)
                 moved = np.degrees(rows[-1][2] - rows[n - 1][2])
+                w, q = np.array([r[0] for r in rows]), np.degrees([r[2] for r in rows])
+                k = np.searchsorted(w, w - 0.1).clip(0)  # (over 0.1 s: the daemon's telemetry comes at 50 Hz)
+                speed = [float((np.abs(q[a:b] - q[k[a:b]]).max(1) / np.maximum(w[a:b] - w[k[a:b]], 0.05)).max()) for a, b in ((0, n), (n, len(w)))]
                 print(
-                    "PROBE P2 delay", delay, "| enable to on", round(on - t0, 3), "s | zeros sent, s after on:", told,
+                    "PROBE P2 delay", delay, "| stop first", stop_first, "| trim frozen while held:", frozen,
+                    "| Move planned over mm:", round(dist(np.asarray(up), pose_held[None]), 2), "in s", round(go.plan.T, 2) if isinstance(go, Go) else None,
+                    "| fastest crank deg/s held, moving:", [round(x, 1) for x in speed], "| enable to on", round(on - t0, 3), "s | zeros sent, s after on:", told,
                     "| cranks turned while held 2.5 s, deg:", hold.round(2).tolist(), "| by a 0.5 mm Move after, deg:", moved.round(2).tolist(),
                     "| moved:", (live.idle.moved or {}).get("outcome"), "| trips", s.runner.trips, "| failed", s.runner.failed, flush=True,
                 )  # fmt: skip
