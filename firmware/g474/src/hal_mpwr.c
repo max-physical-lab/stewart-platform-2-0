@@ -15,7 +15,7 @@
 #endif
 #include "board.h"
 
-/* the pin's level for the supply's state: ON is BOARD_MPWR_ON_LEVEL (an unverified assumption, board.h) */
+/* the pin's level for the supply's state: ON is BOARD_MPWR_ON_LEVEL (board.h) */
 static GPIO_PinState level(bool on) { return (on ? BOARD_MPWR_ON_LEVEL : !BOARD_MPWR_ON_LEVEL) ? GPIO_PIN_SET : GPIO_PIN_RESET; }
 
 void hal_mpwr_init(void) {

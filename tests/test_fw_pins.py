@@ -293,7 +293,7 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
 
 # ---- the motor supply's gate on PE4 (firmware/g474/core/fw_mpwr.c, firmware/g474/src/hal_mpwr.c): one driver names the pin; the levels and the dwell are the wire's ----
 def test_the_motor_supply_gate_is_pe4_and_only_its_driver_names_it():
-    """The gate is PE4 (board.h BOARD_MPWR_*); the polarity is the one assumed constant (ON level 1: N-channel, gate high = on, which the board's pull-down implies)."""
+    """The gate is PE4 (board.h BOARD_MPWR_*); the polarity is one constant (ON level 1: N-channel, gate high = on)."""
     board = strip_c(BOARD.read_text())
     defs = dict(re.findall(r"#define (BOARD_MPWR_\w+)\s+(.+)", board))
     assert (defs["BOARD_MPWR_PORT"], defs["BOARD_MPWR_PIN"], defs["BOARD_MPWR_ON_LEVEL"].strip()) == (
