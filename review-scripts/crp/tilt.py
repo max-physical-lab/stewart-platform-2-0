@@ -1,5 +1,5 @@
-"""What the plate and the ball do when the camera of a ball trial stops, on the emulator: the balance server, its camera cut `AT` s into the trial while
-the ball is still being brought to the centre.
+"""What the plate and the ball do when the camera of a ball trial stops, on the emulator: the balance server, its a ball put 70 mm off the centre
+during the trial, the camera cut `AT` s after it first saw the ball, while the law brings it in.
     python review-scripts/crp/tilt.py CASE AT        CASE: raises (a closed socket) | silent (no frame for 0.5 s, then the fault) | quiet (no frame for 5 s,
                                                      then the fault: camd alive, its camera not)
 Prints the plate's commanded tilt, the mode and the ball's true place (its camera read past the hub) at times after the last frame."""
@@ -16,8 +16,8 @@ import numpy as np
 
 os.environ.setdefault("SP2_STATE_DIR", tempfile.mkdtemp())
 
-from tests.realws import emu_server, run, until  # noqa: E402
-from tests.test_real_modes_emu import _enabled  # noqa: E402
+from tests.realws import emu_server, run, until
+from tests.test_real_modes_emu import _enabled
 
 DEAD = {"raises": 0.0, "silent": 0.5, "quiet": 5.0}
 
@@ -30,7 +30,7 @@ async def go(case: str, at: float) -> None:
         await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 20}))
         await until(lambda: live.trials.trial is not None, 120)
         s, trial = live.session, live.trials.trial
-        sensor, rows, places, cut = s.runner.sensor, [], [], {}
+        sensor, rows, places, cut, ball = s.runner.sensor, [], [], {}, {}
         read = sensor.sensor.update
         cam, radius = sensor.cam, sensor.radius
 
@@ -43,7 +43,9 @@ async def go(case: str, at: float) -> None:
         def update():
             got = read()
             place(got)
-            if s.host.t < trial.t0 + at:
+            if not ball and (saw := [f.t for f in got if f.px is not None]):
+                ball["t"] = saw[0]
+            if not ball or s.host.t < ball["t"] + at:
                 if got:
                     cut["t"] = got[-1].t
                 return got
@@ -52,6 +54,8 @@ async def go(case: str, at: float) -> None:
             return []
 
         sensor.sensor.update = update
+        await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [70, 0], "height": 0, "v": [0, 0]}))
+        await until(lambda: ball, 60)
         done = threading.Event()
 
         def sample():
@@ -65,13 +69,13 @@ async def go(case: str, at: float) -> None:
 
         t = threading.Thread(target=sample)
         t.start()
-        await until(lambda: s.host.t > trial.t0 + at + DEAD[case] + 3.0, 200)
+        await until(lambda: s.host.t > ball["t"] + at + DEAD[case] + 3.0, 200)
         done.set()
         t.join()
         t0 = cut["t"]
-        first = lambda k: next((round((r[0] - t0) * 1e3) for r in rows if r[0] >= t0 and r[k]), None)  # noqa: E731
+        first = lambda k: next((round((r[0] - t0) * 1e3) for r in rows if r[0] >= t0 and r[k]), None)
         held = next((round((r[0] - t0) * 1e3) for r in rows if r[0] > t0 and r[2] in ("Hold", "Brake")), None)
-        print(f"== {case}, lost {at} s into the trial: ms after the last frame: fault {first(3)}, mode stopped {held}, trial over {first(4)}")
+        print(f"== {case}, lost {at} s after it saw the ball, {cut["t"] - trial.t0:.1f} s into the trial: ms after the last frame: fault {first(3)}, mode stopped {held}, trial over {first(4)}")
         for dt in (0.0, 0.1, 0.3, 0.45, 0.5, 0.55, 0.6, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0):
             r = next((r for r in rows if r[0] >= t0 + dt), None)
             p = next((p for t, p in places if t >= t0 + dt), None)

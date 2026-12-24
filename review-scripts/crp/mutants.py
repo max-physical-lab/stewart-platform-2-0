@@ -13,7 +13,8 @@ GATE, MODES, REP, LIVE, RUN = "host/session/modegate.py", "host/served/realmodes
 QOS, JS = "core/threadqos.py", "web/control/routinefacts.js"
 T_HOLD, T_SENS, T_BALL = "tests/test_camera_hold.py", "tests/test_realsensor.py", "tests/test_sense_ball.py"
 T_START, T_GATE, T_READS, T_WATCH, T_REM = "tests/test_balance_start.py", "tests/test_modegate.py", "tests/test_modegate_reads.py", "tests/test_certify_watch.py", "tests/test_remote_sensor.py"
-CAM = [T_HOLD, T_SENS, T_BALL, T_START, T_REM]
+CAM = [T_HOLD, T_SENS, T_BALL, T_START, T_REM]  # (tests/test_camera_loss_bound.py: judged alone, "bound")
+BOUND = ["tests/test_camera_loss_bound.py"]
 EMU = ["tests/test_real_camera_fault_emu.py", "tests/test_real_modes_emu.py"]
 NODE = ["tests/replay_kinds.test.mjs"]
 ROLE, MAC = ["tests/test_threadqos_role.py"], ["tests/test_thread_qos.py"]
@@ -123,6 +124,8 @@ def main() -> int:
     all_ = [(i, e, t) for i, e, t in M if (not ids or i in ids)]
     if kind == "emu":  # (what the tests above cannot run: the same lines over the emulator)
         all_ = [(i, e, EMU) for i, e, t in all_ if t[:1] not in (ROLE, NODE)]
+    elif kind == "bound":  # (the timers, by my own contract test)
+        all_ = [(i, e, BOUND) for i, e, t in all_ if i in ("watch-one-hz", "sync-five-hz", "dead-after-5s", "stale-after-5s")]
     elif kind == "mac":
         all_ = [(i, e, MAC) for i, e, t in all_ if t[:1] == ROLE]
     todo = all_[k::n]
