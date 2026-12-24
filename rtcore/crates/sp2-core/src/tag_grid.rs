@@ -1,4 +1,5 @@
-//! What the board reads of the tag spacing, and the one crank-acceleration budget every producer of crank angles plans under.
+//! What the board reads of the tag spacing, and the one crank-acceleration budget every producer of crank angles plans under (`A_G`), with the crank
+//! speed no frame reads as a jump at (`V_G`).
 //!
 //! The board (`accel_check`, `firmware/g474/core/fw_admit.c`) takes `v = dq / dt` over each TARGET's tag spacing and reads
 //! `|v2 - v1| / ((dt + dt_prev) / 2)` against `FW_ACCEL_LIM`. Of angles that are samples of one path that reading is a mean of the path's own
@@ -13,11 +14,12 @@
 //! are an estimate, not a bound (#1515); `engine/crank_check.rs` takes the board's own reading of the cranks before each step.
 
 use crate::fw_cfg::{PLAY_DT, Q_HI_EVEN, Q_LO_EVEN};
-use crate::safety::accel::{A_LIM, A_TRIM};
+use crate::safety::RAMP;
+use crate::safety::accel::{A_LIM, A_TRIM, JUMP_PER_TICK_RAD};
 
 /// The longest span the pose filter steps in one tick (`PoseFilter::step`, `brake`), the top of the spacing window `filter_spacing_window`
 /// gives it: a longer gap is stepped this much and counted (`PoseFilter::spacing_violations`). A stop costs nothing for it (`PoseFilter::need`); the
-/// budget hardly does (`a_cap_at` falls to half of `A_G` as the ratio grows, 2254 deg/s^2 at 25 ms / 0.624 ms).
+/// budget of a stream off a certified region hardly does (`a_cap_at` falls to half of `A_G` as the ratio grows, 2254 deg/s^2 at 25 ms / 0.624 ms).
 ///
 /// Derived from the daemon's measured tag spacing (max-physical-lab/stewart-platform-2-0#1495, contract-review's table): the longest the
 /// daemon wrote was 22.9 ms (SIM, 20 spinners, 60 s hold, job 33837; 14.2 ms unloaded, p99.99 4.26 ms); 25 ms is that plus about 10 %. The
@@ -76,9 +78,14 @@ pub const F32_WORST_DEG_S2: f64 =
 /// `A_G + 2 A_TRIM 2rho/(1+rho) + F32/rho`: largest at `rho = 1` for `rho >= 1` (4950 deg/s^2) and 4627 as `rho` grows, under the guard's 5000.
 pub const A_G: f64 = A_LIM - 2.0 * A_TRIM - F32_WORST_DEG_S2 - MARGIN_DEG_S2;
 
+/// The fastest a crank may turn (deg/s) for no frame to be a jump, whatever its spacing: the engine's own guard gives every frame `JUMP_PER_TICK_RAD`, the
+/// longest is `FILTER_DT_MAX_S`, and the trim and the switch turn it on top of the filter at up to `RAMP` each. 74.3 deg/s.
+pub const V_G: f64 =
+    (JUMP_PER_TICK_RAD / FILTER_DT_MAX_S - 2.0 * RAMP) * (180.0 / std::f64::consts::PI);
+
 /// The most crank acceleration (deg/s^2) for the board to read at most `A_G` of a velocity stepped by it, over a spacing `rho` times the one before:
 /// `A_G (1 + rho) / (2 rho)`; for `rho >= 1` it falls as `rho` grows (from `A_G` to half of it). What the stops of a pose
-/// stream (`PoseFilter::budget`) and the crank brake are planned at.
+/// stream off a certified region (`PoseFilter::follow_with`) and the crank brake are planned at.
 pub fn a_cap_at(rho: f64) -> f64 {
     A_G * (1.0 + rho) / (2.0 * rho)
 }
@@ -87,6 +94,7 @@ pub fn a_cap_at(rho: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::fw_cfg::ACCEL_LIM;
+    use crate::safety::accel::check_jump;
 
     /// The guard's number is the header's: `A_LIM` in `safety/accel.rs` is `fw_cfg::ACCEL_LIM`, generated from
     /// `FW_ACCEL_LIM` by `build.rs`; this guards the alias itself, so a wrong generated name fails here.
@@ -120,6 +128,27 @@ mod tests {
         assert!(least < LATE_REBASE_FRACTION / 800.0);
         // the board's playout spacing is a floor of its own
         assert!(filter_spacing_window(1e6).0 >= PLAY_DT);
+    }
+
+    /// A crank at `V_G`, with the trim and the switch ramping on top at their full speed, is no jump at any spacing of the window, and at the longest there
+    /// is no speed to spare.
+    #[test]
+    fn a_crank_at_the_greatest_speed_is_no_jump_at_any_spacing() {
+        let (least, greatest) = filter_spacing_window(800.0);
+        let step = |v: f64, dt: f64| {
+            let q = [(v.to_radians() + 2.0 * RAMP) * dt; crate::LEGS];
+            check_jump(
+                &q,
+                Some((&[0.0; crate::LEGS], 0.0)),
+                &[0.0; crate::LEGS],
+                dt,
+                800.0,
+            )
+        };
+        for dt in [least, 1.0 / 800.0, greatest * (1.0 - 1e-9)] {
+            assert!(step(V_G, dt).is_ok(), "{dt} s");
+        }
+        assert!(step(1.001 * V_G, greatest).is_err());
     }
 
     #[test]

@@ -1,12 +1,14 @@
 //! The check of what the cranks will be asked: the board's own reading, taken before a step is.
 //!
-//! The pose filter (`modes.rs`) shares a crank-acceleration budget among the pose axes by first-order gains. That is an estimate: in the
-//! motion space the host certifies a column's real gain is up to 5.35 times the assumed one, and the curvature term `J' xdot` is not in it
-//! (max-physical-lab/stewart-platform-2-0#1515). The board does not check it: it reads the second difference of the cranks it is sent
-//! (`safety::accel::guard_reading`). `PoseFilter::step_with` takes a step only if that reading, over this step and over the stop the
-//! filter could then make (`brake_step`, repeated: each step sheds as hard as the allowance gives, less where the reading over the cap wants it,
-//! never less than what the stop at the target owes, `need`, and ending at rest), stays under the budget; where it would not, it takes the largest
-//! part of the step's acceleration for which it does. `brake_with` is that same `brake_step` for a brake.
+//! The pose filter (`modes.rs`) shares a crank-acceleration budget among the pose axes by first-order gains. That is an estimate: off a certified
+//! region the gains are fixed ones, and in the motion space the host certifies a column's real gain is up to 5.35 times the assumed one; and the
+//! curvature term `J' xdot` is in neither (max-physical-lab/stewart-platform-2-0#1515). The board checks neither estimate: it reads the second
+//! difference of the cranks it is sent (`safety::accel::guard_reading`). `PoseFilter::step_with` takes a step only if that reading, over this step and
+//! over the stop the filter could then make (`brake_step`, repeated: each step sheds as hard as the allowance gives, less where the reading over the
+//! cap wants it, never less than what the stop at the target owes, `need`, and ending at rest), stays under the budget; where it would not, it takes
+//! the largest part of the step's acceleration for which it does. A balance's step also ends at a speed at which the longest frame turns no crank further
+//! than `V_G` does, so that no frame is a jump to the engine's own guard however late it comes (`tag_grid`). `brake_with` is that same `brake_step` for
+//! a brake.
 //!
 //! The invariant (recursive feasibility): once a stop plan holds, some verified plan holds on every later tick. A plan is the filter's own braking
 //! steps toward the target it was made for (`plan_tgt`), every one read under the cap, ending at rest. Its next step does not depend on where
@@ -23,7 +25,8 @@
 //! at passes: this is proved. A tick at another spacing verifies its stop anew. Where the work runs out first (`crank_unverified`), what stands is
 //! that the poses sent are samples of one path, whose reading at any spacing is a mean of the same crank acceleration (`tag_grid`). Measured on 52
 //! certified rays, at seven patterns of spacings that change from tick to tick or stall (0.63 to 12 ms): no trip, no shortfall, 2994 deg/s^2 at
-//! most. What it does not cover: a spacing that changes within half a millimetre of the reach's edge
+//! most. On two REAL balance streams, across the whole tilt cone and toward targets that jump anywhere in it, at spacings to 25 ms: every step
+//! verified, 4381 at most (`tests/tube_region.rs`). What it does not cover: a spacing that changes within half a millimetre of the reach's edge
 //! (max-physical-lab/stewart-platform-2-0#1518), nearer to it than any certified pose stands, where a crank's acceleration varies too much within one
 //! step; what the engine adds after the filter (the zero trim and the source switch's blend, both inside the reserve `A_G` already holds back).
 
@@ -278,7 +281,7 @@ impl PoseFilter {
 
     /// The number of (tick, axis) pairs where the allowance was below what the axis's planned stop owes: zero whenever the targets and the
     /// spacings stay as declared (a stop planned on one tick is payable on every later one), and the only thing that makes it grow is a
-    /// target that jumped; a stop that no deceleration up to `STREAM_A_MAX` makes (`stop`, #1514) counts too, though
+    /// target that jumped; a stop that no deceleration up to `a_max` makes (`stop`, #1514) counts too, though
     /// the budget pays what `need` asks of it. A stop planned on the whole allowance and paid less goes past its target (#1495).
     pub fn shortfalls(&self) -> u64 {
         self.shortfalls
@@ -547,7 +550,29 @@ impl PoseFilter {
         }
     }
 
-    /// The crank angles (deg) after taking `p` to `to`, if the board's reading of that step and of the stop after it stays under the budget.
+    /// Whether this filter, at the cranks `q` (deg), goes too fast for the longest frame the board can show: every axis going on as it does for that long,
+    /// each counted in full, would turn a crank further than `speed` does. In full, because in a stop one axis may rest before another, and then no
+    /// longer takes from a crank what the other adds. (The frame just made tells less: one of 25 ms can end at twice the speed it had on the way.)
+    fn too_fast(&self, q: &[f64; LEGS], map: &dyn CrankMap) -> bool {
+        if self.speed.is_infinite() {
+            return false;
+        }
+        let mut turned = [0.0; LEGS];
+        for axis in (0..LEGS).filter(|&axis| self.v[axis] != 0.0) {
+            let mut ahead = self.x;
+            ahead[axis] += self.v[axis] * FILTER_DT_MAX_S;
+            let Some(then) = map.cranks(&ahead).map(degrees) else {
+                return true;
+            };
+            for (sum, (a, b)) in turned.iter_mut().zip(then.iter().zip(q)) {
+                *sum += (a - b).abs();
+            }
+        }
+        turned.iter().any(|&t| t > self.speed * FILTER_DT_MAX_S)
+    }
+
+    /// The crank angles (deg) after taking `p` to `to`, if that step neither turns a crank further than the longest frame may nor ends too fast for the next
+    /// one, and the board's reading of it and of the stop after it stays under the budget.
     fn check(
         &self,
         p: &Proposal,
@@ -559,7 +584,10 @@ impl PoseFilter {
         at.advance(p, to);
         let q = degrees(map.cranks(&at.x)?);
         let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
-        if over(&guard_reading(&dq, p.dt, &hist.v_deg_s, hist.dt), A_G) {
+        if dq.iter().any(|d| d.abs() > self.speed * FILTER_DT_MAX_S)
+            || over(&guard_reading(&dq, p.dt, &hist.v_deg_s, hist.dt), A_G)
+            || at.too_fast(&q, map)
+        {
             return None;
         }
         at.stop_holds(&q, &dq.map(|d| d / p.dt), p.dt, map)

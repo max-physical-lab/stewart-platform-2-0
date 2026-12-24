@@ -23,10 +23,10 @@
 //! A chain is what is certified of a stream nobody knows more about. A curved stream falls behind on it: the filter must be able to stop at the vertex
 //! it is aimed at, a chord inside `AIM_MM` of a curve is short, and a short chord is a low speed, so a balance fell up to 1.2 s behind its law. Of a
 //! balance more is certified: the whole tilt cone (`region.rs`). With the host's word for the cone (`Tube::enter`) the filter runs in the cone's
-//! coordinates, and while it stands in the cone, would stop in it and its target lies in it, it is aimed at the target itself. The cone is convex in those
-//! coordinates, so every chord of it is certified, but the filter does not follow the chord exactly: roll and pitch move on their own axes. Its path stays
-//! in the ball for targets as slow as the balance law's, not for ones that jump along the edge (`goes_straight`). A target off the cone, or a filter
-//! whose stop point is off it, is aimed along the chain as any stream.
+//! coordinates, and while it stands in the cone, could brake to rest in it and its target lies in it, it is aimed at the target itself. The cone is convex
+//! in those coordinates, so every chord of it is certified, but the filter leaves the chord where its target moves on: roll and pitch then turn at
+//! different times. So a step is only taken toward the target if the brake after it still ends in the cone (`in_region`). A target off the cone, or a
+//! filter that cannot stop in it, is aimed along the chain as any stream.
 
 use crate::LEGS;
 use crate::kin::rot::{DEG, rpy_matrix};
@@ -103,7 +103,7 @@ fn dist_to_segment_at(x: &Pose, a: &Pose, b: &Pose, rho: f64) -> f64 {
 }
 
 /// Whether the filter can still stop at `tgt` on a step of `dt`: every axis on its own (`PoseFilter::stop`), and all of them together within the
-/// crank-acceleration budget they share. Each axis alone is held to `STREAM_A_MAX`, so three that each just stop owe more than the budget pays.
+/// crank-acceleration budget they share. Each axis alone is held to its own most (`a_max`), so three that each just stop owe more than the budget pays.
 fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
     let dt = dt.min(FILTER_DT_MAX_S);
     let dt_min = f.dt_min(dt);
@@ -112,13 +112,19 @@ fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
         && f.crank_accel_est(&stops.map(|s| s.0)) <= f.budget * (1.0 + BUDGET_EQUALITY)
 }
 
-/// Where the filter comes to rest if it brakes from here in steps of `dt`; `None`: not within `STOP_TICKS`.
-fn stops_at(f: &PoseFilter, dt: f64) -> Option<Pose> {
+/// Where the filter comes to rest if it brakes from here in steps of `dt`; `None`: not within `STOP_TICKS`, or by a pose that is not `inside`.
+fn stops_at(f: &PoseFilter, dt: f64, inside: impl Fn(&Pose) -> bool) -> Option<Pose> {
     let mut f = *f;
-    (0..STOP_TICKS).find_map(|_| {
+    for _ in 0..STOP_TICKS {
         let (x, stopped) = f.brake(dt);
-        stopped.then_some(x)
-    })
+        if !inside(&x) {
+            return None;
+        }
+        if stopped {
+            return Some(x);
+        }
+    }
+    None
 }
 
 /// A tick on which the filter stood outside the tube (`Tube::observe`): where, and how far from the chain (mm, ball metric).
@@ -140,7 +146,7 @@ pub struct Tube {
     /// The cone whose coordinates the filter runs in, and whether the stream now aimed is certified for it (`certify`).
     region: Option<TiltRegion>,
     in_force: bool,
-    /// Whether the last aim was the target itself inside the region: the chain is then that target alone.
+    /// Whether the last target was followed inside the region (`in_region`): the chain is then that target alone.
     direct: bool,
     /// The ball metric's mm per radian in the coordinates in use.
     rho: f64,
@@ -346,29 +352,34 @@ impl Tube {
         across2.sqrt() * t <= self.margin * (E_MM - self.aim_mm)
     }
 
-    /// Whether the filter may go straight to `target` (coordinates) in it: it stands in the region, would stop in it if it braked now, and the
-    /// target is in it. Only these three points are tested; the way between is not bounded. The balance law's own targets take the filter 0.000 mm off the
-    /// cone, targets that jump freely inside it up to 6.7 mm (found by a search); `observe` counts what leaves the ball.
-    fn goes_straight(&self, f: &PoseFilter, dt: f64, target: &Pose) -> bool {
-        self.region.is_some_and(|r| {
-            self.in_force
-                && r.dist(target) <= SAME_MM
-                && r.dist(&f.x) <= self.aim_mm
-                && stops_at(f, dt).is_some_and(|x| r.dist(&x) <= self.aim_mm)
-        })
+    /// What the filter is aimed at in the region: `target` (coordinates) itself if, one step toward it, the filter could still brake to rest in the
+    /// region; the end of its own brake if not. `None`: no region is in force, the target is out of it, or the filter is, or cannot stop in it.
+    /// The brake this tick could make is one the last step left it, so wherever in the region the targets jump the filter stays within `AIM_MM` of it (what
+    /// the crank check cuts from a step may change where its brake ends: the rest of `E_MM` is the room for that).
+    fn in_region(&self, f: &PoseFilter, dt: f64, target: &Pose) -> Option<Pose> {
+        let region = self.region.filter(|_| self.in_force)?;
+        let inside = |x: &Pose| region.dist(x) <= self.aim_mm;
+        if region.dist(target) > SAME_MM || !inside(&f.x) {
+            return None;
+        }
+        let mut next = *f;
+        next.step(target, dt);
+        stops_at(&next, dt, inside)
+            .map(|_| *target)
+            .or_else(|| stops_at(f, dt, inside))
     }
 
-    /// What the filter is aimed at on this tick, in its coordinates, for the pose `target` (the latest): the target itself inside the region, or if the
-    /// chord to it holds, else the farthest vertex whose chord does.
+    /// What the filter is aimed at on this tick, in its coordinates, for the pose `target` (the latest): inside the region what `in_region` says; else the
+    /// target if the chord to it holds, or the farthest vertex whose chord does.
     pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose) -> Pose {
         let target = &self.coords(target);
         let x = &f.x;
-        if self.goes_straight(f, dt, target) {
+        if let Some(aim) = self.in_region(f, dt, target) {
             self.pts[0] = *target;
             self.len = 1;
             self.aim_idx = 1;
             self.direct = true;
-            return *target;
+            return aim;
         }
         if self.direct
             && let Some(region) = self.region
@@ -556,14 +567,49 @@ mod tests {
             let mut f = PoseFilter::with_spacing_window(lo, hi);
             f.reset(x);
             f.v = v;
-            assert_eq!(tube.goes_straight(&f, dt, &target), straight, "{what}");
+            let aim = tube.in_region(&f, dt, &target);
+            assert_eq!(aim == Some(target), straight, "{what}: {aim:?}");
         }
         let mut f = PoseFilter::with_spacing_window(lo, hi);
         f.reset(at(0.0, 0.0));
         for (what, said) in [("none", None), ("another cone", Some(cone(10.0)))] {
             tube.certify(said);
-            assert!(!tube.goes_straight(&f, dt, &to), "in force: {what}");
+            assert!(tube.in_region(&f, dt, &to).is_none(), "in force: {what}");
         }
+    }
+
+    /// Along the cap toward a target a quarter round it: the filter speeds up as long as the brake after its next step ends in the region, then brakes to
+    /// where it still can, and has no way in the region at a speed it cannot shed there.
+    #[test]
+    fn a_step_after_which_the_brake_would_leave_the_region_is_not_taken() {
+        let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
+        let region = TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], 20.0).unwrap();
+        let at = |roll: f64, pitch: f64| [0.0, 0.0, 32.5, roll, pitch, 0.0];
+        let (dt, target) = (1.0 / 800.0, at(0.0, 20.0));
+        let mut tube = Tube::new();
+        tube.enter(&region.pose(&at(20.0, 0.0)), Some(region));
+        let mut seen = Vec::new();
+        for rate in 0..200 {
+            let mut f = PoseFilter::with_spacing_window(lo, hi);
+            f.reset(at(20.0, 0.0));
+            f.v[4] = f64::from(rate);
+            let brakes_to = stops_at(&f, dt, |x| region.dist(x) <= AIM_MM);
+            let way = match tube.in_region(&f, dt, &target) {
+                Some(aim) if aim == target => "to the target",
+                Some(aim) => {
+                    assert_eq!(Some(aim), brakes_to, "{rate} deg/s");
+                    "brakes"
+                }
+                None => {
+                    assert_eq!(brakes_to, None, "{rate} deg/s");
+                    "none"
+                }
+            };
+            if seen.last() != Some(&way) {
+                seen.push(way);
+            }
+        }
+        assert_eq!(seen, ["to the target", "brakes", "none"]);
     }
 
     /// `stops_at` is where the brake ends, at the greatest rate a chord of the cone gives (195 deg/s: 42 deg at 900 deg/s^2) and the closest spacing.
@@ -573,7 +619,7 @@ mod tests {
         for (rate, dt) in [(60.0, 1.0 / 800.0), (195.0, 1.0 / 800.0), (195.0, lo)] {
             let mut f = PoseFilter::with_spacing_window(lo, hi);
             f.v[3] = rate;
-            let said = stops_at(&f, dt);
+            let said = stops_at(&f, dt, |_| true);
             let mut ticks = 0;
             while !f.brake(dt).1 {
                 ticks += 1;
