@@ -1239,8 +1239,8 @@ class RtMachine:
 
     def _on_unlisted_event(self, kind: Any, ev: dict[str, Any]) -> None:
         """Events `handle_event` does not route. `config_reply` is the daemon's steady CONFIG outcome (no client waits on it);
-        `telemetry_dropped` is the running total of telemetry frames this client missed because its socket was behind (rtcore
-        client_out.rs, #1328), and `tape_dropped` the running total of tape samples the daemon dropped since this client connected
+        `telemetry_dropped` is the running total of telemetry frames this client missed because its socket or the daemon's IPC
+        thread was behind (rtcore client_out.rs, #1328), and `tape_dropped` the running total of tape samples the daemon dropped since this client connected
         because its ring was full (ipc.rs `DropReport`, #1328), and `events_dropped` the running total of one-shot events the daemon's
         threads could not queue to the IPC thread (event_tx.rs, #1458): each is a gap in what the client got. Any other event is logged,
         never dropped (rule 13)."""
