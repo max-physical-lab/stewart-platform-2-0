@@ -1,1 +1,1 @@
-[{"paths":["F2","F6","C60@1.4"],"seeds":[0,1],"truths":["tennis","rand"],"laps":10,"ways":{"law":{},"batch":{"lap":{"kind":"batch"}},"cont":{"lap":{"kind":"cont","g":0.6}},"two":{"est":"two"}}}]
+[{"paths":["C60@1.4","F6","F2"],"seeds":[0,1],"truths":["tennis","rand"],"laps":10,"ways":{"law":{},"batch":{"lap":{"kind":"batch"}},"cont.3":{"lap":{"kind":"cont","g":0.3}},"cont.6":{"lap":{"kind":"cont","g":0.6}},"cont1":{"lap":{"kind":"cont","g":1.0}},"two":{"est":"two"}}}]

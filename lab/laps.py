@@ -84,11 +84,10 @@ class Corr:
         self.old, self.new = np.zeros(2 * H + 1, complex), np.zeros(2 * H + 1, complex)
         self.sw, self.over = -9.0, 1.0
         end = (dur - RAMP / 2, RAMP)
-        self.seg = np.array([[-9.0, 1.0, *end, 0.0]])
-        if halt and fade:
-            a, d = halt; self.seg = np.array([[-9.0, 1.0, a, 0.8, 0.0], [a + d, 0.8, *end, d]])
-        elif halt:  # the clock of the memory stops with the path, its shift of the ball stays
-            a, d = halt; self.seg = np.array([[-9.0, 1.0, a, 0.8, 0.0], [a, 0.8, a + d, 0.8, 0.0], [a + d, 0.8, *end, d]])
+        begin = (RAMP / 2, RAMP)  # (it grows and shrinks with the path)
+        self.seg = np.array([[*begin, *end, 0.0]])  # (a memory that runs on the clock)
+        if halt and fade:  # one that knows where on its path the ball is: gone while it stands, on from there after
+            a, d = halt; self.seg = np.array([[*begin, a, 0.8, 0.0], [a + d, 0.8, *end, d]])
 
     def at(self, tau): return _corr(self.w, self.old, self.new, self.sw, self.over, self.seg, float(tau))
 
@@ -126,9 +125,11 @@ class Lap:
         self.end = p.duration - RAMP
         t = np.linspace(RAMP, RAMP + period, 129); self.base = (t, *p.at(t)[1:]) if not halt else None
         self.cap = o.get("bound", 25.0)
+        self.top, self.prev, self.turn = 0.0, math.inf, RAMP + period  # cont: the farthest off in this lap, in the one before, and when this one ends
+        if o["kind"] == "probe": self.c.old[self.H + o["k"]] = 0; self.c.new[self.H + o["k"]] = o["amp"]; self.c.sw = RAMP + 1.0
 
     def shift(self, tau):  # (the memory's clock: s the path has stood, or None while it stands)
-        if not self.halt or tau < self.halt[0] - 0.5: return 0.0
+        if not self.halt or not self.o.get("fade", True) or tau < self.halt[0] - 0.5: return 0.0
         return self.halt[1] if tau > self.halt[0] + self.halt[1] + 1.0 else None
 
     def limited(self, c, was):
@@ -153,6 +154,7 @@ class Lap:
         if sh is None: self.fr, self.win = [], None; return
         ph = tau - sh
         d = np.asarray(xy) - Path.at(self.p, tau)[0]; e = complex(*d)
+        if self.o["kind"] == "probe": return
         if self.o["kind"] == "cont": return self._cont(tau, ph, e)
         if self.win is None: self.win = tau + 0.3
         if tau < self.win: return
@@ -184,10 +186,11 @@ class Lap:
 
     def _cont(self, tau, ph, e):
         dt = 0.0 if self.last is None else min(tau - self.last, 0.02); self.last = tau
-        if abs(e) > OFF and self.o.get("guard", True):  # a push: not the lap's
-            self.win = tau + 0.7
+        if tau > self.turn: self.prev, self.top, self.turn = max(self.top, 1.0), 0.0, tau + self.T
+        if abs(e) > max(OFF, 1.5 * self.prev) and self.o.get("guard", True): self.win = tau + 0.7  # a push: not the lap's
+        else: self.top = max(self.top, abs(e))
         if self.win is not None and tau < self.win: return
-        g = self.o.get("g", 0.6) * min(1.0, 1.0)
+        g = self.o.get("g", 0.6)
         c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
         t = np.linspace(0, self.T, 33)
         most = np.abs(np.exp(1j * np.outer(t, self.c.w)) @ c).max() if self.n % 20 == 0 else 0.0
@@ -205,7 +208,7 @@ class TwoKF(BallKF):
     """BallKF that also learns the gain: what the tilt does not explain = lean + roll·(against the motion) + gain·a."""
 
     def _forget_roll(self):
-        super()._forget_roll(); self.gain = 0.0; self.S, self.y = np.zeros((4, 4)), np.zeros(4); self.a_in = np.zeros(2)
+        super()._forget_roll(); self.gain, self.rolls = 0.0, False; self.S, self.y = np.zeros((4, 4)), np.zeros(4); self.a_in = np.zeros(2)
 
     def predict(self, t, a, rolls=False):
         self.a_in = np.asarray(a, float); self.rolls = rolls
@@ -216,7 +219,7 @@ class TwoKF(BallKF):
         vx, vy = float(x[0, 1]), float(x[1, 1]); s = math.hypot(vx, vy)
         if s < ROLLS or not self.rolls: return
         u = np.array([-vx / s, -vy / s]); a = self.a_in / A0
-        m = x[:, 2] + self.told * u + (self.gain if self.told or self.gain else 0.0) * self.a_in
+        m = x[:, 2] + self.told * u + self.gain * self.a_in
         X = np.array([[1, 0, u[0], a[0]], [0, 1, u[1], a[1]]])
         keep = math.exp(-dt / ROLL_S)
         self.S, self.y = keep * self.S + dt * X.T @ X, keep * self.y + dt * X.T @ m
@@ -282,7 +285,7 @@ def fly(j: dict) -> dict:
     a_exp, a_cmd, a_plate, w_plate = np.zeros(2), np.zeros(2), np.zeros(2), np.zeros(2)
     cmds, frames = deque([np.zeros(2)] * max(1, round(j.get("delay", 0.0206) * HZ))), deque()
     next_f, t, i = float(rng.uniform(0, 1 / 120)), 0.0, 0
-    learner = p = t0 = since = None; keep_c = None; event = None; todo = list(sets); done = []; rows = []
+    learner = p = t0 = since = None; waits = 0.0; keep_c = None; event = None; todo = list(sets); done = []; rows = []
     out = {"path": j["path"], "seed": seed, "truth": j["truth"], "way": j["name"], "trap": trap, "k": round(ball.k, 2), "rho": round(G / (1 + ball.k) * ball.roll / ball.radius), "rail": None}
     while t < 400:
         cmds.append(a_cmd.copy()); u = cmds.popleft()
@@ -308,12 +311,11 @@ def fly(j: dict) -> dict:
                 if way.get("lap"):
                     c0 = None
                     if done and way["lap"].get("carry") and keep_c is not None:
-                        c0 = keep_c * np.exp(1j * learner.c.k * (tn - sets[0][0])) * np.exp(-0j) if way["lap"]["carry"] == "place" else keep_c.copy()
-                        if way["lap"]["carry"] == "place": c0 = turned(keep_c, learner.c.k, tn - sets[0][0])
+                        c0 = turned(keep_c, learner.c.k, tn - sets[0][0]) if way["lap"]["carry"] == "place" else keep_c
                     learner = Lap(way["lap"], p, T, law, halt, c0); law.set_path(told(p, learner.c), t0)
                 else: law.set_path(p, t0)
                 if trap in ("swap", "push"): event = t0 + RAMP + (6 + float(r2.uniform(0, 1))) * T
-            elif t > 15: out["rail"] = "no start"; break
+            elif t - waits > 15: out["rail"] = "no start"; break
         if event is not None and t >= event:
             if trap == "swap": ball = sample_ball(5000 + seed); Pm, waves = params(ball, 3e-4); piv = dr(ball); out["k2"] = round(ball.k, 2)
             else: th = float(r2.uniform(0, 2 * math.pi)); s[2] += 150 * math.cos(th); s[3] += 150 * math.sin(th)
@@ -326,7 +328,7 @@ def fly(j: dict) -> dict:
         if r >= RAIL: out["rail"] = round(t - (t0 if t0 is not None else 0.0), 2); break
         if t0 is not None and tau > p.duration + 0.2:
             if learner: keep_c = learner.c.new.copy()
-            done.append(1); t0 = since = None
+            done.append(1); t0 = since = None; waits = t
             if not todo: break
     R = np.array(rows) if rows else np.zeros((0, 8)); T = made(j["path"], 0, 1)[1]
     out["sets"] = []
@@ -343,7 +345,9 @@ def fly(j: dict) -> dict:
         out["tilt"] = round(to_deg(w[:, 5].max()), 1); out["rate"] = round(float(w[:, 6].max()) * to_n * 180 / math.pi); out["rate_use"] = round(float((w[:, 6] / w[:, 7]).max()), 2)
         out["at_limit"] = round(float((w[:, 6] > 0.97 * w[:, 7]).mean()), 3); out["out"] = round(float(w[:, 4].max()), 1)
         n0, n1 = max(3, N - 7), N; m = round(T * HZ / 4); a = np.searchsorted(w[:, 1], RAMP + n0 * T); E = w[a:, 2] + 1j * w[a:, 3]; c = min(len(E) // m, n1 - n0)
-        if c >= 3 and not trap: E = E[: c * m].reshape(c, m); mean = E.mean(0); out["same"] = round(float(np.sqrt((np.abs(mean) ** 2).mean())), 2); out["other"] = round(float(np.sqrt((np.abs(E - mean) ** 2).mean() * c / (c - 1))), 2)
+        if c >= 3 and not trap:
+            E = E[: c * m].reshape(c, m); mean = E.mean(0); out["same"] = round(float(np.sqrt((np.abs(mean) ** 2).mean())), 2); out["other"] = round(float(np.sqrt((np.abs(E - mean) ** 2).mean() * c / (c - 1))), 2)
+            F = np.fft.fft(mean) / m * np.exp(-2j * math.pi * np.fft.fftfreq(m, 1 / m) * (RAMP + n0 * T) / T); out["E"] = [[round(float(F[q].real), 3), round(float(F[q].imag), 3)] for q in range(-6, 7)]
     out["roll"] = round(est.roll); out["gain"] = round(getattr(est, "gain", 0.0), 3)
     if learner: out["learnt"] = learner.log[:40]; out["size"] = round(float(np.abs(np.exp(1j * np.outer(np.linspace(0, T, 65), learner.c.w)) @ learner.c.new).max()), 1); out["c"] = [round(float(abs(z)), 1) for z in learner.c.new[learner.H - min(3, learner.H): learner.H + min(3, learner.H) + 1]]
     return out
