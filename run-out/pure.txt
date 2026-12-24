@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+== 300 hand-overs: the second trial has no video in 122; orders {'record one > stop > record two': 178, 'record one > record two > stop': 122}
+.
+== verdicts: 4440 made, 0 raised
+.
+2 passed in 5.71s

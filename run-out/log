@@ -1,0 +1,157 @@
+locked:45 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:47 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:48 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:49 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:51 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:52 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:50 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:54 | None | None's verdict: made 0 times, still on: False
+locked:55 | None | None's verdict: made 0 times, still on: False
+locked:58 | None | None's verdict: made 0 times, still on: False
+locked:59 | None | None's verdict: made 0 times, still on: False
+locked:61 | None | None's verdict: made 0 times, still on: False
+locked:62 | None | None's verdict: made 0 times, still on: False
+_close_run:145 | None | the lock is held
+_close_run:147 | None | None's verdict: made 0 times, still on: False
+_close_run:148 | None | None's verdict: made 0 times, still on: False
+_finish:166 | None | None's verdict: made 0 times, still on: False
+_finish:167 | None | None's verdict: made 0 times, still on: False
+_finish:168 | None | None's verdict: made 0 times, still on: False
+_finish:169 | None | None's verdict: made 0 times, still on: False
+_finish:170 | None | None's verdict: made 0 times, still on: False
+_finish:171 | None | None's verdict: made 0 times, still on: False
+_finish:172 | None | None's verdict: made 0 times, still on: False
+_finish:173 | None | None's verdict: made 0 times, still on: False
+_finish:174 | None | None's verdict: made 0 times, still on: False
+_finish:178 | None | None's verdict: made 0 times, still on: False
+_finish:179 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+_finish:181 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:181 | None | None's verdict: made 0 times, still on: False
+_finish:179 | None | None's verdict: made 0 times, still on: False
+.
+== stop rec trial: 173 lines, 0 with a broken rule
+.
+== stop auto trial: 187 lines, 0 with a broken rule
+.
+== stop rec stream: 95 lines, 0 with a broken rule
+.
+== stop auto stream: 75 lines, 0 with a broken rule
+.
+== stop rec script: 123 lines, 0 with a broken rule
+.
+== stop auto script: 137 lines, 0 with a broken rule
+.
+== verdict raises, rec: refused: Planted: planted; ends []; now on: two, mode namespace(label='balance')
+
+== verdict raises, auto: refused: Planted: planted; ends []; now on: two, mode namespace(label='balance')
+.
+15 passed in 29.11s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+== 300 hand-overs: the second trial has no video in 122; orders {'record one > stop > record two': 178, 'record one > record two > stop': 122}
+.
+== verdicts: 4440 made, 0 raised
+.
+2 passed in 5.71s
+           ^^^^^^^^^^^^^
+tests/test_probe_emu.py:93: in go
+    await _trial(cl, live, "one")
+tests/test_run_replaced_emu.py:37: in _trial
+    await off_loop(cl.command, msg, lambda: live.trials.trial is not None and live.trials.trial is not before, 120.0)
+tests/test_real_client.py:22: in off_loop
+    return await asyncio.to_thread(fn, *a, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/threads.py:26: in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/concurrent/futures/thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.client.api.Client object at 0x7fa12fef9810>
+msg = {'type': 'mode', 'mode': 'balance', 'secs': 60, 'record': 'one'}
+until = <function _trial.<locals>.<lambda> at 0x7fa115f4e980>, timeout = 120.0
+stir = False
+
+    def command(
+        self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False
+    ) -> None:
+        """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
+        word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
+        if self.lost is not None:
+            raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
+        with self._cv:
+            mark = len(self._refused)
+    
+        def refusal() -> dict | None:
+            own_stop = msg.get("type") == "power" and msg.get("action") == "stop" and isinstance(msg.get("ask"), int)
+            return next(
+                (
+                    m
+                    for m in self._refused[mark:]
+                    if m.get("re") == msg.get("type") and (not own_stop or m.get("ask") == msg["ask"])
+                ),
+                None,
+            )
+    
+        self._call(self._ws.send_str(json.dumps(msg)))
+        done = self.wait_until(
+            lambda: refusal() is not None or (until is not None and until()),
+            timeout if until else SETTLE,
+            "an answer",
+            stir and until is not None,
+        )
+        with self._cv:
+            if (r := refusal()) is not None:
+>               raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"), job=r.get("job"))
+E               host.base.refused.Refused: RecursionError: maximum recursion depth exceeded
+
+host/client/api.py:338: Refused
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_probe_emu.py::test_file_and_network_work_under_the_lock - h...
+1 failed, 5 passed in 439.72s (0:07:19)
+        self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False
+    ) -> None:
+        """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
+        word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
+        if self.lost is not None:
+            raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
+        with self._cv:
+            mark = len(self._refused)
+    
+        def refusal() -> dict | None:
+            own_stop = msg.get("type") == "power" and msg.get("action") == "stop" and isinstance(msg.get("ask"), int)
+            return next(
+                (
+                    m
+                    for m in self._refused[mark:]
+                    if m.get("re") == msg.get("type") and (not own_stop or m.get("ask") == msg["ask"])
+                ),
+                None,
+            )
+    
+        self._call(self._ws.send_str(json.dumps(msg)))
+        done = self.wait_until(
+            lambda: refusal() is not None or (until is not None and until()),
+            timeout if until else SETTLE,
+            "an answer",
+            stir and until is not None,
+        )
+        with self._cv:
+            if (r := refusal()) is not None:
+>               raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"), job=r.get("job"))
+E               host.base.refused.Refused: RecursionError: maximum recursion depth exceeded
+
+host/client/api.py:338: Refused
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_probe_emu.py::test_file_and_network_work_under_the_lock - h...
+1 failed, 4 passed, 1 deselected in 90.80s (0:01:30)
+Unclosed client session
+client_session: <aiohttp.client.ClientSession object at 0x7f11557eccd0>

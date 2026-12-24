@@ -1,0 +1,166 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:04:51.195+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+
+== shutdown, lock held 0 s, trial False: the machine told stop [0.84] s after, let go [0.86]; all done 1.07 s
+.{"ts": "2026-12-24T20:05:00.728+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+
+== shutdown, lock held 12 s, trial False: the machine told stop [12.08] s after, let go [12.11]; all done 12.43 s
+.{"ts": "2026-12-24T20:05:21.614+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+
+== shutdown, lock held 0 s, trial True: the machine told stop [0.09] s after, let go [0.11]; all done 1.80 s
+.{"ts": "2026-12-24T20:05:37.568+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 702 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+
+== shutdown, lock held 12 s, trial True: the machine told stop [12.11] s after, let go [12.15]; all done 14.92 s
+.{"ts": "2026-12-24T20:06:06.583+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F{"ts": "2026-12-24T20:06:15.741+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+== {"k": 0, "at": "b0", "stop": "ok", "second": ["accepted"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a0": true, "b0": true}, "fatal": false}
+== {"k": 1, "at": "a1", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a1": true, "b1": false}, "fatal": false}
+== {"k": 2, "at": "b2", "stop": "ok", "second": ["accepted"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a2": true, "b2": true}, "fatal": false}
+== {"k": 3, "at": "a3", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a3": true, "b3": false}, "fatal": false}
+== {"k": 4, "at": "b4", "stop": "ok", "second": ["accepted"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a4": true, "b4": true}, "fatal": false}
+== {"k": 5, "at": "a5", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a5": true, "b5": false}, "fatal": false}
+== {"k": 6, "at": "a6", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a6": true, "b6": false}, "fatal": false}
+== {"k": 7, "at": "a7", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a7": true, "b7": false}, "fatal": false}
+== {"k": 8, "at": "a8", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a8": true, "b8": false}, "fatal": false}
+== {"k": 9, "at": "a9", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a9": true, "b9": false}, "fatal": false}
+== {"k": 10, "at": "a10", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a10": true, "b10": false}, "fatal": false}
+== {"k": 11, "at": "a11", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a11": true, "b11": false}, "fatal": false}
+== {"k": 12, "at": "b12", "stop": "ok", "second": ["accepted"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a12": true, "b12": true}, "fatal": false}
+== {"k": 13, "at": "a13", "stop": "ok", "second": ["Refused: not run: a Stop came while it was certified"], "mode": "Hold", "label": "balance", "trial": null, "rec": null, "tap": false, "wrapped": false, "tapes": {"a13": true, "b13": false}, "fatal": false}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+=================================== FAILURES ===================================
+__________________ test_file_and_network_work_under_the_lock ___________________
+
+    def test_file_and_network_work_under_the_lock():
+        seen: dict = {}
+        box: list = []
+    
+        def hook(event, args):
+            if not box or event not in ("open", "socket.connect", "socket.getaddrinfo", "subprocess.Popen", "os.rename", "os.mkdir", "os.remove"):
+                return
+            if box[0]._is_owned():
+                fr = [f for f in traceback.extract_stack()[:-1] if "/host/" in f.filename or "/core/" in f.filename]
+                key = event + " " + str(args[0])[-60:] + " | " + " < ".join(f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno}:{f.name}" for f in fr[::-1][:7])
+                seen[key] = seen.get(key, 0) + 1
+    
+        sys.addaudithook(hook)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                box.append(live.session.runner.lock)
+                await _trial(cl, live, "one")
+                await _trial(cl, live, "two")
+                home = live.session.ready()[0].home.tolist()
+                await off_loop(cl.command, {"type": "move", "target": home, "legs": None})
+                await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+                await _trial(cl, live, "three")
+                await off_loop(live.end.shutdown)
+                box.clear()
+                await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_probe_emu.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_probe_emu.py:93: in go
+    await _trial(cl, live, "one")
+tests/test_run_replaced_emu.py:37: in _trial
+    await off_loop(cl.command, msg, lambda: live.trials.trial is not None and live.trials.trial is not before, 120.0)
+tests/test_real_client.py:22: in off_loop
+    return await asyncio.to_thread(fn, *a, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/threads.py:26: in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/concurrent/futures/thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.client.api.Client object at 0x7fa12fef9810>
+msg = {'type': 'mode', 'mode': 'balance', 'secs': 60, 'record': 'one'}
+until = <function _trial.<locals>.<lambda> at 0x7fa115f4e980>, timeout = 120.0
+stir = False
+
+    def command(
+        self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False
+    ) -> None:
+        """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
+        word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
+        if self.lost is not None:
+            raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
+        with self._cv:
+            mark = len(self._refused)
+    
+        def refusal() -> dict | None:
+            own_stop = msg.get("type") == "power" and msg.get("action") == "stop" and isinstance(msg.get("ask"), int)
+            return next(
+                (
+                    m
+                    for m in self._refused[mark:]
+                    if m.get("re") == msg.get("type") and (not own_stop or m.get("ask") == msg["ask"])
+                ),
+                None,
+            )
+    
+        self._call(self._ws.send_str(json.dumps(msg)))
+        done = self.wait_until(
+            lambda: refusal() is not None or (until is not None and until()),
+            timeout if until else SETTLE,
+            "an answer",
+            stir and until is not None,
+        )
+        with self._cv:
+            if (r := refusal()) is not None:
+>               raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"), job=r.get("job"))
+E               host.base.refused.Refused: RecursionError: maximum recursion depth exceeded
+
+host/client/api.py:338: Refused
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_probe_emu.py::test_file_and_network_work_under_the_lock - h...
+1 failed, 5 passed in 439.72s (0:07:19)

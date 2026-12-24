@@ -1,0 +1,1283 @@
+[
+{
+"n": 1,
+"at": "_start:216",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 2,
+"at": "_start:218",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 3,
+"at": "_start:217",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 4,
+"at": "_start:220",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 5,
+"at": "_start:221",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 6,
+"at": "_start:222",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 7,
+"at": "_start:221",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 8,
+"at": "_start:223",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 9,
+"at": "_start:221",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 10,
+"at": "_start:224",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 11,
+"at": "_start:225",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 12,
+"at": "_start:224",
+"raised": "Planted: planted",
+"bad": [
+"the lock is held"
+]
+},
+{
+"n": 13,
+"at": "_start:226",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 14,
+"at": "_start:227",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 15,
+"at": "_start:228",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 16,
+"at": "_start:233",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 17,
+"at": "_start:234",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 18,
+"at": "_start:235",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 19,
+"at": "_start:236",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 20,
+"at": "_start:237",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 21,
+"at": "_start:238",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 22,
+"at": "_start:242",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 23,
+"at": "_start:248",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 24,
+"at": "handover:158",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 25,
+"at": "handover:159",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 26,
+"at": "handover:160",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 27,
+"at": "handover:161",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 28,
+"at": "handover:160",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 29,
+"at": "handover:163",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 30,
+"at": "_start:249",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 31,
+"at": "_start:250",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 32,
+"at": "_start:252",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 33,
+"at": "_start:256",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 34,
+"at": "_start:257",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 35,
+"at": "_start:256",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 36,
+"at": "_start:259",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 37,
+"at": "refuse_second_tap:426",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 38,
+"at": "_start:260",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 39,
+"at": "RealLive.make_way:618",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 40,
+"at": "make_way:128",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 41,
+"at": "make_way:129",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 42,
+"at": "locked:33",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 43,
+"at": "locked:34",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 44,
+"at": "locked:35",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 45,
+"at": "locked:36",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 46,
+"at": "locked:37",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 47,
+"at": "locked:38",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 48,
+"at": "locked:40",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 49,
+"at": "locked:41",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 50,
+"at": "locked:39",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 51,
+"at": "locked:43",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 52,
+"at": "locked:44",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 53,
+"at": "locked:45",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 54,
+"at": "locked:47",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 55,
+"at": "locked:48",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 56,
+"at": "locked:49",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 57,
+"at": "locked:51",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 58,
+"at": "locked:52",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 59,
+"at": "locked:50",
+"raised": "Planted: planted",
+"bad": [
+"a Balance drives without its trial",
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 60,
+"at": "locked:54",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 61,
+"at": "locked:55",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 62,
+"at": "locked:56",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 63,
+"at": "ServedRecording.detach:323",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 64,
+"at": "ServedRecording.detach:324",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 65,
+"at": "ServedRecording.detach:325",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 66,
+"at": "ServedRecording.detach:326",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 67,
+"at": "ServedRecording.detach:327",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 68,
+"at": "ServedRecording.detach:328",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 69,
+"at": "ServedRecording.detach:329",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 70,
+"at": "ServedRecording.detach:331",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 71,
+"at": "ServedRecording.detach:332",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 72,
+"at": "ServedRecording.detach:333",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 73,
+"at": "ServedRecording.detach:334",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 74,
+"at": "ServedRecording.detach:337",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 75,
+"at": "ServedRecording.detach:338",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 76,
+"at": "ServedRecording.detach:339",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 77,
+"at": "locked:58",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 78,
+"at": "locked:59",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 79,
+"at": "locked:61",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 80,
+"at": "locked:62",
+"raised": "Planted: planted",
+"bad": [
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 81,
+"at": "_start:261",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 82,
+"at": "_start:262",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 83,
+"at": "_start:263",
+"raised": "Planted: planted",
+"bad": [
+"the lock is held"
+]
+},
+{
+"n": 84,
+"at": "_start:264",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 85,
+"at": "yield_auto:172",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 86,
+"at": "_start:265",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 87,
+"at": "install_trial:456",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 88,
+"at": "install_trial:457",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 89,
+"at": "install_trial:458",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 90,
+"at": "install_trial:459",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 91,
+"at": "install_trial:460",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 92,
+"at": "install_trial:461",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 93,
+"at": "install_trial:462",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 94,
+"at": "install_trial:463",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 95,
+"at": "install_trial:464",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 96,
+"at": "install_trial:465",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 97,
+"at": "install_trial:469",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 98,
+"at": "install_trial:470",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 99,
+"at": "ServedRecording.attach:257",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 100,
+"at": "ServedRecording.attach:258",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 101,
+"at": "ServedRecording.attach:259",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 102,
+"at": "ServedRecording.attach:260",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 103,
+"at": "ServedRecording.attach:261",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 104,
+"at": "ServedRecording.attach:262",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 105,
+"at": "ServedRecording.attach:258",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 106,
+"at": "ServedRecording.attach:263",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 107,
+"at": "ServedRecording.attach:258",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 108,
+"at": "ServedRecording.attach:264",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 109,
+"at": "ServedRecording.attach:258",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 110,
+"at": "ServedRecording.attach:266",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 111,
+"at": "ServedRecording.attach:267",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 112,
+"at": "ServedRecording.attach:268",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 113,
+"at": "ServedRecording.attach:269",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 114,
+"at": "ServedRecording.attach:270",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 115,
+"at": "ServedRecording.attach:271",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 116,
+"at": "ServedRecording.attach:272",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 117,
+"at": "ServedRecording.attach:274",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 118,
+"at": "ServedRecording.attach:273",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 119,
+"at": "ServedRecording.attach:276",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 120,
+"at": "ServedRecording.attach:285",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 121,
+"at": "ServedRecording.attach:295",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 122,
+"at": "ServedRecording.attach:297",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 123,
+"at": "ServedRecording.attach:298",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 124,
+"at": "ServedRecording.attach:299",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 125,
+"at": "install_trial:471",
+"raised": "Planted: planted",
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped"
+]
+},
+{
+"n": 126,
+"at": "install_trial:472",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 127,
+"at": "install_trial:473",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 128,
+"at": "install_trial:474",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 129,
+"at": "install_trial:458",
+"raised": "Planted: planted",
+"bad": [
+"the lock is held"
+]
+},
+{
+"n": 130,
+"at": "_start:267",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 131,
+"at": "_start:266",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 132,
+"at": "_start:248",
+"raised": "Planted: planted",
+"bad": [
+"the lock is held"
+]
+},
+{
+"n": 133,
+"at": "handover:160",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 134,
+"at": "handover:165",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 135,
+"at": "handover:166",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 136,
+"at": "_finish:166",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 137,
+"at": "_finish:167",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 138,
+"at": "_finish:168",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 139,
+"at": "_finish:169",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 140,
+"at": "_finish:170",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 141,
+"at": "_finish:171",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 142,
+"at": "_finish:172",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 143,
+"at": "_finish:173",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 144,
+"at": "_finish:174",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 145,
+"at": "_finish:175",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 146,
+"at": "_keep_ball:191",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 147,
+"at": "_keep_ball:192",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 148,
+"at": "_keep_ball:193",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 149,
+"at": "_finish:178",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 150,
+"at": "_finish:179",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 151,
+"at": "_finish:180",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 152,
+"at": "_finish:181",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 153,
+"at": "_finish:182",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 154,
+"at": "_finish:181",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 155,
+"at": "_finish:179",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's verdict: made 0 times, still on: False",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 156,
+"at": "_finish:185",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 157,
+"at": "_finish:186",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives",
+"one's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 158,
+"at": "handover:165",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 159,
+"at": "_start:275",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 160,
+"at": "_start:276",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 161,
+"at": "_start:275",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 162,
+"at": "_start:277",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 163,
+"at": "_start:278",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 164,
+"at": "_start:279",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 165,
+"at": "_start:280",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 166,
+"at": "_start:281",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 167,
+"at": "_start:282",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 168,
+"at": "_start:283",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 169,
+"at": "_start:284",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 170,
+"at": "_start:275",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 171,
+"at": "_start:285",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 172,
+"at": "_start:275",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+},
+{
+"n": 173,
+"at": "_start:287",
+"raised": "Planted: planted",
+"bad": [
+"the start was refused (Planted: planted) and its trial drives"
+]
+}
+]
