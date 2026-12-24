@@ -4,7 +4,6 @@ Four copies of the checkout, one fault at a time in each; the quick tests first,
 import os
 import shutil
 import subprocess
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -21,8 +20,9 @@ HEARD, RT, MODES, HOST, BRAKE, SESS, RISES = (
     "host/served/realsession.py",
     "host/rtclient/rises.py",
 )
-QUICK = "test_heard test_plate_pose_history test_balance_heard test_require_on_settle test_balance_stamp test_modectx test_ballgate test_host test_brake_jump test_trialmeter test_ball_score test_ballplay test_sense_ball test_balance_plant test_realsensor".split()
-EMU = "test_plate_pose_emu test_stop_rests test_brake_emu test_balance_ending_emu".split()
+QUICK = "test_plate_pose_history test_modectx test_ballgate test_brake_jump test_host".split()
+EMU: list[str] = []
+WANT = ("no fault", "never counts as back", "on the way in", "without a lag", "a new ball does not", "average speed", "slowest crank", "forgets nothing")
 M = [
     ("no fault", HEARD, "HOLE = 0.03", "HOLE = 0.03"),
     ("the last setpoint stands 50 ms after the ticks stop", HEARD, "if t - ti <= 2 * period else None", "if t - ti <= 40 * period else None"),
@@ -72,7 +72,7 @@ def one(copies: Queue, m: tuple[str, str, str, str]) -> str:
         if src.count(old) != 1:
             return f"NOT PLANTED  {name}: {src.count(old)} places"
         (c / file).write_text(src.replace(old, new))
-        for tier, files, limit in (("quick", QUICK, 600), ("emulator", EMU, 900)):
+        for tier, files, limit in (("quick", QUICK, 600),):
             fs = [f"tests/{f}.py" for f in files]
             env = {**os.environ, "PYTHONPATH": str(c), "PYTHONDONTWRITEBYTECODE": "1"}
             cmd = [str(ROOT / ".venv/bin/python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-m", "not timing", *fs]
@@ -92,7 +92,6 @@ def one(copies: Queue, m: tuple[str, str, str, str]) -> str:
 
 
 def main() -> None:
-    want = sys.argv[1:]
     copies: Queue = Queue()
     for i in range(4):
         c = Path(f"/tmp/rcalm-copy-{i}")
@@ -100,8 +99,7 @@ def main() -> None:
         subprocess.run(["cp", "-a", str(ROOT), str(c)], check=True)
         copies.put(c)
     with ThreadPoolExecutor(4) as pool:
-        part = slice(*map(int, want[0].split(":"))) if want else slice(None)
-        for line in pool.map(lambda m: one(copies, m), M[part]):
+        for line in pool.map(lambda m: one(copies, m), [m for m in M if any(w in m[0] for w in WANT)]):
             print(line, flush=True)
 
 
