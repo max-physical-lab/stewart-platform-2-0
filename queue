@@ -1,3 +1,4 @@
+t1226d-lint cmd train-1226 t1226d-lint BASE=d0b880a6e9f50f8328cb68d7b829f4394298b95b npm run lint
 t1227b-lint cmd train-1227 t1227b-lint BASE=3d132915ff40dfb479f18b4c65f1ff635a949b09 npm run lint
 t1227b-3 cmd train-1227 t1227b-3 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main 3d132915ff40dfb479f18b4c65f1ff635a949b09; uv run python -m source.cloudgreen run train-1227 --shard 3/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
 t1227b-4 cmd train-1227 t1227b-4 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main 3d132915ff40dfb479f18b4c65f1ff635a949b09; uv run python -m source.cloudgreen run train-1227 --shard 4/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
