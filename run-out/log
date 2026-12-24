@@ -1,0 +1,7 @@
+PROBE P1 none | script s at the loss 2.5 | ended: done | failed: None | farthest of the commanded pose from the whole path, mm: 0.35 | rows [] | expiries False | trips 0 | tube_overflow 0
+PROBE P1 late 0.9 s, heard | script s at the loss 2.5 | ended: off its path by 16.3 mm, first 2.9 s in | failed: None | farthest of the commanded pose from the whole path, mm: 4.74 | rows [] | expiries False | trips 0 | tube_overflow 0
+PROBE P1 lost | script s at the loss 2.5 | ended: off its path by 16.6 mm, first 2.9 s in | failed: None | farthest of the commanded pose from the whole path, mm: 3.91 | rows ["IPC RPC 'set_cal_zero' (id=0) timed out after 1.00 s"] | expiries False | trips 0 | tube_overflow 0
+PASSED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[none]
+PASSED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[late 0.9 s, heard]
+PASSED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[lost]
+3 passed, 13 deselected in 104.20s (0:01:44)

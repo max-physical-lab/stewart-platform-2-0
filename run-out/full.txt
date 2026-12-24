@@ -1,0 +1,36 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:17:01.661+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P1 none | script s at the loss 2.5 | ended: done | failed: None | farthest of the commanded pose from the whole path, mm: 0.35 | rows [] | expiries False | trips 0 | tube_overflow 0
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:17:36.769+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P1 late 0.9 s, heard | script s at the loss 2.5 | ended: off its path by 16.3 mm, first 2.9 s in | failed: None | farthest of the commanded pose from the whole path, mm: 4.74 | rows [] | expiries False | trips 0 | tube_overflow 0
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:18:07.367+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P1 lost | script s at the loss 2.5 | ended: off its path by 16.6 mm, first 2.9 s in | failed: None | farthest of the commanded pose from the whole path, mm: 3.91 | rows ["IPC RPC 'set_cal_zero' (id=0) timed out after 1.00 s"] | expiries False | trips 0 | tube_overflow 0
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+___________________ test_p1_script_over_a_lost_answer[none] ____________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1512 ms (no request answered meanwhile)
+_____________ test_p1_script_over_a_lost_answer[late 0.9 s, heard] _____________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+___________________ test_p1_script_over_a_lost_answer[lost] ____________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+PASSED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[none]
+PASSED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[late 0.9 s, heard]
+PASSED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[lost]
+3 passed, 13 deselected in 104.20s (0:01:44)
