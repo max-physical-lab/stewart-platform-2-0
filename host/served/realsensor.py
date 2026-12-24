@@ -50,7 +50,8 @@ def measured_plate(host: Any) -> tuple | None:
 
 def poll_sensor(runner: Any, sensor: Any) -> None:
     """Poll `sensor` into `runner.host` (RtRunner's tick calls it). A camera that has stopped: the mode that drives on its frames is stopped, the log
-    says why (for each such mode, and once with none), and the readers let go of it: a look that is over keeps no broken subscription open."""
+    says why (for each such mode; with none, once until the next frame), and the readers let go of it: a look that is over keeps no broken subscription
+    open."""
     frames = sensor.poll()
     for f in frames:
         runner.host.frame(f)
