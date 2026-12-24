@@ -1,0 +1,36 @@
+EVENT stop state stopped trips 0 ticks 396 mode Brake
+EVENT stop-again state stopped trips 0 ticks 388 mode Brake
+EVENT stop state stopped trips 0 ticks 398 mode Brake
+EVENT stop-again state stopped trips 0 ticks 398 mode Brake
+STATS {'tube_exits': 0, 'stream_expiries': 0, 'overruns': 21, 'trips': 0, 'aim_age_ms': None, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'overruns': 21, 'spacing_violations': 0, 'stream_expired': False, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired []
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+TICKS 8059 gap ms max 2.87 neg 1
+READ max 5108313.0 p99.9 5054939.0
+CUT {"what": "stop", "v0": 10.2, "vmax": 6375.1, "last_move_ms": 1498.5, "host_ms": 11.9}
+CUT {"what": "stop-again", "v0": 31.1, "vmax": 6326.3, "last_move_ms": 1498.2, "host_ms": 13.3}
+CUT {"what": "stop", "v0": 21.8, "vmax": 3294.9, "last_move_ms": 1498.5, "host_ms": 17.6}
+CUT {"what": "stop-again", "v0": 29.0, "vmax": 1102.6, "last_move_ms": 656.3, "host_ms": 15.7}
+1 passed, 3 deselected in 69.92s (0:01:09)
+EVENT idle state on trips 0 ticks 546 mode Brake
+EVENT again state on trips 0 ticks 471 mode Balance
+EVENT idle-again state on trips 0 ticks 693 mode Balance
+EVENT again state on trips 0 ticks 466 mode Balance
+STATS {'tube_exits': 0, 'stream_expiries': 0, 'overruns': 16, 'trips': 0, 'aim_age_ms': 0.0, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'overruns': 16, 'spacing_violations': 0, 'stream_expired': False, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired []
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+TICKS 8074 gap ms max 2.5 neg 0
+READ max 6466.0 p99.9 2571.0
+CUT {"what": "idle", "v0": 15.7, "vmax": 31.2, "last_move_ms": 1497.8, "host_ms": 214.5}
+CUT {"what": "again", "v0": 16.5, "vmax": 23.4, "last_move_ms": 1497.8, "host_ms": 96.6}
+CUT {"what": "idle-again", "v0": 23.3, "vmax": 48.9, "last_move_ms": 1497.7, "host_ms": 191.6}
+CUT {"what": "again", "v0": 8.5, "vmax": 9.2, "last_move_ms": 634.7, "host_ms": 83.2}
+1 passed, 3 deselected in 62.88s (0:01:02)

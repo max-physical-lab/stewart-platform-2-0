@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:39:49.583+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+EVENT stop state stopped trips 0 ticks 396 mode Brake
+EVENT stop-again state stopped trips 0 ticks 388 mode Brake
+EVENT stop state stopped trips 0 ticks 398 mode Brake
+EVENT stop-again state stopped trips 0 ticks 398 mode Brake
+STATS {'tube_exits': 0, 'stream_expiries': 0, 'overruns': 21, 'trips': 0, 'aim_age_ms': None, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'overruns': 21, 'spacing_violations': 0, 'stream_expired': False, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired []
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+TICKS 8059 gap ms max 2.87 neg 1
+READ max 5108313.0 p99.9 5054939.0
+CUT {"what": "stop", "v0": 10.2, "vmax": 6375.1, "last_move_ms": 1498.5, "host_ms": 11.9}
+CUT {"what": "stop-again", "v0": 31.1, "vmax": 6326.3, "last_move_ms": 1498.2, "host_ms": 13.3}
+CUT {"what": "stop", "v0": 21.8, "vmax": 3294.9, "last_move_ms": 1498.5, "host_ms": 17.6}
+CUT {"what": "stop-again", "v0": 29.0, "vmax": 1102.6, "last_move_ms": 656.3, "host_ms": 15.7}
+.
+1 passed, 3 deselected in 69.92s (0:01:09)
