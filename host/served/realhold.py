@@ -51,6 +51,7 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     moved = _moved(s, m, stopped)
     if moved is not None:
         live.idle.moved = moved
+    _job_ended(live, s, m, moved, stopped)
     return played, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
 
 
@@ -59,12 +60,52 @@ def _moved(s, m, stopped: bool) -> dict | None:
     is not known) and is logged: `after` still runs, the trial's finish and the recording's save too, and the idle park stays pinned (#1117)."""
     if not isinstance(m, realmove.Go) or m.park:
         return None
+    return _verdict(s, m, stopped)
+
+
+def _verdict(s, go: realmove.Go, stopped: bool) -> dict:
+    """realmove.ended's verdict on `go`, `stopped` (a Stop ended it) and `job` (host/served/jobs.py) when it has them."""
     try:
-        # (`stopped`: a Stop ended it)
-        return {**realmove.ended(s, m), **({"stopped": True} if stopped else {})}
+        verdict = realmove.ended(s, go)
     except Exception as e:  # noqa: BLE001 whatever the read raises: the hold is already in, so `after` (the trial's finish, the recording, the pin) must still run
         s.log.add("move_end_unread", error=repr(e))
-        return {"outcome": "stale", "t": round(s.runner.clock.now(), 6)}
+        verdict = {"outcome": "stale", "t": round(s.runner.clock.now(), 6)}
+    return {**verdict, **({"stopped": True} if stopped else {}), **({"job": go.job} if go.job is not None else {})}
+
+
+def _job_ended(live, s, m, moved: dict | None, stopped: bool, judged: str | None = None) -> None:
+    """How the Go `m`'s job ended (its verdict: `moved`, or a park's read here), handed to the job journal (host/served/jobs.py: no disk access,
+    so under the runner's lock). Nothing for a mode with no job; a failure is logged, never raised: the hold is in, and the rest of it must run."""
+    if not isinstance(m, realmove.Go) or m.job is None:
+        return
+    try:
+        verdict = _verdict(s, m, stopped) if moved is None else moved
+        pose = [round(float(x), 4) for x in s.host.measured()] if verdict["outcome"] in ("done", "short") else None
+        live.jobs.ended(m, verdict, stopped=stopped, pose=pose, judged=judged)
+    except Exception as e:  # noqa: BLE001 the journal's row is evidence, not the hold: its loss is logged, the hold goes on
+        s.log.add("job_end_unrecorded", job=m.job, error=repr(e))
+
+
+def ended_unjudged(live) -> None:
+    """The watchdog's pass over the jobs whose Go left the host with no hold's verdict (a park's release, a power release, the runner's abandon,
+    a session swapped out): each one's end is read now, `judged: watchdog`, on its own session's machine (`stale` when that session is no longer
+    the live one). Under each session's runner lock."""
+    current = live.snapshot()[0]
+    for o in live.jobs.placed_open():
+        s, go = o.session, o.go
+        with s.runner.lock:
+            if s.host.mode is go or current.host.mode is go:
+                continue
+            if s is current:
+                _job_ended(live, s, go, None, False, judged="watchdog")
+            else:
+                why = "the session it ran on was replaced (a demote or a relink): where the plate stopped is not known"
+                live.jobs.ended(
+                    go,
+                    {"outcome": "stale", "why": why, "t": round(s.runner.clock.now(), 6)},
+                    stopped=False,
+                    judged="watchdog",
+                )
 
 
 def after(live, end, why: str | None, session=None) -> None:
@@ -269,3 +310,7 @@ def watch(live) -> None:
     except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
         live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
         live.hold(f"the watchdog failed ({type(e).__name__}): holding")
+    try:
+        ended_unjudged(live)
+    except Exception as e:  # noqa: BLE001 the journal's rows are evidence, never a reason to hold: a failure is logged
+        s.log.add("job_end_unrecorded", error=repr(e))

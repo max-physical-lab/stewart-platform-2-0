@@ -47,11 +47,13 @@ from ..safety import certify
 from . import (
     autorecord,
     idlepark,
+    jobs,
     readypush,
     realcmd,
     realframe,
     realhold,
     realmodes,
+    realmove,
     realrecord,
     realroutines,
     realsessionrec,
@@ -139,6 +141,7 @@ class RealLive:
         self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
         self.recal = recalibrate.Recalibrate(self)  # the zeros' whole recovery, one job (host/served/recalibrate.py)
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
+        self.jobs = jobs.Journal()  # the Move jobs' journal (host/served/jobs.py): their ids, rows and lookups
         self.planning = (
             None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         )
@@ -520,13 +523,13 @@ class RealLive:
             realcmd.run(self, page, msg)
             return None
         except (ValueError, LinkError) as e:
-            why = str(e)
+            why, job = str(e), e.job if isinstance(e, jobs.JobRefused) else None
         except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told
-            why = f"{type(e).__name__}: {e}"
+            why, job = f"{type(e).__name__}: {e}", None
         finally:
             self._cmd.epoch = None
         if page is not None:
-            self._out(realcmd.refused(msg, why, page))
+            self._out({**realcmd.refused(msg, why, page), **({"job": job} if job is not None else {})})
         return why
 
     def _commands(self) -> None:
@@ -617,6 +620,8 @@ class RealLive:
                 page,
                 recording,
             )  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
+            if isinstance(mode, realmove.Go):
+                self.jobs.placed(mode, s)
             self.started_hold = (
                 s.machine.motion_hold()
             )  # (a run asked for during a hold is its explicit end: realhold.broken)
