@@ -1,0 +1,3 @@
+faint80        tennis ok  90/160 v0 G90/160 rail  0 | rest 4.3/7.1/15 >5 39% >10  0% plate 0.22/1.20 | points 1005/1120 ok; stuck 9 (11 to 16 mm), late 47 (1.9 s), rocked 59 (12 mm) | F nan/nan | H away 0/0
+faint80        rand   ok  76/120 v0 G39/80 F37/40 rail  0 | rest 3.5/14.1/103 >5 34% >10 11% plate 0.11/1.63 | points 427/560 ok; stuck 62 (58 to 103 mm), late 51 (2.0 s), rocked 20 (12 mm) | F 5.8/12 | H away 0/0
+faint80        free   ok  40/40 v0 G20/20 H10/10 F10/10 rail  0 | rest 1.0/1.8/3 >5  0% >10  0% plate 0.36/0.63 | points 140/140 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F 1.6/3 | H away 0/40
