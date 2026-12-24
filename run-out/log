@@ -1,0 +1,77 @@
+lint rc 1
+rc 0 camd_uds
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............                                                            [100%]
+13 passed in 4.38s
+rc 0 camd
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......................                                                  [100%]
+=============================== warnings summary ===============================
+tests/test_camd.py::test_run_as_a_module_the_daemon_is_the_imported_modules_whose_errors_its_http_face_catches
+  <frozen runpy>:130: RuntimeWarning: 'vision.camd' found in sys.modules after import of package 'vision', but prior to execution of 'vision.camd'; this may result in unpredictable behaviour
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+23 passed, 2 deselected, 1 warning in 9.42s
+rc 0 camd_life
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......                                                                   [100%]
+6 passed in 22.81s
+rc 0 camd_uds
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............                                                            [100%]
+13 passed in 4.28s
+rc 0 camd
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......................                                                  [100%]
+=============================== warnings summary ===============================
+tests/test_camd.py::test_run_as_a_module_the_daemon_is_the_imported_modules_whose_errors_its_http_face_catches
+  <frozen runpy>:130: RuntimeWarning: 'vision.camd' found in sys.modules after import of package 'vision', but prior to execution of 'vision.camd'; this may result in unpredictable behaviour
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+23 passed, 2 deselected, 1 warning in 9.42s
+rc 0 camd_life
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......                                                                   [100%]
+6 passed in 22.82s
+rc 0 camd_uds
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.............                                                            [100%]
+13 passed in 4.27s
+rc 0 camd
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......................                                                  [100%]
+=============================== warnings summary ===============================
+tests/test_camd.py::test_run_as_a_module_the_daemon_is_the_imported_modules_whose_errors_its_http_face_catches
+  <frozen runpy>:130: RuntimeWarning: 'vision.camd' found in sys.modules after import of package 'vision', but prior to execution of 'vision.camd'; this may result in unpredictable behaviour
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+23 passed, 2 deselected, 1 warning in 9.43s
+rc 0 camd_life
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......                                                                   [100%]
+6 passed in 22.77s
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: depcruise ok (3 s)
+lint: depcruise-agent ok (2 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+lint: basedpyright FAILED (31 s)
+lint: vulture ok (7 s)
+lint: rules ok (44 s)
+lint: write-guard ok (7 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (3 s)
+lint: failed: basedpyright
