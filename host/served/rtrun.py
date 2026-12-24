@@ -499,8 +499,3 @@ class RtRunner:
             "overruns": self.overruns,
             "skipped": None,  # (not measured: the daemon sends no skipped count, `_counters`)
         }
-
-
-def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RtRunner:
-    """The tick runner: the rtcore daemon's (#1303: the Python runner is retired, the one runner for every machine)."""
-    return RtRunner(host, machine, clock, rate, log)

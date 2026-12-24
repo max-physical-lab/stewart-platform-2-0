@@ -42,7 +42,7 @@ from host.base.eventlog import EventLog
 from host.base.rate import HOST_HZ
 from host.base.refused import Refused
 from host.session.ready import NotReady, await_ready
-from .rtrun import make_runner
+from .rtrun import RtRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
 from host.session.homeplan import (
     home_plan,
@@ -121,7 +121,7 @@ class Session:
         self.host.cal = (
             calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal
         )  # the encoders' zero error, taken out of every read and send (ident/)
-        self.runner = make_runner(self.host, machine, clock, rate, log)
+        self.runner = RtRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = (
             None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
         )
