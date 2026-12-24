@@ -1,6 +1,7 @@
 """host/session/modectx.py: Balance's context (Balance is the only control model left), read off the served session: the tilt cap has one
 answer when the cone cannot be read, and the certified cap is scaled."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -8,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.session import modectx
-from host.session.modes import Balance
+from host.session.modes import LOST, Balance
 from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, runner_stub, session_stub
 from tests.manualclock import ManualClock
@@ -80,6 +81,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     assert modectx.from_real(live, 0.25).cone == pytest.approx(0.25 * 3.0)  # (the rung's share, where that is less)
     tuned = modectx.from_real(live, 0.25, {"e": 1.5, "rest": 5.0})  # (a trial's `ctl`, the tilt cap still the rung's)
     assert (tuned.spec.e, tuned.spec.rest, tuned.cone) == (1.5, 5.0, pytest.approx(0.25 * 3.0))
+    assert modectx.from_real(live, 0.25, {"bias_max": 900.0}).kf == replace(modectx.KF, bias_max=900.0)
 
 
 def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monkeypatch):
@@ -119,6 +121,19 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
     )  # the measured noise, the filter's other terms as they are
     _fake_applied(monkeypatch, lambda: SimpleNamespace(camera=lambda c: c, lag=lambda d: d, kf_noise=lambda c: None))
     assert modectx.from_real(live, 1.0).kf == modectx.KF  # not measured: the nominal filter
+
+
+def test_a_balance_keeps_its_filters_settings_after_the_ball_was_lost():
+    """A trial's `bias_max` holds from the first ball on and for the one found after a lost one: the filter is built anew then (modes.py `pose`)."""
+    kf = replace(modectx.KF, bias_max=900.0)
+    mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, kf=kf, log=False)  # pyright: ignore[reportArgumentType] — no frame here
+    first, host = mode.est, SimpleNamespace(setpoint=np.zeros(6))
+    assert first.spec == kf
+    mode.pose(0.0, host)
+    first.correct(0.0, np.zeros(2))
+    mode.pose(LOST + 0.1, host)
+    assert mode.est is not first and mode.est.x is None
+    assert mode.est.spec == kf
 
 
 def test_balance_takes_the_level_off_the_filters_input():
