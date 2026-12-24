@@ -1,0 +1,57 @@
+rc 1
+SURVIVED  (none: this line must say SURVIVED)  <- .........................................                                [100%]
+41 passed in 28.08s
+
+KILLED  an opening that fails does not end camd  <- FAILED tests/test_camd_life.py::test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves[no 1280x960 camera]
+KILLED  a reopening that fails is tried for ever  <- FAILED tests/test_camd_life.py::test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves[no 1280x960 camera]
+KILLED  a failed exposure hands the camera over  <- FAILED tests/test_camd_life.py::test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves[the exposure was not taken]
+KILLED  the profile is switched with no lock  <- FAILED tests/test_camd_life.py::test_nothing_asked_of_camd_opens_a_second_camera_or_records_one_that_is_away[/profile?name=board]
+KILLED  the status waits for the opening  <- FAILED tests/test_camd_life.py::test_camd_answers_while_it_opens_again_and_again
+KILLED  the count of subscribers has no lock while the camera opens  <- FAILED tests/test_camd_life.py::test_who_comes_as_the_last_one_leaves_gets_the_ball_stream
+KILLED  a subscriber that failed is still counted  <- FAILED tests/test_camd_uds.py::test_the_ball_stream_stays_while_anybody_reads_it_and_goes_with_the_last_one
+KILLED  the first of two leaving takes the camera away  <- FAILED tests/test_camd_uds.py::test_the_ball_stream_stays_while_anybody_reads_it_and_goes_with_the_last_one
+KILLED  the tap stays  <- FAILED tests/test_camd_uds.py::test_the_ball_stream_stays_while_anybody_reads_it_and_goes_with_the_last_one
+KILLED  the bunched stream is not closed before the next is opened  <- FAILED tests/test_camd_life.py::test_nothing_asked_of_camd_opens_a_second_camera_or_records_one_that_is_away[/profile?name=board]
+KILLED  the hub waits 3 s for the answer  <- FAILED tests/test_uvc.py::test_every_reopening_fits_in_a_subscribers_wait - a...
+RED 14  before: the opener
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[1]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[2]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[3]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[4]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[5]
+    FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[6]
+    FAILED tests/test_uvc.py::test_two_holes_in_the_look_are_enough - KeyError: '...
+    FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps0]
+    FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps1]
+    FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps2]
+    FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps3]
+    FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+    FAILED tests/test_uvc.py::test_every_reopening_fits_in_a_subscribers_wait - A...
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/tools/cammut.py", line 61, in <module>
+    for line in ex.map(before, OLD): print(line, flush=True)
+                ~~~~~~^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 625, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 318, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 453, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+  File "/usr/local/lib/python3.13/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/home/user/stewart-platform-2-0/tools/cammut.py", line 47, in before
+    for p in files: shutil.copy(root / "tools/before" / Path(p).name, tree / p)
+                    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/shutil.py", line 428, in copy
+    copyfile(src, dst, follow_symlinks=follow_symlinks)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/shutil.py", line 260, in copyfile
+    with open(src, 'rb') as fsrc:
+         ~~~~^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/user/stewart-platform-2-0/tools/before/balljudge.py'
