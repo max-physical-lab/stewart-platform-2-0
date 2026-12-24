@@ -9,6 +9,7 @@ import json
 import math
 import os
 import threading
+from collections.abc import Callable
 
 import aiohttp
 import numpy as np
@@ -166,6 +167,25 @@ async def enable_on(ws, live, timeout: float = 30.0) -> None:
             await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
             asked = Budget(1.0)
         await asyncio.sleep(0.05)
+
+
+RESTED_S = 0.5  # link s
+
+
+def rested() -> Callable[[dict], bool]:
+    """Whether the frames say the platform has stood still for RESTED_S, for `frame_where` or a Client's `wait_for`: then an Enable is taken.
+    A booted machine is braked at connect and rings; between two swings one frame allows the Enable that the next STATUS refuses as 'moving'."""
+    since: float | None = None
+
+    def stands(frame: dict) -> bool:
+        nonlocal since
+        if frame["power_can"]["enable"] is not None:
+            since = None
+            return False
+        since = frame["t"] if since is None else since
+        return frame["t"] - since >= RESTED_S
+
+    return stands
 
 
 STALL_S = 60.0  # awake wall s the plate may stand without coming closer to home before a Move home is called stuck

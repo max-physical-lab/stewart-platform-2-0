@@ -5,13 +5,14 @@ import asyncio
 
 from host.client.api import Client
 from host.served import realmove
-from tests.realws import emu_server, run
+from tests.realws import emu_server, rested, run
 
 
 def test_a_move_that_ends_on_stale_reads_is_not_done_and_is_not_parked_by_itself(monkeypatch):
     def moves(url: str, live) -> None:
         with Client(url, who="mover") as a:
             a.claim()
+            assert a.wait_for(rested(), 60.0)
             a.power("enable")
             home = [float(x) for x in a.hello()["home"]]
             low = [*home[:2], home[2] - 3.0, *home[3:]]
