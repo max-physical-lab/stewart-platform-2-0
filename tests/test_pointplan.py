@@ -111,6 +111,7 @@ def _tell(law: Balancer, t: float, target, pos, vel=(0.0, 0.0)):
     """`law` told `target`, then its tick at `t` with the ball at `pos` and `vel`: the way it walks from there."""
     law.set_target(target)
     law(t, {"ok": True, "pos": np.asarray(pos, float), "vel": np.asarray(vel, float), "bias": np.zeros(2)})
+    assert law.way is not None
     return law.way
 
 
@@ -126,7 +127,7 @@ def _halfway(target=(80.0, 0.0), t: float = 0.35):
 def test_a_target_told_on_the_way_goes_on_from_the_ways_own_state(target) -> None:
     law, way = _halfway()
     here = way.at(0.35)
-    assert min(np.linalg.norm(x) for x in here[1:]) > 100  # (rolling and leaning: something to go on from)
+    assert min(float(np.linalg.norm(x)) for x in here[1:]) > 100  # (rolling and leaning: something to go on from)
     on = _tell(law, 0.35, target, here[0] + (6, -8), here[1] + (40, 40))
     assert np.allclose(np.concatenate(on.at(0.0)), np.concatenate(here), atol=1e-6)
     _, p, v, a = _walk(on)
@@ -252,6 +253,35 @@ def test_the_balancer_walks_the_way_and_the_score_still_reads_the_target() -> No
     assert law.way_due  # a ball lost is planned for anew where it is found
 
 
+@pytest.mark.parametrize("v_max", [150.0, 5000.0], ids=["the way's own speed", "what the segment can stop"])
+def test_a_ball_faster_than_the_way_may_be_is_never_hurried(v_max: float) -> None:
+    """Taken over at the most the way allows, and that is all it allows: it only ever brakes from there, over the whole segment."""
+    way = plan((0, 0), (3000, 0), (100, 0), A_MAX, J_MAX, v_max)
+    assert way is not None
+    _, _, v, a = _walk(way)
+    assert v[:, 0].max() <= v_max * (1 + 1e-9) and v[0, 0] == v[:, 0].max()
+    assert a[:, 0].max() < 1.0  # mm/s² (a start slower than it can stop speeds up first: hundreds)
+
+
+def test_a_target_told_with_the_ball_far_off_its_way_is_a_new_way_from_the_ball_there_and_then() -> None:
+    """At a host's clock, the law's three limits each reached: the way starts now, where the ball is, at its speed toward the new target (the
+    filter's bias is no speed), and ends on it."""
+    law = Balancer(0.55, PIVOT, 19.511, ControlSpec(plan=0.1, plan_jerk=0.4, plan_v=100.0))
+    law.shape(18.47, 5078.0)
+    _tell(law, 500.0, (60.0, 0.0), (0.0, 0.0))
+    pos, vel, target = np.array([40.0, 30.0]), np.array([-30.0, 50.0]), np.array([-60.0, 40.0])
+    law.set_target(target)
+    law(500.3, {"ok": True, "pos": pos, "vel": vel, "bias": np.array([300.0, -200.0])})
+    way = law.way
+    assert way is not None
+    _, p, v, a = _walk(way)
+    u = (target - pos) / math.dist(target, pos)
+    assert np.allclose(p[0], pos) and np.allclose(v[0], (u @ vel) * u) and np.allclose(p[-1], target, atol=1e-6)
+    assert np.linalg.norm(v, axis=1).max() == pytest.approx(100.0)
+    assert np.linalg.norm(a, axis=1).max() == pytest.approx(0.1 * law.a_cap)
+    assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 == pytest.approx(0.4 * law.w_cap, rel=1e-3)
+
+
 @pytest.mark.parametrize("cone", [3.0, 23.2])
 def test_with_a_way_planned_the_command_stays_within_its_bounds(cone: float, monkeypatch) -> None:
     monkeypatch.setattr(
@@ -273,10 +303,16 @@ def test_no_way_found_is_a_step_not_an_exception(error: type[Exception], monkeyp
         def calculate(self, *_):
             raise error("no way")
 
-    monkeypatch.setattr("control.pointplan.Ruckig", Finds)
     law = Balancer(K_BALL, PIVOT, 12.0)
     law.shape(15.0, RATE)
+    est = {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2), "bias": np.zeros(2)}
+    law.set_target((-60.0, 0.0))
+    law(0.0, est)
+    assert law.way is not None
+    monkeypatch.setattr("control.pointplan.Ruckig", Finds)
+    assert plan((0, 0), (0, 0), (60, 0), A_MAX, J_MAX, V_MAX) is None
     law.set_target((60.0, 0.0))
-    for t in (0.0, 0.01, 0.02):
-        law(t, {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2), "bias": np.zeros(2)})
-    assert law.way is None and law.a[0] > 0  # (toward the target all the same)
+    for t in (0.01, 0.02, 0.03):
+        law(t, est)
+        assert law.way is None  # (nor the way to the target before)
+    assert law.a[0] > 0  # (toward the target all the same)
