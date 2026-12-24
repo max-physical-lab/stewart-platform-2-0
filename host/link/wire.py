@@ -83,13 +83,14 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                did when each earlier tail came: host and firmware are shipped together.
   0x86 MPWRST  seq u16 (of the MPWR), on u8, ms u32 (since it last changed), dwell_ms u16 (the off-dwell left). HEALTH carries the same fields as a tail after the
                fan's (on, ms, dwell_ms; no seq); a firmware without the motor supply sends neither (mpwr: None). Wire rev 3: then host/link/wireamb.py.
-  0x88 FDIAG   n u16 (diagnoses since boot), leg u8, end u8 (DIAG_ENDS), hold u8 (DIAG_HOLDS), t i64 µs (the fault) and done i64 µs (the diagnosis' end),
+  0x88 FDIAG   n u16 (diagnoses since boot), leg u8, end u8 (DIAG_ENDS), hold u8 (DIAG_HOLDS: what the end ordered, not what was seen on the bus),
+               t i64 µs (the fault) and done i64 µs (the diagnosis' end),
                command f32, read f32, origin f32 (crank deg: the command and the last position read at the fault, 0x35 as a crank angle, NaN none),
                count u8, then per register: code u8, asked i64 µs, answered i64 µs (NONE_US: never sent; no answer), len u8, data 6 x u8 (the first
-               `len` are the drive's, between the reply's code and CRC). What the G474 read of the drive that stopped following F5 (#1866, fw_boot.c):
-               the fault text has room for some of it only. Sent when the diagnosis is over, then each second while its fault stands (the same n and t):
-               nothing answers it. A host from before it counts each as one `bad` frame and reads every other frame as before; a board from
-               before it sends none.
+               `len` are the drive's, between the reply's code and CRC: signed in the drive's own direction, not the crank's). What the G474 read of the
+               drive that stopped following F5 (#1866, fw_boot.c): the fault text has room for some of it only. Sent when the diagnosis is over, then
+               each second while its fault stands (the same n and t): nothing answers it. A host from before it counts each as one `bad` frame and reads
+               every other frame as before; a board from before it sends none.
 STATUS is a FIXED 800 Hz in every state (controller-g474.md §5; the CAN side has no rate tiers): the host reads
 50 ms (40 reports) of STATUS silence as a lost link.
 The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> host_quiet: the drives hold where they stand, for good (#953).
