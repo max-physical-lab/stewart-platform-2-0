@@ -149,7 +149,7 @@ def _followed(p: Program, path: Path, t: np.ndarray, xy: np.ndarray) -> Asked:
         return Asked(marks, {"path": score})
     off, ends = xy - path.at(t, kicked=False)[0], [k.at - k.over for k in path.kicks[1:]] + [p.secs]
     pushes = [
-        _push(t, off, k.at - k.over / 2, np.array([k.vx, k.vy]), until)
+        _push(t, off, k.at - k.over / 4, np.array([k.vx, k.vy]), until)
         for k, until in zip(path.kicks, ends, strict=True)
     ]
     void = next((why for n, one in enumerate(pushes, 1) if (why := _weak(n, one))), None)
