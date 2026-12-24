@@ -6,7 +6,8 @@ On the Mac, in the branch's checkout, with everything committed:
                                                               gate's own selection; timing files stay with `jobdesk timing`) that nothing has judged
                                                               yet, and the push gate, cut into shares (source/cloudplan.py) on the branch cloud/gate
     uv run python -m source.cloudgreen status                 what is judged, what is red, what is missing, and the time since `ask`
-                                                              (exit 0: all green; 1: something is red; 3: not finished)
+                                                              (exit 0: all green; 1: something is red; 3: not finished;
+                                                              4: origin did not answer)
 
 and what tools/ship.sh asks:
 
@@ -151,7 +152,9 @@ def with_plan(files: dict[str, str], plan: dict, commit: str) -> dict[str, str]:
 
 def forget_gone_branches() -> None:
     """Removes the verdicts at origin whose branch is not there any more."""
-    heads = {line.split()[1].removeprefix("refs/heads/") for line in git("ls-remote", "--heads", "origin").splitlines()}
+    heads = {
+        line.split()[1].removeprefix("refs/heads/") for line in origin("ls-remote", "--heads", "origin").splitlines()
+    }
     if gone := [name for name in heads if (m := SHARE.fullmatch(name)) and m[1] not in heads]:
         remove(gone)
 
@@ -160,7 +163,7 @@ def ask(branch: str, machines: int) -> int:
     commit = clean()
     if branch in ("main", "HEAD"):
         sys.exit("cloudgreen: ask judges a branch before it is shipped: git switch <branch>")
-    git("fetch", "-q", "origin")
+    origin("fetch", "-q", "origin")
     if not git("rev-list", "origin/main..HEAD").strip():
         sys.exit(f"cloudgreen: {branch} has no commit that origin/main lacks: nothing to judge")
     if not push_own(commit, branch):
@@ -169,7 +172,7 @@ def ask(branch: str, machines: int) -> int:
             f"git pull --rebase origin {branch} takes them in), or takes no push"
         )
     for _ in range(5):  # someone else may ask at the same time
-        git("fetch", "-q", "origin")
+        origin("fetch", "-q", "origin")
         files, was = gate(), tip(GATE)
         now = Asked(branch, files)
         if now.commit == commit and now.open:
@@ -226,7 +229,7 @@ def summary(branch: str, now: Asked, ran: list[dict]) -> str:
 
 
 def status(branch: str) -> int:
-    git("fetch", "-q", "origin")
+    origin("fetch", "-q", "origin")
     now = Asked(branch, gate())
     if not now.commit:
         sys.exit(f"cloudgreen: nothing was asked for {branch}: uv run python -m source.cloudgreen ask")
