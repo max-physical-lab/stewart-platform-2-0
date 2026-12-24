@@ -148,13 +148,7 @@ unk-f-0-4 cmd train-balance unk-f-0-4 uv run python -m evals.balltests F1 F2 F3 
 unk-f-5-9 cmd train-balance unk-f-5-9 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 5-9 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
 unk-f-10-14 cmd train-balance unk-f-10-14 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 10-14 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
 unk-f-15-19 cmd train-balance unk-f-15-19 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 15-19 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
-calm-new-f cmd cloud/calm-new calm-new-f sh review-scripts/calm/run.sh felt
 calm-t2 cmd cloud/calm-new calm-t2 sh review-scripts/calm/tests.sh tests/test_balance_fidelity.py tests/test_balance_evals.py tests/test_ball_ladder.py tests/test_balance_control.py tests/test_balance_parts.py tests/test_balance_target.py tests/test_balance_sensing.py tests/test_command_age.py tests/test_modectx.py tests/test_ball_push.py tests/test_host_disturb.py tests/test_host_lost.py tests/test_host_simulate.py tests/test_realsensor.py tests/test_single_source.py
 give-267-new cmd proof/ball-267 give-267-new export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 2 --truth tennis -o $OUT > $OUT/tennis.txt 2>&1
 give-267-old cmd proof/ball-267 give-267-old export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis:give=0,relief=0 -o $OUT > $OUT/old.txt 2>&1; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis:give=0,relief=0,roll=1e-4,roll_s=2e-4 > $OUT/smooth.txt 2>&1
 give-calm cmd proof/ball-calm give-calm export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis -o $OUT > $OUT/tennis.txt 2>&1; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis:give=0,relief=0,roll=1e-4,roll_s=2e-4 > $OUT/smooth.txt 2>&1
-calm-tab cmd cloud/calm-new calm-tab sh review-scripts/calm/run.sh felt 30/500,60/150,120/150,120/30 rtbridge
-calm-hard cmd cloud/calm-new calm-hard sh review-scripts/calm/run.sh sampled hard 30/500 32
-calm-soft cmd cloud/calm-new calm-soft sh review-scripts/calm/run.sh sampled soft 30/500 32
-calm-lad-t cmd calm-ball calm-lad-t uv run python -m evals.balltests G1 G2 G3 --truth tennis --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
-calm-lad-r cmd calm-ball calm-lad-r uv run python -m evals.balltests G1 G2 G3 --truth rand --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
