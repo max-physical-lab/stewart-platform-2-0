@@ -181,6 +181,9 @@
 <a id="drives-on-before-host"></a>
 - **機器回報 on 比主機的 tick 早，這段窗口裡安裝的動作會被無聲換成 Hold**（#833、#863）：`status.state == "on"` 之後，主機第一個看到轉換的 tick（`host/session/host.py` `_tick` → `_truth`）把 `host.mode` 換成 `Hold`，窗口內裝的 mode 消失、動詞卻回 ok。模擬器上 56 次「`wait("on")` 後立刻安裝」掉了 11 次（19.6 %），每次掉的都是 `host.power == "enabling"`。規則：要動的入口先 `Session.require_on(settle=True)`（在 runner 鎖外，等主機的 tick 追上，`Session.wait_driving`）；在鎖內安裝前的 `require_on()` 不等、直接拒絕（tick 要拿同一把鎖，等不到）。不另寫 sleep。守門：`tests/test_require_on_settle.py`。
 
+<a id="hold-setpoint-settles"></a>
+- **Hold 裝上後 setpoint 還會再動一陣子，這時按下的起動會被當成「機器在認證時動了」拒絕**（#1833）：routine 結束後 daemon 的姿態濾波器仍以每個遙測幀約 1e-4 mm 收斂；stop-script 後的 Hold 在模擬器上還跑了 3.3–3.6 mm（另一個根因，#1873）。起動在這段時間取 `since`，安裝時 `np.allclose(setpoint, since)`（`host/served/reallive.py` `drive`、`host/served/realmodes.py`）就拒絕。規則：從 setpoint 認證的起動（Go、script、balance、stream）呼叫 `Session.require_on(settle=True, still=watch)`，在 runner 鎖外等 Hold 的 setpoint 連續 `STILL_FRAMES` 幀不變（`Session.wait_still`）；安裝時的檢查不放寬。`watch` 是這次起動的 `certify.Watch`：等待開始前就要是 `live.planning`（`host/safety/certify.py` `certifying`），否則這段時間按的停住或釋放取消不了這次起動，它照樣驗證、開始動，之後才被停。守門：`tests/test_require_on_settle.py`、`tests/test_real_move.py::test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest`。
+
 <a id="tube-doubles-back"></a>
 - **認證目標鏈（`rtcore/crates/sp2-core/src/engine/tube.rs`）折返時，濾波器會卡死再暴衝**：目標原路折回時，濾波器停在頂點前不到 `AIM_MM`（0.75 mm）處，同時位於去程與回程兩段上；只往前走到最近一段的 `advance` 留在去程，瞄準點就是目前位姿，更遠的弦又因為頂點超出 0.75 mm 全被拒絕，要等 `CHAIN_CAP`（256）個新目標把頂點擠出去才會動。凡是走 pose stream 的都中：串流、Script、Balance。實機量到的凍結：拖曳最長 9.6 s，5 mm 的 z 掃頻腳本 6.9 s／19.7 s，Balance 9.6 s／30 s。看起來像網路延遲、排程卡頓或控制律不好，但 `rt_tube_overflow` 在凍結結束時出現就是它。認證保證的是濾波器**在哪裡**，不是它經過哪些頂點，所以站在較後的一段上就可以放掉前面的（`Tube::rejoin`）。守門：`rtcore/crates/sp2-core/tests/tube_follow.rs` `a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall`。
 
