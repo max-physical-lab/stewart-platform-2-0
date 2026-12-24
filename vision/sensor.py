@@ -24,6 +24,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
+from control.ballgate import R_MM, V_MAX
 from hw.camera import Camera
 from hw.camera import Frame
 
@@ -38,8 +39,9 @@ CHECK_S = 1.0  # s between looks at one spot: is its outline still there
 GONE = 3  # looks without it: the spot is forgotten
 # A ball is told only once CONFIRM frames in a row had it, each where the one before said (within half its diameter, its size within a
 # third): a search's false outline is seldom there twice (#1040). One told less than HOLD ago and back where it was is the same ball.
+# A frame later than HOLD confirms nothing; it only says where the next one is to look.
 CONFIRM = 2
-HOLD = 0.5  # s: also how late a frame may be and still find the ball by its track (`_prior`)
+HOLD = 0.5  # s
 NEAR_PX, NEAR_D = 0.5, 4 / 3
 
 
@@ -49,6 +51,13 @@ def _same(det: Detection, ref: tuple[float, float, float]) -> bool:
         np.hypot(det.px[0] - ref[0], det.px[1] - ref[1]) <= NEAR_PX * ref[2]
         and 1 / NEAR_D <= det.d_px / ref[2] <= NEAR_D
     )
+
+
+def _reach(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    """The ball seen at a = (t, u, v, d px) can be the one at b: as big, about, and no farther than the fastest ball gets (the smallest one's
+    diameter for the scale, which gives the most px for a mm)."""
+    far = V_MAX * (b[0] - a[0]) * a[3] / (2 * R_MM[0])
+    return bool(np.hypot(b[1] - a[1], b[2] - a[2]) <= far and 1 / NEAR_D <= b[3] / a[3] <= NEAR_D)
 
 
 def _gray(g: Grab) -> np.ndarray:
@@ -186,12 +195,12 @@ class VisionSensor:
                 self.spots = tuple(x for x in self.spots if x != s)
 
     def _prior(self, t: float) -> tuple[float, float, float] | None:
-        """Where the ball should be at t; None: search the whole picture. A ball the frame before had is followed however late this one comes (to
-        HOLD): a search costs ten times a track, so a machine slow enough to exceed MAX_GAP once would search, exceed it again, and never leave."""
+        """Where the ball should be at t; None: search the whole picture. A ball the frame before had is looked for on its track however late this
+        one comes: a search costs ten times a track, so a machine slow enough to exceed a limit once would search, exceed it again, and never leave."""
         if not self.hist:
             return None
         t1, u, v, d = self.hist[-1]
-        if t - t1 > (HOLD if t1 == self.last_t else MAX_GAP):
+        if t1 != self.last_t and t - t1 > MAX_GAP:
             return None
         if len(self.hist) == 2 and t1 > self.hist[0][0]:
             t0, u0, v0, d0 = self.hist[0]
@@ -219,11 +228,13 @@ class VisionSensor:
             if self.hist and t - self.hist[-1][0] > MAX_GAP:
                 self.hist.clear()
             return None
-        if prior is None or not _same(det, prior):
-            self.hist.clear()  # (a jump: the velocity from before it would throw the next prior off too)
-            self.streak = 0
-        self.streak += 1
         here = (t, float(det.px[0]), float(det.px[1]), det.d_px)
+        if prior is None or t - self.hist[-1][0] > HOLD or not _same(det, prior):
+            self.streak = 0
+            # A ball that rolled during a search is not where the last frame had it: the two give the line the next must lie on.
+            if prior is None or not _reach(self.hist[-1], here):
+                self.hist.clear()
+        self.streak += 1
         self.hist.append(here)
         if self.streak < CONFIRM and not (
             self.said is not None and t - self.said[0] <= HOLD and _same(det, self.said[1:])
