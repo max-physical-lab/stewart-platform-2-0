@@ -428,3 +428,4 @@ ilc-2 cmd cloud/ilc-lab ilc-2 export SP2_NO_JOBDESK="cloud session: no jobdesk";
 sj-1 cmd cloud/served-joined sj-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/joined.sh tests/test_cal_sync.py tests/test_idlepark.py tests/test_session_ready.py tests/test_stop_rests.py tests/test_run_replaced.py tests/test_run_replaced_emu.py tests/test_recalibrate.py tests/test_recvideo.py tests/test_client_runs.py tests/test_trial_finish.py tests/test_power_dispatch.py tests/test_drive_gate.py tests/test_move_save_window.py tests/test_rtrun_host_died.py tests/test_fake_names.py tests/test_move_jobs.py tests/test_balance_start.py
 cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
 cl1-r1 cmd cloud/cl1-probe cl1-r1 sh tools/cl1.sh probe test_ready_meets_rest
+cz1-m4 cmd cloud/cz1-probe cz1-m4 sh tools/cz1.sh mut enable-no-code reason-plain not-passing
