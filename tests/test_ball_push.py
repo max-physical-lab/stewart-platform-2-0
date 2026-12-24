@@ -136,7 +136,8 @@ def test_the_bias_still_learns_the_lean_of_the_base():
         assert np.hypot(*path.T).max() < 10.0
 
 
-def test_the_bound_leaves_room_for_the_lean_and_the_resistance_of_any_ball():
+def test_the_bound_leaves_room_for_the_lean_and_the_resistance_of_any_ball_that_rolls():
+    """Not for the breakaway (`roll_s`) of one that sticks: that ball may rest off its target (control/estimator.py)."""
     balls = [sample_ball(s) for s in range(400)]
-    resistance = max(G_MM * b.roll / b.radius / (1 + b.k) for b in balls)  # mm/s², of a rolling ball
+    resistance = max(G_MM * b.roll / b.radius / (1 + b.k) for b in balls)  # mm/s²
     assert KFSpec().bias_max >= LEAN + resistance

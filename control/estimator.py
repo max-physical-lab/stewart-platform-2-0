@@ -15,8 +15,10 @@ with its motion, and a ball that friction holds off its target has to be broken 
 for a bias (~1900 mm/s² for a push to 300 mm/s), and for a ball held by a hand the whole tilt under it. The balance law leans against the
 bias: once the push is over, or the hand gone, the plate throws the ball the other way. A slower bias is no cure: slow enough for
 the hand, it leaves unknown balls more than 10 mm off their target 4 times in 10, as quick as this 1 in 10. Size tells the two apart: what
-lasts is a lean of the base (1.8° at most on REAL: 200 mm/s²) and a ball's resistance (up to ~400 mm/s², hw/ballsample.py), so
-|bias| ≤ `bias_max`, their sum. What the frames show beyond it goes to the speed, where a push belongs.
+lasts is a lean of the base (1.8° at most on REAL: 200 mm/s²) and the resistance of a ball that rolls (`roll`, up to ~400 mm/s²,
+hw/ballsample.py), so |bias| ≤ `bias_max`, their sum. What the frames show beyond it goes to the speed, where a push belongs.
+A ball that sticks can need more: its breakaway (`roll_s`) and the lean are up to 860 mm/s². There the law ends at a finite tilt, and the
+ball rests farther off its target, 0.073 mm for each mm/s² past the bound (19 mm for the worst ball of the range): a slow offset, not a lost ball.
 
 Frames come `latency` s after their exposure. The filter keeps its history
 over the last HISTORY s of host ticks; a frame rewinds to its exposure time,
