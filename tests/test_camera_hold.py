@@ -32,10 +32,10 @@ WAIT_S = 5.0
 
 class Camd:
     """A camd's ball head: any number of subscribers, each answered (after `delay`) and then sent a frame every 10 ms until it leaves (`mute`: its
-    socket is closed instead, before a frame)."""
+    socket is closed instead, before a frame). `first`: what the first one is answered instead."""
 
-    def __init__(self, delay: float = 0.0, mute: bool = False):
-        self.mute = mute
+    def __init__(self, delay: float = 0.0, mute: bool = False, first: dict | None = None):
+        self.mute, self.first = mute, first
         self.path = os.path.join(tempfile.mkdtemp(), "camd.sock")
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.srv.bind(self.path)
@@ -58,11 +58,13 @@ class Camd:
             with self.lock:
                 self.opened += 1
                 self.conns.append(conn)
+                answer, self.first = self.first, None
             time.sleep(self.delay)
             try:
-                conn.sendall(
-                    json.dumps({"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}).encode() + b"\n"
-                )
+                ok = {"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}
+                conn.sendall(json.dumps(answer or ok).encode() + b"\n")
+                if answer is not None:
+                    return
                 k = 0
                 while not self.mute:
                     now = time.monotonic()
@@ -186,6 +188,53 @@ def test_a_release_while_it_opens_leaves_nothing_open():
     s.stop()
 
 
+class Then:
+    """`lock`, with `act` run once, right after the thread `who` has let it go: another holder that comes between two steps of that thread."""
+
+    def __init__(self, lock, who: str, act):
+        self.lock, self.who, self.act = lock, who, act
+
+    def __enter__(self) -> None:
+        self.lock.acquire()
+
+    def __exit__(self, *exc) -> None:
+        self.lock.release()
+        if self.act is not None and threading.current_thread().name == self.who:
+            act, self.act = self.act, None
+            act()
+
+
+def served(s: RemoteSensor) -> bool:
+    """The holder has a camera, and it goes on sending."""
+    return until(lambda: s.phase == "live") and until(lambda: len(s.update()) > 0) and s.error is s.open_error is None
+
+
+def test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera():
+    camd = Camd()
+    s = lazy(camd)
+    s.acquire()
+    assert until(lambda: s.phase == "live")
+    s.lock = cast(Any, Then(s.lock, threading.current_thread().name, s.acquire))
+    s.release()
+    assert served(s) and s.wants == 1 and camd.opened == 2, (s.phase, s.wants, camd.opened)
+    s.stop()
+
+
+@pytest.mark.parametrize("first", [None, {"op": "error", "why": "busy"}, {"op": "ok"}])
+def test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera(first):
+    """Given up as nobody wants it any more (`first` None), refused, or answered with what cannot be read."""
+    camd = Camd(delay=OPEN_S, first=first)
+    s = lazy(camd)
+    came = threading.Event()
+    s.lock = cast(Any, Then(s.lock, "remote-open", lambda: (s.acquire(), came.set())))
+    s.acquire()
+    if first is None:
+        assert until(lambda: camd.opened == 1)
+        s.release()
+    assert came.wait(WAIT_S) and served(s) and camd.opened == 2, (s.phase, s.open_error, camd.opened)
+    s.stop()
+
+
 def test_an_open_that_fails_says_why_and_is_no_fault():
     s = lazy(os.path.join(tempfile.mkdtemp(), "no-camd.sock"))
     s.acquire()
@@ -280,16 +329,39 @@ def test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run():
     """A reader's hold outlives its look by LINGER_S: on a broken subscription it would keep the next run and the next look off a new one."""
     camd = Camd()
     rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+    _, _, look = tick(rs, HoldMode())
     rs.linger(rs.hold(run=False))
     run = rs.hold()
     assert until(lambda: ticked(rs))
     camd.drop()
-    assert until(lambda: not rs.poll() and rs.state == "dead") and rs.poll() == []
+    assert until(lambda: rs.state == "dead") and rs.poll() == []
+    look()
     run.release()
     assert rs.state == "idle"
     again = rs.hold()
     assert until(lambda: ticked(rs)) and camd.opened == 2
     again.release()
+    rs.close()
+
+
+@pytest.mark.parametrize("run", [True, False])
+def test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once(run):
+    """A certification's camera, or a look's (its hold outlives it, and the tick lets go of it): the log has the reason, once for each loss."""
+    camd = Camd()
+    rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+    _, rows, look = tick(rs, HoldMode())
+    row = ("camera_fault", {"why": "camd closed the socket"})
+    for _ in range(2):
+        hold = rs.hold(run)
+        if not run:
+            rs.linger(hold)
+        assert until(lambda: look() or rs.state == "live" and rs.told is None) and not rows
+        camd.drop()
+        assert until(lambda: look() or rows)
+        look()
+        assert rows == [row] and rs.state == ("dead" if run else "idle")
+        rows.clear()
+        hold.release()
     rs.close()
 
 
@@ -414,9 +486,10 @@ def test_a_hold_that_ends_the_trial_releases_the_camera(monkeypatch):
     assert freed == [1], "a second hold has no camera to release"
 
 
-def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera(monkeypatch):
+@pytest.mark.parametrize("over", [False, True])
+def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera(monkeypatch, over):
     """The tick stops the Balance at the loss; the watchdog then ends its trial as at a guard trip, not at its last second: held on, the broken view
-    kept every look and Balance out until then."""
+    kept every look and Balance out until then. Lost with its time up (`over`: it put the ball down), it ends the same way, and once."""
     from host.served import realhold, realmodes
 
     ends: list[str] = []
@@ -428,7 +501,7 @@ def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_cam
     live.session = session_stub(host=runner.host, runner=runner, log=runner.log)
     live.spec = SimpleNamespace(kind="real")
     runner.host.power = "on"
-    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+    live.trials.trial = SimpleNamespace(over=lambda t: over, stage="s", mode="balance", record=None)
     live.trials.mark, live.trials.sig, live.trials.camera = runner.mark(), "sig", rs.hold()
     assert until(lambda: look() or balance.seen > 3)
     camd.drop()
@@ -450,7 +523,10 @@ def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_cam
     [
         ({}, True),
         ({"trial": None}, False),  # (a camera that broke under a look)
-        ({"over": True}, False),  # its time was up: done, not cut
+        (
+            {"over": True},
+            True,
+        ),  # its time was up and the ball not put down yet: the plate stands where the camera left it
         ({"camera": None}, False),  # a machine without one
         ({"fault": None}, False),  # held for something else
         ({"mode": Balancing()}, False),  # the tick has not stopped it yet: it does, and says so, first

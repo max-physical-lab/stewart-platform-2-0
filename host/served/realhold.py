@@ -310,16 +310,17 @@ def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None, mo
 
 
 def camera_lost(live, s) -> str | None:
-    """Why the trial under way is over before its time: the camera it holds stopped, and the tick has stopped its mode for it (realsensor.py
-    poll_sensor). None: none. Its end lets go of the broken view, so the next look or run opens a new one (#1970). Under the runner's lock."""
-    tr, camera = live.trials.trial, s.runner.sensor
-    if tr is None or tr.over(s.host.t) or camera is None or camera.fault is None or not isinstance(s.host.mode, Hold):
+    """Why the trial under way ends for its camera: the camera stopped, and the tick has stopped the trial's mode for it (realsensor.py poll_sensor), before
+    its time or while it put the ball down. None: none. Its end lets go of the broken view, so the next look or run opens a new one (#1970). Under the
+    runner's lock."""
+    camera = s.runner.sensor
+    if live.trials.trial is None or camera is None or camera.fault is None or not isinstance(s.host.mode, Hold):
         return None
     return f"the camera stopped: {camera.fault}"
 
 
 def _cut_short(live, s, mode) -> str | None:
-    """Why what runs in `mode` ends in this pass, before its time: the daemon dropped it, its commands came late, its camera stopped. All three are
+    """Why what runs in `mode` ends in this pass, and not as it was to: the daemon dropped it, its commands came late, its camera stopped. All three are
     asked in every pass: the first two are told once. None: none. Under the runner's lock."""
     dropped, late = daemon_dropped(s.machine, s.runner, mode), s.runner.command_age.take(mode)
     return dropped or late or camera_lost(live, s)
