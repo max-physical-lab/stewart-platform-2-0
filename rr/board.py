@@ -68,12 +68,14 @@ class Lines:
 
     def _serve(self) -> None:
         while True:
-            self.conn, _ = self.srv.accept()
-            threading.Thread(target=self._read, args=(self.conn,), daemon=True).start()
+            c, _ = self.srv.accept()
+            threading.Thread(target=self._read, args=(c,), daemon=True).start()
 
     def _read(self, c) -> None:
         try:
             for line in c.makefile("r"):
+                if line.startswith("__clock "):  # (a hub, not a hand that sends one line)
+                    self.conn = c
                 self.q.put(line)
         except OSError:
             pass
@@ -127,6 +129,17 @@ def board(sock: str, log: str, flags: list[str]) -> None:
                 row(k=type(m).__name__, t=round(float(now), 5), w=round(time.time(), 3), what=str(m)[:160])
 
     A.AppC.rx = heard
+    up, back = A.AppC.up_bytes, wire.Decoder()
+
+    def answered(self):
+        out = up(self)
+        for f in out.split(b"\0"):
+            if len(f) > 1 and f[0] > 1 and f[1] == wire.T_REPLY:  # (COBS: the kind is the byte after the first count)
+                for m in back.feed(f + b"\0"):
+                    row(k="Reply", w=round(time.time(), 3), seq=m.seq, ok=m.ok, text=m.text)
+        return out
+
+    A.AppC.up_bytes = answered
     lines = Lines(sock)
     apply = E.Emulator._apply
 
