@@ -4,7 +4,7 @@
     H  after every push the ball within BACK_MM of CENTRE inside BACK_S, and there until the next order. A push that was not made, or that gave the ball
        less than PUSH_MIN of the speed asked, as the camera measured it, does not ask what the level is to ask: the run is void.
     F  the ball's distance from where the path has it be at each moment, over the whole program, no more than `off_mm`; how long the ball comes after the
-       path is told and not judged.
+       path is told and not judged. A push off the path is judged as one of H is, from the path instead of CENTRE.
 
 The words are those of robot testing: ISO 9283's pose stabilisation time, overshoot and path accuracy (`settle_s` counts from the order, not from the
 first entry as ISO's does, so that it holds the way there too; `reach_s` is the first entry); of push recovery, the speed given, the farthest out, the
@@ -18,12 +18,13 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from control.balltests import BACK_MM, BACK_S, CENTRE, PUSH_WAIT_S, Program
+from control.balltests import BACK_MM, BACK_S, CENTRE, PUSH_WAIT_S, Program, round_speed
 from control.reference import Path
 
 from . import tracking
 
 PUSH_MIN = 0.75  # of the speed asked: a push that gave the ball less was not the level's
+PRECISE_MM = (5.0, 10.0)  # mm rms off the path that `precision` reads the speed at
 SPEED_S = 0.12  # s of sightings a push's speed is read over (15 frames: their 0.5 mm of noise is 4 mm/s of it)
 
 
@@ -81,19 +82,29 @@ def _pushes(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> As
             void = void or f"push {n} was not made: the ball did not rest where it was to start"
             continue
         until = min((m[0] for m in p.targets if m[0] > when), default=p.secs)
-        one = _push(t, xy, float(made[0][0]), np.array([vx, vy]), until)
-        marks.append(one)
-        if one["mm_s"] is None or one["mm_s"] < PUSH_MIN * one["asked_mm_s"]:
-            void = void or f"push {n} gave the ball {one['mm_s']} mm/s of the {one['asked_mm_s']:g} asked"
+        marks.append(_push(t, xy - CENTRE, float(made[0][0]), np.array([vx, vy]), until))
+        void = void or _weak(n, marks[-1])
+    return Asked(marks, _given(marks), void)
+
+
+def _weak(n: int, one: dict[str, Any]) -> str | None:
+    """Why push `n` was not the level's (None: it was)."""
+    if one["mm_s"] is not None and one["mm_s"] >= PUSH_MIN * one["asked_mm_s"]:
+        return None
+    return f"push {n} gave the ball {one['mm_s']} mm/s of the {one['asked_mm_s']:g} asked"
+
+
+def _given(marks: list[dict[str, Any]]) -> dict[str, Any]:
     keep = ("at_s", "asked_mm_s", "mm_s", "out_mm", "back_s")
-    return Asked(marks, {"pushes": [{k: m[k] for k in keep} for m in marks]}, void)
+    return {"pushes": [{k: m[k] for k in keep} for m in marks]}
 
 
-def _push(t: np.ndarray, xy: np.ndarray, at: float, v: np.ndarray, until: float) -> dict[str, Any]:
-    """The push ordered at `at` to send the ball through CENTRE at `v`, and what the ball did until the next order: `mm_s` the most speed it had that way as
-    it went through; from there on `out_mm` the farthest from CENTRE and `back_s` when it was back for good. None of them: it did not go through."""
+def _push(t: np.ndarray, off: np.ndarray, at: float, v: np.ndarray, until: float) -> dict[str, Any]:
+    """The push ordered at `at` to send the ball through where it is to stay (`off`: mm from there) at `v`, and what the ball did until the next order: `mm_s`
+    the most speed it had that way as it went through; from there on `out_mm` the farthest off and `back_s` when it was back for good. None of them: it did
+    not go through."""
     asked = math.hypot(*v)
-    way = (xy - CENTRE) @ (v / asked)
+    way = off @ (v / asked)
     past = (t >= at) & (t < until) & (way >= 0)
     out: dict[str, Any] = {
         "ok": False,
@@ -114,7 +125,7 @@ def _push(t: np.ndarray, xy: np.ndarray, at: float, v: np.ndarray, until: float)
         if (w := (t >= s) & (t <= s + SPEED_S)).sum() > 2
     ]
     after = (t >= through) & (t < until)
-    r = np.hypot(*(xy[after] - CENTRE).T)
+    r = np.hypot(*off[after].T)
     back = tracking.settle_at(t[after] - through, r, BACK_MM)
     return {
         **out,
@@ -126,21 +137,59 @@ def _push(t: np.ndarray, xy: np.ndarray, at: float, v: np.ndarray, until: float)
 
 
 def _followed(p: Program, path: Path, t: np.ndarray, xy: np.ndarray) -> Asked:
-    """F: the root mean square and the largest distance off the path (host/base/tracking.py path_score)."""
+    """F: the root mean square and the largest distance off the path (host/base/tracking.py path_score), and a mark a push."""
     score = tracking.path_score(t, xy, path)
-    marks = []
+    marks: list[dict[str, Any]] = []
     for name, key, limit in zip(("rms", "largest"), ("rms_mm", "max_mm"), p.off_mm, strict=True):
         value = score[key]
         ok = value is not None and value <= limit
         mark = f"{name} distance off the path (mm)"
         marks.append({"ok": ok, "mark": mark, "why": "off", "value": value, "limit": f"<= {limit:g}", **score})
-    return Asked(marks, {"path": score})
+    if not path.kicks:
+        return Asked(marks, {"path": score})
+    off, ends = xy - path.at(t, kicked=False)[0], [k.at - k.over for k in path.kicks[1:]] + [p.secs]
+    pushes = [
+        _push(t, off, k.at - k.over / 4, np.array([k.vx, k.vy]), until)
+        for k, until in zip(path.kicks, ends, strict=True)
+    ]
+    void = next((why for n, one in enumerate(pushes, 1) if (why := _weak(n, one))), None)
+    return Asked([*pushes, *marks], {"path": score, **_given(pushes)}, void)
+
+
+def precision(rms: dict[str, float]) -> list[dict[str, Any]]:
+    """F in one figure, from the `rms` (mm) of each of its levels: how fast (`mm_s`) the ball goes round before its rms distance off the path passes each of
+    PRECISE_MM (`under_mm`), read between the levels that are a circle and nothing more; `passed` False: it did not at the fastest of them. Without such a
+    level nothing."""
+    rounds = sorted((v, rms[test]) for test in rms if (v := round_speed(test)) is not None)
+    if not rounds:
+        return []
+    out = []
+    for mm in PRECISE_MM:
+        over = next((n for n, (_, r) in enumerate(rounds) if r > mm), None)
+        if over is None:
+            out.append({"under_mm": mm, "mm_s": round(rounds[-1][0]), "passed": False})
+            continue
+        (v0, r0), (v1, r1) = rounds[over - 1] if over else (0.0, 0.0), rounds[over]
+        out.append({"under_mm": mm, "mm_s": round(v0 + (v1 - v0) * (mm - r0) / (r1 - r0)), "passed": True})
+    return out
+
+
+def precision_said(of: list[dict[str, Any]]) -> str:
+    """`precision` in words."""
+    said = [f"under {x['under_mm']:g} mm up to {'' if x['passed'] else 'at least '}{x['mm_s']} mm/s" for x in of]
+    return "rms off the path " + ", ".join(said)
 
 
 def last_order(p: Program, at: float) -> dict[str, Any]:
     """What the program had asked last by `at` s, and how long before (`told_s`); empty: nothing yet."""
-    if p.pushes:
-        due = [(t, {"push": n, "asked_mm_s": round(math.hypot(x, y))}) for n, (t, x, y) in enumerate(p.pushes, 1)]
+    path = p.path
+    kicks = [] if path is None else [(k.at, k.vx, k.vy) for k in path.kicks]
+    if path is not None and path.changes:
+        due = [(c.at - c.over / 2, {"change": n}) for n, c in enumerate(path.changes, 1)]
+    elif p.pushes or kicks:
+        due = [
+            (t, {"push": n, "asked_mm_s": round(math.hypot(x, y))}) for n, (t, x, y) in enumerate(p.pushes or kicks, 1)
+        ]
     else:
         points = [CENTRE, *((x, y) for _, x, y in p.targets)]
         due = [
@@ -155,6 +204,8 @@ def ordered(f: dict[str, Any]) -> str:
     """`last_order` in words."""
     if "push" in f:
         return f"{f['told_s']:g} s after push {f['push']}, of {f['asked_mm_s']} mm/s"
+    if "change" in f:
+        return f"{f['told_s']:g} s after change {f['change']} of its path began"
     return f"{f['told_s']:g} s after point {f['point']} was told, {f['step_mm']:g} mm from the one before"
 
 

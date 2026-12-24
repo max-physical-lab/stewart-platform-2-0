@@ -115,8 +115,19 @@ def test_a_path_is_what_the_ball_of_its_tape_was_asked(tmp_path: Path):
     assert np.array_equal(goals_of(kept(program("G1", 0), np.zeros((9, 3))), host, marks), goals_at(host, marks))
     ballplots.followed(p.path.at(t - 0.05)[0], p.path.at(t)[0], tmp_path / "path.png")
     assert (tmp_path / "path.png").stat().st_size > 10_000
-    tests = pooled([{"test": got, "rail": got["rail"], "seen_pct": 100.0, "detector_jumps": 0}])["tests"]
-    assert tests["F5"]["path"]["lag_ms"] == {"median": 50.0, "max": 50}
+    all_of = pooled([{"test": got, "rail": got["rail"], "seen_pct": 100.0, "detector_jumps": 0}])
+    assert all_of["tests"]["F5"]["path"]["lag_ms"] == {"median": 50.0, "max": 50} and all_of["precision"] == []
+
+
+def test_the_levels_of_a_session_are_in_their_order_and_how_precise_f_was_is_one_figure():
+    def one(name: str, rms: float) -> dict:
+        path = {"rms_mm": rms, "max_mm": 9.0, "at_s": 1.0, "lag_ms": 30}
+        test = {"test": name, "void": None, "ok": True, "said": "", "path": path}
+        return {"test": test, "rail": {"contacts": 0, "secs": 0.0}, "seen_pct": 100.0, "detector_jumps": 0}
+
+    out = pooled([one("F10", 6.0), one("F2", 3.0), one("F1", 1.0), one("F4", 7.0)])
+    assert list(out["tests"]) == ["F1", "F2", "F4", "F10"]
+    assert out["precision"][0] == {"under_mm": 5.0, "mm_s": 123, "passed": True} and not out["precision"][1]["passed"]
 
 
 def test_a_test_that_never_began_is_void_on_its_tape_too():
