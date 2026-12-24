@@ -1,6 +1,8 @@
 //! What the pose filter's integration tests share.
 #![allow(dead_code)]
 
+pub mod cone_bench;
+
 use sp2_core::LEGS;
 use sp2_core::engine::{PoseFilter, StatusSnapshot};
 use sp2_core::kin::{CrankIK, LegGeom};
