@@ -59,9 +59,12 @@ def still_row(s, e_deg, plate, later_deg=0.0):
     }
 
 
-def run_check(monkeypatch, s, row):
+def run_check(monkeypatch, s, row, ok: bool = True) -> dict:
+    """The zero check on this camera still -> its answer. `ok`: whether it goes through; one that does not do as said fails with its words."""
     monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)
-    return zerocheck.run(check_vc(s))
+    out = zerocheck.run(check_vc(s))
+    assert out["ok"] is ok, out["msg"]
+    return out
 
 
 def reads_now(s) -> np.ndarray:
