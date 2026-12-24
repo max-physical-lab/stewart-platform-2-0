@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798144674-1of1, 2 parts
+ok  tests/test_idlepark.py 4.1 s 313 MB
+ok  lint 54.1 s 1617 MB
+cloudgreen: 2 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance3-30e447837-1798144674-1of1
+cloudgreen: the cores were 59 % busy, memory peaked at 1.8 GB
