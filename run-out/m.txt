@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RED  
+   room for a late tick kept in omega (4 for 2)
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget
+RED  
+   omega twice what the budget allows
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+RED  
+   the rates solved for 4 omega
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+     FAILED tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget
+RED  
+   the rate's own term forgotten
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+RED  
+   no refusal when nothing is left
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+RED  
+   the crank's speed not held off level
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
+     FAILED tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law
+RED  
+   dw said as 4 omega r
+   rc=1
+     FAILED tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it
