@@ -13,8 +13,8 @@ row, host/link/linkwatch.py; no firmware from before it sends one). It holds no 
 from the TARGETs, and the drives are told `8C 00 00` at boot, so they send no reply to an F5 at all (firmware/g474/core/fw_boot.c; the status byte
 the manual lists never exists in this system). The only per-F5 evidence is the position the drive reached.
 
-The raw log's clock is the daemon's; the event log's `t` of the Rust-era logs runs a constant ~2.2 s ahead of it. Everything here takes raw
-time except `scan` (event-log time, reported as UTC wall through the log's `clock` lines)."""
+The raw log's clock is the daemon's; the event log's `t` is the hub's, which on REAL started 0.5 to 2.2 s before it, by session (#1892).
+Everything here is in raw time except `scan` and `plan` (event-log time; `scan` reports it as UTC wall through the log's `clock` lines)."""
 
 from __future__ import annotations
 
@@ -657,9 +657,8 @@ def cmd_plan(a: argparse.Namespace) -> int:
         times = [c[0] for c in clocks]
         for e in ev:
             if e.get("kind") == "state" and e.get("state") == "enabling":
-                t = e["t"] - 2.3
-                lo = clocks[max(bisect.bisect_right(times, t - 3) - 1, 0)][1]
-                hi = clocks[max(bisect.bisect_right(times, t + 15) - 1, 0)][1]
+                lo = clocks[max(bisect.bisect_right(times, e["t"] - 3) - 1, 0)][1]
+                hi = clocks[max(bisect.bisect_right(times, e["t"] + 15) - 1, 0)][1]
                 print(f"{Path(p).name} enabling at {e['t']:.1f}: segments {sorted({lo, hi})}")
     return 0
 
