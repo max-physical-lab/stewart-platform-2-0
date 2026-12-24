@@ -389,7 +389,7 @@ def step_score(
     return {"tol_mm": tol_mm, "n": len(each), "each": each, **step_totals(each)}
 
 
-LAG_S = 0.4  # s: the longest lag `path_score` looks for, under a quarter of the ball tests' shortest turn
+LAG_S = 0.3  # s: the longest lag `path_score` looks for, under a quarter of the ball tests' shortest turn
 
 
 def path_score(t: ArrayLike, xy: ArrayLike, path: Path) -> dict[str, Any]:
