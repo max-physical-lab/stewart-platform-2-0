@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT  what the stream before asked for is kept | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  what was asked is forgotten on every pass | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  what was asked is not kept | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  what was asked is kept 20 ms late | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  what was asked is kept 20 ms early | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the log's row has the age in s | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the filter is told the last tick's | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the filter is told the telemetry's | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the filter is told it without what was asked | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  a frame ahead of the filter: told the last tick's | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  a pose worked out counts as a known one | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the blur is a length | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the blur is against the same pose | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the blur is against the pose on the other side | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  the filter is not told of the blur | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  every frame counts as one no tick told | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
+CAUGHT  no frame counts as one no tick told | quick rc 1 'FAILED tests/test_heard.py::test_of_what_was_asked_no_more_is_kept_than_is_of_use_however_long_no_tick_comes' | 12 s
