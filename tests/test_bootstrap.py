@@ -29,24 +29,28 @@ def test_the_steps_run_in_order_and_fail_closed():
     assert "uv sync --frozen || {" in text and "npm ci --no-audit --no-fund || {" in text
 
 
-def bootstrap(tmp_path: Path, judge: str, board: str = "") -> subprocess.CompletedProcess[str]:
-    """The script alone in tmp_path: its tools only leave a mark that they ran, `uv run` is `judge`, `jobdesk board` prints `board`."""
+def bootstrap(tmp_path: Path, judge: str, board: str = "", queue: bool = True) -> subprocess.CompletedProcess[str]:
+    """The script alone in tmp_path: its tools only leave a mark that they ran, `uv run` is `judge`, `jobdesk board` prints `board`.
+    Without `queue`: a Linux machine that has no jobdesk."""
     (tmp_path / "tools").mkdir()
+    (tmp_path / "deploy").mkdir()
     shutil.copy(ROOT / "tools" / "bootstrap.sh", tmp_path / "tools")
-    for name in ("assets-pull.sh", "products-fetch.sh", "lane.sh"):
-        (tmp_path / "tools" / name).write_text(f"touch {tmp_path}/ran-{name}\n")
+    for name in ("tools/assets-pull.sh", "tools/products-fetch.sh", "tools/lane.sh", "deploy/build-rtcore.sh"):
+        (tmp_path / name).write_text(f'echo "$SP2_PRODUCTS_JUDGE" >>{tmp_path}/ran-{Path(name).name}\n')
     (tmp_path / "bin").mkdir()
     (tmp_path / "board").write_text(board)
     bodies = (
         ("uv", f'[ "$1" = sync ] && exit 0\n{judge}\n'),
         ("npm", "exit 0\n"),
         ("jobdesk", f"cat {tmp_path}/board\n"),
+        ("uname", f"echo {'Darwin' if queue else 'Linux'}\n"),
+        *((tool, "") for tool in ("zsh", "rsync", "zstd", "ifconfig")),
     )
     for name, body in bodies:
         (tmp_path / "bin" / name).write_text(f"#!/bin/sh\n{body}")
         (tmp_path / "bin" / name).chmod(0o755)
     env = os.environ | {"PATH": f"{tmp_path}/bin:{os.environ['PATH']}", "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
-    env["SP2_JOBDESK"] = str(tmp_path / "bin" / "jobdesk")
+    env["SP2_JOBDESK"] = str(tmp_path / "bin" / ("jobdesk" if queue else "none"))
     return subprocess.run(
         ["sh", str(tmp_path / "tools" / "bootstrap.sh")], env=env, capture_output=True, text=True, timeout=60
     )
@@ -71,3 +75,13 @@ def test_with_no_fresh_set_anywhere_bootstrap_stops_and_builds_nothing(tmp_path:
     assert "motion_space.json is stale" in r.stderr and "jobdesk deploy-build" in r.stderr, r.stderr
     assert "14390" in r.stderr and "14014" not in r.stderr, r.stderr
     assert sorted(p.name for p in tmp_path.glob("ran-*")) == ["ran-assets-pull.sh", "ran-products-fetch.sh"]
+
+
+def test_a_linux_machine_without_a_queue_repairs_a_published_set_and_builds_the_daemon(tmp_path: Path):
+    """A cloud session: nobody builds for it, so it takes a set one repair from fresh, repairs it, and makes the daemon the tests run."""
+    repaired = tmp_path / "repaired"
+    r = bootstrap(tmp_path, f'case "$*" in *--repair) touch {repaired} ;; esac\n[ -e {repaired} ]', queue=False)
+    assert r.returncode == 0 and "bootstrap: ready" in r.stdout, (r.stdout, r.stderr)
+    asked = (tmp_path / "ran-products-fetch.sh").read_text().splitlines()
+    assert [a.endswith("source.assetsfresh --repairable") for a in asked] == [False, True], asked
+    assert (tmp_path / "ran-build-rtcore.sh").exists()
