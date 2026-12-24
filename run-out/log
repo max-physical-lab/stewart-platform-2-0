@@ -1,0 +1,119 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== as it is 101 ['   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)', 'error: recursion limit reached while expanding `$crate::json_internal!`', 'error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error']
+    Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error: recursion limit reached while expanding `$crate::json_internal!`
+   --> crates/sp2-core/tests/zz_tsl.rs:282:5
+    |
+282 | /     serde_json::json!({
+283 | |         "file": run.name, "name": d["name"], "law": d["law"], "ball": d["ball"], "ticks": d["ticks"], "space": space, "trim": tri...
+284 | |         "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "gyro": d["gyro"], "secs": o(end), "t...
+285 | |         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::...
+...   |
+288 | |         "belt": o(dr.belt), "belt999": o(f64::from(p999(&mut dr.hist))), "belt5": o(dr.win[0]), "belt5_999": o(f64::from(p999(&mu...
+289 | |     })
+    | |______^
+    |
+    = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`zz_tsl`)
+    = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error
+
+== the step not read 101 ['   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)', 'error: recursion limit reached while expanding `$crate::json_internal!`', 'error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error']
+    Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error: recursion limit reached while expanding `$crate::json_internal!`
+   --> crates/sp2-core/tests/zz_tsl.rs:282:5
+    |
+282 | /     serde_json::json!({
+283 | |         "file": run.name, "name": d["name"], "law": d["law"], "ball": d["ball"], "ticks": d["ticks"], "space": space, "trim": tri...
+284 | |         "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "gyro": d["gyro"], "secs": o(end), "t...
+285 | |         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::...
+...   |
+288 | |         "belt": o(dr.belt), "belt999": o(f64::from(p999(&mut dr.hist))), "belt5": o(dr.win[0]), "belt5_999": o(f64::from(p999(&mu...
+289 | |     })
+    | |______^
+    |
+    = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`zz_tsl`)
+    = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error
+
+== nothing read 101 ['   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)', 'error: recursion limit reached while expanding `$crate::json_internal!`', 'error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error']
+    Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error: recursion limit reached while expanding `$crate::json_internal!`
+   --> crates/sp2-core/tests/zz_tsl.rs:282:5
+    |
+282 | /     serde_json::json!({
+283 | |         "file": run.name, "name": d["name"], "law": d["law"], "ball": d["ball"], "ticks": d["ticks"], "space": space, "trim": tri...
+284 | |         "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "gyro": d["gyro"], "secs": o(end), "t...
+285 | |         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::...
+...   |
+288 | |         "belt": o(dr.belt), "belt999": o(f64::from(p999(&mut dr.hist))), "belt5": o(dr.win[0]), "belt5_999": o(f64::from(p999(&mu...
+289 | |     })
+    | |______^
+    |
+    = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`zz_tsl`)
+    = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error
+
+== gains halved 101 ['   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)', 'error: recursion limit reached while expanding `$crate::json_internal!`', 'error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error']
+    Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error: recursion limit reached while expanding `$crate::json_internal!`
+   --> crates/sp2-core/tests/zz_tsl.rs:282:5
+    |
+282 | /     serde_json::json!({
+283 | |         "file": run.name, "name": d["name"], "law": d["law"], "ball": d["ball"], "ticks": d["ticks"], "space": space, "trim": tri...
+284 | |         "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "gyro": d["gyro"], "secs": o(end), "t...
+285 | |         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::...
+...   |
+288 | |         "belt": o(dr.belt), "belt999": o(f64::from(p999(&mut dr.hist))), "belt5": o(dr.win[0]), "belt5_999": o(f64::from(p999(&mu...
+289 | |     })
+    | |______^
+    |
+    = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`zz_tsl`)
+    = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error
+
+== gains halved and the step not read 101 ['   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)', 'error: recursion limit reached while expanding `$crate::json_internal!`', 'error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error']
+    Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error: recursion limit reached while expanding `$crate::json_internal!`
+   --> crates/sp2-core/tests/zz_tsl.rs:282:5
+    |
+282 | /     serde_json::json!({
+283 | |         "file": run.name, "name": d["name"], "law": d["law"], "ball": d["ball"], "ticks": d["ticks"], "space": space, "trim": tri...
+284 | |         "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "gyro": d["gyro"], "secs": o(end), "t...
+285 | |         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::...
+...   |
+288 | |         "belt": o(dr.belt), "belt999": o(f64::from(p999(&mut dr.hist))), "belt5": o(dr.win[0]), "belt5_999": o(f64::from(p999(&mu...
+289 | |     })
+    | |______^
+    |
+    = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`zz_tsl`)
+    = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error
+
+== gains halved and nothing read 101 ['   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)', 'error: recursion limit reached while expanding `$crate::json_internal!`', 'error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error']
+    Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error: recursion limit reached while expanding `$crate::json_internal!`
+   --> crates/sp2-core/tests/zz_tsl.rs:282:5
+    |
+282 | /     serde_json::json!({
+283 | |         "file": run.name, "name": d["name"], "law": d["law"], "ball": d["ball"], "ticks": d["ticks"], "space": space, "trim": tri...
+284 | |         "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "gyro": d["gyro"], "secs": o(end), "t...
+285 | |         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::...
+...   |
+288 | |         "belt": o(dr.belt), "belt999": o(f64::from(p999(&mut dr.hist))), "belt5": o(dr.win[0]), "belt5_999": o(f64::from(p999(&mu...
+289 | |     })
+    | |______^
+    |
+    = help: consider increasing the recursion limit by adding a `#![recursion_limit = "256"]` attribute to your crate (`zz_tsl`)
+    = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: could not compile `sp2-core` (test "zz_tsl") due to 1 previous error
+
