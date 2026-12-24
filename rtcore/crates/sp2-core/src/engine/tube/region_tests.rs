@@ -84,6 +84,30 @@ fn a_filter_free_in_the_region_stays_free() {
     );
 }
 
+/// A stream that starts outside its cone is not free in it, though the filter was before: it comes in along the chain, from where the plate is.
+#[test]
+fn a_stream_that_starts_outside_the_region_is_not_free_in_it() {
+    let region = TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], 20.0).unwrap();
+    let at = |mm: f64, roll: f64| region.pose(&[0.0, 0.0, 32.5 + mm, roll, 0.0, 0.0]);
+    let (outside, target) = (at(10.0, 0.0), at(0.0, 9.0));
+    let starts: [fn(&mut Tube, &Pose, TiltRegion); 2] = [
+        |tube, at, region| tube.enter(at, Some(region)),
+        |tube, at, _| tube.reset(at),
+    ];
+    for start in starts {
+        let (mut tube, mut f) = (Tube::new(), PoseFilter::new());
+        tube.enter(&at(0.0, 0.0), Some(region));
+        f.reset(tube.coords(&at(0.0, 0.0)));
+        tube.aim(&f, 1.0 / 800.0, &target, 0.0);
+        assert!(tube.direct, "premise: free in the region");
+        start(&mut tube, &outside, region);
+        f.reset(tube.coords(&outside));
+        tube.aim(&f, 1.0 / 800.0, &target, 0.0);
+        assert!(!tube.direct);
+        assert_eq!(tube.pts[..tube.len], [f.x, tube.coords(&target)]);
+    }
+}
+
 /// Cranks that reach no pose.
 struct Nowhere;
 
