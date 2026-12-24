@@ -6,16 +6,17 @@ commands cannot be judged there.
 
     uv run python -m evals.servedbalance [--cases a,b] [--seeds 4] [-j N] [--truth SPEC] [--ctl k=v,…] [--scale 0.5] [--shard i/k] [-o DIR]
 
-A case is where a REAL trial's ball lay when Balance started; a seed moves it by about a millimetre and draws the camera's noise anew. A row a
-trial, then one a case:
+A case is where a REAL trial's ball lay when Balance started; a seed moves it by about a millimetre. A row a trial, then one a case:
   ok      the trial ran its time and the ball ended it at rest inside the score's tolerance
   settle  s from the start to when the ball was inside it for good (host/base/tracking.py ball_score)
   rms max mm from the target, from the first time the ball was inside the tolerance (the whole trial when it never was)
   tilt    deg, the steepest the plate was told to lean
+  sway    deg the plate leans about its mean over the last SWAY_S s (95th percentile), and hz how often: a held ball's plate stands still
   exits   the daemon's tube excursions; over: the targets its chain had no room for
   late    % of the host's ticks that ran late; marked `late` past the emulator's ceiling (host/safety/ladder.py loop_health): the computer was
-          loaded, and the row says that, not what the code does. It is run again, up to TRIES times, and is in no case's line
-Exit code 1: a trial could not be run, or its last run was late too.
+          loaded, and the row says that, not what the code does. It is run again, up to TRIES times, as one that could not be run is,
+          and is in no case's line
+Exit code 1: no run of some trial could be judged.
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ from host.safety.ladder import loop_health
 from host.served.runbundle import tape_file
 from host.tapes import tape
 from host.tapes.runlog import RunLog
+from hw.ball import BENCH
 from hw.ballsample import resolve
 from kin.tilt import lean
 from space import shard
@@ -49,6 +51,7 @@ from space.cores import count
 
 START_SD = 1.0  # mm: what a seed moves the start by, per axis
 TRIES = 3  # runs of a seed until one is not late
+SWAY_S, SWAY_DT = 8.0, 0.01  # s: how much of a trial's end its sway is read from, and the step it is read at
 TRIAL_WAIT_S = (
     600.0  # wall s a trial's command may take (its way down certified, 20 s at half speed, the recording written)
 )
@@ -63,6 +66,9 @@ class Start:
 CASES = {
     "a": Start((-12.7, -3.1), "bal-tennis-1224a"),
     "b": Start((12.0, -124.0), "bal-tennis-1224b"),
+    "c": Start((-59.6, -109.1), "bal-tennis-1224c"),
+    "d": Start((-32.0, 44.4), "bal-tennis-1224d"),
+    "e": Start((0.5, 0.7), "bal-tennis-1224e"),
 }
 
 
@@ -70,7 +76,7 @@ CASES = {
 class Job:
     case: str
     seed: int
-    truth: str | None
+    truth: str
     ctl: str | None
     scale: float
     secs: float
@@ -112,9 +118,8 @@ def told(hub: Hub, *args: str, timeout: float = 300.0) -> dict[str, Any]:
 def trial(job: Job) -> dict[str, Any]:
     """One trial on a hub of its own, from the pose a REAL trial starts at (parked), as its row; `error`: it could not be run."""
     row: dict[str, Any] = {"case": job.case, "seed": job.seed, "start": job.xy}
-    extra = ("--truth-ball", job.truth) if job.truth else ()
     try:
-        with Hub(free_port(), job.scale, extra) as hub:
+        with Hub(free_port(), job.scale, ("--truth-ball", job.truth)) as hub:
             told(hub, "power", "enable")
             told(hub, "move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
             told(hub, "sim", "place", f"xy={job.xy[0]:g},{job.xy[1]:g}")
@@ -133,12 +138,30 @@ def trial(job: Job) -> dict[str, Any]:
         return row | {"error": str(e)[:400]}
 
 
+def judged(row: dict[str, Any]) -> bool:
+    """The trial ran, and in time. (A hub may fail to answer in time only because this computer compiles its kernels for the first time.)"""
+    return "error" not in row and not row["late"]
+
+
 def attempts(job: Job) -> list[dict[str, Any]]:
-    """The seed's runs, the late ones first: the last is the one that counts, unless it is late too."""
+    """The seed's runs, those that say nothing of the code first: the last is the one that counts, unless it is another of them."""
     rows: list[dict[str, Any]] = []
-    while len(rows) < TRIES and (not rows or rows[-1].get("late")):
+    while len(rows) < TRIES and (not rows or not judged(rows[-1])):
         rows.append(trial(job))
     return rows
+
+
+def sway(t: np.ndarray, tilt: np.ndarray) -> dict[str, float]:
+    """The plate's lean about its mean at the trial's end, from the roll and pitch it was told (deg) at the ticks `t` (s)."""
+    at = np.arange(t[-1] - SWAY_S, t[-1], SWAY_DT)
+    x = np.column_stack([np.interp(at, t, c) for c in tilt.T])
+    x -= x.mean(axis=0)
+    n = 8 * len(at)  # padded: the peak read finer than 1/SWAY_S
+    power = (np.abs(np.fft.rfft(x * np.hanning(len(at))[:, None], n, axis=0)) ** 2).sum(axis=1)
+    return {
+        "sway_deg": round(float(np.percentile(np.hypot(*x.T), 95)), 2),
+        "sway_hz": round(float(np.fft.rfftfreq(n, SWAY_DT)[np.argmax(power)]), 2),
+    }
 
 
 def read(file: Path, secs: float) -> dict[str, Any]:
@@ -158,6 +181,7 @@ def read(file: Path, secs: float) -> dict[str, Any]:
         "rms_mm": near.get("ball_mm", {}).get("rms"),
         "max_mm": near.get("ball_mm", {}).get("max"),
         "tilt_deg": round(max(lean(p) for p in run.setpoint[::8]), 1),
+        **sway(np.asarray(run.tick_t), np.asarray(run.setpoint)[:, 3:5]),
         "exits": sum(e["what"] == "rt_tube_exit" for e in events),
         "over": max((e["fields"]["total"] for e in events if e["what"] == "rt_tube_overflow"), default=0),
         "late_pct": round(100 * loop["overruns"] / loop["ticks"], 3) if loop else None,
@@ -165,7 +189,7 @@ def read(file: Path, secs: float) -> dict[str, Any]:
     }
 
 
-COLUMNS = ("settle_s", "rms_mm", "max_mm", "tilt_deg", "exits", "over", "late_pct")
+COLUMNS = ("settle_s", "rms_mm", "max_mm", "tilt_deg", "sway_deg", "sway_hz", "exits", "over", "late_pct")
 
 
 def _cells(r: dict[str, Any]) -> str:
@@ -181,7 +205,7 @@ def line(r: dict[str, Any]) -> str:
 
 def pooled(case: str, rows: list[dict[str, Any]]) -> str:
     """A case's line: how many ended well of those that ran in time, and each column's median over them."""
-    ran = [r for r in rows if r["case"] == case and "error" not in r and not r["late"]]
+    ran = [r for r in rows if r["case"] == case and judged(r)]
     med = {k: float(np.median(v)) for k in COLUMNS if (v := [r[k] for r in ran if r[k] is not None])}
     late = sum(bool(r.get("late")) for r in rows if r["case"] == case)
     return f"{case} med {sum(r['ok'] for r in ran):>3}/{len(ran)}{_cells(med)}{f'  ({late} late runs left out)' if late else ''}"
@@ -194,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cases", default=",".join(CASES), help=f"of {','.join(CASES)}")
     ap.add_argument("--seeds", type=count, default=4, help="trials a case")
     ap.add_argument(
-        "--truth", default=None, help="the emulator's ball (hw/ballsample.py spec); default: the bench ball"
+        "--truth", default=BENCH, help="the emulator's ball (hw/ballsample.py spec); default: the bench ball"
     )
     ap.add_argument("--ctl", default=None, help="the trial's law, as `mode balance --ctl`")
     ap.add_argument("--secs", type=float, default=BALANCE_TRIAL_S)
@@ -206,11 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     cases = a.cases.split(",")
     if unknown := set(cases) - set(CASES):
         ap.error(f"--cases {','.join(sorted(unknown))}: of {','.join(CASES)}")
-    if a.truth:
-        try:
-            resolve(a.truth)
-        except ValueError as e:
-            ap.error(str(e))
+    try:
+        resolve(a.truth)
+    except ValueError as e:
+        ap.error(str(e))
     if a.out is not None:
         a.out.mkdir(parents=True, exist_ok=True)
     jobs = [Job(c, s, a.truth, a.ctl, a.scale, a.secs, a.out) for s in range(a.seeds) for c in cases]
@@ -221,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     with ThreadPoolExecutor(a.jobs) as pool:
         for runs in pool.map(attempts, shard.take(jobs, a.shard)):
             rows += runs
-            unjudged += "error" in runs[-1] or runs[-1]["late"]
+            unjudged += not judged(runs[-1])
             print(*map(line, runs), sep="\n", flush=True)
     print(*(pooled(c, rows) for c in cases), sep="\n", flush=True)
     if a.out is not None:
