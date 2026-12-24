@@ -44,6 +44,8 @@ class _Daemon:
         self.zeros, self.holds = list(zeros), []
 
     def rpc(self, cmd: str, params: dict | None = None, timeout_s: float = 2.0) -> str:
+        if cmd in ("hold", "set_cal_zero"):
+            assert timeout_s == 1.0  # (as long as a Stop's hold may have to wait for the loop)
         if cmd != "set_cal_zero":
             self.sent.append(cmd)
             if cmd == "hold" and self.holds:
@@ -137,6 +139,17 @@ def test_a_move_under_way_when_an_answer_is_lost_is_not_started_again(driven):
         wait_until(lambda z=zero, n=times: daemon.sent.count(z) == n or runner.failed, 5.0, "the zeros")
     assert runner.failed is None
     assert daemon.sent == [ZERO, "load_trajectory", "start_trajectory", NEW, NEW, ZERO]
+
+
+def test_a_stream_under_way_pauses_until_the_daemon_took_the_zeros(driven):
+    runner, daemon, _rows = driven(Follow(lambda t: np.zeros(6)), lambda: None, _raises(LATE))
+    wait_until(lambda: "pose" in daemon.sent or runner.failed, 5.0, "the stream")
+    runner.host.cal = np.full(6, NEW)
+    wait_until(
+        lambda: daemon.sent.count(NEW) == 2 and daemon.sent[-1] == "pose" or runner.failed, 5.0, "the stream again"
+    )
+    first = daemon.sent.index(NEW)
+    assert runner.failed is None and daemon.sent[first : first + 3] == [NEW, NEW, "pose"]
 
 
 def test_a_lost_hold_and_lost_zeros_are_two_first_ones(driven):
