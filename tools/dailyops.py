@@ -1,7 +1,8 @@
 """The daily report's numbers that read the scheduler's own records (tools/dailyreport.py): what the test suite cost in CPU-seconds, how the queue
-and the machines did before and after felix leaving the jobdesk executor pool (POOL_EXIT_AT), and the issues' net change per label. One source each: the jobdesk
-ledger (`~/.local/state/jobdesk/ledger.jsonl`), its cloud ledger (`cloud-costs.jsonl`), felix's hourly bench logs (`bench/felix-<hour>.jsonl[.gz]`,
-read over ssh: they live where the load is) and the issues swept by number (tools/debtreport.py)."""
+and the machines did before and after felix leaving the jobdesk executor pool (POOL_EXIT_AT), when the Mac-only tests last had a verdict, and the issues'
+net change per label. One source each: the jobdesk ledger (`~/.local/state/jobdesk/ledger.jsonl`; felix's own for the runs submitted there, read over ssh),
+its cloud ledger (`cloud-costs.jsonl`), felix's hourly bench logs (`bench/felix-<hour>.jsonl[.gz]`, read over ssh: they live where the load is) and
+the issues swept by number (tools/debtreport.py)."""
 
 from __future__ import annotations
 
@@ -22,6 +23,8 @@ POOL_EXIT_AT = datetime(
     2026, 12, 14, 22, 40, tzinfo=UTC
 )  # the user's change of 12-15 (local): felix is out of the jobdesk executor pool, temporarily: it keeps its services and takes no executions (Agent0, 2026-12-15)
 SHORT_RUN_S = 180.0  # "short" tasks: the ones whose queue wait is felt (3 min)
+CI_MAC = "ci-mac"  # the Mac-only tests (.jobdesk.toml [task.ci-mac]); a ledger row's why is the task name, then " — <why>" when one was given
+MAC_DUE_H = 30.0  # one nightly a day (.github/workflows/tests.yml `mac`) plus the 6 h it may wait in felix's queue (its timeout-minutes 360)
 HOUR = 3600
 SAMPLE = re.compile(
     r'"t": ([0-9.]+), "dt": [0-9.]+, "load": \[([0-9.]+)'
@@ -145,6 +148,100 @@ def felix_load(since: float, until: float) -> dict[str, Any] | None:
         if loads
         else None
     )
+
+
+def felix_ci_mac() -> list[dict[str, Any]] | None:
+    """The ci-mac rows of felix's jobdesk ledger (the nightly submits there), read over ssh; None when felix cannot be read."""
+    script = f'grep -F \'"why": "{CI_MAC}\' ~/.local/state/jobdesk/ledger.jsonl | tail -n 50'
+    try:
+        proc = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", paths.ssh("felix"), script],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode not in (0, 1):  # grep's 1: no such row
+        return None
+    rows = []
+    for line in proc.stdout.splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows
+
+
+def _ci_mac(rows: list[dict[str, Any]], ledger_of: str) -> list[dict[str, Any]]:
+    return [
+        {"at": float(r["at"]), "rc": r.get("rc"), "where": r.get("where"), "token": r.get("token"), "ledger": ledger_of}
+        for r in rows
+        if str(r.get("why", "")).split(" — ")[0] == CI_MAC and "at" in r
+    ]
+
+
+def mac_only(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """The newest run of the Mac-only tests in either Mac's jobdesk ledger (the nightly on felix, a cover from oscar) and its age: a run is a
+    pytest verdict, its rc 0 passed; no run within MAC_DUE_H is missing coverage. `felix_read` False: felix's ledger was not read."""
+    there = felix_ci_mac()
+    runs = sorted(
+        _ci_mac(ledger() if rows is None else rows, "oscar") + _ci_mac(there or [], "felix"), key=lambda r: r["at"]
+    )
+    last = runs[-1] if runs else None
+    return {
+        "last": last,
+        "age_h": None if last is None else round((now - last["at"]) / HOUR, 1),
+        "felix_read": there is not None,
+        "due_h": MAC_DUE_H,
+    }
+
+
+def _mac_judged(d: dict[str, Any]) -> bool:
+    """A verdict within the due time, in either ledger."""
+    return d["age_h"] is not None and d["age_h"] <= d["due_h"]
+
+
+def _mac_missing(d: dict[str, Any]) -> bool:
+    """No verdict within the due time, measured: both ledgers were read (felix's unread could hold the night's run)."""
+    return d["felix_read"] and not _mac_judged(d)
+
+
+def mac_finding(d: dict[str, Any] | str) -> list[str]:
+    """The finding the report puts first when the Mac-only tests have had no verdict for over a day: missing coverage, not a failed test."""
+    if isinstance(d, str) or not _mac_missing(d):
+        return []
+    last = d["last"]
+    since = (
+        "in either jobdesk ledger"
+        if last is None
+        else f"for {d['age_h']:g} h (last {datetime.fromtimestamp(last['at']).strftime('%Y-%m-%d %H:%M')} on {last['where']}, rc {last['rc']})"
+    )
+    return [
+        f"!! FINDING: the Mac-only tests (jobdesk {CI_MAC}) have no verdict {since}: missing coverage, not a failed test. The nightly "
+        "(tests.yml `mac`) was refused before pytest (felix out of the executor pool, or no products verified fresh for the commit: its "
+        f"run's error says which). Cover main from an oscar checkout: `npm run bootstrap`, then `jobdesk {CI_MAC}`"
+    ]
+
+
+def render_mac(d: dict[str, Any] | str) -> list[str]:
+    head = f"  Mac-only tests (jobdesk {CI_MAC}, nightly on felix): "
+    if isinstance(d, str):  # "not measured: <why>"
+        return [head + d]
+    last = d["last"]
+    if not d["felix_read"] and not _mac_judged(d):
+        return [
+            head + f"not measured: felix's jobdesk ledger was not read, and oscar's has no run within {d['due_h']:g} h"
+        ]
+    if last is None:
+        return [head + "no run in either jobdesk ledger: missing coverage"]
+    verdict = (
+        "passed"
+        if last["rc"] == 0
+        else f"rc {last['rc']}: tests failed (jobdesk output {last['token']} on {last['ledger']})"
+    )
+    gap = f"; no verdict for over {d['due_h']:g} h: missing coverage" if _mac_missing(d) else ""
+    return [head + f"last judged {d['age_h']:g} h ago on {last['where']}, {verdict}{gap}"]
 
 
 def pool_exit(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:

@@ -2,8 +2,10 @@
 
 import importlib.util
 import json
+import os
 import re
 import shlex
+import subprocess
 import tomllib
 
 import pytest
@@ -213,7 +215,7 @@ def test_a_product_build_is_never_sized_by_one_core_of_history(cmd, size):
 
 def test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge():
     mac_job = (paths.ROOT / ".github" / "workflows" / "tests.yml").read_text().split("\n  mac:\n")[1]
-    assert '\n          "$HOME/.local/bin/jobdesk" ci-mac\n' in mac_job, (
+    assert '\n          rc=0; "$HOME/.local/bin/jobdesk" ci-mac || rc=$?\n' in mac_job, (
         "submit through jobdesk so a closed executor refuses immediately"
     )
     command = TASKS["ci-mac"]["cmd"]
@@ -229,3 +231,54 @@ def test_a_deploy_step_runs_the_script_of_the_commit_it_names(name):
     """jobdesk#120: run from the submitting checkout, a deploy ran its copy of the script (the shared checkout was 151 commits behind) and a step
     the sha added was skipped with rc 0; the commit it names is where it runs."""
     assert TASKS[name].get("sha") is True
+
+
+def _mac_step() -> str:
+    """The Mac job's test step as the shell script the runner runs (its `run: |` block, dedented)."""
+    mac_job = (paths.ROOT / ".github" / "workflows" / "tests.yml").read_text().split("\n  mac:\n")[1]
+    step = next(s for s in mac_job.split("\n      - ") if '"$HOME/.local/bin/jobdesk" ci-mac' in s)
+    return "\n".join(line[10:] for line in step.split("run: |\n", 1)[1].splitlines()) + "\n"
+
+
+REFUSED = 'echo "jobdesk: this Mac is out of the executor pool (bench work): submit from another Mac" >&2; exit 1'
+
+
+@pytest.mark.parametrize(
+    ("fresh", "jobdesk", "rc", "missing"),
+    [
+        (
+            "1",
+            "mkdir -p test-results && echo '<testsuite/>' > test-results/junit.xml; exit 0",
+            0,
+            False,
+        ),  # in the pool: passed
+        (
+            "1",
+            "mkdir -p test-results && echo '<testsuite/>' > test-results/junit.xml; exit 1",
+            1,
+            False,
+        ),  # a failed test
+        ("1", REFUSED, 1, True),  # out of the pool: refused at submission, so pytest never ran
+        ("0", "exit 0", 1, True),  # no products verified fresh for the commit: not submitted
+    ],
+)
+def test_the_mac_step_tells_missing_coverage_from_a_failed_test(tmp_path, fresh, jobdesk, rc, missing):
+    """#1852, run as the runner runs it, in both pool states: a report is a verdict and its status stands; no report (the submission refused,
+    or not made for want of fresh products) fails as missing coverage, with the cover from an oscar checkout."""
+    stub = tmp_path / "home" / ".local" / "bin" / "jobdesk"
+    stub.parent.mkdir(parents=True)
+    stub.write_text(f"#!/bin/sh\necho called >> {tmp_path}/called\n{jobdesk}\n")
+    stub.chmod(0o755)
+    checkout = tmp_path / "checkout"
+    (checkout / "test-results").mkdir(parents=True)
+    (checkout / "test-results" / "junit.xml").write_text(
+        "<testsuite/>"
+    )  # an earlier run's report must not stand for this one
+    env = os.environ | {"HOME": str(tmp_path / "home"), "FRESH": fresh, "GITHUB_SHA": "a" * 40}
+    r = subprocess.run(
+        ["bash", "-e", "-c", _mac_step()], cwd=checkout, env=env, capture_output=True, text=True, timeout=60
+    )
+    assert r.returncode == rc, (r.stdout, r.stderr)
+    assert ("::error title=Mac-only coverage missing (not a test failure)::" in r.stdout) is missing, r.stdout
+    assert ("jobdesk ci-mac" in r.stdout) is missing  # the cover is named only for missing coverage
+    assert (tmp_path / "called").exists() is (fresh == "1")

@@ -381,6 +381,7 @@ def _report(**over):
         "link_stall": dr.nm("x"),
         "suite_cpu": dr.nm("x"),
         "felix_out_of_pool": dr.nm("x"),
+        "mac_only": dr.nm("x"),
         "runner": dr.nm("x"),
         "skips": dr.nm("x"),
         "cost_of_change": dr.nm("x"),
@@ -482,6 +483,7 @@ def _no_outside_reads(monkeypatch, tmp_path):
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
     monkeypatch.setattr(dr, "size", lambda now: None)
     monkeypatch.setattr(dailyops, "felix_load", lambda since, until: None)
+    monkeypatch.setattr(dailyops, "felix_ci_mac", lambda: None)
     monkeypatch.setattr(dailyops, "suite_cpu", lambda now, rows=None: None)
 
 
