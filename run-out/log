@@ -1,0 +1,6 @@
+lint rc 1
+lint: knip ok (3 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+lint: failed: complexity (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 8s  (01-sh-tools-lint-sh.log)
