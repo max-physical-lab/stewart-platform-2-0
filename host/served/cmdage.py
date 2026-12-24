@@ -19,7 +19,8 @@ import math
 from host.base.policyhooks import ClosesLoop
 from host.rtclient.protocol import Telemetry
 
-# Half a turn is the ball's way from one end of its swing to the other: one whole answer that came too late. For the law of 2026-12-24 it is 0.56 s.
+# Half a turn is the ball's way from one end of its swing to the other: one whole answer that came too late. For the law of 2026-12-24 it is
+# 0.56 s, for one that tilts as fast as a crank may turn 0.50 s.
 # The balances that lost the ball that day were past the margin for 1.3 s and more before it reached the rim. Those that go well are past it for
 # 0.32 s at most where the plate follows its targets one by one, and for 0.17 s while it is nudged off the cone (tests/fixtures/command_age_1224.json).
 SWING = 0.5
