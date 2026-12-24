@@ -17,8 +17,6 @@ tb-5 shard train-balance 5 8
 tb-6 shard train-balance 6 8
 tb-7 shard train-balance 7 8
 tb-8 shard train-balance 8 8
-t1225d-1 shard train-1225 1 2
-t1225d-2 shard train-1225 2 2
 calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
 rezero-lint2 cmd fix-rezero-1225 rezero-lint2 npm run lint
 t1225c-lint cmd train-1225 t1225c-lint npm run lint
