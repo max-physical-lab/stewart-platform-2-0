@@ -22,7 +22,7 @@ from host.session import holding, powerverb
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
 START_S = 20.0  # wall s from the end of the bench hold to the idle park's move being under way (PARK_AFTER is 600)
-PARKED_S = 150.0  # wall s the move to the park pose and the release take at most on the emulated machine (tests/test_idlepark.py waits 120)
+PARKED_S = 150.0  # wall s the move to the park pose and the release take at most on the emulated machine (tests/test_idlepark_emu.py waits 120)
 EXPIRY_S = holding.TTL_S + 25.0  # wall s a hold left alone takes to run out and the hub to see it
 
 HOLD_WINDOW = "import time; time.sleep(600)"  # a command that holds the bench until it is stopped
