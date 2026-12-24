@@ -152,12 +152,6 @@ def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_p
     assert str(dr.bench(tmp_path / "nowhere")).startswith(NM + ": no agentbench index")
 
 
-@pytest.fixture(autouse=True)
-def _no_real_offload(tmp_path, monkeypatch):
-    """A test's state dir has no offload twin unless the test makes one (felix's real offload disk is not a fixture)."""
-    monkeypatch.setenv("SP2_BACKUP_DEST", str(tmp_path / "no-offload"))
-
-
 def _card_doc(group, variants, front):
     return json.dumps(
         {
