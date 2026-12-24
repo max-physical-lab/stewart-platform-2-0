@@ -1,0 +1,29 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] /home/user/stewart-platform-2-0/design/out/stages/jobs/20261224-212859-home-user-stewart-platform-2-0--venv-bi-17308/status.json: stage 1 of the dead runner 17308 reaped (already gone): /home/user/stewart-platform-2-0/.venv/bin/python -m ident.validate --real /tmp/pytest-of-root/pytest-110/state0/board/ab-1 --out /tmp/pytest-of-root/pytest-110/state0/logs/validate --store /tmp/pytest-of-root/pytest-110/state0/calibration.json
+[lint] 1/1 est. ~2 min (p90 2 min, 1 runs on unknown, rough)
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (0 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: 2b91aec0514c weakens a test: tests/test_balance_feasible.py:62 removed `assert L.v_peak < 937.5 and 0 < L.margin < 0.1`
+test_weaken_check: 2b91aec0514c weakens a test: tests/test_balance_feasible.py:74 removed `assert L.H * L.w_cap**2 + L.J * 4 * L.omega * L.w_cap == pytest.approx(L.budget, rel=1e-9)  # the edge: spent whole`
+test_weaken_check: 2b91aec0514c weakens a test: tests/test_balance_feasible.py:96 removed `assert _worst(setup, 1.5 * 4 * L.omega * L.w_cap) > L.budget`
+test_weaken_check: 2b91aec0514c weakens a test: tests/test_pathlimits.py:60 removed `assert pathlimits.BOARD_DEG_S == pytest.approx(jump / longest - 2 * ramp, abs=0.05)`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (0 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+lint: rust ok (7 s)
+lint: failed: test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 10s  (01-sh-tools-lint-sh.log)
+rc=1
