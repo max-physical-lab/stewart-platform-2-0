@@ -3,6 +3,7 @@ The class a thread asked for is not yet the priority it gets: in a process an ap
 
 import ctypes
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ pytestmark = [pytestmark, allowed(premise="QoS classes are macOS's: this host is
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PRIO_DARWIN_PROCESS = 4  # (<sys/resource.h>; 0 takes the process out of the background band)
 
 
 def _class(t: threading.Thread) -> int:
@@ -107,9 +109,14 @@ def test_the_class_holds_in_a_process_an_application_started_or_the_log_says_it_
     in: a hub's, which launchd starts, at 37. `taskpolicy -a` runs a program as an application; what that one starts is what Terminal starts."""
     child = [sys.executable, "-c", PRIORITIES, kind, str(role)]
     parent = [sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)", *child]
-    run = subprocess.run(["taskpolicy", "-a", *parent], cwd=ROOT, capture_output=True, text=True, timeout=60)
-    assert run.stdout.split() == ["31", "31", after, after], run.stderr
-    assert (said in run.stderr) if said else ("priority" not in run.stderr), run.stderr
+    # (it waits for the line: a job queued behind the bench runs in macOS's background band, 4 whatever is asked, and only a parent can take it out)
+    go = ["sh", "-c", 'read -r _ && exec taskpolicy -a "$@"', "sh", *parent]
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    with subprocess.Popen(go, cwd=ROOT, text=True, **pipes) as run:
+        os.setpriority(PRIO_DARWIN_PROCESS, run.pid, 0)
+        out, err = run.communicate("go\n", timeout=60)
+    assert out.split() == ["31", "31", after, after], err
+    assert (said in err) if said else ("priority" not in err), err
 
 
 def test_every_thread_of_camd_is_raised(monkeypatch):
