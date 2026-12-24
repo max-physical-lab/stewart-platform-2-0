@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798142117-18of33, 9 parts
+ok  tests/test_trip_doubt_daemon_emu.py 34.5 s 632 MB
+ok  tests/test_realturn_emu.py 54.4 s 379 MB
+ok  tests/test_fault_pairs_emu.py 55.7 s 1077 MB
+ok  tests/test_rtclient_adopt.py 6.1 s 332 MB
+ok  tests/test_removed_keys.py 10.4 s 249 MB
+ok  tests/test_real_server.py 30.6 s 1073 MB
+cloudgreen: took 1798142117-21of33, 9 parts
+ok  tests/test_host_shutdown.py 6.9 s 330 MB
+ok  tests/test_real_raw_log_required.py 3.9 s 70 MB
+ok  tests/test_fault_pairs_emu.py 75.0 s 1079 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-18of33
+ok  tests/test_homing_emu.py 39.6 s 1099 MB
+ok  tests/test_trim_freeze_owners.py 35.2 s 1074 MB
+ok  tests/test_wallclock_rules.py 2.4 s 244 MB
+ok  tests/test_real_start_runner.py 4.0 s 307 MB
+ok  tests/test_turns_proven_gate.py 4.9 s 315 MB
+ok  tests/test_keeper_winddown.py 58.3 s 1281 MB
+cloudgreen: took 1798142117-27of33, 9 parts
+ok  tests/test_vision_latency.py 22.1 s 309 MB
+ok  tests/test_zerogate.py 6.7 s 253 MB
+ok  tests/test_park_hub.py 86.7 s 1074 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-21of33
+ok  tests/test_rtrun_host_died.py 45.9 s 598 MB
+ok  tests/test_unsafe_sweep.py 64.7 s 1130 MB
+ok  tests/test_report_next.py 21.2 s 714 MB
+ok  tests/test_powerrules.py 6.5 s 312 MB
+ok  tests/test_routine_emu.py 77.2 s 1412 MB
+ok  tests/test_calstatus_applied.py 50.4 s 1068 MB
+ok  tests/test_vision_detect.py 14.6 s 392 MB
+ok  tests/test_session_snapshot.py 5.5 s 315 MB
+ok  tests/test_realbuild_notready.py 3.5 s 318 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-27of33
+cloudgreen: the cores were 87 % busy, memory peaked at 2.3 GB
