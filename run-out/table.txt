@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis ok   8/80 v0 G8/80 rail  0 | rest 6.1/9.6/17 >5 63% >10  8% plate 0.68/2.53 | points 385/560 ok; stuck 48 (12 to 25 mm), late 56 (2.5 s), rocked 71 (12 mm) | F nan/nan | H away 0/0 | calm:near=9.5,near2=9.5,bias_walk=250
+tennis ok   9/80 v0 G9/80 rail  0 | rest 5.7/9.3/16 >5 60% >10  5% plate 0.52/2.54 | points 398/560 ok; stuck 36 (12 to 19 mm), late 34 (2.3 s), rocked 92 (12 mm) | F nan/nan | H away 0/0 | calm:near=9.5,near2=9.5,bias_walk=800
+tennis ok   7/80 v0 G7/80 rail  0 | rest 5.8/9.4/39 >5 61% >10  6% plate 0.38/2.19 | points 409/560 ok; stuck 30 (13 to 39 mm), late 53 (2.2 s), rocked 68 (11 mm) | F nan/nan | H away 0/0 | calm:near=9.5,near2=9.5,accel=60
+tennis ok  12/80 v0 G12/80 rail  0 | rest 6.2/9.8/20 >5 64% >10  9% plate 0.36/1.92 | points 395/560 ok; stuck 37 (12 to 24 mm), late 79 (2.1 s), rocked 49 (12 mm) | F nan/nan | H away 0/0 | calm:near=9.5,near2=9.5,accel=120
+tennis ok   4/80 v0 G4/80 rail  0 | rest 6.2/10.0/17 >5 64% >10 10% plate 0.60/2.50 | points 360/560 ok; stuck 60 (13 to 23 mm), late 60 (2.1 s), rocked 80 (12 mm) | F nan/nan | H away 0/0 | calm:near=9.5,near2=9.5,e=6
+tennis ok   9/80 v0 G9/80 rail  0 | rest 5.4/9.0/13 >5 56% >10  5% plate 0.65/2.76 | points 390/560 ok; stuck 25 (12 to 16 mm), late 39 (2.5 s), rocked 106 (13 mm) | F nan/nan | H away 0/0 | calm:near=9.5,near2=9.5,e=3
+tennis ok  11/80 v0 G11/80 rail  0 | rest 5.7/9.5/15 >5 61% >10  7% plate 0.58/2.71 | points 377/560 ok; stuck 47 (12 to 18 mm), late 39 (2.5 s), rocked 97 (13 mm) | F nan/nan | H away 0/0 | calm:near=9.5,near2=9.5,v=60
