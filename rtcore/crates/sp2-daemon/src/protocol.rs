@@ -44,7 +44,8 @@ pub use framing::{FrameReader, write_ipc_frame};
 /// 15 (#1888): `resume_motion` names the tilt cone the new motion is certified for (`cone`), if it is.
 /// 16 (#1876): the telemetry carries the expired pose streams (`stream_expiries`, after `tube_exits`) and ends with the age of the command the
 /// plate is following (`aim_age_ms`), which every tape tick ends with too.
-pub const PROTOCOL: &str = "sp2.rt/16";
+/// 17 (#1860): the telemetry ends with the firmware id the board's latest STATUS reports (`fw`), after `aim_age_ms`.
+pub const PROTOCOL: &str = "sp2.rt/17";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
