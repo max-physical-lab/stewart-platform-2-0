@@ -1,0 +1,51 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 47 of the 238 files train-balance2 reaches, 4 at a time
+ok  tests/test_balance_ending_emu.py 331.8 s, 0 skipped
+ok  tests/test_brake_emu.py 24.3 s, 0 skipped
+ok  tests/test_calrecord_emu.py 85.2 s, 0 skipped
+ok  tests/test_camd_uds.py 3.6 s, 0 skipped
+ok  tests/test_cite_guard_docs.py 5.6 s, 0 skipped
+ok  tests/test_config_ref_reboot_emu.py 40.4 s, 0 skipped
+ok  tests/test_deploy_info.py 20.5 s, 0 skipped
+ok  tests/test_emu_reply_bus.py 3.6 s, 0 skipped
+ok  tests/test_emureset.py 63.9 s, 0 skipped
+ok  tests/test_enable_on_fault_text.py 3.4 s, 0 skipped
+ok  tests/test_espota.py 7.3 s, 0 skipped
+ok  tests/test_fault_pairs_emu.py 175.9 s, 0 skipped
+ok  tests/test_g474c_admit.py 39.5 s, 0 skipped
+ok  tests/test_gate_rows.py 3.4 s, 0 skipped
+ok  tests/test_hold_takeover.py 127.6 s, 0 skipped
+ok  tests/test_ident_hostcalib.py 3.6 s, 0 skipped
+ok  tests/test_keeper_winddown.py 149.3 s, 0 skipped
+ok  tests/test_light.py 7.4 s, 0 skipped
+ok  tests/test_machsel_serial.py 1.7 s, 0 skipped
+ok  tests/test_move_jobs_emu.py 73.9 s, 0 skipped
+ok  tests/test_park_fault.py 55.5 s, 0 skipped
+ok  tests/test_private_reach_ratchet.py 1.8 s, 0 skipped
+ok  tests/test_real_client.py 67.8 s, 0 skipped
+ok  tests/test_real_live.py 36.8 s, 0 skipped
+ok  tests/test_real_raw_log_required.py 3.4 s, 0 skipped
+ok  tests/test_real_start_runner.py 4.2 s, 0 skipped
+ok  tests/test_realpowerup.py 7.2 s, 0 skipped
+ok  tests/test_realws_loaded.py 3.7 s, 0 skipped
+ok  tests/test_reconcile_board_crc.py 4.2 s, 0 skipped
+ok  tests/test_relink_backoff.py 3.4 s, 0 skipped
+ok  tests/test_removed_keys.py 9.3 s, 0 skipped
+ok  tests/test_require_on_settle.py 14.8 s, 0 skipped
+ok  tests/test_rotation_alarm.py 17.0 s, 0 skipped
+ok  tests/test_rtclient_clock_offset.py 2.0 s, 0 skipped
+ok  tests/test_rtclient_events.py 3.0 s, 0 skipped
+ok  tests/test_rtclient_rawlog.py 2.2 s, 0 skipped
+ok  tests/test_rtcore_contract.py 15.6 s, 2 skipped
+RED tests/test_sense_ball.py 8.0 s, 0 skipped
+ok  tests/test_session_ready.py 30.9 s, 0 skipped
+ok  tests/test_sim_stack_parity.py 63.7 s, 0 skipped
+ok  tests/test_stub_conformance.py 11.3 s, 0 skipped
+ok  tests/test_tiltwatch.py 21.8 s, 0 skipped
+ok  tests/test_turns_proven_gate.py 3.5 s, 0 skipped
+ok  tests/test_vision_latency.py 20.7 s, 0 skipped
+ok  tests/test_wallclock_rules.py 2.7 s, 0 skipped
+ok  tests/test_wiring_motion_emu.py 101.2 s, 0 skipped
+ok  tests/test_zerocheck_write.py 38.4 s, 0 skipped
+ok on its rerun tests/test_sense_ball.py
+cloudgreen: 47 not red, 0 red []; pushed cloud/green-train-balance2-4of5 2649265ba
