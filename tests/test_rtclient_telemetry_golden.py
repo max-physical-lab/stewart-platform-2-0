@@ -1,8 +1,8 @@
 """The telemetry payload both codecs are held to (#1331): host/rtclient/protocol.py decodes tests/fixtures/ipc_telemetry.json into the
 fields it names, the same bytes rtcore's TelemetrySnapshot writes for them (rtcore/crates/sp2-daemon/tests/telemetry_golden.rs). The board's
 clock (each drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), then the link's counters and the
-engine's counts (#1325), the moving-gyro alarm (#1617) and the age of the command the plate is following, the last fields: a layout change on
-either side fails one of the two."""
+engine's counts (#1325), the moving-gyro alarm (#1617), the age of the command the plate is following and the board's firmware id (#1860), the
+last field: a layout change on either side fails one of the two."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 464
+    assert len(payload) == TELEMETRY_BYTES == 468
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -100,20 +100,26 @@ def test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
     t = decode_telemetry(payload)
     assert (t.aim_age_ms, t.stream_expired) == (f["aim_age_ms"], True) == (62.5, True)
-    none = decode_telemetry(payload[:-8] + struct.pack("<d", float("nan")))
+    none = decode_telemetry(payload[:-12] + struct.pack("<d", float("nan")) + payload[-4:])
     assert none.aim_age_ms is None and not replace(none, flags=f["flags"] & ~8).stream_expired
 
 
+def test_the_host_decodes_the_boards_firmware_id():
+    assert decode_telemetry(bytes.fromhex(GOLDEN["hex"])).fw == GOLDEN["fields"]["fw"] == 0x9902286B
+
+
 def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
-    """A daemon that speaks sp2.rt/15 (448 bytes, no command age) or sp2.rt/12 (432 bytes, no gyro alarm) or sp2.rt/6 (424 bytes, no ticks outside the tube) or sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
+    """A daemon that speaks sp2.rt/16 (464 bytes, no firmware id) or sp2.rt/15 (448 bytes, no command age) or sp2.rt/12 (432 bytes, no gyro alarm) or sp2.rt/6 (424 bytes, no ticks outside the tube) or sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
     by its ping reply when the host opens (tests/test_rtclient_health.py); the length check is the second line: an old frame is no prefix
     of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=rf"length 448 != 464 \({re.escape(PROTOCOL)}\)"):
-        decode_telemetry(payload[:-16])
-    with pytest.raises(ValueError, match=r"length 312 != 464"):
-        decode_telemetry(payload[:-152])
-    with pytest.raises(ValueError, match=r"length 472 != 464"):
+    with pytest.raises(ValueError, match=rf"length 464 != 468 \({re.escape(PROTOCOL)}\)"):
+        decode_telemetry(payload[:-4])
+    with pytest.raises(ValueError, match=r"length 448 != 468"):
+        decode_telemetry(payload[:-20])
+    with pytest.raises(ValueError, match=r"length 312 != 468"):
+        decode_telemetry(payload[:-156])
+    with pytest.raises(ValueError, match=r"length 476 != 468"):
         decode_telemetry(payload + bytes(8))
 
 

@@ -246,6 +246,7 @@ def _up_frame(link_s: float = float("nan"), t_s: float = float("nan")):
         board_off_s=nan,
         link_s=link_s,
         relabels=(0,) * 6,
+        fw=1,
     )
 
 
