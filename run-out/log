@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SURVIVED | a reset leaves it free | rc 0 | 
+killed | the chain out starts where the filter stands | rc 101 | engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone
+killed | the last target's age is lost on the way out | rc 101 | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it
+killed | any cone is the coordinates' cone | rc 101 | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+SURVIVED | the check is free only in force | rc 0 | 
+killed | a new cone is taken before the chain's end | rc 101 | engine::tick::tests::trimdrop_b::a_region_is_not_taken_with_corners_ahead
+killed | a Stop leaves the cone | rc 101 | a_region_does_not_outlive_its_stream
+killed | a move leaves the cone | rc 101 | a_region_does_not_outlive_its_stream
+SURVIVED | a brake forgets the target | rc 0 | 
+SURVIVED | a dropped trim leaves the chain | rc 0 | 
+killed | no speed limit in the cone | rc 101 | engine::crank_check::tests::a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed
+killed | a new stream starts out of its cone | rc 101 | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it engine::tube::region_tests::a_filter_free_in_the_region_stays_free engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+SURVIVED | a source switch keeps the ramp's speed | rc 0 | 
