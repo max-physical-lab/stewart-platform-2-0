@@ -11,6 +11,7 @@ from tests import livestub
 from tests.helpers import stamp
 from host.served import realrecord, routinerun, runbundle
 from host.served import realscripts as RS
+from space.scene import home_pose
 
 
 @pytest.fixture(autouse=True)
@@ -144,7 +145,7 @@ def test_a_verdict_that_does_not_stand_is_judged_again_once_and_the_saved_file_i
     monkeypatch.setattr(RS.certify, "planner", lambda sig: None)
     monkeypatch.setattr(RS, "VERDICTS", {})
     s = livestub.session_stub(runner=livestub.runner_stub(rate=800.0))
-    p = SimpleNamespace(signature="another space", home=[0, 0, 30, 0, 0, 0])
+    p = SimpleNamespace(signature="another space", home=home_pose().tolist())
     first = RS.judged(s, p, loaded, SimpleNamespace())
     assert first.id == loaded.id and first.stamp is not None and first.stamp["check"] == check
     assert RS.judged(s, p, loaded, SimpleNamespace()).stamp == first.stamp and len(walked) == 1  # (kept: walked once)

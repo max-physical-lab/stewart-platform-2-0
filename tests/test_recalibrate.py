@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from host.base import rigdata
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import MOVING
 from host.base.refused import Refused
@@ -21,10 +22,11 @@ from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
 from host.served import realmove, recalibrate
 from host.session import holding
+from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
 from tests.realws import claimed_ws, emu_server, fresh, frame_where, next_msg, pumping, run, until
 
-HOME, PARK = np.array([0.0, 0, 88, 0, 0, 0]), np.array([0.0, 0, 20, 0, 0, 0])
+HOME, PARK = home_pose(), np.array(rigdata.PARK_POSE)
 DOUBT = zeros.Zeros(zeros.DOUBTED, reason="slipped", legs=(2,)).refusal()
 PAGE = 7
 

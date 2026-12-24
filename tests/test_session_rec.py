@@ -12,6 +12,7 @@ import pytest
 from hwc import run as hwcrun
 
 from host import client as hc
+from host.base import rigdata
 from host.rules import robotjson
 from host.served import autorecord, realrecord, realsessionrec, runbundle, runfiles
 from tests.livestub import live_stub
@@ -512,7 +513,7 @@ async def _faults_mid_move_then_parks(cl, live, auto_name: str, hold_link_s: flo
     recording of the move goes on past the fault, until the hold has been still for STILL_S."""
     import asyncio
 
-    moving = asyncio.create_task(off_loop(cl.move, [0.0, 0.0, 135.0, 0.0, 0.0, 0.0], 0.1))
+    moving = asyncio.create_task(off_loop(cl.move, list(rigdata.PARK_POSE), 0.1))
     await until(lambda: type(live.session.host.mode).__name__ == "Go", 60)
     live.session.emulator.command("fault 1 frozen_f5")  # (the follow fault: leg 1 stops following)
     await until(lambda: live.session.machine.status().state == "fault", 120)

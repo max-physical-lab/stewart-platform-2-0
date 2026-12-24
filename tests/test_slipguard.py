@@ -24,7 +24,7 @@ SLIP = [0.1, 0.0, 36.0, 0.2, -0.1, 0.0]
 
 
 HOME = home_pose().tolist()
-PARK_BIAS = [-0.4, 2.1, -14.5, 5.2, -1.0, 3.3]  # deg: right zeros read at the park pose (REAL 2026-12-22 07:47)
+AT_PARK_CORRECT = [-0.4, 2.1, -14.5, 5.2, -1.0, 3.3]  # deg: right zeros read at the park pose (REAL 2026-12-22 07:47)
 
 
 def _row(e, rms_px=0.8, sigma=0.0, ok=True, plate=None):
@@ -79,7 +79,7 @@ def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):
         [_row(SLIP), _row(SLIP), _row([0.0] * 6), _row(SLIP), _row(SLIP)],  # a good row between: the count starts again
         [_row(SLIP, rms_px=5.0)] * 5,  # the board's pixels do not fit: the row says nothing
         [_row(SLIP, sigma=9.0)] * 5,  # moving fast: 36° is within 3σ of the bound
-        [_row(PARK_BIAS)] * 5,  # the camera's own error away from home
+        [_row(AT_PARK_CORRECT)] * 5,  # the camera's own error away from home
         [_row(SLIP, ok=False)] * 5,  # not judged
         [_row([0, 0, 0, 0, 20.0, 0]), _row([0, 0, 20.0, 0, 0, 0])] * 3,  # the legs take turns: no one leg K in a row
     ],
@@ -210,7 +210,7 @@ def test_the_page_is_told_the_slipped_leg_while_that_doubt_holds(live):
 def test_a_whole_turn_the_park_pose_hides_is_seen_near_home(live):
     """The park pose's own error can take most of a wrong turn away (22.5° - 14.5°): there it reads like right zeros, near home it cannot."""
     wrong = [0.0, 0.0, TURN_DEG, 0.0, 0.0, 0.0]
-    assert SG.over(_row([a + b for a, b in zip(wrong, PARK_BIAS, strict=True)])) == set()
+    assert SG.over(_row([a + b for a, b in zip(wrong, AT_PARK_CORRECT, strict=True)])) == set()
     assert SG.over(_row(wrong, plate=HOME)) == {2}
 
 
