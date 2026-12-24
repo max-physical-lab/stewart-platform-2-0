@@ -583,3 +583,4 @@ hb-m2-1 cmd cloud/law-held-b-lab hb-m2-1 export SP2_NO_JOBDESK='cloud session: n
 hb-m3-1 cmd cloud/law-held-b-lab hb-m3-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m4-1 cmd cloud/law-held-b-lab hb-m4-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G,F2gap,G3gap 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m5-1 cmd cloud/law-held-b-lab hb-m5-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-m6-1 cmd cloud/law-held-b-lab hb-m6-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
