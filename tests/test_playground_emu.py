@@ -9,7 +9,7 @@ from pathlib import Path
 from host.session.host import Hold
 from host.cal.calibrate import HOME
 
-from tests.realws import emu_server, frame_where, fresh, next_msg, run, until
+from tests.realws import emu_server, frame_where, fresh, next_msg, rested, run, until
 
 STEPS = json.loads((Path(__file__).parent / "fixtures" / "playground_msgs.json").read_text())["steps"]
 
@@ -66,6 +66,8 @@ def test_the_playgrounds_messages_on_the_emulated_hub():
                 ("power", "release"),
             }
             for step in STEPS:
+                if step["then"] == "on":
+                    await frame_where(ws, rested())
                 msg = dict(step["msg"])
                 if "dz" in step:
                     msg["target"] = _target(step)

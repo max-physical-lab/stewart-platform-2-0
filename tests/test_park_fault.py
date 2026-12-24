@@ -13,7 +13,7 @@ import time
 from host.base.refused import Refused
 from host.client.api import Client
 from host.served.realmove import Go
-from tests.realws import emu_server, run
+from tests.realws import emu_server, rested, run
 
 BOUND_S = 40.0  # s from the fault until the waiting command must have answered
 LEG = 1
@@ -60,6 +60,7 @@ def _fault_words(live) -> list[str]:
 def _park_faults_mid_move(url: str, live) -> None:
     with Client(url, who="parker") as a:
         a.claim()
+        assert a.wait_for(rested(), 60.0)
         a.power("enable")
         assert a.wait("on", 30.0)
         box, took = _phased(
@@ -87,6 +88,7 @@ def test_park_answered_with_the_fault_when_a_leg_trips_mid_park():
 def _move_faults_mid_move(url: str, live) -> None:
     with Client(url, who="mover") as a:
         a.claim()
+        assert a.wait_for(rested(), 60.0)
         a.power("enable")
         assert a.wait("on", 30.0)
         home = [float(x) for x in a.hello()["home"]]
@@ -124,6 +126,7 @@ def test_move_answered_with_the_fault_when_a_leg_trips_mid_move():
 def _park_still_parks(url: str, live) -> None:
     with Client(url, who="parker") as a:
         a.claim()
+        assert a.wait_for(rested(), 60.0)
         a.power("enable")
         assert a.wait("on", 30.0)
         assert a.park(speed=0.5, dry=True)["dry"] is True  # (planned only, as before)
