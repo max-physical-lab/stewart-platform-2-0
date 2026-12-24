@@ -15,6 +15,7 @@ trial, then one a case:
   exits   the daemon's tube excursions; over: the targets its chain had no room for
   late    % of the host's ticks that ran late; marked `late` past the emulator's ceiling (host/safety/ladder.py loop_health): the computer was
           loaded, and the row says that, not what the code does. It is run again, up to TRIES times, and is in no case's line
+Exit code 1: a trial could not be run, or its last run was late too.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ import argparse
 import json
 import shutil
 import socket
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +33,7 @@ from typing import Any
 
 import numpy as np
 
+from core import paths
 from evals.agentbench.hub import Hub
 from host.base.rigdata import PARK_POSE
 from host.base.tracking import ball_score
@@ -81,6 +85,14 @@ class Job:
         dx, dy = np.random.default_rng([self.seed, ord(self.case)]).normal(0.0, START_SD, 2)
         x, y = CASES[self.case].xy
         return round(x + dx, 2), round(y + dy, 2)
+
+
+def build_daemon() -> None:
+    """The daemon of this checkout's rtcore/, taken from the cache or built: no hub starts without it, and one of another commit is not the code
+    under judgement (the script refuses an uncommitted rtcore/ for that reason)."""
+    script = paths.ROOT / "deploy" / "build-rtcore.sh"
+    if rc := subprocess.run(["sh", str(script)], cwd=paths.ROOT, stdout=sys.stderr).returncode:
+        sys.exit(rc)
 
 
 def free_port() -> int:
@@ -175,7 +187,7 @@ def pooled(case: str, rows: list[dict[str, Any]]) -> str:
     return f"{case} med {sum(r['ok'] for r in ran):>3}/{len(ran)}{_cells(med)}{f'  ({late} late runs left out)' if late else ''}"
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="evals.servedbalance", description="Balance on the served machine from REAL starts."
     )
@@ -202,17 +214,21 @@ def main(argv: list[str] | None = None) -> None:
     if a.out is not None:
         a.out.mkdir(parents=True, exist_ok=True)
     jobs = [Job(c, s, a.truth, a.ctl, a.scale, a.secs, a.out) for s in range(a.seeds) for c in cases]
+    build_daemon()
     print(f"{'':6}{'':>6}" + "".join(f"{k:>10}" for k in COLUMNS), flush=True)
     rows = []
+    unjudged = 0
     with ThreadPoolExecutor(a.jobs) as pool:
         for runs in pool.map(attempts, shard.take(jobs, a.shard)):
             rows += runs
+            unjudged += "error" in runs[-1] or runs[-1]["late"]
             print(*map(line, runs), sep="\n", flush=True)
     print(*(pooled(c, rows) for c in cases), sep="\n", flush=True)
     if a.out is not None:
         (a.out / shard.name("rows", a.shard)).write_text(json.dumps(rows, indent=1) + "\n")
     print(json.dumps({"truth": a.truth, "ctl": a.ctl, "rows": rows}))
+    return int(unjudged > 0)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
