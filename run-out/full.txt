@@ -1,0 +1,50 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:40:06.689+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P3 asked 2 | zeros late now: None | state off | pinned: None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:40:23.991+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P4 power stop | T 1.63 | host hold after 0.021 s | commanded z at rest after 0.126 s, rose 0.33 mm | state stopped | moved short | failed None | trips 0 | zeros sent 2
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:40:33.597+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P4 stopScript | T 1.63 | host hold after 0.02 s | commanded z at rest after 0.994 s, rose 2.87 mm | state on | moved short | failed None | trips 0 | zeros sent 2
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:40:42.490+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P4 none | T 1.63 | host hold after 3.099 s | commanded z at rest after 2.79 s, rose 15.0 mm | state on | moved done | failed None | trips 0 | zeros sent 2
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+_________________ test_p3_an_idle_park_refused_for_late_zeros __________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+______ test_p4_a_go_over_a_lost_answer_with_a_new_calibration[power stop] ______
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 2500 ms (no request answered meanwhile)
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+______ test_p4_a_go_over_a_lost_answer_with_a_new_calibration[stopScript] ______
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 2437 ms (no request answered meanwhile)
+_________ test_p4_a_go_over_a_lost_answer_with_a_new_calibration[none] _________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 2416 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+PASSED tests/test_cz1_probe.py::test_p3_an_idle_park_refused_for_late_zeros
+PASSED tests/test_cz1_probe.py::test_p4_a_go_over_a_lost_answer_with_a_new_calibration[power stop]
+PASSED tests/test_cz1_probe.py::test_p4_a_go_over_a_lost_answer_with_a_new_calibration[stopScript]
+PASSED tests/test_cz1_probe.py::test_p4_a_go_over_a_lost_answer_with_a_new_calibration[none]
+4 passed, 14 deselected in 53.99s

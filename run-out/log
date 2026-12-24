@@ -1,0 +1,9 @@
+PROBE P3 asked 2 | zeros late now: None | state off | pinned: None
+PROBE P4 power stop | T 1.63 | host hold after 0.021 s | commanded z at rest after 0.126 s, rose 0.33 mm | state stopped | moved short | failed None | trips 0 | zeros sent 2
+PROBE P4 stopScript | T 1.63 | host hold after 0.02 s | commanded z at rest after 0.994 s, rose 2.87 mm | state on | moved short | failed None | trips 0 | zeros sent 2
+PROBE P4 none | T 1.63 | host hold after 3.099 s | commanded z at rest after 2.79 s, rose 15.0 mm | state on | moved done | failed None | trips 0 | zeros sent 2
+PASSED tests/test_cz1_probe.py::test_p3_an_idle_park_refused_for_late_zeros
+PASSED tests/test_cz1_probe.py::test_p4_a_go_over_a_lost_answer_with_a_new_calibration[power stop]
+PASSED tests/test_cz1_probe.py::test_p4_a_go_over_a_lost_answer_with_a_new_calibration[stopScript]
+PASSED tests/test_cz1_probe.py::test_p4_a_go_over_a_lost_answer_with_a_new_calibration[none]
+4 passed, 14 deselected in 53.99s
