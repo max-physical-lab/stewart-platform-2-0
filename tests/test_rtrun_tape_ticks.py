@@ -86,8 +86,7 @@ def _recorded(machine: _Machine, drop: int) -> tuple[_Tape, dict[str, Any]]:
         machine.handle_event({"event": "tape_dropped", "dropped": drop})
     runner.on_telemetry(_snap(112))
     runner.on_tape(_batch(12 + drop, 5))
-    end = runner.set_recording(None, None)
-    loop = {**runner.since(mark), "ticks": end[0] - mark[0]}
+    loop = runner.since(mark, runner.set_recording(None, None))
     runner.on_tape(_batch(17 + drop, 3))  # after it: not its own
     return tape, loop
 

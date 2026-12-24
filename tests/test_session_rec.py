@@ -15,6 +15,7 @@ from host import client as hc
 from host.base import rigdata
 from host.rules import robotjson
 from host.served import autorecord, realrecord, realsessionrec, runbundle, runfiles
+from host.served.rtrun import RtRunner
 from tests.livestub import live_stub
 from host.tapes import tape
 
@@ -328,22 +329,29 @@ async def _auto_yields(cl, live) -> tuple[str, str]:
     return third, live.recs.session_rec.name
 
 
-def _no_tick_between(tmp_path, live, pairs) -> None:
-    """One tap handed on under one lock: the next tick, neither lost nor held twice."""
+def _tap_switches(monkeypatch) -> dict[str, int]:
+    """The daemon's ticks counted as each recording took the tap, by its name."""
+    real, at = RtRunner.set_recording, {}
+
+    def switch(self, sent_log, tape_rec=None, over=None):
+        mark = real(self, sent_log, tape_rec, over)
+        if over is not None:
+            at[over.__self__.name] = mark[0]
+        return mark
+
+    monkeypatch.setattr(RtRunner, "set_recording", switch)
+    return at
+
+
+def _no_tick_between(tmp_path, at: dict[str, int], pairs) -> None:
+    """One tap handed on in one switch: a tick is neither lost nor held twice. The ticks are counted, not timed: a late one is not a lost one (#1959)."""
     robot = robotjson.robot_of(realrecord_rig())
-    period = 1.0 / live.session.runner.rate
-    loop = {n: hwcrun.read(tmp_path / "runs" / f"{n}.json", robot)["meta"]["loop"] for pair in pairs for n in pair}
     for a, b in pairs:
         ta, tb = _ticks(tmp_path, a), _ticks(tmp_path, b)
-        assert len(ta) == loop[a]["ticks"] and loop[a]["skipped"] is None, (
-            a,
-            len(ta),
-            loop[a],
-        )  # every tick of its span is in its tape (skipped None: #1725, the daemon counts none)
-        # the gap is one period, and the hand-over's lock can make that tick late (b's lateness says by how much): a tick held twice
-        # would give 0, one lost a second period (measured: 1.85 ms at the roll, 1.25 at the yield; 800 Hz, its first tick 0.6 ms late)
-        gap = tb[0] - ta[-1]
-        assert 0 < gap <= period + loop[b]["max_ms"] / 1e3 + 1e-4, (a, b, gap, period, loop[b])
+        loop = hwcrun.read(tmp_path / "runs" / f"{a}.json", robot)["meta"]["loop"]
+        assert loop["skipped"] is None  # (#1725: the daemon counts none)
+        assert len(ta) == loop["ticks"] == at[b] - at[a], (a, b, len(ta), loop, at)
+        assert ta[-1] < tb[0], (a, b)
 
 
 @pytest.mark.usefixtures("patient_emulator")
@@ -356,6 +364,7 @@ def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recordi
     monkeypatch.setattr(realsessionrec, "AUTO_MACHINES", ("emu",))
     monkeypatch.setattr(autorecord, "LEAD_S", 1e6)  # (all of a stretch's ticks: the hand-over is compared tick by tick)
     monkeypatch.setattr(autorecord, "TAIL_S", 1e6)
+    at = _tap_switches(monkeypatch)
 
     async def go():
         async with emu_server(booted=True) as (c, _hub, live):
@@ -379,7 +388,7 @@ def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recordi
                 ]  # the routine run's own
             finally:
                 await off_loop(cl.close)
-        _no_tick_between(tmp_path, live, ((first, second), (second, script)))
+        _no_tick_between(tmp_path, at, ((first, second), (second, script)))
         doc = hwcrun.read(tmp_path / "runs" / f"{second}.json", robotjson.robot_of(realrecord_rig()))
         assert doc["meta"]["kind"] == "session" and doc["meta"]["auto"] is True
         kinds = [e["kind"] for e in doc["meta"]["events"]]
