@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the first of two leaving takes the camera away
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 21.04s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[0.4]'] ["E       AssertionError: assert (True and 'board' == 'ball'", 'E        +  where True = holds_within(<function test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing.<locals>.<lambda> at 0x7f8f489f31a0>, 5.0)']
+the profile is switched with no lock
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 21.00s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_camd_answers_the_hub_while_it_opens_again_and_again'] ["E       KeyError: '/status'"]
+a run waits less for its frame than for the answer
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 21.06s
+    mine: ok 13 passed, 1 warning in 115.48s (0:01:55)
