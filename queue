@@ -1,3 +1,8 @@
+tb2-s1 cmd train-balance2 tb2-s1 uv run python -m source.cloudgreen run train-balance2 --shard 1/5
+tb2-s2 cmd train-balance2 tb2-s2 uv run python -m source.cloudgreen run train-balance2 --shard 2/5
+tb2-s3 cmd train-balance2 tb2-s3 uv run python -m source.cloudgreen run train-balance2 --shard 3/5
+tb2-s4 cmd train-balance2 tb2-s4 uv run python -m source.cloudgreen run train-balance2 --shard 4/5
+tb2-s5 cmd train-balance2 tb2-s5 uv run python -m source.cloudgreen run train-balance2 --shard 5/5
 tb2-lint2 cmd train-balance2 tb2-lint2 npm run lint
 sh61-mut cmd cloud/served-mutants2 sh61-mut export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/mutants_served.py late-never late-endless late-raises late-silent late-for-good late-as-taken taken-as-late back-unsent sync-always late-forwarded late-stop-forwarded late-hold-waits hold-late-kept hold-not-again late-starts late-enables late-refuses-all dark-waits dark-unknown dark-any-supply dark-some-legs dark-other-lack dark-unsaid never-ends > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
 cf-suite cmd cone-bound cf-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
