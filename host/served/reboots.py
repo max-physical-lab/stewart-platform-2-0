@@ -128,6 +128,10 @@ class Reboots:
         else:
             self._legs.pop(leg, None)
 
+    def refusals(self) -> dict[int, str]:
+        """The legs whose last try the G474 did not take -> `leg N: ` its words."""
+        return {leg: f"leg {leg}: {r.refused}" for leg, r in sorted(self._legs.items()) if r.refused is not None}
+
     def handed(self) -> set[int]:
         return {leg for leg, r in list(self._legs.items()) if r.handed}
 
