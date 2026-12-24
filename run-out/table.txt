@@ -1,0 +1,326 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] 1/1 est. ~79 s (p90 79 s, 1 runs on unknown, rough)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_balance_ending_emu.py:9:17: F401 [*] `numpy` imported but unused
+tests/test_ballfilter.py:71:43: B023 Function definition does not bind loop variable `b`
+tests/test_ballfilter.py:71:101: B023 Function definition does not bind loop variable `b`
+tests/test_ballplay.py:38:29: F401 [*] `tests.estimates.ball_at` imported but unused
+Found 4 errors.
+[*] 2 fixable with `--fix`.
+lint: ruff FAILED (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+  --> control/balancer.py:77:11
+   |
+76 | BEHIND_MM = (5.0, 15.0)  # mm: how far behind its way a ball is when the way begins to wait, and when it stands
+   - NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test of points asks for 10, control/balltests.py)
+77 + NEAR_MM = (
+78 +     9.5  # mm: a ball that lies this near its target has arrived (a test of points asks for 10, control/balltests.py)
+79 + )
+80 | STOP_MM, STOP_V = 5.0, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
+   |
+
+unformatted: File would be reformatted
+  --> control/estimator.py:51:20
+   |
+50 |     gain_sd: float = 0.1  # initial uncertainty of c
+   -     adapt: float = 0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm)
+   -     adapt_scale: float = 1.5  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
+51 +     adapt: float = (
+52 +         0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm)
+53 +     )
+54 +     adapt_scale: float = (
+55 +         1.5  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
+56 +     )
+57 |
+--------------------------------------------------------------------------------
+79 |         self._at = 0.0  # s: the instant of _x and P
+   -         self._x, self.P = np.zeros(kfkernel.N), np.zeros((kfkernel.N, kfkernel.N))  # as the last frame left them, and the inputs since that none can change
+80 +         self._x, self.P = (
+81 +             np.zeros(kfkernel.N),
+82 +             np.zeros((kfkernel.N, kfkernel.N)),
+83 +         )  # as the last frame left them, and the inputs since that none can change
+84 |         self._m, self._Z = np.zeros(kfkernel.M), np.zeros((kfkernel.FRAMES, 3))
+85 |         self._m[kfkernel.NOISE] = (spec.meas_mm / spec.adapt_scale) ** 2  # (the gain starts at meas_mm's)
+86 |         self._in: deque[tuple[float, float, float, float]] = deque()  # (from, to, input) of each step since then
+   -         self._level = np.array([0.0, 0.0, spec.level0**2])  # mm/s², and its variance: the plate's, whatever ball is on it
+87 +         self._level = np.array(
+88 +             [0.0, 0.0, spec.level0**2]
+89 +         )  # mm/s², and its variance: the plate's, whatever ball is on it
+90 |
+   |
+
+unformatted: File would be reformatted
+   --> control/kfkernel.py:23:41
+    |
+22  | N = 13
+    - LIES, AT, NOISE, COUNT, SINCE, ODD, M = 0, 1, 3, 4, 5, 6, 7  # 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; 1
+23  + LIES, AT, NOISE, COUNT, SINCE, ODD, M = (
+24  +     0,
+25  +     1,
+26  +     3,
+27  +     4,
+28  +     5,
+29  +     6,
+30  +     7,
+31  + )  # 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; 1
+32  | # after a frame that had the ball where it cannot be
+33  | FRAMES = 64  # kept: CREEP_S of them at 200 a second
+34  |
+35  | SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
+    - DRAG_MAX, GAIN_MAX = 1000.0, 0.3  # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
+36  + DRAG_MAX, GAIN_MAX = (
+37  +     1000.0,
+38  +     0.3,
+39  + )  # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
+40  | LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
+--------------------------------------------------------------------------------
+51  | SAYS = 0.8  # × the drag: a ball that comes to lie says that nothing pulls it, to within this
+    - OFF_MM, OFF_S = 0.8, 0.05  # a ball that lay rolls once a frame (4σ at least), and the line through the frames of so long, are off its place
+52  + OFF_MM, OFF_S = (
+53  +     0.8,
+54  +     0.05,
+55  + )  # a ball that lay rolls once a frame (4σ at least), and the line through the frames of so long, are off its place
+56  | CREEP_S, CREEP_V = 0.25, 3.0  # s, mm/s: or once the frames of so long show that it creeps
+--------------------------------------------------------------------------------
+113 |     F[11, 3], F[11, 5], F[11, 7] = -d * ex / 2, -d * vx / 2, d * vx / 2
+    -     jxx, jxy, jyy = keep * (x[10] - back * ex * vx), keep * (x[11] - back * (ex * vy + ey * vx) / 2), keep * (x[12] - back * ey * vy)
+114 +     jxx, jxy, jyy = (
+115 +         keep * (x[10] - back * ex * vx),
+116 +         keep * (x[11] - back * (ex * vy + ey * vx) / 2),
+117 +         keep * (x[12] - back * ey * vy),
+118 +     )
+119 |     for j in range(2, N):
+--------------------------------------------------------------------------------
+201 |     D = c * stt - st * st
+    -     return (stt * sx - st * stx) / D, (stt * sy - st * sty) / D, (c * stx - st * sx) / D, (c * sty - st * sy) / D, math.sqrt(c / D), c
+202 +     return (
+203 +         (stt * sx - st * stx) / D,
+204 +         (stt * sy - st * sty) / D,
+205 +         (c * stx - st * sx) / D,
+206 +         (c * sty - st * sy) / D,
+207 +         math.sqrt(c / D),
+208 +         c,
+209 +     )
+210 |
+    |
+
+unformatted: File would be reformatted
+   --> host/session/modes.py:120:30
+    |
+119 |         self.still = 0.0  # host s since when it could have
+    -         self.lean = np.zeros(2)  # mm/s², the ball's acceleration on a plate at `base`: the tilt against it is where the plate rests without a ball to balance
+120 +         self.lean = np.zeros(
+121 +             2
+122 +         )  # mm/s², the ball's acceleration on a plate at `base`: the tilt against it is where the plate rests without a ball to balance
+123 |
+    |
+
+unformatted: File would be reformatted
+  --> tests/estimates.py:8:13
+   |
+7  |
+   - def ball_at(pos=(0.0, 0.0), vel=(0.0, 0.0), pull=(0.0, 0.0), drag: float = 0.0, lies: bool = False, level=(0.0, 0.0), seen: float = math.inf) -> dict:
+8  + def ball_at(
+9  +     pos=(0.0, 0.0),
+10 +     vel=(0.0, 0.0),
+11 +     pull=(0.0, 0.0),
+12 +     drag: float = 0.0,
+13 +     lies: bool = False,
+14 +     level=(0.0, 0.0),
+15 +     seen: float = math.inf,
+16 + ) -> dict:
+17 |     """A ball at `pos` going at `vel` (mm, mm/s), pulled by `pull` where it is on a plate with the `level` (mm/s²), last `seen` then (s; the default: now)."""
+   |
+
+unformatted: File would be reformatted
+   --> tests/kernel_inputs.py:95:10
+   |
+94 |     x[8] = abs(x[8])
+   -     L = [[m.span(-0.1, 0.1) * v if j < i else m.span(0.05, 0.3) * v * (i == j) for j in range(13)] for i, v in enumerate(most)]
+95 +     L = [
+96 +         [m.span(-0.1, 0.1) * v if j < i else m.span(0.05, 0.3) * v * (i == j) for j in range(13)]
+97 +         for i, v in enumerate(most)
+98 +     ]
+99 |     P = np.zeros((13, 13))
+   |
+
+unformatted: File would be reformatted
+  --> tests/test_ball_push.py:32:10
+   |
+31 |
+   - def _run(
+   -     duration, load=lambda t: np.zeros(2), held=lambda t: False, start=(0.0, 0.0), targets=(), late=LATE
+   - ):
+32 + def _run(duration, load=lambda t: np.zeros(2), held=lambda t: False, start=(0.0, 0.0), targets=(), late=LATE):
+33 |     """The ball's path (n, 2), the pull the filter has at its place (n, 2) and the tilt (n, 2) a tick, the ball at rest at `start`, told each
+   |
+
+unformatted: File would be reformatted
+   --> tests/test_ballfilter.py:26:18
+    |
+25  |
+    -     def __init__(self, p=(0.0, 0.0), v=(0.0, 0.0), drag=0.0, hold=0.0, pull: Callable[[Vec], Vec] | None = None, noise=0.15, seed=0):
+26  +     def __init__(
+27  +         self,
+28  +         p=(0.0, 0.0),
+29  +         v=(0.0, 0.0),
+30  +         drag=0.0,
+31  +         hold=0.0,
+32  +         pull: Callable[[Vec], Vec] | None = None,
+33  +         noise=0.15,
+34  +         seed=0,
+35  +     ):
+36  |         self.kf, self.t = BallKF(0.55), 0.0
+--------------------------------------------------------------------------------
+43  |
+    -     def run(self, secs: float, tilt: Callable[[float], Vec] = lambda t: np.zeros(2), look: Callable[[dict], None] = lambda s: None, blind=False) -> None:
+44  +     def run(
+45  +         self,
+46  +         secs: float,
+47  +         tilt: Callable[[float], Vec] = lambda t: np.zeros(2),
+48  +         look: Callable[[dict], None] = lambda s: None,
+49  +         blind=False,
+50  +     ) -> None:
+51  |         for _ in range(round(secs / DT)):
+--------------------------------------------------------------------------------
+97  |     lain = []
+    -     b.run(1.5, lambda t: np.array([250.0 * (t - 0.9), 0.0]), lambda s: lain.append((s["lies"], *s["pull"], *(s["pos"] - b.p))))
+98  +     b.run(
+99  +         1.5,
+100 +         lambda t: np.array([250.0 * (t - 0.9), 0.0]),
+101 +         lambda s: lain.append((s["lies"], *s["pull"], *(s["pos"] - b.p))),
+102 +     )
+103 |     ok, *rest = np.array(lain).T
+--------------------------------------------------------------------------------
+110 |     at, told = b.p.copy(), []
+    -     b.run(1.0, lambda t: np.array([450.0 if t > 1.0 else 0.0, 0.0]), lambda s: told.append((math.dist(b.p, at), s["lies"], *(s["vel"] - b.v))))
+111 +     b.run(
+112 +         1.0,
+113 +         lambda t: np.array([450.0 if t > 1.0 else 0.0, 0.0]),
+114 +         lambda s: told.append((math.dist(b.p, at), s["lies"], *(s["vel"] - b.v))),
+115 +     )
+116 |     gone, lies, ex, ey = np.array(told).T
+--------------------------------------------------------------------------------
+204 |         if rng.random() < 0.15:
+    -             kf.correct(t - rng.uniform(0, 0.03), p + rng.normal(0, 0.2, 2) + (rng.normal(0, 60, 2) if rng.random() < 0.02 else 0))
+205 +             kf.correct(
+206 +                 t - rng.uniform(0, 0.03),
+207 +                 p + rng.normal(0, 0.2, 2) + (rng.normal(0, 60, 2) if rng.random() < 0.02 else 0),
+208 +             )
+209 |         s, P = kf.state(), kf.P
+    |
+
+unformatted: File would be reformatted
+  --> tests/test_modectx.py:84:31
+   |
+83 |     assert modectx.from_real(live, 0.25).cone == pytest.approx(0.25 * 3.0)  # (the rung's share, where that is less)
+   -     tuned = modectx.from_real(live, 0.25, {"e": 1.5, "plan_v": 400.0})  # (a trial's `ctl`, the tilt cap still the rung's)
+84 +     tuned = modectx.from_real(
+85 +         live, 0.25, {"e": 1.5, "plan_v": 400.0}
+86 +     )  # (a trial's `ctl`, the tilt cap still the rung's)
+87 |     assert (tuned.spec.e, tuned.spec.plan_v, tuned.cone) == (1.5, 400.0, pytest.approx(0.25 * 3.0))
+   |
+
+9 files would be reformatted, 1783 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: tests/test_kfkernel.py::_Ref.correct is no longer an offender: remove it (tools/complexity_gate.py --write)
+complexity: 92 offenders (failed)
+lint: complexity FAILED (1 s)
+lint: allowances ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_heard.py:145 removed `assert float(np.sqrt(np.mean(np.square(s.sped)))) < 3.0, np.percentile(s.sped, [50, 100])`
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_heard.py:259 removed `assert max(far) < 80 and max(far[100:]) < 1`
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_sensing.py:77 removed `assert np.allclose(a.x, b.x, atol=1e-9) and np.allclose(a.P, b.P, atol=1e-9)`
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_sensing.py:85 removed `assert s["bias"] == pytest.approx([400, 0], abs=60)  # mm/s²`
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_sensing.py:86 removed `assert s["vel"] == pytest.approx([30 + 400 * 6.0, -15], abs=30)  # ~12 mm/s rms over seeds`
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_sensing.py:149 removed `assert F.tobytes() == F0.tobytes() and g.tobytes() == g0.tobytes() and Q.tobytes() == Q0.tobytes(), dt`
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_sensing.py:169 removed `assert times[0] > 1e-3`
+test_weaken_check: 2b3b153e9e6f weakens a test: tests/test_balance_sensing.py:170 removed `assert kf.x is not None`
+  and 45 more
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (1 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+stale generated files: tests/verb_rows.json: run `sh tools/regen.sh`
+lint: regen FAILED (3 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 13416B  cpu 38s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 13416B  cpu 19s  silent, idle  (idle 30s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 162 of 203 listed paths unchanged since their pass, not checked
+strict: tests/test_balancer.py is listed but not strict-clean (17):
+  13: Type of "ball_at" is partially unknown (reportUnknownVariableType)
+  13: Type of "no_ball" is partially unknown (reportUnknownVariableType)
+  45: Type of "est" is partially unknown (reportUnknownVariableType)
+  53: Type of "est" is partially unknown (reportUnknownVariableType)
+  80: Type of parameter "target" is unknown (reportUnknownParameterType)
+strict: tests/kernel_inputs.py has type errors (2):
+  133: Argument missing for parameter "s" (reportCallIssue)
+  144: Argument missing for parameter "s" (reportCallIssue)
+strict: tests/test_ballfilter.py has type errors (1):
+  202: Argument of type "ndarray[_AnyShape, dtype[Any]] | None" cannot be assigned to parameter "obj" of type "Sized" in function "len" (reportArgumentType)
+strict: 203 listed paths, 6 of 36 candidates checked (failed)
+lint: basedpyright FAILED (33 s)
+lint: vulture ok (10 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................F.................................F............. [ 20%]
+........................................................................ [ 41%]
+........................................................................ [ 62%]
+........................................................................ [ 83%]
+..........................................................               [100%]
+=================================== FAILURES ===================================
+________________________ test_every_golden_has_a_reader ________________________
+
+    def test_every_golden_has_a_reader() -> None:
+        """Each recorded golden tests/goldens/<platform>/<module>.<name>.json is read by its module: a golden(...) call of that module
+        records that name. A record whose test was deleted compares nothing, so it is removed, not kept (12-01: two wire digests)."""
+        orphans = []
+        for f in sorted(GOLDENS.glob("*/*.json")):
+            module, _, rest = f.name.partition(".")
+            name = rest.removesuffix(".json")
+            src = ROOT / "tests" / f"{module}.py"
+            pats = _golden_patterns(ast.parse(src.read_text())) if src.is_file() else []
+            if not any(p.fullmatch(name) for p in pats):
+                orphans.append(f.relative_to(ROOT).as_posix())
+>       assert not orphans, f"golden records with no reader (delete them, or restore the test): {orphans}"
+E       AssertionError: golden records with no reader (delete them, or restore the test): ['tests/goldens/shared/test_kfkernel.kf_replay.json']
+E       assert not ['tests/goldens/shared/test_kfkernel.kf_replay.json']
+
+tests/test_repo_rules.py:494: AssertionError
+___________________ test_hand_written_stand_ins_only_go_down ___________________
+
+    def test_hand_written_stand_ins_only_go_down() -> None:
+        counts = {Path(name).name: n for name, fakes in _tests().items() if (n := _built_by_hand(fakes))}
+        more = {f: (n, HAND_WRITTEN.get(f, 0)) for f, n in counts.items() if n > HAND_WRITTEN.get(f, 0)}
+        less = {f: (counts.get(f, 0), n) for f, n in HAND_WRITTEN.items() if counts.get(f, 0) < n}
+>       assert not more, (
+            f"a hand-written stand-in does not follow its class: build it from the class ({BUILT}); file: (now, allowed): {more}"
+        )
+E       AssertionError: a hand-written stand-in does not follow its class: build it from the class ({'session': 'tests/livestub.py session_stub', 'runner': 'tests/livestub.py runner_stub', 'machine': 'tests/livestub.py resting_machine', 'host': 'tests/livestub.py host_stub', 'status': 'host/base/linkvocab.py Status(t, q, state=...)'}); file: (now, allowed): {'test_modectx.py': (4, 3)}
+E       assert not {'test_modectx.py': (4, 3)}
+
+tests/test_fake_names.py:230: AssertionError
+============================ missing build products ============================
+/tmp/tmp.5e0eCdk49A/no-assets lacks rig.json, stewart.xml, motion_space.json, servo.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_every_golden_has_a_reader - AssertionEr...
+FAILED tests/test_fake_names.py::test_hand_written_stand_ins_only_go_down - A...
+2 failed, 344 passed in 33.90s
+lint: rules FAILED (36 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: ruff ruff-format complexity test_weaken regen basedpyright rules
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 72s  (01-sh-tools-lint-sh.log)
+rc=1
