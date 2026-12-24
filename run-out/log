@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: survived
+  a broken camera keeps a lingering look while a run holds it | fast: KILLED by 'tests/test_camera_hold.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run'
+  a new connection's age is counted from the old one's last frame | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: survived
+  a hold can be let go twice | fast: KILLED by 'tests/test_camera_hold.py::test_a_hold_is_released_once_however_many_ends_say_so'
+  the frames of a camera are read on after its fault | fast: KILLED by 'tests/test_realsensor.py::test_a_read_that_raises_is_the_fault_kept_and_not_read_again'
+  a closed connection's frames wait for the next holder | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: survived
+  an open that failed is never tried again | fast: KILLED by 'tests/test_camera_hold.py::test_an_open_that_fails_says_why_and_is_no_fault'
+  a stopped sensor can be opened | fast: KILLED by 'tests/test_camera_hold.py::test_a_stopped_sensor_is_not_opened_again'
+  the end for the camera keeps the balance's label | fast: survived | emu: KILLED by '  asyncio:base_events.py:1890 Task exception was never retrieved' | mine: KILLED by 'tests/test_camera_life.py::test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages'
+  a refused start leaves its hold | fast: KILLED by 'tests/test_balance_start.py::test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go'
+  a refused look keeps its hold | fast: KILLED by 'tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable'
