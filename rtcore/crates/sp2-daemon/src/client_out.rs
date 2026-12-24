@@ -343,6 +343,18 @@ mod tests {
         );
     }
 
+    /// The report is an event, and an event that does not fit ends the session: a client that is behind must not lose it for being told so.
+    #[test]
+    fn the_drop_count_waits_until_the_queue_has_room_for_it() {
+        let mut out = ClientOut::new(200);
+        assert!(out.push(KIND_JSON_EVENT, &[b'x'; 150]));
+        out.push_telemetry(&[0; 100]);
+        assert_eq!(out.telemetry_dropped(), 1);
+        assert_eq!(out.take_drop_report(Instant::now()), None);
+        out.pump(&mut Slow::new(1 << 16)).unwrap();
+        assert_eq!(out.take_drop_report(Instant::now()), Some(1));
+    }
+
     #[test]
     fn a_hard_write_error_is_the_clients_end() {
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
