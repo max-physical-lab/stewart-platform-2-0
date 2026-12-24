@@ -504,9 +504,9 @@ fn the_filter_s_steps_are_checked_in_the_coordinates_of_its_region() {
 /// the way to the next target would cut the corners.
 #[test]
 fn a_region_is_not_taken_with_corners_ahead() {
-    let (mut eng, t, region) = on_a_cone();
+    let (mut eng, _, region) = on_a_cone();
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(None)));
-    eng.take_stream(t + 1.0);
+    eng.take_stream();
     assert_eq!(eng.tube.region(), None, "at rest with nothing ahead");
     let mut corner = eng.setpoint;
     for i in [0, 1] {
@@ -515,6 +515,6 @@ fn a_region_is_not_taken_with_corners_ahead() {
     }
     assert!(!eng.tube.caught_up() && !eng.pose_filter.is_moving());
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
-    eng.take_stream(t + 1.0);
+    eng.take_stream();
     assert!(eng.tube.region().is_none() && !eng.tube.caught_up());
 }
