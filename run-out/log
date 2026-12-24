@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: survived
+  a stale frame of a closed connection is taken | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_edges.py::test_a_frame_read_as_its_connection_closes_reaches_nobody'

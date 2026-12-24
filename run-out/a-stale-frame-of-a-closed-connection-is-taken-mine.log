@@ -1,0 +1,22 @@
+...........F
+=================================== FAILURES ===================================
+__________ test_a_frame_read_as_its_connection_closes_reaches_nobody ___________
+
+    def test_a_frame_read_as_its_connection_closes_reaches_nobody():
+        camd = Camd(silent_after(0))
+        rs = _sensor(camd)
+        hold = rs.hold()
+        assert until(lambda: rs.sensor.sock is not None)
+        late = {"k": 1, "t": time.monotonic(), "ready": time.monotonic(), "px": None, "d_px": None, "conf": None, "mode": "track", "lum": 100.0}
+        rs.sensor._frame(late, rs.sensor.gen - 1)
+>       assert rs.sensor.update() == [] and rs.state == "opening"
+E       AssertionError: assert ([Frame(t=5411..._tap': None})] == []
+E         
+E         Left contains one more item: Frame(t=5411.721394023, ready=5411.721398575, px=None, truth=array([nan, nan]), xy=None, d_px=None, conf=None, det={'mode': 'track', 'lum': 100.0, 'det_ms': None, 'drop_q': None, 'drop_drv': None, 'drop_tap': None})
+E         Use -v to get more diff)
+
+tests/test_camera_edges.py:67: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_edges.py::test_a_frame_read_as_its_connection_closes_reaches_nobody
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 11 passed, 8 deselected in 22.43s
