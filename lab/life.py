@@ -129,7 +129,7 @@ class Taps:
             for x in samples:
                 t = m.host_time(x.link_s)
                 if math.isfinite(t):
-                    self.tape.append((t, x.q_cmd, x.q_read, x.pose, x.aim_age_ms, x.board_state, x.qok))
+                    self.tape.append((t, x.q_cmd, x.q_read, x.pose, x.aim_age_ms, x.board_state, x.qok, x.link_s))
 
         def on_tel(snap):
             if tel0 is not None:
@@ -220,14 +220,21 @@ def measure(taps: Taps, t_ev: float, t_from: float, home: np.ndarray, cap: float
     qr = np.array([x[2] for x in rows], float)
     pose = np.array([x[3] for x in rows], float)
     age = np.array([np.nan if x[4] is None else x[4] for x in rows], float)
-    vv = np.abs(np.degrees(np.diff(q, axis=0)) / np.diff(t)[:, None]).max(axis=1)
-    _, acc = guard_readings(list(t), list(q))
+    # speeds and accelerations on the link's own time, as the daemon's guards take them: host_time() moves its offset while it follows the link's clock
+    tl = np.array([x[7] for x in rows])
+    moved = np.abs(np.degrees(np.diff(q, axis=0))).max(axis=1)
+    vv = moved / np.diff(tl)
+    _, acc = guard_readings(list(tl), list(q))
     acc = np.asarray(acc).max(axis=1)
     ta = t[-len(acc) :]
     tilt = np.array([lean([0, 0, 0, *(p[3:5] - home[3:5]), 0]) for p in pose])
     tm = t[1:]
     # (with the board not on, q_cmd is the engine's angle before the trim: a step there is no command)
+    # (a step over the jump guard's 2 deg cannot be a command: the engine's angle taken before the trim, once the drives are let go)
     on = np.array([BOARD_STATES.get(x[5]) == "on" for x in rows])
+    let_go = np.flatnonzero(moved > 2.0)
+    if len(let_go):
+        on[let_go[0] + 1 :] = False
     vv = np.where(on[1:] & on[:-1], vv, 0.0)
     acc = np.where((on[2:] & on[1:-1] & on[:-2])[-len(acc) :], acc[-(len(t) - 2) :], 0.0)
     ta = t[-len(acc) :]
@@ -249,6 +256,7 @@ def measure(taps: Taps, t_ev: float, t_from: float, home: np.ndarray, cap: float
         "cap": round(cap, 3),
         "follow_deg": round(float(np.degrees(np.nanmax(np.abs(q - qr)))), 2),
         "age_max_ms": None if np.isnan(age).all() else round(float(np.nanmax(age)), 1),
+        "let_go_ms": round((t[let_go[0] + 1] - t_ev) * 1e3, 1) if len(let_go) else None,
         "gap_max_ms": round(float(np.diff(t).max() * 1e3), 2),
     }
     after = np.flatnonzero((t[w:] >= t_ev) & (vr > 3.0))
