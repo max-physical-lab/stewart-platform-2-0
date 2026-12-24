@@ -6,12 +6,17 @@ import os
 import signal
 import stat
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import pytest
 
+from host.client import keeper
+from host.session import holding
+
 from tests.allowance import allowed
+from tests.test_hold_takeover import REFUSED, Hub, keep  # noqa: F401 (the fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
 FW_ID = "0x9902286B"
@@ -400,6 +405,54 @@ def test_a_drill_cut_between_the_two_flashes_writes_the_good_image_back(tmp_path
         os.killpg(p.pid, sig)  # nor does a second one cut the write back
     assert p.wait(timeout=30) != 0
     assert "done good.bin" in log.read_text(), log.read_text()
+
+
+@pytest.mark.parametrize("cut", [False, True], ids=["a-new-flash", "a-cut-flash"])
+def test_a_job_that_lost_the_bench_to_a_person_flashes_nothing(tmp_path, monkeypatch, cut):
+    """The hub that would refuse the job is about to be stopped, or is stopped already: the hold record says it (host/session/holding.py check)."""
+    env, log, pend = _rig(tmp_path, 'echo "flash $*" >> LOG\n', loaded=not cut)
+    _stub(
+        tmp_path / "bin",
+        "uv",
+        f'echo "uv $*" >> {log}\n'
+        f'case "$*" in *host.session.holding*) exec {sys.executable} -m host.session.holding check ;; esac\n'
+        'echo \'{"motor": "on", "fault": null, "state": {"power": "off"}}\'\n',
+    )
+    record = pend.parents[1] / holding.FILE
+    holding.take(record, "job", "agent", "a flash")
+    holding.take_over(record, "playground")
+    env[holding.ENV] = "job"
+    img = _firmware_image(tmp_path / "fw.bin")
+    if cut:
+        pend.parent.mkdir(parents=True)
+        pend.write_text(f"{img}\n")
+    cmd = ["sh", str(ROOT / "tools/fw-flash.sh"), *([] if cut else [str(img)])]
+    lost = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert lost.returncode == holding.REFUSED and "a person (playground)" in lost.stdout, (lost.stdout, lost.stderr)
+    assert not [c for c in _calls(log) if c.startswith(("flash", "launchctl boot"))] and pend.exists() == cut
+
+    env.pop(holding.ENV)  # anyone else flashes, and finishes the job's
+    p = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert p.returncode == 0 and not pend.exists(), (p.stdout, p.stderr)
+    assert [c for c in _calls(log) if c.startswith("flash")]
+
+
+def test_a_flash_under_way_when_a_person_takes_over_is_written_to_the_end(keep, monkeypatch, tmp_path):  # noqa: F811 (the fixture)
+    """#954: tools/fw-flash.sh writes in a session of its own, so that no caller's end cuts it."""
+    finish = tmp_path / "finish"
+    waits = f'i=0; while [ ! -e "{finish}" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done'
+    env, log, pending = _rig(tmp_path, f'echo "flash start" >> LOG\n{waits}\necho "flash done" >> LOG\n')
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(keeper, "RENEW_S", 0.2)
+    monkeypatch.setattr(keeper, "END_S", 0.5)
+    hub = Hub(lost=lambda: "flash start" in _calls(log))
+    image = _firmware_image(tmp_path / "fw.bin")
+    assert keep(hub, "--", "sh", str(ROOT / "tools/fw-flash.sh"), str(image)) == REFUSED
+    assert "flash done" not in _calls(log)
+    finish.touch()
+    assert _until(lambda: "flash done" in _calls(log), 15), _calls(log)
+    assert _until(lambda: any(c.startswith("launchctl bootstrap") for c in _calls(log)) and not pending.exists())
 
 
 def _hub_plist(home: Path, state: Path | None) -> None:

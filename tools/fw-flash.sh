@@ -3,7 +3,7 @@
 #   sh tools/fw-flash.sh <firmware.bin>     (the caller's env: UV_PROJECT_ENVIRONMENT / SP2_STATE_DIR of the deploy, as for any host.client)
 #   sh tools/fw-flash.sh                    (no image: finish a flash that was cut: its recorded image is written again and the hub started)
 # The image needs its `<image>.fw_id` beside it (extra.py writes it after the build; its sha256 must be the image's): a successful flash pins meta.fw to that id, before the hub starts (#1564); none or stale = refused, exit 2, nothing moved.
-# Exit: the flasher's status; 1 too when the hub did not come back (launchd did not start it, or never motor on with no fault) | 2 usage.
+# Exit: the flasher's status; 1 too when the hub did not come back (launchd did not start it, or never motor on with no fault) | 2 usage | 3 the bench is another's, or a person took it over from the caller's job: nothing written.
 # Every reset cuts the drives' supply, so a plate still holding or still sagging then sags unseen and its whole turns cannot be told apart (the
 # hub's `fw settle`, host/session/settle.py: release, wait for rest, write the pose), after a move home when the drives are on (gravity's torque on the
 # legs is lowest there: #938's 10.3 deg sag was from a sweep pose; the gearbox holds a released plate, backlash at home <= 0.7 deg). Settling is a
@@ -94,6 +94,7 @@ flash_and_restart() {
             return 2
         fi
     fi
+    uv run --frozen --no-sync python -m host.session.holding check || return $? # the hub that refuses a job which lost the bench is about to be stopped
     mkdir -p "$state"
     booted_out=0
     stale=0
