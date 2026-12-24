@@ -1,11 +1,17 @@
 """host/rtclient/machine.py: a daemon telemetry stamp that is not finite (the daemon's clock file unreadable, #1309) never latches
-the host's offsets. Each offset is the minimum over the finite stamps, so the next finite stamp sets it. θ is the daemon's clock fit
+the host's offsets. Each offset is the minimum over the finite stamps, so the next finite stamp sets it; where the daemon reads the host's own
+clock file (SIM), a frame that comes in tells a late host clock the time, so it is never below 0. θ is the daemon's clock fit
 moved by the link offset (`link_s`, the clock the fit samples on), never by the wall offset (#1327)."""
 
+import fcntl
 import math
+import os
 from copy import replace
+from pathlib import Path
 
-from host.base.clock import Clock
+import pytest
+
+from host.base.clock import AHEAD, Clock
 from host.link.calmodel import IDENTITY
 from host.base.eventlog import EventLog
 from host.rtclient.protocol import ENGINE_COUNTS, Telemetry
@@ -69,6 +75,30 @@ def test_a_nan_first_stamp_does_not_latch_the_link_offset():
     before = m.host_time(1.0)
     m.handle_telemetry(_snap(clk.now(), link_s=float("nan")))
     assert m.host_time(1.0) == before
+
+
+def test_a_host_clock_that_reads_late_once_moves_no_tick_of_the_daemons(tmp_path: Path) -> None:
+    """The hub's clock tries its file's lock once and then gives the last record it read, held at the emulator's world of that record. A frame that
+    meets such a reading carries a later link time than the hub's now: that is the hub's lateness, not an offset between the clocks, and the frames
+    after it stand where they are. Kept, it aged every tick for as long as the machine was open, and the hub refused every start (`setpoint_moved`)."""
+    path, wall = str(tmp_path / "clock"), 0.0
+    clk, emulator, daemon = (Clock(1.0, path, mono=lambda: wall) for _ in range(3))
+    m = rt_machine(IDENTITY, clock=clk, log=EventLog(clock=clk))
+    emulator.publish(0.0)
+    m.handle_telemetry(_snap(0.0, link_s=daemon.now()))
+    wall = 0.2
+    emulator.publish(emulator.linear())
+    stamp = daemon.now()
+    lock = os.open(path, os.O_RDWR)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # (another reader is at the file as the frame arrives)
+        assert clk.now() == pytest.approx(AHEAD), "the hub's clock read the file: this run shows nothing"
+        m.handle_telemetry(_snap(0.0, link_s=stamp, theta_s=7.0))
+        assert clk.now() == stamp
+    finally:
+        os.close(lock)
+    assert m.host_time(stamp) == stamp
+    assert m.theta(_snap(0.0, theta_s=7.0)) == 7.0
 
 
 def test_theta_is_the_daemons_fit_moved_by_the_link_offset_and_unknown_until_a_link_time_arrives():
