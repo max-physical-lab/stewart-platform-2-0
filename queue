@@ -480,3 +480,10 @@ cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
 cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
 cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
 cbm-suite cmd cone-bound cbm-suite sh tools/rust-test.sh --release -p sp2-core
+h1-red cmd cloud/health-red h1-red sh -c "uv run pytest -q -p no:cacheprovider tests/test_declared_scans.py tests/test_landed_guard.py"
+h1-late cmd cloud/health-lab h1-late env LAB=late sh -c "for f in tests/test_old_cone.py tests/test_rtclient_cone.py tests/test_recovery_held_emu.py tests/test_rtclient_adopt.py tests/test_rtclient_board_fw.py tests/test_rtclient_link_counts.py tests/test_rtclient_origin_row.py tests/test_rtclient_rawlog_e2e.py tests/test_rtclient_stop_rows.py tests/test_rtclient_e2e.py; do uv run pytest -q -p no:cacheprovider -p lab.plug \$f > \$OUT/\$(basename \$f).txt 2>&1; echo \$f rc \$? \$(tail -1 \$OUT/\$(basename \$f).txt); done"
+h1-green cmd cloud/health-lab h1-green sh -c "printf %s\\\\n declared_scans landed_guard strict_gate rtclient_cone codemap_zones plan_ids pose_sot zerocheck zerocheck_write stop_rests idlepark_emu keeper_winddown | xargs -P4 -I{} sh -c \"uv run pytest -q -p no:cacheprovider tests/test_{}.py > \$OUT/{}.txt 2>&1; echo {} rc \\\$? \\\$(tail -1 \$OUT/{}.txt)\""
+h1-ref cmd cloud/health-lab h1-ref bash lab/run.sh 200 8 2 refused tests/test_stop_rests.py tests/test_idlepark_emu.py
+h1-zc cmd cloud/health-lab h1-zc bash lab/run.sh 200 6 3 none tests/test_zerocheck.py
+h1-kw cmd cloud/health-lab h1-kw bash lab/run.sh 200 4 3 none tests/test_keeper_winddown.py -k left_to_run_out
+h1-tap cmd cloud/health-lab h1-tap bash lab/run.sh 200 4 2 tap tests/test_session_rec.py -k powered_time
