@@ -39,8 +39,8 @@ RANGES: dict[str, Range] = {
     "breakaway_deg": Range(
         1.0,
         7.5,
-        "MEASURED, REAL tennis ball: 1.0°, no more than its rolling resistance (docs/simulation.md). ASSUMED above it: a surface that holds by itself as the "
-        "tennis ball did where it held most, 1.7° to over 5° by spot (#644) and 6.6–7.2° laid on the plate (12-24). roll_s = radius·tan(angle).",
+        "MEASURED, REAL tennis ball: 1.7° (docs/simulation.md). ASSUMED above it: a surface that holds by itself as the tennis ball did where it held "
+        "most, 1.7° to over 5° by spot (#644) and 6.6–7.2° laid on the plate (12-24). roll_s = radius·tan(angle).",
     ),
     "radius": Range(
         0.020,
@@ -76,7 +76,7 @@ RANGES: dict[str, Range] = {
     "roll_over_s": Range(
         0.1,
         1.0,
-        "ASSUMED: rolling resistance over the breakaway length (tennis: 1)",
+        "ASSUMED: rolling resistance over the breakaway length (tennis: 0.6)",
     ),
     "cd": Range(
         0.47,

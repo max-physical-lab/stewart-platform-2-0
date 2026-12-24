@@ -61,14 +61,15 @@ def test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope():
     assert abs(x2 - x1) < 0.01 and abs(v) < 0.01 and p.hits[AGE] > 3.0
 
 
-def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope():
-    p = resting()
-    deg, x0 = HOLDS - 0.5, along(p, 0.0)[0]
+@pytest.mark.parametrize("ball", [STIFF, ROUND])
+def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope(ball):
+    p, holds = resting(ball), math.degrees(math.atan(ball.breakaway / ball.radius))
+    deg, x0 = holds - 0.5, along(p, 0.0)[0]
     lean(p, deg)
-    while along(p, 0.05)[0] - x0 < 3.0 and deg < HOLDS + 1:
+    while along(p, 0.05)[0] - x0 < 3.0 and deg < holds + 1:
         deg += 0.01  # 0.2 deg/s
         tilt(p, deg)
-    assert deg == pytest.approx(HOLDS, abs=0.1) and p.hits[AGE] < 0.1
+    assert deg == pytest.approx(holds, abs=0.1) and p.hits[AGE] < 0.1
 
 
 @pytest.mark.parametrize("deg,v0", [(0.0, 240.0), (HOLDS - 0.6, 40.0)])
@@ -83,20 +84,19 @@ def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
     assert (b - a) / 0.3 == pytest.approx(want, rel=0.03)
 
 
-@pytest.mark.parametrize("ball,stays", [(STIFF, False), (PROMPT, True)])
-def test_a_ball_that_turns_back_does_not_stay_where_it_turned(ball, stays):
+@pytest.mark.parametrize("ball", [STIFF, PROMPT])
+def test_a_ball_that_turns_back_does_not_stay_where_it_turned(ball):
     """REAL, hunting about its target on 12-24 (c to f): of 128 stops 124 went on within 0.1 s, the plate leaning 2 to 4 deg."""
     p = Plant(ball)
     p.advance(0.3)
     tilt(p, 2.5)
     p.place_ball((0, 0), 0.0, (-40.0, 0, 0))
     turned = next(x for x in (along(p, 0.01) for _ in range(60)) if x[1] >= 0)[0]
-    assert (along(p, 0.3)[0] - turned > 3.0) is not stays  # (a prompt ball's hold is there where it turns)
+    assert along(p, 0.3)[0] - turned > 3.0
 
 
 @pytest.mark.parametrize("lain,holds,leaves", [(0.3, 2.1, 2.9), (5.0, 3.8, 4.7)])
 def test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain(lain, holds, leaves):
-    """The leans at which the REAL ball left its rests: median 2.5 deg after 0.3 s, 4.2 deg after 5 s (docs/simulation.md)."""
     for deg, stays in ((holds, True), (leaves, False)):
         p = Plant(STIFF)
         p.advance(0.3)
@@ -109,12 +109,13 @@ def test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain(lain, holds
         assert (along(p, 0.3)[0] - x0 < 0.1) is stays, deg
 
 
-def test_the_hold_of_a_prompt_ball_does_not_grow():
+@pytest.mark.parametrize("lain", [0.15, 2.0])
+def test_the_hold_of_a_prompt_ball_does_not_grow(lain):
     for deg, stays in ((HOLDS - 0.4, True), (HOLDS + 0.4, False)):
         p = Plant(PROMPT)
         p.advance(0.3)
         p.place_ball((0, 0), 0.0, (30.0, 0, 0))
-        while p.hits[AGE] < 0.05:
+        while p.hits[AGE] < lain:
             p.advance(p.t + 0.01)
         x0 = along(p, 0.0)[0]
         lean(p, deg)
