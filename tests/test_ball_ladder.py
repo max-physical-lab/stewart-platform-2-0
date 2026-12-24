@@ -147,6 +147,22 @@ def test_a_levels_paths_are_pooled_over_its_runs_and_said():
     ]
 
 
+def test_how_precise_f_was_is_one_figure_over_its_levels_and_the_other_modes_have_none():
+    def path(test: str) -> dict[str, Any]:
+        return {"rms_mm": 4.0 if test == "F1" else 12.0, "max_mm": 20.0, "at_s": 4.0, "lag_ms": 40}
+
+    def runs(test: str, seeds, _):
+        return ({**verdict(test, s, "ok"), "path": path(test)} for s in seeds)
+
+    out = bt.climb("F", 1, 2, 3, runs, stop_early=False, say=lambda _: None)
+    assert out["precision"] == [
+        {"under_mm": 5.0, "mm_s": 48, "passed": True},
+        {"under_mm": 10.0, "mm_s": 81, "passed": True},
+    ]
+    assert bt.line([out], 1) == "F2\nF: rms off the path under 5 mm up to 48 mm/s, under 10 mm up to 81 mm/s"
+    assert climb(lambda *_: "ok")[0]["precision"] is None
+
+
 def test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none(tmp_path):
     t = np.arange(0.0, 26.0, 0.01)
     log = log_of(np.zeros_like(t), t, t < 99.0)

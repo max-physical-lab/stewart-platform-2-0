@@ -103,22 +103,24 @@ LEVELS: dict[str, tuple[Goals | Pushes | Follow, ...]] = {
         Follow("circle", 60.0, 2.5),  # 151
         Follow("irregular", 80.0, 7.5, drawn=4),  # 184
         Follow("circle", 60.0, 1.8),  # 209
-        Follow("circle", 60.0, 1.5),  # 251: faster
-        Follow("circle", 90.0, 1.9),  # 298: farther out
-        Follow("circle", 80.0, 2.5, do="stop", over=1.0),
-        Follow("circle", 80.0, 3.0, do="back", over=1.0),
+        Follow("circle", 60.0, 1.5),  # 251, faster
+        Follow("circle", 90.0, 1.9),  # 298, farther out
+        Follow("circle", 80.0, 2.5, do="stop", over=0.8),
+        Follow("circle", 80.0, 3.0, do="back", over=0.8),
         Follow(
             "circle",
             80.0,
-            3.2,
+            2.4,
             do="change",
-            over=1.5,
-            to=(Follow("figure8", 80.0, 3.6), Follow("irregular", 80.0, 8.5, drawn=4), Follow("circle", 80.0, 3.2)),
+            over=1.2,
+            to=(Follow("figure8", 80.0, 3.2), Follow("irregular", 80.0, 7.5, drawn=4), Follow("circle", 80.0, 2.4)),
         ),
         Follow("circle", 60.0, 2.5, do="push", over=1.2, speed=150.0),
-        Follow("figure8", 100.0, 2.6),  # 342
-        Follow("circle", 100.0, 1.5),  # 419: faster than the law may turn the plate
-        Follow("circle", 100.0, 1.35),  # 465: all but the whole cone
+        Follow("figure8", 100.0, 2.6),  # 342, all but the fastest the law may turn the plate (evals/pathlimits.py)
+        Follow("circle", 100.0, 1.7),  # 370, as fast as it may
+        Follow("circle", 100.0, 1.6),  # 393, a quarter faster than it may
+        Follow("circle", 100.0, 1.5),  # 419
+        Follow("circle", 100.0, 1.35),  # 465, all but the whole cone
     ),
 }
 TESTS = tuple(f"{mode}{n}" for mode, levels in LEVELS.items() for n in range(1, len(levels) + 1))
