@@ -202,6 +202,11 @@ tsw-p8 cmd review/tsw-n2 tsw-p8 uv run python lab/mutants.py $OUT/m.jsonl age_ne
 tsw-p9 cmd review/tsw-n2 tsw-p9 uv run python lab/mutants.py $OUT/m.jsonl hold_at_once_at_end camera_dead_goes_on
 tsw-en cmd review/tsw-n2 tsw-en sh lab/age.sh
 tsw-eo cmd review/tsw-o2 tsw-eo sh lab/age.sh
+tsw-fn cmd review/tsw-n2 tsw-fn sh lab/many.sh 4 "dstall_500:80:flip dstall_800:20:cross dstall_500:10:spin" "drive_trip:50:flip" "drive_trip:10:cross" "estall_800:30:cross stall_100:15:flip mute_300:75:flip"
+tsw-fo cmd review/tsw-o2 tsw-fo sh lab/many.sh 4 "dstall_500:80:flip dstall_800:20:cross dstall_500:10:spin" "drive_trip:50:flip" "drive_trip:10:cross" "estall_800:30:cross stall_100:15:flip mute_300:75:flip"
+tsw-x1 cmd review/tsw-n2 tsw-x1 uv run python lab/mutants.py $OUT/m.jsonl cone_not_sent+emu
+tsw-x2 cmd review/tsw-n2 tsw-x2 uv run python lab/mutants.py $OUT/m.jsonl hold_not_told+emu
+tsw-x3 cmd review/tsw-n2 tsw-x3 uv run python lab/mutants.py $OUT/m.jsonl camera_dead_goes_on+emu
 hb-m1-1 cmd cloud/law-held-b-lab hb-m1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G,F2gap,G3gap 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m2-1 cmd cloud/law-held-b-lab hb-m2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 0-19 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m3-1 cmd cloud/law-held-b-lab hb-m3-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
