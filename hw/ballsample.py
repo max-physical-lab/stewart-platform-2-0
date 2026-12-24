@@ -38,9 +38,9 @@ class Range:
 RANGES: dict[str, Range] = {
     "breakaway_deg": Range(
         1.5,
-        6.0,
-        "MEASURED, REAL tennis ball on the PMMA plate (#644): per spot 1.7° to over 5° (bench/ballreplay.py, 30 tapes, rim excluded); closed-loop stall "
-        "median 8.5 mm (6.3–11.4 mm, 14 balance trials) = 3.9°. The bounds add margin on both sides. roll_s = radius·tan(angle).",
+        7.5,
+        "MEASURED, REAL tennis ball on the PMMA plate: 1.7° to over 5° by spot (#644: bench/ballreplay.py, 30 tapes, rim excluded), 6.6–7.2° for the ball "
+        "laid on the plate before the trial of 12-24. The bounds add margin on both sides. roll_s = radius·tan(angle).",
     ),
     "radius": Range(
         0.020,
@@ -76,7 +76,7 @@ RANGES: dict[str, Range] = {
     "roll_over_s": Range(
         0.1,
         0.6,
-        "ASSUMED: rolling resistance over the breakaway length (tennis 6e-4 / 2.3e-3 = 0.26; the kinetic value itself is unmeasured)",
+        "ASSUMED: rolling resistance over the breakaway length (tennis, measured: 6e-4 / 4.2e-3 = 0.14)",
     ),
     "cd": Range(
         0.47,
