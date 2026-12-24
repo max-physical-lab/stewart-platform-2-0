@@ -1,0 +1,194 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] /home/user/stewart-platform-2-0/design/out/stages/jobs/20261224-224927-home-user-stewart-platform-2-0--venv-bi-18644/status.json: stage 1 of the dead runner 18644 reaped (already gone): /home/user/stewart-platform-2-0/.venv/bin/python -m ident.validate --real /tmp/pytest-of-root/pytest-48/state0/board/ab-1 --out /tmp/pytest-of-root/pytest-48/state0/logs/validate --store /tmp/pytest-of-root/pytest-48/state0/calibration.json
+lint: ruff ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+   --> control/balancer.py:311:28
+    |
+310 |         if self.way is not None and t - self.way_t0 > self.way.duration:
+    -             self.way_due = isinstance(self.way, Path) and self.way.joined is not None  # (joined late it may not have come to its end)
+311 +             self.way_due = (
+312 +                 isinstance(self.way, Path) and self.way.joined is not None
+313 +             )  # (joined late it may not have come to its end)
+314 |             self.way, self.walked = None, None if self.way.thrown else self.way
+--------------------------------------------------------------------------------
+340 |             r, rd = way.at(tau)[:2]
+    -             f0, f1, f2 = (at[2] - resistance(at[1], roll) for at in (way.at(tau + self.lag + n / self.omega) for n in range(3)))
+341 +             f0, f1, f2 = (
+342 +                 at[2] - resistance(at[1], roll) for at in (way.at(tau + self.lag + n / self.omega) for n in range(3))
+343 +             )
+344 |         K = self.K
+    |
+
+unformatted: File would be reformatted
+   --> control/ballfit.py:28:22
+    |
+27  | MEMORY_S = 8.0  # s of rolling that count
+    - ROLL_SD, ANSWER_SD = 200.0, 0.2  # of all balls about the model's (hw/ballsample.py: roll 16–385 mm/s², answer 0.73–1.11)
+28  + ROLL_SD, ANSWER_SD = (
+29  +     200.0,
+30  +     0.2,
+31  + )  # of all balls about the model's (hw/ballsample.py: roll 16–385 mm/s², answer 0.73–1.11)
+32  | MISSED_SD = 60.0  # mm/s² that a first second of rolling is taken to leave unexplained
+33  | MISSED_S = 0.2  # s: readings of `missed` nearer than this are one (the filter's own time)
+    - ODD, ODD_S = 3.5, 0.5  # deviations: a reading farther from the fit than this is not the ball's own; s of them, and it is another ball
+34  + ODD, ODD_S = (
+35  +     3.5,
+36  +     0.5,
+37  + )  # deviations: a reading farther from the fit than this is not the ball's own; s of them, and it is another ball
+38  |
+--------------------------------------------------------------------------------
+83  |         odd = abs(m - complex(*f.level) - f.roll * u - (f.answer - 1) * a)
+    -         if odd**2 > ODD**2 * (max(self._noise / MISSED_S, MISSED_SD**2) + f.level_sd**2 + f.roll_sd**2 + (f.answer_sd * abs(a)) ** 2):
+84  +         if odd**2 > ODD**2 * (
+85  +             max(self._noise / MISSED_S, MISSED_SD**2) + f.level_sd**2 + f.roll_sd**2 + (f.answer_sd * abs(a)) ** 2
+86  +         ):
+87  |             self._odd += dt
+--------------------------------------------------------------------------------
+98  |         # about their means (the level taken out)
+    -         mm, mu, ma = (s - _dot(self._m, p) / n for s, p in ((self._mm, self._m), (self._mu, self._u), (self._ma, self._a)))
+99  +         mm, mu, ma = (
+100 +             s - _dot(self._m, p) / n for s, p in ((self._mm, self._m), (self._mu, self._u), (self._ma, self._a))
+101 +         )
+102 |         ua, uu, aa = self._ua - _dot(self._u, self._a) / n, n - abs(self._u) ** 2 / n, self._aa - abs(self._a) ** 2 / n
+    |
+
+unformatted: File would be reformatted
+   --> control/estimator.py:193:16
+    |
+192 |         then = self.hist[i] if i >= 0 else None
+    -         full = math.hypot(*self._rest(self.x, self.led[1] if self.led is not None else np.zeros(2))) > FULL * self.spec.bias_max
+193 +         full = (
+194 +             math.hypot(*self._rest(self.x, self.led[1] if self.led is not None else np.zeros(2)))
+195 +             > FULL * self.spec.bias_max
+196 +         )
+197 |         if full or then is None or then[1] is None or not self._rolls(then[1]) or not self._rolls(self.x):
+--------------------------------------------------------------------------------
+276 |         later = hist[i + 1 :] if i is not None else hist
+    -         ts, aa, dd = [t_meas, *(h[0] for h in later)], [a, *(h[3] for h in later)], [np.zeros(2), *(h[4] for h in later)]
+277 +         ts, aa, dd = (
+278 +             [t_meas, *(h[0] for h in later)],
+279 +             [a, *(h[3] for h in later)],
+280 +             [np.zeros(2), *(h[4] for h in later)],
+281 +         )
+282 |         m = len(ts)
+    |
+
+unformatted: File would be reformatted
+  --> control/reference.py:39:14
+   |
+38 | EASE = 1.05  # a change is drawn out by this at a time (`eased`)
+   - JOIN_RAMPS = 1.5  # × the ramp that a ball gets to join a path: it may have twice as far to go as from the centre (`join`)
+39 + JOIN_RAMPS = (
+40 +     1.5  # × the ramp that a ball gets to join a path: it may have twice as far to go as from the centre (`join`)
+41 + )
+42 | OVER_S = 20 * GRID_S  # s: the shortest ramp, change or kick: `check` sees the most of one to 2 %, of five to 9 %
+--------------------------------------------------------------------------------
+79 |     kicks: tuple[Kick, ...] = ()
+   -     joined: tuple[float, float, float] | None = None  # (s, mm, mm): from there and then on, as from the centre at its start
+80 +     joined: tuple[float, float, float] | None = (
+81 +         None  # (s, mm, mm): from there and then on, as from the centre at its start
+82 +     )
+83 |     target = None  # (a way to a point has one, control/pointplan.py: a path's end is not what it is for)
+   |
+
+unformatted: File would be reformatted
+   --> host/served/realhold.py:205:12
+    |
+204 |     """What the trial's meter `mt` has of the ball, and of its ball test, into the tape's header and the document's meta."""
+    -     read = {} if bal is None or bal.read_mm is None else {"radius_mm": round(bal.read_mm, 2), "fit": bal.est.fit.now.told()}
+205 +     read = (
+206 +         {}
+207 +         if bal is None or bal.read_mm is None
+208 +         else {"radius_mm": round(bal.read_mm, 2), "fit": bal.est.fit.now.told()}
+209 +     )
+210 |     rec.meta["ball"] = {**mt.ball(), **read}
+    |
+
+unformatted: File would be reformatted
+  --> tests/test_balance_reference.py:36:26
+   |
+35 |
+   - @pytest.mark.parametrize("p", [*(of(x, seed=3, turn=0.7) for x in SHAPES), *HANDLED.values(), JOINED], ids=[*SHAPES, *HANDLED, "joined"])
+36 + @pytest.mark.parametrize(
+37 +     "p", [*(of(x, seed=3, turn=0.7) for x in SHAPES), *HANDLED.values(), JOINED], ids=[*SHAPES, *HANDLED, "joined"]
+38 + )
+39 | def test_a_paths_speed_and_acceleration_are_those_of_its_position(p):
+   |
+
+unformatted: File would be reformatted
+   --> tests/test_ball_roll.py:44:13
+    |
+43  |
+    - def _rolled(kf, v_of, missing, t0=0.0, secs=4.0, led=True, answer=1.0, start=(0.0, 0.0), late=0.0, frames=lambda t: True, each=lambda t: None):
+44  + def _rolled(
+45  +     kf,
+46  +     v_of,
+47  +     missing,
+48  +     t0=0.0,
+49  +     secs=4.0,
+50  +     led=True,
+51  +     answer=1.0,
+52  +     start=(0.0, 0.0),
+53  +     late=0.0,
+54  +     frames=lambda t: True,
+55  +     each=lambda t: None,
+56  + ):
+57  |     """`kf` shown a ball at the velocity v_of(t) on a plate told what makes it go so but for `missing`(v) mm/s² and its `answer`; `each`(t) after every tick;
+--------------------------------------------------------------------------------
+221 |     _off(way, kf := BallKF(K), noise=noise, answer=0.74)
+    -     assert kf.fit.now.roll == pytest.approx(ROLL, abs=2 * kf.fit.now.roll_sd) and kf.fit.now.answer == pytest.approx(0.74, abs=0.02)
+222 +     assert kf.fit.now.roll == pytest.approx(ROLL, abs=2 * kf.fit.now.roll_sd) and kf.fit.now.answer == pytest.approx(
+223 +         0.74, abs=0.02
+224 +     )
+225 |
+    |
+
+unformatted: File would be reformatted
+   --> tests/test_ballfit.py:54:85
+   |
+53 |         now = fit.now
+   -         assert (now.roll, now.roll_sd, now.answer, now.answer_sd, now.level_sd) == (0.0, ROLL_SD, 1.0, ANSWER_SD, math.inf)
+54 +         assert (now.roll, now.roll_sd, now.answer, now.answer_sd, now.level_sd) == (
+55 +             0.0,
+56 +             ROLL_SD,
+57 +             1.0,
+58 +             ANSWER_SD,
+59 +             math.inf,
+60 +         )
+61 |         assert np.array_equal(now.level, np.zeros(2)) and now.told()["level_sd"] is None
+--------------------------------------------------------------------------------
+92 |         now = fit.now
+   -         off.append(((now.roll - 400.0) / now.roll_sd, (now.answer - 1) / now.answer_sd, *((now.level - LEVEL) / now.level_sd)))
+93 +         off.append(
+94 +             ((now.roll - 400.0) / now.roll_sd, (now.answer - 1) / now.answer_sd, *((now.level - LEVEL) / now.level_sd))
+95 +         )
+96 |     scatter = np.sqrt(np.mean(np.square(off), axis=0))
+   |
+
+8 files would be reformatted, 1776 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender control/estimator.py::BallKF._correct: cc 16, statements <=50
+complexity: 94 offenders (failed)
+lint: complexity FAILED (1 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: 66765c2424c8 weakens a test: tests/test_balancer.py:97 removed `assert trial_overrides("bias_max=900") == {"bias_max": 900.0}`
+test_weaken_check: 66765c2424c8 weakens a test: tests/test_ball_push.py:106 removed `assert at_most == pytest.approx(spec.bias_max * _dir(deg), abs=5.0)  # shortened, not turned`
+test_weaken_check: 66765c2424c8 weakens a test: tests/test_ball_push.py:135 removed `assert np.hypot(*(bias[400:] - LEAN * _dir(deg)).T).max() < 1.5 * ROLL`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (0 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+lint: failed: ruff-format complexity test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 2s  (01-sh-tools-lint-sh.log)

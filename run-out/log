@@ -1,0 +1,40 @@
+   -         assert (now.roll, now.roll_sd, now.answer, now.answer_sd, now.level_sd) == (0.0, ROLL_SD, 1.0, ANSWER_SD, math.inf)
+54 +         assert (now.roll, now.roll_sd, now.answer, now.answer_sd, now.level_sd) == (
+55 +             0.0,
+56 +             ROLL_SD,
+57 +             1.0,
+58 +             ANSWER_SD,
+59 +             math.inf,
+60 +         )
+61 |         assert np.array_equal(now.level, np.zeros(2)) and now.told()["level_sd"] is None
+--------------------------------------------------------------------------------
+92 |         now = fit.now
+   -         off.append(((now.roll - 400.0) / now.roll_sd, (now.answer - 1) / now.answer_sd, *((now.level - LEVEL) / now.level_sd)))
+93 +         off.append(
+94 +             ((now.roll - 400.0) / now.roll_sd, (now.answer - 1) / now.answer_sd, *((now.level - LEVEL) / now.level_sd))
+95 +         )
+96 |     scatter = np.sqrt(np.mean(np.square(off), axis=0))
+   |
+
+8 files would be reformatted, 1776 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender control/estimator.py::BallKF._correct: cc 16, statements <=50
+complexity: 94 offenders (failed)
+lint: complexity FAILED (1 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: 66765c2424c8 weakens a test: tests/test_balancer.py:97 removed `assert trial_overrides("bias_max=900") == {"bias_max": 900.0}`
+test_weaken_check: 66765c2424c8 weakens a test: tests/test_ball_push.py:106 removed `assert at_most == pytest.approx(spec.bias_max * _dir(deg), abs=5.0)  # shortened, not turned`
+test_weaken_check: 66765c2424c8 weakens a test: tests/test_ball_push.py:135 removed `assert np.hypot(*(bias[400:] - LEAN * _dir(deg)).T).max() < 1.5 * ROLL`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (0 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+lint: failed: ruff-format complexity test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 2s  (01-sh-tools-lint-sh.log)
