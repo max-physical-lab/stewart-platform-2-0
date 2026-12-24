@@ -1,3 +1,6 @@
+calm-t1 cmd cloud/calm-new calm-t1 sh review-scripts/calm/tests.sh tests/test_rtclient_e2e.py tests/test_brake_emu.py tests/test_balltest_emu.py tests/test_balance_ending_emu.py tests/test_balance_score_emu.py
+calm-red cmd cloud/calm-red calm-red sh review-scripts/calm/tests.sh tests/test_plate_pose_history.py tests/test_balance_heard.py tests/test_plate_pose_emu.py
+calm-mut cmd cloud/calm-new calm-mut uv run python review-scripts/calm/mutants.py
 path-limP cmd cloud/path-ladder-check path-limP PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F6 F8 F13 --seeds 4 --only 'as it is,tilt rate x2,no rolling resistance,camera at once and exact,plate level' > $OUT/lim.txt 2> $OUT/err
 lad-lint2 cmd path-ladder lad-lint2 npm run lint > $OUT/lint.txt 2>&1
 path-lmut cmd cloud/path-ladder-check path-lmut sh review-scripts/ladder/mutants.sh $OUT
