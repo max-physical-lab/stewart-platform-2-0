@@ -1,0 +1,326 @@
+{
+ "commit": "9f94b885122fb4d9c338ea41ac2ff0ab5ac98f02",
+ "files": {
+  "tests/test_agentbench_coverage.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 1.6,
+   "skipped": 0
+  },
+  "tests/test_assets_pull_local.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_balance_stamp.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 8.3,
+   "skipped": 0
+  },
+  "tests/test_boardstate.py": {
+   "ran": 33,
+   "rc": 0,
+   "s": 4.3,
+   "skipped": 0
+  },
+  "tests/test_caljobs_pure.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 5.8,
+   "skipped": 0
+  },
+  "tests/test_calverbs_pure.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 3.5,
+   "skipped": 0
+  },
+  "tests/test_camkernel.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 5.9,
+   "skipped": 0
+  },
+  "tests/test_cite_guard_docs.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 6.3,
+   "skipped": 0
+  },
+  "tests/test_client_rest.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 2.6,
+   "skipped": 0
+  },
+  "tests/test_command_age.py": {
+   "ran": 20,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_crashreport.py": {
+   "ran": 32,
+   "rc": 0,
+   "s": 41.0,
+   "skipped": 0
+  },
+  "tests/test_depchange.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_emu_child_imports.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_emucam_host.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_estimate.py": {
+   "ran": 47,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_follow_check_parity.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 93.4,
+   "skipped": 0
+  },
+  "tests/test_g474_drills.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 1.2,
+   "skipped": 0
+  },
+  "tests/test_gate_tempfiles.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.2,
+   "skipped": 0
+  },
+  "tests/test_hold_finish_thread.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_host_gzipped.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.6,
+   "skipped": 0
+  },
+  "tests/test_ident_boardcal.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 8.1,
+   "skipped": 0
+  },
+  "tests/test_import_cycles.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.7,
+   "skipped": 0
+  },
+  "tests/test_imurec_store.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_keeper_stop.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_lastpose_rest.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_loopmargin.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_modectx.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_move_jobs_emu.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 124.8,
+   "skipped": 0
+  },
+  "tests/test_page_schema_driver.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 1.1,
+   "skipped": 0
+  },
+  "tests/test_playframe.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_provenance_keys.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 14.2,
+   "skipped": 0
+  },
+  "tests/test_reads_pickle.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_real_safety.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 114.1,
+   "skipped": 0
+  },
+  "tests/test_realmodes_plan.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_reboot_limit.py": {
+   "ran": 29,
+   "rc": 0,
+   "s": 5.8,
+   "skipped": 0
+  },
+  "tests/test_regression_test_check.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  },
+  "tests/test_restwindow.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_routine_generators.py": {
+   "ran": 42,
+   "rc": 0,
+   "s": 3.5,
+   "skipped": 0
+  },
+  "tests/test_rtclient_events.py": {
+   "ran": 22,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_rtrun_traj_refused.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 18.1,
+   "skipped": 0
+  },
+  "tests/test_script_verb.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 21.1,
+   "skipped": 0
+  },
+  "tests/test_setpoint_kernel.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 8.1,
+   "skipped": 0
+  },
+  "tests/test_skip_rules.py": {
+   "ran": 7,
+   "rc": 1,
+   "s": 2.3,
+   "skipped": 0,
+   "tail": "F......                                                                  [100%]\n=================================== FAILURES ===================================\n_____________________ test_no_test_skips_on_a_missing_tool _____________________\n\n    def test_no_test_skips_on_a_missing_tool() -> None:\n        \"\"\"pytest.skip hides a missing tool exactly as importorskip hides a package: the test passes with nothing checked. Every test that can skip\n        or xfail carries the allowed mark (a premise or a gap), and a mark on a test that no longer skips is stale. The two sets are equal.\"\"\"\n        files = [f for f in tracked(\".py\") if f.startswith(\"tests/\")]\n        facts = scan(__file__, files, _facts)\n        sites = {(f, n) for f, fact in facts.items() for n in fact[\"sites\"]}\n        declared = {(f, n) for f, fact in facts.items() for n in fact[\"declared\"]}\n>       assert sites == declared, (\n            f\"skips or xfails without allowed(premise=\u2026) or allowed(gap=\u2026, why=\u2026): {sorted(sites - declared)}; \"\n            f\"allowed marks on tests that do not skip (stale): {sorted(declared - sites)}\"\n        )\nE       AssertionError: skips or xfails without allowed(premise=\u2026) or allowed(gap=\u2026, why=\u2026): [('tests/test_move_job_emu.py', 'test_4_an_unwritable_journal_refuses_the_move_before_install_and_stop_still_works')]; allowed marks on tests that do not skip (stale): []\nE       assert {('tests/test...t_back'), ...} == {('tests/test...t_back'), ...}\nE         \nE         Extra items in the left set:\nE         ('tests/test_move_job_emu.py', 'test_4_an_unwritable_journal_refuses_the_move_before_install_and_stop_still_works')\nE         Use -v to get more diff\n\ntests/test_skip_rules.py:121: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_skip_rules.py::test_no_test_skips_on_a_missing_tool - Asser...\n1 failed, 6 passed in 1.03s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_space_condition.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.8,
+   "skipped": 0
+  },
+  "tests/test_space_symmetry.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 93.5,
+   "skipped": 0
+  },
+  "tests/test_stop_gaps_round7.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_storage_policy.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 1.3,
+   "skipped": 0
+  },
+  "tests/test_tape_route.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.6,
+   "skipped": 0
+  },
+  "tests/test_trim_freeze_owners.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 21.3,
+   "skipped": 0
+  },
+  "tests/test_vision_board.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 6.6,
+   "skipped": 0
+  },
+  "tests/test_visiontrim_session_probe.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.1,
+   "skipped": 0
+  },
+  "tests/test_wire_golden_coverage.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.2,
+   "skipped": 0
+  },
+  "tests/test_zerocheck_write.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 32.1,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
