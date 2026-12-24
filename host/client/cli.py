@@ -586,7 +586,7 @@ def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
     if isinstance(e, Fail):
         return envelope.failure(label, e.code, e.message, state, result=e.result, **e.extra)
     if isinstance(e, Refused):
-        return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code)
+        return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code, job=e.job)
     if isinstance(e, TimeoutError):
         return envelope.failure(label, "timeout", str(e), state)
     if isinstance(e, KeyboardInterrupt):

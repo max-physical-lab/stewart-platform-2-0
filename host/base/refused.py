@@ -1,17 +1,26 @@
 """The one refusal (one implementation per role). A request the machine, a page's question or a command will not carry out; the
 message is the one the page shows. Optional: `code` (a power verdict's stable code: host/safety/powerrules.py, hello.powerWords) and `re` (the refused
-command's type, as a client reads a server's refusal: host/client/api.py), `detail` (what the raiser has and the message leaves out, for a log). A ValueError: a command dispatch's refusal (host/served/realcmd.py run)."""
+command's type, as a client reads a server's refusal: host/client/api.py), `job` (the refused Move's id in the job journal), `detail` (what the raiser has and the message leaves out, for a log). A ValueError: a command dispatch's refusal (host/served/realcmd.py run)."""
 
 import math
 from typing import Any, TypeGuard
 
 
 class Refused(ValueError):
-    def __init__(self, message: str = "", *, code: str | None = None, re: str | None = None, detail: Any = None):
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        code: str | None = None,
+        re: str | None = None,
+        job: str | None = None,
+        detail: Any = None,
+    ):
         super().__init__(message)
         self.message = message
         self.code = code
         self.re = re
+        self.job = job
         self.detail = detail
 
 
