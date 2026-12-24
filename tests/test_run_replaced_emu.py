@@ -4,9 +4,13 @@ recorded trial starts."""
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
 from host import client as hc
+from host.client.envelope import Fail
+from host.client.trials import run_trial
 from host.served import realrecord, runbundle
 from host.session.host import Hold
 from host.tapes import tape
@@ -70,6 +74,26 @@ def test_what_takes_a_trials_place_ends_it_and_its_tape_says_so():
                 await off_loop(cl.command, {"type": "park"})
                 await _ended(cl, "three", "a move took its place")
                 assert live.trials.trial is None and live.recs.recording is None
+            finally:
+                await off_loop(cl.close)
+
+    run(go(), 900)
+
+
+def test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then():
+    async def go():
+        async with emu_server(booted=True) as (c, _, live):
+            cl = await _leader(c, live)
+            try:
+                await _trial(cl, live, "one")
+                msg = {"type": "mode", "mode": "balance", "secs": 10, "record": "two"}
+                try:
+                    got = await off_loop(run_trial, cl, msg, 60.0)
+                except Fail as e:  # (S1 has no check of a ball: whether it passes is up to this node's overruns)
+                    got = cast(dict, e.result)
+                assert (got["trial"]["run"], got["trial"]["ended"]) == ("two", "done")
+                assert got["recorded"]["name"] == "two" and got["recorded"]["ended"] == "done"
+                await _ended(cl, "one", "a balance trial took its place")
             finally:
                 await off_loop(cl.close)
 
