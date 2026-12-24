@@ -1,0 +1,21 @@
+=== evals.pathlimits --ctl share=0.04
+rc 1
+  File "/usr/local/lib/python3.13/dataclasses.py", line 1679, in _replace
+    return self.__class__(**changes)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^
+TypeError: ControlSpec.__init__() got an unexpected keyword argument 'share'
+=== evals.montecarlo -n 2 -j 1 --ctl share=0.04
+rc 1
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+concurrent.futures.process.BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.
+=== evals.balltests G --to 1 --runs 1 -j 1 --ctl share=0.04
+rc 1
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+TypeError: ControlSpec.__init__() got an unexpected keyword argument 'share'
+=== hub
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ValueError ctl 'share': one of e, v, u, level, rest, rest_v, rest_lean, plan, plan_jerk, plan_v, accel, bias_walk, bias_max, adapt_scale
