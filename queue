@@ -394,3 +394,4 @@ cz1-p45 cmd cloud/cz1-probe cz1-p45 sh tools/cz1.sh probe p4_or_p5
 cz1-m1 cmd cloud/cz1-probe cz1-m1 sh tools/cz1.sh mut key-hold any-loss-raises heard-clears-all waits-30s home-not-gated install-not-gated
 cz1-m2 cmd cloud/cz1-probe cz1-m2 sh tools/cz1.sh mut admission-not-gated recovery-forwarded go-sent-again only-idle-holds code-renamed mode-before-zeros
 cz1-m3 cmd cloud/cz1-probe cz1-m3 sh tools/cz1.sh mut resume-not-gated refusal-fatal recal-late-endless recal-not-waiting recal-unstoppable
+ilc-1 cmd cloud/ilc-lab ilc-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/laps.py lab/j1.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl -v > $OUT/table.txt 2>&1; tail -5 $OUT/err
