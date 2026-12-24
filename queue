@@ -157,6 +157,8 @@ crl-u-m9 cmd cloud/cr-life-train2 crl-u-m9 uv run python crl/mutants.py 9/12
 crl-u-m10 cmd cloud/cr-life-train2 crl-u-m10 uv run python crl/mutants.py 10/12
 crl-u-m11 cmd cloud/cr-life-train2 crl-u-m11 uv run python crl/mutants.py 11/12
 crl-u-m12 cmd cloud/cr-life-train2 crl-u-m12 uv run python crl/mutants.py 12/12
+tsw-en4 cmd review/tsw-p tsw-en4 sh lab/endings.sh 8 4 "0 30 60"
+tsw-eo4 cmd review/tsw-q tsw-eo4 sh lab/endings.sh 8 4 "0 30 60"
 tsw-en3 cmd review/tsw-p tsw-en3 sh lab/endings.sh 8 4 "0 30 60"
 tsw-eo3 cmd review/tsw-q tsw-eo3 sh lab/endings.sh 8 4 "0 30 60"
 tsw-t1n cmd review/tsw-new tsw-t1n sh lab/many.sh 3 "stop:0:cross idle:40:out stall_100:0:cross ball_lost:90:cross" "natural:from_home:1 natural:targets:1" "release:0:cross dstall_60:0:cross secs:0:cross lease:0:cross"
