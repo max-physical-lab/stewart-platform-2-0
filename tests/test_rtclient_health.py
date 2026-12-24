@@ -106,6 +106,7 @@ def _telemetry(m: RtMachine, clk: Clk) -> None:
             link_s=clk.t
             - DAEMON_OFFSET,  # (the daemon's link time, its wall clock on REAL: a known one, so no link-time gap is logged)
             relabels=(0,) * 6,
+            fw=1,
         )
     )
 

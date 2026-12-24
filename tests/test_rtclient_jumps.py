@@ -50,6 +50,7 @@ def _frame(q: tuple[float, ...], relabels: tuple[int, ...]) -> Telemetry:
         board_off_s=0.0,
         link_s=1.0,
         relabels=relabels,
+        fw=1,
     )
 
 
