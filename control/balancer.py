@@ -34,9 +34,10 @@ seconds (REAL and SIM, 2026-12-14); a ball slow under a leaning plate is held so
 Without a ball (none yet, or a lost one forgotten) u = −b with the b the caller has learnt of the plate, 0 when it has learnt none: the plate goes to
 where a ball put on it stays, at up to `level` deg/s.
 
-**Following a path** (set_reference, control/reference.py): e = p − r(τ) and the velocity relative to ṙ. The feedforward is
-the path's acceleration r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u
-r̈(τ + lag + 2/ω) (lag: the drives', s), so on the path δ1 = δ2 = 0 and the feedback has nothing to correct.
+**The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
+(set_path, control/reference.py). Each says where the ball is to be, r(τ), with its speed ṙ and acceleration r̈: e = p − r(τ), and the velocity is relative
+to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
+s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -56,8 +57,8 @@ from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
-from control.pointplan import onward, plan, throw
-from control.reference import check
+from control.pointplan import PointPlan, onward, plan, throw
+from control.reference import Path, check
 from core.angle import DEG
 from core.units import G_MM
 
@@ -186,7 +187,6 @@ class Balancer:
         self.a_cap = G_MM / (1 + k) * math.sin(cone * DEG)
         self.w_level = G_MM / (1 + k) * spec.level * DEG
         self.limits = None  # control/feasible.py CrankLimits, once bound
-        self.ref, self.ref_t0 = None, 0.0  # the path followed (set_reference)
         self.K = None
         self.reset()
 
@@ -213,11 +213,11 @@ class Balancer:
         self.limits = limits
 
     def set_target(self, xy: ArrayLike) -> None:
-        """Rest the ball at `xy` (mm, plate) from the next tick, instead of a path being followed."""
+        """Rest the ball at `xy` (mm, plate) from the next tick, instead of the path being followed: the way there goes on from the path's."""
         r = np.asarray(xy, float)
         if r.shape != (2,) or not np.isfinite(r).all():
             raise ValueError(f"target {xy!r}: two finite mm")
-        self.r, self.ref, self.way_due, self.thrown = r, None, True, None
+        self.r, self.way_due, self.thrown = r, True, None
 
     def throw(self, xy: ArrayLike, v: ArrayLike) -> None:
         """From the next tick take the ball, at rest, through `xy` (mm, plate) at the velocity `v` (mm/s), and there let go of it: from then on it is to rest at
@@ -229,26 +229,34 @@ class Balancer:
         self.set_target(xy)
         self.thrown = vel
 
-    def set_reference(self, path, t0: float) -> None:
-        """Follow `path` (control/reference.py Path) from host time t0 on, instead of the target, with the path's feedforward.
-        ValueError where the path asks more than the plate gives (control/reference.py check: |r̈| ≤ a_cap, |r⃛| ≤ the rate bound,
-        |r⁗| ≤ dw)."""
-        check(path, self.a_cap, self.w_cap, self.dw)
-        self.ref, self.ref_t0, self.way, self.walked = path, float(t0), None, None
+    def check_path(self, path: Path, reach: float) -> None:
+        """Infeasible (control/reference.py check), with the numbers, where `path` leaves `reach` mm or asks more of the plate than its cone, its tilt
+        rate or its tilt acceleration. Milliseconds: before the run, not in a tick."""
+        check(path, self.a_cap, self.w_cap, self.dw, reach)
+
+    def set_path(self, path: Path, t0: float) -> None:
+        """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), then rest the ball where it ends."""
+        self.r = path.at(path.duration)[0]
+        self.way, self.way_t0, self.way_due = path, float(t0), False
+        self.walked = self.thrown = None
+
+    @property
+    def path(self) -> Path | None:
+        """The path being followed: an order, as the target is, where a way to the target is only how the law goes there."""
+        return self.way if isinstance(self.way, Path) and not self.way_due else None
 
     def goal(self, t: float) -> np.ndarray:
         """Where the ball should be at host time t (mm, plate): the followed path's point, else the target."""
-        if self.ref is not None and t >= self.ref_t0:
-            return self.ref.at(t - self.ref_t0)[0]
-        return self.r
+        return self.r if self.path is None else self.path.at(t - self.way_t0)[0]
 
     def reset(self, t: float | None = None) -> None:
         """Level and at rest, its clock at t (None: from its next call)."""
         self.x1, self.a, self.w = np.zeros(2), np.zeros(2), np.zeros(2)
         self.t = t
         self.h_prev = 0.0  # s, the step before (0: none, the first step does not move)
-        self.way, self.way_t0, self.way_due = None, 0.0, True  # the planned way to the rest point (_way)
-        self.walked = None  # the way that ended last, until the next one, a path, a ball lost or a reset
+        self.way: PointPlan | Path | None = None  # what the ball is led along, from way_t0
+        self.way_t0, self.way_due = 0.0, True  # (due: planned at the next tick, _way)
+        self.walked: PointPlan | Path | None = None  # the last to end, until the next, a ball lost or a reset
         self.thrown = None  # mm/s: the next way is to go past the target at this velocity (`throw`)
 
     def warm(self) -> None:
@@ -278,16 +286,19 @@ class Balancer:
         if self.way_due and self.thrown is not None:
             self.way, self.way_t0 = throw(est["pos"], self.r, self.thrown, self.a_cap), t
             self.walked = self.thrown = None
-        elif self.way_due and self.spec.plan > 0:
+        elif self.way_due:
             self._planned(t, est)
         self.way_due = False
         if self.way is not None and t - self.way_t0 > self.way.duration:
             self.way, self.walked = None, None if self.way.thrown else self.way
 
     def _planned(self, t: float, est: dict) -> None:
-        """A way to rest at the target, where `plan` asks for it: on from the way being walked or the end of the one walked last (the plate may still
-        lean to stop the ball there), or from where the ball is now when there is none, the ball is more than ON_WAY_MM off it, or `onward` finds none
-        that stays on the plate."""
+        """A way to rest at the target, where `plan` asks for it (0: none, the target steps): on from the way being walked or the end of the one walked
+        last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball is more than ON_WAY_MM off it,
+        or `onward` finds none that stays on the plate."""
+        if self.spec.plan <= 0:
+            self.way = None
+            return
         a_max, j_max = self.spec.plan * self.a_cap, self.spec.plan_jerk * self.w_cap
         tau, on = t - self.way_t0, self.way or self.walked
         if on is not None and math.dist(est["pos"], on.at(tau)[0]) > ON_WAY_MM:
@@ -301,20 +312,15 @@ class Balancer:
     def _want(self, t: float, est: dict) -> np.ndarray:
         """u, the tilt the law wants from an estimate (inside the cap's disk)."""
         b, r, rd, f0, f1, f2 = est["bias"], self.r, 0.0, 0.0, 0.0, 0.0
-        if self.ref is None:
-            self._way(t, est)
-        if self.way is not None:
+        self._way(t, est)
+        if (way := self.way) is not None:
             tau = t - self.way_t0
-            r, rd = self.way.at(tau)[:2]
-            f0, f1, f2 = (self.way.at(tau + self.lag + n / self.omega)[2] for n in range(3))
-        elif self.ref is not None and t >= self.ref_t0:
-            tau = t - self.ref_t0
-            r, rd = self.ref.at(tau)[:2]
-            f0, f1, f2 = (self.ref.at(tau + self.lag + n / self.omega)[2] for n in range(3))
+            r, rd = way.at(tau)[:2]
+            f0, f1, f2 = (way.at(tau + self.lag + n / self.omega)[2] for n in range(3))
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
-        if self.ref is None and self.way is None:
+        if way is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
         return _clip(u, self.a_cap)
@@ -327,8 +333,8 @@ class Balancer:
         self.t = t
         h = min(dt, 1 / self.omega)
         r = self.rate_at(math.hypot(self.a[0], self.a[1]), h)
-        if not est["ok"]:
-            self.way = self.walked = self.thrown = None
+        if not est["ok"] and (self.path is None or t - self.way_t0 > self.path.duration):
+            self.way = self.walked = self.thrown = None  # (a path is an order, and goes on without the ball)
             self.way_due = True  # (a ball found again: from where it is found)
         u, rate = (self._want(t, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
