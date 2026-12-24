@@ -176,6 +176,26 @@ static void lamp_frames(void) {
     CHECK(n == sizeof V_LIGHTSTATE && memcmp(out, V_LIGHTSTATE, n) == 0);
 }
 
+/* a follow fault's diagnosis (#1866): four registers answered, one asked and not answered, one never sent */
+static void follow_diag_golden(void) {
+    static const struct { uint8_t code, n, data[6]; double asked, took; } R[DG_END - 1] = {
+        {0x39, 4, {0xFF, 0xFF, 0xEC, 0x00}, 0.004, 0.0011}, {0x35, 6, {0, 0, 0, 0, 0x12, 0x34}, 0.014, 0.0012}, {0x32, 2, {0xFF, 0xF9}, 0.024, 0.00105},
+        {0x3E, 1, {0x01}, 0.034, 0.001}, {0x34, 0, {0}, 0.044, NAN}, {0x90, 0, {0}, NAN, NAN}};
+    const double t = 12.345678;
+    fw_diagrec d = {.n = 2, .leg = 4, .end = DE_CAP, .hold = DH_HELD, .t = t, .done = t + 0.08, .cmd = 12.5, .read = 10.25, .origin = 10.125};
+    for (int k = 0; k < DG_END - 1; k++) {
+        fw_dread *x = &d.rd[k];
+        x->code = R[k].code;
+        x->n = R[k].n;
+        memcpy(x->data, R[k].data, sizeof x->data);
+        x->asked = t + R[k].asked;
+        x->answered = x->asked + R[k].took;
+    }
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_fdiag(out, &d);
+    CHECK(n == sizeof V_FOLLOWDIAG && memcmp(out, V_FOLLOWDIAG, n) == 0);
+}
+
 /* MOTION (SC3, #1199): what the PC sends is read to the same fields */
 static void motion_frame(void) {
     fw_deframer d;
@@ -236,6 +256,7 @@ static void downlink_drops_are_counted_by_their_cause(void) {
 void ut_wire(void) {
     motor_supply_frames();
     lamp_frames();
+    follow_diag_golden();
     motion_frame();
     status_full();
     status_booting_nothing_read();

@@ -241,6 +241,11 @@ pub(crate) fn handle_wire_msg(
             // at the host (#1420).
             ch.health_tx.push(HealthEvent::of(&h, rx_s, rx_link_s));
         }
+        WireMsg::FollowDiag(d) => {
+            let _ = ch
+                .event_tx
+                .push(IpcEvent::FollowDiag(Box::new((&*d).into())));
+        }
         WireMsg::Reply(r) => {
             power_reply(st, stop, r.seq, r.ok);
             if st.pending_motion == Some(r.seq) {

@@ -1,6 +1,7 @@
 //! PC <-> G474 USB wire codec and streaming byte deframer.
 
 pub mod decode;
+mod diag;
 pub mod encode;
 pub mod framing;
 pub mod health;

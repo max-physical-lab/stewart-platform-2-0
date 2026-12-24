@@ -87,6 +87,7 @@ _SIG = {
     "sw_fanst": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32)]),
     "sw_lightst": (C.c_size_t, [u8p, C.c_int, C.c_int]),
     "sw_mpwrst": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32)]),
+    "sw_fdiag": (C.c_size_t, [u8p, C.POINTER(C.c_int), dp, u8p]),
     "sw_health": (
         C.c_size_t,
         [
@@ -281,6 +282,16 @@ def mpwrst_bytes(s) -> bytes:
     """MPWRST's frame as the firmware encodes it (fw_wire_mpwrst) from host/base/linkvocab.py MpwrState `s` (its `seq` the MPWR it answers)."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_mpwrst(out, s.seq, (C.c_uint32 * 3)(*_mpwr_fields(s)))
+    return out.raw[:n]
+
+
+def fdiag_bytes(d) -> bytes:
+    """FDIAG's frame as the firmware encodes it (fw_wire_fdiag) from host/base/linkvocab.py FollowDiag `d`, its six registers in the firmware's order."""
+    ints = [d.n, d.leg, d.end, d.hold, *(x for r in d.reads for x in (r.code, len(r.data)))]
+    reals = [d.t, d.done, d.command, d.read, d.origin, *(x for r in d.reads for x in (r.asked, r.answered))]
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    data = b"".join(r.data.ljust(6, b"\0") for r in d.reads)
+    n = L.sw_fdiag(out, (C.c_int * len(ints))(*ints), (C.c_double * len(reals))(*reals), data)
     return out.raw[:n]
 
 

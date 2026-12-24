@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import struct
 from binascii import crc_hqx
 
@@ -9,11 +10,21 @@ from cobs import (
     cobs as _cobs,
 )  # the C codec (pinned in pyproject.toml, #494): 0.12-0.22 us a frame; the pure-Python walk took 2.5-6 us
 
+from host.base.linkvocab import NONE_US
+
 MAX_FRAME = 512  # bytes of a frame before COBS
 
 
 class WireError(ValueError):
     """A frame that cannot be made (a field out of range) or read (a body that does not parse)."""
+
+
+def to_us(t: float) -> int:
+    return NONE_US if not math.isfinite(t) else round(t * 1e6)
+
+
+def from_us(us: int) -> float:
+    return math.nan if us == NONE_US else us * 1e-6
 
 
 def crc16(data: bytes) -> int:

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
-use sp2_core::wire::{BUSES, HealthMsg};
+use sp2_core::wire::{BUSES, FollowDiag, HealthMsg};
 
 /// One HEALTH frame of the G474 (IpcEvent::Health, #1346 A3): the board's counters and tails as the host reads them. The field names are
 /// wire.HealthMsg's (host/base/linkvocab.py), so the host's `_on_health` decodes the event as it decodes a frame it reads itself. Lists are
@@ -123,6 +123,57 @@ impl HealthEvent {
     }
 }
 
+/// A follow fault's diagnosis (FDIAG, #1866) as the host reads it: `sp2_core::wire::FollowDiag`'s fields, times in G474 s, angles in crank
+/// degrees, a NaN as null, each register's bytes in hex. The host makes the log's row (host/link/linkwatch.py `diag_of`, `diag_row`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FollowDiagEvent {
+    pub n: u16,
+    pub leg: u8,
+    pub end: u8,
+    pub hold: u8,
+    pub t: Option<f64>,
+    pub done: Option<f64>,
+    pub command: Option<f64>,
+    pub read: Option<f64>,
+    pub origin: Option<f64>,
+    pub reads: Vec<DiagReadEvent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiagReadEvent {
+    pub code: u8,
+    pub asked: Option<f64>,
+    pub answered: Option<f64>,
+    pub data: String,
+}
+
+impl From<&FollowDiag> for FollowDiagEvent {
+    fn from(d: &FollowDiag) -> Self {
+        let some = |v: f64| v.is_finite().then_some(v);
+        Self {
+            n: d.n,
+            leg: d.leg,
+            end: d.end,
+            hold: d.hold,
+            t: some(d.t),
+            done: some(d.done),
+            command: some(d.command),
+            read: some(d.read),
+            origin: some(d.origin),
+            reads: d
+                .reads
+                .iter()
+                .map(|r| DiagReadEvent {
+                    code: r.code,
+                    asked: some(r.asked),
+                    answered: some(r.answered),
+                    data: r.data.iter().map(|b| format!("{b:02x}")).collect(),
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum IpcEvent {
@@ -171,6 +222,8 @@ pub enum IpcEvent {
     },
     /// The G474's HEALTH frame (10 Hz): the host's view of the board's counters and tails (HealthEvent, #1346 A3).
     Health(Box<HealthEvent>),
+    /// What the board read of a drive that stopped following F5 (#1866). The board sends the same one (`n`, `t`) again while its fault stands.
+    FollowDiag(Box<FollowDiagEvent>),
     BoardFault {
         fault: Option<String>,
     },
@@ -291,7 +344,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use sp2_core::wire::{FanState, MpwrState};
+    use sp2_core::wire::{DiagRead, FanState, MpwrState};
 
     /// The host matches `board_state` (host/rtclient/machine.py `_on_board_state`): the word and the fields are the wire (#1546).
     #[test]
@@ -375,6 +428,39 @@ mod tests {
         assert!(v["ambiguous"][0].is_null());
         let rad = v["ambiguous"][1].as_f64().expect("a delta");
         assert!((rad - 1.5_f64.to_radians()).abs() < 1e-12, "{rad}");
+    }
+
+    /// The event's golden shape (#1866); tests/test_linkwatch.py makes the log's row from the same file.
+    #[test]
+    fn a_follow_diag_event_carries_every_register_and_null_for_what_never_happened() {
+        let read = |code, asked, answered, data: &[u8]| DiagRead {
+            code,
+            asked,
+            answered,
+            data: data.to_vec(),
+        };
+        let d = FollowDiag {
+            n: 2,
+            leg: 4,
+            end: 2,
+            hold: 1,
+            t: 12.5,
+            done: 12.625,
+            command: 12.5,
+            read: 10.25,
+            origin: 10.125,
+            reads: vec![
+                read(0x39, 12.53125, 12.546875, &[0xFF, 0xFF, 0xEC, 0x00]),
+                read(0x35, 12.5625, 12.578125, &[0, 0, 0, 0, 0x12, 0x34]),
+                read(0x32, 12.59375, f64::NAN, &[]),
+                read(0x90, f64::NAN, f64::NAN, &[]),
+            ],
+        };
+        let v =
+            serde_json::to_value(IpcEvent::FollowDiag(Box::new((&d).into()))).expect("serializes");
+        let golden = include_str!("../../../../../tests/fixtures/ipc_follow_diag_event.json");
+        let golden: serde_json::Value = serde_json::from_str(golden).expect("the golden parses");
+        assert_eq!(v, golden);
     }
 
     #[test]
