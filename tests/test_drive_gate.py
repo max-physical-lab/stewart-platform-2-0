@@ -10,7 +10,7 @@ from host.base.refused import HOST_STALLED, LOOK_STALE, refused_for
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
 from host.rtclient.protocol import TELEMETRY_BYTES, decode_telemetry
-from host.served import rtrun
+from host.served import loopstats
 from host.session.host import Hold
 from tests.livestub import live_stub, session_stub
 from tests.manualclock import ManualClock
@@ -25,7 +25,7 @@ def _live(kind: str):
 def _stall_feed(monkeypatch, kind: str):
     live = _live(kind)
     clock = ManualClock()
-    monkeypatch.setattr(rtrun, "time", SimpleNamespace(monotonic=clock.now))
+    monkeypatch.setattr(loopstats, "time", SimpleNamespace(monotonic=clock.now))
     snap = decode_telemetry(bytes(TELEMETRY_BYTES))
 
     def report(ms: float) -> None:

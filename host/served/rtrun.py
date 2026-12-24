@@ -14,7 +14,6 @@ import numpy as np
 
 from control.estimator import HISTORY
 from host.base.clock import Clock
-from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
 from host.base.policyhooks import Coned
 from host.base.rate import HOST_HZ
@@ -30,11 +29,11 @@ from host.session import heard
 from host.session.host import Reading
 
 from .cmdage import CommandAge
+from .loopstats import LoopStats
 from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
 CAL_ZERO = "set_cal_zero"  # the daemon's command that takes the crank zeros it drives by (`_sync_cal_if_changed`)
-_USB_QUIET_MS = const("USB_QUIET") * 1e3
 
 
 def _late(why: str) -> Reason:
@@ -42,33 +41,6 @@ def _late(why: str) -> Reason:
         f"the realtime daemon has not confirmed the calibrated zeros ({why}): the host tells it by itself, try again in a moment",
         CAL_LATE,
     )
-
-
-class _RtLoopStats:
-    def __init__(self, rate: float) -> None:
-        self.rate = rate
-        self.p50_ms = 0.0
-        self.p99_ms = 0.0
-        self.max_ms = 0.0
-        self._stall: tuple[float, float] | None = None
-
-    def update(self, snap: Telemetry) -> None:
-        self.p50_ms, self.p99_ms, self.max_ms = snap.jitter_p50_ms, snap.jitter_p99_ms, snap.jitter_max_ms
-        if snap.jitter_max_ms >= _USB_QUIET_MS:
-            self._stall = (time.monotonic(), snap.jitter_max_ms)
-
-    def summary(self) -> dict[str, float]:
-        return {"p50_ms": self.p50_ms, "p99_ms": self.p99_ms, "max_ms": self.max_ms, "rate_hz": self.rate}
-
-    def over(self, quiet_s: float, hold_s: float) -> tuple[float, float, str] | None:
-        stall = self._stall
-        if stall is None:
-            return None
-        at, ms = stall
-        ago = time.monotonic() - at
-        if ago >= hold_s or ms < quiet_s * 1e3:
-            return None
-        return (ms, ago, "sp2-daemon")
 
 
 class RtRunner:
@@ -105,7 +77,7 @@ class RtRunner:
         self.doubt: Callable[[str, bool], None] = lambda why, rotation: (
             None
         )  # the rising edge of a daemon guard trip (#1282): the keeper doubts the pose
-        self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), _RtLoopStats(self.rate)
+        self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), LoopStats(self.rate)
         self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
         self.ticks = self.overruns = self.trips = self.trips_held = 0
         # the daemon's ticks as its tape brought them (each sample, timed or not): what mark/since count (#1528)
