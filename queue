@@ -509,3 +509,5 @@ cbl-p3-here cmd cloud/cbl-probe cbl-p3-here sh review/cbl.sh here old:take 0 600
 cbl-p3-base cmd cloud/cbl-probe cbl-p3-base sh review/cbl.sh cc94cacef old:take 0 6000
 cbl-p4-here cmd cloud/cbl-probe cbl-p4-here sh review/cbl.sh here old:take 6000 6000
 cbl-p4-base cmd cloud/cbl-probe cbl-p4-base sh review/cbl.sh cc94cacef old:take 6000 6000
+h2-red cmd cloud/health-rec-red h2-red sh -c "uv run pytest -q -p no:cacheprovider tests/test_rec_handover.py"
+h2-green cmd cloud/health-rec h2-green sh -c "uv run pytest -q -p no:cacheprovider -n4 tests/test_rec_handover.py tests/test_autorecord.py tests/test_camtape.py tests/test_rtrun_tape_ticks.py tests/test_record_aux.py tests/test_imu_stream.py tests/test_imutape.py tests/test_realrecord_attach.py tests/test_realrecord_short.py tests/test_homing_emu.py tests/test_session_rec.py tests/test_tape_export.py tests/test_run_replaced.py tests/test_run_replaced_emu.py"
