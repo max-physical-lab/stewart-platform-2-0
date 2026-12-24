@@ -56,6 +56,12 @@ MUTANTS = [
 ]
 
 
+AGAIN = ("CONTROL", "an opening that fails does not", "a subscriber that failed", "a reopening that fails is", "a reopening that fails hands", "the profile is switched", "the hub waits 3 s",
+    "each subscriber opens", "the status waits", "the first of two", "the hub waits for ever", "a run waits less", "the count of subscribers", "the tap stays")
+if len(sys.argv) > 3:
+    MUTANTS = [m for m in MUTANTS if m[0].startswith(AGAIN)]
+
+
 def sub(text, old, new):
     assert text.count(old) == 1, (text.count(old), old)
     return text.replace(old, new)
@@ -77,6 +83,7 @@ def one(m):
     name, file, old, new = m
     tree = Path(tempfile.mkdtemp())
     subprocess.run(f"git -C {ROOT} archive HEAD | tar x -C {tree}", shell=True, check=True)
+    subprocess.run("git init -q . && git add -A && git -c user.name=x -c user.email=x@x -c core.hooksPath=/dev/null commit -qm x", shell=True, check=True, cwd=tree)
     for d in ("web/assets", "node_modules"):
         if (ROOT / d).exists():
             (tree / d).parent.mkdir(exist_ok=True)
