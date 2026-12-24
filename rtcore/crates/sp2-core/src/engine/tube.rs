@@ -654,3 +654,6 @@ mod tests {
         assert!(tube.observe(&at(1.1 * E_MM, 0.0)).is_some());
     }
 }
+
+#[cfg(test)]
+mod brake_tests;

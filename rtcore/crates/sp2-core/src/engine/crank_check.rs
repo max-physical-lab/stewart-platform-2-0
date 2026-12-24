@@ -630,3 +630,6 @@ fn next_hist(prior: &Hist, q: [f64; LEGS], dt: f64) -> Hist {
         dt,
     }
 }
+
+#[cfg(test)]
+mod tests;
