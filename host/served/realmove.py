@@ -17,6 +17,7 @@ from collections.abc import Callable
 import numpy as np
 
 from host.base import tracking
+from host.base.linkvocab import LinkError
 from host.base.poseio import as_pose
 from host.base.rigdata import MOVE_SPEED, PLATFORM
 from host.cal import zerogate
@@ -25,6 +26,7 @@ from host.rules import zeros
 from host.session.scriptrun import ScriptRun
 
 from ..safety import certify
+from . import jobs
 from .realscripts import ask
 
 SETTLE_S = 2.0  # s after the move's time for the encoders to say it is there (chosen; a park's wait for the park pose is the same, realpark.settle)
@@ -39,6 +41,9 @@ class Go:
 
     frame = None  # (takes no camera frames: Host.frame reads it on every frame, #345)
     label = "move"  # the session mode it is (host/contract/modereg.py)
+    job: str | None = (
+        None  # its id in the job journal (host/served/jobs.py; None: not journaled, a dry move's or a test's)
+    )
 
     def __init__(self, plan, t0: float | None = None, park: bool = False):
         self.plan, self.t0 = plan, t0
@@ -174,18 +179,38 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
             plan, speed, rate = _limit_recovery(plan, float(speed), plan_at_speed, p.rig)
         elif not dry:
             rate = zerogate.planned_rate_deg_s(plan, p.rig)
+        go = None
         if not dry:
-            live.drive(
-                page,
-                Go(plan, park=park),
-                None,
-                since,
-                epoch,
-                action="move_home" if going_home else "move",
-                rate_deg_s=rate,
-            )
-            s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
+            go = Go(plan, park=park)
+            digest = jobs.params_digest(target=target.tolist(), speed=msg.get("speed"), park=park)
+            job = live.jobs.intent(go, jobs.by(live, page), target.tolist(), digest, park)
+            _install(live, page, go, job, since, epoch, action="move_home" if going_home else "move", rate_deg_s=rate)
+            s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T, job=go.job)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
         live.planning = None
     if page is not None:  # (the idle park's Go answers nobody)
-        live._out({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": dry})
+        named = {} if go is None else {"job": go.job}
+        live._out(
+            {
+                "type": "planned",
+                "to": page,
+                "T": plan.T,
+                "Tmin": plan.Tmin,
+                "binding": plan.binding,
+                "dry": dry,
+                **named,
+            }
+        )
+
+
+def _install(live, page, go: Go, job: str, since, epoch: int | None, **gate) -> None:
+    """`go` installed (RealLive.drive); a refusal before its install is its job's end, not_sent (JobRefused, the refusal's words as a command's
+    refusal says them: host/served/reallive.py run_command). Raised after the install, the error stands and the job runs on."""
+    try:
+        live.drive(page, go, None, since, epoch, **gate)
+    except Exception as e:
+        if live.jobs.is_placed(go):
+            raise
+        why = str(e) if isinstance(e, (ValueError, LinkError)) else f"{type(e).__name__}: {e}"
+        live.jobs.refused(go, why)
+        raise jobs.JobRefused(why, job) from e

@@ -105,6 +105,17 @@ _ROWS: tuple[Verb, ...] = (
         cli="sense [--out FILE]",
         summary="what the sensors say now, any time, whoever drives the machine: `imu` (the plate's roll and pitch against gravity `tilt_deg`, `accel_g`, `gyro_dps` in the plate's axes, `age_ms`; a running stream's newest sample, else one asked for), `ball` (idle or driven, by balance's own detector on a frame exposed now: `seen`, `xy_mm` on the plate, `radius_mm` measured from its size, `conf` (the detector's 0..1; null from the emulator's camera, which gives none), `t` and `age_ms` of the exposure; the first read after a pause opens the camera, seconds; reads within 30 s reuse it) and `camera` (camd's health); a sensor that says nothing answers {why}. --out: the picture too",
     ),
+    Verb(
+        "job",
+        None,
+        lease="free",
+        observe=True,
+        paused_ok=True,
+        data=True,
+        args=args("job?:str@ list?:int[1,1000]"),  # (1000 records, ~1 kB each with their rows: an answer of ~1 MB)
+        cli="job [JOB] [--list [N]]",
+        summary="what became of a move or a park, from any client, across a hub restart (the job journal, <state>/jobs.jsonl): JOB, the id its `planned` reply (or its refusal, or `moved`) gave, answers {job, status, outcome, stopped, by, t, target, evidence}; with no JOB (or --list N) the newest N (10) of them, newest first, and `journal`: how far back it goes. `status`: running (sent by this hub run, not ended yet), ended (`outcome` done/short/stale/dropped, `stopped`: a Stop ended it), not_sent (refused before it was sent: `reason`), unknown (sent by an earlier hub run that ended before the move did: it may have moved, and what it did is not known; nothing fills it in later). `by`: the page, its role and its claimed name; `evidence`: the journal's rows. A read: any state, no lease, nothing sent; an id the journal does not hold is refused `not_found` with how far back it goes",
+    ),
     # ---- power ----
     _power("enable", summary="the drives on, holding where they stand (also resumes a `stopped` machine)"),
     _power(

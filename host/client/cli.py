@@ -76,7 +76,7 @@ def _arg_help(a: verbs.Arg) -> str | None:
     return "; ".join(p for p in parts if p) or None
 
 
-def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
+def _add(sp: argparse.ArgumentParser, a: verbs.Arg, usage: str) -> None:
     if a.type == "params":
         sp.add_argument("params", nargs="*", metavar="k=v", default=[])
     elif a.type == "bool":
@@ -97,12 +97,15 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
         )
         if a.default is not None:  # a verb's pre-fill (verbs.Arg.default): the CLI sends it when none is given
             kw["default"] = a.default
+        flag = f"--{a.name.replace('_', '-')}"
         if a.pos:
             sp.add_argument(a.name, nargs="?" if a.optional or a.default is not None else None, **kw)
+        elif (
+            a.optional and f"[{flag} [" in usage
+        ):  # the usage leaves the option's value out (`[--list [N]]`): alone, it sends nothing
+            sp.add_argument(flag, dest=a.name, nargs="?", **kw)
         else:
-            sp.add_argument(
-                f"--{a.name.replace('_', '-')}", dest=a.name, required=not a.optional and a.default is None, **kw
-            )
+            sp.add_argument(flag, dest=a.name, required=not a.optional and a.default is None, **kw)
 
 
 def commands() -> list[tuple[list[str], verbs.Verb | Route]]:
@@ -181,7 +184,7 @@ def parser(full: bool = False) -> argparse.ArgumentParser:
             sp = sub.add_parser(head, **about(row, full))
         sp.set_defaults(row=row)
         for a in row.args:
-            _add(sp, a)
+            _add(sp, a, row.cli or "")
         if isinstance(row, verbs.Verb) and (row.type, row.action) == ("routines", "compile"):
             help_with_generators(sp)
         for o in (
@@ -305,7 +308,7 @@ CLAIM_NOTE = "held while this command runs: every command claims by itself, so a
 RECALIBRATE_S = (
     900.0  # s: `cal recalibrate` waits this long for the job's end (four looks and moves home at the recovery's speed)
 )
-ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "ladder", "routines", "runs", "sense")
+ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "ladder", "routines", "runs", "sense", "job")
 
 
 class Ctx:

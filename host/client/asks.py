@@ -24,6 +24,7 @@ ESP_FLASH_S = 120.0  # s an `esp flash` may take (espota.flash: ~15 s to send, B
 QUICK = frozenset(
     {
         ("sense", None),
+        ("job", None),
         ("ladder", "status"),
         ("runs", "list"),
         ("runs", "delete"),

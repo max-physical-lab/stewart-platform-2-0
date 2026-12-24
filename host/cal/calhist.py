@@ -101,7 +101,7 @@ def write_snapshot(hdir: Path, rev: int, actor: str, at: str, data: bytes, *, fs
 
 
 def _torn_tail(path: Path) -> bool:
-    """True when the index does not end in a newline: a crash cut its last row. The next row starts on its own line, or it is lost too."""
+    """True when the log does not end in a newline: a crash cut its last row. The next row starts on its own line, or it is lost too."""
     try:
         with open(path, "rb") as f:
             n = f.seek(0, os.SEEK_END)
@@ -113,9 +113,10 @@ def _torn_tail(path: Path) -> bool:
         return False
 
 
-def append_index(hdir: Path, row: dict, *, fsync: bool = True) -> None:
-    hdir.mkdir(parents=True, exist_ok=True)
-    path = hdir / INDEX
+def append_log(path: Path, row: dict, *, fsync: bool = True) -> None:
+    """`row` as one JSON line at the end of the append-only log `path` (its folder made on first use), after a repaired torn tail; OSError when
+    the log cannot take it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     lead = "\n" if _torn_tail(path) else ""
     with open(path, "a", encoding="utf-8") as f:
         f.write(lead + json.dumps(row, sort_keys=True) + "\n")
@@ -124,10 +125,15 @@ def append_index(hdir: Path, row: dict, *, fsync: bool = True) -> None:
             os.fsync(f.fileno())
 
 
-def _rows(hdir: Path) -> list[dict]:
+def append_index(hdir: Path, row: dict, *, fsync: bool = True) -> None:
+    append_log(hdir / INDEX, row, fsync=fsync)
+
+
+def read_log(path: Path) -> list[dict]:
+    """The rows of the append-only log `path`, in order; a line cut by a crash is left out. OSError when it cannot be read (missing: none)."""
     try:
-        lines = (hdir / INDEX).read_text(encoding="utf-8").splitlines()
-    except OSError:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
         return []
     rows = []
     for ln in lines:
@@ -138,6 +144,13 @@ def _rows(hdir: Path) -> list[dict]:
         if isinstance(row, dict):
             rows.append(row)
     return rows
+
+
+def _rows(hdir: Path) -> list[dict]:
+    try:
+        return read_log(hdir / INDEX)
+    except OSError:
+        return []
 
 
 def last_rev(hdir: Path) -> int:

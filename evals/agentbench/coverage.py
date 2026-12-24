@@ -56,6 +56,7 @@ GAP: dict[str, str] = {
     "camd.record": "vision",
     "camd.stop": "vision",
     "esp.lines": "housekeeping",
+    "job": "handoff",  # (an agent finds what became of a move another client started, by its job record)
     "fan.get": "thermal",  # fan.set joins when Agent6 opens it to motion scope (bench today; the user opened it for emulator agents 12-14)
     "light.get": "dark",
     "light.set": "dark",
