@@ -2,6 +2,7 @@
 (`raw_segment`) becomes the `clock` line `wall_time` maps that segment's link times by; a silent raw log is logged; and an EventLog
 whose raw log the daemon writes starts no Python writer beside it."""
 
+import time
 from pathlib import Path
 
 import pytest
@@ -28,9 +29,27 @@ def test_a_raw_segment_anchor_is_the_clock_line_wall_time_maps_by():
     log, m = _machine()
     m.handle_event({"event": "raw_segment", "segment": 0, "t": 2.5, "wall": 1.7e9, "mono": 100.0, "scale": 2.0})
     [clock] = log.events("clock")
-    assert (clock["t"], clock["wall"], clock["mono"], clock["scale"], clock["segment"]) == (2.5, 1.7e9, 100.0, 2.0, 0)
+    assert (clock["link_t"], clock["wall"], clock["mono"], clock["scale"], clock["segment"]) == (
+        2.5,
+        1.7e9,
+        100.0,
+        2.0,
+        0,
+    )
     # 3 link seconds past the anchor at scale 2 are 1.5 wall seconds past its wall clock
-    assert wall_time(log.events(), 5.5) == pytest.approx(1.7e9 + 1.5)
+    assert wall_time(log.events(), 5.5, raw=True) == pytest.approx(1.7e9 + 1.5)
+
+
+def test_the_logs_own_rows_are_dated_by_the_logs_clock_not_by_the_daemons():
+    """#1892: the hub's link time started 2.2 s before the daemon's, and every row came out 2.2 s late."""
+    log, m = _machine()
+    ahead = 2.2
+    anchored = time.monotonic() - 0.5  # the segment opened before this client connected: its anchor comes late
+    seen = log.add("state", state="on")["t"]
+    anchor = {"segment": 0, "t": seen - ahead - 0.5, "wall": 1.7e9, "mono": anchored, "scale": 1.0}
+    m.handle_event({"event": "raw_segment", **anchor})
+    assert wall_time(log.events(), seen) == pytest.approx(1.7e9 + 0.5, abs=ahead / 4)
+    assert wall_time(log.events(), seen - ahead, raw=True) == pytest.approx(1.7e9 + 0.5, abs=1e-5)
 
 
 def test_an_anchor_the_daemon_could_not_time_is_logged_not_guessed():

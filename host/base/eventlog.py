@@ -13,8 +13,9 @@ the same bytes before the `.part` goes. A writer that died leaves its `.part`; t
 What leaves the disk is decided by the ops backup and retention (deploy/ops.json), only after the offload disk holds a copy
 with the same hash. `segments`/`read_raw(path)` read both disks: retention moves a log's segments one at a time.
 `read_raw(path)` yields (t, dir, bytes) in order.
-Link time is not wall time: the event log of a raw log carries a `clock` line at each segment's opening (link `t`, UTC `wall`, `mono`,
-link seconds per second `scale`); `wall_time` maps with them (#1067; a log from before has only its name's stamp, to the second).
+Link time is not wall time: the event log of a raw log carries a `clock` line at each segment's opening (`t` on this log's clock, UTC `wall`,
+`mono`, link seconds per second `scale`); `wall_time` maps with them (#1067; a log from before has only its name's stamp, to the second). When
+the rtcore daemon writes the raw log, its records are on the daemon's link time, and the line has that too (`link_t`, #1892).
 """
 
 from __future__ import annotations
@@ -331,13 +332,17 @@ def read_raw(base: str | Path) -> Iterator[tuple[float, int, bytes]]:
             at += n
 
 
-def wall_time(events: list[dict], t: float) -> float | None:
-    """Link time `t` as UTC epoch seconds, from the event log's last `clock` line at or before `t` (else its first); None: it has none."""
-    anchors = [e for e in events if e.get("kind") == "clock"]
+def wall_time(events: list[dict], t: float, raw: bool = False) -> float | None:
+    """`t` as UTC epoch seconds, from the event log's last `clock` line at or before `t` (else its first); None: it has none. `t` is a row's of
+    this log or, with `raw`, a raw record's (`read_raw`). A daemon's log from before its lines had `link_t` has the raw records' time in `t`:
+    there a row comes out late by what the hub started before the daemon (0.5 to 2.2 s on REAL, #1892)."""
+    anchors = [
+        (e.get("link_t", e["t"]) if raw else e["t"], e["wall"], e["scale"]) for e in events if e.get("kind") == "clock"
+    ]
     if not anchors:
         return None
-    a = next((e for e in reversed(anchors) if e["t"] <= t), anchors[0])
-    return a["wall"] + (t - a["t"]) / a["scale"]
+    at, wall, scale = next((a for a in reversed(anchors) if a[0] <= t), anchors[0])
+    return wall + (t - at) / scale
 
 
 class EventLog:
