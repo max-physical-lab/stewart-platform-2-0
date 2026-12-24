@@ -574,3 +574,4 @@ cbm-a-late cmd cone-bound-search cbm-a-late sh review/judge.sh b7ee6d3ec adv lat
 cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
 cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
 cbm-a-trim cmd cone-bound-search cbm-a-trim sh review/judge.sh b7ee6d3ec adv trim 700000 1200
+cbm-a-nudge cmd cone-bound-search cbm-a-nudge sh review/judge.sh b7ee6d3ec adv nudge 700000 800
