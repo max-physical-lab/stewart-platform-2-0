@@ -1,0 +1,110 @@
+{
+ "commit": "7ac9fd60fce8b09de4e11a86c4ce75155a5878a5",
+ "files": {
+  "tests/test_assets_pull_cache.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 5.5,
+   "skipped": 0
+  },
+  "tests/test_build_version.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_dailyops.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 2.0,
+   "skipped": 0
+  },
+  "tests/test_delivery_version.py": {
+   "ran": 2,
+   "rc": 1,
+   "s": 11.7,
+   "skipped": 0,
+   "tail": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n________ test_the_delivery_measurement_is_versioned_with_what_it_reads _________\n\n    def test_the_delivery_measurement_is_versioned_with_what_it_reads():  # (~25 s, and not marked slow: the default tier must run it)\n        got = delivery.run_one((1, 0))\n>       assert (VERSION, {k: got[k] for k in PIN[1]}) == (PIN[0], pytest.approx(PIN[1], rel=REL)), (\n            f\"what the delivery measurement reads moved: {PIN} -> ({VERSION}, {got}). If what it measures changed, bump VERSION \"\n            \"(host/machine/timing.py) and run `npm run delivery`; either way, pin the pair in tests/test_delivery_version.py PIN\"\n        )\nE       AssertionError: what the delivery measurement reads moved: (1, {'max': 321.67447163378773, 'p999': 308.76936662540777}) -> (1, {'seed': 1, 'phase': 0.0, 'max': 321.674470759558, 'p999': 308.7693656924998}). If what it measures changed, bump VERSION (host/machine/timing.py) and run `npm run delivery`; either way, pin the pair in tests/test_delivery_version.py PIN\nE       assert (1, {'max': 3...693656924998}) == (1, approx({'...7 \u00b1 3.1e-07}))\nE         \nE         At index 1 diff: {'max': 321.674470759558, 'p999': 308.7693656924998} != approx({'max': 321.67447163378773 \u00b1 3.2e-07, 'p999': 308.76936662540777 \u00b1 3.1e-07})\nE         Use -v to get more diff\n\ntests/test_delivery_version.py:34: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_delivery_version.py::test_the_delivery_measurement_is_versioned_with_what_it_reads\n1 failed, 1 passed in 10.55s\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_envelope_contract.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 120.1,
+   "skipped": 0
+  },
+  "tests/test_felix_job.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 46.3,
+   "skipped": 0
+  },
+  "tests/test_g474c_admit.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 27.4,
+   "skipped": 0
+  },
+  "tests/test_hub_startup_heavy_imports.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_jitcache_guard.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_lazy_imports.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.1,
+   "skipped": 0
+  },
+  "tests/test_nightly.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_real_no_sim_imports.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 4.9,
+   "skipped": 0
+  },
+  "tests/test_rtcore_contract.py": {
+   "ran": 43,
+   "rc": 0,
+   "s": 13.3,
+   "skipped": 2
+  },
+  "tests/test_ship.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 4.2,
+   "skipped": 0
+  },
+  "tests/test_skip_rules.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 6.3,
+   "skipped": 0
+  },
+  "tests/test_strict_cache.py": {
+   "ran": 21,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  },
+  "tests/test_wallclock_rules.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
