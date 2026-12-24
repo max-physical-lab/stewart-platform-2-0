@@ -3,6 +3,8 @@
 // hello.leaseRenewS keeps it while the tab is visible only (a hidden tab lets it lapse: an agent may claim it then).
 // Another page holds it: its commands are refused here (gate/gate.js LEASED); "Take control" hands it over now (claim.take:
 // a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
+// A job or a window holds the bench (frame lease.held): it has the machine whoever leads, nobody between two of its commands, and the hub
+// refuses all of this page but a Stop and the two presses.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
 import { policy } from './policy.js';
 import { ARM_MS, arming, busyAnnounce, button, el, tag } from './ui.js';
@@ -15,9 +17,11 @@ export { ARM_MS }; // a takeover's second press, within this (ui.js)
 
 const PLAIN = Object.freeze({ [WHO]: 'another page' }); // a holder by the name it claims with; any other is a program
 
-// frame {driver, lease: {holder, who, ttl}}, you (hello.you) -> the chip's state: pure
+// frame {driver, lease: {holder, who, ttl, held}}, you (hello.you) -> the chip's state: pure
 export function leaseView(f, you) {
   const l = f?.lease ?? { holder: f?.driver ?? null, who: null, ttl: null };
+  if (l.held) // never this page's: its connection names no hold
+    return { text: 'an agent', tone: 'hot', mine: false, free: false, canClaim: false, canTake: true, lead: 'a hold on the bench' };
   if (l.holder == null)
     return { text: 'nobody', tone: 'cool', mine: false, free: true, canClaim: false, canTake: false, lead: null };
   if (l.holder === you)
