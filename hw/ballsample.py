@@ -3,9 +3,10 @@ emulated hub's `--truth-ball`). A ball is named by a spec string, so a flag, an 
 
     tennis                     a ball of hw/ball.py BALLS
     rand:7                     sample_ball(7): the same ball for the same seed, on every machine
-    tennis:roll_s=3e-3,mass=0.05    a ball of BALLS with fields replaced (the field names of hw.ball.Ball)
+    tennis:roll_s=3e-3,mass=0.05    a ball of BALLS with fields replaced (the field names of hw.ball.Ball); tennis:relief=0 is the round one
+    tennis:draw=7              the 7th draw of a ball of BALLS: what was measured to differ (OWN) drawn, the rest as in BALLS
 
-`resolve(spec)` is the only reader. Every range below states where it comes from. Level bias is not here: it belongs to the plate (the IMU's
+`resolve(spec)` is the only reader, `of_run` gives the ball of a study's run. Every range below states where it comes from. Level bias is not here: it belongs to the plate (the IMU's
 z offset, ±1.3°, #605), the same for every ball, so a ball sampler that drew it would mix two things.
 
 What the host believes is not the ball's business: a hub's belief is its `--ball` (a name of BALLS); the physics is the truth ball. Zero
@@ -20,6 +21,8 @@ from dataclasses import dataclass, fields, replace
 import numpy as np
 
 from hw.ball import BALLS, CONTACT_W, Ball, damping_ratio
+
+RAND = "rand"  # the head of a spec that draws every number of the ball
 
 
 @dataclass(frozen=True)
@@ -118,6 +121,17 @@ RANGES: dict[str, Range] = {
     ),
 }
 
+# what a ball of BALLS does not do alike every time it is put on the plate, as measured on the ball itself
+OWN: dict[str, dict[str, Range]] = {
+    "tennis": {
+        "relief_deg": Range(
+            1.0,
+            1.3,
+            "MEASURED, REAL tennis ball: TBD",
+        ),
+    }
+}
+
 _HARD = (CONTACT_W, 1.0e-3, 8.0)  # contact_w, tau, tau_v of ping-pong (hw/ball.py)
 _SOFT = (400.0, 5.0e-3, 10.0)  # tennis (hw/ball.py)
 
@@ -157,6 +171,15 @@ def sample_ball(seed: int) -> Ball:
     return ball
 
 
+def _drawn(base: Ball, seed: int) -> Ball:
+    """`base` with what OWN says of it drawn; its unevenness lies differently under it for every seed."""
+    if (own := OWN.get(base.name)) is None:
+        raise ValueError(f"nothing of {base.name} was measured to differ from one time to the next (only of {', '.join(OWN)})")
+    rng = np.random.default_rng(seed)
+    r = {name: rg.draw(rng) for name, rg in own.items()}
+    return replace(base, relief=math.tan(math.radians(r["relief_deg"])), relief_seed=float(seed))
+
+
 def _bad_rolling(b: Ball) -> list[str]:
     bad: list[str] = []
     if not (b.roll >= 0 and (b.roll_s == 0 or b.roll_s >= b.roll)):
@@ -194,7 +217,7 @@ def check(b: Ball) -> None:
 
 
 def _override(base: Ball, spec: str, items: str) -> Ball:
-    names = {f.name for f in fields(Ball)} - {"name"}
+    names = {f.name for f in fields(Ball)} - {"name"} | {"draw"}
     out: dict[str, float] = {}
     for item in items.split(","):
         key, sep, val = item.partition("=")
@@ -204,6 +227,10 @@ def _override(base: Ball, spec: str, items: str) -> Ball:
             out[key] = float(val)
         except ValueError as e:
             raise ValueError(f"ball {spec!r}: {key} is {val!r}, not a number") from e
+    if (seed := out.pop("draw", None)) is not None:
+        if seed < 0 or not seed.is_integer():
+            raise ValueError(f"ball {spec!r}: draw={seed:g} is not a seed (0, 1, …)")
+        base = _drawn(base, int(seed))
     ball = replace(base, name=spec, **out)
     check(ball)
     return ball
@@ -214,7 +241,7 @@ def resolve(spec: str) -> Ball:
     if spec in BALLS:
         return BALLS[spec]
     head, sep, rest = spec.partition(":")
-    if sep and head == "rand":
+    if sep and head == RAND:
         try:
             return sample_ball(int(rest))
         except ValueError as e:
@@ -224,9 +251,17 @@ def resolve(spec: str) -> Ball:
     raise ValueError(f"ball {spec!r}: one of {list(BALLS)}, rand:<seed>, or <name>:field=value[,..]")
 
 
+def of_run(truth: str, seed: int) -> str:
+    """The spec of the ball on the plate in run `seed` of a study: another unknown ball each run for `rand`, another draw of a ball of which OWN
+    knows more than one number for its plain name; any other spec is the same ball in every run."""
+    if truth == RAND:
+        return f"{RAND}:{seed}"
+    return f"{truth}:draw={seed}" if truth in OWN else truth
+
+
 def is_unknown(spec: str) -> bool:
     """True when the spec is not a plain name of BALLS (a hub's belief is a name; a truth may be any spec)."""
     return spec not in BALLS
 
 
-__all__ = ["RANGES", "Range", "check", "is_unknown", "resolve", "sample_ball"]
+__all__ = ["OWN", "RAND", "RANGES", "Range", "check", "is_unknown", "of_run", "resolve", "sample_ball"]

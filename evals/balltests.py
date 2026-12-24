@@ -41,17 +41,34 @@ from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
 from core import paths, procpool
 from core.rig import rig_of
-from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
 from evals.scenarios import run
 from host.base.balljudge import judge, said
 from host.base.ballmarks import precision, precision_said
 from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
-from hw.ballsample import is_unknown, resolve
+from hw.ballsample import RAND, Range, is_unknown, of_run, resolve
 from hw.camera import CameraSpec
 from space.cores import count, workers
 
-RAND = "rand"  # the `truth` of a ladder with an unknown ball a seed
+# the REAL machine a simulated run stands in for, as it was measured: a run draws its own from these
+MACHINE = {
+    "roll_deg": Range(
+        1.1,
+        2.1,
+        "MEASURED, REAL: the lean the plate settled at under a ball at rest, 17 runs of 12-25 (tapes b1225i), 76 rests: roll -1.1 to -2.1, the run's mean",
+    ),
+    "pitch_deg": Range(-0.9, 0.6, "MEASURED with roll_deg: pitch 0.9 to -0.6"),
+    "latency_ms": Range(
+        24.0,
+        26.0,
+        "MEASURED, REAL: exposure to the host, 24.6 to 25.1 the median of each of 20 runs of 12-25, 95 % of the frames under 26.3 at the most",
+    ),
+    "noise_px": Range(
+        0.04,
+        0.15,
+        "MEASURED, REAL: the sightings of a ball at rest scatter by 0.014 to 0.046 mm in 39 of the 40 axes of 20 runs of 12-25, 0.089 in the last (0.33 mm a px)",
+    ),
+}
 VOIDS_MAX = 3  # void runs in one level: the camera, not the law, is what has to be looked at
 
 Verdict = dict[str, Any]
@@ -59,10 +76,11 @@ Runs = Callable[[str, list[int], int], Iterable[Verdict]]  # (test, seeds, attem
 
 
 def draw(seed: int, attempt: int = 0) -> tuple[list[float], CameraSpec]:
-    """A simulated run's hidden level error (deg) and camera, from its seed alone (a shard or a rerun draws the same)."""
+    """A simulated run's hidden level error (deg) and camera (MACHINE), from its seed alone (a shard or a rerun draws the same)."""
     rng = np.random.default_rng([seed, 1, attempt])
-    level = rng.uniform(-LEVEL, LEVEL, 2).round(3).tolist()
-    return level, CameraSpec(latency=float(rng.uniform(*LATENCY_MS)) / 1000, noise_px=float(rng.uniform(*NOISE_PX)))
+    m = {name: r.draw(rng) for name, r in MACHINE.items()}
+    level = [round(m["roll_deg"], 3), round(m["pitch_deg"], 3)]
+    return level, CameraSpec(latency=m["latency_ms"] / 1000, noise_px=m["noise_px"])
 
 
 def describe(b: Ball) -> dict[str, float]:
@@ -72,6 +90,7 @@ def describe(b: Ball) -> dict[str, float]:
         "mass_g": round(b.mass * 1e3, 1),
         "k": round(b.k, 3),
         "breakaway_deg": round(math.degrees(math.atan(b.breakaway / b.radius)), 2),
+        "uneven_deg": round(math.degrees(math.atan(b.relief)), 2),
         "mu": round(b.mu, 2),
     }
 
@@ -88,7 +107,7 @@ class Machine:
     prov: dict[str, Any]
 
     def spec(self, seed: int) -> str:
-        return f"{RAND}:{seed}" if self.truth == RAND else self.truth
+        return of_run(self.truth, seed)
 
     def runs(self, ex: Executor) -> Runs:
         return lambda test, some, attempt: ex.map(partial(self.run, test, attempt), some)

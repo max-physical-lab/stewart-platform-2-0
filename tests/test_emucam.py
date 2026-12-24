@@ -14,7 +14,7 @@ import pytest
 from hw.ball import BALLS, BENCH
 from hw.camera import Camera
 from plant.plant import ASSETS
-from hw.camera import CameraSpec
+from hw.camera import CameraSpec, ball_stream
 from host.emu.camwire import TRUTH
 from host.emu.process import launch
 from tests.emufix import SCALE
@@ -64,7 +64,7 @@ def test_pixels_back_project_to_the_true_ball(rows):
 
 
 def test_ready_is_the_latency_after_the_exposure(rows):
-    """A row's ready is the model's (exposure + CameraSpec.latency); when the host has it (+ up to a chunk, the clock's
+    """A row's ready is the model's (exposure + ball_stream's latency); when the host has it (+ up to a chunk, the clock's
     mapping) is the host half's measure (tests/test_real_camera_fault_emu.py)."""
     lat = rows[:, 1] - rows[:, 0]
-    np.testing.assert_allclose(lat, CameraSpec().latency, atol=1e-9)
+    np.testing.assert_allclose(lat, ball_stream().latency, atol=1e-9)
