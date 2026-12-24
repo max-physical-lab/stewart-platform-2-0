@@ -130,6 +130,7 @@ class Verb:
     stop_now: bool = False  # a Stop: on its own thread at once, even while the command thread waits on a certification (host/served/reallive.py)
     stop: bool = False  # a stop for the page (hello `stop`): every page may send it and the gate never locks it (DV8); a stop is free and paused-ok
     only_ends: tuple = ()  # it starts nothing, and ends motion, drive power or the use of the machine: ("*",) the whole row, (arg,) when it gives that argument, (arg, values) with those values of it. Such a command outlives its page and its wait (`only_ends` below)
+    unled: tuple = ()  # (arg,): given that argument it moves nothing and only says what the hold does next, so it takes no lease: a live one refuses it as ever, a free or lapsed one stays as it is (`unled` below)
     drives: bool = False  # dropped when an urgent one comes after it (type-level)
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
@@ -159,6 +160,9 @@ class Verb:
         assert not self.only_ends or (
             self.lease == "lease" and (self.only_ends == ("*",) or self.only_ends[0] in {a.name for a in self.args})
         ), f"{self.name}: only_ends is a leased row's ({self.only_ends!r}: '*', or one of its arguments and its values)"
+        assert not self.unled or (self.lease == "lease" and set(self.unled) <= {a.name for a in self.args}), (
+            f"{self.name}: unled is a leased row's ({self.unled!r}: its arguments)"
+        )
         assert not self.observe or (self.lease == "free" and not (self.drives or self.stop or self.urgent)), (
             f"{self.name}: a read is free and moves nothing"
         )
@@ -227,6 +231,13 @@ def only_ends(msg) -> bool:
         return False
     name, *values = v.only_ends
     return name in msg and (not values or msg[name] in values[0])
+
+
+def unled(msg) -> bool:
+    """Whether this command takes no lease (the row's `unled`). Whoever takes the lease has the machine, and the idle park's own move stops for them
+    (host/served/idlepark.py `_working`), so a command that has no use for the machine must not take it."""
+    v = find(msg)
+    return v is not None and any(name in msg for name in v.unled)
 
 
 Handler = Callable[[Any, Any, dict], None]  # (live, page, msg): one admitted command; ValueError: refused
