@@ -18,7 +18,7 @@ from kin.tilt import lean
 LAWS = {"today": "", "step1": "2,74.3,0.2"}
 
 
-def read(file, test):
+def read(file, test, keep):
     run, doc = RunLog.read_tape(file)
     end = doc.end or {}
     ev = Counter(e.get("what") for e in doc.events if e.get("type") == "log")
@@ -32,6 +32,8 @@ def read(file, test):
     qd = np.diff(q, axis=0)[good] / dt[good, None]
     tv = np.hypot(*(np.diff(sp[:, 3:5], axis=0)[good] / dt[good, None]).T)
     tt = t[1:][good]
+    off = (doc.header.get("ball") or {}).get("off") or ((doc.header.get("meta") or {}).get("ball") or {}).get("off") or []
+    np.savez_compressed(keep, t=t[::4].astype(np.float64), pose=sp[::4, 3:5].astype(np.float32), ball=np.asarray(off, float).reshape(len(off), -1) if off else np.zeros((0, 3)))
     w = (tt > tt[-1] - 14) & (tt < tt[-1] - 4) if len(tt) else []
     return {"ended": end.get("ended"), "events": dict(ev), "tilt_v": [float(np.sqrt(np.mean(tv**2))), float(np.percentile(tv, 99)), float(tv.max())],
             "crank_v": [float(np.sqrt(np.mean(qd**2))), float(np.abs(qd).max())], "clip_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.985 * 74.3)), "near_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.9 * 74.3)), "crank_v_mid": float(np.sqrt(np.mean(qd[w] ** 2))) if test == "R" else None,
@@ -45,7 +47,8 @@ def main():
     ap.add_argument("--scale", type=float, default=0.5)
     ap.add_argument("-o", required=True)
     a = ap.parse_args()
-    if nums := LAWS.get(a.law, a.law):
+    nums, _, ctl = a.law.partition("|")
+    if nums := LAWS.get(nums, nums):
         os.environ["TILT_LAB"] = nums
     build_daemon()
     seed = int(a.seed)
@@ -61,13 +64,13 @@ def main():
             try:
                 told(hub, "sim", "place", "xy=0,0")
                 words = ["--secs", "20"] if test == "R" else ["--test", test, "--seed", str(seed)]
-                said = hub.cli("mode", "balance", *words, "--record", name, timeout=400)
+                said = hub.cli("mode", "balance", *words, "--record", name, *(["--ctl", ctl] if ctl else []), timeout=400)
                 res = said.get("result") or {}
                 trial = res.get("trial") or {}
                 v = trial.get("test") or {}
                 row |= {"said": {k: x for k, x in v.items() if k not in ("checks",)}, "err": said.get("error"), "limits": res.get("limits") or trial.get("limits")}
                 file = tape_file(name, hub.state_dir / "tapes")
-                row |= read(file, test) if file.is_file() else {"error": "no recording"}
+                row |= read(file, test, f"{os.path.dirname(a.o)}/{a.law.replace(chr(124), chr(43))}-{test}-{a.truth}-{seed}") if file.is_file() else {"error": "no recording"}
             except (RuntimeError, TimeoutError, OSError, ValueError, KeyError) as e:
                 row["error"] = f"{type(e).__name__}: {e}"[:400]
             out.write(json.dumps(row, default=float) + "\n")
