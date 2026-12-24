@@ -12,7 +12,7 @@ import pytest
 
 from host.base.clock import Clock
 from host.base.linkvocab import Status
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import JOURNAL_LATE, SETPOINT_MOVED, Refused
 from host.cal import calhist
 from host.client import cli
 from host.contract import verbs
@@ -115,7 +115,7 @@ def test_an_intent_the_journal_cannot_save_refuses_the_move_before_its_install_n
         _move(live)
     assert "job journal" in str(e.value) and str(tmp_path / "file" / "jobs.jsonl") in str(e.value)
     refusal = verbs.refusal({"type": "move"}, str(e.value), 1, "real")
-    assert refusal["code"] == "journal_unsaved" and "nothing was sent" in refusal["message"]
+    assert refusal["code"] == e.value.code == "journal_unsaved" and "nothing was sent" in refusal["message"]
     record = live.jobs.record(_id(e.value))
     assert record["status"] == "not_sent" and all("unsaved" in r for r in record["evidence"])
     assert not [m for m in told if m["type"] == "planned"]
@@ -153,6 +153,7 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
     j = jobs.Journal(tmp_path / "jobs.jsonl")
     with pytest.raises(jobs.JobRefused, match="not done within 0.05 s") as e:
         _intent(j)
+    assert e.value.code == JOURNAL_LATE  # (a disk that has not answered: #1944)
     assert not (tmp_path / "jobs.jsonl").exists()  # (refused while the disk was still wedged)
     gate.set()
     deadline = time.monotonic() + 5.0

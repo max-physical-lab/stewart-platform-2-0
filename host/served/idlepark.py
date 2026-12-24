@@ -27,7 +27,7 @@ from functools import partial
 from pathlib import Path
 
 from core import durable
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import PASSING, Refused
 from host.session import leasing
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
@@ -45,8 +45,8 @@ LEFT_PAUSED = "a script stood paused with nobody at it: the idle park winds it d
 
 
 def _passes(e: Exception) -> bool:
-    """Whether what refused a park passes by itself: the machine moved, or was not seen at rest, or the certify worker was stuck (it is restarted)."""
-    return isinstance(e, CertifyTimeout) or (isinstance(e, Refused) and e.code == SETPOINT_MOVED)
+    """Whether what refused a park passes by itself (host/base/refused.py PASSING), or the certify worker was stuck (it is restarted)."""
+    return isinstance(e, CertifyTimeout) or (isinstance(e, Refused) and e.code in PASSING)
 
 
 def _paused(mode) -> bool:
