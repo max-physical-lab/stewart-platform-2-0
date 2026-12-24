@@ -2,11 +2,12 @@
 that say where they come from; a spec is the text a flag, an env var and a hub verb carry."""
 
 import math
+from dataclasses import replace
 
 import pytest
 
 from hw.ball import BALLS
-from hw.ballsample import RANGES, check, is_unknown, resolve, sample_ball
+from hw.ballsample import OWN, RANGES, check, is_unknown, of_run, resolve, sample_ball
 
 SEEDS = range(400)
 
@@ -78,6 +79,24 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
         assert resolve(f"{one}:mass=0.04").breakaway == BALLS[one].roll
 
 
+def test_the_bench_ball_of_a_study_is_the_bench_ball_with_its_unevenness_drawn_a_run():
+    own, tennis = OWN["tennis"]["relief_deg"], BALLS["tennis"]
+    balls = [resolve(of_run("tennis", s)) for s in range(40)]
+    deg = [math.degrees(math.atan(b.relief)) for b in balls]
+    assert own.lo <= min(deg) < own.lo + 0.2 * (own.hi - own.lo) and own.hi - 0.2 * (own.hi - own.lo) < max(deg) <= own.hi
+    assert own.lo < math.degrees(math.atan(tennis.relief)) < own.hi and "MEASURED" in own.origin
+    assert len({b.relief_seed for b in balls}) == 40, "another place of its surface under it every time"
+    for b in balls:
+        assert replace(b, name="tennis", relief=tennis.relief, relief_seed=tennis.relief_seed) == tennis
+    assert resolve("tennis:draw=7") == resolve(of_run("tennis", 7)) and resolve("tennis:draw=7,relief=0").relief == 0
+
+
+@pytest.mark.parametrize("spec", ["tennis:relief=0", "golf", "rand:3"])
+def test_a_ball_named_whole_is_the_same_in_every_run_of_a_study(spec):
+    assert of_run(spec, 0) == of_run(spec, 5) == spec
+    assert of_run("rand", 5) == "rand:5"
+
+
 @pytest.mark.parametrize(
     "spec, why",
     [
@@ -93,6 +112,9 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
         ("tennis:relief=-0.01", "relief"),
         ("tennis:relief_len=0", "relief_len"),
         ("tennis:prompt=1.5", "prompt"),
+        ("tennis:draw=1.5", "not a seed"),
+        ("tennis:draw=-1", "not a seed"),
+        ("golf:draw=1", "nothing of golf was measured"),
     ],
 )
 def test_a_spec_that_is_not_a_physical_ball_is_refused_with_why(spec: str, why: str):
