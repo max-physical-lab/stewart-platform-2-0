@@ -302,6 +302,7 @@ def record(live, page, msg: dict) -> None:
             "`routines list` names the saved ones, /script.html plans them)"
         )
     loaded = routinerun.resolve(msg)
+    realscripts.refuse_running(live)  # (before the name: another name would not start it either)
     if (
         live.recs.session_rec is not None and not realsessionrec.auto(live.recs.session_rec) and not msg.get("record")
     ):  # a session recording is on: its tape holds this run (one bundle, never two taps: refuse_second_tap); the automatic one gives the run its own
@@ -314,8 +315,12 @@ def record(live, page, msg: dict) -> None:
         "machine": str(spec),
         **leasing.owner_meta(live, page),
     }  # (the rate: ServedRecording.attach)
+    taken = live.recs.names()
     rec = realrecord.ServedRecording(
-        msg.get("record") or routinerun.run_name(loaded.name), f"{spec} machine: {loaded.script().label}", meta
+        msg.get("record") or routinerun.run_name(loaded.name, taken=taken),
+        f"{spec} machine: {loaded.script().label}",
+        meta,
+        taken=taken,
     )
     realmodes.refuse_second_tap(live, rec)  # (drive checks it again under the tick's lock)
     realscripts.start(live, page, loaded, rec)

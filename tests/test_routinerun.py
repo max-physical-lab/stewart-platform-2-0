@@ -122,6 +122,7 @@ def test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number(t
     realrecord.doc_path(f"{a}-2").parent.mkdir(parents=True)
     realrecord.doc_path(f"{a}-2").write_text("{}")
     assert routinerun.run_name("wobble", 1_000_000) == f"{a}-3"
+    assert routinerun.run_name("wobble", 1_000_000, {f"{a}-3"}) == f"{a}-4"  # (being taken or written: no file yet)
     from core import paths
 
     assert paths.RECORD_NAME.fullmatch(routinerun.run_name("x" * 40, 0) + "-99")  # (every name it makes is a record's)

@@ -183,6 +183,7 @@ def start(live, page, msg: dict) -> None:
             video_s=min(
                 p.request.secs + balltests.START_S + 30.0, 600.0
             ),  # a trial is filmed: a test's start, the trial and a margin (camd ends a video at 600 s at most)
+            taken=live.recs.names(),
         )
         if p.request.record is not None
         else None
