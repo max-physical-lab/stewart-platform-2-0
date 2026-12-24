@@ -1,5 +1,6 @@
 //! LAB (never merged): the streams of `tsl/gen.py` through the engine, and what the board, the belts and the drives see of them.
 #![allow(clippy::unwrap_used, clippy::all, clippy::pedantic)]
+#![recursion_limit = "512"]
 use sp2_core::LEGS;
 use sp2_core::engine::{ControlEngine, EngineCmd, TickInput, TiltRegion};
 use sp2_core::kin::rot::rpy_matrix;
