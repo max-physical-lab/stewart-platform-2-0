@@ -1,0 +1,72 @@
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `release` profile [optimized] target(s) in 4.11s
+     Running tests/command_age.rs (rtcore/target/release/build/sp2-core/2582f8a3b82e1bb4/out/command_age-2582f8a3b82e1bb4)
+
+running 3 tests
+test a_machine_off_and_on_again_holds_no_expired_stream ... ok
+test the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_command ... ok
+test a_balance_follows_the_newest_command_in_its_cone_and_an_older_one_only_off_it ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/cone_ball.rs (rtcore/target/release/build/sp2-core/0c942a1b47aff27a/out/cone_ball-0c942a1b47aff27a)
+
+running 4 tests
+test the_stream_that_once_left_the_ball_stays_in_it ... ok
+test eight_edge_patterns_stay_in_the_ball ... ok
+test targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball ... ok
+test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.87s
+
+     Running tests/region_ends.rs (rtcore/target/release/build/sp2-core/3f0272e13bf9912a/out/region_ends-3f0272e13bf9912a)
+
+running 4 tests
+test a_stream_that_starts_during_the_brake_goes_on_from_its_speed ... ok
+test a_region_ended_in_motion_leaves_the_chain ... ok
+test a_balance_goes_on_in_its_cone_after_a_pause ... ok
+test a_region_does_not_outlive_its_stream ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.85s
+
+     Running tests/trim_ramp.rs (rtcore/target/release/build/sp2-core/a7d481996d420e7f/out/trim_ramp-a7d481996d420e7f)
+
+running 5 tests
+test a_gap_moves_the_trim_and_the_switch_as_the_longest_tick_does ... ok
+test the_trim_and_the_switch_go_on_by_the_time_that_passed ... ok
+test the_ramp_does_not_pass_a_target_that_stays ... ok
+test the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps ... ok
+test a_trim_that_moves_under_a_balance_stays_in_its_share ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.10s
+
+     Running tests/tube_follow.rs (rtcore/target/release/build/sp2-core/de10fdd74dde0c90/out/tube_follow-de10fdd74dde0c90)
+
+running 9 tests
+test a_chord_is_not_taken_while_the_filter_carries_speed_across_it ... ok
+test a_straight_stream_is_aimed_at_its_latest_target ... ok
+test a_brake_on_a_stale_stream_stays_on_the_chord ... ok
+test corner_streams_stay_inside_the_ball ... ok
+test the_corners_are_sharp_enough_to_leave_the_ball_without_the_tube ... ok
+test the_tube_counts_ticks_outside_and_tells_each_excursion_once ... ok
+test the_engine_follows_a_corner_inside_the_tube ... ok
+test a_reversal_of_all_axes_stays_on_the_certified_line_without_a_stall ... ok
+test a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.44s
+
+     Running tests/tube_region.rs (rtcore/target/release/build/sp2-core/e086f365e169866c/out/tube_region-e086f365e169866c)
+
+running 7 tests
+test a_balance_enters_and_leaves_its_region_without_a_jump ... ok
+test the_region_s_distance_bounds_the_distance_to_a_certified_pose ... ok
+test the_tube_counts_against_the_region_while_it_is_in_force ... ok
+test a_brake_of_a_balance_stays_on_the_cone ... ok
+test the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing ... ok
+test a_real_balance_stream_is_followed_without_falling_behind ... ok
+test a_stream_that_takes_over_in_motion_stays_within_the_budget_off_the_cone ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+
