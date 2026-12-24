@@ -446,7 +446,7 @@ def swing_case(b: Bench, event: str, az_deg: float, phase: str) -> dict:
         def unplugged():
             raise OSError("camera unplugged")
 
-        b.s.runner.sensor.sensor.update = unplugged
+        at_fire = lambda: setattr(b.s.runner.sensor.sensor, "update", unplugged)  # noqa: E731
     SW.arm(math.radians(az_deg), phase, at_fire)
     refused = None
     if event == "secs":
