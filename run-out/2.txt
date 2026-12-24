@@ -1,0 +1,58 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:22:34.614+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+enable refused: not while the pose is unknown: the crank angles have no platform pose
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 633, in drive
+    row = natural_case(b, x, int(y)) if kind == "natural" else swing_case(b, kind, float(x), y)
+                                                               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 429, in swing_case
+    b.ready()
+    ~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/life.py", line 340, in ready
+    assert self.s.status().state == "on", (self.s.status().state, self.s.status().fault)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('fault', 'legs [2]: no reply 3× 150 ms (§6)')
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
