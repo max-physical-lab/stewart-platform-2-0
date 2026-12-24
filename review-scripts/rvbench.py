@@ -70,11 +70,46 @@ def plan_fair(pos, vel, acc, target, a_max, j_max, v_max):
     return pointplan.PointPlan(traj)
 
 
+class Line:
+    """A one-dimensional way along the segment from the ball to the target, read as control/pointplan.py PointPlan is."""
+
+    def __init__(self, traj, p0, d):
+        self.traj, self.p0, self.d, self.duration = traj, p0, d, float(traj.duration)
+
+    def at(self, t: float):
+        p, v, a = self.traj.at_time(min(max(t, 0.0), self.duration))
+        return self.p0 + p[0] * self.d, v[0] * self.d, a[0] * self.d
+
+
+def plan_line(pos, vel, acc, target, a_max, j_max, v_max):
+    """The fix issue 1911 names, as its text says it: the straight segment from the ball to the target, in one dimension with the whole limits;
+    of the start's speed and acceleration only what points at the target (the rest is the feedback's)."""
+    from ruckig import InputParameter, Result, Ruckig, RuckigError, Trajectory
+
+    pos, target = np.asarray(pos, float), np.asarray(target, float)
+    n = float(np.hypot(*(target - pos)))
+    d = (target - pos) / n if n > 1e-9 else np.array([1.0, 0.0])
+    inp = InputParameter(1)
+    inp.current_position, inp.current_velocity, inp.current_acceleration = [0.0], [max(0.0, float(vel @ d))], [max(0.0, float(acc @ d))]
+    inp.target_position, inp.target_velocity, inp.target_acceleration = [n], [0.0], [0.0]
+    inp.max_velocity, inp.max_acceleration, inp.max_jerk = [v_max], [a_max], [j_max]
+    traj = Trajectory(1)
+    plans["n"] += 1
+    try:
+        ok = Ruckig(1).calculate(inp, traj) in (Result.Working, Result.Finished)
+    except (RuckigError, ValueError):
+        ok = False
+    if not ok:
+        plans["none"] += 1
+        return None
+    return Line(traj, pos.copy(), d)
+
+
 @dataclass(frozen=True)
 class Variant:
     """One bench setting; every field but the one under test stays at its default."""
 
-    way: str = "fair"  # fair | shares (the branch's own) | none (the target steps: spec.plan 0)
+    way: str = "fair"  # fair | shares (the branch's own) | line (issue 1911's fix as its text says it) | none (the target steps: spec.plan 0)
     ctl: dict = field(default_factory=dict)  # ControlSpec overrides
     kf: dict = field(default_factory=dict)  # KFSpec overrides
     est: str = "kf"  # kf | truth (the plant's position and velocity, the filter's bias) | truth0 (the same, bias 0)
@@ -89,6 +124,7 @@ class Variant:
     rt: str = ""  # the daemon between host and plate: "" none | "engine" (rtcore's own, review-scripts/rtbridge)
     hz: int = 0  # the law's ticks a second (0: the host's 800; the served host's loop: 200 at most, REAL streams 120)
     guard: float = 0.0  # mm: a way that itself goes farther out than this is not walked (the law steps, as where `plan()` finds none; 0: off)
+    strict: float = 0.0  # mm: a way that goes farther than this from the segment between its start and the target is not walked (0: off)
     edge: str = ""  # while the estimate is 118 mm out or more: "noway" the way is dropped | "bias0" the law reads bias 0 | "both"
     a0: str = ""  # the acceleration a way starts from: "" the law's own (tilt + bias) | "tilt" (without the bias)
     lite: bool = False  # the light plant (lite.py): exploring only
@@ -98,6 +134,18 @@ class Variant:
 def _peak(way) -> float:
     """mm: how far from the middle a way goes."""
     return max(float(np.hypot(*way.at(x)[0])) for x in np.linspace(0, way.duration, 60))
+
+
+def _strays(way, p0, p1) -> float:
+    """mm: how far a way goes from the segment between p0 and p1 (sideways, or past either end)."""
+    d = np.asarray(p1, float) - p0
+    n2 = float(d @ d)
+    out = 0.0
+    for x in np.linspace(0, way.duration, 60):
+        q = way.at(x)[0] - p0
+        s = min(1.0, max(0.0, float(q @ d) / n2)) if n2 > 1e-12 else 0.0
+        out = max(out, float(np.hypot(*(q - s * d))))
+    return out
 
 
 class Probe(Balancer):
@@ -115,6 +163,8 @@ class Probe(Balancer):
         due = self.way_due
         super()._way(t, est if self.v.a0 != "tilt" else {**est, "bias": np.zeros(2)})
         if due and self.v.guard and self.way is not None and _peak(self.way) > self.v.guard:
+            self.way = None
+        if due and self.v.strict and self.way is not None and _strays(self.way, est["pos"], self.r) > self.v.strict:
             self.way = None
 
     def rate_at(self, a_norm, h):
@@ -297,7 +347,7 @@ def setup_lite(ball: str, v: Variant, seed: int, level, camera: CameraSpec | Non
 
 def setup(ball: str, v: Variant, seed: int, level=(0.0, 0.0), camera: CameraSpec | None = None):
     """(trial, law, plant): evals/scenarios.py run's trial, warmed up with no ball."""
-    balancer.plan = {"fair": plan_fair, "none": plan_fair, "shares": _plan_own}[v.way]
+    balancer.plan = {"fair": plan_fair, "none": plan_fair, "shares": _plan_own, "line": plan_line}[v.way]
     if v.lite:
         return setup_lite(ball, v, seed, level, camera)
     nominal = BALLS[ball]
@@ -366,7 +416,13 @@ def chain(job: dict) -> dict:
     n, first, radii = job.get("n", 4), job.get("first", 0), tuple(job.get("radii", RADII))
     kind = job.get("kind", "out")
     t_wall = time.time()
-    trial, law, p = setup(ball, v, seed, job.get("level", (0.0, 0.0)), CameraSpec(**job["cam"]) if job.get("cam") else None)
+    level, cam = job.get("level", (0.0, 0.0)), CameraSpec(**job["cam"]) if job.get("cam") else None
+    if job.get("swap"):  # an unknown ball, level error and camera a run (evals/randomballs.py's draws), the host believing `ball`
+        from evals.randomballs import draw
+
+        v = replace(v, truth=f"rand:{seed}" if job["swap"] == "rand" else job["swap"])
+        level, cam = draw(seed)
+    trial, law, p = setup(ball, v, seed, level, cam)
     t0 = p.t
     p.place_ball((0, 0))
     out_s, every = job.get("out", OUT_S), job.get("every", EVERY_S)

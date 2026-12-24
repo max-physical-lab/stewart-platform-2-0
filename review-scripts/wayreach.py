@@ -11,7 +11,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).res
 
 import numpy as np
 
-from rvbench import _plan_own, plan_fair
+from rvbench import _plan_own, plan_fair, plan_line
 
 A, J, V = 0.5 * 2288.7, 0.4 * 4699.0, 1000.0  # ControlSpec.plan x a_cap, .plan_jerk x w_cap, .plan_v (tennis, bound to this rig's crank)
 
@@ -32,6 +32,12 @@ if __name__ == "__main__":
     print("ball at rest, `a0` (tilt + bias) along x and target the middle: peak radius mm, duration s")
     for a0 in (200, 400, 600, 800, 1000, 1500, 2000, 2288):
         print(a0, *(f"from {p0[0]}: fair {peak(plan_fair, p0, (0, 0), (a0, 0))} whole rate {peak(plan_fair, p0, (0, 0), (a0, 0), k=(2, 2.5))}" for p0 in ((0, 0), (-60, 0))))
+    real = (-73, -3), (15, 6), (613, -298)  # REAL trial n at 27.89 s (issue 1911), with that ball's limits
+    lim = (0.5 * 2113.8 / A, 0.4 * 5078 / J)
+    print("REAL trial n's start: own", peak(_plan_own, *real, k=lim), "fair", peak(plan_fair, *real, k=lim), "line", peak(plan_line, *real, k=lim))
+    print("the line way, target the middle, ball at rest `p0` out with `a0` toward it: how far past the middle it goes (mm)")
+    for p0 in (20, 40, 60, 80):
+        print(p0, {a0: round(max(-float(w.at(t)[0][0]) for t in np.linspace(0, w.duration, 200))) for a0 in (400, 600, 800, 1000, 1500, 2000) if (w := plan_line(np.array([p0, 0.0]), np.zeros(2), np.array([-a0, 0.0]), np.zeros(2), A, J, V))})
     print("the pattern: the ball on its way out (planned at rest in the middle) when the target comes back `out` s later; the least extra")
     print("acceleration (mm/s2) in the start the return is planned from, over 24 directions, that takes that way to 125 mm; extra speed (mm/s) alike")
     dirs = [np.array([math.cos(a), math.sin(a)]) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
