@@ -3,11 +3,14 @@ a level plate whatever it was doing (#1923). The ball rolls on the pose the Bala
 
 from __future__ import annotations
 
+import dataclasses
 import math
+import types
 
 import numpy as np
 import pytest
 
+from control import reference
 from control.balancer import Balancer, ControlSpec
 from control.balltests import (
     BACK_MM,
@@ -26,7 +29,7 @@ from control.estimator import ball_accel
 from evals import scenarios
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
-from host.session.ballplay import Play
+from host.session.ballplay import Play, check
 from host.session.modes import END_S, Balance
 
 from tests.livestub import host_stub
@@ -106,6 +109,38 @@ def test_the_orders_come_at_their_times_once_the_ball_has_rested_at_home(rig_jso
     assert [o[1:] for o in orders] == [m[1:] for m in p.targets[: len(orders)]] and len(orders) >= 3
     assert max(abs(o[0] - t0 - m[0]) for o, m in zip(orders, p.targets, strict=False)) <= DT + 1e-9
     assert tuple(b.law.r) == orders[-1][1:]
+
+
+def test_a_path_begins_when_the_ball_has_rested_at_home_and_the_ball_follows_it_home_again(rig_json):
+    b = Bench(rig_json, xy=(70.0, 0.0))
+    p = program("F3", 0)
+    assert p.path is not None
+    told = played(b, p)
+    b.run(10.0, lambda: bool(told))
+    assert b.law.path is p.path and len(told) == 1 and 0.5 < (t0 := told[0][1]) < 3.0
+    b.run(p.secs + 0.1)
+    t, *xy, _ = np.array([row for row in b.track if row[0] >= t0]).T
+    off = np.hypot(*(np.array(xy).T - p.path.at(t - t0)[0]).T)
+    assert off[t > t0 + 1.0].max() < 5.0 and told == [("start", t0)]
+    assert b.law.path is None and off[-1] < 2.0
+
+
+def test_a_program_the_law_may_not_run_is_refused_with_the_numbers(rig_json):
+    law, p = Bench(rig_json).law, program("F6", 0)
+    check(program("G4", 0), law)
+    check(p, law)
+    fast = dataclasses.replace(p, path=reference.path("circle", 60.0, 1.0, 3.0, 24.0))
+    with pytest.raises(ValueError, match=r"test F6: the path asks \d+ mm/s² of acceleration, more than the tilt cap"):
+        check(fast, law)
+    far = dataclasses.replace(p, path=reference.path("circle", 101.0, 9.0, 3.0, 24.0))
+    with pytest.raises(ValueError, match=r"test F6: the path asks 101 mm from the centre, past the reach \(100\)"):
+        check(far, law)
+    with pytest.raises(ValueError, match="test G1: this Balance takes no target"):
+        check(program("G1", 0), lambda t, est: np.zeros(6))
+    aims = types.SimpleNamespace(r=np.zeros(2), set_target=print, check_path=print, set_path=print)
+    check(program("G1", 0), aims)
+    with pytest.raises(ValueError, match="test H1: this Balance takes no push"):
+        check(program("H1", 0), aims)
 
 
 def test_a_ball_that_never_comes_home_starts_nothing(rig_json):

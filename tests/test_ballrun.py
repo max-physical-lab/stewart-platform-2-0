@@ -7,12 +7,14 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from bench import ballplots
 from bench.ballrun import (
     ball_frames,
     camera_tau,
     ended_at,
     goal_steps,
     goals_at,
+    goals_of,
     outside_force,
     placed,
     pooled,
@@ -83,6 +85,35 @@ def test_the_pushes_a_test_made_are_read_from_its_tape():
     assert "push 1 was not made" in judged(meta, t + 100.0, xy)["void"]
     line = {"type": "log", "what": "push", "t": 3.0, "fields": {"vx": 30.0, "vy": -40.0}}
     assert pushed([line, {**line, "what": "target"}]) == [(3.0, 50.0)]
+
+
+def test_a_path_is_what_the_ball_of_its_tape_was_asked(tmp_path):
+    p = program("F5", 3)
+    assert p.path is not None
+    t = np.arange(0.0, p.secs, 0.01)
+    ball = p.path.at(t - 0.05)[0]
+    ball[1200] += (0.0, 20.0)  # (one moment farther off than any other)
+    meta = kept(p, np.column_stack([t, ball]))
+    got = judged(meta, t + 100.0, ball)
+    assert got["ok"] and got["path"]["lag_ms"] == 50 and got["path"]["at_s"] == 12.0 and got["said"] == got["hub_said"]
+    host = np.arange(98.0, 127.0, 0.01)  # (the start before the program, and the plate going level after it)
+    goals = goals_of(meta, host, [])
+    assert (
+        np.allclose(goals, p.path.at(host - 100.0)[0])
+        and not goals[host < 100.0].any()
+        and not goals[host > 124.0].any()
+    )
+    assert not goals_of({**meta, "t0": None}, host, []).any(), "a path that never began asked nothing"
+    home = goals_of(meta, host, [(110.0, 0.0, 0.0)])
+    assert np.array_equal(home[host < 110.0], goals[host < 110.0]) and not home[host > 110.0].any(), (
+        "taken home, it is off the path"
+    )
+    marks = [(103.0, 5.0, 6.0)]
+    assert np.array_equal(goals_of(kept(program("G1", 0), np.zeros((9, 3))), host, marks), goals_at(host, marks))
+    ballplots.followed(p.path.at(t - 0.05)[0], p.path.at(t)[0], tmp_path / "path.png")
+    assert (tmp_path / "path.png").stat().st_size > 10_000
+    tests = pooled([{"test": got, "rail": got["rail"], "seen_pct": 100.0, "detector_jumps": 0}])["tests"]
+    assert tests["F5"]["path"]["lag_ms"] == {"median": 50.0, "max": 50}
 
 
 def test_a_test_that_never_began_is_void_on_its_tape_too():
