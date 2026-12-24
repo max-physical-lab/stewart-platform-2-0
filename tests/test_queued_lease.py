@@ -18,7 +18,7 @@ from host.session import holding, leasing
 from host.session.host import Hold
 from tests.livestub import real_live, session_stub
 from tests.manualclock import ManualClock
-from tests.realws import SlowEnable, claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
+from tests.realws import SlowEnable, claimed_ws, emu_server, enable_on, frame_where, next_msg, rested, run, until
 
 LONG = {"type": "fw", "action": "log"}
 ENABLE = {"type": "power", "action": "enable"}
@@ -310,7 +310,7 @@ async def _long_command_running(monkeypatch):
     long = Long(monkeypatch)
     async with emu_server(booted=True) as (c, hub, live):
         a, me = await claimed_ws(c, hub)
-        await frame_where(a, lambda f: f["host"]["power"]["state"] == "stopped" and not f["power_can"]["enable"])
+        await frame_where(a, rested())
         live.idle.pin(leasing.RAN_OUT)
         power = SlowEnable(live.session.machine)
         try:
