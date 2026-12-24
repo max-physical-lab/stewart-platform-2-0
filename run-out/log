@@ -1,0 +1,12 @@
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+killed | free toward a target 0.75 mm off the cone | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | curvature 3 % -> 0 | engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | a speed looked at 2.5 ms ahead | engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed
+killed | the gains at the cap alone | engine::region::tests::the_gains_are_those_of_the_whole_cone_or_none
+killed | the stop from the speed before the step | engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one
+killed | no room check on ticks over 20 ms | targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+killed | AIM_MM 0.75 -> 1.5 mm | a_region_ended_in_motion_leaves_the_chain
+killed | the trim lands without a look at its speed | the_ramp_does_not_pass_a_target_that_stays
