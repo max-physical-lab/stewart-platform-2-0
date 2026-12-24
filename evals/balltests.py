@@ -42,7 +42,7 @@ from core.rig import rig_of
 from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
 from evals.scenarios import run
 from host.base.balljudge import judge, said
-from host.base.tracking import rail_score, step_totals
+from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import resolve
 from hw.camera import CameraSpec
@@ -115,8 +115,8 @@ class Machine:
 
 
 def raw(p: balltests.Program, log: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any] | None:
-    """The run's program as the scorecard's raw record (bench/card/trial.py); None: it never began."""
-    if (t0 := log["began"]) is None:
+    """The run's program as the scorecard's raw record (bench/card/trial.py), which is of points to rest at; None: it never began, or follows a path."""
+    if (t0 := log["began"]) is None or p.path is not None:
         return None
     w = (log["t"] >= t0) & (log["t"] <= t0 + p.secs)
     cut = {k: log[k][w] for k in ("t", "pos", "cmd")}
@@ -204,8 +204,10 @@ def climb(
             step_totals(each) if each else None
         )  # (a hub's verdict has each run's totals; the steps are in its recording)
         row = {"test": test, "runs": len(got), "passed": len(got) - len(failed), "voids": len(voids), "steps": totals}
-        out["levels"].append({**row, "verdicts": got + voids})
-        say(f"{test}  {row['passed']}/{row['runs']} passed, {row['voids']} void")
+        kept = [v["path"] for v in got if "path" in v]
+        off = path_totals(kept) if kept else None
+        out["levels"].append({**row, "path": off, "verdicts": got + voids})
+        say(f"{test}  {row['passed']}/{row['runs']} passed, {row['voids']} void" + (f", {_off(off)}" if off else ""))
         if failed:
             out["failure"] = failed[0]
             break
@@ -214,6 +216,20 @@ def climb(
             break
         out["passed"] = level
     return out
+
+
+def _off(off: dict[str, Any]) -> str:
+    """A level's path_totals in words: the median run's and the worst's."""
+    said = [
+        f"{name} {x['median']:g} (worst {x['max']:g}) {unit}"
+        for key, name, unit in (
+            ("rms_mm", "rms off the path", "mm"),
+            ("max_mm", "at most", "mm"),
+            ("lag_ms", "behind", "ms"),
+        )
+        if (x := off[key]) is not None
+    ]
+    return ", ".join(said)
 
 
 def _level(
