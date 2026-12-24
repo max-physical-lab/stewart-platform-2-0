@@ -17,8 +17,8 @@ impl Src {
     }
     fn from(mut self, p: &P) -> Self { self.x = (p[3], p[4]); self.clip(); self }
     fn clip(&mut self) {
-        let l = (self.x.0.to_radians().cos() * self.x.1.to_radians().cos()).acos().to_degrees();
-        if l > self.rig.cap { let k = self.rig.cap / l * (1.0 - 1e-9); self.x = (self.x.0 * k, self.x.1 * k); }
+        for _ in 0..8 { let l = (self.x.0.to_radians().cos() * self.x.1.to_radians().cos()).acos().to_degrees();
+            if l > self.rig.cap { let k = self.rig.cap / l * (1.0 - 1e-12); self.x = (self.x.0 * k, self.x.1 * k); } }
     }
     fn at(&mut self, t: f64, r: &mut Rng) -> P {
         let h = 1.0 / 120.0;
