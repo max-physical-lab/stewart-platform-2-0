@@ -11,6 +11,7 @@ from evals.servedbalance import build_daemon, free_port, told
 from host.base.rigdata import PARK_POSE
 from host.safety.ladder import loop_health
 from host.served.runbundle import tape_file
+from host.tapes import tape
 from host.tapes.runlog import RunLog
 from kin.crank import CrankIK
 from kin.tilt import lean
@@ -32,8 +33,8 @@ def read(file, test, keep):
     qd = np.diff(q, axis=0)[good] / dt[good, None]
     tv = np.hypot(*(np.diff(sp[:, 3:5], axis=0)[good] / dt[good, None]).T)
     tt = t[1:][good]
-    off = (doc.header.get("ball") or {}).get("off") or ((doc.header.get("meta") or {}).get("ball") or {}).get("off") or []
-    np.savez_compressed(keep, t=t[::4].astype(np.float64), pose=sp[::4, 3:5].astype(np.float32), ball=np.asarray(off, float).reshape(len(off), -1) if off else np.zeros((0, 3)))
+    off = (tape.run_meta(doc.header).get("ball") or {}).get("off") or []
+    np.savez_compressed(keep, t=t[::4].astype(np.float64), pose=sp[::4, 3:5].astype(np.float32), ball=np.array([[x if x is not None else np.nan for x in q[:3]] for q in off], float) if off else np.zeros((0, 3)))
     w = (tt > tt[-1] - 14) & (tt < tt[-1] - 4) if len(tt) else []
     return {"ended": end.get("ended"), "events": dict(ev), "tilt_v": [float(np.sqrt(np.mean(tv**2))), float(np.percentile(tv, 99)), float(tv.max())],
             "crank_v": [float(np.sqrt(np.mean(qd**2))), float(np.abs(qd).max())], "clip_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.985 * 74.3)), "near_pct": float(100 * np.mean(np.abs(qd).max(1) >= 0.9 * 74.3)), "crank_v_mid": float(np.sqrt(np.mean(qd[w] ** 2))) if test == "R" else None,
