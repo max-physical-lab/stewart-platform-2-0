@@ -12,6 +12,7 @@ from host.base.linkvocab import Status, Unanswered
 from host.served import realturn
 from host.served.realpowerup import FAST_PERIOD
 from host.served.realreprobe import Waiting, power_step
+from host.session.host import Reading
 from tests.livestub import host_stub, session_stub
 from tests.machinestub import MachineStub
 
@@ -117,7 +118,7 @@ def waiting(m: Drives):
         calib=SimpleNamespace(zero_error=np.zeros(6)),
         log=SimpleNamespace(add=lambda kind, **kw: logged.append((kind, kw))),
     )
-    s.host.enc = SimpleNamespace(qd=np.zeros(6))
+    s.host.enc = Reading(*np.zeros((3, 6)))
     s.waiting = Waiting(sorted(m.silent), "legs give no read", None, True)
     return s, logged
 

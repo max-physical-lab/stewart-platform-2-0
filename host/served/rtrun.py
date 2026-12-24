@@ -240,9 +240,7 @@ class RtRunner:
             if snap.link_up:
                 q_a = st.q if self.host.trim is None else st.q + self.host.trim
                 self.host.enc = (
-                    Reading(st.t.copy(), q_a.copy(), np.zeros(6))
-                    if self.host.enc is None
-                    else self.host.enc.update(replace(st, q=q_a))
+                    Reading.first(st.t, q_a) if self.host.enc is None else self.host.enc.update(replace(st, q=q_a))
                 )  # (each drive's own G474 read time, #1327)
                 self.host.sync.theta = self.machine.theta(snap)
 

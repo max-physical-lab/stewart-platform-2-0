@@ -33,12 +33,13 @@ def session():
 
 
 def _read(s, pose, t=0.0, age=0.0):
-    """The host has read the encoders at `pose` (mm, deg) `age` s ago."""
+    """The host has read the encoders at rest at `pose` (mm, deg), last `age` s ago."""
     h = s.host
     q = h.ik.solve(np.asarray(pose, float), np.zeros(6))
     h.lost = None
     h.enc = None
-    h.tick(t, Status(np.full(6, t - age), q, "on", ("on",) * 6, None, False, t, 0.0))
+    for at in (t - 0.01, t):  # (twice: a drive read once has no speed, so it is not known to be at rest)
+        h.tick(at, Status(np.full(6, at - age), q, "on", ("on",) * 6, None, False, at, 0.0))
     h.t = t
 
 
