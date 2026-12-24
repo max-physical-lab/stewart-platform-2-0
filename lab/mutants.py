@@ -16,7 +16,7 @@ test_run_replaced test_balance_plant test_balance_envelope test_balance_start"""
 EMU = "test_stop_rests test_balance_ending_emu test_command_age_emu test_balltest_emu test_real_camera_fault_emu test_real_modes_emu".split()
 RUST = "rust"
 M: dict[str, tuple[str, str, str, str]] = {
-    "none": ("control/balancer.py", "TUNABLE = (", "TUNABLE = (", ""),
+    "none": ("control/balancer.py", "def overrides(text: str)", "def overrides(text: str)", ""),
     "auto_motor_speed": ("host/session/automodes.py", "ctx.planner.balance_speed_max", "ctx.planner.crank_speed_max", ""),
     "auto_budget_20pc_more": ("host/session/automodes.py", "ctx.ik, ctx.base, A_PLAN,", "ctx.ik, ctx.base, 1.2 * A_PLAN,", ""),
     "sim_motor_speed": ("host/session/simtrial.py", "_planner(p.rig).balance_speed_max", "_planner(p.rig).crank_speed_max", ""),
@@ -52,7 +52,7 @@ M: dict[str, tuple[str, str, str, str]] = {
 }  # fmt: skip
 
 
-def sh(*cmd: str, timeout: float = 280.0) -> tuple[int, str]:
+def sh(*cmd: str, timeout: float = 400.0) -> tuple[int, str]:
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         return p.returncode, p.stdout + p.stderr
@@ -62,7 +62,7 @@ def sh(*cmd: str, timeout: float = 280.0) -> tuple[int, str]:
 
 def tests(names: list[str]) -> tuple[int, list[str], str]:
     files = [f"tests/{n}.py" for n in names if pathlib.Path(f"tests/{n}.py").is_file()]
-    rc, out = sh("uv", "run", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-m", "not timing", *files)
+    rc, out = sh("uv", "run", "pytest", "-q", "-n", "4", "--dist", "loadfile", "--maxfail=5", "-p", "no:cacheprovider", "-m", "not timing", *files)
     red = [ln[:260] for ln in out.splitlines() if ln.startswith(("FAILED", "ERROR"))]
     return rc, red, out[-600:]
 
