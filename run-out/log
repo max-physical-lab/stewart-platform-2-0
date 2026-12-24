@@ -1,0 +1,66 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] 1/1 est. ~2 min (p90 2 min, 1 runs on unknown, rough)
+lint: ruff ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+  --> host/emu/markersensor.py:30:27
+   |
+29 |     def nominal(fps: float) -> CameraSpec:
+   -         return CameraSpec(fps)  # (the marks' stream is another camera mode: the ball's lag and noise say nothing of it, #1056)
+30 +         return CameraSpec(
+31 +             fps
+32 +         )  # (the marks' stream is another camera mode: the ball's lag and noise say nothing of it, #1056)
+33 |
+   |
+
+unformatted: File would be reformatted
+   --> hw/ballsample.py:177:26
+    |
+176 |     if (own := OWN.get(base.name)) is None:
+    -         raise ValueError(f"nothing of {base.name} was measured to differ from one time to the next (only of {', '.join(OWN)})")
+177 +         raise ValueError(
+178 +             f"nothing of {base.name} was measured to differ from one time to the next (only of {', '.join(OWN)})"
+179 +         )
+180 |     rng = np.random.default_rng(seed)
+    |
+
+unformatted: File would be reformatted
+   --> tests/test_ballplay.py:513:28
+    |
+512 |     p = Program("short", 0, secs, ((0.0, target, 0.0),))
+    -     _, log = scenarios.run({"kind": "test", "program": p, "level": level}, "tennis", seed=1, truth=resolve("tennis:relief=0"))
+513 +     _, log = scenarios.run(
+514 +         {"kind": "test", "program": p, "level": level}, "tennis", seed=1, truth=resolve("tennis:relief=0")
+515 +     )
+516 |     r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
+    |
+
+unformatted: File would be reformatted
+  --> tests/test_ballsample.py:86:12
+   |
+85 |     deg = [math.degrees(math.atan(b.relief)) for b in balls]
+   -     assert own.lo <= min(deg) < own.lo + 0.2 * (own.hi - own.lo) and own.hi - 0.2 * (own.hi - own.lo) < max(deg) <= own.hi
+86 +     assert (
+87 +         own.lo <= min(deg) < own.lo + 0.2 * (own.hi - own.lo) and own.hi - 0.2 * (own.hi - own.lo) < max(deg) <= own.hi
+88 +     )
+89 |     assert own.lo < math.degrees(math.atan(tennis.relief)) < own.hi and "MEASURED" in own.origin
+   |
+
+4 files would be reformatted, 1785 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (0 s)
+lint: failed: ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 3s  (01-sh-tools-lint-sh.log)
