@@ -1,0 +1,22 @@
+.........................................................F
+=================================== FAILURES ===================================
+________ test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fab12a26b50>
+
+    def test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go(monkeypatch):
+        live, cam = _with_camera(monkeypatch, why="camd refused the subscription: recording")
+        live.start_trial = lambda *a, **k: pytest.fail("a trial must not start")
+        with pytest.raises(ValueError, match="camera: camd refused the subscription: recording: the trial is not run"):
+            realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+>       assert cam.events[-1] == "release" and live.trials.camera is None and live.session.host.mode is None
+E       AssertionError: assert ('ready?' == 'release'
+E         
+E         - release
+E         + ready?)
+
+tests/test_balance_start.py:201: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_start.py::test_a_camera_that_does_not_open_refuses_the_trial_and_lets_go
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 57 passed, 1 deselected in 8.05s

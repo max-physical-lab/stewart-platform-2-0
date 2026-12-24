@@ -1,0 +1,29 @@
+........F
+=================================== FAILURES ===================================
+______ test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1] ______
+
+first = {'op': 'error', 'why': 'busy'}
+
+    @pytest.mark.parametrize("first", [None, {"op": "error", "why": "busy"}, {"op": "ok"}])
+    def test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera(first):
+        """Given up as nobody wants it any more (`first` None), refused, or answered with what cannot be read."""
+        camd = Camd(delay=OPEN_S, first=first)
+        s = lazy(camd)
+        came = threading.Event()
+        s.lock = cast(Any, Then(s.lock, "remote-open", lambda: (s.acquire(), came.set())))
+        s.acquire()
+        if first is None:
+            assert until(lambda: camd.opened == 1)
+            s.release()
+>       assert came.wait(WAIT_S) and served(s) and camd.opened == 2, (s.phase, s.open_error, camd.opened)
+E       AssertionError: ('live', 'RuntimeError: camd refused the subscription: busy', 2)
+E       assert (True and False)
+E        +  where True = wait(5.0)
+E        +    where wait = <threading.Event at 0x7f0bb0c6f1d0: set>.wait
+E        +  and   False = served(<vision.remote.RemoteSensor object at 0x7f0b9e2f3950>)
+
+tests/test_camera_hold.py:248: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 8 passed, 1 deselected in 5.56s
