@@ -99,6 +99,35 @@ crl-u-m9 cmd cloud/cr-life-train2 crl-u-m9 uv run python crl/mutants.py 9/12
 crl-u-m10 cmd cloud/cr-life-train2 crl-u-m10 uv run python crl/mutants.py 10/12
 crl-u-m11 cmd cloud/cr-life-train2 crl-u-m11 uv run python crl/mutants.py 11/12
 crl-u-m12 cmd cloud/cr-life-train2 crl-u-m12 uv run python crl/mutants.py 12/12
+calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
+calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
+calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
+calm-mut4 cmd cloud/calm-loss3 calm-mut4 sh review-scripts/calm/prove.sh 3f253fd43
+calm-loss2 cmd cloud/calm-loss calm-loss2 sh review-scripts/calm/loss.sh 6 c6fc8a416 "now,last 150,aged,sent,sent-in,sent-in 0,sent0-in"
+calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
+calm-mid cmd cloud/calm-new calm-mid sh review-scripts/calm/after.sh 20 30/300,30/150,60/300,60/500,120/500
+calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
+calm-after cmd cloud/calm-new calm-after sh review-scripts/calm/after.sh 20
+calm-r1 shard calm-ball 1 4
+calm-r2 shard calm-ball 2 4
+calm-r3 shard calm-ball 3 4
+calm-r4 shard calm-ball 4 4
+calm-table cmd cloud/calm-new calm-table sh review-scripts/calm/table.sh 20
+calm-t1 cmd cloud/calm-new calm-t1 sh review-scripts/calm/tests.sh tests/test_rtclient_e2e.py tests/test_brake_emu.py tests/test_balltest_emu.py tests/test_balance_ending_emu.py tests/test_balance_score_emu.py
+calm-red cmd cloud/calm-red calm-red sh review-scripts/calm/tests.sh tests/test_plate_pose_history.py tests/test_balance_heard.py tests/test_plate_pose_emu.py
+calm-mut cmd cloud/calm-new calm-mut uv run python review-scripts/calm/mutants.py
+calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
+calm-f1 shard calm-ball 1 4
+calm-f2 shard calm-ball 2 4
+calm-f3 shard calm-ball 3 4
+calm-f4 shard calm-ball 4 4
+calm-loss5 cmd cloud/calm-loss5 calm-loss5 sh review-scripts/calm/loss.sh 12 fbdc686a0 48
+calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0-4 new
+calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
+calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
+calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
+calm-gab-a cmd cloud/calm-loss5 calm-gab-a sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
+calm-gab-b cmd cloud/calm-loss5 calm-gab-b sh review-scripts/calm/goalsab.sh 10 14 cloud/calm-main5
 crp6-quick0 cmd cloud/cr-prio4 crp6-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
 crp6-quick1 cmd cloud/cr-prio4 crp6-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
 crp6-tilt cmd cloud/cr-prio4 crp6-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
@@ -233,35 +262,6 @@ sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobd
 sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
 sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
 sm-4 cmd cloud/tilt-speed-mut sm-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py rust 0-3 > $OUT/m.txt 2>&1
-calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
-calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
-calm-loss3 cmd cloud/calm-loss3 calm-loss3 sh review-scripts/calm/loss.sh 12 e81521d18
-calm-mut4 cmd cloud/calm-loss3 calm-mut4 sh review-scripts/calm/prove.sh 3f253fd43
-calm-loss2 cmd cloud/calm-loss calm-loss2 sh review-scripts/calm/loss.sh 6 c6fc8a416 "now,last 150,aged,sent,sent-in,sent-in 0,sent0-in"
-calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
-calm-mid cmd cloud/calm-new calm-mid sh review-scripts/calm/after.sh 20 30/300,30/150,60/300,60/500,120/500
-calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
-calm-after cmd cloud/calm-new calm-after sh review-scripts/calm/after.sh 20
-calm-r1 shard calm-ball 1 4
-calm-r2 shard calm-ball 2 4
-calm-r3 shard calm-ball 3 4
-calm-r4 shard calm-ball 4 4
-calm-table cmd cloud/calm-new calm-table sh review-scripts/calm/table.sh 20
-calm-t1 cmd cloud/calm-new calm-t1 sh review-scripts/calm/tests.sh tests/test_rtclient_e2e.py tests/test_brake_emu.py tests/test_balltest_emu.py tests/test_balance_ending_emu.py tests/test_balance_score_emu.py
-calm-red cmd cloud/calm-red calm-red sh review-scripts/calm/tests.sh tests/test_plate_pose_history.py tests/test_balance_heard.py tests/test_plate_pose_emu.py
-calm-mut cmd cloud/calm-new calm-mut uv run python review-scripts/calm/mutants.py
-calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
-calm-f1 shard calm-ball 1 4
-calm-f2 shard calm-ball 2 4
-calm-f3 shard calm-ball 3 4
-calm-f4 shard calm-ball 4 4
-calm-loss5 cmd cloud/calm-loss5 calm-loss5 sh review-scripts/calm/loss.sh 12 fbdc686a0 48
-calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0-4 new
-calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
-calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
-calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
-calm-gab-a cmd cloud/calm-loss5 calm-gab-a sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
-calm-gab-b cmd cloud/calm-loss5 calm-gab-b sh review-scripts/calm/goalsab.sh 10 14 cloud/calm-main5
 cbl-s1 cmd cloud/cbl-probe cbl-s1 sh review/cbl3.sh 120 'a reset leaves it free' 'the check is free only in force' 'a brake forgets the target' 'out of reach: the chain stays'
 cbl-s2 cmd cloud/cbl-probe cbl-s2 sh review/cbl3.sh 120 'a dropped trim leaves the chain' 'a dropped trim leaves the plan' "a start keeps the last stream's cranks" "a source switch keeps the ramp's speed"
 cbl-e3 cmd cloud/cbl-probe cbl-e3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for p in "stop mode" "power move"; do for k in $p; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; done; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|TOP|CUT|passed|failed|Error" $OUT/stop.txt $OUT/mode.txt $OUT/power.txt $OUT/move.txt
