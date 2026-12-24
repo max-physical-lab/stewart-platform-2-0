@@ -1,0 +1,12 @@
+3
+rc=0 3s test_the_look_test_with_a_tick_that_is_late-none-
+rc=0 3s test_the_look_test_with_a_tick_that_is_late-unlinger-
+rc=1 3s test_the_look_test_with_a_tick_that_is_late-_end-
+== prints
+== failures
+E           AssertionError: assert (None)
+E            +  where None = <built-in method get of dict object at 0x7f77966f5880>('seen')
+E            +    where <built-in method get of dict object at 0x7f77966f5880> = {'why': 'camd closed the socket'}.get
+E            +      where {'why': 'camd closed the socket'} = <function ball at 0x7f779a420860>(<tests.livestub.SessionStub object at 0x7f779668fcb0>)
+E            +        where <function ball at 0x7f779a420860> = realball.ball
+E            +        and   <tests.livestub.SessionStub object at 0x7f779668fcb0> = _session(<host.served.realsensor.RealSensor object at 0x7f779668c830>)
