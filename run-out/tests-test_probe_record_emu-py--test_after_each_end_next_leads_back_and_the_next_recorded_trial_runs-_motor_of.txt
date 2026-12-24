@@ -1,0 +1,129 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T20:31:06.855+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE {"end": "_motor_off", "ended": "stopped", "tape": "stopped", "verdicts": ["stopped"], "power": "fault", "mode": "idle", "busy": false, "next": ["power motor on"], "fault": "motor power off (the host): every drive is unpowered, legs held where they stand, crank angles kept as their references (qok 0)", "waiting": null}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_ test_after_each_end_next_leads_back_and_the_next_recorded_trial_runs[_motor_off] _
+
+end = <function _motor_off at 0x7f564ad7b380>
+
+    @pytest.mark.parametrize("end", [_stop, _idle, _release, _motor_off, _park, _reset, _left, _move, _fails])
+    def test_after_each_end_next_leads_back_and_the_next_recorded_trial_runs(end):
+        async def go():
+            async with emu_server(booted=True) as (c, _, live):
+                cl = await _leader(c, live)
+                try:
+                    await _trial(cl, live, "one")
+                    v = await view(cl)
+                    assert v["busy"] and v["recording"]["name"] == "one", v
+                    await end(cl, live)
+                    await until(lambda: live.recs.recording is None and live.trials.trial is None, 30)
+                    got = await off_loop(cl.wait_recorded, "one", 180.0)
+                    await until(lambda: isinstance(live.session.host.mode, Hold) or live.session.status().state != "on", 60)
+                    v = await view(cl)
+                    verdicts = [t["ended"] for t in cl.trials if t["run"] == "one"]
+                    say(end=end.__name__, ended=got["ended"], tape=_tape_end("one"), verdicts=verdicts, power=v["power"], mode=v["mode"], busy=v["busy"], next=v["next"], fault=v["fault"], waiting=v.get("waiting"))
+                    assert len(verdicts) == 1 and verdicts[0] == got["ended"] == _tape_end("one")
+                    assert not v["busy"] and v["recording"] is None, v
+                    did = await follow(cl)
+                    say(end=end.__name__, followed=did)
+                    for _ in range(3):
+                        try:
+                            await _trial(cl, live, "two")
+                            break
+                        except hc.Refused as e:
+                            say(end=end.__name__, refused=str(e))
+                            await until(lambda: isinstance(live.session.host.mode, Hold), 60)
+                    assert live.trials.trial.record == "two"
+                    await off_loop(cl.command, {"type": "mode", "mode": "idle"})
+                    await _ended(cl, "two", "stopped")
+                finally:
+                    await off_loop(cl.close)
+    
+>       run(go(), 900)
+
+tests/test_probe_record_emu.py:135: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_probe_record_emu.py:120: in go
+    did = await follow(cl)
+          ^^^^^^^^^^^^^^^^
+tests/test_probe_record_emu.py:47: in follow
+    await off_loop(cl.command, {"type": "power", "action": "motor", "state": words[2]}, None, 10.0)
+tests/test_real_client.py:22: in off_loop
+    return await asyncio.to_thread(fn, *a, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/threads.py:26: in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/concurrent/futures/thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.client.api.Client object at 0x7f564ab197f0>
+msg = {'type': 'power', 'action': 'motor', 'state': 'on'}, until = None
+timeout = 10.0, stir = False
+
+    def command(
+        self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False
+    ) -> None:
+        """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
+        word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
+        if self.lost is not None:
+            raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
+        with self._cv:
+            mark = len(self._refused)
+    
+        def refusal() -> dict | None:
+            own_stop = msg.get("type") == "power" and msg.get("action") == "stop" and isinstance(msg.get("ask"), int)
+            return next(
+                (
+                    m
+                    for m in self._refused[mark:]
+                    if m.get("re") == msg.get("type") and (not own_stop or m.get("ask") == msg["ask"])
+                ),
+                None,
+            )
+    
+        self._call(self._ws.send_str(json.dumps(msg)))
+        done = self.wait_until(
+            lambda: refusal() is not None or (until is not None and until()),
+            timeout if until else SETTLE,
+            "an answer",
+            stir and until is not None,
+        )
+        with self._cv:
+            if (r := refusal()) is not None:
+>               raise Refused(r.get("message", "refused"), re=r.get("re"), code=r.get("code"), job=r.get("job"))
+E               host.base.refused.Refused: motor power on refused: the supply went off 891 ms ago and the drives need 2109 ms more (the off-dwell, FW_MPWR_DWELL_S)
+
+host/client/api.py:338: Refused
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.session.powerverb:jsonlog.py:44 motor power off: who=2
+WARNING  host.safety.supplywant:jsonlog.py:44 the motor supply is wanted on and is not switched on yet: the supply reads 'off', want 'off'
+=========================== short test summary info ============================
+FAILED tests/test_probe_record_emu.py::test_after_each_end_next_leads_back_and_the_next_recorded_trial_runs[_motor_off]
+1 failed in 32.89s
