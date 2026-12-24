@@ -288,7 +288,6 @@ rc6-odd0 cmd cloud/rcalm1-tools4 rc6-odd0 sh review-scripts/rcalm1/run.sh odd 1 
 rc6-odd1 cmd cloud/rcalm1-tools4 rc6-odd1 sh review-scripts/rcalm1/run.sh odd 4 6
 rc6-odd2 cmd cloud/rcalm1-tools4 rc6-odd2 sh review-scripts/rcalm1/run.sh odd 7 9
 cord6-emu cmd cloud/calm-order-join5 cord6-emu sh run-order/joined.sh
-rc7-lint cmd cloud/calm-view rc7-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; git log --oneline -1; npm run lint > $OUT/lint-view.txt 2>&1; echo view rc=$?; git checkout -q 23678e302f1c48ec271cf366718fce3837756508 && git log --oneline -1 && { npm run lint > $OUT/lint-calm-ball.txt 2>&1; echo calm-ball rc=$?; }
 lef2-G1 cmd cloud/law-edge-full-2 lef2-G1 export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. timeout 285 uv run python lab/fullpts.py tennis G1 0-15 > $OUT/full.txt 2>&1; tail -5 $OUT/full.txt
 lef2-G2 cmd cloud/law-edge-full-2 lef2-G2 export SP2_NO_JOBDESK="cloud session: no jobdesk"; RAW=$OUT/raw.jsonl PYTHONPATH=. timeout 285 uv run python lab/fullpts.py tennis G2 0-15 > $OUT/full.txt 2>&1; tail -5 $OUT/full.txt
 mf-mut1 cmd mac-free-proof mf-mut1 uv run --frozen python mut8.py
