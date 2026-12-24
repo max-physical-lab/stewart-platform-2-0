@@ -16,7 +16,7 @@ T = "tests/test_beat_life.py::test_"
 MINE = [T + x for x in (
     "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[4-quiet-rest]", "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[3-slow-rest]",
     "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[1-quiet-a trial]", "a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[0.4]",
-    "a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[1.3]", "camd_answers_the_hub_while_it_opens_again_and_again",
+    "a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[1.3]", "any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[3]",
     "what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/profile?name=calibration]", "what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/stop]",
     "a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves", "no_thread_of_the_seconds_log_outlives_its_subscriber",
     "any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[0]",
@@ -56,8 +56,7 @@ MUTANTS = [
 ]
 
 
-AGAIN = ("CONTROL", "an opening that fails does not", "a subscriber that failed", "a reopening that fails is", "a reopening that fails hands", "the profile is switched", "the hub waits 3 s",
-    "each subscriber opens", "the status waits", "the first of two", "the hub waits for ever", "a run waits less", "the count of subscribers", "the tap stays")
+AGAIN = ("CONTROL", "the profile is switched", "the count of subscribers")
 if len(sys.argv) > 3:
     MUTANTS = [m for m in MUTANTS if m[0].startswith(AGAIN)]
 

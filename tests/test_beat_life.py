@@ -90,7 +90,8 @@ def serve(monkeypatch, tmp_path, dev, http=False):
     path = os.path.join(tempfile.mkdtemp(), "camd.sock")
     srv = camd_uds.UdsServer(d, path)
     threading.Thread(target=srv.serve, daemon=True).start()
-    assert holds_within(lambda: os.path.exists(path))
+    assert holds_within(lambda: socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).connect_ex(path) == 0)  # (#1980)
+    assert holds_within(lambda: not [x for x in threading.enumerate() if x.name == "uds"])
     out = SimpleNamespace(d=d, path=path, srv=srv, dev=dev, url="")
     if http:
         h = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(d, threading.Semaphore(4)))
