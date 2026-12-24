@@ -130,7 +130,7 @@ def test_the_watchdogs_passes_while_the_intent_is_saved_do_not_end_the_job(monke
     live, _ = _hub(monkeypatch, tmp_path, realhold.ended_unjudged)
     assert _sent(live) is None
     go = live.session.host.mode
-    assert isinstance(go, Go) and status_of(live.jobs, go.job) == "running"
+    assert isinstance(go, Go) and go.job is not None and status_of(live.jobs, go.job) == "running"
 
 
 def test_a_stops_hold_never_waits_for_the_disk_a_move_is_saved_on(monkeypatch, tmp_path):
@@ -181,7 +181,7 @@ def test_an_error_after_the_install_leaves_the_job_running_with_its_go(monkeypat
     monkeypatch.setattr(live.session.machine, "motion_hold", _raises("unreadable"), raising=False)
     assert "unreadable" in str(_sent(live))
     go = live.session.host.mode
-    assert isinstance(go, Go) and status_of(live.jobs, go.job) == "running"
+    assert isinstance(go, Go) and go.job is not None and status_of(live.jobs, go.job) == "running"
 
 
 def _parks(live) -> str:
