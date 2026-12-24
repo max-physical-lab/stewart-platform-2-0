@@ -14,6 +14,7 @@ back; an exposure write in mode 8 was refused ("unable to write"), so the order 
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import subprocess
@@ -22,9 +23,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from hwc.ops.jsonlog import event
+
 DECXIN = "0x1bcf:0x2d4f"  # the board camera (idVendor 7119, idProduct 11599 in ioreg): uvc-util's -V selector
 UNIT_S = 1e-4  # exposure-time-abs: the UVC unit, 100 us
 MANUAL = 1  # auto-exposure-mode: a bitmask, 1 = manual exposure time and iris
+FAST_FPS = 100.0  # a stream asked for at this rate or more is looked at before anybody gets it (`in_bunches`)
+LOOK_S = 0.2  # s it is looked at: three beats of the fault
+HOLE = 3.0  # frame times between two frames: a hole. The fault has one of 45 ms in every 64 (5.4 frame times); one alone is a late frame
+REOPENS = 2  # an opening takes 0.9 s on felix, 1.1 s with its look: three stay well within the 5 s a subscriber waits (vision/remote.py SUBSCRIBE_S)
+_LOG = logging.getLogger("vision.camd")  # (the daemon's log name)
 TIMEOUT_S = 5.0  # also the bound on uvc-util's one known hang: its descriptor walk (UVCController.m:887-915 at the pinned commit) never ends on a device that reports bLength=0 (full source read 2026-12-13: no other finding)
 
 
@@ -97,17 +105,44 @@ def apply(exposure_ms: float | None, gain: float | None, device: str = DECXIN) -
     return {**got, "source": "uvc-util", "device": device}
 
 
+def in_bunches(src: Any, fps: float) -> bool:
+    """Whether the frames of the opened camera come in bunches, a hole of 45 ms every 64 ms for as long as the stream lasts (#1999). OpenCV starts the
+    stream at the camera's own 25 frames a second and changes the rate as it runs; now and then macOS's driver keeps one of the old rate's USB transfers
+    (40 ms long) in the round of the new ones (8 ms), and nothing arrives while it fills. Only a new opening ends it."""
+    first = last = src.read(lambda: False).t_recv
+    holes = 0
+    while last < first + LOOK_S:
+        t = src.read(lambda: False).t_recv
+        holes += t - last > HOLE / fps
+        last = t
+    return holes >= 2
+
+
 def open_source(
     open_camera: Callable[[float | None, float], Any], exposure_ms: float | None, gain: float | None, fps: float
 ) -> Any:
     """The camera from `open_camera(exposure_ms, fps)` with the exposure and gain asked for. Off macOS the exposure goes through the opener (V4L2 takes it; gain is not offered
     there and asking for it is an error); on macOS the opener gets None and the requests go through uvc-util after the open, the camera's answer kept in `src.info['uvc']`.
-    The device is `$SP2_UVC_ID` (vendor:product), else the DECXIN."""
+    The device is `$SP2_UVC_ID` (vendor:product), else the DECXIN. There a fast stream whose frames come in bunches is closed and opened again, REOPENS times at most
+    (`src.info['reopened']`: how many it took); after that the camera is used as it is, and the log says so."""
     if sys.platform != "darwin":
         if gain is not None:
             raise UvcError("--gain: only through uvc-util on macOS")
         return open_camera(exposure_ms, fps)
-    src = open_camera(None, fps)
-    if exposure_ms is not None or gain is not None:
-        src.info["uvc"] = apply(exposure_ms, gain, os.environ.get("SP2_UVC_ID", DECXIN))
-    return src
+    reopened = 0
+    while True:
+        src = open_camera(None, fps)
+        if exposure_ms is not None or gain is not None:
+            src.info["uvc"] = apply(exposure_ms, gain, os.environ.get("SP2_UVC_ID", DECXIN))
+        if fps < FAST_FPS:
+            return src
+        src.info["reopened"] = reopened
+        if not in_bunches(src, fps):
+            return src
+        what = f"the camera's frames come in bunches (macOS's USB driver, #1999; opening {reopened + 1})"
+        if reopened == REOPENS:
+            event(_LOG, logging.WARNING, "camera_bunched", f"{what}: used as it is, with holes of about 45 ms")
+            return src
+        event(_LOG, logging.INFO, "camera_reopened", f"{what}: closed and opened again")
+        src.close()
+        reopened += 1
