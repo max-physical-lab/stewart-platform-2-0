@@ -13,7 +13,7 @@ from host.served import realcmd
 from host.base.clock import Clock as LinkClock
 from host.contract.verbs import policy_for
 from tests.manualclock import ManualClock
-from tests.livestub import live_stub, snapshot_of
+from tests.livestub import host_stub, live_stub, snapshot_of
 
 
 def _live(kind: str, paused: bool = False):
@@ -27,7 +27,9 @@ def _live(kind: str, paused: bool = False):
         still=None,
         spec=SimpleNamespace(kind=kind),
         policy=policy_for(kind),
-        session=SimpleNamespace(clock=LinkClock(), machine=None),  # (a connected machine: not an AbsentMachine)
+        session=SimpleNamespace(
+            clock=LinkClock(), machine=None, host=host_stub()
+        ),  # (a connected machine: not an AbsentMachine)
     )
     live.snapshot = snapshot_of(live)
     return live, out

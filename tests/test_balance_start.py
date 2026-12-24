@@ -28,7 +28,8 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
 def test_a_move_a_balance_replaces_keeps_that_as_its_reason(monkeypatch):
     """A Go whose time is up is the host's until its plate has settled: a trial may be installed over it."""
     live, _ = balance_live(monkeypatch, [])
-    live.session.host.mode = go = realmove.Go(SimpleNamespace(T=1.0))
+    s, go = live.session, realmove.Go(SimpleNamespace(T=1.0))
+    s.host.mode = go
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.session.host.mode[0] == "built" and go.cut == "a balance trial took its place"
 

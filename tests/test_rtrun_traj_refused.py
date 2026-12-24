@@ -14,7 +14,7 @@ from host.rtclient.conn import RtError, RtRpcRefused
 from host.served import realmove
 from host.served.rtrun import RtRunner
 from host.session.host import Hold
-from tests.livestub import host_stub
+from tests.livestub import host_stub, session_stub
 from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
 
@@ -87,7 +87,7 @@ def test_a_go_whose_trajectory_the_daemon_refused_ended_dropped_with_the_reason_
     host = host_stub(power="on", mode=go)
     runner = RtRunner(host, cast(Any, machine), clock, rate=400.0, log=_Log())
     _run_until(runner, lambda: host.mode is not go)
-    verdict = realmove.ended(SimpleNamespace(host=host, runner=runner), go)
+    verdict = realmove.ended(session_stub(host=host, runner=runner), go)
     assert (verdict["outcome"], verdict.get("why")) == ("dropped", f"trajectory_refused: {WHY}")
 
 
