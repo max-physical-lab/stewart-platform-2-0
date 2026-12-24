@@ -171,3 +171,8 @@ edge-g-t cmd law-edge-lab-new edge-g-t PYTHONPATH=. uv run python lab/full.py G3
 edge-g5-r cmd law-edge-lab-new edge-g5-r PYTHONPATH=. uv run python lab/full.py G5 $OUT/a.json 0:40 rand > $OUT/a.txt
 edge-g6-r cmd law-edge-lab-new edge-g6-r PYTHONPATH=. uv run python lab/full.py G6 $OUT/a.json 0:40 rand > $OUT/a.txt
 edge-g-give cmd law-edge-lab-give edge-g-give PYTHONPATH=. uv run python lab/full.py G3,G4,G5,G6 $OUT/a.json 0:10 tennis > $OUT/a.txt
+calm-tab cmd cloud/calm-new calm-tab sh review-scripts/calm/run.sh felt 30/500,60/150,120/150,120/30 rtbridge
+calm-hard cmd cloud/calm-new calm-hard sh review-scripts/calm/run.sh sampled hard 30/500 32
+calm-soft cmd cloud/calm-new calm-soft sh review-scripts/calm/run.sh sampled soft 30/500 32
+calm-lad-t cmd calm-ball calm-lad-t uv run python -m evals.balltests G1 G2 G3 --truth tennis --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+calm-lad-r cmd calm-ball calm-lad-r uv run python -m evals.balltests G1 G2 G3 --truth rand --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
