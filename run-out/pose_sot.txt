@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F..                                                                      [100%]
+=================================== FAILURES ===================================
+______________ test_no_named_pose_or_built_copy_outside_its_owner ______________
+
+    def test_no_named_pose_or_built_copy_outside_its_owner():
+        bad = []
+        for path in _code_files():
+            rel = path.relative_to(ROOT).as_posix()
+            if rel == SELF:
+                continue
+            for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                bad += [f"{rel}:{n}: {what}" for what in violations(line, rel)]
+>       assert not bad, "a pose is written outside its owner (read the owner instead):\n" + "\n".join(bad)
+E       AssertionError: a pose is written outside its owner (read the owner instead):
+E         tests/test_balance_heard.py:29: named pose HOME
+E         tests/test_ballgate.py:187: named pose key 'home'
+E       assert not ['tests/test_balance_heard.py:29: named pose HOME', "tests/test_ballgate.py:187: named pose key 'home'"]
+
+tests/test_pose_sot.py:85: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_pose_sot.py::test_no_named_pose_or_built_copy_outside_its_owner
+1 failed, 2 passed in 2.97s
