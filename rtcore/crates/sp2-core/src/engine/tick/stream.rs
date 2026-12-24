@@ -3,8 +3,9 @@
 //!
 //! What ends a region. The host names the cone once per motion (`EngineCmd::StreamRegion`, from `resume_motion`), and a balance keeps the ball, the
 //! level and the home it was started with, so another ball or level is another motion, whose own word replaces this one. A Stop, a Hold, a planned move,
-//! a lost link or a host stall ends it with its stream. A host that died says nothing: its last target expires, the filter brakes on the cone, and
-//! the word is void `REGION_IDLE_S` after that target's expiry, whoever streams next.
+//! a lost link or a host stall ends it with its stream. A host that died says nothing: its last target expires, the filter brakes, and the word is
+//! void `REGION_IDLE_S` after that target's expiry, whoever streams next: a balance that itself goes on after such a gap has lost its region too, and is
+//! aimed along the chain from there (#1903). An emergency stop or a guard trip does not end the region; only that clock does.
 
 use super::*;
 

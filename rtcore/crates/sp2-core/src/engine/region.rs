@@ -1,9 +1,10 @@
 //! The certified tilt cone as the pose filter moves in it (`control/cone.py`): every pose of the plate turned about the ball's pivot, from level to
 //! the certified cap, at any azimuth. The host certifies it as one region, so any path inside it is certified, not only the chords between the targets.
+//! That the filter's path stays inside is not given by this (`Tube::goes_straight`).
 //!
 //! The coordinates. The filter's `coords` of a pose are its angles, and where the plate would stand with those angles taken out about the pivot:
 //! `xyz - (c - R c)`. In them the cone is `xyz = home`, yaw 0 and (roll, pitch) in the tilt disk. A target of the cone moves roll and pitch alone, so a
-//! filter that runs in them stays on the cone exactly: the translation that goes with a tilt is derived, never tracked. (In pose coordinates the filter
+//! filter that runs in them has the cone's translation at its own tilt exactly: it is derived, never tracked. Only its tilt can leave the cone, past the cap. (In pose coordinates the filter
 //! follows the translation axis by axis, and on two REAL balance streams left the cone by 2.36 and 1.89 mm, past the certificate's ball.)
 //!
 //! The metric. Two poses `coords` apart by `(d, angle)` stand at most `|d| + |(Ra - Rb) c| <= |d| + |c| angle` mm apart, so `RHO + |c|` mm per radian in
