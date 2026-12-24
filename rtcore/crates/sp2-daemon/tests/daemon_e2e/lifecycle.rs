@@ -51,13 +51,13 @@ enum How {
 
 impl BoardDaemon {
     fn start(name: &str, state: BoardState, link: Option<(f64, f64)>) -> Self {
-        Self::start_owned(name, state, link, How::Alone)
+        Self::start_owned(name, state, link, How::Alone, Vec::new())
     }
 
     /// The daemon started by a shell the test can kill, as a host that dies leaves it (#1393): the shell runs it in the background in
     /// a process group of its own, says its pid and waits.
     fn start_under_a_shell(name: &str, state: BoardState) -> (Self, libc::pid_t) {
-        let mut d = Self::start_owned(name, state, None, How::UnderAShell);
+        let mut d = Self::start_owned(name, state, None, How::UnderAShell, Vec::new());
         let mut out = d.child.stdout.take().unwrap();
         let mut line = Vec::new();
         let mut byte = [0u8; 1];
@@ -70,7 +70,12 @@ impl BoardDaemon {
 
     /// The daemon with its stderr a pipe the test reads, so the test can take it away (`lose_stderr`) as a dead hub does (#1393, #1523).
     fn start_with_stderr(name: &str, state: BoardState) -> Self {
-        Self::start_owned(name, state, None, How::StderrKept)
+        Self::start_owned(name, state, None, How::StderrKept, Vec::new())
+    }
+
+    /// The daemon on a board that also sends the frames of `extra`, before each STATUS.
+    fn start_with_frames(name: &str, state: BoardState, extra: Vec<u8>) -> Self {
+        Self::start_owned(name, state, None, How::Alone, extra)
     }
 
     /// The hub's death as the daemon sees it on stderr: the pipe's read end gone, so its next line is EPIPE (Rust ignores SIGPIPE).
@@ -82,7 +87,13 @@ impl BoardDaemon {
         );
     }
 
-    fn start_owned(name: &str, state: BoardState, link: Option<(f64, f64)>, how: How) -> Self {
+    fn start_owned(
+        name: &str,
+        state: BoardState,
+        link: Option<(f64, f64)>,
+        how: How,
+        extra: Vec<u8>,
+    ) -> Self {
         let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
         let want_crc = SerialConfig {
             device: String::new(),
@@ -120,6 +131,7 @@ impl BoardDaemon {
             clock.clone(),
             Arc::clone(&quiet),
             Arc::clone(&saw),
+            extra,
         );
         let mut args = vec![
             "--sock".to_string(),
@@ -307,6 +319,61 @@ fn a_daemon_whose_stderr_is_gone_serves_the_next_client() {
         "the next client saw no link after the daemon's stderr went"
     );
     d.finish();
+}
+
+/// #1866: a board newer than the daemon sends frames it does not know (FDIAG to a daemon from before it). The link comes up over them
+/// (`BoardDaemon::start_owned`) and stays up, and the board is driven all along: such a frame costs itself alone, never the link.
+#[test]
+fn a_frame_the_daemon_does_not_know_never_costs_the_link() {
+    let _turn = daemon_turn();
+    let unknown = frame(0xFE, &[1, 2, 3]).unwrap();
+    let mut d = BoardDaemon::start_with_frames("newer", BoardState::On, unknown);
+    let before = d.targets();
+    let events = events_for(&mut d.stream, Duration::from_secs(1));
+    let after = d.targets();
+    d.finish();
+    assert!(
+        after > before + 100,
+        "the board was not driven: {before} TARGETs, then {after}"
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|ev| matches!(ev, IpcEvent::LinkState { up: false, .. })),
+        "the link went down over a frame the daemon does not know: {events:?}"
+    );
+}
+
+/// #1866: what the board read at a follow fault is told to the client, whole.
+#[test]
+fn a_follow_diagnosis_of_the_board_reaches_the_client() {
+    let _turn = daemon_turn();
+    let diag = FollowDiag {
+        n: 3,
+        leg: 5,
+        end: 1,
+        hold: 1,
+        t: 1.0,
+        done: 1.0625,
+        command: 2.0,
+        read: 1.5,
+        origin: 1.5,
+        reads: vec![DiagRead {
+            code: 0x32,
+            asked: 1.0,
+            answered: 1.0,
+            data: vec![0xFF, 0xF9],
+        }],
+    };
+    let bytes = encode(&WireMsg::FollowDiag(Box::new(diag))).unwrap();
+    let mut d = BoardDaemon::start_with_frames("diag", BoardState::Off, bytes);
+    let events = events_for(&mut d.stream, Duration::from_millis(300));
+    d.finish();
+    assert!(
+        events.iter().any(|ev| matches!(ev, IpcEvent::FollowDiag(e)
+            if e.n == 3 && e.leg == 5 && e.reads.len() == 1 && e.reads[0].data == "fff9")),
+        "no follow_diag event: {events:?}"
+    );
 }
 
 /// The daemon's link reader is paused as a whole process (SIGSTOP for 300 ms).
