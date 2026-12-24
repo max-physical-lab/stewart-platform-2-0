@@ -39,11 +39,25 @@ M = [
 ]
 
 
+SLOW = [
+    ["tests/test_cal_sync.py"],
+    ["tests/test_stop_rests.py", "-k", "not half_way and not its_length and not answers_nothing"],
+    ["tests/test_rtrun_host_died.py"],
+    ["tests/test_cz1_probe.py", "-s", "-k", "p4 and none"],
+]
+if "slow" in sys.argv:
+    FAST = SLOW
+LIMIT = 260 if "slow" in sys.argv else 100
+
+
 def one(test):
     try:
-        r = subprocess.run(["uv", "run", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-m", "not timing", *test], capture_output=True, text=True, timeout=100)
+        r = subprocess.run(["uv", "run", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-m", "not timing", *test], capture_output=True, text=True, timeout=LIMIT)
     except subprocess.TimeoutExpired:
-        return test[0], 1, "TIMEOUT 100 s"
+        return test[0], None, f"no result in {LIMIT} s"
+    for x in r.stdout.splitlines():
+        if x.startswith("PROBE"):
+            print("   ", x[:420], flush=True)
     lines = [x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR"))]
     return test[0], r.returncode, (lines or r.stdout.splitlines()[-1:] or [r.stderr[-300:]])[0][:200]
 
@@ -53,18 +67,20 @@ def run():
         return list(pool.map(one, FAST))
 
 
-todo = [m for m in M if not sys.argv[1:] or m[0] in sys.argv[1:]]
+todo = [m for m in M if m[0] in sys.argv[1:]]
 for i, f, a, _ in todo:
     assert Path(f).read_text().count(a) == 1, (i, Path(f).read_text().count(a))
 if "--check" in sys.argv:
     sys.exit()
-for t, rc, said in run():
-    print("unchanged", t, rc, said, flush=True)
+if "unchanged" in sys.argv:
+    for t, rc, said in run():
+        print("unchanged", t, rc, said, flush=True)
 for i, f, a, b in todo:
     old = Path(f).read_text()
     Path(f).write_text(old.replace(a, b))
     try:
-        red = [(t, said) for t, rc, said in run() if rc]
+        got = run()
     finally:
         Path(f).write_text(old)
-    print("MUTANT", i, "killed: " + str(red) if red else "SURVIVED", flush=True)
+    red, none = [(t, said) for t, rc, said in got if rc], [t for t, rc, _ in got if rc is None]
+    print("MUTANT", i, "killed: " + str(red) if red else "SURVIVED", "| no result: " + str(none) if none else "", flush=True)
