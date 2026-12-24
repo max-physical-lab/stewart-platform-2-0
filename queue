@@ -254,6 +254,7 @@ tsl-r6 cmd cloud/tsl-read tsl-r6 export SP2_NO_JOBDESK='cloud session: no jobdes
 ck-suite cmd cone-bound ck-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
 ck-lint cmd cone-bound ck-lint SP2_LINT_KEEP_GOING=1 npm run lint
 ck-py cmd cone-bound ck-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
+cbm-tip cmd cloud/cbm-probe tip sh review/cbm/tip.sh 4d482baa93d2fa324433a73957747acb1720d8c8
 cbm-c2 cmd cloud/cbm-probe chain-old sh review/cbm/chain-old.sh 30e447837
 cbm-lean cmd cloud/cbm-probe lean sh review/cbm/lean.sh
 cbm-c1 cmd cloud/cbm-probe cbm-c1 sh review/cbm/chain.sh here; sh review/cbm/chain.sh 30e447837
