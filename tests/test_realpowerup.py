@@ -24,6 +24,7 @@ from host.served.realpowerup import Powerup
 from host.served.realreprobe import Waiting, power_step
 from host.served.realsession import Session
 from host.session.ready import NotReady
+from host.session.host import Reading
 from tests.fake_g474 import FakeG474
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 from tests.rtstub import daemon_binary
@@ -39,7 +40,7 @@ def _s(waiting: Waiting | None, reprobe, st: Status | None = None, keeper: bool 
     log: list = []
     sent: list = []
     st = st or Status(np.zeros(6), np.zeros(6), state="off", drives=("off",) * 6, fault=None)
-    host = SimpleNamespace(enc=SimpleNamespace(qd=np.zeros(6)) if enc else None)
+    host = SimpleNamespace(enc=Reading(*np.zeros((3, 6))) if enc else None)
     s = session_stub(
         waiting=waiting,
         reprobe=reprobe,
@@ -308,7 +309,7 @@ def test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing(state
     st = Status(np.zeros(6), np.zeros(6), state=state, drives=("off",) * 6, fault=None)
     s = session_stub(
         waiting=Waiting(LEGS, UNCONFIRMED, FINISH),
-        host=host_stub(enc=SimpleNamespace(qd=np.zeros(6))),
+        host=host_stub(enc=Reading(*np.zeros((3, 6)))),
         machine=resting_machine(status=lambda: st, power=lambda action, leg=None: sent.append(action)),
     )
     assert Session.reprobe(cast(Any, s)) == []
@@ -320,7 +321,7 @@ def test_a_power_step_with_the_machine_on_every_leg_reading_and_the_turn_unconfi
     st = Status(np.zeros(6), np.zeros(6), state="on", drives=("on",) * 6, fault=None)
     s = session_stub(
         waiting=Waiting(LEGS, UNCONFIRMED, FINISH),
-        host=host_stub(enc=SimpleNamespace(qd=np.zeros(6))),
+        host=host_stub(enc=Reading(*np.zeros((3, 6)))),
         machine=resting_machine(status=lambda: st, power=lambda action, leg=None: sent.append(action)),
     )
     s.turns.unconfirmed[2] = UNCONFIRMED
