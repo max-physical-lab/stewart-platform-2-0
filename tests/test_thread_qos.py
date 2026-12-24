@@ -27,7 +27,7 @@ pytestmark = [pytestmark, allowed(premise="QoS classes are macOS's: this host is
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRIO_DARWIN_PROCESS = 4  # (<sys/resource.h>; 0 takes the process out of the background band)
+PRIO_DARWIN_PROCESS = 4  # (setpriority's, in macOS's own header; 0 takes the process out of the background band)
 
 
 def _class(t: threading.Thread) -> int:

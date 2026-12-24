@@ -200,6 +200,9 @@ def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
         fake.drop()
         assert holds_within(lambda: sensor.fault is not None)
         assert realball.ball(_session(sensor)) == {"why": sensor.fault} and remote.n["opened"] == 2
+        assert holds_within(
+            lambda: sensor.lingering is None
+        )  # (the tick has let go of the look before it: only the run holds it now)
         run.release()
         assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 3 and sensor.fault is None
 

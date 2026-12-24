@@ -1,7 +1,7 @@
 """A camera fault on the real link, end to end on the emulator: the session opened with the emulator's own camera (its frames
 written to a pipe the host's tick reads, host/emu/emucam.py), the camera's read failing, and the platform held where it stands by the tick
 (host/served/rtrun.py `_loop`), with the session alive: the tick loop runs, the link answers, Balance is refused until the session is opened
-again (nothing opens the emulator's camera a second time; camd's opens again: tests/test_camera_hold.py). The emulator loads the simulator (lane n = 2)."""
+again (nothing opens the emulator's camera a second time; camd's opens again: tests/test_camera_lost.py). The emulator loads the simulator (lane n = 2)."""
 
 import numpy as np
 import pytest

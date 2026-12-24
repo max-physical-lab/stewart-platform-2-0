@@ -3,6 +3,7 @@ run judges the lines too. What macOS does with it is tests/test_thread_qos.py's 
 
 import ctypes
 import logging
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -17,22 +18,23 @@ ROLE = (
     7,
     1,
 )  # Mach's task_policy header: TASK_CATEGORY_POLICY, TASK_DEFAULT_APPLICATION, one integer
+HOOK_NEW_THREADS = threading.setprofile  # (the real one: `mac` puts its own in the module's place)
 
 
 @pytest.fixture
 def mac(monkeypatch):
     """A Mac that gives a thread 37 once its process has the role and it has asked for the class, 31 before. `asked`: in order. `rc`: the role's
     answer; `best`: the most it gives; `unread`: thread_info's own failure."""
-    m = SimpleNamespace(asked=[], rc=0, best=37, unread=0, platform="darwin")
+    m = SimpleNamespace(asked=[], rc=0, best=37, unread=0, platform="darwin", setprofile=sys.setprofile)
 
     def task_policy_set(task, flavor, role, count):
-        m.asked.append(("role", task, flavor, role._obj.value, count))
+        m.asked.append(("role", task, flavor, role.at.value, count))
         return m.rc
 
     def thread_info(thread, flavor, info, count):
         raised = ROLE in m.asked and ("class", 0x19) in m.asked
         info[10] = m.best if raised else 31
-        return m.unread or (0 if (thread, flavor, count._obj.value) == (42, 5, 28) else 4)
+        return m.unread or (0 if (thread, flavor, count.at.value) == (42, 5, 28) else 4)
 
     lib = SimpleNamespace(task_policy_set=task_policy_set, thread_info=thread_info, pthread_mach_thread_np=lambda _: 42)
     word = SimpleNamespace(in_dll=lambda _, name: name)
@@ -43,7 +45,7 @@ def mac(monkeypatch):
         c_uint32=ctypes.c_uint32,
         c_void_p=ctypes.c_void_p,
         c_uint=word,
-        byref=ctypes.byref,
+        byref=lambda x: SimpleNamespace(at=x),
     )
     monkeypatch.setattr(threadqos, "ctypes", fake)
     monkeypatch.setattr(threadqos, "sys", m)
@@ -102,14 +104,16 @@ def test_a_refused_role_that_does_no_harm_says_nothing(mac, caplog):
     assert _said(caplog, mac) == []
 
 
-def test_the_hook_raises_a_thread_once_as_it_begins(monkeypatch):
+def test_the_hook_raises_a_thread_once_as_it_begins(mac, monkeypatch):
+    threadqos.install("real")
+    (hook,) = [a[1] for a in mac.asked if a[0] == "hook"]
     asked = []
     monkeypatch.setattr(threadqos, "set_class", lambda c: asked.append((threading.current_thread().name, c)))
-    threading.setprofile(threadqos._first_event)
+    HOOK_NEW_THREADS(hook)
     try:
         t = threading.Thread(target=lambda: [len("x") for _ in range(3)], name="new")
         t.start()
         t.join()
     finally:
-        threading.setprofile(None)
+        HOOK_NEW_THREADS(None)
     assert asked == [("new", 0x19)]
