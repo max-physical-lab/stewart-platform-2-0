@@ -4,12 +4,13 @@
     uv run python -m evals.balltests G --hub real [--record bal-1224] [--from 3]
     uv run python -m evals.balltests G4 --seeds 0-4 [-j N] > g4-0-4.jsonl
 
-Simulated: 20 runs a level, seeds 0 to 19, each with a hidden level error and a camera drawn from its seed (`draw`); a level is passed when every run
-passed. The ladder is climbed twice: with the ball the host believes in, which says what the machine may be given, and with a different unknown ball each
-seed (`rand`: "swap the ball, calibrate nothing"), which says whether that holds for any ball and stops nothing. `--truth` climbs it once, with that ball
-(`tennis`, `rand`, or any spec of hw/ballsample.py). A hub (`--hub sim|real|URL`): 3 runs, one after another through `host.client mode balance --test`, each
-recorded as RECORD-<test>-<seed>; the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and
-VOIDS_MAX of them in a level end the ladder.
+Simulated: 20 runs a level, seeds 0 to 19, each on a machine of its own, drawn from its seed out of what was measured on REAL: its lean and its camera
+(MACHINE) and how uneven its ball is (hw/ballsample.py OWN); a level is passed when every run passed. The ladder is climbed twice: with the ball the host
+believes in, which says what the machine may be given, and with a different unknown ball each seed (`rand`: "swap the ball, calibrate nothing"), which says
+whether that holds for any ball and stops nothing. `--truth` climbs it once, with that ball (`tennis`, `rand`, or any spec of hw/ballsample.py;
+`tennis:relief=0` is even). A hub (`--hub sim|real|URL`): 3 runs, one after another through `host.client mode balance --test`, each recorded as
+RECORD-<test>-<seed>; the level ends at its first failure. A void run (host/base/balljudge.py) is neither: it is run again, counted, and VOIDS_MAX of them in
+a level end the ladder.
 
 A level in parts, for several machines (`G4 --seeds 0-4`): those simulated runs and no others, each as one line of json on stdout when it is over (the
 verdict; `ok` passed, `void` no verdict, `truth` the ball on the plate).
