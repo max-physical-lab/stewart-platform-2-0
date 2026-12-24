@@ -266,6 +266,25 @@ def test_a_takeover_during_a_watchdog_pass_that_saw_the_hold_is_not_undone_by_it
     assert (live.idle.pinned, held) == (None, []), "a takeover read as a hold that ran out"
 
 
+def test_an_unreadable_hold_record_is_told_once_and_the_page_is_offered_the_takeover_that_ends_it(
+    monkeypatch, tmp_path
+):
+    """Everybody is refused past an unknown holder, and the words name a person's Take control as the way out: the page has to offer it."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
+    live, out = _live("real")
+    holding.record_path().write_text("{torn")
+    for _ in range(3):
+        leasing.watch_hold(live)
+    assert len(out) == 1 and "cannot be read" in out[0]["message"], out
+    leasing.on_page(live.lease)(8, _req("gui"))
+    assert realcmd.admit(live, {"type": "mode", "mode": "idle"}, 8) is False
+    assert leasing.lease_frame(live)["held"] is True
+    assert realcmd.admit(live, {"type": "claim", "action": "take"}, 8) == "claimed"
+    assert leasing.lease_frame(live)["held"] is False
+    leasing.watch_hold(live)
+    assert leasing.lease_frame(live)["held"] is False
+
+
 JOB, PERSON, NEXT = 7, 8, 9  # pages: the job's connection (hold h1), the playground, the next job's (hold h2)
 MODE = {"type": "mode", "mode": "idle"}
 CLAIM = {"type": "claim", "who": "playground"}
