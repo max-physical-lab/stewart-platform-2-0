@@ -29,6 +29,7 @@ def main() -> None:
     ap.add_argument("--parts", required=True)
     ap.add_argument("--per", type=int, default=8)
     ap.add_argument("--runs", type=int, default=99, help="the first so many of the runs that touched")
+    ap.add_argument("--skip", type=int, default=0, help="without the first so many of them")
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("-o", required=True)
     a = ap.parse_args()
@@ -38,7 +39,7 @@ def main() -> None:
     v, per = spec.pop("v", {}), spec.pop("per", a.per)
     spec.pop("total", None)
     before = {m["i"] for m in moves if m["contact"]}
-    seeds = sorted({m["seed"] for m in moves if m["contact"]})[: a.runs]
+    seeds = sorted({m["seed"] for m in moves if m["contact"]})[a.skip : a.skip + a.runs]
     before = {m["i"] for m in moves if m["contact"] and m["seed"] in seeds}
     last = {s: max(m["i"] for m in moves if m["contact"] and m["seed"] == s) - s * per + 1 for s in seeds}  # moves a run is needed for
     parts = json.loads(Path(a.parts[1:]).read_text() if a.parts.startswith("@") else a.parts)

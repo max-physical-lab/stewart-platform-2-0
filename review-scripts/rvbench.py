@@ -127,6 +127,7 @@ class Variant:
     hz: int = 0  # the law's ticks a second (0: the host's 800; the served host's loop: 200 at most, REAL streams 120)
     guard: float = 0.0  # mm: a way that itself goes farther out than this is not walked (the law steps, as where `plan()` finds none; 0: off)
     strict: float = 0.0  # mm: a way that goes farther than this from the segment between its start and the target is not walked (0: off)
+    off: str = ""  # a ball farther than <mm> from where its way has it: "drop:<mm>" the way is dropped | "replan:<mm>" it is planned again from the ball
     edge: str = ""  # while the estimate is 118 mm out or more: "noway" the way is dropped | "bias0" the law reads bias 0 | "both"
     a0: str = ""  # the acceleration a way starts from: "" the law's own (tilt + bias) | "tilt" (without the bias)
     lite: bool = False  # the light plant (lite.py): exploring only
@@ -190,6 +191,10 @@ class Probe(Balancer):
                     self.way, self.way_due = None, False
                 if v.edge in ("bias0", "both"):
                     est["bias"] = np.zeros(2)
+            if v.off and self.way is not None:
+                what, mm = v.off.split(":")
+                if math.hypot(*(est["pos"] - self.way.at(t - self.way_t0)[0])) > float(mm):
+                    self.way, self.way_due = (None, False) if what == "drop" else (self.way, True)
         due = self.way_due and est["ok"] and self.spec.plan > 0
         pose = super().__call__(t, est)
         if due:
