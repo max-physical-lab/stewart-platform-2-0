@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the closing comes after the next opening's start
+    own: KILLED ['FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]'] ["E       AssertionError: assert ['open', 'exp..., 'look', ...] == ['open', 'exp...xposure', ...]", 'E         ']
+    mine: -
+a subscriber that failed is still counted
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmpgsxedsl3', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
+a reopening that fails is tried for ever
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmp31iwm4no', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
+the seconds are logged for ever
+    own: KILLED ['FAILED tests/test_camd_uds.py::test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave'] ['E       assert False', 'E        +  where False = holds_within(<function test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave.<locals>.<lambda> at 0x7fb82f8e79c0>, 5.0)']
+    mine: -
