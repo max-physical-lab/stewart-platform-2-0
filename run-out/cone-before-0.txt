@@ -1,0 +1,20 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running tests/tube_region.rs (rtcore/target/release/build/sp2-core/e086f365e169866c/out/tube_region-e086f365e169866c)
+
+running 1 test
+test zz_run_cone has been running for over 60 seconds
+in the cone: longest step 1.9897 deg (seed 1437), mean of the longest 1.108, reading 4398 (seed 1352)
+1493 ran, short 0 unverified 0 exits 0
+1 seed 1156, tripped: Some(Jump { gap_deg: 2.0238336861062076, limit_deg:
+1 seed 1475, tripped: Some(Jump { gap_deg: 2.00488040003341, limit_deg: 2
+1 seed 202, tripped: Some(Jump { gap_deg: 2.023870628088393, limit_deg: 
+1 seed 203, tripped: Some(Jump { gap_deg: 2.0460134907491914, limit_deg:
+1 seed 380, tripped: Some(Jump { gap_deg: 2.004974245869041, limit_deg: 
+1 seed 941, tripped: Some(Jump { gap_deg: 2.0818053013032043, limit_deg:
+1 seed 993, tripped: Some(Jump { gap_deg: 2.1261209464682493, limit_deg:
+test zz_run_cone ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 263.82s
+

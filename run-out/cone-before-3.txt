@@ -1,0 +1,14 @@
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running tests/tube_region.rs (rtcore/target/release/build/sp2-core/e086f365e169866c/out/tube_region-e086f365e169866c)
+
+running 1 test
+test zz_run_cone has been running for over 60 seconds
+in the cone: longest step 1.9905 deg (seed 4918), mean of the longest 1.119, reading 4396 (seed 4682)
+1497 ran, short 0 unverified 0 exits 0
+1 seed 5049, tripped: Some(Jump { gap_deg: 2.03283676361854, limit_deg: 2
+1 seed 5419, tripped: Some(Jump { gap_deg: 2.0524873981839318, limit_deg:
+1 seed 5940, tripped: Some(Jump { gap_deg: 2.000615856553621, limit_deg: 
+test zz_run_cone ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 271.80s
+

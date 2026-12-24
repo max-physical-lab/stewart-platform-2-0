@@ -1,0 +1,17 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 0.81ms
+bootstrap: npm ci
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 163 packages in 4s
+bootstrap: built products are fresh here: nothing to fetch
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
