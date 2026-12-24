@@ -1,3 +1,7 @@
+t1226c-lint cmd train-1226 t1226c-lint BASE=8dedca522bc892f40521f5446902cb0587cbd2bd npm run lint
+t1226c-1 cmd train-1226 t1226c-1 uv run python -m source.cloudgreen run train-1226 --shard 1/3 -j 4 --base 8dedca522bc892f40521f5446902cb0587cbd2bd; r=$?; for f in tests/control_*.test.mjs; do sh tools/test-one.sh $f || r=1; done; exit $r
+t1226c-2 cmd train-1226 t1226c-2 uv run python -m source.cloudgreen run train-1226 --shard 2/3 -j 4 --base 8dedca522bc892f40521f5446902cb0587cbd2bd
+t1226c-3 cmd train-1226 t1226c-3 uv run python -m source.cloudgreen run train-1226 --shard 3/3 -j 4 --base 8dedca522bc892f40521f5446902cb0587cbd2bd
 calm-t1 cmd cloud/calm-new calm-t1 sh review-scripts/calm/tests.sh tests/test_rtclient_e2e.py tests/test_brake_emu.py tests/test_balltest_emu.py tests/test_balance_ending_emu.py tests/test_balance_score_emu.py
 calm-red cmd cloud/calm-red calm-red sh review-scripts/calm/tests.sh tests/test_plate_pose_history.py tests/test_balance_heard.py tests/test_plate_pose_emu.py
 calm-mut cmd cloud/calm-new calm-mut uv run python review-scripts/calm/mutants.py
