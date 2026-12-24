@@ -29,7 +29,6 @@ cb-evo2 cmd cone-bound-search cb-evo2 sh review/judge.sh here evo far 900 12
 cb-evo3 cmd cone-bound-search cb-evo3 LAW=1 sh review/judge.sh here evo far 420 13; sh review/judge.sh here evo peak 420 14; sh review/judge.sh here evo stride 300 15
 cb-adv cmd cone-bound-search cb-adv sh review/judge.sh here adv cone 0 6000; sh review/judge.sh here adv law 0 4200; sh review/judge.sh here adv late 0 3000; sh review/judge.sh here adv nudge 0 2400; sh review/judge.sh here adv trim 0 4400; sh review/judge.sh here adv ends 0 1200; sh review/judge.sh here adv take 0 1200; sh review/judge.sh here adv all 0 1200
 cb-mine cmd cone-bound-search cb-mine sh review/judge.sh here mine 1 3000
-cb-suite cmd cone-bound-search cb-suite export SP2_NO_JOBDESK='cloud session: no jobdesk'; time sh tools/rust-test.sh --no-fail-fast
 lad-lint3 cmd path-ladder lad-lint3 npm run lint > $OUT/lint.txt 2>&1
 t1227a-lint cmd train-1227 t1227a-lint BASE=ef3e8ebf1d9aa75ce259920433bc0dbedecae184 npm run lint
 t1227a-1 cmd train-1227 t1227a-1 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 --shard 1/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
