@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.served import realmodes
+from host.served import realmodes, realmove
 from host.served.realsensor import RealSensor
 from tests.certify_support import CTX, TWIN_RIG, balance_live
 
@@ -26,6 +26,14 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     )
     assert {f["kind"] for f in frames} == {"balance"} and {f["mode"] for f in frames} == {"balance"}
     assert live.planning is None and s.host.mode is not None and s.host.mode[0] == "built"
+
+
+def test_a_move_a_balance_replaces_keeps_that_as_its_reason(monkeypatch):
+    """A Go whose time is up is the host's until its plate has settled: a trial may be installed over it."""
+    live, _ = balance_live(monkeypatch, [])
+    live.session.host.mode = go = realmove.Go(SimpleNamespace(T=1.0))
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.session.host.mode[0] == "built" and go.cut == "a balance trial took its place"
 
 
 def test_a_balance_is_not_installed_when_the_drives_were_taken_in_only_after_the_way_was_planned(monkeypatch):

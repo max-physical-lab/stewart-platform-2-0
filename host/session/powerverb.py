@@ -15,7 +15,7 @@ from host import jsonlog
 from host.link import stopnote, wire
 from host.machine import light as lightmod
 from host.machine import motorsupply
-from host.session.basicmodes import at_rest
+from host.session.basicmodes import at_rest, cut
 
 
 # A platform Stop waits at most this long for the runner's lock (the machine is told first; see `_platform_stop`).
@@ -226,6 +226,7 @@ def motor(live, msg: dict, page=None) -> dict:
             unsaved = _asked(s, state)
     if state == "off":
         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={page}")
+        cut(s.host, "motor power off")
         live.hold()
     return said if unsaved is None else {**said, "unsaved": unsaved}
 
@@ -251,6 +252,7 @@ def power(live, msg: dict, page=None) -> dict | None:
             live.session.drive_power(action, leg=leg)
     finally:
         if action != "enable":
+            cut(live.session.host, f"power {action}")
             live.hold()
 
 
