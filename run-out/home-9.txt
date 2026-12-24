@@ -1,0 +1,78 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T19:24:13.504+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+F
+=================================== FAILURES ===================================
+_ test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released _
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-87/test_through_the_hub_a_script_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fcc8b1ca2c0>
+
+    @pytest.mark.usefixtures("patient_emulator")
+    def test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released(tmp_path, monkeypatch):
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                a, _ = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                await home_on(a, live)
+                await a.send_str(json.dumps(routine_cmd(params={"secs": 6.0, "taper": 1.0})))
+                await next_msg(a, "frame", timeout=90, mode="script")
+                script = live.session.host.mode
+                assert isinstance(script, ScriptRun)
+                await a.send_str(json.dumps({"type": "script", "action": "pause"}))
+                await a.send_str(json.dumps({"type": "park", "after": 3}))
+                await until(lambda: script.progress.rate == 0.0 and live.idle.after == 3, 60)
+                await a.close()
+                await until(lambda: live.session.status().state == "off", 60)
+                assert realpark.at_park(live.session.host.measured())
+    
+>       run(go(), 240)
+
+tests/test_idlepark.py:534: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_idlepark.py:529: in go
+    await until(lambda: script.progress.rate == 0.0 and live.idle.after == 3, 60)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released.<locals>.go.<locals>.<lambda> at 0x7fcc65f1b880>
+timeout = 60
+
+    async def until(pred, timeout=10.0):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:151: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 5102 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+FAILED tests/test_idlepark.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released
+1 failed, 58 deselected in 102.24s (0:01:42)
