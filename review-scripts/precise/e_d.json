@@ -1,0 +1,4 @@
+{"tests":["F4","F6"],"seeds":[0,1,2,3,4,5,6,7,8,9],"truths":["rand"],"variants":{
+"E10 r40":{"mod":{"control.balancer.E_MAX":10,"control.balancer.JOIN_MM":50,"control.estimator.ROLLS":40}},
+"E10 r40 s.1":{"mod":{"control.balancer.E_MAX":10,"control.balancer.JOIN_MM":50,"control.estimator.ROLLS":40,"control.estimator.SETTLES":0.1}},
+"E10 r30 s.1":{"mod":{"control.balancer.E_MAX":10,"control.balancer.JOIN_MM":50,"control.estimator.ROLLS":30,"control.estimator.SETTLES":0.1}}}}
