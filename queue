@@ -1140,3 +1140,5 @@ hbe-c5 cmd cloud/hbe-n2 hbe-c5 export SP2_NO_JOBDESK='cloud session: no jobdesk'
 hbe-c6 cmd cloud/hbe-n2 hbe-c6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 6 9 > $OUT/table.txt 2>&1
 hbe-c7 cmd cloud/hbe-n2 hbe-c7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 7 9 > $OUT/table.txt 2>&1
 hbe-c8 cmd cloud/hbe-n2 hbe-c8 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/numbs.py 8 9 > $OUT/table.txt 2>&1
+ss-q1 cmd evidence/stream-stop ss-q1 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py daemon $OUT/daemon.npz > $OUT/daemon.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py none $OUT/none.npz > $OUT/none.txt 2>&1; wait); tail -30 $OUT/none.txt $OUT/daemon.txt
+ss-q2 cmd evidence/stream-stop ss-q2 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py host $OUT/host.npz > $OUT/host.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py pause $OUT/pause.npz --hold 40 > $OUT/pause.txt 2>&1; wait); tail -30 $OUT/host.txt $OUT/pause.txt
