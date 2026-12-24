@@ -1,3 +1,6 @@
+path-lint6 cmd path-ladder path-lint6 npm run lint > $OUT/lint.txt 2>&1
+path-core7 cmd path-ladder path-core7 bad=0; export SP2_NO_JOBDESK=cloud; for f in test_balance_reference test_balltests test_balljudge test_ballplay test_ballrun test_ball_ladder test_pathlimits test_pointplan test_balltest_emu test_balance_ending_emu test_verbs test_balance_target test_repo_rules; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; rc=$?; echo "$f rc $rc $(tail -3 $OUT/$f.txt | tr "\n" " " | cut -c1-200)"; [ $rc = 0 ] || bad=1; done; exit $bad
+path-lmut4 cmd cloud/path-ladder-check path-lmut4 sh review-scripts/ladder/mutants.sh $OUT
 tb2-lint4 cmd train-balance2 tb2-lint4 npm run lint
 tb2-t3 cmd train-balance2 tb2-t3 uv run python -m source.cloudgreen run train-balance2 --shard 3/5 --base 3591f6119557387826322eb7e685d9eb31c02610
 tb2-t4 cmd train-balance2 tb2-t4 uv run python -m source.cloudgreen run train-balance2 --shard 4/5 --base 3591f6119557387826322eb7e685d9eb31c02610
