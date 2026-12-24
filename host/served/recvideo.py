@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from typing import ClassVar
 
 from host import jsonlog
 
@@ -19,10 +20,16 @@ def camd_name(record: str) -> str:
 
 
 class Video:
+    """One run's video. camd films one run at a time, and a run is taken off and the next put on under one lock, so each asks for its own only
+    when the last one's stop is answered: a record heard first would be refused, and a stop heard late would end the next run's video."""
+
+    _last: ClassVar[threading.Thread | None] = None
+
     def __init__(self, record: str, seconds: float):
         self.name, self._over = camd_name(record), threading.Event()
-        self.thread = threading.Thread(target=self._run, args=(seconds,), daemon=True, name="recvideo")
+        self.thread = threading.Thread(target=self._run, args=(seconds, Video._last), daemon=True, name="recvideo")
         self.thread.start()
+        Video._last = self.thread
 
     def stop(self) -> None:
         self._over.set()
@@ -45,7 +52,9 @@ class Video:
             return False
         return True
 
-    def _run(self, seconds: float) -> None:
+    def _run(self, seconds: float, last: threading.Thread | None) -> None:
+        if last is not None:
+            last.join()  # (it ends within its own `seconds`, and at once when its run is over)
         if not self._post("record", name=self.name, mode="video", seconds=seconds):
             return  # (not ours: no stop, which would end another's)
         if self._over.wait(seconds):  # (not waited out: camd ends it by itself at `seconds`)
