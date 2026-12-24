@@ -58,8 +58,6 @@ pub struct DaemonOptions {
     pub ik: CrankIK,
     pub lash: Option<LashIK>,
     pub rate_hz: f64,
-    pub rise: f64,
-    pub rebase: f64,
     /// The host's shared link clock file: the plant time the status freshness is judged on (`link_clock.rs`). None: the
     /// daemon's own wall clock, which is the real machine's link time (no emulator publishes a progress record).
     pub clock: Option<PathBuf>,
@@ -179,14 +177,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let health_ser = Arc::clone(&health);
     let (beat, beat_stream) = reader_history::channel(Arc::clone(&events_refused));
     let (target, target_stream) = reader_history::channel(Arc::clone(&events_refused));
-    let engine = ControlEngine::new(
-        opts.ik,
-        opts.lash,
-        opts.rate_hz,
-        opts.rise,
-        opts.rebase,
-        MAX_TRAJ_SAMPLES,
-    );
+    let engine = ControlEngine::new(opts.ik, opts.lash, opts.rate_hz, MAX_TRAJ_SAMPLES);
 
     // Started before the IPC thread: a daemon that answers a ping has its link watch running, which the host logs as the session's
     // `stall_watch` (host/rtclient/machine.py open, host/analysis/linkstall.py).

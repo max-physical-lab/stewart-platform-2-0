@@ -5,7 +5,7 @@
  "host/rtclient/machine.py": 734,
  "rtcore/crates/sp2-core/src/engine/gyro.rs": 581,
  "rtcore/crates/sp2-core/src/engine/modes.rs": 571,
- "rtcore/crates/sp2-core/src/engine/tick.rs": 560,
+ "rtcore/crates/sp2-core/src/engine/tick.rs": 555,
  "rtcore/crates/sp2-core/tests/host_stall_reseat.rs": 567,
  "rtcore/crates/sp2-daemon/src/ipc.rs": 565,
  "rtcore/crates/sp2-daemon/src/link_clock.rs": 566,

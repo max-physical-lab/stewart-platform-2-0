@@ -139,7 +139,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
     let ik = symmetric_ik();
     let lash = LashIK::new(ik, [0.002; LEGS]);
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, Some(lash), 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, Some(lash), 800.0, 4096);
 
     let dt = 1.0 / 800.0;
     assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.001; LEGS]))));
@@ -198,7 +198,7 @@ fn halting_holds_the_trip_until_the_next_driven_tick_and_link_drop_invariants() 
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 64);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let q_sim = bring_on(&mut eng, q0, &mut t, dt);
@@ -281,7 +281,7 @@ fn qok_fault_resyncs_and_drops_stale_stream_on_recovery() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 64);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let q_sim = bring_on(&mut eng, q0, &mut t, dt);
@@ -320,7 +320,7 @@ fn non_finite_commands_and_ticks_are_rejected_without_panic() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, -5.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, -5.0, 16);
     assert!(eng.rate_hz > 0.0);
     let dt = 1.0 / eng.rate_hz;
     let mut t = 0.0;
@@ -352,7 +352,7 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let q_sim = bring_on(&mut eng, q0, &mut t, dt);
@@ -394,7 +394,7 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 64);
     let dt = 1.0 / 800.0;
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);

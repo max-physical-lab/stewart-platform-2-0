@@ -19,13 +19,15 @@ const HEADERS: &[&str] = &["fw_cfg.h", "fw_wire.h", "fw_fan.h", "fw_mpwr.h", "fw
 
 /// (the Rust name, the header's name, the Rust type): every firmware number sp2-core mirrors —
 /// the accel and play limits `tag_grid` judges against, the silence the engine holds on, the
-/// wire's vocabulary (`wire/msg.rs`, `wire/framing.rs` alias these, never type them).
+/// link clock's rise and rebase, the wire's vocabulary (`wire/msg.rs`, `wire/framing.rs` alias these, never type them).
 const WANTED: &[(&str, &str, &str)] = &[
     ("ACCEL_LIM", "FW_ACCEL_LIM", "f64"),
     ("PLAY_DT", "FW_PLAY_DT", "f64"),
     ("Q_LO_EVEN", "FW_Q_LO_EVEN", "f64"),
     ("Q_HI_EVEN", "FW_Q_HI_EVEN", "f64"),
     ("USB_QUIET", "FW_USB_QUIET", "f64"),
+    ("RISE", "FW_RISE", "f64"),
+    ("PLAY_REBASE", "FW_PLAY_REBASE", "f64"),
     ("GEAR_RATIO", "FW_RATIO", "f64"),
     ("MAX_TURNS", "FW_MAX_TURNS", "i16"),
     ("NO_TURN", "FW_NO_TURN", "i16"),
