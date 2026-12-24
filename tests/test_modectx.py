@@ -64,11 +64,16 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     monkeypatch.setattr(balllag, "ball_lag", lambda name: 0.05)
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
     _fake_applied(monkeypatch, lambda: None)
+    monkeypatch.setattr(modectx, "level_pose", lambda: np.zeros(6))
     ctx = modectx.from_real(live, 0.25)
     assert ctx.kind == "real"
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
     assert ctx.cone == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
+    assert (ctx.certified.cap_deg, list(ctx.certified.home)) == (3.0, [0.0] * 6)
     assert ctx.next_tick() == 7.5 and ctx.ik == "ik"  # (the crank the law is held to)
+    monkeypatch.setattr(modectx, "level_pose", lambda: np.array([0.0, 0, 0, 0.6, -0.8, 0]))
+    assert modectx.from_real(live, 1.0).cone == pytest.approx(3.0 - 1.0)  # what the level leaves of the cap
+    assert modectx.from_real(live, 0.25).cone == pytest.approx(0.25 * 3.0)  # (the rung's share, where that is less)
     tuned = modectx.from_real(live, 0.25, {"e": 1.5, "rest": 5.0})  # (a trial's `ctl`, the tilt cap still the rung's)
     assert (tuned.spec.e, tuned.spec.rest, tuned.cone) == (1.5, 5.0, pytest.approx(0.25 * 3.0))
 
@@ -199,3 +204,66 @@ def test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_
     monkeypatch.setattr(modectx, "level_pose", broken)
     path.write_text("broken")
     assert modectx.level_said() == {"rp": [None, None], "why": "ValueError: not JSON"}
+
+
+def _certified_ball():
+    """The tennis ball's certified cone as control/envelope.py records it (home.balance: pivot above the pose's origin, cap)."""
+    from kin.tilt import TiltCone
+
+    return TiltCone(home_pose(), np.array([0.0, 0.0, 94.925]), 21.2)
+
+
+def _off_cone(cone, pose) -> float:
+    """The ball metric's distance (mm, space/error.py ERR) from `pose` to the certified cone's poses, by a search over their tilts."""
+    from kin.tilt import about, lean, toward
+
+    best = np.inf
+    for theta in np.linspace(max(0.0, lean(pose) - 3), min(cone.cap_deg, lean(pose) + 3), 61):
+        push = np.degrees(
+            np.arctan2(-np.sin(np.radians(pose[3])) * np.cos(np.radians(pose[4])), np.sin(np.radians(pose[4])))
+        )
+        for d in np.linspace(-6, 6, 25) if theta > 1 else (0.0,):
+            p = cone.home + about(cone.pivot, *toward(theta, push + d))
+            angle = np.radians(np.hypot(*(p - pose)[3:5]))
+            best = min(best, float(np.linalg.norm((p - pose)[:3])) + 150.0 * angle)
+    return best
+
+
+def _balance_poses(cone, level, base, law_cap: float) -> list[np.ndarray]:
+    """Balance's poses with the law at its cap all round and at level."""
+    from kin.tilt import about, toward
+
+    ask = [about([0.0, 0.0, 94.925], *toward(law_cap, push)) for push in range(0, 360, 15)] + [np.zeros(6)]
+    asked = iter(ask)
+    mode = Balance(lambda t, est: next(asked), 0.55, 33.5, camera=None, base=base, level=level, cone=cone, log=False)  # pyright: ignore[reportArgumentType] — no frame here
+    host = SimpleNamespace(setpoint=np.asarray(base, float))
+    return [mode.pose(0.005 * i, host) for i in range(len(ask))]
+
+
+def test_a_levelled_balance_stays_in_the_certified_cone():
+    """#1889: with the plate levelled against a base that leans 1.7 deg, every pose of a Balance is one of the certified cone. The offset added to
+    home as it was, the same balance stood up to 2.8 mm outside it, past the certificate's 1.5 mm error ball."""
+    cone, level = _certified_ball(), np.array([0.0, 0.0, 0.0, 0.757, -1.510, 0.0])
+    before = _balance_poses(None, level, home_pose() + level, cone.cap_deg)
+    assert max(_off_cone(cone, p) for p in before) > 2.5
+    after = _balance_poses(cone, level, cone.place(home_pose() + level), cone.room(level))
+    from kin.tilt import about, lean
+
+    for pose in after:
+        assert np.abs(pose - (home_pose() + about(cone.pivot, pose[3], pose[4]))).max() < 1e-9
+        assert lean(pose) <= cone.cap_deg + 1e-9
+    assert max(lean(p) for p in after) > cone.cap_deg - 0.05  # (no more than the level is taken off the law's cap)
+
+
+def test_a_level_balance_is_posed_as_before():
+    cone, zero = _certified_ball(), np.zeros(6)
+    before = _balance_poses(None, zero, home_pose(), cone.cap_deg)
+    after = _balance_poses(cone, zero, cone.place(home_pose()), cone.room(zero))
+    assert np.allclose(before, after, rtol=0, atol=1e-12)
+
+
+def test_a_cone_is_about_a_level_home():
+    from kin.tilt import TiltCone
+
+    with pytest.raises(ValueError, match="not level"):
+        TiltCone(np.array([0.0, 0, 30, 1, 0, 0]), np.zeros(3), 10.0)

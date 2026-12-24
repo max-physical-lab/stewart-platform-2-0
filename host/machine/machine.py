@@ -39,6 +39,7 @@ from host.base.linkvocab import MpwrState, Status
 from host.machine.silence import HostSilence
 
 if TYPE_CHECKING:
+    from kin.tilt import TiltCone
     from host.base.linkvocab import StatusMsg
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
@@ -216,8 +217,8 @@ class ServedMachine(MachineView, Protocol):
     ) -> int | None: ...  # the host-silence hold the G474 says is live (its count); None: none (SC3, #1199)
 
     def resume_motion(
-        self,
-    ) -> None: ...  # a new motion's explicit request: the MOTION that ends the hold (no hold: nothing sent; SC3, #1199)
+        self, cone: TiltCone | None = None
+    ) -> None: ...  # a new motion's explicit request: the MOTION that ends the hold (no hold: nothing sent; SC3, #1199); `cone`: what it is certified for
 
     @property
     def link(self) -> AuxLink | None: ...  # the USB link (its `on_aux` hook, the AUX recording's tap); None: no device

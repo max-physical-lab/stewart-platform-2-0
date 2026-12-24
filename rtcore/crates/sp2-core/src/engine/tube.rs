@@ -19,12 +19,20 @@
 //! filter takes to reach its aim, `PoseFilter::traverse_time`, from the filter's own allowances and bandwidth). Measured on the 312 rays with the
 //! 120 Hz stream (raw `~/sp2-state/raw-keep/1539/aim*.out`): the settle time is flat in the radius (p50 918/908/906/906 ticks for 0.17/0.33/0.5/1.0 mm),
 //! so the split is picked for the margins, not for speed: equal halves keep the larger of the two terms smallest.
+//!
+//! A chain is what is certified of a stream nobody knows more about. A curved stream falls behind on it: the filter must be able to stop at the vertex
+//! it is aimed at, a chord inside `AIM_MM` of a curve is short, and a short chord is a low speed, so a balance fell up to 1.2 s behind its law. Of a
+//! balance more is certified: the whole tilt cone (`region.rs`). With the host's word for the cone (`Tube::enter`) the filter runs in the cone's
+//! coordinates, and while it stands in the cone, would stop in it and its target lies in it, it is aimed at the target itself: the cone is convex in those
+//! coordinates, so every chord of it is certified. A target off the cone, or a filter that would leave it, is aimed along the chain as any stream.
 
 use crate::LEGS;
 use crate::kin::rot::{DEG, rpy_matrix};
 use crate::tag_grid::FILTER_DT_MAX_S;
 
+use super::crank_check::CrankMap;
 use super::modes::{BUDGET_EQUALITY, PoseFilter};
+use super::region::{InRegion, TiltRegion};
 
 /// The certificate's error ball (`space/error.py:36`): `e` mm of part motion, `rho` mm per radian.
 pub const E_MM: f64 = 1.5;
@@ -42,29 +50,41 @@ pub const TURN_SHARE: f64 = 1.0;
 pub const CHAIN_CAP: usize = 256;
 /// A target this near (ball metric, mm) the last but one replaces the last: a stream held or crawling adds no vertices.
 const SAME_MM: f64 = 0.01;
+/// The ticks a brake is followed for to where it stops (0.6 s at 800 Hz): one that lasts longer is not known to stop in the region.
+const STOP_TICKS: usize = 512;
 
 type Pose = [f64; LEGS];
 
 /// The ball metric between two poses: `|d xyz| + RHO angle(R_a, R_b)`.
 pub fn ball_dist(a: &Pose, b: &Pose) -> f64 {
+    ball_dist_at(a, b, RHO_MM_RAD)
+}
+
+/// `ball_dist` with `rho` mm per radian.
+pub(super) fn ball_dist_at(a: &Pose, b: &Pose, rho: f64) -> f64 {
     let dc = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
     let ra = rpy_matrix(a[3], a[4], a[5]);
     let rb = rpy_matrix(b[3], b[4], b[5]);
     // trace(Ra^T Rb) = sum of the elementwise products
     let tr: f64 = (0..9).map(|i| ra[i] * rb[i]).sum();
     let ang = ((tr - 1.0) * 0.5).clamp(-1.0, 1.0).acos();
-    dc + RHO_MM_RAD * ang
+    dc + rho * ang
 }
 
-fn scale() -> [f64; LEGS] {
-    let k = RHO_MM_RAD * DEG;
+fn scale(rho: f64) -> [f64; LEGS] {
+    let k = rho * DEG;
     [1.0, 1.0, 1.0, k, k, k]
 }
 
 /// The distance (ball metric) of `x` from the segment `a`-`b` (poses interpolated linearly, as the host's chord is): at the point of the segment
 /// nearest in the scaled coordinates, so an upper bound of the least distance (equal to first order, and the error of it is second order in the angles).
 pub fn dist_to_segment(x: &Pose, a: &Pose, b: &Pose) -> f64 {
-    let k = scale();
+    dist_to_segment_at(x, a, b, RHO_MM_RAD)
+}
+
+/// `dist_to_segment` with `rho` mm per radian.
+fn dist_to_segment_at(x: &Pose, a: &Pose, b: &Pose, rho: f64) -> f64 {
+    let k = scale(rho);
     let (mut dd, mut xd) = (0.0, 0.0);
     for i in 0..LEGS {
         let d = (b[i] - a[i]) * k[i];
@@ -77,7 +97,7 @@ pub fn dist_to_segment(x: &Pose, a: &Pose, b: &Pose) -> f64 {
         0.0
     };
     let q: Pose = std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
-    ball_dist(x, &q)
+    ball_dist_at(x, &q, rho)
 }
 
 /// Whether the filter can still stop at `tgt` on a step of `dt`: every axis on its own (`PoseFilter::stop`), and all of them together within the
@@ -91,6 +111,15 @@ fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
             <= f.budget(dt, f.dt_prev) * (1.0 + BUDGET_EQUALITY)
 }
 
+/// Where the filter comes to rest if it brakes from here in steps of `dt`; `None`: not within `STOP_TICKS`.
+fn stops_at(f: &PoseFilter, dt: f64) -> Option<Pose> {
+    let mut f = *f;
+    (0..STOP_TICKS).find_map(|_| {
+        let (x, stopped) = f.brake(dt);
+        stopped.then_some(x)
+    })
+}
+
 /// A tick on which the filter stood outside the tube (`Tube::observe`): where, and how far from the chain (mm, ball metric).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TubeExit {
@@ -98,7 +127,7 @@ pub struct TubeExit {
     pub dist: f64,
 }
 
-/// The chain of targets and what is counted on it.
+/// The chain of targets and what is counted on it. The chain and the filter it aims are in the coordinates of `region` (none: the pose's own).
 #[derive(Debug, Clone)]
 pub struct Tube {
     pts: [Pose; CHAIN_CAP],
@@ -107,6 +136,13 @@ pub struct Tube {
     aim_idx: usize,
     aim_mm: f64,
     margin: f64,
+    /// The cone whose coordinates the filter runs in, and whether the stream now aimed is certified for it (`certify`).
+    region: Option<TiltRegion>,
+    in_force: bool,
+    /// Whether the last aim was the target itself inside the region: the chain is then that target alone.
+    direct: bool,
+    /// The ball metric's mm per radian in the coordinates in use.
+    rho: f64,
     exits: u64,
     streaks: u64,
     overflow: u64,
@@ -127,6 +163,10 @@ impl Tube {
             aim_idx: 1,
             aim_mm: AIM_MM,
             margin: TURN_SHARE,
+            region: None,
+            in_force: false,
+            direct: false,
+            rho: RHO_MM_RAD,
             exits: 0,
             streaks: 0,
             overflow: 0,
@@ -134,12 +174,54 @@ impl Tube {
         }
     }
 
-    /// The stream starts, or restarts, at `x`: the chain is that pose alone (the last certified pose, which the first target is certified from).
-    pub fn reset(&mut self, x: &Pose) {
-        self.pts[0] = *x;
+    /// A stream starts at the pose `at`, certified for `region` too if there is one: the filter that follows it is reset to `coords(at)`.
+    pub fn enter(&mut self, at: &Pose, region: Option<TiltRegion>) {
+        self.region = region;
+        self.in_force = region.is_some();
+        self.rho = region.map_or(RHO_MM_RAD, |r| r.rho());
+        self.reset(at);
+    }
+
+    /// The stream now aimed is certified for `region`. Where that is not the region of the coordinates, they stay (the filter is moving in them) and
+    /// theirs certifies nothing any more.
+    pub fn certify(&mut self, region: Option<TiltRegion>) {
+        self.in_force = region.is_some() && region == self.region;
+    }
+
+    /// The region the coordinates are of, in force or not.
+    pub fn region(&self) -> Option<TiltRegion> {
+        self.region
+    }
+
+    /// Whether the filter follows no corner any more: it is on the way to the latest target, or at it.
+    pub fn caught_up(&self) -> bool {
+        self.len <= 2
+    }
+
+    /// The coordinates the filter runs in, of `pose`; and the pose of such coordinates.
+    pub fn coords(&self, pose: &Pose) -> Pose {
+        self.region.map_or(*pose, |r| r.coords(pose))
+    }
+
+    pub fn pose(&self, coords: &Pose) -> Pose {
+        self.region.map_or(*coords, |r| r.pose(coords))
+    }
+
+    /// Calls `f` with the kinematics `ik` as the filter asks it: in its own coordinates.
+    pub fn with_map<T>(&self, ik: &dyn CrankMap, f: impl FnOnce(&dyn CrankMap) -> T) -> T {
+        match &self.region {
+            None => f(ik),
+            Some(region) => f(&InRegion { ik, region }),
+        }
+    }
+
+    /// The stream restarts at the pose `at`: the chain is that pose alone (the last certified pose, which the first target is certified from).
+    pub fn reset(&mut self, at: &Pose) {
+        self.pts[0] = self.coords(at);
         self.len = 1;
         self.aim_idx = 1;
         self.outside = false;
+        self.direct = false;
     }
 
     /// The ticks the filter stood farther than `E_MM` from the chain (the whole run, not only a streak).
@@ -163,11 +245,11 @@ impl Tube {
             self.len = 1;
             return;
         }
-        if self.len >= 2 && ball_dist(target, &self.pts[self.len - 2]) < SAME_MM {
+        if self.len >= 2 && ball_dist_at(target, &self.pts[self.len - 2], self.rho) < SAME_MM {
             self.pts[self.len - 1] = *target;
             return;
         }
-        if ball_dist(target, &self.pts[self.len - 1]) < SAME_MM {
+        if ball_dist_at(target, &self.pts[self.len - 1], self.rho) < SAME_MM {
             self.pts[self.len - 1] = *target;
             return;
         }
@@ -181,15 +263,20 @@ impl Tube {
         self.len += 1;
     }
 
+    /// The distance of `x` from the chain's segment `i`.
+    fn off_segment(&self, x: &Pose, i: usize) -> f64 {
+        dist_to_segment_at(x, &self.pts[i], &self.pts[i + 1], self.rho)
+    }
+
     /// The segment the filter is on: the nearest to `x`, from the one it was on forward; the chain before it is dropped.
     fn advance(&mut self, x: &Pose) {
         if self.len < 2 {
             return;
         }
         let mut s = 0;
-        let mut d = dist_to_segment(x, &self.pts[0], &self.pts[1]);
+        let mut d = self.off_segment(x, 0);
         while s + 2 < self.len {
-            let n = dist_to_segment(x, &self.pts[s + 1], &self.pts[s + 2]);
+            let n = self.off_segment(x, s + 1);
             if n > d {
                 break;
             }
@@ -209,7 +296,7 @@ impl Tube {
     /// later segment the chord to its end is within `AIM_MM` of it too, by convexity.
     fn rejoin(&mut self, f: &PoseFilter, dt: f64) {
         let latest = (1..self.len.saturating_sub(1)).rev().find(|&s| {
-            dist_to_segment(&f.x, &self.pts[s], &self.pts[s + 1]) <= self.aim_mm
+            self.off_segment(&f.x, s) <= self.aim_mm
                 && can_stop_at(f, &self.pts[s + 1], dt)
                 && self.turn_ok(f, dt, s + 1)
         });
@@ -228,7 +315,9 @@ impl Tube {
     /// Whether the chord from `x` to vertex `j` stays within `AIM_MM` of the vertices between (the first vertex, 0, is behind the filter).
     fn chord_holds(&self, f: &PoseFilter, dt: f64, j: usize) -> bool {
         self.turn_ok(f, dt, j)
-            && (1..j).all(|i| dist_to_segment(&self.pts[i], &f.x, &self.pts[j]) <= self.aim_mm)
+            && (1..j).all(|i| {
+                dist_to_segment_at(&self.pts[i], &f.x, &self.pts[j], self.rho) <= self.aim_mm
+            })
     }
 
     /// Whether the filter can turn onto the chord to vertex `j` inside the tube: the speed across the chord (in the scaled space of the ball metric,
@@ -236,7 +325,7 @@ impl Tube {
     /// at most `v_across * traverse_time`, which must stay within what the chord leaves of the ball, `E_MM - aim_mm`. A speed along the chord (a
     /// straight stream) turns nothing.
     fn turn_ok(&self, f: &PoseFilter, dt: f64, j: usize) -> bool {
-        let k = scale();
+        let k = scale(self.rho);
         let c: Pose = std::array::from_fn(|i| (self.pts[j][i] - f.x[i]) * k[i]);
         let vs: Pose = std::array::from_fn(|i| f.v[i] * k[i]);
         let cc: f64 = c.iter().map(|a| a * a).sum();
@@ -256,9 +345,38 @@ impl Tube {
         across2.sqrt() * t <= self.margin * (E_MM - self.aim_mm)
     }
 
-    /// The pose the filter is aimed at on this tick: `target` (the latest) if the chord to it holds, else the farthest vertex that does.
+    /// Whether the filter may go straight to `target` (coordinates) in it: it stands in the region, would stop in it if it braked now, and the
+    /// target is in it. The three ends of its path lie in a convex set, `AIM_MM` of the cone, which leaves the rest of the ball for how it strays between.
+    fn goes_straight(&self, f: &PoseFilter, dt: f64, target: &Pose) -> bool {
+        self.region.is_some_and(|r| {
+            self.in_force
+                && r.dist(target) <= SAME_MM
+                && r.dist(&f.x) <= self.aim_mm
+                && stops_at(f, dt).is_some_and(|x| r.dist(&x) <= self.aim_mm)
+        })
+    }
+
+    /// What the filter is aimed at on this tick, in its coordinates, for the pose `target` (the latest): the target itself inside the region, or if the
+    /// chord to it holds, else the farthest vertex whose chord does.
     pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose) -> Pose {
+        let target = &self.coords(target);
         let x = &f.x;
+        if self.goes_straight(f, dt, target) {
+            self.pts[0] = *target;
+            self.len = 1;
+            self.aim_idx = 1;
+            self.direct = true;
+            return *target;
+        }
+        if self.direct
+            && let Some(region) = self.region
+        {
+            // out of the region: the chain goes on from the cone where the filter stands to the last target taken in it (a chord of the cone)
+            self.pts[1] = self.pts[0];
+            self.pts[0] = region.nearest(x);
+            self.len = 2;
+            self.direct = false;
+        }
         self.push(target);
         self.advance(x);
         self.rejoin(f, dt);
@@ -282,18 +400,24 @@ impl Tube {
         self.pts[lo]
     }
 
-    /// Whether `x` is within `E_MM` of the chain; counts it if not (and says so on the first tick of a streak).
-    pub fn observe(&mut self, x: &Pose) -> Option<TubeExit> {
+    /// Whether the pose is within `E_MM` of what is certified: the region while it is in force, the chain while the filter is aimed along it. Counts
+    /// it if not (and says so on the first tick of a streak).
+    pub fn observe(&mut self, pose: &Pose) -> Option<TubeExit> {
         if self.len == 0 {
             return None;
         }
+        let x = &self.coords(pose);
         self.advance(x);
-        let d = if self.len == 1 {
-            ball_dist(x, &self.pts[0])
+        let chain = if self.len == 1 {
+            ball_dist_at(x, &self.pts[0], self.rho)
         } else {
             (0..self.len - 1)
-                .map(|i| dist_to_segment(x, &self.pts[i], &self.pts[i + 1]))
+                .map(|i| self.off_segment(x, i))
                 .fold(f64::INFINITY, f64::min)
+        };
+        let d = match &self.region {
+            Some(region) if self.in_force => chain.min(region.dist(x)),
+            _ => chain,
         };
         if d <= E_MM {
             self.outside = false;
@@ -305,7 +429,10 @@ impl Tube {
         if first {
             self.streaks += 1;
         }
-        first.then_some(TubeExit { pose: *x, dist: d })
+        first.then_some(TubeExit {
+            pose: *pose,
+            dist: d,
+        })
     }
 }
 

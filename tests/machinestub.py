@@ -59,7 +59,7 @@ class MachineStub(RtMachine):
     def motion_hold(self) -> None:
         return None
 
-    def resume_motion(self) -> None:
+    def resume_motion(self, cone=None) -> None:
         pass
 
     def motor_supply(self) -> None:

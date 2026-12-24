@@ -404,6 +404,7 @@ fn handle_client_frame(
 mod tests {
     use super::*;
     use rtrb::RingBuffer;
+    use sp2_core::engine::TiltRegion;
 
     /// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
     pub(super) fn quiet_channels() -> IpcChannels {
@@ -626,6 +627,51 @@ mod tests {
             "a target refused for an unreadable link clock is counted, not dropped silently"
         );
         fs::remove_file(&path).unwrap();
+    }
+
+    /// The cone a stream is certified for reaches the engine ahead of the stream's targets, on their own ring; a motion that names none says so too.
+    /// What is no cone is refused and nothing is asked of the board.
+    #[test]
+    fn resume_motion_tells_the_engine_the_cone_before_it_asks_the_board() {
+        let mut link = LinkTime::new(Instant::now(), None);
+        let (cmd_tx, mut cmd_rx) = RingBuffer::<RtCommand>::new(8);
+        let (serial_tx, mut serial_rx) = RingBuffer::<IpcToSerial>::new(8);
+        let mut ch = quiet_channels();
+        ch.cmd_tx = EventTx::new(cmd_tx, Arc::clone(&ch.events_refused));
+        ch.serial_tx = EventTx::new(serial_tx, Arc::clone(&ch.events_refused));
+        let (shutdown, estop) = (AtomicBool::new(false), AtomicU64::new(0));
+        let mut said = |ch: &mut IpcChannels, cone: &str| {
+            let json = format!(r#"{{"cmd":"resume_motion","id":7{cone}}}"#);
+            assert!(handle_client_frame(
+                &mut ClientOut::new(OUT_QUEUE_BYTES),
+                (KIND_JSON_CMD, json.as_bytes()),
+                &mut link,
+                &shutdown,
+                &estop,
+                ch,
+                &mut StopWaiters::default(),
+            ));
+        };
+        let cone = r#","cone":{"home":[0,0,32.5],"pivot":[0,0,94.925],"cap_deg":21.2}"#;
+        let region = TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], 21.2);
+        assert!(region.is_some());
+        for (cone, want) in [(cone, region), ("", None)] {
+            said(&mut ch, cone);
+            let told = cmd_rx.pop().unwrap().action;
+            assert!(
+                matches!(told, RtAction::Engine(EngineCmd::StreamRegion(got)) if got == want),
+                "the engine was told {told:?}, not {want:?}"
+            );
+            assert!(matches!(
+                serial_rx.pop(),
+                Ok(IpcToSerial::ResumeMotion { ipc_id: 7 })
+            ));
+        }
+        said(
+            &mut ch,
+            r#","cone":{"home":[0,0,32.5],"pivot":[0,0,94.925],"cap_deg":90}"#,
+        );
+        assert!(cmd_rx.pop().is_err() && serial_rx.pop().is_err());
     }
 
     #[test]

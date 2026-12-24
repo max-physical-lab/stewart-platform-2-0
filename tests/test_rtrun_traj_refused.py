@@ -79,6 +79,30 @@ def test_a_refused_trajectory_is_logged_once_with_its_reason_and_the_motion_is_a
     assert isinstance(host.mode, Hold) and host.mode.label == "idle", host.mode
 
 
+class _ConeMachine(MachineStub):
+    """Keeps what each new motion was said to be certified for, and the targets sent."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.cones: list[Any] = []
+        self.client = SimpleNamespace(connected=True, send_pose_target=lambda pose, ttl: None)
+
+    def resume_motion(self, cone=None) -> None:
+        self.cones.append(cone)
+
+
+def test_a_stream_names_the_cone_it_is_certified_for_once_and_one_without_names_none():
+    machine, cone = _ConeMachine(), object()
+    balance = SimpleNamespace(pose=lambda t, host: np.zeros(6), cone=cone)
+    jog = SimpleNamespace(pose=lambda t, host: np.zeros(6))
+    host = host_stub(power="on", mode=balance)
+    runner = RtRunner(host, cast(Any, machine), ManualClock(), rate=400.0, log=_Log())
+    for mode in (balance, balance, jog, jog, balance):
+        host.mode = mode
+        runner.forward_mode()
+    assert machine.cones == [cone, None, cone]
+
+
 TIMEOUT = "IPC RPC 'load_trajectory' (id=7) timed out after 5.00 s"
 RESUME_TIMEOUT = "IPC RPC 'resume_motion' (id=3) timed out after 1.00 s"
 
@@ -99,7 +123,7 @@ class _UnansweredResumeMachine(MachineStub):
         self.client = _Client()
         self.resumes = 0
 
-    def resume_motion(self) -> None:
+    def resume_motion(self, cone=None) -> None:
         self.resumes += 1
         raise RtError(RESUME_TIMEOUT)
 

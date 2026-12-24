@@ -110,6 +110,15 @@ pub struct ConfigPatch {
     pub q_ref: Option<[Option<f32>; LEGS]>,
 }
 
+/// A certified tilt cone as the host names it (`kin/tilt.py` TiltCone): the level pose and the pivot (mm), the cap (deg).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConeSpec {
+    pub home: [f64; 3],
+    pub pivot: [f64; 3],
+    pub cap_deg: f64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case", deny_unknown_fields)]
 pub enum IpcCommand {
@@ -133,9 +142,12 @@ pub enum IpcCommand {
         id: u64,
     },
     /// The explicit request for a new motion (SC3, #1199): ends the board's host-silence hold with a MOTION naming it. Answered ok with no
-    /// frame when the board reports no hold; refused when the board refuses (its hold changed).
+    /// frame when the board reports no hold; refused when the board refuses (its hold changed). `cone`: the new motion is a stream whose every
+    /// target lies in this certified tilt cone (`TiltRegion`); without one, whatever the stream before was certified for ends here.
     ResumeMotion {
         id: u64,
+        #[serde(default)]
+        cone: Option<ConeSpec>,
     },
     Power {
         id: u64,

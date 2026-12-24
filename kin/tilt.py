@@ -6,6 +6,7 @@ space/oracle.py) is this map. The balancer's command (control/balancer.py) is a 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -33,3 +34,26 @@ def about(c, roll: float, pitch: float) -> np.ndarray:
 def tilt_pose(home, c, theta: float, push: float) -> np.ndarray:
     """The pose that leans the plate θ deg toward `push` about pivot c from `home`."""
     return np.asarray(home, float) + about(c, *toward(theta, push))
+
+
+@dataclass(frozen=True, eq=False)
+class TiltCone:
+    """The certified tilt cone as one region (control/cone.py): `home` (mm, deg: a level pose) tilted up to `cap_deg` toward any azimuth about `pivot`
+    (mm). A pose is in it only if its translation is the one its whole tilt has about the pivot: `place`."""
+
+    home: np.ndarray
+    pivot: np.ndarray
+    cap_deg: float
+
+    def __post_init__(self) -> None:
+        if np.any(np.asarray(self.home, float)[3:]):
+            raise ValueError(f"TiltCone: home {list(self.home)} is not level: the cone is certified about a level pose")
+
+    def place(self, pose) -> np.ndarray:
+        """The cone's pose at `pose`'s own roll and pitch."""
+        return np.asarray(self.home, float) + about(self.pivot, float(pose[3]), float(pose[4]))
+
+    def room(self, level) -> float:
+        """deg: the largest tilt that stays inside the cap when it is added to the offset `level` (its roll and pitch), whichever way it points. (The
+        lean, acos(cos roll cos pitch), grows by at most the length of a step in (roll, pitch).)"""
+        return self.cap_deg - math.hypot(float(level[3]), float(level[4]))

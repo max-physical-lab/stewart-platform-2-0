@@ -4,6 +4,8 @@ use crate::LEGS;
 use crate::kin::CrankIK;
 use crate::tag_grid::{FILTER_DT_MAX_S, PD_SUBSTEP_S, a_cap, a_cap_at};
 
+use super::region::TiltRegion;
+
 /// Maximum pre-allocated trajectory samples (60 s @ 800 Hz = 48,000 samples, ~2.3 MB).
 pub const MAX_TRAJ_SAMPLES: usize = 48_000;
 
@@ -257,6 +259,9 @@ pub enum EngineCmd {
     StartTrajectory { start_t: f64 },
     /// Update pose-stream target (from Python 120 Hz Balance or Stream).
     SetPoseTarget { pose: [f64; LEGS], expires_at: f64 },
+    /// The host's next stream is a new one, and the tilt cone it is certified for (`None`: its targets' chords alone). Said once, before its targets;
+    /// it ends whatever the stream before was certified for.
+    StreamRegion(Option<TiltRegion>),
     /// Set calibrated zero-error trim target (rad per crank); `None` clears trim.
     SetCalZero(Option<[f64; LEGS]>),
     /// Freeze the trim where it is (a Stop's freeze, #1678), without touching the mode: the Stop

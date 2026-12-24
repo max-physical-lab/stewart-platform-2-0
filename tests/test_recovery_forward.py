@@ -47,7 +47,7 @@ def runner(client):
     mode.recovery_check = lambda: None if client.valid else "lost"
     mode.recovery_deadline = lambda: time.monotonic() + 0.2
     host = host_stub(power="on", mode=mode, measured=lambda: [0.0] * 6)
-    machine = resting_machine(client=client, resume_motion=lambda: None, turns_proven=True, turns_epoch=4)
+    machine = resting_machine(client=client, resume_motion=lambda cone=None: None, turns_proven=True, turns_epoch=4)
     r = RtRunner(host, machine, ManualClock(), rate=200)
     return r, mode
 

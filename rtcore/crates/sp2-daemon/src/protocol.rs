@@ -18,7 +18,7 @@ pub use tape::{TAPE_SAMPLE_BYTES, TapeSample, decode_fast_target};
 
 mod commands;
 
-pub use commands::{ConfigPatch, IpcCommand, RtAction, RtCommand, RtEvent};
+pub use commands::{ConeSpec, ConfigPatch, IpcCommand, RtAction, RtCommand, RtEvent};
 
 mod telemetry;
 
@@ -41,7 +41,8 @@ pub use framing::{FrameReader, write_ipc_frame};
 /// 12 (#1543): a trip clears on the first on-tick after an Enable; no command clears it.
 /// 13 (#1617): the telemetry ends with the moving-gyro alarm's residual (`gyro_resid_deg`) and state (`gyro_state`), after `tube_exits`.
 /// 14 (#1678): every host-held Stop sends `freeze_trim` (FreezeTrim); a daemon without it is refused at the ping, not silently at Stop.
-pub const PROTOCOL: &str = "sp2.rt/14";
+/// 15 (#1888): `resume_motion` names the tilt cone the new motion is certified for (`cone`), if it is.
+pub const PROTOCOL: &str = "sp2.rt/15";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;

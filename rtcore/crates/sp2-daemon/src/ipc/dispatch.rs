@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use sp2_core::engine::EngineCmd;
+use sp2_core::engine::{EngineCmd, TiltRegion};
 use sp2_core::wire::PowerAction;
 
 use crate::client_out::ClientOut;
@@ -36,16 +36,20 @@ pub(super) fn push_rt_action(
         })
         .is_err()
     {
-        return send_event(
-            out,
-            &IpcEvent::Reply {
-                id,
-                ok: false,
-                text: "cmd queue full".to_string(),
-            },
-        );
+        return refuse(out, id, "cmd queue full");
     }
     true
+}
+
+fn refuse(out: &mut ClientOut, id: u64, why: &str) -> bool {
+    send_event(
+        out,
+        &IpcEvent::Reply {
+            id,
+            ok: false,
+            text: why.to_string(),
+        },
+    )
 }
 
 pub(super) fn dispatch_json_cmd(
@@ -154,7 +158,19 @@ pub(super) fn dispatch_json_cmd(
         IpcCommand::QRef { id, q_ref } => {
             forward_serial(out, id, IpcToSerial::QRef { ipc_id: id, q_ref }, ch)
         }
-        IpcCommand::ResumeMotion { id } => {
+        IpcCommand::ResumeMotion { id, cone } => {
+            let region = cone.map(|c| TiltRegion::new(c.home, c.pivot, c.cap_deg));
+            if region == Some(None) {
+                return refuse(out, id, "cone: not a tilt cone");
+            }
+            // on the ring the stream's targets take, before the answer they wait for: the engine knows the cone at the first of them
+            let told = RtCommand {
+                ipc_id: None,
+                action: RtAction::Engine(EngineCmd::StreamRegion(region.flatten())),
+            };
+            if ch.cmd_tx.push(told).is_err() {
+                return refuse(out, id, "cmd queue full");
+            }
             forward_serial(out, id, IpcToSerial::ResumeMotion { ipc_id: id }, ch)
         }
         IpcCommand::Diag { id, wait_s } => {

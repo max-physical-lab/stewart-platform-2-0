@@ -32,6 +32,7 @@ from host.base.policyhooks import Goals
 from control.ballgate import BallGate, BallSize, Nudge
 from control.estimator import BallKF, KFSpec, ball_accel
 from host.session.modectx import KF
+from kin.tilt import TiltCone
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
@@ -56,10 +57,12 @@ class Balance:
         base=None,
         approach=None,
         level=None,
+        cone: TiltCone | None = None,
     ):
         """`base`: the pose it balances about (the live machine: home); `approach`
         (plan, t0): a planned move there first (host/rules/plan.py), from host time t0; `level`: the offset in `base` that cancels the base's
-        lean against gravity, taken off the input model (a pose at `base` pushes the ball nowhere)."""
+        lean against gravity, taken off the input model (a pose at `base` pushes the ball nowhere); `cone`: the certified cone its poses are
+        placed in (`base` is in it), which the daemon follows it in (host/served/rtrun.py); None: a policy's offsets are added to `base` as they are."""
         self.policy = policy
         self.k = k
         self.radius = radius_mm
@@ -69,6 +72,7 @@ class Balance:
         self.base = np.zeros(6) if base is None else np.asarray(base, float)
         self.approach = approach
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
+        self.cone = cone
         self.kf = kf
         self.est = BallKF(k, kf)
         self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
@@ -107,6 +111,8 @@ class Balance:
             self.est = BallKF(self.k, self.kf)  # forgotten
         state = {"ok": False} if self.ending else self.est.state()
         pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
+        if self.cone is not None:
+            pose = self.cone.place(pose)  # (the base's level is a tilt about the pivot too)
         tracked = self.ball is not None and t - self.ball[0] <= LOST
         pose[0] += self.nudge(
             t, None if self.ending or tracked else self.size.still(t)

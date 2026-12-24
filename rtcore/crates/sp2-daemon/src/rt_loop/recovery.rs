@@ -64,6 +64,7 @@ pub(super) fn cmd_reply_code(engine: &ControlEngine, cmd: EngineCmd, ok: bool) -
         EngineCmd::Hold => "hold",
         EngineCmd::StartTrajectory { .. } => "started",
         EngineCmd::SetPoseTarget { .. } => "pose",
+        EngineCmd::StreamRegion(_) => "stream region",
         EngineCmd::SetCalZero(_) => "cal set",
         EngineCmd::FreezeTrim => "trim frozen",
     }

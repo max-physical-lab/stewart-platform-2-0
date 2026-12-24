@@ -112,7 +112,7 @@ class AbsentMachine:
     def motion_hold(self) -> None:
         return None
 
-    def resume_motion(self) -> None:
+    def resume_motion(self, cone=None) -> None:
         pass  # (no G474: no hold to end)
 
     def esp_flash(self, image: bytes) -> dict:
