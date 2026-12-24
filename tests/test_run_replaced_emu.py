@@ -11,6 +11,7 @@ import pytest
 from host import client as hc
 from host.client.envelope import Fail
 from host.client.trials import run_trial
+from host.machine.absent import AbsentMachine
 from host.served import realrecord, runbundle
 from host.session.host import Hold
 from host.tapes import tape
@@ -137,6 +138,8 @@ def test_a_session_that_goes_ends_its_trial_and_the_tape_is_written():
                 await off_loop(cl.command, {"type": "sim", "action": "reset"})
                 await _ended(cl, "reset", "closed")
                 assert live.trials.trial is None and live.recs.recording is None
+                # (a hub left while its next emulator still starts leaves that process running)
+                await until(lambda: not isinstance(live.session.machine, AbsentMachine), 120)
             finally:
                 await off_loop(cl.close)
 
