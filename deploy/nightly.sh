@@ -4,8 +4,8 @@
 #     run's jobs are queued or running at once (the test-audit cap: 30). A group is sent once its room is free, and a group makes at most
 #     one job per file, so the window is never exceeded and the cloud and the Macs stay full.
 #   timing tier: after the default lane has drained, `jobdesk timing` ([task.timing]: tools/rtf.sh) for each timing-marked file, one run
-#     each. The timing command needs a Mac (needs = darwin in .jobdesk.toml), and it is not alone: rtf.sh waits for a quiet machine and
-#     records the load and the host, so a timing verdict is read with that record.
+#     each. The timing command needs a Mac (needs = darwin in .jobdesk.toml), and it is not alone: rtf.sh runs a red one again on a
+#     quiet machine and records the load and the host, so a timing verdict is read with that record.
 #
 #   --install        copy this script to $WORK, render the launchd job from deploy/launchd/ and load it (run once, then after changes)
 #   --submit         (launchd runs it at 03:00 local; no argument = the same) bring $WORK/tree to origin/main, then run both lanes

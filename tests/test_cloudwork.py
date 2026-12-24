@@ -11,9 +11,9 @@ from pathlib import Path
 import psutil
 import pytest
 
-from tests.cloud_box import MINE, Repo, slow_file
+from tests.cloud_box import MINE, SKIPPED, Repo, slow_file
 
-SELECTED_BY = ("tools/test-one.sh", "tests/part.py")
+SELECTED_BY = ("tools/test-one.sh", "tools/node-test.sh", "tests/part.py", "tests/part.mjs")
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def repo(tmp_path: Path) -> Repo:
 def test_two_shards_cover_the_selection_together(repo: Repo):
     for shard in ("1/2", "2/2"):
         repo.tool("run", "feature", "--shard", shard)
-    assert repo.left() == ["tests/test_part.py", "tests/test_red.py"]
+    assert repo.left() == [SKIPPED, "tests/test_red.py"]
 
 
 def test_uncommitted_changes_get_no_verdict(repo: Repo):
@@ -50,6 +50,20 @@ def test_a_checkout_that_changed_while_it_ran_gets_no_verdict(repo: Repo, how: s
     p = repo.tool("run", "feature")
     assert p.returncode != 0 and "the checkout changed while" in p.stderr, p.stdout + p.stderr
     assert repo.verdicts() == []
+
+
+def test_a_machine_learns_what_is_asked_by_itself(repo: Repo):
+    """Mutant: the gate's branch taken as the clone has it (a machine that was given only the branch dies on its first look)."""
+    repo.git("push", "-q", "origin", "feature")
+    m = repo.machine("m1")
+    repo.tool("ask")
+    p = repo.tool("work", "feature", "--again", str(repo.dir.parent / "again"), at=m)
+    assert p.returncode == 0 and "took" in p.stdout, p.stdout + p.stderr
+    repo.write("a.py", "A = 3\n")
+    repo.commit("not asked")
+    repo.git("push", "-q", "origin", "feature")
+    p, again = repo.work("m2")
+    assert (p.returncode, again) == (0, "") and "nothing is asked for feature" in p.stdout, p.stdout + p.stderr
 
 
 def test_two_machines_run_each_share_once(repo: Repo):
@@ -161,6 +175,34 @@ def test_a_part_that_broke_off_is_red_never_green(repo: Repo, how: str):
     )
     assert p.returncode == 1 and "RED tests/test_a.py" in p.stdout, p.stdout + p.stderr
     assert "tests/test_a.py" in repo.left()
+
+
+def test_a_page_test_file_has_a_verdict_of_its_own_tests(repo: Repo):
+    """Mutants: a skipped test left out of the record, or counted as passed; the file that node reports in place of tests taken for one."""
+    head = "import { test, describe } from 'node:test';\n"
+    pages = {
+        "ok": head + "test('one', () => {});\ntest('one', async (t) => { await t.test('in', () => {}); });\n",
+        "mac": head + "test('here', () => {});\ntest('there', { skip: 'a Mac' }, () => {});\n",
+        "later": head + "test('here', () => {});\ntest.todo('not yet');\n",
+        "open": head + "test('here', () => {});\ntest.todo('not yet', () => { throw new Error('open'); });\n",
+        "hides": head + "test('here', () => {});\ndescribe.skip('all of it', () => { test('in', () => {}); });\n",
+        "leaves": head + "test('here', () => {});\ntest('gone', () => { process.exit(0); });\n",
+        "empty": "",
+        "red": head + "test('here', () => {});\ntest('bad', () => { throw new Error('told'); });\n",
+        "broken": "not a program\n",
+    }
+    for name, text in pages.items():
+        repo.write(f"tests/{name}.test.mjs", text)
+    repo.commit("page tests")
+    files = [f"tests/{name}.test.mjs" for name in pages]
+    p = repo.tool("run", "feature")
+    got = {r["file"]: r for r in repo.verdict(f"cloud/green-feature-{repo.head()}-1of1")["parts"]}
+    assert set(files) <= set(got), p.stdout + p.stderr
+    assert list(got["tests/ok.test.mjs"]["tests"]) == [f"tests/ok.test.mjs::{n}" for n in ("1 one", "2 in", "3 one")]
+    assert got["tests/mac.test.mjs"]["skipped"] == ["tests/mac.test.mjs::2 there"]
+    red = {f for f in files if got[f]["rc"]}
+    assert red == {"tests/red.test.mjs", "tests/broken.test.mjs"} and "told" in got["tests/red.test.mjs"]["tail"]
+    assert repo.tool("left", "feature", *files).stdout.split() == files[1:]
 
 
 def test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost(repo: Repo):

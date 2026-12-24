@@ -13,7 +13,8 @@
 # the same BASE ranges) the queue will: a local pass predicts the queue verdict, and a
 # rebase conflict surfaces here, where it is cheap, instead of after a GitHub-hosted run.
 #
-# Then it runs the tests the branch reaches (source.affected --depth 2) through `jobdesk test`:
+# Then it runs the tests the branch reaches (source.affected --depth 2) and all page tests through `jobdesk test`,
+# but for those that ran green before (source/cloudgreen.py):
 # the queue checks lint only, so this is where a branch's red test is stopped before main. A reached file
 # whose every test is a timing test goes through `jobdesk timing` (`jobdesk test` runs none of them: rc 5).
 #
@@ -93,10 +94,12 @@ cu=0
 uv run python -m source.affected --c-units origin/main..HEAD || cu=$?
 [ "$cu" -le 1 ] || machinery "source.affected --c-units failed (exit $cu)" "fix the selector error above, then ship again"
 timed='' plain=''
-for t in $tests; do
+for t in $tests tests/*.test.mjs; do
+  [ "$t" != 'tests/*.test.mjs' ] || continue  # (no page test here)
   if grep -qsE '^pytestmark = pytest\.mark\.timing' "$t"; then timed="$timed $t"; else plain="$plain $t"; fi
 done
-# What ran green on this code, in a cloud session or in this branch's last ship, does not run again (source/cloudgreen.py): the Macs run what is left.
+# What ran green on this code, in a cloud session or in this branch's last ship, does not run again (source/cloudgreen.py): the Macs run what is
+# left, a file or, as <file>::<test>, one that only a Mac can run.
 reached=$plain
 if [ -n "$plain" ]; then
   # shellcheck disable=SC2086 # one path per word
@@ -107,7 +110,7 @@ fi
 # such in one afternoon, each costing a whole gate). Twice red refuses; once red is named, for the record and a fix.
 log=$(mktemp "${TMPDIR:-/tmp}/ship-test.XXXXXX") || machinery "mktemp failed" "ship again"
 # shellcheck disable=SC2086 # one path per line, no spaces: each is its own argument
-{ jobdesk test --why "ship gate: tests reached by $branch" $plain tests/*.test.mjs; echo $? >"$log.rc"; } 2>&1 | tee "$log"
+{ if [ -n "$plain" ]; then jobdesk test --why "ship gate: tests reached by $branch" $plain; fi; echo $? >"$log.rc"; } 2>&1 | tee "$log"
 rc=$(cat "$log.rc")
 # One "red|empty|unnamed <what>" line per failure. A task of several files names each on a `--- <file>:` line; a task of
 # one file does not, so pytest's own summary names it. A red task that names no file must refuse: skipped here, it would
@@ -117,8 +120,8 @@ rc=$(cat "$log.rc")
 reds=$(awk '
   /^task [0-9]+: / { sent[$2 + 0] = 1 }
   /^task [0-9]+ rc=/ { delete sent[$2 + 0] }
-  /^--- did not run: / { for (i = 5; i <= NF; i++) print "red", $i; named = 1; next }
-  /^--- tests\/[^:]*: / { f = $2; sub(/:$/, "", f); print (/: FAILED rc=5 / ? "empty" : "red"), f; named = 1; next }
+  /^--- did not run: / { for (i = 5; i <= NF; i++) { sub(/::.*/, "", $i); print "red", $i }; named = 1; next }
+  /^--- tests\/[^ ]*: / { f = $2; sub(/:(:.*)?$/, "", f); print (/: FAILED rc=5 / ? "empty" : "red"), f; named = 1; next }
   /^(FAILED|ERROR) tests\// { f = $2; sub(/::.*/, "", f); print "red", f; named = 1; next }
   /^task [0-9]+ rc=/ { if ($3 != "rc=0" && !named) print "unnamed", $2; named = 0 }
   END { for (t in sent) print "unended", t }

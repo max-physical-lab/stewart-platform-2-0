@@ -19,7 +19,9 @@ stretch with no motion is dropped, not written. Neither the tap nor the export c
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import contextlib
+from functools import partial
 import time
 
 from host.session import leasing
@@ -78,9 +80,10 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
     s = live.session
     if live.absent:
         raise ValueError("rec start: no device is plugged in: there is nothing to record")
-    name = name or realrecord.stamp_name(str(live.spec), "session")
+    name = name or _free_name(live, "session")
     label = label or f"{live.spec} machine: session"
-    rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec), **(owner or {})})
+    meta = {"kind": "session", "machine": str(live.spec), **(owner or {})}
+    rec = realrecord.ServedRecording(name, label, meta, taken=live.recs.names())
     rec.await_kind = "rec_start"  # the tape begins at the marker logged after the attach (#557)
     # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
     with handover(live, s) as given, live.swap, s.runner.lock:
@@ -150,24 +153,28 @@ def _save(live, rec, ended: str, failed: list[str]) -> None:
 
 @contextlib.contextmanager
 def handover(live, s):
-    """Around the tick's lock (of the session `s`) of an install that attaches an explicit recording: `yield_auto` inside the lock takes the
-    automatic one off the tap; it is saved here, once the lock is let go (also when the install then failed: the rows it holds are kept)."""
-    given: list[tuple] = []
+    """Around the tick's lock (of the session `s`) of an install: what it ends inside the lock (`yield_auto`: the automatic recording; realhold.make_way:
+    the run under way) comes off the tap there and leaves its save in `given`, made here once the lock is let go (also when the install then failed:
+    the rows it holds are kept). A save that fails is said, not raised: what was installed stands and drives, and the next save is made."""
+    given: list[Callable[[], None]] = []
     try:
         with recimu.pinned(
             s.machine
         ):  # (the ESP's IMU stream: the one that leaves keeps it on for the next, host/served/recimu.py)
             yield given
     finally:
-        for taken in given:
-            _save(live, *taken)
+        for save in given:
+            try:
+                save()
+            except Exception as e:  # noqa: BLE001 (said, not raised: the docstring)
+                live._out({"type": "error", "message": f"what ran before was not saved whole: {type(e).__name__}: {e}"})
 
 
 def yield_auto(live, rec, given: list) -> None:
     """Under the tick's lock, just before the explicit recording `rec` attaches: the automatic one comes off the tap (one tap; `given`, from
     `handover`, saves it). Nothing when `rec` is None or no automatic recording is on."""
     if rec is not None and auto(live.recs.session_rec) and (taken := _take(live, runfiles.AUTO_YIELDED)) is not None:
-        given.append(taken)
+        given.append(partial(_save, live, *taken))
 
 
 def watch(live) -> None:
@@ -220,7 +227,7 @@ def powered(live) -> bool:
 def roll_auto(live, last) -> None:
     """The next automatic stretch: started, or rolled on from `last` (ended under the same lock, so no tick falls between them)."""
     s = live.session
-    name = _free_name(live)
+    name = _free_name(live, AUTO)
     rec = realrecord.ServedRecording(
         name, f"{live.spec} machine: powered", {"kind": "session", "machine": str(live.spec), AUTO: True}
     )
@@ -229,16 +236,16 @@ def roll_auto(live, last) -> None:
         if live.absent or live.session is not s or live.recs.session_rec is not last or live.recs.recording is not None:
             return  # (a recording began, or the device went, since the look above: the next pass looks again)
         if last is not None and (taken := _take(live, STILL if last.motion.over(s.host.t) else "limit")) is not None:
-            given.append(taken)
+            given.append(partial(_save, live, *taken))
         rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.recs.session_rec = rec
     s.log.add("rec_start", name=name, auto=True)
 
 
-def _free_name(live) -> str:
+def _free_name(live, what: str) -> str:
     """A stamped name no recording has (the stamp is to the second: a segment that follows a short explicit one can fall in the same second)."""
-    base = realrecord.stamp_name(str(live.spec), AUTO)
-    taken = live.recs.saving | {r.name for r in (live.recs.session_rec, live.recs.recording) if r is not None}
+    base = realrecord.stamp_name(str(live.spec), what)
+    taken = live.recs.names()
     name, k = base, 1
     while name in taken or realrecord.doc_path(name).exists():
         k += 1

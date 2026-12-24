@@ -18,7 +18,8 @@ stages = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(stages)
 
 SCRIPTS = json.loads((paths.ROOT / "package.json").read_text())["scripts"]
-RULES = tomllib.loads((paths.ROOT / ".jobdesk.toml").read_text())["rule"]
+DECLARED = tomllib.loads((paths.ROOT / ".jobdesk.toml").read_text())
+RULES = DECLARED["rule"]
 HERE = [r["match"] for r in RULES if r.get("here")]
 
 
@@ -103,9 +104,8 @@ def test_rtf_around_the_timing_tests_needs_no_bench_machine_but_a_measured_numbe
     def needs(cmd):
         return {n for r in RULES if re.search(r["match"], cmd) for n in r.get("needs", [])}
 
-    assert "hardware" not in needs(
-        "sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing tests/test_linkio.py"
-    )
+    timing = DECLARED["task"]["timing"]["cmd"]
+    assert "tools/rtf.sh" in timing and "hardware" not in needs(f"{timing} tests/test_linkio.py")
     for cmd in (
         "sh tools/rtf.sh uv run python -m evals.fidelity",
         "sh tools/rtf.sh uv run pytest -m 'not timing' tests/test_linkio.py",

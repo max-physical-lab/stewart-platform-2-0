@@ -10,6 +10,7 @@ import pytest
 from hwc.serve.lease import LEASE, Lease
 
 from host.base.refused import (
+    CAL_LATE,
     HOST_STALLED,
     JOURNAL_LATE,
     LOOK_STALE,
@@ -239,8 +240,18 @@ def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
         refused_for("not run", Reason("the host stalled 300 ms", HOST_STALLED)),
         Refused("not run: another start is under way", code=START_UNDER_WAY),
         JobRefused("not run: the intent was not saved in time", "j1", code=JOURNAL_LATE),
+        refused_for("not run", Reason("the daemon has not confirmed the zeros", CAL_LATE)),
     ],
-    ids=["not at rest", "moved", "worker stuck", "look stale", "host stalled", "another start", "journal late"],
+    ids=[
+        "not at rest",
+        "moved",
+        "worker stuck",
+        "look stale",
+        "host stalled",
+        "another start",
+        "journal late",
+        "zeros late",
+    ],
 )
 def test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_wait(monkeypatch, refusal):
     """#1912: pinned for good, the machine stayed powered with nobody at it."""
