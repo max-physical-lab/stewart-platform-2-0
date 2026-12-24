@@ -250,6 +250,14 @@ def test_a_persons_reboot_starts_the_intervals_over():
     assert gaps(m)[0] <= m.boot_s + LOOK and gaps(m)[1] < 2 * UP_HEARD and handed(s)
 
 
+def test_a_persons_reboot_of_one_leg_leaves_what_is_known_of_another():
+    m = Drives(broken=(LEG, OTHER))
+    s, _ = waiting(m)
+    look(s, m, 10.0)
+    s.send_power("reboot", LEG)
+    assert not handed(s) and handed(s, OTHER)
+
+
 def test_a_persons_reboot_the_g474_refuses_starts_nothing_over():
     m = Drives()
     s, _ = waiting(m)

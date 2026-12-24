@@ -229,6 +229,30 @@ def test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand():
         s.require_on(settle=True, still=start_watch())
 
 
+@pytest.mark.parametrize("told", [False, True], ids=["not told of it", "has not answered"])
+def test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at(told):
+    """The setpoint stood in the last hold. Until the daemon has taken the next one, nothing says where that one leaves it."""
+    s, now = holding(moves_until=0.0)
+    s.clock.sleep(STILL_FRAMES * FRAME)
+    s.require_on(settle=True, still=start_watch())
+    s.host.mode = Hold(s.host.setpoint.copy(), "stopped")
+
+    def start_meanwhile(*_: Any, **__: Any) -> None:
+        with pytest.raises(Refused, match=NOT_AT_REST):
+            s.require_on(settle=True, still=start_watch())
+
+    if told:
+        s.runner.machine.client.rpc = start_meanwhile
+        s.runner.forward_mode()
+    else:
+        start_meanwhile()
+        s.runner.forward_mode()
+    taken = now[0]
+    assert taken >= ON_SETTLE_S
+    s.require_on(settle=True, still=start_watch())
+    assert now[0] == pytest.approx(taken + STILL_FRAMES * FRAME, abs=0.011 + FRAME)
+
+
 def test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time():
     s, now = holding(moves_until=None)
     with pytest.raises(Refused, match=NOT_AT_REST) as e:

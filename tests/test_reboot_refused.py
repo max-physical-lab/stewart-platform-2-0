@@ -9,6 +9,7 @@ import pytest
 from host.base.fwcfg import const
 from host.served import realturn
 from host.served.realpowerup import FAST_PERIOD
+from host.served.realreprobe import power_step
 from tests.rebootstub import LEG, OTHER, Drives, handed, look, reads, waiting
 
 
@@ -150,6 +151,32 @@ def test_a_reboot_the_g474_refuses_is_a_try_and_its_words_are_said():
     s, _ = waiting(m)
     look(s, m, 20.0)
     assert np.all(np.diff(m.reboots()) >= const("UP_HEARD") - 1e-6) and handed(s) and "not disabled" in s.waiting.why
+
+
+def test_a_leg_whose_drive_restarts_after_its_refused_tries_has_a_new_try_before_it_is_handed_over():
+    m = Drives()
+    m.refuses["reboot"] = "reboot: leg 1 is not disabled"
+    s, logged = waiting(m)
+    while len(m.reboots()) < 2:
+        look(s, m, FAST_PERIOD)
+    m.heard.discard(LEG)
+    look(s, m, 1.0)
+    m.refuses.clear()
+    m.mend(LEG)
+    m.heard.add(LEG)
+    look(s, m, const("UP_HEARD") + 1.0)
+    assert reads(m) and len(m.reboots()) == 3
+    assert [kind for kind, _ in logged].count("boot_keeps_failing") == 0
+
+
+def test_the_refusal_of_a_g474_without_the_heartbeat_reaches_the_powerup():
+    """Nothing is counted for such a G474, so nothing would ever name the leg: the look fails, and the Powerup says why (realpowerup.py look)."""
+    m = Drives()
+    m.heartbeat = False
+    m.refuses["reboot"] = "reboot: leg 1 is not disabled"
+    s, _ = waiting(m)
+    with pytest.raises(ValueError, match="not disabled"):
+        power_step(s)
 
 
 def test_a_reboot_the_g474_does_not_answer_is_no_try():
