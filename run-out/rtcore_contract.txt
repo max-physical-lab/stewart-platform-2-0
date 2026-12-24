@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............................ss...............                            [100%]
+----------- declared skips and xfails: 2 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_rtcore_contract.py::test_ship_stamps_the_binary_it_sends_so_felix_s_env_source_judges_it_current: --ship refuses anything but Darwin/arm64: this host is not a Mac
+  premise [skip] tests/test_rtcore_contract.py::test_ship_sends_a_binary_whose_cache_stamp_was_wrong_only_after_writing_it_again: --ship refuses anything but Darwin/arm64: this host is not a Mac
+43 passed, 2 skipped in 12.71s
