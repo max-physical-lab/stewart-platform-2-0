@@ -255,7 +255,7 @@ def power(live, msg: dict) -> dict | None:
 
 
 # The platform verbs that energize or re-energize a drive: each must check its admitted Stop count inside the runner's lock, the lock a Stop's
-# hold takes, and send to the G474 in the same section (#228). `release` and `stop` de-energize and are never refused.
+# hold takes, and send to the G474 in the same section (#228). `release` and `stop` energize nothing: no Stop count refuses them.
 ENERGIZING = ("enable", "reboot", "clear")
 
 

@@ -4,8 +4,8 @@ The queue, the lease and the refusals are hwc.serve's (inbox, lease, app); the P
 
 - urgent: Stop and Release go around the queue, and what drove the machine before them is dropped (`DRIVES`);
 - coalesced: a page's stream target and its sliders' ranges request: only the latest waits;
-- free: every page's whoever holds the lease: Stop, a script's Stop, the disturbances' Stop all, a throw's
-  `preview`, the sliders' `ranges`; a Pause (not a Resume) is every page's too;
+- free: every page's whoever holds the lease (the verb table's `lease="free"`): Stop, a script's Stop, a throw's `preview`, the sliders'
+  `ranges`, the reads; a Pause (not a Resume) is every page's too. A Release is not (host/safety/powerrules.py);
 - refusals repeat a sim command's `action` (the page routes the answer by it).
 
 `admit_common` is the check order the served machine makes before its own (host/served/realcmd.py: its device, the emulator's pause).

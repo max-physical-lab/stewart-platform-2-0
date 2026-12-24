@@ -61,6 +61,14 @@ def test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent():
     assert any(m.get("type") == "refused" and m.get("code") == "no_device" for m in emitted), emitted
 
 
+@pytest.mark.parametrize("action", ["stop", "release"])
+def test_a_stop_or_a_release_is_refused_with_no_device_while_absent(action):
+    """The one refusal a Stop meets on the hub (host/safety/powerrules.py): no G474, nothing to brake and nothing to release."""
+    emitted: list = []
+    assert realcmd.admit(absent_live(emitted), {"type": "power", "action": action}, 1) is False
+    assert any(m.get("type") == "refused" and m.get("code") == "no_device" for m in emitted), emitted
+
+
 def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):
     emitted: list = []
     live = absent_live(emitted)

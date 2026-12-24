@@ -8,6 +8,8 @@ from typing import Any, cast
 import pytest
 
 from host.base.refused import Refused
+from host.contract import verbs
+from host.safety.powerrules import Ctx, View, check
 from host.served.realsession import RELEASE_ASK_S, RELEASE_PATIENCE_S, Session
 
 
@@ -66,6 +68,12 @@ def test_a_release_with_the_drives_off_already_is_a_success_that_sends_nothing()
     s, log = make(nothing_to_do=True)
     drive(s)
     assert len(log.asks) == 1 and log.sent == 0 and log.waited == 0
+
+
+def test_no_verb_summary_says_a_release_while_off_is_refused():
+    """The summaries reach agents through hello.verbs (#1872): one that promises the refusal makes the success read as a broken contract."""
+    assert check("release", View("off"), Ctx("real")) is True  # (nothing to do: the host answers a success)
+    assert [v.name for v in verbs.rows() if "not while off" in v.summary] == []
 
 
 def test_a_release_the_machine_finds_off_where_the_rules_saw_the_drives_on_is_a_success():
