@@ -1,6 +1,6 @@
 //! The certified tilt cone as the pose filter moves in it (`control/cone.py`): every pose of the plate turned about the ball's pivot, from level to
 //! the certified cap, at any azimuth. The host certifies it as one region, so any path inside it is certified, not only the chords between the targets.
-//! That the filter's path stays inside is not given by this (`Tube::goes_straight`).
+//! The filter's own path is kept inside by the tube (`Tube::in_region`).
 //!
 //! The coordinates. The filter's `coords` of a pose are its angles, and where the plate would stand with those angles taken out about the pivot:
 //! `xyz - (c - R c)`. In them the cone is `xyz = home`, yaw 0 and (roll, pitch) in the tilt disk. A target of the cone moves roll and pitch alone, so a
@@ -77,6 +77,30 @@ impl TiltRegion {
         [self.home[0], self.home[1], self.home[2], roll, pitch, 0.0]
     }
 
+    /// The most any one crank turns per unit of each coordinate (deg per mm, deg per deg) at a pose of the cone: read by differences at level and
+    /// round the cap, where the gains of a tilt are greatest. `None`: the cranks do not reach one of those poses.
+    pub(super) fn gains(&self, ik: &dyn CrankMap) -> Option<Pose> {
+        let map = InRegion { ik, region: self };
+        let round = (0..GAIN_AZIMUTHS).map(|k| {
+            let turn = f64::from(k) / f64::from(GAIN_AZIMUTHS) * std::f64::consts::TAU;
+            (self.cap_deg * turn.cos(), self.cap_deg * turn.sin())
+        });
+        let mut gains = [0.0f64; LEGS];
+        for (roll, pitch) in std::iter::once((0.0, 0.0)).chain(round) {
+            let x = self.nearest(&[0.0, 0.0, 0.0, roll, pitch, 0.0]);
+            let q = map.cranks(&x)?;
+            for (axis, gain) in gains.iter_mut().enumerate() {
+                let mut by = x;
+                by[axis] += GAIN_STEP;
+                let turned = map.cranks(&by)?;
+                for (a, b) in q.iter().zip(&turned) {
+                    *gain = gain.max((b - a).abs() / DEG / GAIN_STEP);
+                }
+            }
+        }
+        Some(gains)
+    }
+
     /// How far `x` (coordinates) stands from the cone, mm: an upper bound of the ball metric's distance between the poses.
     pub fn dist(&self, x: &Pose) -> f64 {
         ball_dist_at(x, &self.nearest(x), self.rho())
@@ -84,6 +108,9 @@ impl TiltRegion {
 }
 
 const CAP_STEPS: usize = 8;
+/// Where round the cap `gains` reads the kinematics, and by what step (mm, deg).
+const GAIN_AZIMUTHS: u32 = 24;
+const GAIN_STEP: f64 = 1e-3;
 
 /// The angle of the plate's normal from vertical (deg), `kin/tilt.py` `lean`.
 fn lean_deg(roll: f64, pitch: f64) -> f64 {
@@ -110,6 +137,7 @@ impl CrankMap for InRegion<'_> {
 mod tests {
     use super::super::tube::ball_dist;
     use super::*;
+    use crate::kin::{CrankIK, LegGeom};
 
     const HOME: [f64; 3] = [0.0, 0.0, 32.5];
     const PIVOT: [f64; 3] = [0.0, 0.0, 94.925];
@@ -141,6 +169,66 @@ mod tests {
             assert!(
                 said >= is - 1e-4,
                 "{over} deg past the cap: {is} mm away, said {said}"
+            );
+        }
+    }
+
+    /// The REAL rig the streams of `rtcore/testdata/balance_stream.json` ran on, and the cone they were certified in.
+    fn real() -> (CrankIK, TiltRegion) {
+        let doc: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../testdata/balance_stream.json")).unwrap();
+        let vec3 = |v: &serde_json::Value| std::array::from_fn(|i| v[i].as_f64().unwrap());
+        let legs = std::array::from_fn(|i| {
+            let g = &doc["legs"][i];
+            LegGeom {
+                upper: vec3(&g["upper"]),
+                pivot: vec3(&g["pivot"]),
+                e1: vec3(&g["e1"]),
+                e2: vec3(&g["e2"]),
+                w: vec3(&g["w"]),
+                c: g["c"].as_f64().unwrap(),
+                rod: g["rod"].as_f64().unwrap(),
+            }
+        });
+        let cap = doc["cap_deg"].as_f64().unwrap();
+        (
+            CrankIK::new(vec3(&doc["center"]), legs),
+            TiltRegion::new(vec3(&doc["home"]), vec3(&doc["pivot"]), cap).unwrap(),
+        )
+    }
+
+    /// The gains hold over the whole cone, not only where they are read: at 3024 tilts no crank turns more per unit of any coordinate, either way, than
+    /// half a percent over its gain (the budget is 14 % under the guard), and each gain is one some crank has.
+    #[test]
+    fn no_crank_turns_more_than_the_gains_anywhere_in_the_cone() {
+        let (ik, region) = real();
+        let gains = region.gains(&ik).unwrap();
+        let map = InRegion {
+            ik: &ik,
+            region: &region,
+        };
+        let mut most = [0.0f64; LEGS];
+        for ring in 0..=20 {
+            for turn in 0..144 {
+                let lean = f64::from(ring) / 20.0 * region.cap_deg;
+                let (s, c) = (f64::from(turn) * 2.5 * DEG).sin_cos();
+                let x = [HOME[0], HOME[1], HOME[2], lean * c, lean * s, 0.0];
+                for (axis, most) in most.iter_mut().enumerate() {
+                    for by in [1e-4, -1e-4] {
+                        let mut to = x;
+                        to[axis] += by;
+                        let (q, turned) = (map.cranks(&x).unwrap(), map.cranks(&to).unwrap());
+                        let per_unit = q.iter().zip(&turned).map(|(a, b)| (b - a).abs());
+                        *most = per_unit.fold(*most, |m, d| m.max(d / DEG / 1e-4));
+                    }
+                }
+            }
+        }
+        for (axis, (gain, most)) in gains.iter().zip(&most).enumerate() {
+            let of = most / gain;
+            assert!(
+                (0.99..=1.005).contains(&of),
+                "axis {axis}: {most} of {gain}"
             );
         }
     }

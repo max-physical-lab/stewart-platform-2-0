@@ -34,6 +34,8 @@ impl ControlEngine {
         {
             self.tube.enter(&self.setpoint, region);
             self.pose_filter.reset(self.tube.coords(&self.setpoint));
+            self.pose_filter
+                .follow_with(region.and_then(|r| r.gains(&self.ik)));
         } else {
             self.tube.certify(region);
         }

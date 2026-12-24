@@ -2,7 +2,7 @@
 
 use crate::LEGS;
 use crate::kin::CrankIK;
-use crate::tag_grid::{FILTER_DT_MAX_S, PD_SUBSTEP_S, a_cap_at};
+use crate::tag_grid::{A_G, FILTER_DT_MAX_S, PD_SUBSTEP_S, V_G, a_cap_at};
 
 /// Maximum pre-allocated trajectory samples (60 s @ 800 Hz = 48,000 samples, ~2.3 MB).
 pub const MAX_TRAJ_SAMPLES: usize = 48_000;
@@ -262,8 +262,8 @@ pub struct PoseFilter {
     /// The target of the last `step` (NaN: none): what `brake` stops short of.
     pub(super) tgt: [f64; LEGS],
     /// The spacings the tick stream declares it keeps within, `(least, greatest)` seconds (`with_spacing_window`); `None`: a steady stream, every
-    /// tick the spacing of the last. An axis that must stop within one step sheds what the least of them could ask (`need`), and the budget is what
-    /// their ratio leaves of it (`tag_grid::a_cap_at`).
+    /// tick the spacing of the last. An axis that must stop within one step sheds what the least of them could ask (`need`), and where the gains are only
+    /// an estimate the budget is what their ratio leaves of it (`tag_grid::a_cap_at`).
     pub(super) window: Option<(f64, f64)>,
     /// How many steps (and brakes) were taken at a spacing outside the declared window: a nonzero count is a stream that broke what it declared.
     pub(super) spacing_violations: u64,
@@ -288,9 +288,12 @@ pub struct PoseFilter {
     pub(super) crank_tail: u64,
     /// The tracker's bandwidth (rad/s): `STREAM_OMEGA`, the only bandwidth the daemon's stream runs at.
     omega: f64,
-    /// The crank acceleration its stops are planned within (deg/s^2): the gains near home are only an estimate of those on its way, so a stop verified at
-    /// one spacing can read higher at another, and is planned within what `a_cap_at` leaves for the widest change of spacing declared.
+    /// For the stream it follows (`follow_with`): the most any one crank turns per unit of each axis (deg per mm, deg per deg), the most each axis is
+    /// accelerated (mm/s^2, deg/s^2), and what its cranks are held to: the acceleration its stops are planned within (deg/s^2), and the speed (deg/s).
+    gains: [f64; LEGS],
+    a_max: [f64; LEGS],
     pub(super) budget: f64,
+    pub(super) speed: f64,
 }
 
 /// Where each axis stands and how fast it goes.
@@ -350,7 +353,10 @@ impl PoseFilter {
             crank_work_max: 0,
             crank_tail: 0,
             omega: STREAM_OMEGA,
+            gains: GAINS_FIXED,
+            a_max: STREAM_A_MAX,
             budget: a_cap_at(1.0),
+            speed: f64::INFINITY,
         }
     }
 
@@ -361,7 +367,7 @@ impl PoseFilter {
         let mut f = Self::new();
         if least.is_finite() && greatest.is_finite() && least > 0.0 && greatest >= least {
             f.window = Some((least, greatest.min(FILTER_DT_MAX_S)));
-            f.budget = a_cap_at(f.rho_max());
+            f.follow_with(None);
         }
         f
     }
@@ -401,6 +407,21 @@ impl PoseFilter {
         self.tgt = [f64::NAN; LEGS];
         self.hist = None;
         self.plan_tgt = None;
+    }
+
+    /// The crank gains of the stream that starts. Those of the cone it is certified in are the most a crank turns there: its stops take the whole of
+    /// `A_G`, and so does an axis that moves alone. `None`: the gains near home are only an estimate of those on its way, so a stop verified at one
+    /// spacing can read higher at another, and is planned within what `a_cap_at` leaves for the widest change of spacing declared.
+    pub(super) fn follow_with(&mut self, gains: Option<[f64; LEGS]>) {
+        (self.gains, self.a_max, self.budget, self.speed) = match gains {
+            Some(g) => (g, g.map(|per_unit| A_G / per_unit), A_G, V_G),
+            None => (
+                GAINS_FIXED,
+                STREAM_A_MAX,
+                a_cap_at(self.rho_max()),
+                f64::INFINITY,
+            ),
+        };
     }
 
     pub fn is_moving(&self) -> bool {
@@ -601,13 +622,13 @@ impl PoseFilter {
 
     /// The least constant deceleration (mm/s^2, deg/s^2) with which axis `i`, at its pose and speed, stops at `target`: `v^2 / (2 e)`, what the stop
     /// planned on an earlier tick owes this tick. The pose sent on a tick is where that stop stands at the tick's own time, so it owes the same
-    /// whatever the spacings are. Unknown, behind it, or nearer than the axis can stop: the stop of one step, `v / dt_min`, up to
-    /// `STREAM_A_MAX`.
+    /// whatever the spacings are. Unknown, behind it, or nearer than the axis can stop: the stop of one step, `v / dt_min`, up to the most the axis
+    /// is accelerated.
     fn need(&self, i: usize, target: f64, dt_min: f64) -> f64 {
         self.stop(i, target, dt_min).0
     }
 
-    /// `need`, and whether that stop is feasible at all: `false` where no deceleration up to `STREAM_A_MAX` ends the axis at its target (it is at
+    /// `need`, and whether that stop is feasible at all: `false` where no deceleration up to `a_max` ends the axis at its target (it is at
     /// or past the target at a speed one step cannot shed, or nearer than its shortest stop). `need` is capped, so on its own it
     /// hides such a stop: whenever the budget pays the cap, `lim == need` and the axis still goes past (#1514). `shortfalls` counts it.
     pub(super) fn stop(&self, i: usize, target: f64, dt_min: f64) -> (f64, bool) {
@@ -616,11 +637,11 @@ impl PoseFilter {
             return (0.0, true);
         }
         let e = (target - self.x[i]) * self.v[i].signum() + AT_TARGET;
-        let a = STREAM_A_MAX[i];
+        let a = self.a_max[i];
         if v * v <= 2.0 * a * e {
             return (v * v / (2.0 * e), true);
         }
-        // a speed that is dust (an axis at its target, left a tick behind by another's stop) is owed dust, not the whole of `STREAM_A_MAX`
+        // a speed that is dust (an axis at its target, left a tick behind by another's stop) is owed dust, not the whole of `a_max`
         let one_step = v / dt_min;
         (one_step.min(a), one_step <= a)
     }
@@ -629,7 +650,7 @@ impl PoseFilter {
     /// ask of any one crank: the gains times `|acc|`, summed. An estimate of the first-order term; the board's own reading, which holds the gain
     /// where the pose is and the curvature too, is what `crank_check` verifies.
     pub(super) fn crank_accel_est(&self, acc: &[f64; LEGS]) -> f64 {
-        (0..LEGS).map(|j| GAINS_FIXED[j] * acc[j].abs()).sum()
+        (0..LEGS).map(|j| self.gains[j] * acc[j].abs()).sum()
     }
 
     /// How long, at most, a speed across the segment to `tgt` goes on moving the pose off it (s): the time the filter takes to cover the distance to
@@ -676,7 +697,7 @@ impl PoseFilter {
             if tgt[i].is_finite() {
                 self.need(i, tgt[i], dt_min)
             } else {
-                STREAM_A_MAX[i].min(self.v[i].abs() / dt_min)
+                self.a_max[i].min(self.v[i].abs() / dt_min)
             }
         })
     }
@@ -703,7 +724,7 @@ impl PoseFilter {
         for i in 0..LEGS {
             if active[i] {
                 need[i] = self.need(i, tgt[i], dt_min);
-                room[i] = STREAM_A_MAX[i] - need[i];
+                room[i] = self.a_max[i] - need[i];
             }
         }
         let owed = self.crank_accel_est(&need);
@@ -728,14 +749,15 @@ impl PoseFilter {
         let mut lim = [0.0; LEGS];
         for i in 0..LEGS {
             if active[i] {
-                lim[i] = need[i] + s * (STREAM_A_MAX[i] - need[i]);
+                lim[i] = need[i] + s * (self.a_max[i] - need[i]);
             }
         }
         lim
     }
 }
 
-/// The gains the budget is shared by (deg/mm for x, y, z, deg/deg for roll, pitch, yaw): those near home, not a bound over the motion space.
+/// The gains a stream with no region is planned by (deg/mm for x, y, z, deg/deg for roll, pitch, yaw): those near home, not a bound over the motion
+/// space.
 const GAINS_FIXED: [f64; LEGS] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60];
 
 /// How far (relative) the crank acceleration the planned stops owe may stand above the budget and still be paid whole: rounding, not a change
