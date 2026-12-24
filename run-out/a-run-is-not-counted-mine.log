@@ -1,0 +1,56 @@
+F
+=================================== FAILURES ===================================
+_ test_a_trial_installed_between_the_watchdogs_word_and_its_hold_is_on_the_same_broken_camera _
+
+hub = <tests.test_camera_replaced.Hub object at 0x7fa92e06cec0>
+
+    def test_a_trial_installed_between_the_watchdogs_word_and_its_hold_is_on_the_same_broken_camera(hub):  # noqa: F811
+        assert hub.sees(hub.balance("one"))
+        ready, go, asked = hub.rs.wait_ready, threading.Event(), threading.Event()
+    
+        def wait_ready(*a):
+            why = ready(*a)
+            asked.set()  # (it has its camera and stands before the install's lock)
+            assert go.wait(5.0)
+            return why
+    
+        hub.rs.wait_ready = wait_ready
+        said: list = []
+    
+        def second():
+            try:
+                hub.balance("two")
+            except (AssertionError, ValueError) as e:
+                said.append(e)
+    
+        t = threading.Thread(target=second)
+        t.start()
+        assert asked.wait(5.0)
+        seen = _in_the_gap(hub, lambda: (go.set(), t.join(5.0)))
+        hub.camd.drop()
+        assert until(lambda: len(_ends(hub)) == 2)
+        print("the gap, a trial:", _ends(hub), said)
+        assert seen == [LOST] and _ends(hub) == [("one", TOOK), ("two", LOST)]
+        assert isinstance(hub.live.session.host.mode, Hold)
+        hub.rs.wait_ready = ready
+>       _free(hub)
+
+tests/test_camera_train.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+hub = <tests.test_camera_replaced.Hub object at 0x7fa92e06cec0>
+
+    def _free(hub) -> None:
+        assert until(lambda: hub.rs.sensor.wants == 0 and hub.rs.state == "idle"), hub.rs.report()
+>       assert hub.rs.runs == 0 and hub.live.trials.trial is None and hub.live.trials.camera is None and hub.live.recs.recording is None
+E       assert (-2 == 0)
+E        +  where -2 = <host.served.realsensor.RealSensor object at 0x7fa92ddc7cb0>.runs
+E        +    where <host.served.realsensor.RealSensor object at 0x7fa92ddc7cb0> = <tests.test_camera_replaced.Hub object at 0x7fa92e06cec0>.rs
+
+tests/test_camera_train.py:35: AssertionError
+----------------------------- Captured stdout call -----------------------------
+the gap, a trial: [('one', 'a balance trial took its place'), ('two', 'the camera stopped: camd closed the socket')] []
+=========================== short test summary info ============================
+FAILED tests/test_camera_train.py::test_a_trial_installed_between_the_watchdogs_word_and_its_hold_is_on_the_same_broken_camera
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 8 deselected in 1.94s
