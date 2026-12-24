@@ -1,5 +1,5 @@
 #!/bin/sh
-# npm run test:changed [-- <base | a..b> [paths…] [--depth n]]: rule 8's push gate.
+# npm run test:changed [-- <base | a..b> [paths…] [--depth n]]: the manual scope check (docs/workflow.md 〈推送閘〉; the gate itself is lint, and tools/ship.sh runs this selection one jobdesk task per file).
 # Every node test (tools/node-test.sh: node --test with hwc's resolver, ~4 s, beside the rest) and the pytest files
 # within --depth (default 2, source/affected.py DEPTH: the changed test files, the ones that import or
 # name a changed file, and the ones that import those) of what changed since <base> (default: where HEAD left
