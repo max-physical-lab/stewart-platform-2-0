@@ -442,7 +442,11 @@ def swing_case(b: Bench, event: str, az_deg: float, phase: str) -> dict:
     elif event == "ball_lost":
         at_fire = lambda: setattr(SW, "lost", True)  # noqa: E731
     elif event == "camera_dead":
-        at_fire = lambda: setattr(b.s.runner.sensor, "fault", "RuntimeError: pulled by the review")  # noqa: E731
+
+        def unplugged():
+            raise OSError("camera unplugged")
+
+        b.s.runner.sensor.sensor.update = unplugged
     SW.arm(math.radians(az_deg), phase, at_fire)
     refused = None
     if event == "secs":
@@ -477,8 +481,6 @@ def swing_case(b: Bench, event: str, az_deg: float, phase: str) -> dict:
     }
     if event == "lease":
         b.cl = b.connect()
-    if event == "camera_dead":
-        b.s.runner.sensor.fault = b.s.runner.sensor_fault = None
     if event.startswith("drive_"):
         b.s.emulator.command(f"fault 2 {event[6:]} off")
     SW.on = False
