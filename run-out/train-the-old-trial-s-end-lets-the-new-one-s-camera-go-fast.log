@@ -1,0 +1,27 @@
+............................................................F
+=================================== FAILURES ===================================
+____________ test_a_trial_that_fails_to_install_lets_the_camera_go _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fce7398d0f0>
+
+    def test_a_trial_that_fails_to_install_lets_the_camera_go(monkeypatch):
+        live, cam = _with_camera(monkeypatch)
+    
+        def refuse(*a, **k):
+            raise ValueError("a Stop landed")
+    
+        live.start_trial = refuse
+        live.hold = lambda *a, **k: None
+        with pytest.raises(ValueError, match="a Stop landed"):
+            realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+>       assert cam.events.count("release") == 1 and live.trials.camera is None
+E       AssertionError: assert (0 == 1)
+E        +  where 0 = <built-in method count of list object at 0x7fce5ecd4040>('release')
+E        +    where <built-in method count of list object at 0x7fce5ecd4040> = ['hold', 'way home', 'ready?'].count
+E        +      where ['hold', 'way home', 'ready?'] = <test_balance_start._Camera object at 0x7fce5d4ea8b0>.events
+
+tests/test_balance_start.py:244: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_start.py::test_a_trial_that_fails_to_install_lets_the_camera_go
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 60 passed, 1 deselected in 8.12s
