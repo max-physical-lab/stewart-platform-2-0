@@ -11,6 +11,9 @@ from typing import Any
 import pytest
 
 from bench import ballrun
+from control.balancer import Balancer
+from control.loopmargin import LoopMargin, loop_margin
+from host.served.cmdage import SWING
 from host.served.rtrun import POSE_TTL_S
 from host.session.basicmodes import Hold
 from host.session.modes import Balance
@@ -23,11 +26,14 @@ def _fresh_ball_lag():
     built.ball_lag_path()  # Balance is refused without it
 
 
-def _allowed_ms(live: Any) -> float | None:
-    """How old the balance's command may be, once it is under way (not on its way home, nor let go) and has seen the ball; None: not yet."""
+FRAME_S = 0.02  # one telemetry frame
+
+
+def _margin(live: Any) -> LoopMargin | None:
+    """How old the balance's command may be and how long the loop's turn is, once it is under way (not on its way home, nor let go) and has seen the
+    ball; None: not yet."""
     mode = live.session.host.mode
-    margin = mode.loop_margin() if isinstance(mode, Balance) and mode.ball is not None else None
-    return None if margin is None else margin.max_command_age_s * 1e3
+    return mode.loop_margin() if isinstance(mode, Balance) and mode.ball is not None else None
 
 
 def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_power_and_says_how_old_its_command_was(
@@ -35,7 +41,7 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
 ):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     unsent: list[Any] = []
-    bounds: list[float] = []
+    margins: list[LoopMargin] = []
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, hub, live):
@@ -50,16 +56,19 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
             s = live.session
             link = s.machine
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 30, "record": "late"}))
-            await until(lambda: _allowed_ms(live), 120)
-            bound = _allowed_ms(live)
-            assert bound is not None
-            bounds.append(bound)
+            await until(lambda: _margin(live), 120)
+            margin, mode = _margin(live), s.host.mode
+            law = mode.policy if isinstance(mode, Balance) else None
+            assert margin is not None and isinstance(law, Balancer) and law.K is not None and law.limits is not None
+            assert margin == loop_margin(law.K, law.limits.omega, law.lag), (
+                "the margin is of another law than the one that runs"
+            )
+            margins.append(margin)
+            bound = margin.max_command_age_s * 1e3
             t0 = s.host.t
             await until(lambda: s.host.t > t0 + 1.5, 60)
             stats = link.stats
-            assert _allowed_ms(live) == bound and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, (
-                stats
-            )
+            assert _margin(live) == margin and stats["aim_age_ms"] < bound and stats["stream_expired"] is False, stats
             assert link.log.events("rt_stream_expired") == [], "a stream that is fed was written down as run out"
 
             with monkeypatch.context() as cut:
@@ -81,7 +90,8 @@ def test_a_balance_no_command_of_which_reaches_the_plate_ends_in_the_hold_with_p
     capsys.readouterr()
     ballrun.main(["late"])
     lag = json.loads(capsys.readouterr().out)["lag"]
-    assert (
-        lag["median_ms"] < 50.0 and lag["max_ms"] > 500.0 and lag["allowed_ms"] == pytest.approx(bounds[0], abs=0.1)
-    ), lag
-    assert lag["over_longest_s"] == lag["over_s"] > 0.5, lag  # (the one stretch the stall made)
+    (margin,) = margins
+    assert lag["allowed_ms"] == pytest.approx(margin.max_command_age_s * 1e3, abs=0.1), lag
+    assert lag["median_ms"] < 50.0 and lag["max_ms"] > 500.0, lag
+    # the one stretch the stall made: as long as the rule waits, half the loop's turn, less the frame it is seen on
+    assert lag["over_longest_s"] == lag["over_s"] >= SWING * margin.period_s - FRAME_S, lag
