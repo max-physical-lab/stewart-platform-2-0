@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....F........                                                           [100%]
+=================================== FAILURES ===================================
+__________ test_a_set_this_mac_could_not_archive_whole_places_nothing __________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-135/test_a_set_this_mac_could_not_0')
+
+    def test_a_set_this_mac_could_not_archive_whole_places_nothing(tmp_path):
+        e = a_set(tmp_path)
+        (e / "web/assets/rig.json").chmod(0)  # tar skips it, goes on, and exits non-zero
+        r = ship(tmp_path, e)
+>       assert r.returncode == 1 and "could not archive" in r.stderr, r.stdout + r.stderr
+E       AssertionError: ship-set: shipped the set abc123 to felix
+E         
+E       assert (0 == 1)
+E        +  where 0 = CompletedProcess(args=['sh', '/home/user/stewart-platform-2-0/deploy/ship-set.sh', '/tmp/pytest-of-root/pytest-135/tes.../mine/.cache/sp2-products/sets/abc123'], returncode=0, stdout='', stderr='ship-set: shipped the set abc123 to felix\n').returncode
+
+tests/test_ship_set.py:98: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ship_set.py::test_a_set_this_mac_could_not_archive_whole_places_nothing
+1 failed, 13 passed in 1.14s
