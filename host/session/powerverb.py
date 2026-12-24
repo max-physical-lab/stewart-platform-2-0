@@ -1,5 +1,6 @@
 """The power verb's one handler on the platform: enable, release, stop, clear, reboot and motor. Every verb but Enable ends what drove the
 machine, whether or not the G474 took it (the host holds where it is): the platform's hold after the action, never a mode still running toward a target.
+A Release holds first as well: neither the rules nor the G474 let the drives go while a crank moves, and a mode that keeps it moving would outlast the asking.
 """
 
 from __future__ import annotations
@@ -248,6 +249,8 @@ def power(live, msg: dict) -> dict | None:
         if action in ENERGIZING:
             energize_locked(live, action, leg, epoch)
         else:
+            if action == "release":
+                live.hold()
             live.session.drive_power(action, leg=leg)
     finally:
         if action != "enable":

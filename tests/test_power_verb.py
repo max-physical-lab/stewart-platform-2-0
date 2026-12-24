@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.base.refused import Refused
 from host.link import wire
 from host.safety import supplywant
 from host.safety.supplywant import SupplyWant
@@ -32,7 +33,22 @@ def test_a_platform_action_goes_to_the_session_and_the_run_holds_after_it_unless
     live = platform_live(calls)
     powerverb.power(live, {"type": "power", "action": "release"})
     powerverb.power(live, {"type": "power", "action": "enable"})
-    assert calls == [("session", "release", None), ("hold",), ("session", "enable", None)]
+    assert calls == [("hold",), ("session", "release", None), ("hold",), ("session", "enable", None)]
+
+
+def test_a_release_stops_what_keeps_the_plate_moving_before_it_asks():
+    """The rules refuse a release over a moving crank; the mode that moves it (a ball on its way, a script) goes on longer than the release is asked again."""
+    calls = []
+    live = platform_live(calls)
+
+    def drive_power(action, leg=None):
+        if ("hold",) not in calls:
+            raise Refused("release: still moving", code="moving")
+        calls.append((action,))
+
+    live.session.drive_power = drive_power
+    powerverb.power(live, {"type": "power", "action": "release"})
+    assert ("release",) in calls
 
 
 def test_an_unknown_action_is_refused_before_the_machine():
