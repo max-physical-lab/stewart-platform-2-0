@@ -211,7 +211,7 @@ def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_wa
         s.silent()
         s.run(0.1)
     seen, age = s.frame(s.d.clock.now()), s.d.clock.now() - LAG - host.ticks[-1][0] if ticks else None
-    host.mode, host.unposed = s.bal, 0
+    host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
     runner.sensor = SimpleNamespace(poll=lambda: [seen], look=lambda frames, plate: None, fault=None)
     runner.start()
     try:
