@@ -436,3 +436,53 @@ def test_rows_are_json_lines_with_the_contracts_fields(tmp_path):
     for r in rows:
         assert {"job", "boot", "kind", "t", "by", "target", "digest", "event"} <= r.keys() and r["kind"] == "move"
     assert (rows[1]["outcome"], rows[1]["stopped"], rows[1]["pose"]) == ("short", False, TARGET)
+
+
+def test_a_row_a_full_disk_refused_is_saved_with_the_next_one_in_order(monkeypatch, tmp_path):
+    j = jobs.Journal(tmp_path / "jobs.jsonl")
+    first = _intent(j)
+    j.placed(first, "session")
+    real, full = calhist.append_log, [True]
+
+    def append(path, row):
+        if full:
+            raise OSError(28, "No space left on device")
+        real(path, row)
+
+    monkeypatch.setattr(calhist, "append_log", append)
+    j.ended(first, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
+    deadline = time.monotonic() + 5.0
+    while "No space left" not in j.record(_id(first))["evidence"][-1]["unsaved"]:
+        assert time.monotonic() < deadline, "the failed write was never said"
+        time.sleep(0.005)
+    full.clear()
+    second = _intent(j)
+    assert "unsaved" not in j.record(_id(first))["evidence"][-1]
+    rows = calhist.read_log(tmp_path / "jobs.jsonl")
+    assert [(r["job"], r["event"]) for r in rows] == [
+        (first.job, "intent"),
+        (first.job, "outcome"),
+        (second.job, "intent"),
+    ]
+    assert _status(jobs.Journal(tmp_path / "jobs.jsonl"), _id(first)) == "ended"  # (after a restart too)
+
+
+def test_a_row_written_but_not_synced_is_written_again_and_shown_once(monkeypatch, tmp_path):
+    j = jobs.Journal(tmp_path / "jobs.jsonl")
+    go = _intent(j)
+    j.placed(go, "session")
+    fsync, broken = calhist.os.fsync, [True]
+
+    def sync(fd):
+        if broken:
+            broken.pop()
+            raise OSError(5, "Input/output error")
+        fsync(fd)
+
+    monkeypatch.setattr(calhist.os, "fsync", sync)
+    j.ended(go, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
+    _intent(j)
+    _flushed(j)
+    assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "outcome", "outcome", "intent"]
+    after = jobs.Journal(tmp_path / "jobs.jsonl").record(_id(go))
+    assert [r["event"] for r in after["evidence"]] == ["intent", "outcome"]

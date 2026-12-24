@@ -11,8 +11,8 @@ digest (sha256 of the asked parameters), event, park (a park's only)}, where eve
     fault or the daemon's word (left out when its time was up; a park's is its own `power release`); `judged: watchdog` when the Go was
     replaced without the hold's verdict and the watchdog read it at its next pass (host/served/realhold.py ended_unjudged).
 The writes run on one thread (`_WRITER`), in the order they were asked, the file's read on another (`_READER`): none under the runner's lock or
-on a Stop's thread, a caller that waits waits a bounded time, and a lookup never delays an intent. A row not on disk (not yet, or refused by it)
-is still this process's evidence: a lookup shows it with `unsaved` (why).
+on a Stop's thread, a caller that waits waits a bounded time, and a lookup never delays an intent. A row the disk refused is tried again with the
+next one. A row not on disk (not yet, or refused by it) is still this process's evidence: a lookup shows it with `unsaved` (why).
 
 A lookup (`record`, `recent`) is the file's rows of earlier boots, read once (one hub writes the file, so they never change after this process
 starts), and this process's own; nothing here installs, resends or plans a Go."""
@@ -25,6 +25,7 @@ import queue
 import secrets
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -107,14 +108,14 @@ _WRITER, _READER = _Disk("job-journal-write"), _Disk("job-journal-read")
 
 @dataclass
 class _Row:
-    """One of this process's rows and its write."""
+    """One of this process's rows, the write it was handed to, and whether that or a later one put it on disk."""
 
     row: dict
     write: _Task
+    saved: bool = False
 
     def shown(self) -> dict:
-        why = self.write.pending()
-        return self.row if why is None else {**self.row, "unsaved": why}
+        return self.row if self.saved else {**self.row, "unsaved": self.write.pending()}
 
 
 @dataclass
@@ -163,6 +164,8 @@ class Journal:
         self._boot: str | None = None
         self._n = 0
         self._mine: list[_Row] = []
+        # those not on disk yet, oldest first (taken off by the writer's thread alone)
+        self._unsaved: deque[_Row] = deque()
         self._open: dict[str, _Open] = {}
         self._read: _Task | None = None  # the file's read (again at the next lookup when it failed)
 
@@ -173,10 +176,22 @@ class Journal:
         return self._path
 
     def _append_locked(self, row: dict) -> _Task:
-        path = self.path
-        task = _WRITER.submit(lambda: calhist.append_log(path, row))
-        self._mine.append(_Row(row, task))
-        return task
+        r = _Row(row, _WRITER.submit(self._save))
+        self._mine.append(r)
+        self._unsaved.append(r)
+        return r.write
+
+    def _save(self) -> None:
+        """(the writer's thread) Every row not on disk yet, in order, so one an earlier write could not save goes first; raises at the first the
+        disk refuses."""
+        while True:
+            with self._lock:
+                r = self._unsaved[0] if self._unsaved else None
+            if r is None:
+                return
+            calhist.append_log(self.path, r.row)
+            with self._lock:
+                self._unsaved.popleft().saved = True
 
     def intent(self, go, by: dict, target: list[float], digest: str, park: bool) -> str:
         """`go`'s job (its id set on it as `go.job`), its intent on disk. JobRefused when the intent is not saved within INTENT_WAIT_S: the
@@ -298,11 +313,12 @@ class Journal:
 
 
 def _grouped(rows: list[dict]) -> dict[str, list[dict]]:
-    """job -> its rows, in the order the jobs began."""
+    """job -> its rows, in the order the jobs began. A row the file holds twice counts once: a write that failed after its line went in (its fsync)
+    is made again."""
     out: dict[str, list[dict]] = {}
     for r in rows:
-        if isinstance(job := r.get("job"), str):
-            out.setdefault(job, []).append(r)
+        if isinstance(job := r.get("job"), str) and r not in (mine := out.setdefault(job, [])):
+            mine.append(r)
     return out
 
 
