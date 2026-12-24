@@ -269,7 +269,7 @@ class RtMachine:
         self.daemon_telem_dropped = 0
         self.daemon_tube_overflow = 0
         self._health_lock = threading.Lock()
-        self._health = LinkWatch(self.log, self.health, {})
+        self._health = LinkWatch(self.log)
         self._thermal = stallctx.thermal()  # read as each daemon stall arrives: the level then
         # a held silence of the link reader asks for the machine's picture here (`thread_hold`), as StallWatch asks its snapshot (#1272)
         self._snapshot = stallctx.Snapshot(self._stall_context)
