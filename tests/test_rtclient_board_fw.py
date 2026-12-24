@@ -81,3 +81,27 @@ def test_the_link_log_names_the_board_image_to_the_tools_that_read_it(
     assert dict(scan.firmwares) == {f"0x{BOARD_FW:08X}": 1}  # the Enable came under the first
     catalog.main(["--root", str(tmp_path), "--json", "--fw", str(OTHER_FW)])
     assert [json.loads(line)["name"] for line in capsys.readouterr().out.splitlines()] == [path.name]
+
+
+def test_a_fault_standing_as_the_hub_connects_is_counted_under_the_board_image(tmp_path: Path):
+    """The daemon tells the board's state before its first telemetry, so the fault's row comes before the `firmware` row."""
+    path = tmp_path / "link-20261224-120000.jsonl"
+    log = EventLog(path)
+    board = FakeG474Pty(np.zeros(6), IDENTITY.config().crc, fw=BOARD_FW)
+    board.fault = "leg 2: drive does not follow F5 (read still for 160 ms, target moved 0.71 deg)"
+    board.state = "fault"
+    try:
+        machine = RtMachine(
+            board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3, log=log
+        )
+        machine.open()
+        try:
+            assert wait_until(lambda: bool(log.events("firmware")) and bool(log.events("state")), 3.0)
+        finally:
+            machine.close()
+    finally:
+        board.close()
+        log.close()
+    scan = followfault.Scan()
+    followfault.scan_log(path, scan)
+    assert [(f.leg, f.fw) for f in scan.faults] == [(2, f"0x{BOARD_FW:08X}")]
