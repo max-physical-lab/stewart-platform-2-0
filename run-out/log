@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok  tests/test_build_version.py 2.9 s 271 MB
+ok  tests/test_calgeom_gate.py 13.2 s 521 MB
+ok  tests/test_dailyreport.py 2.4 s 270 MB
+ok  tests/test_assets_pull.py 19.9 s 271 MB
+ok  tests/test_enable_on_fault_text.py 4.9 s 318 MB
+ok  tests/test_envvars.py 3.7 s 270 MB
+ok  tests/test_cloudwork.py 31.0 s 453 MB
+ok  tests/test_balance_evals.py 36.9 s 846 MB
+ok  tests/test_espaux.py 16.8 s 595 MB
+ok  tests/test_jitcache_guard.py 3.3 s 250 MB
+ok  tests/test_imports.py 12.1 s 736 MB
+ok  tests/test_ship.py 11.8 s 270 MB
+ok  tests/test_g474c_app.py 42.0 s 315 MB
+ok  tests/test_queued_lease.py 85.1 s 1092 MB
+ok  tests/test_fault_matrix_emu.py 241.4 s 1107 MB
+cloudgreen: 15 parts, 0 red []: last part ended at 0 s, pushed at 3 s: cloud/green-train-1227-45d45e123-1of3
+cloudgreen: the cores were 53 % busy, memory peaked at 1.6 GB
