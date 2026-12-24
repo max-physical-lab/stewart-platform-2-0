@@ -1,8 +1,8 @@
 /* What accel_check (fw_admit.c) reads of a pose stream whose tag spacing changes (max-physical-lab/stewart-platform-2-0#1309, the
  * tag grid): the board takes v = dq / dt per frame and reads |v2 - v1| / ((dt + dt_prev) / 2) against FW_ACCEL_LIM, whatever the spacings are
- * (the gap() floor, FW_PLAY_DT, only touches the playout's extrapolation). A stream stepped by a filter (semi-implicit Euler over the whole
+ * (the gap() floor, FW_PLAY_DT, only touches the playout's extrapolation). A stream whose velocity is stepped (semi-implicit Euler over the whole
  * span between two tags, acceleration +-A) reads A * 2 rho / (1 + rho) with rho = s2 / s1: a rise in spacing is dear (1.1 -> 3771, 1.25 -> 4000,
- * 1.667 -> 4500 at A = 3600), a fall is cheap. The filter's own cap, a <= A_G (1 + rho) / (2 rho), makes any ratio read A_G.
+ * 1.667 -> 4500 at A = 3600), a fall is cheap. A cap a <= A_G (1 + rho) / (2 rho) makes any ratio read A_G.
  *
  * The cells are the verifier's U1/U7 probe, kept as a unit test: cases that must pass (the board admits them, with its peak under the
  * budget), controls that must fault (the board does fault a step the cap would have refused, so the passes mean something), and the joint
@@ -113,7 +113,7 @@ static stream fresh(double a_deg, int cap) {
     return st;
 }
 
-#define A_F 3600.0 /* the host filter's acceleration, deg/s^2 (tag_grid.rs QDD_BUDGET) */
+#define A_F 3600.0 /* the stepped stream's acceleration, deg/s^2: a steady spacing reads it, a rise of 2.5 reads over the guard */
 #define T_NOM (1.0 / 800)
 
 static void passes(const stream *st, double under) {

@@ -1,9 +1,9 @@
 //! The check of what the cranks will be asked: the board's own reading, taken before a step is.
 //!
-//! The pose filter (`modes.rs`) shares a crank-acceleration budget among the pose axes by fixed first-order gains. That is an estimate:
-//! in the motion space the host certifies a column's real gain is up to 5.35 times the assumed one, and the curvature term `J' xdot` was never
-//! in it (max-physical-lab/stewart-platform-2-0#1515). The board checks neither estimate: it reads the second difference of the cranks it
-//! is sent (`safety::accel::guard_reading`). `PoseFilter::step_with` takes a step only if that reading, over this step and over the stop the
+//! The pose filter (`modes.rs`) shares a crank-acceleration budget among the pose axes by first-order gains. That is an estimate: in the
+//! motion space the host certifies a column's real gain is up to 5.35 times the assumed one, and the curvature term `J' xdot` is not in it
+//! (max-physical-lab/stewart-platform-2-0#1515). The board does not check it: it reads the second difference of the cranks it is sent
+//! (`safety::accel::guard_reading`). `PoseFilter::step_with` takes a step only if that reading, over this step and over the stop the
 //! filter could then make (`brake_step`, repeated: each step sheds as hard as the allowance gives, less where the reading over the cap wants it,
 //! never less than what the stop at the target owes, `need`, and ending at rest), stays under the budget; where it would not, it takes the largest
 //! part of the step's acceleration for which it does. `brake_with` is that same `brake_step` for a brake.
@@ -18,21 +18,23 @@
 //!
 //! What it covers: this step, exactly (the tick's own spacing and the last two cranks it sent); the stop that follows, in steps of the tick's
 //! own spacing (a step longer than the window's greatest is taken in the greatest), each one the filter's own `brake_scaled`, ending at rest within
-//! `PLAN_STEPS` (a stop that does not is no plan); a pose out of the reach as the engine sends it (`held_or`). Every plan step is read under
-//! `a_cap_at` of the window's ratio, so a later tick of a spacing in the window that is the spacing the plan was made at passes; this is proved
-//! for a steady spacing and measured on 12 steady spacings from 0.624 to 25 ms (0 trips, 0 shortfalls). What it does not cover: a spacing that
-//! changes from tick to tick (max-physical-lab/stewart-platform-2-0#1518: a plan made at one spacing is a different step at the next one; measured on
-//! the steep band, spacings jittering 0.9 to 1.7 ms trip the guard at 6003 deg/s^2 and a stall every 50 ticks of 5.0 ms at 5915); what the engine
-//! adds after the filter (the zero trim and the source switch's blend, both inside the reserve `A_G` already holds back).
+//! `PLAN_STEPS` (a stop that does not is no plan). A step out of the reach is not taken; a stop that leaves it ends there, at rest, as the engine
+//! sends it (`held_or`). Every plan step is read under the stream's budget (`PoseFilter::budget`), so a later tick at the spacing the plan was made
+//! at passes: this is proved. A tick at another spacing verifies its stop anew. Where the work runs out first (`crank_unverified`), what stands is
+//! that the poses sent are samples of one path, whose reading at any spacing is a mean of the same crank acceleration (`tag_grid`). Measured on 52
+//! certified rays, at seven patterns of spacings that change from tick to tick or stall (0.63 to 12 ms): no trip, no shortfall, 2994 deg/s^2 at
+//! most. What it does not cover: a spacing that changes within half a millimetre of the reach's edge
+//! (max-physical-lab/stewart-platform-2-0#1518), nearer to it than any certified pose stands, where a crank's acceleration varies too much within one
+//! step; what the engine adds after the filter (the zero trim and the source switch's blend, both inside the reserve `A_G` already holds back).
 
 use std::cell::Cell;
 
 use crate::LEGS;
 use crate::kin::CrankIK;
 use crate::safety::accel::guard_reading;
-use crate::tag_grid::{A_G, FILTER_DT_MAX_S, a_cap_at};
+use crate::tag_grid::{A_G, FILTER_DT_MAX_S};
 
-use super::modes::{PoseFilter, Proposal};
+use super::modes::{Motion, PoseFilter, Proposal, shed};
 
 /// The kinematics the check asks: the crank angles (rad) of a pose. `None`: not reachable.
 pub trait CrankMap {
@@ -178,9 +180,9 @@ struct Next {
     verified: bool,
 }
 
-/// `Next` as `step_with` takes it: the accelerations of the pose axes that make the step, in place of the filter after it.
+/// `Next` as `step_with` takes it: the motion the step ends in, in place of the filter after it.
 struct Tail {
-    acc: [f64; LEGS],
+    to: Motion,
     q: [f64; LEGS],
     tgt: [f64; LEGS],
     verified: bool,
@@ -227,9 +229,13 @@ fn held_or(map: &dyn CrankMap, x: &[f64; LEGS], hist: &Hist, stopped: bool) -> (
     }
 }
 
-/// `from + s (to - from)`.
-fn blend(from: &[f64; LEGS], to: &[f64; LEGS], s: f64) -> [f64; LEGS] {
-    std::array::from_fn(|i| from[i] + s * (to[i] - from[i]))
+/// `from + s (to - from)`: from one place and speed, a motion whose acceleration is that blend of theirs at every instant.
+fn blend(from: &Motion, to: &Motion, s: f64) -> Motion {
+    let of = |a: &[f64; LEGS], b: &[f64; LEGS]| std::array::from_fn(|i| a[i] + s * (b[i] - a[i]));
+    Motion {
+        x: of(&from.x, &to.x),
+        v: of(&from.v, &to.v),
+    }
 }
 
 impl PoseFilter {
@@ -272,7 +278,7 @@ impl PoseFilter {
 
     /// The number of (tick, axis) pairs where the allowance was below what the axis's planned stop owes: zero whenever the targets and the
     /// spacings stay as declared (a stop planned on one tick is payable on every later one), and the only thing that makes it grow is a
-    /// target that jumped or a budget that fell; a stop that no deceleration up to `STREAM_A_MAX` makes (`stop`, #1514) counts too, though
+    /// target that jumped; a stop that no deceleration up to `STREAM_A_MAX` makes (`stop`, #1514) counts too, though
     /// the budget pays what `need` asks of it. A stop planned on the whole allowance and paid less goes past its target (#1495).
     pub fn shortfalls(&self) -> u64 {
         self.shortfalls
@@ -301,15 +307,15 @@ impl PoseFilter {
         let raw: &dyn CrankMap = &meter.raw();
         let Some(hist) = self.history(map, p.dt) else {
             self.plan_tgt = None;
-            return self.advance(&p, &p.acc);
+            return self.advance(&p, &p.to);
         };
-        let mut chosen = p.acc;
+        let mut chosen = p.to;
         let mut plan = Some((p.tgt, p.dt));
-        let mut q_new = self.check(&p, &p.acc, &hist, map);
+        let mut q_new = self.check(&p, &p.to, &hist, map);
         if q_new.is_none() {
             self.crank_limited += 1;
             if let Some(Tail {
-                acc: tail,
+                to: tail,
                 q,
                 tgt: tail_tgt,
                 verified,
@@ -322,14 +328,14 @@ impl PoseFilter {
                         break;
                     }
                     let mid = 0.5 * (lo + hi);
-                    if let Some(q) = self.check(&p, &blend(&tail, &p.acc, mid), &hist, map) {
+                    if let Some(q) = self.check(&p, &blend(&tail, &p.to, mid), &hist, map) {
                         lo = mid;
                         q_new = Some(q);
                     } else {
                         hi = mid;
                     }
                 }
-                chosen = blend(&tail, &p.acc, lo);
+                chosen = blend(&tail, &p.to, lo);
                 if lo == 0.0 {
                     self.crank_tail += 1;
                     // a step the stop after which was not verified at this spacing leaves no plan to keep: the next tick verifies anew
@@ -342,7 +348,7 @@ impl PoseFilter {
             } else {
                 self.crank_shortfalls += 1;
                 q_new = None;
-                chosen = self.gentlest_acc(&p);
+                chosen = self.gentlest(&p);
                 plan = None;
             }
         }
@@ -421,11 +427,6 @@ impl PoseFilter {
             .or_else(|| self.v.iter().all(|&v| v == 0.0).then_some(self.tgt))
     }
 
-    /// The cap a stop's step is read against: what any spacing in the window can raise a reading of that acceleration to.
-    fn plan_cap(&self) -> f64 {
-        a_cap_at(self.rho_max()).min(A_G)
-    }
-
     /// The plan's next step, from here, at this tick's spacing `dt`: the filter after it, whether it has stopped, the cranks (deg) it leaves, the
     /// target its plan is for, and whether the stop after it is verified at this spacing. The kept plan's own next step (toward `plan_start`, read
     /// under the plan's cap) when the plan was verified at this spacing: the steps after it are the plan's and were verified with it (the recursion
@@ -457,7 +458,7 @@ impl PoseFilter {
                 })
         };
         if let Some(t) = kept.filter(|_| at_rest || self.plan_dt == h)
-            && let Some(next) = step(&t, self.plan_cap(), false, raw, true)
+            && let Some(next) = step(&t, self.budget, false, raw, true)
         {
             return Some(next);
         }
@@ -471,7 +472,7 @@ impl PoseFilter {
         step(&kept.or(fallback.copied())?, A_G, false, raw, false)
     }
 
-    /// `plan_next` as `step_with` asks it: the accelerations of the pose axes instead of the filter after it.
+    /// `plan_next` as `step_with` asks it: the motion it ends in instead of the filter after it.
     fn tail_step(
         &self,
         dt: f64,
@@ -481,9 +482,11 @@ impl PoseFilter {
         map: &dyn CrankMap,
     ) -> Option<Tail> {
         let next = self.plan_next(dt, Some(tgt), hist, raw, map)?;
-        let acc = std::array::from_fn(|i| (next.after.v[i] - self.v[i]) / dt.min(FILTER_DT_MAX_S));
         Some(Tail {
-            acc,
+            to: Motion {
+                x: next.after.x,
+                v: next.after.v,
+            },
             q: next.q,
             tgt: next.tgt,
             verified: next.verified,
@@ -509,9 +512,16 @@ impl PoseFilter {
             let (x, stopped) = c.brake_scaled(dt, sigma);
             let (q, stopped) = held_or(map, &x, hist, stopped);
             let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
+            let vq = dq.map(|d| d / span);
             let read = guard_reading(&dq, span, &hist.v_deg_s, hist.dt);
+            // (an axis that stops inside the step moved in it: the tick after, at rest, reads that)
+            let rests = || !over(&guard_reading(&[0.0; LEGS], span, &vq, span), cap);
             let holds = !over(&read, cap)
-                && (!deep || stopped || c.stop_holds(&q, &dq.map(|d| d / span), dt, map));
+                && if stopped {
+                    rests()
+                } else {
+                    !deep || c.stop_holds(&q, &vq, dt, map)
+                };
             holds.then_some((c, stopped, q))
         })
     }
@@ -527,36 +537,39 @@ impl PoseFilter {
         })
     }
 
-    /// The accelerations of the gentlest step of `p` that still ends at the target: each moving axis sheds at what its stop owes (or all its
-    /// speed, if that is less in one step); the others take none.
-    fn gentlest_acc(&self, p: &Proposal) -> [f64; LEGS] {
+    /// The gentlest step of `p` that still ends at the target: each moving axis sheds at what its stop owes; the others go on.
+    fn gentlest(&self, p: &Proposal) -> Motion {
         let owed = self.planned_stop(&p.tgt, self.dt_min(p.dt));
-        std::array::from_fn(|i| -self.v[i].signum() * owed[i].min(self.v[i].abs() / p.dt))
+        let to: [(f64, f64); LEGS] = std::array::from_fn(|i| shed(self.v[i], owed[i], p.dt));
+        Motion {
+            x: std::array::from_fn(|i| self.x[i] + to[i].0),
+            v: to.map(|(_, v)| v),
+        }
     }
 
-    /// The crank angles (deg) after taking `p` at `acc`, if the board's reading of that step and of the stop after it stays under the budget.
+    /// The crank angles (deg) after taking `p` to `to`, if the board's reading of that step and of the stop after it stays under the budget.
     fn check(
         &self,
         p: &Proposal,
-        acc: &[f64; LEGS],
+        to: &Motion,
         hist: &Hist,
         map: &dyn CrankMap,
     ) -> Option<[f64; LEGS]> {
         let mut at = *self;
-        at.advance(p, acc);
-        let (q, held) = held_or(map, &at.x, hist, false);
+        at.advance(p, to);
+        let q = degrees(map.cranks(&at.x)?);
         let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
         if over(&guard_reading(&dq, p.dt, &hist.v_deg_s, hist.dt), A_G) {
             return None;
         }
-        (held || at.stop_holds(&q, &dq.map(|d| d / p.dt), p.dt, map)).then_some(q)
+        at.stop_holds(&q, &dq.map(|d| d / p.dt), p.dt, map)
+            .then_some(q)
     }
 
-    /// Whether the stop from here (this filter, as it is) keeps the board's reading under what any spacing in the window can raise a reading of
-    /// that acceleration to (`a_cap_at`), given the cranks `q` it is at and the speed `vq` it got there at: braking steps of this tick's spacing `dt`, each the
-    /// hardest of `SIGMAS` under the cap, till it has stopped (at rest on every axis, within `PLAN_STEPS`: a stop that does not is no plan).
+    /// Whether the stop from here (this filter, as it is) keeps the board's reading under the stream's budget, given the cranks `q` it is at and the
+    /// speed `vq` it got there at: braking steps of this tick's spacing `dt`, each the hardest of `SIGMAS` under the budget, till it has stopped (at
+    /// rest on every axis, within `PLAN_STEPS`: a stop that does not is no plan).
     fn stop_holds(&self, q: &[f64; LEGS], vq: &[f64; LEGS], dt: f64, map: &dyn CrankMap) -> bool {
-        let cap = self.plan_cap();
         let h = dt.min(FILTER_DT_MAX_S);
         let mut at = *self;
         let mut hist = Hist {
@@ -568,7 +581,7 @@ impl PoseFilter {
             if map.exhausted() {
                 return false;
             }
-            let Some((next, stopped, q)) = at.brake_step(h, &hist, cap, false, map) else {
+            let Some((next, stopped, q)) = at.brake_step(h, &hist, self.budget, false, map) else {
                 return false;
             };
             hist = next_hist(&hist, q, h);

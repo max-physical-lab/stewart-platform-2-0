@@ -179,7 +179,7 @@ fn an_axis_that_starts_during_another_axes_stop_does_not_take_its_deceleration()
 
 /// The spacings of a stream whose spacing is anywhere in a window of ratio `rho` (declared to the filter): a rise to the top of the window on one
 /// tick, a fall to the bottom (from the top, for good and for one tick). Six axes on their way to their targets, swept over the tick it happens on
-/// (#1495: the board reads a spacing that grew as `tag_grid::a_cap_at`, and a stop planned on a long tick saves less on the short ones after it).
+/// (#1495).
 type Schedule = (String, (f64, f64), Box<dyn Fn(usize, usize) -> f64>);
 
 fn spacing_schedules() -> Vec<Schedule> {
