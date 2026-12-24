@@ -1,0 +1,8 @@
+killed | share 0.87 | rc 101 | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+SURVIVED | the step's stop is the one at the target | rc 0 | 
+killed | the stop ends 10 % short | rc 101 | engine::crank_check::tests::a_filter_off_its_region_comes_back engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region engine::tube::region_tests::the_straight_stop_ends_where_it_was_planned_at_every_spacing engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way eight_edge_patterns_stay_in_the_ball targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing
+killed | free wherever the cone is in force | rc 101 | a_balance_enters_and_leaves_its_region_without_a_jump
+SURVIVED | asked again on every tick | rc 0 | 
+SURVIVED | lands at 1.1 a | rc 0 | 
+killed | trim: four periods at most | rc 101 | the_trim_and_the_switch_go_on_by_the_time_that_passed
+killed | the unverified step goes to the target | rc 101 | engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region
