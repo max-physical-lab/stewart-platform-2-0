@@ -1,0 +1,4 @@
+test_balance_control rc=0 7 passed in 56.53s
+test_real_modes_emu rc=0 10 passed in 225.24s (0:03:45)
+test_balltest_emu rc=0 4 passed in 237.95s (0:03:57)
+test_balance_ending_emu rc=0 5 passed in 305.33s (0:05:05)
