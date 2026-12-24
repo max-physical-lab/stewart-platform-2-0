@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+DRAG_WALK.double 43.933855295181274
+DRAG_WALK.half 87.26903176307678
+FAINT.double 131.74212837219238
+FAINT.half 175.34969830513
+GAIN_MAX.double 219.37065196037292
+GAIN_MAX.half 263.06851029396057
