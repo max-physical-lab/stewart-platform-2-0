@@ -1,0 +1,34 @@
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+killed | free wherever the target is | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | curvature 3 % -> 1 % | engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | the gains at 4 azimuths | engine::region::tests::no_crank_turns_more_than_the_gains_anywhere_in_the_cone engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | no speed rule in a cone | engine::crank_check::tests::a_late_frame_at_nearly_the_whole_speed_is_not_cut engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one engine::crank_check::tests::a_step_never_ends_at_a_speed_that_leaves_the_reach_in_the_longest_frame engine::crank_check::tests::the_cranks_get_the_whole_budget_and_the_whole_speed
+killed | stays free when the target leaves the cone | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it
+killed | no room check on ticks under 1 ms | eight_edge_patterns_stay_in_the_ball
+SURVIVED | AIM_MM 0.75 -> 0.9 mm | 
+killed | an older target counts | the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_command a_streams_ttl_counts_link_time with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+killed | the distance at 150 mm a radian | engine::region::tests::a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | curvature 3 % -> 2 % | engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | the blends go without the room check | engine::crank_check::tests::the_plan_from_before_a_region_is_not_followed_in_it engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one
+killed | the check's room 1.5 mm, AIM_MM kept | engine::crank_check::tests::the_plan_from_before_a_region_is_not_followed_in_it
+killed | the chain out of the cone from the filter | engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone
+killed | a plan verified at any spacing is this one's | a_step_whose_stop_was_not_verified_leaves_no_plan_to_keep an_approach_to_the_certified_margin_at_changing_spacings_never_trips
+SURVIVED | one step to the cap | 
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+built as it stands: rc 0 []
+killed | the gains at level alone | engine::region::tests::the_gains_are_those_of_the_whole_cone_or_none engine::region::tests::no_crank_turns_more_than_the_gains_anywhere_in_the_cone engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | the room grows from where it stands | engine::crank_check::tests::the_plan_from_before_a_region_is_not_followed_in_it
+killed | the cap 0.2 deg on | engine::region::tests::a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | the trim ramp twice as hard | safety::level::tests::ramp_converges_smoothly_within_accel_cap
+killed | no room check on ticks over 5 ms | targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+killed | the stop of a long tick is not read | an_approach_to_the_certified_margin_at_changing_spacings_never_trips
+killed | the reading of a step 2 % over | a_stream_into_a_steep_pose_stays_under_the_guard_where_fixed_gains_trip
