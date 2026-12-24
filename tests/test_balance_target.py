@@ -8,14 +8,16 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
-from control.balltests import Program
+from control.balltests import CENTRE, Program
 from evals.perturb import Perturb
 from evals.scenarios import TRANSITIONS, run
 from host.base.tracking import RAIL_MM
 from host.contract import verbs
 from host.served import realcmd, realtarget
 from host.served.realtarget import plate_radius_mm
+from host.session.modes import Balance
 from host.session.simtrial import lag
+from hw.camera import Camera
 from plant.ballbody import pivot
 from plant.plant import Plant
 from tests.livestub import live_stub, session_stub
@@ -57,6 +59,18 @@ def test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot(plant):
     np.testing.assert_array_equal(law.r, [-60.0, 40.0])  # refused: nothing changed
     with pytest.raises(ValueError, match="Balance is not running"):
         handler(_live(plant, "idle", law), 1, {"type": "target", "x": 0.0, "y": 0.0})
+
+
+def test_a_balance_that_puts_its_ball_down_takes_no_target(plant):
+    """Its ball would be carried off the centre again, and the plate let go under it when the wait is over."""
+    law = Balancer(0.4, (0.0, 0.0, 60.0), 12.0, ControlSpec())
+    live = _live(plant, "balance", law)
+    live.session.host.mode = mode = Balance(law, 0.4, 21.0, Camera(plant.rig), log=False)
+    realtarget.target(live, 1, {"type": "target", "x": -60.0, "y": 40.0})
+    mode.end()
+    with pytest.raises(ValueError, match="ending"):
+        realtarget.target(live, 1, {"type": "target", "x": 100.0, "y": 0.0})
+    np.testing.assert_array_equal(law.r, CENTRE)
 
 
 def _approach(case: dict) -> tuple[dict, float]:
