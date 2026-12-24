@@ -18,7 +18,7 @@ from core import paths
 
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
-from host.base.refused import is_number
+from host.base.refused import SETPOINT_MOVED, Refused, is_number
 from host.cal import zerogate
 from host.session import leasing
 from host.session import modegate
@@ -226,7 +226,9 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         if not np.allclose(
             s.host.setpoint, since
         ):  # (a Balance still running or going level: the way home would start with a jump)
-            raise ValueError(f"mode {p.request.mode}: not run: the machine moved while it was certified")
+            raise Refused(
+                f"mode {p.request.mode}: not run: the machine moved while it was certified", code=SETPOINT_MOVED
+            )
         if p.request.at is not None:
             if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
                 raise ValueError(f"mode {p.request.mode}: at: this mode has no target")

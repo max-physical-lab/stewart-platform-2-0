@@ -16,12 +16,14 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.contract import verbs
 from host.rules import streambudget
 from host.rules.excite import home as stream_home
-from host.served import reallive, realmodes, realmove, realscripts
+from host.served import reallive, realmodes, realmove, realpark, realscripts
 from host.served.realmodes import Plan, Request
 from host.session import streamverb
+from host.session.host import Hold
 from host.session.modegate import Snapshot
 from host.session.scriptrun import AtHome
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
@@ -101,7 +103,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     )
     live.trials.trial, live.trials.meter, live.trials.mark, live.trials.sig = None, None, None, "none"
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
-    monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
+    monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page, code=None: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_, *args, **kwargs: None)
     monkeypatch.setattr(
         realscripts,
@@ -345,35 +347,113 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
     assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"
 
 
-@pytest.mark.parametrize("which", ["script", "move", "stream", "balance"])
-def test_a_start_cancelled_after_its_last_certification_installs_nothing(monkeypatch, which):
-    """A `mode idle` or a Release cancels the start's Watch and then waits its turn behind the start: the install asks the Watch, as it asks the Stop count."""
+STARTS = ["script", "move", "stream", "balance"]
+
+
+def start_with(monkeypatch, which, certified):
+    """(the hub, `which` start on it, what it installed as a trial): `certified(live)` runs at the start's last step before its install."""
     import host.session.automodes as automodes
 
-    def cancel(live_):
-        live_.planning.cancel("superseded by mode idle")
-
-    live, _ = make_live(monkeypatch, cancel)
+    live, _ = make_live(monkeypatch, certified)
     installed: list = []
     if which == "script":
         monkeypatch.setattr(realscripts.zerogate, "drive_gate", lambda *a, **k: None)
-        loaded = SimpleNamespace(script=lambda: SimpleNamespace(label="Routine x"))
+        loaded = SimpleNamespace(
+            script=lambda: SimpleNamespace(label="Routine x"),
+            params={},
+            stamp={"check": {"peak": 0.0, "cap": 0.0, "accel": 0.0}},
+        )
         start = lambda: realscripts.start(live, 1, cast(Any, loaded), None)
     elif which == "move":
-        monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: cancel(live) or _plan_stub())
+        monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: certified(live) or _plan_stub())
         start = lambda: realmove.start(live, 1, GO)
     elif which == "stream":
-        monkeypatch.setattr(streamverb, "_filter", lambda s, since: cancel(live))
-        monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"__init__": lambda self, *a: None}))
+        budget = SimpleNamespace(at=lambda s: 0.0)
+        monkeypatch.setattr(streambudget, "stream_filter", lambda *a: certified(live) or SimpleNamespace(budget=budget))
+        monkeypatch.setattr(
+            streamverb, "Stream", type("FakeStream", (), {"label": "stream", "__init__": lambda self, *a: None})
+        )
         start = lambda: streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
     else:
         balance_fakes(monkeypatch, live)
-        monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: cancel(live) or SimpleNamespace(label="balance"))
+        monkeypatch.setattr(
+            automodes, "build", lambda ctx, mode, way: certified(live) or SimpleNamespace(label="balance")
+        )
         monkeypatch.setattr(live, "start_trial", lambda *a, **k: installed.append(a))
         start = lambda: realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
+    return live, start, installed
+
+
+@pytest.mark.parametrize("which", STARTS)
+def test_a_start_cancelled_after_its_last_certification_installs_nothing(monkeypatch, which):
+    """A `mode idle` or a Release cancels the start's Watch and then waits its turn behind the start: the install asks the Watch, as it asks the Stop count."""
+    live, start, installed = start_with(
+        monkeypatch, which, lambda live_: live_.planning.cancel("superseded by mode idle")
+    )
     with pytest.raises(ValueError, match="not run: superseded by mode idle"):
         start()
     assert live.session.host.mode is None and not installed and live.planning is None, "nothing is installed"
+
+
+@pytest.mark.parametrize("which", STARTS)
+def test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install(monkeypatch, which):
+    """0.01 mm is a move, and the refusal carries the code a recorder asks again on (host/analysis/recdrive.py)."""
+
+    def moved(live_):
+        live_.session.host.setpoint = HOME + np.r_[0.01, np.zeros(5)]
+
+    live, start, installed = start_with(monkeypatch, which, moved)
+    with pytest.raises(Refused, match="not run: the machine moved while it was certified") as e:
+        start()
+    assert e.value.code == SETPOINT_MOVED
+    assert live.session.host.mode is None and not installed, "nothing is installed"
+
+
+def _held_by_a_thread(lock) -> bool:
+    """Whether `lock` is held (asked from a thread of its own: an RLock lets its holder in again)."""
+    got: list[bool] = []
+
+    def ask() -> None:
+        got.append(lock.acquire(blocking=False))
+        if got[0]:
+            lock.release()
+
+    t = threading.Thread(target=ask)
+    t.start()
+    t.join()
+    return not got[0]
+
+
+@pytest.mark.parametrize("which", STARTS)
+def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint(
+    monkeypatch, which
+):
+    """The setpoint comes to rest within the wait: a start that read it before was refused by its own install. The look again under the lock, where the
+    tick that mirrors the setpoint cannot run, waits for nothing."""
+    live, start, installed = start_with(monkeypatch, which, lambda live_: None)
+    session, asked = live.session, []
+
+    def require_on(planning=False, settle=False, still=None):
+        locked = _held_by_a_thread(session.runner.lock)
+        asked.append((locked, settle, still is not None))
+        if still is not None:
+            session.host.setpoint = HOME + np.r_[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+
+    session.require_on = require_on
+    session.plan_start = lambda: session.host.setpoint.copy()
+    start()
+    assert session.host.mode is not None and (which != "balance" or len(installed) == 1), "the start is installed"
+    assert asked == [(False, True, True), (True, False, False)]
+
+
+def test_a_park_decided_before_a_stop_never_starts(monkeypatch):
+    """The idle park's thread runs no command: the Stop count it was decided at comes with it (host/served/idlepark.py), and a Stop since voids it."""
+    live, _ = make_live(monkeypatch, lambda live_: None)
+    live.session.host.mode = hold = Hold(HOME.copy())
+    live.stops.epoch = 1  # a Stop, since the park was decided at count 0
+    with pytest.raises(ValueError, match="not run: a Stop came while it was certified"):
+        realpark.start(live, None, {}, 0)
+    assert live.session.host.mode is hold
 
 
 @pytest.mark.parametrize("which", ["move", "balance"])

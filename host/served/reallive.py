@@ -33,6 +33,7 @@ from hwc.serve.inbox import Inbox
 
 from host import jsonlog
 from host.base.linkvocab import LinkError
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.cal import zerogate
 from host.calrun.consistency import Consistency
 from host.contract import verbs
@@ -516,9 +517,12 @@ class RealLive:
         """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page (none: nobody to tell).
         `epoch`: the Stop count it was admitted under (admitted_epoch). Returns the refusal's words, or None when it went."""
         self._cmd.epoch = epoch
+        code: str | None = None
         try:
             realcmd.run(self, page, msg)
             return None
+        except Refused as e:
+            why, code = str(e), e.code
         except (ValueError, LinkError) as e:
             why = str(e)
         except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told
@@ -526,7 +530,7 @@ class RealLive:
         finally:
             self._cmd.epoch = None
         if page is not None:
-            self._out(realcmd.refused(msg, why, page))
+            self._out(realcmd.refused(msg, why, page, code))
         return why
 
     def _commands(self) -> None:
@@ -597,7 +601,7 @@ class RealLive:
                 if page is None and (has := leasing.holder(self)) is not None:  # (and to whoever took the machine)
                     raise ValueError(f"not run: {has}")
                 if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
-                    raise ValueError("not run: the machine moved while it was certified")
+                    raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
             if (why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
                 raise ValueError(f"not run: {why}")
             zerogate.arm_home_recovery(self, s, mode, action)

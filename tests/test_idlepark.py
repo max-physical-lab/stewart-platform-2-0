@@ -29,8 +29,10 @@ class Fake:
 
     def __init__(self, monkeypatch, kind: str = "real"):
         self.t, self.parked, self.held_still = 100.0, [], []
+        self.admitted: list = []  # the Stop count each park was started under
+        self.answers: list = []  # what its pages were sent
         monkeypatch.setattr(idlepark.time, "monotonic", lambda: self.t)
-        monkeypatch.setattr(realpark, "start", lambda live, page, msg: self.parked.append((page, msg)))
+        monkeypatch.setattr(realpark, "start", self.start)
         self.fault: str | None = None
         self.s = NS(
             runner=NS(lock=threading.Lock(), tripped=None),
@@ -46,11 +48,16 @@ class Fake:
             recs=NS(recording=None),
             stops=NS(epoch=0),
             started_by=None,
+            _out=self.answers.append,
             hold=lambda why=None: self.held_still.append(why),
-            end=NS(guarded=lambda fn, name: fn),
+            end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
             snapshot=lambda: (self.s, None),
         )
         self.restart()
+
+    def start(self, live, page, msg, epoch=None) -> None:
+        self.parked.append((page, msg))
+        self.admitted.append(epoch)
 
     def restart(self) -> None:
         """A new hub process on the same state directory: the Stop count is its own again."""
@@ -75,6 +82,20 @@ def test_a_hold_left_alone_parks_once_after_the_default_wait(monkeypatch):
     f = Fake(monkeypatch)
     assert f.after(idlepark.PARK_AFTER - 1) == [] and f.said()["in_s"] == 1
     assert f.after(1) == [(None, {})]
+
+
+def test_a_park_is_started_under_the_stop_count_it_was_decided_at(monkeypatch):
+    """A Stop between the decision and the thread that starts the park: started under the count of that later moment, the park read the Stop as
+    one before it, and the plate moved by itself after a Stop."""
+    f = Fake(monkeypatch)
+
+    def a_stop_comes_first(fn, name):
+        f.live.stops.epoch += 1
+        return lambda: fn()
+
+    f.live.end.guarded = a_stop_comes_first
+    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert f.admitted == [0] and f.live.stops.epoch == 1
 
 
 def test_park_after_sets_this_waits_length_and_a_motion_starts_the_default_anew(monkeypatch):
@@ -183,7 +204,7 @@ def test_nothing_parks_while_a_page_leads_and_the_wait_starts_when_it_stops(monk
 def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
     f = Fake(monkeypatch)
 
-    def refused(live, page, msg):
+    def refused(live, page, msg, epoch=None):
         holding.take(holding.record_path(), "h1", "me", "just now")
         raise ValueError("not run")
 
@@ -288,10 +309,8 @@ def test_park_after_is_answered_with_what_the_idle_park_makes_of_it(monkeypatch,
     f = Fake(monkeypatch)
     f.fault = fault
     f.idle.watch()
-    said: list = []
-    f.live._out = said.append
     idlepark.park(f.live, 3, {"type": "park", "after": 5, "id": "cli-1"})
-    [m] = said
+    [m] = f.answers
     assert (m["type"], m["to"], m["id"], m["ok"]) == ("park", 3, "cli-1", True) and m["data"] == f.said()
     assert m["data"] == park if park else "lost its enable" in m["data"]["why_not"]
 
