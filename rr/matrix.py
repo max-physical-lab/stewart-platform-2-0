@@ -29,15 +29,3 @@ for state in ("off","fault"):
             if suggested!=allowed:counter[state,'next']+=1
             if missing==5 and state=='off':print('SAMPLE',state,legs,back,can['reboot']['legs'],steps,allowed)
 print(counter)
-from host.safety import powerrules as r
-from host.served.realreprobe import Waiting, refuse_while_waiting
-from host.served.realturn import next_commands
-
-real = r.Ctx("real")
-def hub(w, v, step, back):
-    """What Session.power_rules does with the step as the CLI sends it: the refusal's code, or None."""
-    words = step.split()
-    if words[0] != "power" or words[1] == "motor": return None
-    leg = int(words[2]) if words[1] == "reboot" else None
-    try:
-        refuse_while_waiting(r.effective_waiting(v, w), words[1], leg=leg, back=back, reads_all=v.reads_all)
