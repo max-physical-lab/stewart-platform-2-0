@@ -295,6 +295,10 @@ rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no
 rc6-odd0 cmd cloud/rcalm1-tools4 rc6-odd0 sh review-scripts/rcalm1/run.sh odd 1 3
 rc6-odd1 cmd cloud/rcalm1-tools4 rc6-odd1 sh review-scripts/rcalm1/run.sh odd 4 6
 rc6-odd2 cmd cloud/rcalm1-tools4 rc6-odd2 sh review-scripts/rcalm1/run.sh odd 7 9
+sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 0-7 > $OUT/m.txt 2>&1
+sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
+sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
+sm-4 cmd cloud/tilt-speed-mut sm-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py rust 0-3 > $OUT/m.txt 2>&1
 crp2-quick0 cmd cloud/cr-prio2 crp2-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp2-quick1 cmd cloud/cr-prio2 crp2-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp2-timers cmd cloud/cr-prio2 crp2-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
