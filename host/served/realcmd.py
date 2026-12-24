@@ -26,6 +26,7 @@ from host.machine import fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
 from host.machine.machine import DiagRefused
 from host.served import (
+    jobs,
     realball,
     recimu,
     realsense,
@@ -385,6 +386,7 @@ REAL_HANDLERS = {
     "stopScript": stop_script,
     "move": move,
     "park": idlepark.park,
+    "job": jobs.verb,
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw,
