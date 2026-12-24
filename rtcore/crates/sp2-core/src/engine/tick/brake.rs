@@ -84,7 +84,7 @@ impl ControlEngine {
                 pose: self.setpoint,
             };
         }
-        self.stream_expired = false;
+        self.stream.expired = false;
     }
 
     /// Enters `CrankBrake` from the last tick's raw crank velocity, decelerating at the spacing-ratio cap so

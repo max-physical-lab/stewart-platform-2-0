@@ -1,6 +1,7 @@
 #[cfg(test)]
 use super::super::*;
 use super::common::*;
+use crate::engine::region::TiltRegion;
 
 /// A `CrankBrake` under a live trim, braking along the outward crank direction (the direction
 /// the FK edge lies in, so the drop premise holds on every leg).
@@ -474,7 +475,7 @@ fn the_filter_s_steps_are_checked_in_the_coordinates_of_its_region() {
         let dt = eng.filter_dt();
         match mode {
             ControlMode::PoseStream { target, .. } => {
-                let aim = tube.aim(&f, dt, &target);
+                let aim = tube.aim(&f, dt, &target, 0.0);
                 tube.with_map(&eng.ik, |map| f.step_with(&aim, dt, map));
             }
             ControlMode::PoseBrake => {
@@ -503,7 +504,7 @@ fn a_region_is_not_taken_with_corners_ahead() {
     let mut corner = eng.setpoint;
     for i in [0, 1] {
         corner[i] += 10.0;
-        eng.tube.aim(&eng.pose_filter, DT, &corner);
+        eng.tube.aim(&eng.pose_filter, DT, &corner, 0.0);
     }
     assert!(!eng.tube.caught_up() && !eng.pose_filter.is_moving());
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));

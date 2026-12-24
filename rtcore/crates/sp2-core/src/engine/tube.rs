@@ -133,9 +133,13 @@ pub struct TubeExit {
 #[derive(Debug, Clone)]
 pub struct Tube {
     pts: [Pose; CHAIN_CAP],
+    /// When each vertex was received (s, the clock of `aim`'s `rx_s`): a target sent again at the same place is the newer one.
+    rx_s: [f64; CHAIN_CAP],
     len: usize,
     /// The vertex the filter was aimed at on the last tick: the aim never falls back behind it (a stop planned for it cannot be unplanned).
     aim_idx: usize,
+    /// When the vertex `aim` last returned was received: kept beside `aim_idx`, which moves on when the chain behind the filter is cut.
+    aimed_rx_s: f64,
     aim_mm: f64,
     margin: f64,
     /// The cone whose coordinates the filter runs in, and whether the stream now aimed is certified for it (`certify`).
@@ -161,8 +165,10 @@ impl Tube {
     pub fn new() -> Self {
         Self {
             pts: [[0.0; LEGS]; CHAIN_CAP],
+            rx_s: [f64::NAN; CHAIN_CAP],
             len: 0,
             aim_idx: 1,
+            aimed_rx_s: f64::NAN,
             aim_mm: AIM_MM,
             margin: TURN_SHARE,
             region: None,
@@ -222,6 +228,7 @@ impl Tube {
         self.pts[0] = self.coords(at);
         self.len = 1;
         self.aim_idx = 1;
+        self.aimed_rx_s = f64::NAN;
         self.outside = false;
         self.direct = false;
     }
@@ -241,7 +248,18 @@ impl Tube {
         self.overflow
     }
 
-    fn push(&mut self, target: &Pose) {
+    /// How old the command the filter follows is at `now` (s, the clock of `aim`'s `rx_s`): the time since the vertex it is aimed at was
+    /// received, so it grows both when the aim falls behind on the chain and when no newer target comes. NaN before a target is aimed at.
+    pub fn aim_age_s(&self, now: f64) -> f64 {
+        now - self.aimed_rx_s
+    }
+
+    fn push(&mut self, target: &Pose, rx_s: f64) {
+        self.push_vertex(target);
+        self.rx_s[self.len - 1] = rx_s;
+    }
+
+    fn push_vertex(&mut self, target: &Pose) {
         if self.len == 0 {
             self.pts[0] = *target;
             self.len = 1;
@@ -257,6 +275,7 @@ impl Tube {
         }
         if self.len == CHAIN_CAP {
             self.pts.copy_within(1..CHAIN_CAP, 0);
+            self.rx_s.copy_within(1..CHAIN_CAP, 0);
             self.len -= 1;
             self.aim_idx = self.aim_idx.saturating_sub(1).max(1);
             self.overflow += 1;
@@ -310,6 +329,7 @@ impl Tube {
     /// The chain from vertex `s` on.
     fn drop_before(&mut self, s: usize) {
         self.pts.copy_within(s..self.len, 0);
+        self.rx_s.copy_within(s..self.len, 0);
         self.len -= s;
         self.aim_idx = self.aim_idx.saturating_sub(s).max(1);
     }
@@ -360,14 +380,15 @@ impl Tube {
     }
 
     /// What the filter is aimed at on this tick, in its coordinates, for the pose `target` (the latest): the target itself inside the region, or if the
-    /// chord to it holds, else the farthest vertex whose chord does.
-    pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose) -> Pose {
+    /// chord to it holds, else the farthest vertex whose chord does. `rx_s` is when `target` was received (s), what `aim_age_s` counts from.
+    pub fn aim(&mut self, f: &PoseFilter, dt: f64, target: &Pose, rx_s: f64) -> Pose {
         let target = &self.coords(target);
         let x = &f.x;
         if self.goes_straight(f, dt, target) {
-            self.pts[0] = *target;
+            (self.pts[0], self.rx_s[0]) = (*target, rx_s);
             self.len = 1;
             self.aim_idx = 1;
+            self.aimed_rx_s = rx_s;
             self.direct = true;
             return *target;
         }
@@ -375,17 +396,18 @@ impl Tube {
             && let Some(region) = self.region
         {
             // out of the region: the chain goes on from the cone where the filter stands to the last target taken in it (a chord of the cone)
-            self.pts[1] = self.pts[0];
+            (self.pts[1], self.rx_s[1]) = (self.pts[0], self.rx_s[0]);
             self.pts[0] = region.nearest(x);
             self.len = 2;
             self.direct = false;
         }
-        self.push(target);
+        self.push(target, rx_s);
         self.advance(x);
         self.rejoin(f, dt);
         let last = self.len - 1;
         if last < 2 || self.chord_holds(f, dt, last) {
             self.aim_idx = last.max(1);
+            self.aimed_rx_s = rx_s;
             return *target;
         }
         // the aim goes on from the vertex it was at (the filter is stopping for it); vertex `lo` is taken as it stands, the ones past it each
@@ -400,6 +422,7 @@ impl Tube {
             }
         }
         self.aim_idx = lo;
+        self.aimed_rx_s = self.rx_s[lo];
         self.pts[lo]
     }
 
@@ -440,6 +463,9 @@ impl Tube {
 }
 
 #[cfg(test)]
+mod age_tests;
+
+#[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
@@ -454,7 +480,7 @@ mod tests {
         for i in 1..=(CHAIN_CAP + 44) as u32 {
             let mut target = [0.0; LEGS];
             target[0] = f64::from(i) * 10.0;
-            tube.aim(&f, 1.0 / 800.0, &target);
+            tube.aim(&f, 1.0 / 800.0, &target, 0.0);
         }
         assert_eq!(
             tube.overflow(),
@@ -496,8 +522,8 @@ mod tests {
                 f.v = v;
                 let mut tube = Tube::new();
                 tube.reset(&[0.0; LEGS]);
-                tube.push(&apex);
-                tube.push(&back);
+                tube.push(&apex, 0.0);
+                tube.push(&back, 0.0);
                 tube.rejoin(&f, 1.0 / 800.0);
                 assert_eq!(tube.len, len, "{what}, at {v:?}");
             }
@@ -595,10 +621,10 @@ mod tests {
         let mut f = PoseFilter::new();
         f.reset(tube.coords(&at(0.6, 0.0)));
         let (dt, target) = (1.0 / 800.0, at(0.0, 3.0));
-        assert_eq!(tube.aim(&f, dt, &target), tube.coords(&target));
+        assert_eq!(tube.aim(&f, dt, &target, 0.0), tube.coords(&target));
         let mut nudged = target;
         nudged[0] += 6.0;
-        tube.aim(&f, dt, &nudged);
+        tube.aim(&f, dt, &nudged, 0.0);
         tube.certify(None);
         let mut there = tube.clone();
         assert!(
