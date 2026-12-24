@@ -1,0 +1,6 @@
+uneven_mm.half tennis ok  26/31 v1 G11/16 H15/15 rail  0 | rest 4.7/7.2/12 >5 44% >10  1% plate 0.13/1.11 | points 107/112 ok; stuck 2 (13 to 15 mm), late 1 (1.5 s), rocked 2 (13 mm) | F nan/nan | H away 0/64
+rand   ok  26/30 v2 G12/16 H14/14 rail  0 | rest 2.7/5.4/9 >5 14% >10  0% plate 0.21/1.11 | points 106/112 ok; stuck 1 (12 to 12 mm), late 2 (2.0 s), rocked 3 (10 mm) | F nan/nan | H away 1/64
+v0.double      tennis ok  24/29 v3 G11/16 H13/13 rail  0 | rest 4.3/6.4/10 >5 33% >10  0% plate 0.17/1.60 | points 108/112 ok; stuck 0 (0 to 0 mm), late 2 (2.1 s), rocked 2 (11 mm) | F nan/nan | H away 0/64
+rand   ok  26/30 v2 G13/16 H13/14 rail  0 | rest 2.5/5.3/10 >5 11% >10  0% plate 0.19/1.11 | points 109/112 ok; stuck 0 (0 to 0 mm), late 2 (1.5 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
+v0.half        tennis ok  28/30 v2 G14/16 H14/14 rail  0 | rest 4.1/6.4/8 >5 28% >10  0% plate 0.18/1.47 | points 109/112 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 3 (12 mm) | F nan/nan | H away 0/64
+rand   ok  25/30 v2 G12/16 H13/14 rail  0 | rest 2.5/5.5/11 >5 11% >10  1% plate 0.18/1.04 | points 108/112 ok; stuck 0 (0 to 0 mm), late 3 (1.5 s), rocked 1 (10 mm) | F nan/nan | H away 0/64
