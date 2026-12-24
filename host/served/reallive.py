@@ -139,9 +139,7 @@ class RealLive:
         self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
         self.recal = recalibrate.Recalibrate(self)  # the zeros' whole recovery, one job (host/served/recalibrate.py)
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
-        self.planning = (
-            None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
-        )
+        self.planning = None  # the start under way, from its first wait to its install (host/safety/certify.py certifying): the frames' `certifying`
         self.policy = verbs.policy_for(
             spec.kind
         )  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
@@ -586,6 +584,8 @@ class RealLive:
         with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
             self.stops.check(epoch)
+            if self.planning is not None:  # (the start's Watch: a `mode idle` or a Release came since)
+                self.planning.check()
             if since is not None:
                 s.require_on()
                 if page is not None and self.lease.holder != page:

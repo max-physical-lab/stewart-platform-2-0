@@ -162,110 +162,103 @@ def start(live, page, msg: dict) -> None:
         raise ValueError(
             f"camera: {s.runner.sensor_fault}: Balance is not run without its camera (open the session again)"
         )
-    s.require_on(settle=True)
-    if (why := zerogate.drive_gate(live)) is not None:
-        raise ValueError(f"mode {p.request.mode}: {why}")
-    assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
-    ctx = modectx.from_real(live, p.scale, trial_overrides(p.request.ctl))  # (refused: ValueError, nothing started)
-    hold = (
-        s.runner.sensor.hold() if s.runner.sensor is not None else None
-    )  # the camera opens now, while the way home is certified (#550: it is closed at rest)
-    try:
-        _start(live, page, p, rec, snap, ctx, hold)
-    except BaseException:
-        if (
-            hold is not None and live.trials.camera is not hold
-        ):  # (a trial that took the hold is running: its end releases it)
-            hold.release()
-        raise
+    watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
+    with certify.certifying(live, watch):
+        s.require_on(settle=True, still=watch)
+        if (why := zerogate.drive_gate(live)) is not None:
+            raise ValueError(f"mode {p.request.mode}: {why}")
+        assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
+        ctx = modectx.from_real(live, p.scale, trial_overrides(p.request.ctl))  # (refused: ValueError, nothing started)
+        hold = (
+            s.runner.sensor.hold() if s.runner.sensor is not None else None
+        )  # the camera opens now, while the way home is certified (#550: it is closed at rest)
+        try:
+            _start(live, page, p, rec, snap, ctx, hold, watch)
+        except BaseException:
+            if (
+                hold is not None and live.trials.camera is not hold
+            ):  # (a trial that took the hold is running: its end releases it)
+                hold.release()
+            raise
 
 
-def _start(live, page, p, rec, snap, ctx, hold) -> None:
+def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
     """`start`'s body after the checks, with the camera's `hold` (None: no camera) opening: the way home certified, the camera waited for, the
-    trial installed with the hold (host/served/realhold.py releases it when the trial ends)."""
+    trial installed with the hold (host/served/realhold.py releases it when the trial ends). `watch`: the start's, `live.planning` meanwhile."""
     s = live.session
     level_why = (
         modectx.level_why()
     )  # (every read of the calibration file is before the install: after it nothing may fail, #867)
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this trial: checked again under the lock, before anything is installed)
-    # the way home is certified (seconds) in the certify worker, said in the frames as `certifying` (kind balance) and cancelled by a Stop;
-    # the Watch exists before the worker is made, so a Stop from here on is seen
-    try:  # (the Watch stays the frames' `certifying` and a Stop's cancel target until the install below is done: realscripts.stop; made
-        # inside the try, so a failure before the install (the ready gate) never leaves it as the session's planning)
-        watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
-        live.planning = watch
-        rig = s.ready()[
-            0
-        ].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
-        with s.runner.lock:
-            since = s.host.setpoint.copy()  # (where the way home starts: looked at again at the install)
+    rig = s.ready()[
+        0
+    ].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
+    with s.runner.lock:
+        since = s.host.setpoint.copy()  # (where the way home starts: looked at again at the install)
+    try:
+        walks = watch.worker = certify.planner(s.ready()[0].signature)
+        way = s.way_home(lambda start, _home, r: ask(walks, "plan_home", start, ctx.base, r, rig, watch=watch))
+    except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
+        raise ValueError(
+            f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
+        ) from e
+    mode = automodes.build(ctx, p.request.mode, way)
+    law = automodes.limits(mode)  # (what the law was bound to: kept with the trial and in the log)
+    if rec is not None:
+        rec.meta["law"] = law
+    known = seenball.load(snap.kind)
+    if isinstance(mode, Balance):
+        mode.size.recall(known)
+    if hold is not None:
+        if (why := s.runner.sensor.wait_ready()) is not None:
+            raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)")
+        _see_light(p.request.mode, s.runner.sensor.newest)
+    # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
+    # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
+    with realsessionrec.handover(live, s) as given, s.runner.lock:
+        live.stops.check(
+            epoch
+        )  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
+        watch.check()  # (nor before the hold of a `mode idle` or a Release that came meanwhile)
+        s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
+        if (why := zerogate.drive_gate(live, installing=True)) is not None:
+            raise ValueError(f"not run: {why}")
+        if not np.allclose(
+            s.host.setpoint, since
+        ):  # (a Balance still running or going level: the way home would start with a jump)
+            raise ValueError(f"mode {p.request.mode}: not run: the machine moved while it was certified")
+        if p.request.at is not None:
+            if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
+                raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
+            mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
+        automodes.rebase(
+            mode, s.runner.next
+        )  # the way home starts at the next tick after it is installed (building took seconds)
+        s.host.mode = mode
         try:
-            walks = watch.worker = certify.planner(s.ready()[0].signature)
-            way = s.way_home(lambda start, _home, r: ask(walks, "plan_home", start, ctx.base, r, rig, watch=watch))
-        except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
-            raise ValueError(
-                f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
-            ) from e
-        mode = automodes.build(ctx, p.request.mode, way)
-        law = automodes.limits(mode)  # (what the law was bound to: kept with the trial and in the log)
-        if rec is not None:
-            rec.meta["law"] = law
-        known = seenball.load(snap.kind)
-        if isinstance(mode, Balance):
-            mode.size.recall(known)
-        if hold is not None:
-            if (why := s.runner.sensor.wait_ready()) is not None:
-                raise ValueError(
-                    f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)"
-                )
-            _see_light(p.request.mode, s.runner.sensor.newest)
-        # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
-        # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
-        with realsessionrec.handover(live, s) as given, s.runner.lock:
-            live.stops.check(
-                epoch
-            )  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
-            s.require_on()  # (again, under the lock: the tick that takes an Enable in cannot run now, and would drop this install if it had not)
-            if (why := zerogate.drive_gate(live, installing=True)) is not None:
-                raise ValueError(f"not run: {why}")
-            if not np.allclose(
-                s.host.setpoint, since
-            ):  # (a Balance still running or going level: the way home would start with a jump)
-                raise ValueError(f"mode {p.request.mode}: not run: the machine moved while it was certified")
-            if p.request.at is not None:
-                if not isinstance(mode, Policed) or not isinstance(mode.policy, Targets):
-                    raise ValueError(f"mode {p.request.mode}: at: this mode has no target")
-                mode.policy.set_target(p.request.at)  # (the trial's score reads the target in effect at each frame)
-            automodes.rebase(
-                mode, s.runner.next
-            )  # the way home starts at the next tick after it is installed (building took seconds)
-            s.host.mode = mode
-            try:
-                realsessionrec.yield_auto(live, rec, given)
-                live.start_trial(page, p, rec, snap.sig, epoch)
-                live.trials.camera = (
-                    hold  # (under the lock the trial was registered in: a hold that ends it takes the camera's with it)
-                )
-            except (
-                Exception
-            ):  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
-                live.hold()
-                raise
-        s.log.add(
-            "mode",
-            mode=p.request.mode,
-            stage=p.stage,
-            scale=p.scale,
-            level=ctx.level[3:5].tolist(),
-            level_why=level_why,
-            ctl=p.request.ctl,
-            seen_mm=known,
-            law=law,
-        )
-        if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
-            s.log.add("target", x=p.request.at[0], y=p.request.at[1])
-    finally:
-        live.planning = None
+            realsessionrec.yield_auto(live, rec, given)
+            live.start_trial(page, p, rec, snap.sig, epoch)
+            live.trials.camera = (
+                hold  # (under the lock the trial was registered in: a hold that ends it takes the camera's with it)
+            )
+        except (
+            Exception
+        ):  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
+            live.hold()
+            raise
+    s.log.add(
+        "mode",
+        mode=p.request.mode,
+        stage=p.stage,
+        scale=p.scale,
+        level=ctx.level[3:5].tolist(),
+        level_why=level_why,
+        ctl=p.request.ctl,
+        seen_mm=known,
+        law=law,
+    )
+    if p.request.at is not None:  # (as realtarget.target logs it: bench/ballrun.py reads the returns from these)
+        s.log.add("target", x=p.request.at[0], y=p.request.at[1])
 
 
 # the picture's mean below which a trial is refused: a dark room with the lamp off read 6/255 and no frame saw the ball (REAL ab2348-ball, #995);

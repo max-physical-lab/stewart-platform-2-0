@@ -1080,7 +1080,7 @@
           "type": "boolean"
         },
         "certifying": {
-          "description": "a certification a command waits for (host/safety/certify.py Watch): kind and name always; move and mode for a Go (and mode for Balance); its stage and percent (the percent never goes back within one start: its worker calls share the whole).",
+          "description": "a start under way, from its wait for the hold to come to rest to its install (host/safety/certify.py Watch): kind and name always; move and mode for a Go (and mode for Balance); its stage and percent (the percent never goes back within one start: its worker calls share the whole).",
           "type": [
             "object",
             "null"
@@ -1091,16 +1091,17 @@
           ],
           "properties": {
             "kind": {
-              "description": "what is certified: a Go (move), a script, a recorded script (record), or Balance's way home (balance).",
+              "description": "what is certified: a Go (move), a script, a recorded script (record), Balance's way home (balance), or where a stream starts (stream).",
               "enum": [
                 "move",
                 "script",
                 "record",
-                "balance"
+                "balance",
+                "stream"
               ]
             },
             "name": {
-              "description": "the Go's name, the script's name, or the Balance mode.",
+              "description": "the Go's name, the script's name, the Balance mode, or stream.",
               "type": "string"
             },
             "move": {

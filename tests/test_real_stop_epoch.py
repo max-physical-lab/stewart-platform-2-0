@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -343,6 +343,37 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
             epoch,
         )
     assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"
+
+
+@pytest.mark.parametrize("which", ["script", "move", "stream", "balance"])
+def test_a_start_cancelled_after_its_last_certification_installs_nothing(monkeypatch, which):
+    """A `mode idle` or a Release cancels the start's Watch and then waits its turn behind the start: the install asks the Watch, as it asks the Stop count."""
+    import host.session.automodes as automodes
+
+    def cancel(live_):
+        live_.planning.cancel("superseded by mode idle")
+
+    live, _ = make_live(monkeypatch, cancel)
+    installed: list = []
+    if which == "script":
+        monkeypatch.setattr(realscripts.zerogate, "drive_gate", lambda *a, **k: None)
+        loaded = SimpleNamespace(script=lambda: SimpleNamespace(label="Routine x"))
+        start = lambda: realscripts.start(live, 1, cast(Any, loaded), None)
+    elif which == "move":
+        monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: cancel(live) or _plan_stub())
+        start = lambda: realmove.start(live, 1, GO)
+    elif which == "stream":
+        monkeypatch.setattr(streamverb, "_filter", lambda s, since: cancel(live))
+        monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"__init__": lambda self, *a: None}))
+        start = lambda: streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
+    else:
+        balance_fakes(monkeypatch, live)
+        monkeypatch.setattr(automodes, "build", lambda ctx, mode, way: cancel(live) or SimpleNamespace(label="balance"))
+        monkeypatch.setattr(live, "start_trial", lambda *a, **k: installed.append(a))
+        start = lambda: realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
+    with pytest.raises(ValueError, match="not run: superseded by mode idle"):
+        start()
+    assert live.session.host.mode is None and not installed and live.planning is None, "nothing is installed"
 
 
 @pytest.mark.parametrize("which", ["move", "balance"])
