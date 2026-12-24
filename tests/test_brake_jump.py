@@ -68,6 +68,21 @@ def test_ticks_close_in_time_at_a_moves_pace_brake_no_further_than_that_pace() -
     assert _off(h, stop_mode(h).target) <= _off(ref, stop_mode(ref).target) * (1 + 1e-6) + 1e-9
 
 
+def test_a_brake_takes_the_fastest_crank_of_the_last_two_ticks() -> None:
+    """A plate that tilts and speeds up: its cranks turn at different speeds, and the ticks before the last two were slower."""
+    h = _host(0.0, DT, _go())
+    x0, x1 = np.zeros(6), np.array([0.0, 0.0, 0.05, 0.1, 0.0, 0.0])
+    h.setpoint = x1.copy()
+    h.ticks = deque([(1.0 - 20 * DT, x0), (1.0 - DT, x0), (1.0, x1)])
+    turned = np.degrees(np.abs(h.ik.solve(x1, h.q) - h.ik.solve(x0, h.q)))
+    assert turned.max() > 1.5 * turned.min()
+    m = stop_mode(h)
+    assert isinstance(m, Brake)
+    assert m.T == pytest.approx(turned.max() / DT / (BRAKE_SHARE * A_LIM), rel=1e-6) and np.allclose(
+        m.u0, (x1 - x0) / DT
+    )
+
+
 def test_a_host_put_in_hold_at_a_pose_one_tick_away_is_held_there() -> None:
     """The first candidate: the runner put the host in Hold at the measured pose STEP mm from the command (rtcore/crates/sp2-daemon/src/rt_loop.rs). It is
     held already: its stop is that hold, not a brake read from the step."""
