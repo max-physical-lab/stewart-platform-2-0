@@ -76,3 +76,22 @@ def test_records_are_found_by_commit_machine_and_the_window_that_made_them(tmp_p
     assert set(found("--commit", "abc123")) == {"real-1"}
     assert set(found("--machine", "emu", "--text", "tour")) == {"bench-1"}
     assert set(found("--fw", "7", "--who", "agent")) == {"real-1", "bench-1"}
+
+
+def test_a_search_of_a_copy_that_finds_nothing_says_what_the_copy_cannot_know(tmp_path, capsys):
+    """#1926: an empty list read as "never happened" of a run made after the last backup."""
+    _tape(tmp_path / "tapes", "real-1", "real:sn:1", "abc123", 1798100000.0)  # 2026-12-24T08:13:20Z
+
+    def said(*argv):
+        catalog.main(["--root", str(tmp_path), *argv])
+        return capsys.readouterr()
+
+    assert "does not say up to when it is complete" in said("--commit", "none").err
+    (tmp_path / "COMPLETE_TO").write_text("2026-12-24T08:20:26Z\n")
+    never, later = said("--commit", "none").err, said("--since", "2026-12-24T08:21:00+00:00").err
+    assert f"not in the copy {tmp_path}: it is complete to 2026-12-24T08:20:26Z, unknown after" in never
+    assert f"the copy {tmp_path} does not know: it is complete to 2026-12-24T08:20:26Z" in later
+    assert "not in the copy" not in later
+    assert "not in the copy" in said("--since", "2026-12-24T08:20:00+00:00").err  # (up to the time there is none)
+    found = said("--commit", "abc123")
+    assert "real-1" in found.out and found.err == ""
