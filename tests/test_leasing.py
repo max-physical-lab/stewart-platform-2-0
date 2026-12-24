@@ -239,6 +239,33 @@ def test_a_watchdog_pass_inside_a_takeover_never_reads_it_as_a_hold_that_ran_out
     assert holding.read(holding.record_path()) is None and live.idle.hold_id is None
 
 
+def test_a_takeover_during_a_watchdog_pass_that_saw_the_hold_is_not_undone_by_it(monkeypatch, tmp_path):
+    """A pass that read the hold as live and told the idle park of it after the takeover put the ended hold back: the page read "an agent" over the
+    person's own lease, and the next pass took it for a hold that ran out and stopped the person's motion. Here the takeover comes, on its own
+    thread, as the pass tells the idle park."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
+    live, _ = _live("real")
+    held: list = []
+    take = {"type": "claim", "action": "take"}
+    person = threading.Thread(target=leasing.admit_claim, args=(live, take, 8), name="command")
+
+    class Overtaken(_IdlePark):
+        def saw_hold(self, hold_id: str | None) -> None:
+            if hold_id == "h1":
+                person.start()
+                person.join(0.5)  # (it ends here when nothing keeps it out of the pass)
+            super().saw_hold(hold_id)
+
+    live.idle, live.hold = Overtaken(), lambda why=None: held.append(why)
+    holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
+    leasing.watch_hold(live)
+    person.join(5)
+    assert not person.is_alive()
+    assert leasing.lease_frame(live)["held"] is False
+    leasing.watch_hold(live)  # the watchdog's next pass
+    assert (live.idle.pinned, held) == (None, []), "a takeover read as a hold that ran out"
+
+
 JOB, PERSON, NEXT = 7, 8, 9  # pages: the job's connection (hold h1), the playground, the next job's (hold h2)
 MODE = {"type": "mode", "mode": "idle"}
 CLAIM = {"type": "claim", "who": "playground"}
