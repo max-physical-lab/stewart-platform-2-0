@@ -35,7 +35,8 @@ class Hub(Served):
         self.camd = Camd()
         self.rs = s.runner.sensor = RealSensor(lazy(self.camd), cast(Any, None), time.monotonic)
         s.runner.host, s.runner.log = s.host, s.log
-        monkeypatch.setattr(type(s.host), "frame", Host.frame)  # (the stand-in's moves nothing; a recording taps the instance's)
+        # (the stand-in's moves nothing; a recording taps the instance's)
+        monkeypatch.setattr(type(s.host), "frame", Host.frame)
         monkeypatch.setattr(
             modegate,
             "snapshot",

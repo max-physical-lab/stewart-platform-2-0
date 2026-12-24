@@ -124,7 +124,7 @@ def test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot():
     rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
     run = rs.hold()
     assert rs.sensor.wait(3)
-    rs.still = object()
+    rs.still = cast(Any, object())
     camd.drop()
     assert until(lambda: rs.fault is not None)
     run.release()
@@ -312,8 +312,8 @@ def test_a_held_camera_that_breaks_during_the_ticks_read_is_whole_for_the_next_r
     assert rs.fault is None and rs.state == "live" and rs.poll() == ["two"]
 
 
-def _lost(monkeypatch) -> Any:
-    """A served machine whose trial stands in the hold of its lost camera."""
+def _lost(monkeypatch) -> tuple[Any, list[str]]:
+    """(a served machine whose trial stands in the hold of its lost camera, why its trials ended)"""
     ends: list[str] = []
     monkeypatch.setattr(realmodes, "finish_trial", lambda live, tr, mt, ended, *a: ends.append(ended))
     live: Any = real_live(None, lambda m: None)
@@ -327,14 +327,15 @@ def _lost(monkeypatch) -> Any:
     live.spec = SimpleNamespace(kind="real")
     live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
     live.trials.mark, live.trials.sig = runner.mark(), "sig"
-    return SimpleNamespace(live=live, runner=runner, ends=ends)
+    return live, ends
 
 
 def test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass(monkeypatch):
-    got = _lost(monkeypatch)
-    got.runner.trips, got.runner.tripped = got.runner.trips + 1, "leg 3 too fast"
-    realhold.watch(got.live)
-    assert holds_within(lambda: bool(got.ends)) and got.ends == ["guard trip: leg 3 too fast"]
+    live, ends = _lost(monkeypatch)
+    runner = live.session.runner
+    runner.trips, runner.tripped = runner.trips + 1, "leg 3 too fast"
+    realhold.watch(live)
+    assert holds_within(lambda: bool(ends)) and ends == ["guard trip: leg 3 too fast"]
 
 
 @pytest.mark.parametrize(
@@ -345,9 +346,9 @@ def test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_be
     monkeypatch, dropped, late, why
 ):
     """Left for a later pass it would end the next run."""
-    got = _lost(monkeypatch)
+    live, ends = _lost(monkeypatch)
     monkeypatch.setattr(realhold, "daemon_dropped", lambda *a: dropped.pop() if dropped else None)
-    got.runner.command_age = SimpleNamespace(take=lambda mode: late.pop() if late else None)
-    realhold.watch(got.live)
-    assert holds_within(lambda: bool(got.ends)) and got.ends == [why]
+    live.session.runner.command_age = SimpleNamespace(take=lambda mode: late.pop() if late else None)
+    realhold.watch(live)
+    assert holds_within(lambda: bool(ends)) and ends == [why]
     assert not dropped and not late
