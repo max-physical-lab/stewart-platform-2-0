@@ -31,6 +31,7 @@ from host.base.refused import Refused
 from host.client.api import START
 from tests.jobhub import JOURNAL, SLOW, Hub, during, events, go, names, page, record, records, same, under_way, verdict
 from tests.realws import loaded
+from tests.waiting import Budget
 
 pytestmark = pytest.mark.slow
 
@@ -123,6 +124,20 @@ def moved_since(t: float):
     return lambda f: ((f["host"].get("moved") or {}).get("t") or -1) >= t
 
 
+def enable_at_rest(hub: Hub, x) -> None:
+    """Enable once the platform rests after a Stop. The plate still settles, so a frame that offers Enable can be out of date when the command
+    lands: a refusal for moving asks again (as tests/test_real_client.py enable_when_allowed)."""
+    budget = Budget(loaded(60))
+    while True:
+        hub.watch(lambda f: f["power_can"]["enable"] is None, 30.0, "Enable offered once the platform is at rest")
+        try:
+            return x.power("enable", loaded(60))
+        except Refused as e:
+            if "moving" not in str(e) or budget.out():
+                raise
+            time.sleep(0.2)
+
+
 def stopped_part_way(hub: Hub, x, target) -> tuple[dict, dict]:
     """A slow Move to `target` that a Stop ends under way (its `planned` and `moved`); the machine enabled again after it."""
     t = x.frame()["t"]
@@ -133,8 +148,7 @@ def stopped_part_way(hub: Hub, x, target) -> tuple[dict, dict]:
     assert moved.get("stopped") is True and moved["outcome"] == "short", (
         f"(harness) the Move was not stopped short: {moved}"
     )
-    hub.watch(lambda f: f["power_can"]["enable"] is None, 30.0, "Enable offered once the platform is at rest")
-    x.power("enable", loaded(60))
+    enable_at_rest(hub, x)
     return plan, moved
 
 
