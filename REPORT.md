@@ -1,5 +1,7 @@
 SHIP. No fault found through the lens `play`. Tip read: `e8c8bd7b3` (`origin/path-ladder`). Two tests added on `cloud/path-read-play` (`b663674a9`), nothing in the product changed.
 
+`origin/path-ladder` has since moved to `e43ccd93f`. By reading, not by running: its two commits refuse a ramp under 0.04 s (every level has 3 s) and correct a docstring, so no level's path changes and these numbers stand.
+
 ## What the plate was told
 
 Every tick, as a part of its bound (1 is the bound; no run went over). Rate is against the law's own bound where the plate is; its change against 2·ω·r on regular ticks and 4·ω·r over all of them; the crank as `guard_readings` reads it, of A_PLAN = 4943 deg/s².
