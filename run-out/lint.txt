@@ -1,0 +1,42 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender evals/balltests.py::climb: cc 18, statements <=50
+complexity: 94 offenders (failed)
+lint: complexity FAILED (1 s)
+lint: allowances ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+test_weaken_check: d179dfac16b3 weakens a test: tests/test_balance_reference.py:88 removed `assert steady <= ok["accel"] <= 1.25 * steady and ok["reach"] == pytest.approx(40.0, abs=0.01)`
+test_weaken_check: d179dfac16b3 weakens a test: tests/test_ballrun.py:119 removed `assert tests["F5"]["path"]["lag_ms"] == {"median": 50.0, "max": 50}`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+test_weaken_check: bd94b3a5414e weakens a test: tests/test_balltests.py:79 removed `assert isinstance(level, bt.Follow)`
+test_weaken_check: bd94b3a5414e weakens a test: tests/test_balltests.py:82 removed `assert base.path is not None and base.targets == () and base.path.duration == base.secs`
+test_weaken_check: bd94b3a5414e weakens a test: tests/test_balltests.py:84 removed `assert np.hypot(*r.T).max() == pytest.approx(level.size, abs=0.2)`
+test_weaken_check: bd94b3a5414e weakens a test: tests/test_balltests.py:86 removed `assert np.allclose(base.path.at(at_size)[0], base.path.at(at_size + level.lap)[0], atol=1e-6)`
+test_weaken_check: bd94b3a5414e weakens a test: tests/test_balltests.py:90 removed `assert q is not None`
+test_weaken_check: bd94b3a5414e weakens a test: tests/test_balltests.py:104 removed `assert [round(a["speed"]) for a in asks] == [42, 94, 133, 151, 184, 209]`
+test_weaken_check: bd94b3a5414e weakens a test: tests/test_balltests.py:105 removed `assert [round(a["accel"]) for a in asks] == [80, 197, 332, 414, 507, 756]`
+  add to the commit message: Test-changed: <why> (Fixes #N | Refs #N)
+lint: test_weaken FAILED (8 s)
+lint: regression ok (2 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: depcruise ok (2 s)
+lint: depcruise-agent ok (1 s)
+lint: strict-js ok (6 s)
+lint: tsc ok (6 s)
+lint: knip ok (2 s)
+lint: eslint ok (3 s)
+lint: lizard ok (1 s)
+lint: rust ok (1 s)
+lint: failed: complexity test_weaken (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 16s  (01-sh-tools-lint-sh.log)
