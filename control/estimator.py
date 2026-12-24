@@ -10,7 +10,7 @@ balancer turns the plate about the point where its rotation leaves the ball alon
 - g, the pull of the place it is at: the level of the plate, and the ball itself, which is not round (a tennis ball's felt pulls it up to 350 mm/s² one way
   here and another way 5 mm on; hw/ball.py `relief`). So it changes with the way rolled and not with time, as a Matérn-3/2 process of `uneven` mm/s² over
   `uneven_mm` about the level d; J is its slope along the plate. A filter that lets one bias drift with time instead has to choose between lagging behind it
-  in motion and reading noise at rest (main's until 12-25: its bias was off by as much as the whole pull while the ball moved).
+  in motion and reading noise at rest: one of 500 mm/s² per √s is off by as much as the whole pull while a tennis ball moves (tests/test_ballfilter.py).
 - f, the drag of its rolling, which turns with the way it goes: kept apart from g, since it turns at once when the ball does.
 - c, by how much the ball feels a tilt more than one of the host's k.
 

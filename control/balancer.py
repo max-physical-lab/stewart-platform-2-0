@@ -36,14 +36,16 @@ Without a ball (none yet, or a lost one forgotten) the plate goes to where a bal
 - where it is to rest (`_stays`: it lies within NEAR_MM of there, or rolls so slowly that its drag stops it there) it is left to its friction: u = −pull, the
   tilt under which nothing pulls it. The plate stands still, and what is not known of the pull is held by the friction as long as it is less;
 - anywhere else it is pushed toward where it is to be, by the feedback and PUSH mm/s³ more, until it comes loose; never so hard that the plate could not
-  take it back before the ball is past (`_most`). Loose, it has the speed of a tilt that has just sufficed.
+  take it back before the ball is past (`_most`). Loose, it has the speed of a tilt that has just sufficed;
+- while no camera frame shows it (BLIND_S) it is left alone wherever it is: a push would go on growing on a ball long loose.
 
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
 (set_path, control/reference.py). Each says where the ball is to be, r(τ), with its speed ṙ and acceleration r̈: e = p − r(τ), and the velocity is relative
 to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
 s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
 A way to a point is there for the ball, not the other way round: its clock slows down for a ball that is BEHIND_MM[0] behind and stands at BEHIND_MM[1], so
-one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own, and waits for nobody.
+one that friction held longer than planned is not chased after a point that is long gone, and goes past it. A path has times of its own and a throw
+its speed: they wait for nobody.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -75,6 +77,7 @@ BEHIND_MM = (5.0, 15.0)  # mm: how far behind its way a ball is when the way beg
 NEAR_MM = 9.5  # mm: a ball that lies this near its target has arrived (a test of points asks for 10, control/balltests.py)
 STOP_MM, STOP_V = 5.0, 50.0  # mm, mm/s: and so has one no faster than this whose drag will stop it this near
 PUSH = 4000.0  # mm/s³: how fast the push on a ball that is held grows
+BLIND_S = 0.1  # s: a ball that lay when it was last seen, longer ago than this, may have come loose since
 
 
 @dataclass(frozen=True)
@@ -302,7 +305,7 @@ class Balancer:
         if way is None:
             return self.r, none, none, none, none
         goes = 1.0
-        if not isinstance(way, Path):
+        if not way.thrown and not isinstance(way, Path):
             r, rd, _ = way.at(t - self.way_t0)
             if (speed := math.hypot(rd[0], rd[1])) > 1.0:
                 goes = 1.0 - _between(float((r - est["pos"]) @ rd) / speed, *BEHIND_MM)
@@ -333,11 +336,11 @@ class Balancer:
         e, b, K = est["pos"] - r, est["bias"], self.K
         assert K is not None  # (shaped: __call__)
         held = est["lies"]
-        if self.way is None and self._stays(e, est):
+        if (self.way is None and self._stays(e, est)) or (held and t - est["seen"] > BLIND_S):
             self.push = 0.0
             return _clip(-est["pull"], self.a_cap)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
-        if not held:
+        if not held or (self.way is not None and self.way.thrown):
             self.push = 0.0
         elif (d := math.hypot(e[0], e[1])) > 0:
             self.push += PUSH * _between(d, *BEHIND_MM) * dt
