@@ -117,5 +117,6 @@ if __name__ == "__main__":
     jobs += [(patchy, j) for j in ((0.0, 300.0, 4), (0.0, 300.0, 8), (50.0, 200.0, 13))]
     jobs += [(sticky, j) for j in ((113.0, 430.0, 1), (113.0, 430.0, 10), (113.0, 430.0, 11), (260.0, 440.0, 10), (260.0, 440.0, 2), (440.0, 730.0, 4), (440.0, 730.0, 10))]
     jobs += [(leantime, j) for j in ((4, 200.0), (8, 200.0), (14, -200.0))]
-    for x in pool(call, jobs):
+    kinds = sys.argv[1].split(",") if len(sys.argv) > 1 else None
+    for x in pool(call, [j for j in jobs if kinds is None or j[0].__name__ in kinds]):
         say(x)

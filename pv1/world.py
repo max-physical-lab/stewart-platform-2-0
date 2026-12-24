@@ -49,7 +49,7 @@ def sim(T, path, kf=None, R=113.0, stick=0.0, gain=1.0, late=LAG, err=0.0, lawla
     past = deque([np.zeros(2)] * (2 + max(n_true, n_bel)), maxlen=2 + max(n_true, n_bel))
     p, v, frames, due = np.array(start, float), np.zeros(2), deque(), deque(sorted(orders, key=lambda x: x[0]))
     c, s = math.cos(turn), math.sin(turn)
-    lean = np.asarray(lean, float)
+    lean = lean if callable(lean) else np.asarray(lean, float)
     out = {k: [] for k in ("p", "v", "a", "u", "told", "roll", "bias", "res", "eff", "hit", "vel")}
     for i in range(round(T / DT)):
         t = i * DT
@@ -70,7 +70,7 @@ def sim(T, path, kf=None, R=113.0, stick=0.0, gain=1.0, late=LAG, err=0.0, lawla
         r = R(t, p, v) if callable(R) else R
         at, hit = (hand(t) if hand else None), 0.0
         if at is not None:
-            at = p if at == "still" else np.asarray(at, float)
+            at = p if isinstance(at, str) else np.asarray(at, float)
             v, p = (at - p) / DT, np.array(at, float)
         else:
             speed = math.hypot(*v)
