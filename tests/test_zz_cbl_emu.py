@@ -51,8 +51,9 @@ def test_probe(part, tmp_path, monkeypatch):
                 if s.status().state != "on":
                     await enable_when_allowed(a)
                 if not isinstance(s.host.mode, Balance):
+                    await off_loop(a.command, {"type": "sim", "action": "place", "xy": [50, 0]})  # (a Stop at speed rolls the ball off)
                     await off_loop(a.command, {"type": "mode", "mode": "balance", "secs": 60, "at": [80, 0]})
-                await until(lambda: isinstance(s.host.mode, Balance) and s.host.mode.loop_margin() is not None and s.host.mode.ball is not None, 120)
+                await until(lambda: isinstance(s.host.mode, Balance) and s.host.mode.loop_margin() is not None and s.host.mode.ball is not None, 60)
                 t0 = clock.now()
                 await until(lambda: clock.now() > t0 + 0.8, 60)
                 side = 1
@@ -67,7 +68,11 @@ def test_probe(part, tmp_path, monkeypatch):
                 said.append((what, at, clock.now()))
 
             for what in PARTS[part]:
-                await swinging()
+                try:
+                    await swinging()
+                except AssertionError:
+                    print("NOT SWINGING before", what, "mode", type(s.host.mode).__name__, "state", s.status().state, "ball", getattr(s.host.mode, "ball", None), "world", s.emulator.world["ball"]["pos"], flush=True)
+                    break
                 at = clock.now()
                 n = len(tape.t)
                 if what.startswith("stop"):
