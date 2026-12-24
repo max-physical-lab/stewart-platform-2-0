@@ -459,15 +459,36 @@ def test_a_g474_that_never_answers_a_boot_ends_the_job_with_that_reason(monkeypa
     assert got["code"] == "no_leg" and "[2]" in got["why"] and UNANSWERED in got["why"]
 
 
-def test_a_boot_that_failed_with_the_link_ends_the_job_at_once(monkeypatch):
+def test_a_lost_reply_is_not_the_reason_once_a_later_try_was_answered(monkeypatch):
     w = World(monkeypatch)
-    w.machine.qok, w.back = QOK_ALL & ~(1 << 2), (2,)
+    monkeypatch.setattr(recalibrate, "BOOT_S", 0.2)
+    w.machine.qok, w.answers, w.back = QOK_ALL & ~(1 << 2), False, (2,)
+    reprobe = w.session.reprobe
 
-    def dropped():
+    def first_goes_unanswered():
+        if w.boots == 0:
+            w.boots += 1
+            raise NotReady(UNANSWERED, [2])
+        return reprobe()
+
+    w.session.reprobe = first_goes_unanswered
+    assert w.run()["why"] == "legs [2] give no angle" and w.boots > 1
+
+
+@pytest.mark.parametrize(
+    "error, back",
+    [(LinkError("the link dropped"), (2,)), (NotReady(UNANSWERED, [2]), None)],
+    ids=["the link is gone", "a G474 that reports no drive back"],
+)
+def test_a_boot_that_no_later_try_can_follow_ends_the_job_at_once(monkeypatch, error, back):
+    w = World(monkeypatch)
+    w.machine.qok, w.back = QOK_ALL & ~(1 << 2), back
+
+    def failed():
         w.boots += 1
-        raise LinkError("the link dropped")
+        raise error
 
-    w.session.reprobe = dropped
+    w.session.reprobe = failed
     assert w.run()["code"] == "failed" and w.boots == 1
 
 
