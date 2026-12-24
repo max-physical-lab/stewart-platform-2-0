@@ -1,0 +1,7 @@
+   19 /tmp/run/sp-f/bootstrap.log
+    1 /tmp/run/sp-f/err.txt
+    2 /tmp/run/sp-f/log
+  389 /tmp/run/sp-f/meter
+   30 /tmp/run/sp-f/r.jsonl
+  441 total
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
