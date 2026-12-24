@@ -1,4 +1,4 @@
-"""The summary of kept results again (rvbench.summary: only moves that began with the ball in the middle).
+"""The summary of kept results again (rvbench.summary: without the moves that began in the loss before them).
 
     uv run python review-scripts/recount.py RESULTS.json [...]"""
 

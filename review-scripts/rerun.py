@@ -33,7 +33,7 @@ def main() -> None:
     ap.add_argument("-o", required=True)
     a = ap.parse_args()
     doc = json.loads(Path(a.results).read_text())
-    spec, moves = dict(doc["sets"][a.set]), [m for m in doc["results"][a.set]["moves"] if B.valid(m)]
+    spec, moves = dict(doc["sets"][a.set]), B.fair_starts(doc["results"][a.set]["moves"])
     spec.pop("keep", None)
     v, per = spec.pop("v", {}), spec.pop("per", a.per)
     spec.pop("total", None)
@@ -51,7 +51,7 @@ def main() -> None:
                 print(f"{name}: {res['error']}", flush=True)
     out = {"set": a.set, "contacts_before": len(before), "moves_in_runs": sum(last.values()), "parts": {}}
     for name, ms in got.items():
-        now = {m["i"] for m in ms if m["contact"] and B.valid(m)}
+        now = {m["i"] for m in B.fair_starts(ms) if m["contact"]}
         out["parts"][name] = {"still": len(before & now), "new": len(now - before), "still_i": sorted(before & now), "new_i": sorted(now - before), "moves": ms}
         print(f"{a.set}: {name}: {len(before & now)} of {len(before)} still touch, {len(now - before)} new in {sum(last.values())} moves", flush=True)
     Path(a.o).write_text(json.dumps(out))

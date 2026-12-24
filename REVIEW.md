@@ -62,7 +62,7 @@ there so that a late tick can still stop.
 
 ### 3. A target set again while a ball is still braking plans a way off the plate
 
-`control/balancer.py:221` `set_target` makes a new way due even for the same point. Light, a flick of 200 or 300 mm/s from the middle, the target set to
+`control/balancer.py:209` `set_target` makes a new way due even for the same point. Light, a flick of 200 or 300 mm/s from the middle, the target set to
 the middle again 0.05, 0.2 or 0.4 s later, 3 moves each: 2, 0, 2 and 3, 3, 3 contacts; left alone 0 of 3 and 0 of 3. (running: full, 12 each)
 
 ### 4. At the edge it is the way, not the bias, that holds the ball

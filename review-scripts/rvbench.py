@@ -534,15 +534,23 @@ def jobs(v: dict, total: int, per: int = 4, **kw) -> list[dict]:
 FROM_MM = 10.0
 
 
-def valid(m: dict) -> bool:
-    """Whether the move began with the ball where it belongs, the middle. After a loss the bench puts the ball back on a plate that may still be tilted,
-    and it can be gone again before the next move: that is the loss before once more, no move of its own."""
-    return math.hypot(*m["from"]) <= FROM_MM
+def fair_starts(moves: list[dict]) -> list[dict]:
+    """The moves without those that began more than FROM_MM out right after a loss in the same run: the bench puts the ball back on a plate that may still
+    be tilted, and it can be gone again before the next move. That is the loss before once more, no move of its own."""
+    lost = {(m["seed"], m["i"]) for m in moves if m["lost"]}
+    out, left = [], set()
+    for m in moves:
+        before = (m["seed"], m["i"] - 1)
+        if math.hypot(*m["from"]) > FROM_MM and (before in lost or before in left):
+            left.add((m["seed"], m["i"]))
+        else:
+            out.append(m)
+    return out
 
 
 def summary(moves: list[dict]) -> dict:
-    """Contacts first, then the overshoot; over the moves that are `valid`."""
-    told, moves = len(moves), [m for m in moves if valid(m)]
+    """Contacts first, then the overshoot; over `fair_starts`."""
+    told, moves = len(moves), fair_starts(moves)
     if not moves:
         return {"moves": 0, "left_out": told}
     c = [m for m in moves if m["contact"]]
@@ -550,7 +558,7 @@ def summary(moves: list[dict]) -> dict:
     pc = lambda key, q: round(float(np.percentile([m[key] for m in moves], q)), 1)
     return {
         "moves": len(moves),
-        "left_out": told - len(moves),  # (began away from the middle: `valid`)
+        "left_out": told - len(moves),  # (`fair_starts`)
         "contacts": len(c),
         "lost": sum(m["lost"] for m in moves),
         "on_the_way_out": sum(m["leg"] == "out" for m in c),
