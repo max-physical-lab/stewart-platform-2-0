@@ -1,0 +1,9 @@
+killed | no room for the curvature | rc 101 | engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | room is AIM_MM only | rc 101 | engine::crank_check::tests::a_filter_off_its_region_comes_back
+killed | the plan after a step is the one at the target | rc 101 | engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one
+killed | the stop ends 10 % on | rc 101 | engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region engine::crank_check::tests::the_stop_a_step_in_a_region_leaves_is_the_straight_one engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+killed | enters without its stop inside | rc 101 | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | lands at any speed | rc 101 | the_ramp_does_not_pass_a_target_that_stays
+killed | none while it still moves | rc 101 | the_trim_and_the_switch_go_on_by_the_time_that_passed
+killed | switch: four periods at most | rc 101 | the_trim_and_the_switch_go_on_by_the_time_that_passed
+SURVIVED | off the region, 1.1 times | rc 0 | 
