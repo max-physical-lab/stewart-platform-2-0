@@ -75,6 +75,20 @@ def test_a_ladder_from_a_later_level_says_so():
     assert bt.line([out], 3).startswith("G2  (from level 3)\nG: first failure: G3 seed 0")
 
 
+@pytest.mark.parametrize(
+    "words, why",
+    [
+        (["G", "--from", "7"], "G has levels 1 to 6"),
+        (["G", "--from", "3", "--to", "2"], "--from 3 is after --to 2"),
+    ],
+)
+def test_a_ladder_with_no_level_in_it_is_refused_and_names_no_level_as_passed(words, why, capsys, tmp_path):
+    with pytest.raises(SystemExit) as end:
+        bt.main([*words, "--hub", "real", "-o", str(tmp_path)])
+    out = capsys.readouterr()
+    assert end.value.code == 2 and why in out.err and out.out == ""
+
+
 def test_each_balls_ladder_is_told_apart_and_a_failure_names_the_ball_the_host_did_not_know():
     known, _ = climb(lambda test, s, _: "rail" if test == "G5" else "ok")
     unknown, _ = climb(lambda test, s, _: "rail" if (test, s) == ("G3", 2) else "ok")

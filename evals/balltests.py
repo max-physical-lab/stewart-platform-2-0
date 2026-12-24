@@ -307,6 +307,20 @@ def part(tests: list[str], some: range, runs: Runs) -> None:
             print(json.dumps({k: x for k, x in v.items() if k != "trial"}), flush=True)
 
 
+def _refusal(a: argparse.Namespace) -> str | None:
+    """Why the words ask for no ladder that can be run (None: they do)."""
+    known = list(balltests.LEVELS) if a.seeds is None else list(balltests.TESTS)
+    if bad := [m for m in a.modes if m not in known]:
+        return f"no {', '.join(bad)}{'' if a.seeds is None else ' to run with --seeds'}: one of {', '.join(known)}"
+    if a.seeds is not None:
+        return None if a.hub is None else "--seeds is for the simulator: a hub runs its level whole"
+    if a.last is not None and a.first > a.last:
+        return f"--from {a.first} is after --to {a.last}: no level to run"
+    if short := next((m for m in a.modes if a.first > len(balltests.LEVELS[m])), None):
+        return f"--from {a.first}: {short} has levels 1 to {len(balltests.LEVELS[short])}"
+    return None
+
+
 def _args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="evals.balltests", description=(__doc__ or "").splitlines()[0])
     ap.add_argument(
@@ -337,11 +351,8 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--kf", default="", help="simulated: KFSpec overrides, k=v,k=v")
     ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balltests"))
     a = ap.parse_args(argv)
-    known = list(balltests.LEVELS) if a.seeds is None else list(balltests.TESTS)
-    if bad := [m for m in a.modes if m not in known]:
-        ap.error(f"no {', '.join(bad)}{'' if a.seeds is None else ' to run with --seeds'}: one of {', '.join(known)}")
-    if a.seeds is not None and a.hub is not None:
-        ap.error("--seeds is for the simulator: a hub runs its level whole")
+    if why := _refusal(a):
+        ap.error(why)
     return a
 
 
