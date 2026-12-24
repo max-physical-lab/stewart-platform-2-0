@@ -65,3 +65,8 @@ budget3-reds cmd fix-budget-search2 budget3-reds sh tools/zz_reds.sh
 budget3-cone-main cmd fix-budget-search2 budget3-cone-main sh tools/zz_sweep.sh cone-main c363112f4 zz_run_cone 1 1500
 budget3-cone-fix cmd fix-budget-search2 budget3-cone-fix sh tools/zz_sweep.sh cone-fix here zz_run_cone 1 3000
 edge-light1 cmd law-edge-lab edge-light1 PYTHONPATH=.:lab uv run python lab/battery.py "" new,old 0.0,0.01 > $OUT/bat.txt 2>&1
+rand-g cmd mode-path rand-g uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+rand-h-a cmd mode-path rand-h-a uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 0-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+rand-h-b cmd mode-path rand-h-b uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 10-19 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+rand-f-a cmd mode-path rand-f-a uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+rand-f-b cmd mode-path rand-f-b uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 10-19 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
