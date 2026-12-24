@@ -28,9 +28,10 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
-from host.base.policyhooks import Goals
+from host.base.policyhooks import Goals, StateFeedback
 from control.ballgate import BallGate, BallSize, Nudge
 from control.estimator import BallKF, KFSpec, ball_accel
+from control.loopmargin import LoopMargin, loop_margin
 from host.session.modectx import KF
 from kin.tilt import TiltCone
 
@@ -91,6 +92,14 @@ class Balance:
         """The balancing is over (a trial's time is up): from the next tick the law has no estimate, so the plate goes level at
         its `level` rate (then `levelled`), and no frame is scored."""
         self.ending, self.on_sight = True, None
+
+    def loop_margin(self) -> LoopMargin | None:
+        """How old the command the plate follows may be while the ball is balanced (control/loopmargin.py). None: no loop is closed (on its way to
+        base, going level at its end), or the policy is no feedback law bound to a crank."""
+        law = self.policy
+        if self.approach is not None or self.ending or not isinstance(law, StateFeedback) or law.K is None:
+            return None
+        return loop_margin(law.K, law.omega, law.lag)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced

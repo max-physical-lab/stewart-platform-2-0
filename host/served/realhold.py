@@ -231,13 +231,14 @@ def watch(live) -> None:
             recovery_end, recovery_why = _recovery_hold_locked(live, s, sp, m)
             trip = _new_trip(s.runner)
             dropped = daemon_dropped(s.machine, s.runner, m)
+            late = s.runner.command_age.take(m)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
             s.drive_hold.watch(s.host, s.clock.now())
         if recovery_end is not None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return
         if (
-            why := broken(s, trip, cut, by, live.started_hold, m) or dropped
+            why := broken(s, trip, cut, by, live.started_hold, m) or dropped or late
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)
