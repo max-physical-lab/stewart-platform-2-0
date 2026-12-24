@@ -544,7 +544,7 @@ def main(argv=None) -> None:
         if len(play) > 1:
             from lab.playload import by_load
 
-            by_load(lab, float(np.radians(float(play[0]))))
+            by_load(lab, float(np.radians(float(play[0]))), play[1] == "spring")
         if os.environ.get("LAB_SERVO"):
             set_servo(lab, *(float(x) for x in os.environ["LAB_SERVO"].split(",")))
     clock = Clock(args.timescale, args.clock)
