@@ -410,3 +410,9 @@ le6-a cmd cloud/law-edge-lab-6 le6-a export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.js
 le6-b cmd cloud/law-edge-lab-6 le6-b export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99,p:mCAP_OFF=99+mSET_OFF_S=.6 tennis,rand H1,H3 0-39 > $OUT/gl.txt 2>&1
 le6-c cmd cloud/law-edge-lab-6 le6-c export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99,p:mCAP_OFF=99+mSET_OFF_S=.6 tennis,rand H5,G6 0-39 > $OUT/gl.txt 2>&1
 le6-d cmd cloud/law-edge-lab-6 le6-d export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCAP_OFF=99,p:mTHROW=1+mCAP_OFF=99,p:mCAP_OFF=99+mSET_OFF_S=.6 tennis,rand F2b,G3b 0-39 > $OUT/gl.txt 2>&1
+cl1-s1 cmd cloud/cl1-probe cl1-s1 sh tools/cl1.sh probe test_pause+go+1.3 test_go_waiting+1.3+True test_stream+one-late test_every_other
+cl1-s2 cmd cloud/cl1-probe cl1-s2 sh tools/cl1.sh probe test_stop_latency+True+stopScript test_idle_park_pinned test_dark_open test_stream+host-still
+cl1-m1 cmd cloud/cl1-probe cl1-m1 sh tools/cl1.sh mut base O1 O2 O3 O4 O5 O6 O7
+cl1-m2 cmd cloud/cl1-probe cl1-m2 sh tools/cl1.sh mut L1 L2 L3 L4 L5 L6
+cl1-m3 cmd cloud/cl1-probe cl1-m3 sh tools/cl1.sh mut L7 L8 L9 L10 L11
+cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
