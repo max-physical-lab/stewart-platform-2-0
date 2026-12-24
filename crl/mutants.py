@@ -3,6 +3,7 @@ the emulator's, EMU, when FAST sees nothing), then against the reader's (tests/t
 CONTROL is the unmutated tree over the same three; a timeout counts as a kill only while the control has none."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -65,12 +66,15 @@ MUTANTS = [
 ]  # fmt: skip
 
 
-def pytest(tree: Path, tests: list[str], limit: float) -> str:
+def pytest(tree: Path, tests: list[str], limit: float, name: str) -> str:
     try:
         r = subprocess.run(["timeout", "-k", "5", str(limit), str(ROOT / ".venv/bin/python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-m", "not timing", *tests], cwd=tree, capture_output=True, text=True, env={**os.environ, "SP2_NO_JOBDESK": "cloud", "PYTHONPATH": str(tree)})
     except OSError as e:
         return f"BROKEN {e}"
-    hit = [x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR"))]
+    hit = [x for x in r.stdout.splitlines() if x.startswith(("FAILED tests/", "ERROR tests/"))]
+    log = Path(os.environ.get("OUT", "/tmp")) / (re.sub(r"[^a-z0-9]+", "-", name.lower())[:90] + ".log")
+    if r.returncode:
+        log.write_text((r.stdout + r.stderr)[-60000:])
     if r.returncode == 0:
         return "survived"
     return f"{'KILLED' if r.returncode == 1 and hit else 'TIMEOUT' if r.returncode in (124, 137) else f'RC{r.returncode}'} by {hit[0][7:140] if hit else (r.stdout + r.stderr)[-200:]!r}"
@@ -85,11 +89,11 @@ def one(m) -> str:
         if old:
             f.write_text(f.read_text().replace(old, new))
         said = [f"{'':2}{name}"]
-        fast = pytest(tree, FAST, 400)
+        fast = pytest(tree, FAST, 400, f"{name} fast")
         said.append(f"fast: {fast}")
         if fast == "survived":
-            said.append(f"emu: {pytest(tree, EMU, 900)}")
-            said.append(f"mine: {pytest(tree, MINE, 500)}")
+            said.append(f"emu: {pytest(tree, EMU, 900, f"{name} emu")}")
+            said.append(f"mine: {pytest(tree, MINE, 500, f"{name} mine")}")
         return " | ".join(said)
     finally:
         shutil.rmtree(tree.parent, ignore_errors=True)
