@@ -24,7 +24,7 @@ def _fresh_ball_lag():
 
 
 def _allowed_ms(live: Any) -> float | None:
-    """How old the balance's command may be, once it is under way (not on its way home, nor ending) and has seen the ball; None: not yet."""
+    """How old the balance's command may be, once it is under way (not on its way home, nor let go) and has seen the ball; None: not yet."""
     mode = live.session.host.mode
     margin = mode.loop_margin() if isinstance(mode, Balance) and mode.ball is not None else None
     return None if margin is None else margin.max_command_age_s * 1e3

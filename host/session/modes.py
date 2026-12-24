@@ -137,10 +137,10 @@ class Balance:
         self.lean = self.lean * min(1.0, self.kf.b0 / max(math.hypot(*self.lean), 1e-9))
 
     def loop_margin(self) -> LoopMargin | None:
-        """How old the command the plate follows may be while the ball is balanced (control/loopmargin.py). None: no loop is closed (on its way to
-        base, going level at its end), or the policy is no feedback law bound to a crank."""
+        """How old the command the plate follows may be while the ball is balanced, and while it is put down (control/loopmargin.py). None: no loop is
+        closed (on its way to base, the plate let go at its end), or the policy is no feedback law bound to a crank."""
         law = self.policy
-        if self.approach is not None or self.ending or not isinstance(law, StateFeedback) or law.K is None:
+        if self.approach is not None or self.levelling or not isinstance(law, StateFeedback) or law.K is None:
             return None
         return loop_margin(law.K, law.omega, law.lag)
 
