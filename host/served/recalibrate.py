@@ -292,7 +292,8 @@ class Recalibrate:
         s.require_on(settle=True)
 
     def _energize(self, action: str) -> None:
-        """Enable or Clear, asked again while a just-stopped platform still settles (the board takes neither while it moves)."""
+        """Enable or Clear, asked again while a just-stopped platform still settles (the board takes neither while it moves) or the daemon has
+        yet to confirm the zeros the look wrote (Session.power_rules)."""
         end = time.monotonic() + POWER_S
         while True:
             self._check()
@@ -300,7 +301,7 @@ class Recalibrate:
                 powerverb.energize_locked(self.live, action, None, self._epoch)
                 return
             except Refused as e:
-                if e.code != "moving" or time.monotonic() > end:
+                if e.code not in ("moving", "cal_late") or time.monotonic() > end:
                     raise
             time.sleep(POLL_S)
 

@@ -79,7 +79,7 @@ class World:
         self.boots, self.answers = 0, True  # answers: a silent leg comes back when booted
         self.back: tuple[int, ...] | None = None  # the drives the G474 reports (None: a G474 without the heartbeat)
         self.powers: list[str] = []
-        self.settling = 0  # Enables the board refuses while the platform still moves
+        self.settling, self.unsettled = 0, "moving"  # Enables refused for now, and the refusal's code
         self.move_ends = lambda go: self.arrive()
         self.stopped_since = False
         world = self
@@ -122,7 +122,7 @@ class World:
     def _energize(self, live, action, leg, epoch):
         if self.settling > 0:
             self.settling -= 1
-            raise Refused("the platform is moving", code="moving")
+            raise Refused("not now", code=self.unsettled)
         if self.fault_code is not None and action == "enable":
             code, self.fault_code = self.fault_code, None
             raise Refused("a drive tripped", code=code)
@@ -196,9 +196,11 @@ def test_a_move_the_machine_dropped_is_looked_at_and_asked_again(monkeypatch):
     assert len(w.moves) == 2 and w.live.vision.calls == 3
 
 
-def test_an_enable_refused_while_the_platform_settles_is_asked_again(monkeypatch):
+@pytest.mark.parametrize("why", ["moving", "cal_late"])
+def test_an_enable_refused_while_the_platform_or_its_new_zeros_settle_is_asked_again(monkeypatch, why):
+    """`cal_late`: the zeros the look just wrote are not yet the daemon's (host/served/rtrun.py)."""
     w = World(monkeypatch)
-    w.settling = 3
+    w.settling, w.unsettled = 3, why
     assert w.run()["ok"] and w.settling == 0
 
 
