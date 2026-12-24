@@ -23,6 +23,7 @@ def main():
     a = ap.parse_args()
     build_daemon()
     start, out = time.time(), open(a.o, "a")
+    os.environ["LAB_PLAYLOG"] = str(Path(a.o).with_suffix(f".play{a.hub}"))
     lab = {k: v for k, v in os.environ.items() if k.startswith("LAB_")}
     with Hub(free_port(), a.scale, ("--truth-ball", a.ball)) as hub:
         told(hub, "power", "enable")
