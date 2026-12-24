@@ -668,3 +668,4 @@ crp5-quick1 cmd cloud/cr-prio3 crp5-quick1 sh review-scripts/crp/run.sh quick 1/
 hb-p1-1 cmd cloud/law-held-b-p1 hb-p1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main G,F2gap,G3gap 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-p1-2 cmd cloud/law-held-b-p1 hb-p1-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main H,F 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-p1-3 cmd cloud/law-held-b-p1 hb-p1-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main G,F2gap,G3gap 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-p1-4 cmd cloud/law-held-b-p1 hb-p1-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py main H,F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
