@@ -14,7 +14,7 @@ from host.rtclient.protocol import resume_params
 from kin.crank import CrankIK
 from kin.tilt import TiltCone
 from tests.rtstub import sp2_daemon_binary
-from tests.test_rtclient_e2e import FakeG474Pty, named
+from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
 
 
 def test_the_cone_is_told_as_it_is_certified() -> None:
@@ -32,6 +32,7 @@ def test_the_daemon_takes_a_new_motion_s_cone_and_refuses_what_is_none() -> None
             board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3
         ).open()
         try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no STATUS from the board"
             pivot = np.array([0.0, 0.0, 95.0])
             machine.resume_motion(TiltCone(np.zeros(6), pivot, 20.0))
             machine.resume_motion()
