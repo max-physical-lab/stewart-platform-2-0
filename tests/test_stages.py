@@ -43,6 +43,14 @@ def status(out):
     return json.loads((out / "status.json").read_text())
 
 
+def test_the_firmware_pipeline_runs_every_g474_test_file():
+    """`npm run fw:test` is every tests/test_g474c_*.py, a file added later included (#1877)."""
+    root = TOOLS.parent
+    words = [w for c in stages.PIPELINES["fw-test"] for w in shlex.split(c)]
+    ran = {p for w in words if w.startswith("tests/") for p in root.glob(w)}
+    assert ran and ran == set(root.glob("tests/test_g474c_*.py"))
+
+
 def test_every_stage_has_its_own_log_and_the_status_says_done(tmp_path):
     rc = stages.run("t", ["echo one", "echo two >&2"], tmp_path, tick=0.2)
     d = status(tmp_path)

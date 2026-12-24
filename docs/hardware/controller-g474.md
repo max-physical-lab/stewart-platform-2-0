@@ -202,7 +202,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 | 指令 | 作用 |
 |---|---|
-| `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`；`build/fwtest` 最後一行印出檢查數）＋ G474 的 pytest 逐位元比對（檔案清單只在 `tools/stages.py` 的 `PIPELINES["fw-test"]`）。排隊形式：`jobdesk fw-test`（C 單元測試）、`jobdesk test <那些檔>` |
+| `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`；`build/fwtest` 最後一行印出檢查數）＋ G474 的 pytest（`tests/test_g474c_*.py` 全部）。排隊形式：`jobdesk fw-test`（C 單元測試）、`jobdesk test tests/test_g474c_*.py` |
 | `npm run fw:build` | PlatformIO 編譯 `firmware/g474/platformio.ini` 的每個 env（`tools/fw-build.sh`；Flash／RAM 用量看建置輸出） |
 | `sh tools/fw-flash.sh <image>` | 燒錄只走這一條（#938）：settle、停 hub、燒、起 hub，並以 `<image>.fw_id` 驗映像（#1564）；用法與續燒在檔頭。`firmware/g474/flash.sh` 是它呼叫的 DFU 寫入器 |
 
