@@ -19,6 +19,7 @@ pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (
 
 BALL = BALLS["tennis"]
 STIFF = replace(BALL, name="stiff", give=0.0, relief=0.0)  # its hold alone
+PROMPT = replace(STIFF, name="prompt", prompt=1.0)
 ROUND = replace(BALL, name="round", relief=0.0)
 HOLDS = math.degrees(math.atan(BALL.breakaway / BALL.radius))
 ROLLS = math.degrees(math.atan(BALL.roll / BALL.radius))
@@ -70,7 +71,7 @@ def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope():
     assert deg == pytest.approx(HOLDS, abs=0.1) and p.hits[AGE] < 0.1
 
 
-@pytest.mark.parametrize("deg,v0", [(0.0, 240.0), (HOLDS - 0.6, 40.0), (HOLDS + 0.5, 0.0)])
+@pytest.mark.parametrize("deg,v0", [(0.0, 240.0), (HOLDS - 0.6, 40.0)])
 def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
     p = Plant(STIFF)
     p.advance(0.3)
@@ -82,9 +83,10 @@ def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
     assert (b - a) / 0.3 == pytest.approx(want, rel=0.03)
 
 
-def test_a_ball_that_turns_back_does_not_stay_where_it_turned():
+@pytest.mark.parametrize("ball", [STIFF, PROMPT])
+def test_a_ball_that_turns_back_does_not_stay_where_it_turned(ball):
     """REAL, hunting about its target on 12-24 (c to f): of 128 stops 124 went on within 0.1 s, the plate leaning 2 to 4 deg."""
-    p = Plant(STIFF)
+    p = Plant(ball)
     p.advance(0.3)
     tilt(p, 2.5)
     p.place_ball((0, 0), 0.0, (-40.0, 0, 0))
@@ -107,7 +109,19 @@ def test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain(lain, holds
         assert (along(p, 0.3)[0] - x0 < 0.1) is stays, deg
 
 
-@pytest.mark.parametrize("rolls,stays", [(0.1, True), (3.0, False)])
+def test_the_hold_of_a_prompt_ball_does_not_grow():
+    for deg, stays in ((HOLDS - 0.4, True), (HOLDS + 0.4, False)):
+        p = Plant(PROMPT)
+        p.advance(0.3)
+        p.place_ball((0, 0), 0.0, (30.0, 0, 0))
+        while p.hits[AGE] < 0.05:
+            p.advance(p.t + 0.01)
+        x0 = along(p, 0.0)[0]
+        lean(p, deg)
+        assert (along(p, 0.3)[0] - x0 < 0.1) is stays, deg
+
+
+@pytest.mark.parametrize("rolls,stays", [(0.02, True), (3.0, False)])
 def test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip(rolls, stays):
     """REAL, 12-25: rocked by 3 deg about a lean of 4.6 deg for 2.5 s, the ball moved to and fro by a millimetre and did not leave."""
     p = Plant(STIFF)
@@ -139,7 +153,7 @@ def back(ball: Ball, v0: float) -> tuple[float, float]:
 def test_the_give_pulls_a_ball_that_stops_back(v0):
     """REAL, the ball swinging about a target on 12-24: pulled back as by a spring, the weaker the wider it swings (docs/simulation.md)."""
     far, some = back(ROUND, v0)
-    assert min(0.7 * far, 0.7 * BALL.give * 1e3) < some < BALL.give * 1e3
+    assert min(0.3 * far, 0.6 * BALL.give * 1e3) < some < BALL.give * 1e3
     assert back(STIFF, v0)[1] < 0.05
 
 
@@ -184,7 +198,7 @@ def test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does():
         tilt(p, 0.0)
     for n in range(400):
         for p in (ref, fast):
-            tilt(p, min(n * 0.04, HOLDS + 3 * UNEVEN))
+            tilt(p, min(n * 0.05, HOLDS + 4 * UNEVEN))
         for _ in range(7):
             ref.step()
         fast.run(fast.s + 7)

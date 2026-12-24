@@ -49,6 +49,7 @@ def test_some_balls_are_smooth_some_round_and_some_softer_and_more_uneven_than_t
     assert 0.1 < sum(b.relief == 0 for b in balls) / len(balls) < 0.3
     assert any(b.give == 0 and b.relief == 0 for b in balls)
     assert max(b.give for b in balls) > 1.8 * tennis.give and max(b.relief for b in balls) > 1.4 * tennis.relief
+    assert {0.0, 1.0} < {b.prompt for b in balls}
     assert min(b.relief_len for b in balls) < tennis.relief_len < max(b.relief_len for b in balls)
     assert len({b.relief_seed for b in balls}) == len(balls)
     assert BALLS["golf"].give == BALLS["golf"].relief == BALLS["pingpong"].give == BALLS["pingpong"].relief == 0
@@ -85,6 +86,7 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
         ("tennis:give=-1e-3", "give"),
         ("tennis:relief=-0.01", "relief"),
         ("tennis:relief_len=0", "relief_len"),
+        ("tennis:prompt=1.5", "prompt"),
     ],
 )
 def test_a_spec_that_is_not_a_physical_ball_is_refused_with_why(spec: str, why: str):

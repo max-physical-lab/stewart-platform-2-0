@@ -99,14 +99,20 @@ RANGES: dict[str, Range] = {
     ),
     "relief_deg": Range(
         -0.5,
-        2.0,
-        "MEASURED, REAL tennis ball (docs/simulation.md): 0.9 about a target, up to 1.8 on its moves, the upper bound with a margin. A draw below 0 is a "
+        2.2,
+        "MEASURED, REAL tennis ball (docs/simulation.md): 0.9 on the tapes with the least, 1.8 to 2.2 on its moves; 1.35 for all of them. A draw below 0 is a "
         "round ball, none (golf and ping-pong: ASSUMED)",
     ),
     "relief_mm": Range(
         2.7,
         6.1,
         "MEASURED, REAL tennis ball: 4.2 as one length, 2.7 and 6.1 as two (docs/simulation.md); another ball's is ASSUMED to lie between them",
+    ),
+    "prompt": Range(
+        -0.5,
+        1.5,
+        "ASSUMED: from a hold that only grows with the time a ball lies (0; a draw below it too) to one that is all there at once (1; a draw above it too). The "
+        "REAL tennis ball's rests do not settle which it has (docs/simulation.md)",
     ),
 }
 
@@ -143,6 +149,7 @@ def sample_ball(seed: int) -> Ball:
         relief=math.tan(math.radians(max(0.0, r["relief_deg"]))),
         relief_len=r["relief_mm"] * 1e-3,
         relief_seed=float(seed),
+        prompt=min(1.0, max(0.0, r["prompt"])),
     )
     check(ball)
     return ball
@@ -166,6 +173,8 @@ def check(b: Ball) -> None:
         bad.append(f"friction: mu {b.mu:g} must be positive and at most mu_s {b.mu_s:g}")
     if not (b.roll >= 0 and b.roll_s >= b.roll):
         bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
+    if not 0 <= b.prompt <= 1:
+        bad.append(f"prompt {b.prompt:g} is a share: 0 to 1")
     if not (b.give >= 0 and b.relief >= 0 and b.relief_len > 0):
         bad.append(
             f"give {b.give:g} and relief {b.relief:g} must not be negative, relief_len {b.relief_len:g} positive"
