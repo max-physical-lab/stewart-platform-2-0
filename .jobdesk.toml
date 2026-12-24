@@ -12,7 +12,7 @@ each = true
 needs = ["darwin"]      # timing is measured on a Mac, never a rented Linux node (tools/lane-pin.sh); not alone: rtf.sh waits for a quiet machine and records the load
 
 [task.ci-mac]  # nightly Mac-only tests, with the JUnit report in the caller's checkout
-cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py tests/test_rtcore_contract.py"
+cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py tests/test_thread_qos.py tests/test_rtcore_contract.py"
 cpu = 1
 gb = 1
 needs = ["darwin"]
@@ -220,7 +220,7 @@ needs = ["darwin"]
 
 # Tests of what only a Mac does: on a Linux node the shell tools take their Linux branches and the macOS-only cases skip, so a pass there says nothing.
 [[rule]]
-match = 'tests/test_(lane_place|deploy_scripts)\.py'
+match = 'tests/test_(lane_place|deploy_scripts|thread_qos)\.py'
 needs = ["darwin"]
 
 # 匿名抓不到的依賴（組織被 flag，GitHub 對匿名回 404）：節點上的 git 改讀這份本機 clone 的鏡像
