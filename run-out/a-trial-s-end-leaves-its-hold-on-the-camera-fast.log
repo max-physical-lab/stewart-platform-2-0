@@ -1,0 +1,34 @@
+.........................F
+=================================== FAILURES ===================================
+_____________ test_a_hold_that_ends_the_trial_releases_the_camera ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fe49445a780>
+
+    def test_a_hold_that_ends_the_trial_releases_the_camera(monkeypatch):
+        """host/served/realhold.py locked: the trial's end (a Stop, the watchdog's `over`) takes the camera's hold with it, once."""
+        from host.served import realmodes, reallive
+    
+        monkeypatch.setattr(realmodes, "finish_trial", lambda *a: None)
+        freed: list[int] = []
+        live: Any = real_live(None, lambda m: None)
+        live.session = session_stub(
+            host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None),
+            runner=SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0),
+            mode="trial",
+        )
+        live.spec = SimpleNamespace(kind="real")
+        live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+        live.trials.mark, live.trials.sig = 0, "sig"
+        live.trials.camera = Hold(SimpleNamespace(release=lambda: freed.append(1)))
+        reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
+>       assert freed == [1] and live.trials.camera is None
+E       assert ([] == [1]
+E         
+E         Right contains one more item: 1
+E         Use -v to get more diff)
+
+tests/test_camera_hold.py:484: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 25 passed, 1 deselected in 6.70s

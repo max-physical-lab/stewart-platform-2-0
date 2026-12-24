@@ -1,0 +1,33 @@
+...............................................................F
+=================================== FAILURES ===================================
+_______ test_camd_lost_while_only_readers_look_leaves_the_camera_usable ________
+
+    def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
+        fake = FakeCamd()
+        remote = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, lazy=True)
+        with _ticked(remote, Camera(rig_of())) as sensor:
+            assert realball.ball(_session(sensor)).get("seen")
+            fake.drop()
+            assert holds_within(lambda: remote.phase == "idle")
+            assert sensor.fault is None
+            assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 2
+            run = sensor.hold()  # (a run's hold: the same loss is now the camera's fault, for as long as the run holds it)
+            fake.drop()
+            assert holds_within(lambda: sensor.fault is not None)
+            assert realball.ball(_session(sensor)) == {"why": sensor.fault} and remote.n["opened"] == 2
+            run.release()
+>           assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 3 and sensor.fault is None
+E           AssertionError: assert (None)
+E            +  where None = <built-in method get of dict object at 0x7fd9780d9f80>('seen')
+E            +    where <built-in method get of dict object at 0x7fd9780d9f80> = {'why': 'camd closed the socket'}.get
+E            +      where {'why': 'camd closed the socket'} = <function ball at 0x7fd97810e980>(<tests.livestub.SessionStub object at 0x7fd98d2ca120>)
+E            +        where <function ball at 0x7fd97810e980> = realball.ball
+E            +        and   <tests.livestub.SessionStub object at 0x7fd98d2ca120> = _session(<host.served.realsensor.RealSensor object at 0x7fd98d22fd40>)
+
+tests/test_sense_ball.py:204: AssertionError
+------------------------------ Captured log call -------------------------------
+CRITICAL vision.camd:jsonlog.py:44 camera died: camera stream ended; camd exits 3
+=========================== short test summary info ============================
+FAILED tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 63 passed, 1 deselected in 11.48s

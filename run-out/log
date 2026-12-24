@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: survived
+  the same loss is said at each tick | fast: KILLED by 'tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one'
+  the session's end leaves the look's hold | fast: KILLED by 'tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable'
+  a closed connection's reader can fail the new one | fast: KILLED by 'tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again'
+  a trial's end leaves its hold on the camera | fast: KILLED by 'tests/test_camera_hold.py::test_a_hold_that_ends_the_trial_releases_the_camera'
+  the readiness says live of a dead camera | fast: KILLED by 'tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason'

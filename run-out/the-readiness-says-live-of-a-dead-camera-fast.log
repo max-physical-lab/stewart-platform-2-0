@@ -1,0 +1,24 @@
+........................................................................ [ 57%]
+.................................F
+=================================== FAILURES ===================================
+______________ test_a_dead_camera_refuses_balance_with_its_reason ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0b6d45da90>
+
+    def test_a_dead_camera_refuses_balance_with_its_reason(monkeypatch):
+        """#1970: what the camera says of itself is the one word the readiness reads, its state and its fault."""
+        monkeypatch.setattr(modectx, "tilt_cap", lambda plant: (0.2, None))
+        session = readiness_session("on", built=True)
+        session.runner.sensor = SimpleNamespace(fault="no line from camd for 0.5 s", state="dead")
+        doc = _rep(_live(session, stage_max="S2"))
+>       assert _codes(doc) == ["camera"]
+E       AssertionError: assert [] == ['camera']
+E         
+E         Right contains one more item: 'camera'
+E         Use -v to get more diff
+
+tests/test_modegate_reads.py:173: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 105 passed, 1 deselected in 13.36s
