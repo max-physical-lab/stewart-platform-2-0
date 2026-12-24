@@ -207,6 +207,20 @@ def test_a_test_of_what_only_a_mac_does_runs_on_a_mac(path):
 
 
 @pytest.mark.parametrize(
+    "cmd",
+    [
+        "uv run python -m bench.ballrun /private/tmp/x/real.tape.mcap -o /tmp/charts",
+        "uv run python fit.py --runs /Users/chenliangyu/sp2-state/runs",
+        "env KIT=/private/tmp/x/recordings uv run python fit.py",
+        "uv run python fit.py /private/tmp/x/recordings/rests.npz",
+    ],
+)
+def test_a_command_that_names_recordings_of_the_real_machine_never_goes_to_a_rented_node(cmd):
+    """A rented node is Linux; the files a command names go with it (12-25: derived recordings were copied to one)."""
+    assert any("darwin" in r.get("needs", []) for r in RULES if re.search(r["match"], cmd))
+
+
+@pytest.mark.parametrize(
     ("cmd", "size"),
     [("npm run assets", (2, 3)), ("uv run python tools/stages.py run space", (4, 0)), ("npm run lint", (0, 0))],
 )
