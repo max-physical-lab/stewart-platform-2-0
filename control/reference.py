@@ -12,6 +12,11 @@ It starts and ends at rest on the centre: over its first `ramp` s the curve grow
 whose first three derivatives vanish at both ends, and over its last `ramp` s it shrinks so again. The plate's tilt and tilt rate are made of the
 path's second and third derivative, so nothing asked of the plate steps.
 
+On the way the ball can be handled. Each is the curve followed so far faded into another by S (`Change`): `back` into the same curve gone the other way,
+the two at one place in the middle; `stop` into the point it is at, and from there into the curve again; `change` into any other. The shorter the
+fade, the sharper the turn. A `Kick` is a push: a run-up off the path that comes back through it at a speed of its own, and there the path goes on
+without it, so the ball leaves the path as if it had been pushed.
+
 `check` holds a path to what the plate can give, before the ball is sent along it."""
 
 from __future__ import annotations
@@ -19,8 +24,10 @@ from __future__ import annotations
 import cmath
 import math
 import random
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from functools import cached_property
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -29,47 +36,140 @@ TURNS = 4
 GRID_S = 2e-3  # s between the samples `check` takes (a path's own times are tenths of a second)
 
 
+Terms = tuple[tuple[int, float, float], ...]  # (turns a lap, x, y): the vectors of a curve, mm
+
+
 class Infeasible(ValueError):
     """A path the plate cannot give the ball (`check`)."""
 
 
 @dataclass(frozen=True)
+class Change:
+    """The curve the ball goes over to, half of the way at `at` s and all of it `over` / 2 s later."""
+
+    at: float
+    over: float
+    terms: Terms
+    lap: float
+
+
+@dataclass(frozen=True)
+class Kick:
+    """At `at` s the ball leaves the path at (vx, vy) mm/s relative to it, after a run-up of `over` s."""
+
+    at: float
+    over: float
+    vx: float
+    vy: float
+
+
+@dataclass(frozen=True)
 class Path:
-    terms: tuple[tuple[int, float, float], ...]  # (turns a lap, x, y): the vectors, mm
+    terms: Terms
     lap: float  # s
     ramp: float  # s it takes to grow, and to shrink
     duration: float  # s
+    changes: tuple[Change, ...] = ()  # in the order of their times
+    kicks: tuple[Kick, ...] = ()
     target = None  # (a way to a point has one, control/pointplan.py: a path's end is not what it is for)
     thrown = False
 
     def __post_init__(self) -> None:
-        if not (self.terms and all(map(math.isfinite, (*sum(self.terms, ()), self.lap, self.ramp, self.duration)))):
-            raise ValueError(f"path {self}: finite numbers")
-        if not (self.lap > 0 and 0 < 2 * self.ramp <= self.duration):
+        if not (self.lap > 0 and 0 < 2 * self.ramp <= self.duration < math.inf):
             raise ValueError(
                 f"lap {self.lap:g} s, ramp {self.ramp:g} s of {self.duration:g} s: want lap > 0, 0 < ramp <= half of it all"
             )
+        for c in (self, *self.changes):
+            if not (c.terms and all(map(math.isfinite, (*sum(c.terms, ()), c.lap)))):
+                raise ValueError(f"path {c}: finite numbers")
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Path:
+        """What `dataclasses.asdict` made of one, through json and back; without changes or kicks from a tape made before there were any."""
+
+        def curve(c: dict[str, Any]) -> dict[str, Any]:
+            return {**c, "terms": tuple((int(k), x, y) for k, x, y in c["terms"])}
+
+        changes = tuple(Change(**curve(c)) for c in d.get("changes", ()))
+        return cls(**{**curve(d), "changes": changes, "kicks": tuple(Kick(**k) for k in d.get("kicks", ()))})
 
     @cached_property
-    def _turning(self) -> tuple[NDArray[np.complex128], NDArray[np.complex128]]:
-        """(n,) i·ω of each vector, and (n, 3) the vector and its first two derivatives where it starts."""
-        k, x, y = np.array(self.terms, float).T
-        iw = 2j * math.pi * k / self.lap
-        return iw, (x + 1j * y)[:, None] * iw[:, None] ** (0, 1, 2)
+    def _turning(self) -> list[tuple[NDArray[np.complex128], NDArray[np.complex128]]]:
+        """Of each curve (n,) i·ω of its vectors, and (n, 3) the vectors and their first two derivatives where they start."""
+        out = []
+        for c in (self, *self.changes):
+            k, x, y = np.array(c.terms, float).T
+            iw = 2j * math.pi * k / c.lap
+            out.append((iw, (x + 1j * y)[:, None] * iw[:, None] ** (0, 1, 2)))
+        return out
 
-    def at(self, tau: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-        """(r, ṙ, r̈) at τ s from the path's start: mm, mm/s, mm/s², (…, 2) for τ of any shape; at rest on the centre before the start and after the end."""
+    def _curve(self, t: NDArray[np.float64], kicked: bool) -> tuple[Any, Any, Any]:
+        """(z, ż, z̈) of the path at full size, before it grows and shrinks."""
+        p = v = a = np.zeros(np.shape(t))
+        for (iw, d), c in zip(self._turning, (None, *self.changes), strict=True):
+            z = np.exp(np.multiply.outer(t, iw)) @ d
+            q, qv, qa = z[..., 0], z[..., 1], z[..., 2]
+            if c is None:
+                p, v, a = q, qv, qa
+                continue
+            s, ds, dds = _smooth(np.minimum(np.maximum((t - c.at) / c.over + 0.5, 0.0), 1.0))
+            q, qv, qa, ds, dds = q - p, qv - v, qa - a, ds / c.over, dds / c.over**2
+            p, v, a = p + s * q, v + ds * q + s * qv, a + dds * q + 2 * ds * qv + s * qa
+        for k in self.kicks if kicked else ():
+            x = (t - k.at) / k.over + 1
+            by = np.where((x > 0) & (x < 1), k.vx + 1j * k.vy, 0.0)
+            p = p + by * k.over * x**4 * (-5 + 9 * x - 4 * x * x)
+            v = v + by * x**3 * (-20 + 45 * x - 24 * x * x)
+            a = a + by / k.over * x * x * (-60 + 180 * x - 120 * x * x)
+        return p, v, a
+
+    def at(
+        self, tau: ArrayLike, kicked: bool = True
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+        """(r, ṙ, r̈) at τ s from the path's start: mm, mm/s, mm/s², (…, 2) for τ of any shape; at rest on the centre before the start and after the end.
+        `kicked` False: the path without its kicks."""
         t = np.minimum(np.maximum(tau, 0.0), self.duration)
-        iw, d = self._turning
-        z = np.exp(np.multiply.outer(t, iw)) @ d
-        p, v, a = z[..., 0], z[..., 1], z[..., 2]
+        p, v, a = self._curve(t, kicked)
         left = self.duration - t
-        x = np.minimum(np.minimum(t, left) / self.ramp, 1.0)
-        x3, y = x * x * x, 1 - x
-        s = x3 * x * (35 - 84 * x + 70 * x * x - 20 * x3)
-        ds = np.copysign(140.0, left - t) * x3 * y * y * y / self.ramp
-        dds = 420 * x * x * y * y * (1 - 2 * x) / self.ramp**2
+        s, ds, dds = _smooth(np.minimum(np.minimum(t, left) / self.ramp, 1.0))
+        ds, dds = np.copysign(ds, left - t) / self.ramp, dds / self.ramp**2
         return _plane(s * p), _plane(ds * p + s * v), _plane(dds * p + 2 * ds * v + s * a)
+
+    def change(self, at: float, over: float, terms: Terms, lap: float) -> Path:
+        """This path, and from `at` s on another curve."""
+        return replace(self, changes=(*self.changes, Change(at, over, terms, lap)))
+
+    def back(self, at: float, over: float) -> Path:
+        """This path, and at `at` s back the way it came."""
+        now = self._last
+        return self.change(at, over, _later(((-k, x, y) for k, x, y in now.terms), now.lap, -2 * at), now.lap)
+
+    def stop(self, at: float, until: float, over: float) -> Path:
+        """This path, at rest where it is at `at` s, and on from there at `until` s."""
+        now = self._last
+        z = sum(complex(x, y) * cmath.exp(2j * math.pi * k * at / now.lap) for k, x, y in now.terms)
+        rest = ((0, round(z.real, 4), round(z.imag, 4)),)
+        return self.change(at, over, rest, now.lap).change(until, over, _later(now.terms, now.lap, at - until), now.lap)
+
+    def kick(self, at: float, over: float, vx: float, vy: float) -> Path:
+        """This path, and at `at` s a push."""
+        return replace(self, kicks=(*self.kicks, Kick(at, over, vx, vy)))
+
+    @property
+    def _last(self) -> Path | Change:
+        return self.changes[-1] if self.changes else self
+
+
+def _later(terms: Iterable[tuple[int, float, float]], lap: float, by: float) -> Terms:
+    """The vectors of the curve that is at t where this one is at t + `by`."""
+    turned = ((k, complex(x, y) * cmath.exp(2j * math.pi * k * by / lap)) for k, x, y in terms)
+    return tuple((k, round(z.real, 4), round(z.imag, 4)) for k, z in turned)
+
+
+def _smooth(x: NDArray[np.float64]) -> tuple[Any, Any, Any]:
+    """S (the module docstring) and its first two derivatives at x in [0, 1]."""
+    x3, y = x * x * x, 1 - x
+    return x3 * x * (35 - 84 * x + 70 * x * x - 20 * x3), 140.0 * x3 * y * y * y, 420 * x * x * y * y * (1 - 2 * x)
 
 
 def _plane(z: NDArray[np.complex128]) -> NDArray[np.float64]:
@@ -108,20 +208,21 @@ def path(shape: str, size: float, lap: float, ramp: float, duration: float, seed
     return Path(terms, lap, ramp, duration)
 
 
-def check(p: Path, a_cap: float, w_cap: float, dw: float = math.inf, reach: float = math.inf) -> dict[str, float]:
-    """The most the path asks: `reach` mm from the centre, `speed` mm/s, `accel` mm/s² (the tilt), `jerk` mm/s³ (its rate), `jerk_rate` mm/s⁴. Infeasible,
-    with the numbers, where that is more than the plate gives: `reach`, `a_cap`, `w_cap` and `dw` in turn."""
+def asks(p: Path) -> dict[str, float]:
+    """The most the path asks: `reach` mm from the centre, `speed` mm/s, `accel` mm/s² (the plate's tilt), `jerk` mm/s³ (its rate)."""
     t = np.arange(0.0, p.duration + GRID_S, GRID_S)
     r, v, a = p.at(t)
-    j = np.gradient(a, GRID_S, axis=0)
-    asks = {"reach": r, "speed": v, "accel": a, "jerk": j, "jerk_rate": np.gradient(j, GRID_S, axis=0)}
-    most = {name: float(np.hypot(*x.T).max()) for name, x in asks.items()}
+    of = {"reach": r, "speed": v, "accel": a, "jerk": np.gradient(a, GRID_S, axis=0)}
+    return {name: float(np.hypot(*x.T).max()) for name, x in of.items()}
+
+
+def check(p: Path, a_cap: float, reach: float) -> None:
+    """Infeasible, with the numbers, where the path goes past `reach` mm or needs more than `a_cap` mm/s². A tilt faster than the law may turn the plate is
+    let pass: the law keeps to its own rate, and the ball falls behind."""
+    most = asks(p)
     for name, cap, unit, what in (
         ("reach", reach, "mm", "from the centre, past the reach"),
         ("accel", a_cap, "mm/s²", "of acceleration, more than the tilt cap gives"),
-        ("jerk", w_cap, "mm/s³", "of jerk, more than the plate's tilt rate gives"),
-        ("jerk_rate", dw, "mm/s⁴", "of jerk rate, more than the plate's tilt acceleration gives"),
     ):
         if most[name] > cap:
             raise Infeasible(f"the path asks {most[name]:.4g} {unit} {what} ({cap:.4g})")
-    return most
