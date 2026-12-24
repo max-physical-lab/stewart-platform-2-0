@@ -1,0 +1,201 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 819 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+______________________________ test_pause[go-1.3] ______________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_pause[go-1.3]
+1 passed, 40 deselected in 22.12s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+______________________________ test_pause[go-2.5] ______________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=38) timed out after 2.00 s); it is tried again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_pause[go-2.5]
+1 passed, 40 deselected in 23.64s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+______________________________ test_pause[go-5.0] ______________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=38) timed out after 2.00 s); it is tried again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=39) timed out after 2.00 s); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_pause[go-5.0]
+1 passed, 40 deselected in 25.20s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+____________________________ test_pause[still-2.5] _____________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=23) timed out after 2.00 s); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_pause[still-2.5]
+1 passed, 40 deselected in 24.38s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+___________________________ test_pause[newzero-1.3] ____________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_pause[newzero-1.3]
+1 passed, 40 deselected in 21.35s
+tests/test_cl1_probe.py::test_pause[newzero-2.5]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 270, in _loop
+      self._sync_cal_if_changed()
+      ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 316, in _sync_cal_if_changed
+      if not tell or self._tell(client, CAL_ZERO, "cal_sync_late", {"cal": None if cur is None else list(cur)}):
+                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 341, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 243, in rpc
+      raise RtError(f"IPC RPC {cmd!r} (id={req_id}) timed out after {timeout_s:.2f} s")
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=25) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+___________________________ test_pause[newzero-2.5] ____________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+CRITICAL host.served.reallive:jsonlog.py:44 fatal: the host died: RtError: IPC RPC 'set_cal_zero' (id=25) timed out after 1.00 s (telling the drives to stop)
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=24) timed out after 2.00 s); it is tried again
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_pause[newzero-2.5]
+1 passed, 40 deselected, 1 warning in 21.82s
+tests/test_cl1_probe.py::test_pause[newzero-5.0]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 270, in _loop
+      self._sync_cal_if_changed()
+      ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 316, in _sync_cal_if_changed
+      if not tell or self._tell(client, CAL_ZERO, "cal_sync_late", {"cal": None if cur is None else list(cur)}):
+                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 341, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 243, in rpc
+      raise RtError(f"IPC RPC {cmd!r} (id={req_id}) timed out after {timeout_s:.2f} s")
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=25) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+___________________________ test_pause[newzero-5.0] ____________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+CRITICAL host.served.reallive:jsonlog.py:44 fatal: the host died: RtError: IPC RPC 'set_cal_zero' (id=25) timed out after 1.00 s (telling the drives to stop)
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (LinkError: IPC RPC 'light' (id=24) timed out after 2.00 s); it is tried again
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_pause[newzero-5.0]
+1 passed, 40 deselected, 1 warning in 24.46s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+__________________________ test_go_waiting[True-1.3] ___________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_go_waiting[True-1.3]
+1 passed, 40 deselected in 22.22s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+__________________________ test_go_waiting[True-0.5] ___________________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.served.realpowerup:jsonlog.py:44 waiting for the motor power: a look failed (ValueError: refused: STATUS too old to drive); it is tried again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+PASSED tests/test_cl1_probe.py::test_go_waiting[True-0.5]
+1 passed, 40 deselected in 24.51s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+MUTANT L7-miss-taken-as-told SURVIVED
+MUTANT L9-one-count-for-both killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_a_lost_hold_and_lost_zeros_are_two_first_ones')]
+MUTANT L11-waits-3-s SURVIVED
+MUTANT L14-a-running-stream-goes-on SURVIVED
+MUTANT L15-late-zeros-forget-the-trajectory killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_a_move_under_way_when_an_answer_is_lost_is_not_started_again')]
+MUTANT L16-hold-timed-though-lost SURVIVED
