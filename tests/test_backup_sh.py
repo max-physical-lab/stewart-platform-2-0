@@ -14,6 +14,8 @@ import sys
 import threading
 from pathlib import Path
 
+from tests.deploy_harness import MODES_HOLD
+
 ROOT = Path(__file__).resolve().parent.parent
 BACKUP = ROOT / "deploy" / "backup.sh"
 ROT = tuple(
@@ -57,7 +59,7 @@ def run_backup(tmp: Path, state: Path, dest: Path, rsync_opts: str = "", path: s
         "SP2_BACKUP_RSYNC_OPTS": rsync_opts,
         "PATH": f"{path}{os.environ['PATH']}",
     }
-    return subprocess.run(["bash", str(BACKUP)], env=env, capture_output=True, text=True, timeout=120)
+    return subprocess.run([*MODES_HOLD, "bash", str(BACKUP)], env=env, capture_output=True, text=True, timeout=120)
 
 
 def landed(dest: Path) -> dict[str, int]:
