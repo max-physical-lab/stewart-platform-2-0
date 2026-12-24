@@ -44,6 +44,7 @@ from core.rig import rig_of
 from evals.montecarlo import LATENCY_MS, LEVEL, NOISE_PX
 from evals.scenarios import run
 from host.base.balljudge import judge, said
+from host.base.ballmarks import precision, precision_said
 from host.base.tracking import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import is_unknown, resolve
@@ -204,7 +205,8 @@ def climb(
     mode: str, first: int, last: int, n: int, runs: Runs, *, stop_early: bool, say: Callable[[str], None] = print
 ) -> dict[str, Any]:
     """The levels `first` to `last` of `mode`, `n` runs each, until one fails: {mode, passed (the highest level passed; `first` - 1: none), voids, levels,
-    failure (the first, None), why (the ladder was ended by void runs)}. `stop_early`: a level's other runs are not made once one has failed."""
+    failure (the first, None), why (the ladder was ended by void runs), precision (F's: host/base/ballmarks.py)}. `stop_early`: a level's other runs are not
+    made once one has failed."""
     out: dict[str, Any] = {"mode": mode, "passed": first - 1, "voids": 0, "levels": [], "failure": None, "why": None}
     for level in range(first, last + 1):
         test = f"{mode}{level}"
@@ -227,6 +229,8 @@ def climb(
             out["why"] = f"{test}: {len(voids)} void runs, the last: {voids[-1]['void']}"
             break
         out["passed"] = level
+    rms = {row["test"]: row["path"]["rms_mm"] for row in out["levels"] if row["path"] is not None}
+    out["precision"] = precision({test: x["median"] for test, x in rms.items() if x is not None}) if rms else None
     return out
 
 
@@ -274,7 +278,7 @@ def _said(v: dict[str, Any]) -> str:
 
 
 def line(ladders: list[dict[str, Any]], first: int) -> str:
-    """For each ball there was: `G4 H3 F2` (0: not the first level; `from`: the levels below were not run), then each mode's first failure."""
+    """For each ball there was: `G4 H3 F2` (0: not the first level; `from`: the levels below were not run), then each mode's first failure and how precise F was."""
     out: list[str] = []
     for truth in dict.fromkeys(x.get("truth") for x in ladders):
         these = [x for x in ladders if x.get("truth") == truth]
@@ -285,6 +289,7 @@ def line(ladders: list[dict[str, Any]], first: int) -> str:
             for x in these
             if x["why"] or x["failure"]
         ]
+        out += [f"{x['mode']}: {precision_said(x['precision'])}" for x in these if x["precision"]]
     return "\n".join(out)
 
 
