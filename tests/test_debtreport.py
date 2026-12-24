@@ -195,7 +195,17 @@ def _day(over):
     keys = ("waits", "land", "lint", "size", "card", "bench", "last_graded", "real_trials", "link_stall")
     base = {
         k: report.nm("x")
-        for k in (*keys, "issues", "suite_cpu", "felix_out_of_pool", "runner", "migrations", "skips", "cost_of_change")
+        for k in (
+            *keys,
+            "issues",
+            "suite_cpu",
+            "felix_out_of_pool",
+            "mac_only",
+            "runner",
+            "migrations",
+            "skips",
+            "cost_of_change",
+        )
     }
     base |= {
         "date": "2026-12-17",

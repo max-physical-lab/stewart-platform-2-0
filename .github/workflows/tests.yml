@@ -140,12 +140,13 @@ jobs:
         with:
           fetch-depth: 0  # provenance (git describe) and the selection read the history
 
-      - name: Build products and venv from felix main
+      - name: Products verified fresh for this commit, and the venv
+        id: products
         run: |
           main=$HOME/project/max-physical-lab/stewart-platform-2-0
           mkdir -p web cad test-results
           # cloned, not linked: an APFS clone (cp -c) is instant and copy-on-write, and a rebuild of felix main's assets mid-run (11-30:
-          # delivery.json at 00:06) cannot swap the model under a running test; stale for this commit, the assets' own checks say so
+          # delivery.json at 00:06) cannot swap the model under a running test
           rm -rf web/assets cad/out
           cp -cR "$main/web/assets" web/assets
           cp -cR "$main/cad/out" cad/out
@@ -154,13 +155,33 @@ jobs:
           echo "UV_PROJECT_ENVIRONMENT=$venv" >> "$GITHUB_ENV"
           echo "UV_FROZEN=1" >> "$GITHUB_ENV"
           echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+          export UV_PROJECT_ENVIRONMENT="$venv" UV_FROZEN=1 UV_NO_SYNC=1
+          # felix main's copy is what felix main last built, not this commit's (#1852): kept when fresh for it, else felix's kept sets and
+          # deployments (as products.yml), else the published set; products-fetch.sh's exit 0 is the verdict: fresh here.
+          rc=0; sh tools/assets-pull.sh local || rc=$?
+          if { [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]; } && sh tools/products-fetch.sh; then
+            echo "fresh=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "fresh=0" >> "$GITHUB_OUTPUT"
+            echo "products: none verified fresh for ${GITHUB_SHA:0:9} (assets-pull.sh local status $rc; the judges' reasons are above)" >&2
+          fi
 
       - name: Tests only a Mac can judge (.jobdesk.toml's darwin rules)
+        env:
+          FRESH: ${{ steps.products.outputs.fresh }}
         run: |
           rm -f test-results/junit.xml  # a report from an earlier run here would stand for this one
+          # Missing coverage is told apart from failed tests: no report means pytest never judged these files (the daily report counts the
+          # ci-mac runs in both jobdesk ledgers and names a night without one).
+          missing() {
+            echo "::error title=Mac-only coverage missing (not a test failure)::the ci-mac files have no verdict for ${GITHUB_SHA:0:9}: $1. Cover this commit from an oscar checkout at it: npm run bootstrap, then jobdesk ci-mac"
+            exit 1
+          }
+          [ "$FRESH" = 1 ] || missing "no products verified fresh for it (the products step says why)"
           # Normal submission refuses a closed executor. An attached lane would hold this runner until timeout.
-          "$HOME/.local/bin/jobdesk" ci-mac
-          [ -s test-results/junit.xml ] || { echo "pytest exited 0 without writing its report: it ended before its last test" >&2; exit 1; }
+          rc=0; "$HOME/.local/bin/jobdesk" ci-mac || rc=$?
+          [ -s test-results/junit.xml ] || missing "the run ended before pytest wrote its report (status $rc; felix out of the executor pool is refused at submission, as above)"
+          exit "$rc"
 
       - name: Test report
         if: ${{ !cancelled() }}
