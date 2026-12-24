@@ -1,0 +1,67 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798141884-1of33, 9 parts
+ok  tests/test_g474c_real.py 27.1 s 540 MB
+ok  tests/test_rtrun_host_died.py 39.7 s 600 MB
+ok  tests/test_client_ladder.py 16.4 s 1048 MB
+ok  tests/test_sense_ball.py 7.9 s 530 MB
+ok  tests/test_realws_next_msg.py 4.9 s 316 MB
+ok  tests/test_emufix.py 3.0 s 275 MB
+cloudgreen: took 1798141884-3of33, 9 parts
+ok  tests/test_livestate.py 5.5 s 174 MB
+ok  tests/test_queued_lease.py 65.6 s 1080 MB
+ok  tests/test_fault_matrix_supply_emu.py 40.8 s 1075 MB
+ok  tests/test_homing_emu.py 45.8 s 1105 MB
+ok  tests/test_emuworld.py 20.2 s 600 MB
+ok  tests/test_one_implementation.py 7.5 s 228 MB
+ok  tests/test_rtclient_adopt.py 4.7 s 323 MB
+ok  tests/test_real_hub_routes.py 17.0 s 840 MB
+ok  tests/test_turns_proven_gate.py 3.5 s 315 MB
+cloudgreen: took 1798141884-6of33, 8 parts
+ok  tests/test_zerogate.py 4.7 s 272 MB
+ok  tests/test_supply_restore_dark_emu.py 26.8 s 836 MB
+ok  tests/test_session_rec.py 160.6 s 1789 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-1of33
+ok  tests/test_move_job_emu.py 115.3 s 1555 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-3of33
+ok  tests/test_removed_keys.py 9.0 s 271 MB
+ok  tests/test_camtape.py 4.1 s 318 MB
+ok  tests/test_tiltwatch.py 23.8 s 1072 MB
+ok  tests/test_host_shutdown.py 3.4 s 330 MB
+cloudgreen: took 1798141884-8of33, 8 parts
+ok  tests/test_relink_swap.py 3.8 s 72 MB
+ok  tests/test_playground_emu.py 33.3 s 1080 MB
+ok  tests/test_zero_lock_hold.py 34.6 s 548 MB
+ok  tests/test_fault_matrix_supply_emu.py 56.1 s 1076 MB
+ok  tests/test_brake_emu.py 27.2 s 593 MB
+ok  tests/test_fault_matrix_emu.py 123.6 s 1102 MB
+cloudgreen: 8 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-6of33
+ok  tests/test_zerofix.py 6.4 s 495 MB
+ok  tests/test_emucam.py 15.4 s 593 MB
+cloudgreen: took 1798141884-18of33, 10 parts
+ok  tests/test_realws_loaded.py 6.2 s 310 MB
+ok  tests/test_rtclient_events.py 3.6 s 168 MB
+ok  tests/test_real_modes_emu.py 119.5 s 1190 MB
+cloudgreen: 8 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-8of33
+ok  tests/test_run_fault_emu.py 51.4 s 1532 MB
+ok  tests/test_routine_emu.py 53.1 s 1340 MB
+ok  tests/test_fan.py 10.3 s 593 MB
+ok  tests/test_jitcache_guard.py 2.0 s 242 MB
+ok  tests/test_balance_ending_emu.py 65.9 s 1086 MB
+ok  tests/test_web_draw_bound.py 1.8 s 173 MB
+ok  tests/test_route_mounts.py 3.4 s 331 MB
+cloudgreen: took 1798141884-28of33, 9 parts
+ok  tests/test_vision_latency.py 20.2 s 306 MB
+ok  tests/test_thread_qos.py 4.2 s 266 MB
+ok  tests/test_trip_doubt_daemon_emu.py 28.4 s 630 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-18of33
+ok  tests/test_real_signals.py 40.5 s 1289 MB
+ok  tests/test_routine_emu.py 60.5 s 1425 MB
+ok  tests/test_sim_enable_gate_emu.py 61.5 s 872 MB
+ok  tests/test_zero_writes_end_the_state.py 5.3 s 312 MB
+ok  tests/test_turn_recovery_emu.py 22.5 s 622 MB
+ok  tests/test_balltest_emu.py 69.9 s 1333 MB
+ok  tests/test_imports.py 10.9 s 735 MB
+ok  tests/test_camd_uds.py 4.4 s 329 MB
+ok  tests/test_realbuild_notready.py 3.2 s 317 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-28of33
+cloudgreen: the cores were 90 % busy, memory peaked at 2.7 GB
