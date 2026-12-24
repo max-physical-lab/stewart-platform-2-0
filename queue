@@ -222,3 +222,7 @@ sh61-1 cmd served-host sh61-1 uv run python -m source.cloudgreen run served-host
 sh61-2 cmd served-host sh61-2 uv run python -m source.cloudgreen run served-host --shard 2/3 -j 4
 sh61-3 cmd served-host sh61-3 uv run python -m source.cloudgreen run served-host --shard 3/3 -j 4
 give-acc2 cmd ball-give give-acc2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --seeds 1 --cases a,c,e --truth tennis -o $OUT/now > $OUT/now.txt 2>&1; uv run python -m evals.servedbalance --secs 30 -j 1 --seeds 1 --cases a,c,e --truth tennis --ctl accel=120,bias_walk=30 -o $OUT/quiet > $OUT/quiet.txt 2>&1
+calm-f1 shard calm-ball 1 4
+calm-f2 shard calm-ball 2 4
+calm-f3 shard calm-ball 3 4
+calm-f4 shard calm-ball 4 4
