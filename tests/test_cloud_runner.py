@@ -1,5 +1,5 @@
 """tools/cloud-runner.sh: one line starts a cloud machine, it judges what is asked, commit after commit, and ends by itself.
-The machine is a clone of a temp origin; npm is a stub, `sleep` is short, `uv` runs this interpreter, the rest is real (tests/test_cloudgreen.py Repo)."""
+The machine is a clone of a temp origin; npm is a stub, `sleep` is short, `uv` runs this interpreter, the rest is real (tests/cloud_box.py Repo)."""
 
 import subprocess
 import time
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_cloudgreen import ROOT, Repo
+from tests.cloud_box import ROOT, Repo
 
 SELECTED_BY = ("tools/cloud-runner.sh", "tools/test-one.sh", "tests/part.py")
 
