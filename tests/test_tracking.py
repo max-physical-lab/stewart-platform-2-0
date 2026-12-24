@@ -199,13 +199,35 @@ def test_a_step_is_a_change_of_at_least_step_min_mm():
     ), none
 
 
+def test_the_rail_counts_the_balls_that_came_to_it_after_they_were_inside():
+    def rail(r):
+        return tracking.rail_score(np.arange(len(r)) * 0.1, np.outer(r, [0.6, -0.8]))
+
+    assert rail([124, 125, 124, 60, 5]) == {"contacts": 0, "secs": 0.0}  # (it started there)
+    assert rail([5, 119, 5, 119.9]) == {"contacts": 0, "secs": 0.0}
+    assert rail([5, 232, 6, 5]) == {"contacts": 0, "secs": 0.0}  # (a detector's jump)
+    assert rail([5, 121, 124, 119, 121, 114, 60]) == {"contacts": 1, "secs": 0.2}  # (one: it came off at 114)
+    assert rail([5, 121, 124, 60, 5, 130, 150, 200]) == {
+        "contacts": 2,
+        "secs": 0.1,
+    }  # (over the edge of a plate without a rail)
+    assert rail([]) == {"contacts": 0, "secs": 0.0}
+    assert tracking.rail_totals([rail([5, 121, 121, 60, 125, 125]), rail([5, 5])]) == {
+        "runs": 1,
+        "contacts": 2,
+        "secs": 0.0,
+    }
+
+
 def test_the_seeds_are_pooled_by_the_same_totals_and_a_run_with_no_step_pools():
     from evals.steps import pooled  # lazy: the eval loads the plant
 
     step = _steps(_arrives(), T)
-    lost = {"each": [], "crank_a_peak": 1.0, "peak_tilt": 1.0, "lost": 1}
-    got = pooled([{**step, "crank_a_peak": 2.0, "peak_tilt": 0.5, "lost": 0}, lost])
-    assert got == {"n": 1, **tracking.step_totals(step["each"]), "crank_a_peak": 2.0, "peak_tilt": 1.0, "lost": 1}, got
+    held, hit = {"contacts": 0, "secs": 0.0}, {"contacts": 2, "secs": 0.5}
+    lost = {"rail": hit, "each": [], "crank_a_peak": 1.0, "peak_tilt": 1.0, "lost": 1}
+    got = pooled([{**step, "rail": held, "crank_a_peak": 2.0, "peak_tilt": 0.5, "lost": 0}, lost])
+    rail, plant = {"runs": 1, **hit}, {"crank_a_peak": 2.0, "peak_tilt": 1.0, "lost": 1}
+    assert got == {"rail": rail, "n": 1, **tracking.step_totals(step["each"]), **plant}, got
     empty = pooled([lost])
     assert empty["n"] == 0 and empty["final_mm"] is None and empty["exits"] == 0 and empty["lost"] == 1, empty
 
