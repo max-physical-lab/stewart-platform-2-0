@@ -533,3 +533,4 @@ calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0
 calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
 calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
 calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
+lf-eq cmd land-faster-proof lf-eq uv run python eq7.py
