@@ -4,15 +4,17 @@ frame, sp2-daemon, the host's row. The way the fault itself goes is tests/test_e
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from host.cal.calibrate import HOME
 from host.rules.excite import FULL, excite
 from host.served.realsession import Session
 from host.session import machsel
-from host.session.host import Follow
+from host.session.host import Follow, Hold
 from tests.emufix import powered
 from tests.realws import enable_at_rest
 
@@ -24,7 +26,7 @@ REGISTERS = ["0x39", "0x35", "0x32", "0x3E", "0x34", "0x90"]  # in the order the
 
 def _hang(s: Session) -> str:
     """`s` enabled and swinging, then leg LEG's drive hung: the fault text once the machine has faulted and the diagnosis is over."""
-    assert s.wait("stopped", 60), s.status()
+    assert s.wait(("stopped", "off"), 60), s.status()  # (braked at connect; off once released)
     enable_at_rest(s)
     assert s.wait("on", 10), s.status()
     while s.host.power != "on":
@@ -54,18 +56,43 @@ def _hang(s: Session) -> str:
     return s.status().fault or ""
 
 
-def _diagnosed(log: Path) -> tuple[list[dict], str, float]:
-    """The run: the `follow_diag` rows its link log holds, the fault text, and the crank angle (deg) the hung leg reads."""
-    s = Session.open(
+def _open(log: Path) -> Session:
+    return Session.open(
         machsel.parse("emu"), scale=SCALE, log_path=str(log), emu=powered({"booted": True, "seed": 5}), prepare=False
     )
+
+
+def _diag_rows(log: Path) -> list[dict]:
+    rows = [json.loads(line) for line in log.read_text().splitlines()]
+    return [r for r in rows if r["kind"] == "follow_diag"]
+
+
+def _diagnosed(log: Path) -> tuple[list[dict], str, float]:
+    """The run: the `follow_diag` rows its link log holds, the fault text, and the crank angle (deg) the hung leg reads."""
+    s = _open(log)
     try:
         fault = _hang(s)
         q = float(np.degrees(s.status().q[LEG]))
     finally:
         s.close()
-    rows = [json.loads(line) for line in log.read_text().splitlines()]
-    return [r for r in rows if r["kind"] == "follow_diag"], fault, q
+    return _diag_rows(log), fault, q
+
+
+def _release(s: Session) -> None:
+    """The hung drive taken back and every drive released (asked again while a shaft still runs, as tests/test_emu_hang.py does)."""
+    assert s.emulator is not None
+    s.emulator.command(f"fault {LEG} frozen_f5 off")
+    with s.runner.lock:
+        s.host.mode = Hold(s.host.setpoint)
+    for _ in range(10):
+        try:
+            s.drive_power("release")
+        except ValueError:
+            pass
+        s.clock.sleep(0.5)
+        if s.status().state == "off" and set(s.status().drives) == {"off"}:
+            return
+    raise AssertionError(s.status())
 
 
 def test_every_register_read_at_a_follow_fault_is_in_the_link_log(tmp_path):
@@ -87,3 +114,25 @@ def test_every_register_read_at_a_follow_fault_is_in_the_link_log(tmp_path):
     assert abs(d["command_deg"] - d["read_deg"]) < 2.0, d
     # (0x90 is unsupported on the emulated drive: host/emu/world.py _config_read)
     assert [r["raw"] for r in rest] == ["0000", "00", "00", "ffff"], d
+
+
+@pytest.mark.parametrize("config", [False, True], ids=["released", "released and configured"])
+def test_the_second_fault_has_its_row_too(tmp_path, config):
+    """Also when a CONFIG of another working current went to the released board between the two: the firmware's core starts over for it
+    (firmware/g474/core/fw_config.c)."""
+    log = tmp_path / "link.jsonl"
+    s = _open(log)
+    try:
+        assert "does not follow F5" in _hang(s)
+        _release(s)
+        if config:
+            c = s.machine.calib
+            s.machine.set_calib(replace(c, current_ma=tuple(int(ma) - 100 for ma in c.current_ma)))
+        s.clock.sleep(4.0)  # (the CONFIG boots every drive again)
+        assert s.wait("off", 30), s.status()
+        s.clock.sleep(1.0)
+        assert "does not follow F5" in _hang(s)
+        s.clock.sleep(2.5)  # past two resends
+    finally:
+        s.close()
+    assert [(d["n"], d["leg"]) for d in _diag_rows(log)] == [(1, LEG), (2, LEG)]
