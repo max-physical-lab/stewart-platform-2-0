@@ -12,7 +12,8 @@ digest (sha256 of the asked parameters), event, park (a park's only)}, where eve
     replaced without the hold's verdict and the watchdog read it at its next pass (host/served/realhold.py ended_unjudged).
 The writes run on one thread (`_WRITER`), in the order they were asked, the file's read on another (`_READER`): none under the runner's lock or
 on a Stop's thread, a caller that waits waits a bounded time, and a lookup never delays an intent. A row the disk refused is tried again with the
-next one. A row not on disk (not yet, or refused by it) is still this process's evidence: a lookup shows it with `unsaved` (why).
+next one, and the hub's orderly end waits for them all (`close`, bounded). A row not on disk (not yet, or refused by it) is still this process's
+evidence: a lookup shows it with `unsaved` (why).
 
 A lookup (`record`, `recent`) is the file's rows of earlier boots, read once (one hub writes the file, so they never change after this process
 starts), and this process's own; nothing here installs, resends or plans a Go."""
@@ -42,6 +43,7 @@ FILE = "jobs.jsonl"
 # s an intent may take to be on disk before its Go is refused: append + fsync measured 0.06 ms median, 0.22 ms worst of 300 (felix, 12-24);
 # past this the disk is in trouble, and the command thread (a Release waits behind it) is not held longer
 INTENT_WAIT_S = 1.0
+CLOSE_WAIT_S = 2.0  # s the hub's orderly end waits for the rows to be on disk (a working disk: ms, as above)
 READ_WAIT_S = 2.0  # s a lookup waits for the file's read before it answers with this process's rows alone (and says so); the client waits 10
 LIST_N = 10  # the jobs `job --list` gives when it names no number (the verb row's default)
 _LOG = logging.getLogger("host.served.jobs")
@@ -261,6 +263,21 @@ class Journal:
         }
         with self._lock:
             self._close_locked(go, event)
+
+    def close(self, why: str) -> str | None:
+        """The hub ends in order (`why`; its session is closed: nothing moves or reads the plate any more). Every job still open ends now: `refused`
+        when its Go was never installed, else with what ended the Go already, or `why`. Then the rows are waited for, at most CLOSE_WAIT_S. None:
+        all are on disk; else why not. Never under the runner's lock."""
+        with self._lock:
+            for o in list(self._open.values()):
+                if o.session is None:
+                    self._close_locked(o.go, {"event": "refused", "reason": f"not run: {why}"})
+                    continue
+                end = {"outcome": "stale", "why": o.go.cut or f"{why}: where the plate stopped is not known"}
+                if o.go.dropped is not None:
+                    end = {"outcome": "dropped", "why": o.go.dropped}
+                self._close_locked(o.go, {"event": "outcome", "stopped": False, **end})
+        return _WRITER.submit(self._save).wait(CLOSE_WAIT_S)
 
     def placed_open(self) -> list[_Open]:
         """The installed jobs with no end yet (the watchdog's pass looks at each: realhold.ended_unjudged)."""
