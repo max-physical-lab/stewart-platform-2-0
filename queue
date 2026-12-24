@@ -21,7 +21,6 @@ lad-g-0-9 cmd train-balance lad-g-0-9 uv run python -m evals.balltests G1 G2 G3 
 lad-g-10-19 cmd train-balance lad-g-10-19 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth tennis --seeds 10-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 tb-lint2 cmd train-balance tb-lint2 npm run lint
 path-base cmd three-modes path-base export SP2_NO_JOBDESK='cloud session: no jobdesk'; for f in test_client_runs test_felix_recover test_repo_rules test_delivery_version test_agentbench_coverage test_park_fault test_balance_score_emu test_verbs; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; echo "$f rc $?"; done
-path-reds cmd mode-path path-reds export SP2_NO_JOBDESK='cloud session: no jobdesk'; for f in test_client_runs test_felix_recover test_repo_rules test_delivery_version test_agentbench_coverage test_park_fault test_balance_score_emu test_verbs test_balltests; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; echo "$f rc $?"; done
 t1225e-1 shard train-1225 1 2
 t1225e-2 shard train-1225 2 2
 mut-r2-1 cmd cloud/modes-round2-mutants mut-r2-1 uv run python tools/mutants_ending.py rest-sign rest-noclip rest-base rest-fast coast-lag coast-nolag coast-a coast-T coast-x1 coast-v rests-always rests-base end-twice wait-forever wait-blind rest-pos rest-unlearnt rest-vel rest-lean learn-none learn-uncapped learn-cap-double learn-atonce learn-short learn-endless lost-base levelled-early meter-last > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
@@ -91,8 +90,6 @@ path-same cmd cloud/mode-path-check path-same sh review-scripts/path/same.sh $OU
 path-cli cmd cloud/mode-path-check path-cli sh review-scripts/path/f1cli.sh $OUT; sh review-scripts/path/red.sh $OUT
 path-mutants cmd cloud/mode-path-check path-mutants sh review-scripts/path/mutants.sh $OUT
 budget3-suite cmd fix-budget budget3-suite sh tools/rust-test.sh > $OUT/suite.txt 2>&1; echo rc=$? >> $OUT/suite.txt
-budget3-reds cmd fix-budget-search2 budget3-reds sh tools/zz_reds.sh
-budget3-cone-fix cmd fix-budget-search2 budget3-cone-fix sh tools/zz_sweep.sh cone-fix here zz_run_cone 1 3000
 edge-light1 cmd law-edge-lab edge-light1 PYTHONPATH=.:lab uv run python lab/battery.py "" new,old 0.0,0.01 > $OUT/bat.txt 2>&1
 unk-g-0-4 cmd train-balance unk-g-0-4 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-4 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 unk-g-5-9 cmd train-balance unk-g-5-9 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 5-9 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
