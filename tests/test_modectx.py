@@ -10,7 +10,7 @@ import pytest
 from host.session import modectx
 from host.session.modes import Balance
 from space.scene import home_pose
-from tests.livestub import live_stub, runner_stub, session_stub
+from tests.livestub import host_stub, live_stub, runner_stub, session_stub
 from tests.manualclock import ManualClock
 
 
@@ -236,7 +236,7 @@ def _balance_poses(cone, level, base, law_cap: float) -> list[np.ndarray]:
     ask = [about([0.0, 0.0, 94.925], *toward(law_cap, push)) for push in range(0, 360, 15)] + [np.zeros(6)]
     asked = iter(ask)
     mode = Balance(lambda t, est: next(asked), 0.55, 33.5, camera=None, base=base, level=level, cone=cone, log=False)  # pyright: ignore[reportArgumentType] — no frame here
-    host = SimpleNamespace(setpoint=np.asarray(base, float))
+    host = host_stub(setpoint=np.asarray(base, float))
     return [mode.pose(0.005 * i, host) for i in range(len(ask))]
 
 

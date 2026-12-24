@@ -11,8 +11,9 @@ use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump
 use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 use crate::wire::{BoardState, QOK_ALL};
 
+use super::cmd::EngineCmd;
 use super::gyro::{GyroAlarm, ImuFeed};
-use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
+use super::modes::{ControlMode, ModeKind, PoseFilter, TrajectoryStore};
 use super::region::TiltRegion;
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,

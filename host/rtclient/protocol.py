@@ -9,6 +9,8 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
+from kin.tilt import TiltCone
+
 PROTOCOL = "sp2.rt/15"  # resume_motion names the certified cone of a balance (#1888): a daemon that does not know it is refused at the ping
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
@@ -140,6 +142,19 @@ def pack_frame(kind: int, payload: bytes) -> bytes:
 
 def pack_json_cmd(cmd: dict[str, Any]) -> bytes:
     return pack_frame(KIND_JSON_CMD, json.dumps(cmd, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+
+
+def resume_params(cone: TiltCone | None) -> dict[str, Any] | None:
+    """`resume_motion`'s parameters: the tilt cone the new motion is certified for (the daemon's ConeSpec), or none."""
+    if cone is None:
+        return None
+    return {
+        "cone": {
+            "home": [*map(float, cone.home[:3])],
+            "pivot": [*map(float, cone.pivot)],
+            "cap_deg": float(cone.cap_deg),
+        }
+    }
 
 
 def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: float) -> bytes:

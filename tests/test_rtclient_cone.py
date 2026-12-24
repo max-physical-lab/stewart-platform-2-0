@@ -1,0 +1,35 @@
+"""The certified tilt cone a new motion names (#1888), from the host's TiltCone through the real sp2-daemon: a cone is taken, what is none refused."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from core.rig import rig_of
+from host.link import wire
+from host.link.calmodel import IDENTITY
+from host.rtclient.conn import RtRpcRefused
+from host.rtclient.machine import RtMachine
+from kin.crank import CrankIK
+from kin.tilt import TiltCone
+from tests.rtstub import sp2_daemon_binary
+from tests.test_rtclient_e2e import FakeG474Pty, named
+
+
+def test_the_daemon_takes_a_new_motion_s_cone_and_refuses_what_is_none() -> None:
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(
+            board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3
+        ).open()
+        try:
+            pivot = np.array([0.0, 0.0, 95.0])
+            machine.resume_motion(TiltCone(np.zeros(6), pivot, 20.0))
+            machine.resume_motion()
+            with pytest.raises(RtRpcRefused, match="cone"):
+                machine.resume_motion(TiltCone(np.zeros(6), pivot, 95.0))
+        finally:
+            machine.close()
+    finally:
+        board.close()
