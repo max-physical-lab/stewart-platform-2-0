@@ -1,7 +1,7 @@
 """#123: the CI checkout's built products (copied from felix main, never written there) are judged by source.assetsfresh; a stale one
-whose rebuild is cheap is rebuilt in this checkout and judged again. Cheap means the delivery JSON only (`host.session.delivery`, ~86 s; the
-source/assetsfresh.py refusal names its command). Every other stale product (motion space, build, provenance) is expensive and is
-left stale: the caller fails with the judge's lines, which name the fix.
+whose rebuild is cheap is rebuilt in this checkout and judged again. Cheap means the two tables source/assetsfresh.py
+CHEAP names: the delivery JSON (`host.session.delivery`, ~86 s) and the ball lag JSON (`host.session.balllag`, ~1 min). Every other stale
+product (motion space, build, provenance) is expensive and is left stale: the caller fails with the judge's lines, which name the fix.
 
     uv run python -I tools/ci_products.py     # 0 fresh (after any cheap rebuild) | 1 stale, the reasons on stderr | 2 the judge crashed
 
@@ -16,17 +16,20 @@ import sys
 from collections.abc import Callable
 
 JUDGE = ["uv", "run", "python", "-m", "source.assetsfresh"]
-DELIVERY_REBUILD = ["uv", "run", "python", "-m", "host.session.delivery"]
-# a refusal naming the delivery JSON only: the provenance report's delivery stale line, or the gate's `stale assets (check: delivery,`
-CHEAP = re.compile(r"^(delivery\.json\s+stale:|stale assets \(check: delivery,)")
+# (a refusal naming that table only: the provenance report's stale line, or the gate's `stale assets (check: ...`; the module that rebuilds it).
+# The delivery first: the lag's fit runs Balance, which reads it.
+CHEAP = (
+    (re.compile(r"^(delivery\.json\s+stale:|stale assets \(check: delivery,)"), "host.session.delivery"),
+    (re.compile(r"^(ball_lag\.json\s+stale:|stale assets \(check: ball lag,)"), "host.session.balllag"),
+)
 
 Judge = Callable[[], tuple[int, str]]
-Rebuild = Callable[[], int]
+Rebuild = Callable[[list[str]], int]
 
 
 def cheap_only(lines: list[str]) -> bool:
-    """True when every refusal line is a delivery one (and there is at least one)."""
-    return bool(lines) and all(CHEAP.match(ln) for ln in lines)
+    """True when every refusal line is a cheap table's (and there is at least one)."""
+    return bool(lines) and all(any(names.match(ln) for names, _ in CHEAP) for ln in lines)
 
 
 def _judge_cmd() -> tuple[int, str]:
@@ -34,8 +37,12 @@ def _judge_cmd() -> tuple[int, str]:
     return p.returncode, p.stderr
 
 
-def _rebuild_cmd() -> int:
-    return subprocess.run(DELIVERY_REBUILD).returncode
+def _rebuild_cmd(lines: list[str]) -> int:
+    for names, module in CHEAP:
+        if any(names.match(ln) for ln in lines):
+            if rc := subprocess.run(["uv", "run", "python", "-m", module]).returncode:
+                return rc
+    return 0
 
 
 def run(judge: Judge = _judge_cmd, rebuild: Rebuild = _rebuild_cmd) -> int:
@@ -54,15 +61,13 @@ def run(judge: Judge = _judge_cmd, rebuild: Rebuild = _rebuild_cmd) -> int:
             file=sys.stderr,
         )
         return 1
-    print(
-        "ci-products: delivery.json is stale and cheap to rebuild: rebuilding it in this checkout (never felix main's)"
-    )
-    if rebuild() != 0:
-        print("ci-products: the delivery rebuild failed", file=sys.stderr)
+    print("ci-products: only cheap tables are stale: rebuilding them in this checkout (never felix main's)")
+    if rebuild(lines) != 0:
+        print("ci-products: the rebuild failed", file=sys.stderr)
         return 1
     rc, err = judge()
     if rc == 0:
-        print("ci-products: fresh for this commit after the delivery rebuild")
+        print("ci-products: fresh for this commit after the rebuild")
         return 0
     print(err, file=sys.stderr, end="")
     return 2 if rc == 2 else 1
