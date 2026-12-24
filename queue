@@ -6,10 +6,6 @@ up-1 cmd train-1225 up-1 git fetch -q origin cloud/runner; git show FETCH_HEAD:r
 up-2 cmd train-1225 up-2 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
 up-3 cmd train-1225 up-3 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
 up-4 cmd train-1225 up-4 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
-up-5 cmd train-1225 up-5 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
-up-6 cmd train-1225 up-6 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
-up-7 cmd train-1225 up-7 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
-up-8 cmd train-1225 up-8 git fetch -q origin cloud/runner; git show FETCH_HEAD:run.sh > /tmp/run2.sh; mkdir -p /tmp/run2; RUN_DIR=/tmp/run2 sh /tmp/run2.sh do pool
 f12 cmd mode-path f12 uv run python -m evals.balltests F1 F2 --seeds 0-19 -j 4 > $OUT/f12.jsonl 2> $OUT/f12.err
 f34 cmd mode-path f34 uv run python -m evals.balltests F3 F4 --seeds 0-19 -j 4 > $OUT/f34.jsonl 2> $OUT/f34.err
 f56 cmd mode-path f56 uv run python -m evals.balltests F5 F6 --seeds 0-19 -j 4 > $OUT/f56.jsonl 2> $OUT/f56.err
