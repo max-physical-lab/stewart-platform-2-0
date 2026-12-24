@@ -154,9 +154,8 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
         s.clock.sleep(0.2)
         trace.append(("pre", s.clock.now(), _pose(s).round(3).tolist()))
     os.kill(emu.pid, signal.SIGUSR1)
-    end = s.clock.now() + 10
-    while s.machine.stats["losses"] == 0 and s.clock.now() < end:
-        s.clock.sleep(0.01)
+    # not until `losses` counts it: the daemon counts first, then writes its stop (10 ms), then says the link is down
+    assert s.wait("fault", 10)
     assert s.machine.stats["losses"] == 1
     st = s.status()
     assert st.state == "fault" and st.fault and "link lost" in st.fault
