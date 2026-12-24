@@ -68,9 +68,7 @@ def test_a_motion_is_refused_with_the_named_fix_while_the_zeros_are_doubted():
 
 def test_a_whole_turn_doubt_lifted_at_rest_admits_motion_and_an_injected_doubt_still_refuses_it():
     m = _doubted()
-    m.turns_proven = (
-        True  # what a camera still at rest that puts every leg under SAFE_DEG leaves (host/calrun/zerocheck.py)
-    )
+    m.turns_proven = True  # what a camera still at rest away from home leaves (host/calrun/zerocheck.py)
     assert zerogate.gate(_live(m), "move_home") is None
     m.zeros_injected = "injected: test"
     assert zerogate.gate(_live(m), "move_home") is not None  # an injected doubt is lifted by calrun.zeros.clear alone
