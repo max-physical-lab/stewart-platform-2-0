@@ -1121,3 +1121,4 @@ hbe-p1n cmd cloud/hbe-n1 hbe-p1n export SP2_NO_JOBDESK='cloud session: no jobdes
 hbe-h1n cmd cloud/hbe-n1 hbe-h1n export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
 hbe-p1m cmd cloud/hbe-m1 hbe-p1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py calm,rail,railrest,hold,wiggle,taken,swap,swap1,gap,gapm,endheld,handend tennis,golf 0.5,1.5 300-305 -j 4 -o $OUT/p.jsonl > $OUT/table.txt 2>&1
 hbe-h1m cmd cloud/hbe-m1 hbe-h1m export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh probes/hubs.sh G1,H2,F2,R 101/tennis,102/tennis,201/rand
+bj-f1 cmd cloud/ball-judge-lab bj-f1 export SP2_NO_JOBDESK="cloud session: no jobdesk"; uv run python -m evals.balltests F14 F15 F16 F17 --seeds 0-4 --truth tennis -j 4 > $OUT/f.jsonl 2> $OUT/err.txt; echo rc $?; wc -l $OUT/f.jsonl; uv run python -m evals.pathlimits > $OUT/limits.txt 2>&1; tail -20 $OUT/limits.txt
