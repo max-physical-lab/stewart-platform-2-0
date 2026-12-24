@@ -157,6 +157,15 @@ impl ControlEngine {
         }
     }
 
+    /// LAB: the filter, to read its counters.
+    pub fn lab_filter(&self) -> &PoseFilter {
+        &self.pose_filter
+    }
+
+    pub fn lab_exits(&self) -> u64 {
+        self.tube.exits()
+    }
+
     /// An IMU line from the serial thread (`gyro.rs`).
     pub fn feed_imu(&mut self, feed: ImuFeed) {
         self.gyro.feed(feed, self.was_on);
