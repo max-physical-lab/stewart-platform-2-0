@@ -40,7 +40,7 @@ from kin.lash import crank_ik
 from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.base.fwcfg import const
-from host.rules.level import ramp, settle
+from host.rules.level import ramp, settle, tick_s
 from host.session import heard
 from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-exported, its importers name it here)
 from host.session.switch import SourceSwitch, tick as switch_tick
@@ -370,9 +370,7 @@ class Host:
     def retrim(self, t: float) -> None:
         """The trim toward its target (`trim_target`: the calibrated zero error, the backlash at the setpoint) ramped by
         host/rules/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
-        dt = (
-            1 / self.rate if self.trim_t is None else min(max(t - self.trim_t, 0.0), 4 / self.rate)
-        )  # (a stall is not a leap)
+        dt = tick_s(t, self.trim_t, self.rate)
         self.trim_t = t
         want = self._target = self.trim_target()
         if self.trim_frozen and self.power == "on":  # the trim is frozen: brought to rest within its share (settle),
