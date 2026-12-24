@@ -41,11 +41,12 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
         "*) exit 0 ;;\n"
         "esac\n"
     )
-    # uv: ruff format rewrites nothing; source.affected reaches one test. jobdesk: lint passes; `test` logs its
+    # uv: ruff format rewrites nothing; source.affected reaches one test, or those bin/reaches names. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
-    # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given.
+    # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given; `note` logs what ship keeps.
     (bin_dir / "uv").write_text(
-        '#!/bin/sh\ncase "$*" in\n*source.affected*) echo tests/test_x.py ;;\n'
+        '#!/bin/sh\ncase "$*" in\n*source.affected*) cat "$(dirname "$0")/reaches" 2>/dev/null || echo tests/test_x.py ;;\n'
+        '*"source.cloudgreen note"*) shift 4; echo "$*" >> "$(dirname "$0")/note.log" ;;\n'
         '*source.cloudgreen*) shift 6; for t in "$@"; do grep -qsx "$t" "$(dirname "$0")/cloud_green" || echo "$t"; done ;;\n'
         "esac\nexit 0\n"
     )
@@ -72,6 +73,7 @@ def _ship_scenario(
     reached: str = "",
     first_run: str = "",
     cloud: str = "",
+    reaches: str = "",
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
@@ -81,6 +83,8 @@ def _ship_scenario(
         (tmp_path / "bin/first_run").write_text(first_run)
     if cloud:
         (tmp_path / "bin/cloud_green").write_text(cloud)
+    if reaches:
+        (tmp_path / "bin/reaches").write_text(reaches)
     env = _env(tmp_path)
     origin, repo = tmp_path / "origin.git", tmp_path / "repo"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
@@ -232,6 +236,44 @@ def test_ship_leaves_out_what_the_cloud_ran_green(tmp_path: Path):
     )
     assert r.returncode == 0, r.stderr
     assert "tests/test_x.py" not in (tmp_path / "bin/test.log").read_text()
+
+
+TWO_TASKS = "task 1: 1 cpu 1 GB, predicted 9s\ntask 2: 1 cpu 1 GB, predicted 9s\nFAILED tests/test_x.py::test_1\ntask 1 rc=1 on felix: ran 9s\n"
+
+
+def _kept(tmp_path: Path, test_rc: int, first_run: str) -> str | None:
+    """What a ship that reaches test_x and test_y, test_c green from the cloud, keeps for the branch's next ship."""
+    _ship_scenario(
+        tmp_path,
+        feature_text="one\n2\n3\n4\nfive\n",
+        main_text="ONE\n2\n3\n4\n5\n",
+        test_rc=test_rc,
+        first_run=first_run,
+        cloud="tests/test_c.py\n",
+        reaches="tests/test_c.py\ntests/test_x.py\ntests/test_y.py\n",
+    )
+    log = tmp_path / "bin/note.log"
+    return log.read_text().strip() if log.exists() else None
+
+
+def test_ship_keeps_the_green_files_of_a_ship_it_refuses(tmp_path: Path):
+    """Twice red refuses the ship; the files beside it are green on this tree. Mutants: nothing kept, or the red file kept as green."""
+    ended = TWO_TASKS + "task 2 rc=0 on felix: ran 9s\n"
+    assert _kept(tmp_path, 1, ended) == "note feature tests/test_c.py tests/test_y.py"
+
+
+def test_ship_keeps_a_file_that_was_green_on_its_rerun(tmp_path: Path):
+    ended = TWO_TASKS + "task 2 rc=0 on felix: ran 9s\n"
+    assert _kept(tmp_path, -1, ended) == "note feature tests/test_c.py tests/test_x.py tests/test_y.py"
+
+
+def test_ship_keeps_nothing_of_a_run_that_broke_off(tmp_path: Path):
+    """A task that was sent and never ended: which files it had run is unknown. Mutant: the unended tasks not looked at."""
+    assert _kept(tmp_path, 1, TWO_TASKS) is None
+
+
+def test_ship_keeps_nothing_of_a_run_that_failed_without_a_name(tmp_path: Path):
+    assert _kept(tmp_path, 75, "jobdesk: the queue does not answer\n") is None
 
 
 def test_ship_refuses_a_red_reached_test_with_nothing_pushed(tmp_path: Path):

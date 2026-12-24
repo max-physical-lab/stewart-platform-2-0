@@ -94,11 +94,12 @@ timed='' plain=''
 for t in $tests; do
   if grep -qsE '^pytestmark = pytest\.mark\.timing' "$t"; then timed="$timed $t"; else plain="$plain $t"; fi
 done
-# What a cloud session ran green on this code does not run again here (source/cloudgreen.py): the Macs run what is left.
+# What ran green on this code, in a cloud session or in this branch's last ship, does not run again (source/cloudgreen.py): the Macs run what is left.
+reached=$plain
 if [ -n "$plain" ]; then
   # shellcheck disable=SC2086 # one path per word
   plain=$(uv run python -m source.cloudgreen left "$branch" $plain) ||
-    machinery "source.cloudgreen could not read the cloud's results" "run it by hand (uv run python -m source.cloudgreen left $branch <files>), then ship again"
+    machinery "source.cloudgreen could not read what ran green before" "run it by hand (uv run python -m source.cloudgreen left $branch <files>), then ship again"
 fi
 # A file that failed is run once more, alone: on a loaded node a timing test can miss its deadline once (12-22: two
 # such in one afternoon, each costing a whole gate). Twice red refuses; once red is named, for the record and a fix.
@@ -109,12 +110,16 @@ rc=$(cat "$log.rc")
 # One "red|empty|unnamed <what>" line per failure. A task of several files names each on a `--- <file>:` line; a task of
 # one file does not, so pytest's own summary names it. A red task that names no file must refuse: skipped here, it would
 # ship red behind another file's green rerun. rc 5 = the file ran nothing in the default tiers: its tests are marked
-# timing one by one, which the pytestmark scan above cannot see, so the timing task runs it.
+# timing one by one, which the pytestmark scan above cannot see, so the timing task runs it. A task that was sent
+# and never ended is "unended": what it ran is unknown.
 reds=$(awk '
+  /^task [0-9]+: / { sent[$2 + 0] = 1 }
+  /^task [0-9]+ rc=/ { delete sent[$2 + 0] }
   /^--- did not run: / { for (i = 5; i <= NF; i++) print "red", $i; named = 1; next }
   /^--- tests\/[^:]*: / { f = $2; sub(/:$/, "", f); print (/: FAILED rc=5 / ? "empty" : "red"), f; named = 1; next }
   /^(FAILED|ERROR) tests\// { f = $2; sub(/::.*/, "", f); print "red", f; named = 1; next }
   /^task [0-9]+ rc=/ { if ($3 != "rc=0" && !named) print "unnamed", $2; named = 0 }
+  END { for (t in sent) print "unended", t }
 ' "$log" | sort -u)
 rm -f "$log" "$log.rc"
 failed=$(printf '%s\n' "$reds" | sed -n 's/^red //p')
@@ -129,6 +134,14 @@ if [ "$rc" -ne 0 ] && [ -n "$failed" ]; then
   # shellcheck disable=SC2086
   jobdesk test --why "ship gate: one rerun of what failed on $branch" $failed; rc=$?
   [ "$rc" -ne 0 ] || printf 'ship: red once, green on its rerun (a load-sensitive test: fix it):\n%s\n' "$failed" >&2
+fi
+# The green files are kept whatever refuses this ship (a red file, a timing test, the push): the branch's next ship runs again
+# only what the change since can reach. A run that broke off, or failed without a name, vouches for nothing.
+if { [ "$rc" -eq 0 ] || [ -n "$failed" ]; } && ! printf '%s\n' "$reds" | grep -q '^unended '; then
+  red=$empty; [ "$rc" -eq 0 ] || red="$red $failed"
+  green=$(for t in $reached; do printf '%s\n' $red | grep -qxF "$t" || echo "$t"; done)
+  # shellcheck disable=SC2086
+  uv run python -m source.cloudgreen note "$branch" $green || echo "ship: the green files could not be kept: the next ship runs them again" >&2
 fi
 # shellcheck disable=SC2086
 [ "$rc" -ne 0 ] || [ -z "$timed" ] || { jobdesk timing $timed; rc=$?; }
