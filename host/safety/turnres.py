@@ -13,6 +13,8 @@ The sources:
     encoder  the residue (the G474's Δ, to 0.1°): the fraction the pick keeps.
     last pose the G474's refusal is measured from the same pose (the file holds what the reads said before the gap), so it is the basis of the
              residue (the reference Δ is measured from), never a candidate for the whole turn. Its age does not enter: a stale file cannot bound the turn.
+             With no such pose the residue is not known: the camera's crank itself is named, and the G474 takes the turn nearest it, or refuses the
+             leg again with a Δ from that crank, which gives the residue.
     IMU      none: it only detects (host/calrun/tiltwatch.py). Gravity carries tilt only (#340), so it cannot tell whole turns apart; with no camera
              pose a leg is refused and waits for the board (#909, #938).
     turns    the calibration's window is the G474's own prior: the refusal says it was wrong for that leg. Not a source.
@@ -55,7 +57,7 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
     """The q_ref for `leg`, or a refusal. All angles in the G474 frame (crank rad, the encoder's, whole turns included).
 
     reference: the angle the G474's refusal was measured from (the host's last CONFIG q_ref for the leg, else its pre-silence angle from the
-               last-pose file); None when the host has neither.
+               last-pose file); None when the host has neither: the camera's crank is named as it is.
     delta:     the G474's Δ for the leg (its fresh HEALTH tail's ambiguity, realturn.named_legs), rad; None when no fresh HEALTH gives it (not named, or stale).
     camera:    the camera's crank for the leg (the one IK of the camera's pose, minus the zero error), rad; None when no fresh trusted pose.
     """
@@ -65,17 +67,17 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
             None,
             f"leg {leg}: not named ambiguous by a fresh G474 HEALTH (none since open, or a stale one gives no Δ): its residue is not known, not guessed",
         )
-    if reference is None:
-        return Pick(leg, None, f"leg {leg}: no reference angle (no last pose, no CONFIG q_ref sent)")
     if camera is None:
         return Pick(leg, None, f"leg {leg}: no fresh trusted camera pose")
-    residue = (
-        reference + delta
-    )  # the encoder's residue, placed at its nearest whole turn to the reference (the G474's own candidate)
-    k, _ = whole_turn(
-        residue, camera, TURN
-    )  # the camera's nearest whole turn to the residue (host/safety/continuity.py)
-    q_ref = residue + k * TURN
+    q_ref = camera
+    if reference is not None:
+        residue = (
+            reference + delta
+        )  # the encoder's residue, placed at its nearest whole turn to the reference (the G474's own candidate)
+        k, _ = whole_turn(
+            residue, camera, TURN
+        )  # the camera's nearest whole turn to the residue (host/safety/continuity.py)
+        q_ref = residue + k * TURN
     if abs(q_ref) > QREF_MAX:
         return Pick(leg, None, f"leg {leg}: camera crank {math.degrees(q_ref):.1f}° is beyond what a CONFIG can name")
     return Pick(leg, q_ref)
