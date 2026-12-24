@@ -162,28 +162,31 @@ def after(live, end, why: str | None, session=None) -> None:
 
 
 def _finish(live, s, end, why: str | None) -> None:
-    """What `locked` took off (`end`): the trial's finish (its own thread), the recording's save."""
+    """What `locked` took off (`end`): the trial's finish (its own thread), the recording's save, made also when the finish fails."""
     played, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
     realmove.pin_unfinished(live.idle, moved)
     ended = played or why or "stopped"  # (a script's own end, when it had one)
-    if tr is not None:
-        ended = "done" if trial_done else why or "stopped"
-        loop = s.runner.since(mark)
-        overrun = loop["overruns"] / max(1, loop["ticks"])
-        test = None if mt is None else mt.tested(ended)
-        if rec is not None and mt is not None:
-            _keep_ball(rec, mt, bal, test)  # (before save_soon below)
-        # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
-        # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-        seen_mm = None if bal is None else bal.size.other
-        realmodes.start_finisher(
-            live,
-            live.end.guarded(
-                lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm, test), "trial-finish"
-            ),
-        )
-    if rec is not None:
-        runfiles.save_soon(live, rec, ended)
+    try:
+        if tr is not None:
+            ended = "done" if trial_done else why or "stopped"
+            loop = s.runner.since(mark)
+            overrun = loop["overruns"] / max(1, loop["ticks"])
+            test = None if mt is None else mt.tested(ended)
+            if rec is not None and mt is not None:
+                _keep_ball(rec, mt, bal, test)  # (before save_soon below)
+            # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
+            # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
+            seen_mm = None if bal is None else bal.size.other
+            realmodes.start_finisher(
+                live,
+                live.end.guarded(
+                    lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm, test),
+                    "trial-finish",
+                ),
+            )
+    finally:
+        if rec is not None:
+            runfiles.save_soon(live, rec, ended)
 
 
 def _keep_ball(rec, mt, bal, test: dict | None) -> None:
