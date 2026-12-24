@@ -121,29 +121,35 @@ def test_a_stage_that_dies_without_a_verdict_fails_the_lint(tmp_path):
 @pytest.mark.parametrize(
     ("said", "order"),
     [
-        ({}, ["js-end", "rust-start", "types-end", "rules-start"]),
-        ({"SP2_LINT_AT_ONCE": "1"}, ["rust-start", "js-end", "rules-start", "types-end"]),
+        ({}, ["js-end", "rust-start", "rust-end", "types-start", "types-end", "rules-start"]),
+        (
+            {"SP2_LINT_AT_ONCE": "1"},
+            ["rules-start-on-4", "rust-start", "types-start", "js-end", "rust-end", "types-end"],
+        ),
     ],
     ids=["in turn", "at once"],
 )
 def test_the_memory_heavy_groups_take_turns_and_every_failure_of_a_tier_is_still_named(tmp_path, said, order):
     """The peak is one group's, not their sum: the JS tools end before the Rust gate starts, the type check before the rule tests. A
-    failure of the first group does not hide one of the second. SP2_LINT_AT_ONCE: a machine with the memory for both does not wait."""
+    failure of the first group does not hide one of the second. SP2_LINT_AT_ONCE: a machine with the memory for all of them waits for
+    none, the tier before included."""
     calls = tmp_path.parent / f"{tmp_path.name}-calls"
-    says = f'echo "$1" >>"{calls}"'
+    says = lambda *what: " sleep 2; ".join(f'echo {w} >>"{calls}";' for w in what) + " exit 1"
     env = stubbed(
         tmp_path,
         checkout(tmp_path),
-        npx=f'case "$*" in *tsc*) sleep 1; set -- js-end; {says}; exit 1 ;; esac',
-        uv=f'case "$*" in *strict_gate.py*) sleep 1; set -- types-end; {says}; exit 1 ;; '
-        f"*test_repo_rules.py*) set -- rules-start; {says}; exit 1 ;; esac",
+        npx=f'case "$*" in *tsc*) sleep 2; {says("js-end")} ;; esac',
+        uv=f'case "$*" in *strict_gate.py*) {says("types-start", "types-end")} ;; '
+        f'*"-n 4 "*test_repo_rules.py*) {says("rules-start-on-4")} ;; '
+        f"*test_repo_rules.py*) {says('rules-start')} ;; esac",
     )
     (tmp_path / "rtcore").mkdir()
     (tmp_path / "rtcore" / "Cargo.toml").write_text("[package]\n")
-    (tmp_path / "tools" / "rust_gate.sh").write_text(f"set -- rust-start; {says}; exit 1\n")
+    (tmp_path / "tools" / "rust_gate.sh").write_text(says("rust-start", "rust-end") + "\n")
     based_on_head(tmp_path, env)
     r = lint(tmp_path, env | {"SP2_LINT_KEEP_GOING": "1"} | said)  # (both tiers of a tree whose first tier fails)
-    assert calls.read_text().split() == order, r.stderr
+    ran = calls.read_text().split()
+    assert (sorted(ran[:3]) + sorted(ran[3:]) if said else ran) == order, r.stderr
     assert "lint: failed: tsc rust basedpyright rules" in r.stderr, r.stderr
 
 
