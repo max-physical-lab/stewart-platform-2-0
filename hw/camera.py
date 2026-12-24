@@ -28,6 +28,7 @@ shifted eye.
 from __future__ import annotations
 
 import copy
+import os
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -225,7 +226,7 @@ class CameraSpec:
         default_factory=lambda: camera_fps(rig_of())
     )  # DECXIN-2633V2 at 1280×960: the served rig's rate (a Sensor on a plant takes the plant's)
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
-    noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
+    noise_px: float = float(os.environ.get("LAB_NOISE", 0.3))  # LAB: the environment's  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: 3417ee79^:catching/observe.py)
     stamp: float = (
         0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; evals/perturb.py)
