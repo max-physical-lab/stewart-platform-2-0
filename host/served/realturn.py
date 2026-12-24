@@ -57,7 +57,7 @@ class Leg(enum.Enum):
     back       no read, its drive answers (the G474's heartbeat): a reboot can take it, and the operator's reboot is let through
     ambiguous  the G474 named it ambiguous: the host is picking (or has sent) its whole turn
     refused    the host cannot stand behind a whole turn: the reason names what is missing (or what disagreed)
-    boot failed  no read, and the host's reboots of it are used up (host/served/reboots.py): a person's, unless its drive restarts
+    boot failed  no read, and the host's reboots of it keep failing (host/served/reboots.py): it goes on, and names the leg to a person
     unconfirmed  it read again after going silent and no camera angle has confirmed its whole turn yet: the wait names it and the ways out
     resolved   it has an angle and no doubt about its turn (verified against the camera)"""
 
@@ -98,7 +98,8 @@ class Turns:
         self.apply_exhausted: bool = False  # APPLY_MAX_FAILS refusals reached: the host starts no more this episode
         self.said: tuple[str, ...] = ()
         self.seen: tuple = ()
-        self.looked: tuple = ()  # what the last logged reprobe found: (fault, drives, silent legs) (host/served/realreprobe.py)
+        # what the reprobes of this wait found and logged: (fault, drives, silent legs) (host/served/realreprobe.py)
+        self.looked: set[tuple] = set()
         self.gone: set[int] = (
             set()
         )  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
@@ -132,7 +133,7 @@ def named_legs(machine) -> dict[int, float | None]:
 def states(turns: Turns, st, named: dict[int, float | None]) -> dict[int, tuple[Leg, str]]:
     """Every leg's state at this look (the Status `st`, the legs the G474 names ambiguous (`named`, named_legs), `turns`): leg -> (Leg, the reason, or "")."""
     back = set(st.back or ())
-    gave_up = turns.boots.words()
+    failing = turns.boots.words()
     out: dict[int, tuple[Leg, str]] = {}
     for leg in range(len(st.q)):
         if math.isfinite(st.q[leg]):
@@ -153,8 +154,8 @@ def states(turns: Turns, st, named: dict[int, float | None]) -> dict[int, tuple[
                 if leg in turns.applied
                 else "named ambiguous: the host is picking its turn",
             )
-        elif leg in gave_up:
-            out[leg] = (Leg.BOOT_FAILED, gave_up[leg])
+        elif leg in failing:
+            out[leg] = (Leg.BOOT_FAILED, failing[leg])
         elif leg in back:
             out[leg] = (Leg.BACK, "")
         else:
@@ -474,7 +475,8 @@ def _judge(turns: Turns, leg: int, read: float, ref: float, limit: float) -> Non
 
 def said(s, turns: Turns, st) -> list[str]:
     """The refusals, as the waiting session says them (one line per reason, naming its legs); logged when the set changes (once per distinct reason, not per look). The per-leg states
-    (`states`) are logged the same way, when any leg's state changes."""
+    (`states`) are logged the same way, when any leg's state changes; the words of a boot that keeps failing count its tries, one after another for as
+    long as it fails, and are logged once, as the leg is handed over (host/served/realreprobe.py)."""
     words = (
         tuple(turns.refused[leg] for leg in sorted(turns.refused))
         + tuple(turns.bad[leg] for leg in sorted(turns.bad))
@@ -491,7 +493,8 @@ def said(s, turns: Turns, st) -> list[str]:
             "whole-turn recovery: " + ("; ".join(words) if words else "nothing refused"),
         )
     seen = tuple(
-        (leg, state.value, why) for leg, (state, why) in sorted(states(turns, st, named_legs(s.machine)).items())
+        (leg, state.value, "" if state is Leg.BOOT_FAILED else why)
+        for leg, (state, why) in sorted(states(turns, st, named_legs(s.machine)).items())
     )
     if seen != turns.seen:
         # (logged only while a leg is in doubt, now or at the last look: a plain power-up of every leg is not a recovery and writes nothing)

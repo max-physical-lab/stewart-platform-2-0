@@ -1,6 +1,6 @@
 """Control taken back with no person, over a connected link: the reprobe (release what came up enabled, reboot each silent leg) and the wait for the
-motor power (a session whose drives give no read stays connected and asks again every period, a leg that answers and does not boot only as often as
-that can help: host/served/reboots.py). Functions over the session (host/served/realsession.py
+motor power (a session whose drives give no read stays connected and asks again every period, a leg that answers and does not boot at a growing
+interval: host/served/reboots.py). Functions over the session (host/served/realsession.py
 Session), which keeps them under the 500-line rule; tests call them as `Session.reprobe(stand_in)` and `Session.power_step(stand_in)`."""
 
 from __future__ import annotations
@@ -94,17 +94,20 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
         return []
     rebooted = recover_then_reboot(s, st, silent, off_wait)
     found = (st.fault, tuple(st.drives), tuple(silent))
-    # (the wait looks every 0.1 s: a look that rebooted nothing and found what the last one logged is no event, or it washes the event ring, #657)
-    if rebooted or found != s.turns.looked:
-        s.turns.looked = found
+    # (the wait looks every 0.1 s and may go on for days: a look that found what this wait has logged before is no event, nor is one more try of a leg
+    # handed over, whose words count them, or they wash the event ring, #657)
+    if set(rebooted) - s.turns.boots.handed() or found not in s.turns.looked:
+        s.turns.looked.add(found)
         s.log.add("reprobe", legs=rebooted, fault=st.fault, drives=list(st.drives))
     return rebooted
 
 
 def _hand_over(s, st, over: dict[int, str]) -> None:
-    """The legs whose tries are used up and their words (host/served/reboots.py): logged once, as an error; the wait goes on saying them (power_step)."""
-    s.log.add("reboot_gave_up", legs=list(over), fault=st.fault)
-    jsonlog.event(_log, logging.ERROR, "reboot_gave_up", "; ".join(realturn.by_reason(tuple(over.values()))))
+    """The legs whose boots keep failing and their words (host/served/reboots.py): logged once, as an error; the wait goes on trying them, and on
+    saying them (power_step)."""
+    why = realturn.by_reason(tuple(over.values()))
+    s.log.add("boot_keeps_failing", legs=list(over), fault=st.fault, why=list(why))
+    jsonlog.event(_log, logging.ERROR, "boot_keeps_failing", "; ".join(why))
 
 
 def recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
@@ -112,7 +115,7 @@ def recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
     (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before.
     Once the drives are off the picks are read again, and only those are sent (#1419): a HEALTH or a camera pose read before the release is
     not what the G474 holds after it. A leg named at either read is rebooted only once its q_ref was sent. Any other is rebooted, and its drive
-    released for it, only while it has a try left (host/served/reboots.py)."""
+    released for it, only when it is due a try (host/served/reboots.py)."""
     named, picks = _named_picks(s, st, silent)
     accepted = [p.leg for p in picks if p.accepted]
     now = s.clock.now()
@@ -164,8 +167,8 @@ def _not_released(s, st, due: list[int], named: list[int], accepted: list[int], 
 def _refused(s, legs: list[int], now: float, why: str) -> None:
     for i in legs:
         s.turns.boots.tried(i, now, why)
-    if legs:
-        s.log.add("reprobe_refused", legs=legs, why=why)
+    if new := [i for i in legs if i not in s.turns.boots.handed()]:  # (one handed over: its words say why)
+        s.log.add("reprobe_refused", legs=new, why=why)
 
 
 def _named_picks(s, st, silent: list[int]):
