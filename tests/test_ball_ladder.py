@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from typing import Any
 
@@ -71,6 +72,39 @@ def test_a_ladder_from_a_later_level_says_so():
     assert bt.line([out], 3) == "G4  (from level 3)"
     out, _ = climb(lambda *_: "rail", first=3, last=4)
     assert bt.line([out], 3).startswith("G2  (from level 3)\nG: first failure: G3 seed 0")
+
+
+def test_each_balls_ladder_is_told_apart_and_a_failure_names_the_ball_the_host_did_not_know():
+    known, _ = climb(lambda test, s, _: "rail" if test == "G5" else "ok")
+    unknown, _ = climb(lambda test, s, _: "rail" if (test, s) == ("G3", 2) else "ok")
+    ball = {"radius_mm": 24.1, "k": 0.71, "breakaway_deg": 1.6}
+    for x, truth in ((known, "tennis"), (unknown, "rand:2")):
+        x["failure"] |= {"truth": truth, "ball": ball}
+    said = bt.line([{**known, "truth": "tennis"}, {**unknown, "truth": bt.RAND}], 1).splitlines()
+    assert [x.split()[0] for x in said] == ["G4", "G:", "G2", "G:"]
+    assert "tennis" in said[0] and "unknown ball" in said[2] and "no gate" in said[2]
+    assert "24.1" not in said[1] and said[3].endswith("with rand:2: radius_mm 24.1, k 0.71, breakaway_deg 1.6")
+
+
+@pytest.mark.parametrize(
+    "words, balls", [("", ["tennis", "rand:0"]), ("--truth rand", ["rand:0"]), ("--truth tennis", ["tennis"])]
+)
+def test_a_simulated_ladder_is_climbed_with_the_hosts_ball_and_with_unknown_ones(
+    monkeypatch, capsys, tmp_path, words, balls
+):
+    """Each run says which it was, in the lines of a part and in the ladder's file."""
+
+    def run(self, test, attempt, seed):
+        return {**verdict(test, seed, "ok"), "truth": self.spec(seed)}
+
+    monkeypatch.setattr(bt.Machine, "run", run)
+    monkeypatch.setattr(bt.procpool, "pool", lambda _: ThreadPoolExecutor(1))
+    bt.main(["G1", "--seeds", "0", *words.split()])
+    assert [json.loads(x)["truth"] for x in capsys.readouterr().out.splitlines()] == balls
+    bt.main(["G", "--to", "1", "--runs", "1", "-o", str(tmp_path), *words.split()])
+    ladders = json.loads((tmp_path / "balltests.json").read_text())["ladders"]
+    assert [x["levels"][0]["verdicts"][0]["truth"] for x in ladders] == balls
+    assert [x["truth"] for x in ladders] == [b.partition(":")[0] for b in balls]
 
 
 def test_a_levels_steps_are_pooled_over_its_runs_and_a_hubs_are_not_made_up():
