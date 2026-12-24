@@ -44,7 +44,6 @@ cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
 cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
 cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
 cbm-suite cmd cone-bound cbm-suite sh tools/rust-test.sh --release -p sp2-core
-calm-loss4 cmd cloud/calm-loss4 calm-loss4 sh review-scripts/calm/loss.sh 12 e81521d18
 calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
 rc4-emu cmd cloud/rcalm1-tools2 rc4-emu sh review-scripts/rcalm1/run.sh emu
 rc4-emu-main cmd cloud/rcalm1-main rc4-emu-main sh review-scripts/rcalm1/run.sh emu
