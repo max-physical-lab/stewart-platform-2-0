@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798142117-3of33, 10 parts
+ok  tests/test_session_ready.py 30.0 s 590 MB
+ok  tests/test_zerocheck_write.py 41.6 s 546 MB
+ok  tests/test_run_fault_emu.py 47.7 s 1558 MB
+ok  tests/test_read_path_emu.py 18.5 s 1061 MB
+ok  tests/test_lazy_imports.py 2.0 s 265 MB
+ok  tests/test_readiness_push.py 5.3 s 317 MB
+ok  tests/test_rtclient_telemetry_golden.py 3.7 s 310 MB
+cloudgreen: took 1798142117-10of33, 10 parts
+ok  tests/test_waiting_report.py 15.9 s 773 MB
+ok  tests/test_camera_owner.py 4.5 s 172 MB
+ok  tests/test_hold_takeover.py 56.6 s 1270 MB
+ok  tests/test_move_job_emu.py 144.0 s 1550 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 3 s: cloud/green-train-1228-d85821a80-1798142117-3of33
+ok  tests/test_config_ref_reboot_emu.py 45.9 s 868 MB
+ok  tests/test_fw_flash_cut.py 25.3 s 340 MB
+ok  tests/test_relabel_reach_emu.py 16.2 s 624 MB
+ok  tests/test_zerofix.py 7.3 s 492 MB
+ok  tests/test_enable_barrier.py 3.4 s 263 MB
+ok  tests/test_owner.py 2.4 s 265 MB
+cloudgreen: took 1798142117-33of33, 9 parts
+ok  lint 131.5 s 1987 MB
+ok  tests/test_reprobe.py 9.6 s 307 MB
+ok  tests/test_wiring_motion_emu.py 161.4 s 1854 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-10of33
+ok  tests/test_session_freed_emu.py 14.5 s 833 MB
+ok  tests/test_sim_stack_parity.py 47.2 s 927 MB
+ok  tests/test_follow_check_parity.py 9.0 s 250 MB
+ok  tests/test_fault_matrix_supply_emu.py 59.3 s 1072 MB
+ok  tests/test_rtclient_origin_row.py 4.3 s 332 MB
+ok  tests/test_rtclient_cone.py 3.8 s 320 MB
+ok  tests/test_host_switch.py 4.2 s 240 MB
+ok  tests/test_rtcore_contract.py 18.1 s 534 MB
+ok  tests/test_real_modes_emu.py 101.1 s 1116 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 3 s: cloud/green-train-1228-d85821a80-1798142117-33of33
+cloudgreen: the cores were 85 % busy, memory peaked at 3.3 GB
