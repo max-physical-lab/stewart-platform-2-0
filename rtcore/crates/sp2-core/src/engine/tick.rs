@@ -15,7 +15,6 @@ use crate::wire::{BoardState, QOK_ALL};
 use super::cmd::EngineCmd;
 use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, ModeKind, PoseFilter, TrajectoryStore};
-use super::region::TiltRegion;
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
     StatusSnapshot, solve_fk_seeded,
@@ -80,11 +79,9 @@ pub struct ControlEngine {
     pose_filter: PoseFilter,
     /// The chain of certified stream targets the pose filter moves along, and what is counted on it (`tube.rs`, #1539).
     tube: Tube,
-    /// The cone the host's stream is certified for, and the link time it holds to without a target (`REGION_IDLE_S`).
-    stream_region: Option<(TiltRegion, f64)>,
+    stream: stream::Stream,
     /// Where the last excursion of the filter from that chain began.
     tube_exit: Option<TubeExit>,
-    stream_expired: bool,
     /// The turn judge (`safety::turnjump`) and the sequence number of the last STATUS frame it judged.
     turns: TurnJudge,
     judged_seq: Option<u16>,
@@ -151,9 +148,8 @@ impl ControlEngine {
                 PoseFilter::with_spacing_window(least, greatest)
             },
             tube: Tube::new(),
-            stream_region: None,
+            stream: stream::Stream::default(),
             tube_exit: None,
-            stream_expired: false,
             turns: TurnJudge::new(),
             judged_seq: None,
             pending_relabel: None,
@@ -196,12 +192,12 @@ impl ControlEngine {
         match cmd {
             EngineCmd::Stop => {
                 self.trim.frozen = true;
-                self.stream_region = None;
+                self.stream.region = None;
                 self.brake_or_hold();
                 true
             }
             EngineCmd::Hold => {
-                self.stream_region = None;
+                self.stream.region = None;
                 self.brake_or_hold();
                 true
             }
@@ -220,8 +216,8 @@ impl ControlEngine {
                     return false;
                 }
                 self.trim.frozen = false;
-                self.stream_expired = false;
-                self.stream_region = None;
+                self.stream.expired = false;
+                self.stream.region = None;
                 self.mode = ControlMode::Trajectory {
                     start_t,
                     dt: self.traj.dt(),
@@ -247,7 +243,6 @@ impl ControlEngine {
                     return false;
                 }
                 self.trim.frozen = false;
-                self.stream_expired = false;
                 self.take_stream(expires_at);
                 self.mode = ControlMode::PoseStream {
                     target: pose,
@@ -256,7 +251,7 @@ impl ControlEngine {
                 true
             }
             EngineCmd::StreamRegion(region) => {
-                self.stream_region = region.map(|r| (r, self.last_t + stream::REGION_IDLE_S));
+                self.stream.region = region.map(|r| (r, self.last_t + stream::REGION_IDLE_S));
                 true
             }
             EngineCmd::SetCalZero(cal) => {
@@ -554,7 +549,7 @@ impl ControlEngine {
             q_read: status.map_or([f64::NAN; LEGS], |s| s.q_rad),
             unreachable: self.unreachable,
             lost_pose: self.lost_pose,
-            stream_expired: self.stream_expired,
+            stream_expired: self.stream.expired,
             tripped: self.tripped,
             resynced: self.resynced,
             trips: self.trips,
@@ -657,12 +652,7 @@ impl ControlEngine {
                 q
             }
             ControlMode::PoseStream { target, expires_at } => {
-                if !expires_at.is_finite() || link_t > expires_at {
-                    self.stream_expired = true;
-                    self.brake_pose_stream()
-                } else {
-                    self.follow_stream(&target)
-                }
+                self.follow_stream(link_t, &target, expires_at)
             }
         }
     }
