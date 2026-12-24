@@ -116,8 +116,8 @@ class Balance:
         )
         self.seen = None  # the last of them
         self.read_mm: float | None = None  # the ball radius the last one taken was read with
-        # a trial's meter: each frame that saw a ball, as (exposure s, where it was; None: the gate did not take it, where it was to be)
-        self.on_sight: Callable[[float, np.ndarray | None, np.ndarray], None] | None = None
+        # a trial's meter: each frame, as (exposure s, where the ball was; None: the gate did not take it, where it was to be, whether one was read)
+        self.on_sight: Callable[[float, np.ndarray | None, np.ndarray, bool], None] | None = None
         self.play: Play | None = None  # a ball test's program, played by the ticks
         self.end_by: float | None = None  # host s the plate goes to rest at the latest, once ending
         self.lean = np.zeros(2)  # mm/s², the ball's acceleration on a plate at `base`, as learnt (`_learn`)
@@ -220,16 +220,20 @@ class Balance:
         (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
             self.est.predict(f.t, ball_accel(_told(host, f.t) - self.level, self.k))
+        read = False
         if f.px is not None:
             if (at := host.belief(f.t)) is None:
                 host.unposed, host.unposed_s = host.unposed + 1, None
             else:
                 R, x, to = at
+                read = True
                 if to:
                     host.unposed, host.unposed_s = host.unposed + 1, abs(to)
                 f = self._read(
                     f, R, x, host.belief(f.t + to + 1e-6) if to else None
                 )  # (1 µs past that tick, however the sum is rounded)
+        if self.on_sight is not None:
+            self.on_sight(f.t, f.xy, self._goal(f.t), read)
         self.seen = f
         if self.log:
             self.frames.append(f)
@@ -244,13 +248,9 @@ class Balance:
         seen = self.gate.judge(f.t, xy, self.height(f, R, x, radius))
         if seen == "new":
             self.est.restart()
-        took = seen in ("track", "new")
-        if took:
-            self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
-        if self.on_sight is not None:
-            self.on_sight(f.t, self.ball[1] if took and self.ball is not None else None, self._goal(f.t))
-        if not took:
+        if seen not in ("track", "new"):
             return f
+        self.ball, self.read_mm = (f.t, np.asarray(xy, float)), radius
         other = xy if known is None else self.cam.backproject(f.px, known[0], known[1], radius)[:2]
         blur = float(((other - xy) ** 2).sum())
         self.est.correct(f.t, xy, blur)

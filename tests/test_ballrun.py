@@ -64,11 +64,16 @@ def test_a_ball_tests_tape_is_judged_again_from_its_own_sightings_and_program():
     t = np.arange(0.0, p.secs, 0.01)
     home, off = np.zeros((len(t), 2)), np.column_stack([np.where(t > 7.2, 130.0, 0.0), np.zeros_like(t)])
     meta = kept(p, np.column_stack([t, home]))
-    same = judged(meta, t + 100.0, home)
+    same = judged(meta, t + 100.0, home, 100.0)
     assert same["ok"] and same["said"] == same["hub_said"] == "G4 seed 3: passed" and same["start_s"] == 1.2
-    other = judged(meta, t + 100.0, off)  # (the camera read again says the ball was at the rail)
+    other = judged(meta, t + 100.0, off, 100.0)  # (the camera read again says the ball was at the rail)
     assert not other["ok"] and other["fail"]["at_s"] == pytest.approx(7.21, abs=0.02)
     assert other["fail"]["tilt_deg"] == 11.9 and "at the rail" in other["said"] and other["hub_said"].endswith("passed")
+    off[(t > 6.8) & (t < 7.1)] = np.nan  # (frames without the ball)
+    blind = judged(meta, t + 100.0, off, 100.0)
+    assert blind["fail"]["at_s"] == other["fail"]["at_s"] and blind["seen_pct"] < other["seen_pct"] == 100.0
+    some = (t <= 6.8) | (t >= 7.1)  # (no frames at all)
+    assert "frames in the 0.5 s to" in judged(meta, t[some] + 100.0, off[some], 100.0)["void"]
 
 
 def test_the_pushes_a_test_made_are_read_from_its_tape():
@@ -82,10 +87,10 @@ def test_the_pushes_a_test_made_are_read_from_its_tape():
         )
     sightings = np.column_stack([t, xy])
     meta = {**kept(p, sightings), "pushed": [list(x) for x in p.pushes]}
-    got = judged(meta, t + 100.0, xy)
+    got = judged(meta, t + 100.0, xy, 100.0)
     assert got["ok"] and [round(x["mm_s"], -1) for x in got["pushes"]] == [100] * 4, got
     del meta["pushed"]
-    assert "push 1 was not made" in judged(meta, t + 100.0, xy)["void"]
+    assert "push 1 was not made" in judged(meta, t + 100.0, xy, 100.0)["void"]
     line = {"type": "log", "what": "push", "t": 3.0, "fields": {"vx": 30.0, "vy": -40.0}}
     assert pushed([line, {**line, "what": "target"}]) == [(3.0, 50.0)]
 
@@ -97,7 +102,7 @@ def test_a_path_is_what_the_ball_of_its_tape_was_asked(tmp_path: Path):
     ball = p.path.at(t - 0.05)[0]
     ball[1200] += (0.0, 20.0)  # (one moment farther off than any other)
     meta = kept(p, np.column_stack([t, ball]))
-    got = judged(meta, t + 100.0, ball)
+    got = judged(meta, t + 100.0, ball, 100.0)
     assert got["ok"] and got["path"]["lag_ms"] == 50 and got["path"]["at_s"] == 12.0 and got["said"] == got["hub_said"]
     host = np.arange(98.0, 127.0, 0.01)  # (the start before the program, and the plate going level after it)
     goals = goals_of(meta, host, [])
@@ -135,7 +140,7 @@ def test_a_test_that_never_began_is_void_on_its_tape_too():
     p = program("G4", 3)
     t = np.arange(0.0, 3.0, 0.01)
     away = np.full((len(t), 2), 50.0)
-    got = judged(kept(p, np.column_stack([t, away]), None, "stopped"), t + 90.0, away)
+    got = judged(kept(p, np.column_stack([t, away]), None, "stopped"), t + 90.0, away, 100.0)
     assert got["void"] == "the run ended before its start: stopped" and not got["ok"]
 
 

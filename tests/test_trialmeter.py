@@ -1,6 +1,7 @@
 """host/safety/trialmeter.py: a trial's samples summarised and judged by its stage's checks. Pure: synthetic samples, no clock."""
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -174,6 +175,26 @@ def test_a_ball_tests_record_has_what_was_asked_what_was_seen_and_the_verdict():
     m.close(65.0)  # (the ball put down since: not the run's)
     cut = m.tested("stopped")
     assert cut is not None and cut["verdict"]["void"] == "the run ended after 8.0 of its 24 s: stopped"
+
+
+def test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void():
+    """Every frame counts, one without a ball and one the gate did not take too; without the camera's rate none does."""
+    p = program("G4", 0)
+
+    def got(fps: float | None, every: int) -> dict[str, Any]:
+        m = Meter(Trial("balance", "S2", 1.0, 50.0, START_S, test=p).begin(52.0), np.zeros(6), 12.0, fps)
+        for k in range(24 * 120):
+            if k % every == 0:
+                t = k / 120
+                read = not 6.7 < t < 6.85  # (0.15 s without a ball, then as long with one the gate does not take)
+                m.see(52.0 + t, None if 6.7 < t < 7.0 else (125.0 if t >= 7.0 else 0.0, 0.0), ball=read)
+        assert m.unread and all(6.85 <= at < 7.0 for at in m.unread)
+        kept = m.tested("done")
+        assert kept is not None
+        return kept["verdict"]
+
+    assert got(120.0, 1)["fail"]["why"] == got(None, 2)["fail"]["why"] == "rail"
+    assert "of 60 frames" in got(120.0, 2)["void"]
 
 
 def test_a_push_is_kept_on_the_tests_clock_and_judged():

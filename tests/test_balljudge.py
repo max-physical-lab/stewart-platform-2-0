@@ -293,6 +293,101 @@ def test_a_contact_counts_unless_the_camera_was_blind_on_the_way_to_it(gap, void
     assert (v["void"] is not None) is void and not v["ok"] and v["rail"]["contacts"] == 1
 
 
+def exposed(*holes: tuple[float, float], hz: float = 120.0) -> tuple[np.ndarray, float]:
+    """The frames of a camera that is to give 120 a second, gives `hz`, and none in `holes`."""
+    t = np.arange(0.0, 24.0, 1 / hz)
+    for a, b in holes:
+        t = t[(t <= a) | (t >= b)]
+    return t, 120.0
+
+
+def at_the_rail() -> tuple[Program, np.ndarray]:
+    p = program("G3", 0)
+    s = ball(p)
+    s[(s[:, 0] > 9.0) & (s[:, 0] < 9.5), 1:] = [125.0, 0.0]
+    return p, s
+
+
+@pytest.mark.parametrize(
+    ("camera", "void"),
+    [
+        (exposed(), None),
+        (exposed((8.6, 8.82)), "the camera gave 34 of 60 frames in the 0.5 s to 8.8 s"),
+        (exposed((8.6, 8.69)), None),  # a hole of less than 0.1 s
+        (exposed((8.2, 8.26), (8.5, 8.57)), "45 of 60 frames"),  # two of them within half a second miss more than that
+        (exposed((7.0, 7.4)), None),  # worked off by then
+        (exposed((9.02, 9.5)), None),  # what came after the contact
+        (exposed(hz=100.0), None),
+        (exposed(hz=51.0), "25 of 60 frames"),  # REAL, 12-25: thin all along
+    ],
+)
+def test_a_contact_after_too_few_frames_is_the_cameras(camera, void):
+    """#2000: a ball the law could not see for a moment counted against the law."""
+    p, s = at_the_rail()
+    v = judge(p, s, p.secs, camera=camera)
+    assert not v["ok"] and v["rail"]["contacts"] == 1 and ("fail" in v) is (void is None)
+    assert v["void"] is None if void is None else void in v["void"], v["void"]
+
+
+def test_a_contact_just_after_the_start_is_not_the_cameras():
+    """Its frames are counted from the start: none is due before it."""
+    p = program("G3", 0)
+    s = ball(p)
+    s[(s[:, 0] > 0.3) & (s[:, 0] < 0.8), 1:] = [125.0, 0.0]
+    assert judge(p, s, p.secs, camera=exposed())["fail"]["at_s"] == pytest.approx(0.3, abs=0.02)
+
+
+def test_a_frame_without_the_ball_is_a_frame():
+    """The ball was out of the view, not the camera gone."""
+    p, s = at_the_rail()
+    assert judge(p, blind(s, 8.6, 8.85), p.secs, camera=exposed())["fail"]["why"] == "rail"
+
+
+@pytest.mark.parametrize("hz", [30.0, 51.0])
+def test_a_run_that_passed_on_too_few_frames_has_passed(hz):
+    p = program("G2", 0)
+    assert judge(p, ball(p), p.secs, camera=exposed(hz=hz))["ok"]
+
+
+@pytest.mark.parametrize(
+    ("hole", "void"), [((6.1, 6.35), True), ((8.7, 8.95), True), ((5.6, 5.95), False), ((9.1, 9.35), False)]
+)
+def test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next(hole, void):
+    p = program("G2", 0)
+    s = ball(p)
+    s[(s[:, 0] > 7.9) & (s[:, 0] < 8.0), 1] += 12.0
+    v = judge(p, s, p.secs, camera=exposed(hole))
+    assert (v["void"] is not None) is void and (void or v["fail"]["at_s"] == 6.0), v
+
+
+def test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order():
+    p = program("H4", 1)
+    s, made = thrown(p, back=1.7)
+    at, after = made[0][0], p.targets[1][0]
+    for hole, void in (
+        ((at + 0.2, at + 0.45), True),
+        ((after + 0.1, after + 0.4), False),
+        ((at - 0.4, at - 0.1), False),
+    ):
+        v = judge(p, s, p.secs, pushed=made, camera=exposed(hole))
+        assert (v["void"] is not None) is void and (void or v["fail"]["why"] == "away"), (hole, v)
+    p = program(KICKED, 1)
+    assert p.path is not None
+    first, second = p.path.kicks[:2]
+    for hole, void in (((first.at + 1.0, first.at + 1.3), True), ((second.at + 0.1, second.at + 0.4), False)):
+        v = judge(p, knocked(p, back=1.8), p.secs, camera=exposed(hole))
+        assert (v["void"] is not None) is void and (void or v["fail"]["why"] == "away"), (hole, v)
+
+
+@pytest.mark.parametrize(("hole", "void"), [((11.2, 11.45), True), ((8.0, 8.3), False), ((12.3, 12.6), False)])
+def test_a_ball_off_its_path_is_the_cameras_only_just_before_it_was_farthest(hole, void):
+    p = program("F4", 0)
+    s = along(p)
+    s[(s[:, 0] > 12.0) & (s[:, 0] < 12.2), 1:] *= 1 - 50 / 60.0
+    v = judge(p, s, p.secs, camera=exposed(hole))
+    assert (v["void"] is not None) is void and (void or v["fail"]["why"] == "off"), v
+
+
 def test_a_run_cut_short_is_void_but_a_contact_before_the_cut_is_a_failure():
     p = program("G5", 0)
     s = ball(p)

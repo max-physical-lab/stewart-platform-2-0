@@ -5,7 +5,7 @@ It reads what the camera saw and nothing else, in this order:
 1. The rail (host/base/tracking.py rail_score): one contact is a dropped ball, and the run has failed whatever else it did.
 2. Void: neither passed nor failed. The camera had the ball for less than SEEN_MIN of the time (up to the contact, where there is one: a ball that
    ran off unseen is not a verdict on the law), the program did not run to its end or did not ask what the level is to ask (a push not made, or too
-   weak), or the ball never came to rest at the start.
+   weak), or the ball never came to rest at the start. A failure is void too when the camera gave too few frames in the stretch it is about (`_thin`).
 3. The mode's own marks (host/base/ballmarks.py). A program played to its end that missed one has failed, whatever ended the run after it; one that
    kept them all is void when something did (a fault while the ball is put down): the machine is what has to be looked at."""
 
@@ -22,7 +22,7 @@ from control.balltests import CENTRE, SEEN_MIN, START_S, Program
 
 from . import ballmarks, tracking
 
-BEFORE_S = 0.5  # s before a contact in which the data is asked what went wrong (a ball crosses half the plate in it)
+BEFORE_S = 0.5  # s before a contact in which the data is asked what went wrong (a ball crosses half the plate in it), and in which frames are counted
 AT_CAP = 0.95  # of the law's tilt cap: the tilt has no room left
 
 
@@ -36,11 +36,13 @@ def judge(
     pushed: ArrayLike = (),
     plate: ArrayLike = (),
     cap_deg: float | None = None,
+    camera: tuple[ArrayLike, float] | None = None,
 ) -> dict[str, Any]:
     """`seen`: [(t, x, y)] of each camera frame that had the ball (s from the program's start, mm on the plate); `secs`: how long the program ran;
     `ended`: "done", or why it was cut short; `started`: the ball came to rest at the start (False: `seen` and `secs` are the start's own); `pushed`:
-    [(t, vx, vy)] of each push made; `plate`: [(t, tilt asked, tilt off the asked)] deg; `cap_deg`: the law's tilt cap. `ok`: passed; `void`: why the
-    run is no verdict (None: it is one); `fail`: the first failure."""
+    [(t, vx, vy)] of each push made; `plate`: [(t, tilt asked, tilt off the asked)] deg; `cap_deg`: the law's tilt cap; `camera`: when each frame was
+    exposed, with the ball or without, and how many a second there should be (None: a simulated camera misses none). `ok`: passed; `void`: why the run is no
+    verdict (None: it is one); `fail`: the first failure."""
     s = np.asarray(seen, float).reshape(-1, 3)
     s = s[(s[:, 0] >= 0) & (s[:, 0] <= secs)]
     t, xy = s[:, 0], s[:, 1:]
@@ -61,13 +63,13 @@ def judge(
     if share < SEEN_MIN:
         out["void"] = f"the camera had the ball {100 * share:.0f} % of the time (needs {100 * SEEN_MIN:g} %)"
     elif rail["first_s"] is not None:
-        out["fail"] = _contact(p, t, xy, rail["first_s"], plate, cap_deg)
+        out |= _failed(p, _contact(p, t, xy, rail["first_s"], plate, cap_deg), camera)
     elif not played:
         out["void"] = f"the run ended after {secs:.1f} of its {p.secs:g} s: {ended}"
     elif asked.void is not None:
         out["void"] = asked.void
     elif missed := next((m for m in asked.marks if not m["ok"]), None):
-        out["fail"] = {k: v for k, v in missed.items() if k != "ok"}
+        out |= _failed(p, {k: v for k, v in missed.items() if k != "ok"}, camera)
     elif ended != "done":
         out["void"] = f"the program was played, then the run ended: {ended}"
     out["ok"] = out["void"] is None and "fail" not in out
@@ -107,6 +109,28 @@ def _seen(t: np.ndarray, until: float) -> float:
         return 1.0 if len(t) else 0.0
     gaps = np.diff(np.concatenate([[0.0], t[t <= until], [until]]))
     return 1.0 - float(gaps[gaps > tracking.BALL_GAP_S + 1e-9].sum()) / until
+
+
+def _failed(p: Program, fail: dict[str, Any], camera: tuple[ArrayLike, float] | None) -> dict[str, Any]:
+    """What the failure `fail` makes of the run: it has failed, or is void where the camera gave too few frames in the stretch the failure is about."""
+    thin = _thin(camera, *ballmarks.stretch(p, fail))
+    return {"fail": fail} if thin is None else {"void": thin}
+
+
+def _thin(camera: tuple[ArrayLike, float] | None, since: float, by: float) -> str | None:
+    """Why it is the camera that has to be looked at (None: it is not): the BEFORE_S within [since, by] s that miss the most frames, where that is more than
+    BALL_GAP_S of them: in one hole, or a few at a time."""
+    if camera is None:
+        return None
+    t, fps, since = np.sort(np.asarray(camera[0], float)), camera[1], max(since, 0.0)
+    ends = np.append(t[(t > since) & (t < by)], by)
+    starts = np.maximum(ends - BEFORE_S, since)
+    due = (ends - starts) * fps
+    got = np.searchsorted(t, ends, side="right") - np.searchsorted(t, starts, side="right")
+    k = int((due - got).argmax())
+    if due[k] - got[k] <= tracking.BALL_GAP_S * fps:
+        return None
+    return f"the camera gave {got[k]} of {due[k]:.0f} frames in the {ends[k] - starts[k]:.1f} s to {ends[k]:.1f} s"
 
 
 def _contact(
