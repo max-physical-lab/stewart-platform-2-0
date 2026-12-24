@@ -14,9 +14,10 @@ from host.safety.lastpose import Keeper
 from host.served.realsession import Session
 from host.session import machsel
 
-SCALE = float(
-    os.environ.get("SP2_EMU_SCALE", "0.25")
-)  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
+# Link s per wall s asked of every emulated session the tests open, the SIM hub's own rate. A loaded computer needs no lower one: link time
+# never passes the emulator's world (host/base/clock.py AHEAD), so a slow emulator holds the clock and no link-time budget runs out on it,
+# while a lower rate makes every test sleep the difference on any computer.
+SCALE = float(os.environ.get("SP2_EMU_SCALE", "1.0"))
 
 
 def powered(emu: dict) -> dict:
@@ -26,8 +27,8 @@ def powered(emu: dict) -> dict:
 
 
 def crude_session() -> Session:
-    """A cold emulator with the crude plant at scale 0.25, powered, not prepared: the caller closes it."""
-    return Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+    """A cold emulator with the crude plant at SCALE, powered, not prepared: the caller closes it."""
+    return Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
 
 
 def cold_fixture(name: str):

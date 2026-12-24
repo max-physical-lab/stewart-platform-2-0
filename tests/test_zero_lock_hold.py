@@ -25,7 +25,7 @@ from host.session import machsel
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from space.scene import home_pose
 from tests.calfixtures import write_cal_file
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 from tests.livestub import live_stub
 
 HOLD_MAX_S = (
@@ -118,7 +118,7 @@ def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     write_cal_file(tmp_path, monkeypatch)
     s = Session.open(
-        machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
+        machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
     )
     try:
         assert s.wait(("off", "stopped"), 30), s.status()

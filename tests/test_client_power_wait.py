@@ -4,7 +4,6 @@ fault of the same text is a new fault, said as a refusal, and a slow Enable that
 
 from __future__ import annotations
 
-import os
 import time
 from typing import cast
 
@@ -19,6 +18,7 @@ from host.session import machsel
 from host.session.policy import REAL_POLICY
 from tests import built
 from tests.waiting import first_value
+from tests.emufix import SCALE
 
 FAULT = "injected: a test fault"
 
@@ -102,7 +102,7 @@ def test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done()
     lease = Lease(REAL_POLICY)
     live = reallive.build(
         machsel.parse("emu"),
-        Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25")), camera="emu", powered=True),
+        Opening(SCALE, camera="emu", powered=True),
         out.append,
         lease,
     )

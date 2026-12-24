@@ -15,6 +15,7 @@ from host.rules.opening import Opening
 from host.served import realsession, realtwin, rtrun
 from host.session import machsel
 from host.session.ready import NotReady
+from tests.emufix import SCALE
 
 
 @pytest.fixture
@@ -64,7 +65,7 @@ def test_failed_opens_leave_nothing_alive(monkeypatch):
     monkeypatch.setattr(realsession, "await_ready", refuse)
     for _ in range(2):  # the first open settles the heap; the second is the hub's next relink try
         with pytest.raises(NotReady):
-            realsession.Session.opened(machsel.parse("emu"), Opening(scale=0.25))
+            realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
         assert heap.settled() and refs and _alive(refs) == []
         refs.clear()
 
@@ -72,7 +73,7 @@ def test_failed_opens_leave_nothing_alive(monkeypatch):
 @pytest.mark.usefixtures("server_heap")
 def test_a_closed_session_leaves_nothing_alive(monkeypatch):
     refs, _ = _spied(monkeypatch)
-    s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=0.25))
+    s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
     refs["session"] = weakref.ref(s)
     s.close()
     del s
@@ -96,13 +97,13 @@ def test_failed_opens_on_the_hubs_twin_build_it_once_and_leave_nothing_else_aliv
     twin = realtwin.Twin("golf")
     for _ in range(3):
         with pytest.raises(NotReady):
-            realsession.Session.opened(machsel.parse("emu"), Opening(scale=0.25), twin)
+            realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE), twin)
         assert (
             _alive({k: v for k, v in refs.items() if k != "plant"}) == []
         )  # (the twin's plant is the hub's: it stays)
     assert built == ["golf"] and twin.built is not None
     failing[0] = False
-    s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=0.25), twin)
+    s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE), twin)
     s.close()
     assert twin.built is not None  # (a session leaves a hub's twin to its owner)
     twin.close()

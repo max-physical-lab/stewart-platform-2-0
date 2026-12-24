@@ -23,9 +23,9 @@ from host.session.policy import REAL_POLICY
 from host.world.actions import BALL_KEYS
 from tests import built
 from tests.test_verbs_parity import example
+from tests.emufix import SCALE
 
 SELECTED_BY = ("*.py", "tests/fixtures/verbs.json")  # any handler can start refusing a field of its own row
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 PAGE = 7
 FIELD_REFUSAL = re.compile(
     r"\bunknown [\w, ]+ \(takes "
