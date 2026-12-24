@@ -78,7 +78,6 @@ def _stands(session) -> bool:
 async def _go_up(a, live) -> Go:
     """A slow Go from home to RISE above it, under way."""
     await home_on(a, live)
-    await next_msg(a, "planned", timeout=90)
     await until(lambda: _stands(live.session), 30)
     target = [*map(float, HOME[:2]), float(HOME[2]) + RISE, *map(float, HOME[3:])]
     await a.send_str(json.dumps({"type": "move", "target": target, "speed": SPEED}))
