@@ -1,0 +1,71 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:39:30.419+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.0 | stop first True | asked 3 ['none', 'the realtime daemon has not confirmed the calibrated zeros (they have just '] | trim frozen while held: True | Move planned over mm: 6.26 in s 1.13 | fastest crank deg/s held, moving: [0.5, 2.7] | enable to on 0.203 s | zeros sent, s after on: [-0.198] | cranks turned while held 2.5 s, deg: [0.0, -0.01, 0.0, -0.0, 0.01, -0.01] | by a 0.5 mm Move after, deg: [-0.26, -2.75, -0.26, 0.26, -0.27, 0.26] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:39:47.432+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.0 | stop first False | asked 3 ['none', 'the realtime daemon has not confirmed the calibrated zeros (they have just '] | trim frozen while held: False | Move planned over mm: 6.28 in s 1.14 | fastest crank deg/s held, moving: [0.5, 2.7] | enable to on 0.256 s | zeros sent, s after on: [-0.254] | cranks turned while held 2.5 s, deg: [0.0, -0.0, 0.0, 0.0, 0.0, -0.01] | by a 0.5 mm Move after, deg: [-0.23, -2.78, -0.22, 0.23, -0.22, 0.23] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:40:03.807+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.7 | stop first True | asked 16 ['none', 'the realtime daemon has not confirmed the calibrated zeros (they have just '] | trim frozen while held: True | Move planned over mm: 6.25 in s 1.13 | fastest crank deg/s held, moving: [0.5, 2.2] | enable to on 0.867 s | zeros sent, s after on: [-0.174] | cranks turned while held 2.5 s, deg: [-0.0, -0.0, 0.0, 0.0, -0.0, 0.0] | by a 0.5 mm Move after, deg: [-0.26, -2.74, -0.27, 0.25, -0.26, 0.25] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:40:20.744+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.7 | stop first False | asked 16 ['none', 'the realtime daemon has not confirmed the calibrated zeros (they have just '] | trim frozen while held: False | Move planned over mm: 6.29 in s 1.14 | fastest crank deg/s held, moving: [0.5, 2.6] | enable to on 0.864 s | zeros sent, s after on: [-0.176] | cranks turned while held 2.5 s, deg: [-0.0, 0.0, -0.0, -0.0, 0.0, -0.0] | by a 0.5 mm Move after, deg: [-0.23, -2.78, -0.22, 0.23, -0.23, 0.23] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:40:36.844+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 1.0 | stop first True | asked 21 ['none', 'the realtime daemon has not confirmed the calibrated zeros (they have just '] | trim frozen while held: True | Move planned over mm: 6.26 in s 1.13 | fastest crank deg/s held, moving: [0.5, 2.1] | enable to on 1.124 s | zeros sent, s after on: [-0.134] | cranks turned while held 2.5 s, deg: [-0.0, 0.0, 0.0, 0.0, 0.0, 0.0] | by a 0.5 mm Move after, deg: [-0.25, -2.74, -0.26, 0.26, -0.25, 0.27] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T21:40:54.589+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 1.0 | stop first False | asked 21 ['none', 'the realtime daemon has not confirmed the calibrated zeros (they have just '] | trim frozen while held: False | Move planned over mm: 6.27 in s 1.14 | fastest crank deg/s held, moving: [0.5, 2.6] | enable to on 1.123 s | zeros sent, s after on: [-0.13] | cranks turned while held 2.5 s, deg: [0.0, -0.01, 0.0, 0.0, 0.0, -0.0] | by a 0.5 mm Move after, deg: [-0.23, -2.77, -0.22, 0.23, -0.22, 0.23] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+___ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-True] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1981 ms (no request answered meanwhile)
+__ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-False] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1983 ms (no request answered meanwhile)
+___ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-True] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1950 ms (no request answered meanwhile)
+__ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-False] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1938 ms (no request answered meanwhile)
+___ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[1.0-True] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1991 ms (no request answered meanwhile)
+__ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[1.0-False] ___
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1932 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-True]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0-False]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-True]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7-False]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[1.0-True]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[1.0-False]
+6 passed, 12 deselected in 106.41s (0:01:46)
