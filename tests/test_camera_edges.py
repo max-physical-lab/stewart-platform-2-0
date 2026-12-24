@@ -6,11 +6,14 @@ from __future__ import annotations
 import time
 from typing import Any, cast
 
-from host.served import realsensor
+import pytest
+
+from host.served import realmodes, realsensor
 from host.served.realsensor import RealSensor
 from host.session.host import Hold as HoldMode
 from tests.camdfake import Camd, frames, lazy, silent_after, until
-from tests.test_camera_life import BROKE, Hub
+from tests.test_balance_start import _refuse, _with_camera
+from tests.test_camera_life import BROKE, Hub, readers
 
 
 def _sensor(camd: Camd) -> RealSensor:
@@ -80,12 +83,25 @@ def test_an_open_that_failed_is_not_the_next_ones_answer():
     rs.close()
 
 
-def test_a_closed_session_keeps_no_look():
-    rs = _sensor(Camd())
+def test_a_closed_session_keeps_no_look_and_no_connection():
+    camd = Camd()
+    rs = _sensor(camd)
     rs.linger(rs.hold(run=False))
+    assert rs.sensor.wait(1)
     timer = rs.lingering[0]
     rs.close()
     assert rs.lingering is None and timer.finished.is_set() and rs.sensor.wants == 0
+    assert until(lambda: not readers() and camd.subscribers == 0)
+
+
+def test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera(monkeypatch):
+    """The command is refused, the trial it installed balances on: with its camera let go it would do so blind, and with no reason to end."""
+    live, cam = _with_camera(monkeypatch)
+    live.session.log.add = _refuse("the disk is full")
+    with pytest.raises(ValueError, match="the disk is full"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.session.host.mode is not None and live.trials.camera is not None
+    assert "release" not in cam.events
 
 
 def test_the_loss_stops_the_mode_at_the_tick_that_sees_it_with_a_second_run_waiting(monkeypatch):

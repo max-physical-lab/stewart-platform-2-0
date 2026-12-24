@@ -121,7 +121,8 @@ if __name__ == "__main__":
         print(len(MUTANTS), "apply")
         sys.exit()
     i, k = map(int, sys.argv[1].split("/"))
-    mine = [MUTANTS[0], *MUTANTS[1:][i - 1 :: k]]
+    only = os.environ.get("CRL_ONLY", "").split("|")
+    mine = [MUTANTS[0], *[m for m in MUTANTS[1:] if any(o in m[0] for o in only)][i - 1 :: k]]
     with ThreadPoolExecutor(4) as ex:
         for line in ex.map(one, mine):
             print(line, flush=True)

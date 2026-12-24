@@ -179,7 +179,7 @@ def test_the_reason_is_one_in_the_log_the_verdict_and_the_word_to_the_pages(monk
     with Hub(Camd(), monkeypatch) as hub:
         assert hub.trial(1) is None
         hub.camd.drop()
-        assert until(lambda: bool(hub.ends))
+        assert until(lambda: bool(hub.ends) and len(hub.rows) == 2 and bool(hub.said))  # (the verdict's thread and the watchdog's word: either first)
         why = f"the camera stopped: {BROKE}"
         assert hub.ends == [(1, why)] and hub.rows == [("camera_fault", {"why": BROKE}), ("watchdog_hold", {"why": why})]
         assert [m["message"] for m in hub.said if m.get("type") == "error"] == [f"holding: {why}"]
