@@ -111,6 +111,50 @@ static void a_leg_whose_read_was_old_at_the_fault_is_said_to_keep_its_command(vo
     CHECK(d->end == DE_CAP && d->hold == DH_READ_TOO_OLD);
 }
 
+/* a position read still out at the fault is not the diagnosis' first register: nothing was asked, whatever is out when the cap comes */
+static void a_position_read_still_out_at_the_fault_is_not_a_register_asked(void) {
+    fault(NULL, 0);
+    const fw_diagrec *d = &w.f.dg;
+    const fw_leg *l = &w.f.leg[LEG];
+    ud_run(&w, &b, w.now + FW_DIAG_CAP + 0.01);
+    b.d[LEG].hold31 = true;
+    w.f.state = FW_ON; /* the next fault, on the same boot */
+    for (int k = 0; k < 60 && (isnan(l->asked) || l->req_kind != RQ_POS); k++) ud_run(&w, &b, w.now + 1e-3);
+    CHECK(!isnan(l->asked) && l->req_kind == RQ_POS);
+    fw_fail_defer(&w.f, "leg 2: a test cause", LEG);
+    ud_run(&w, &b, w.now + FW_DIAG_CAP + 0.01);
+    CHECK(d->n == 2 && d->end == DE_CAP);
+    for (int k = 0; k < DG_END - 1; k++) CHECK(isnan(d->rd[k].asked) && !answered(&d->rd[k]));
+}
+
+/* the command is a crank angle: the same one for a drive that turns the other way (its F5 target is of the other sign) */
+static void the_command_is_a_crank_angle_whichever_way_the_drive_turns(void) {
+    fault(NULL, 0);
+    double was = w.f.dg.cmd;
+    w.f.cfg.sign[LEG] = -w.f.cfg.sign[LEG];
+    w.f.leg[LEG].target = -w.f.leg[LEG].target;
+    fw_diag_open(&w.f, LEG);
+    CHECK(was > 1.0 && fabs(w.f.dg.cmd - was) < 1e-9);
+}
+
+/* what the scripted drive cannot show (it answers in the instant it is asked, and stands at 0): a reply keeps its own two times, the read angle is in degrees, and
+ * 0x35's angle is in the whole turn the leg is in, not in the nearest one */
+static void a_reply_keeps_its_two_times_and_the_turn_the_leg_is_in(void) {
+    fault(NULL, 0);
+    const fw_diagrec *d = &w.f.dg;
+    fw_leg *l = &w.f.leg[LEG];
+    double turn = 360.0 / w.f.cfg.ratio, at = 1.8 * turn; /* past the half of its turn */
+    l->q = at * (M_PI / 180.0);
+    fw_diag_open(&w.f, LEG);
+    CHECK(fabs(d->read - at) < 1e-9);
+    fw_reply err = {.code = 0x39, .dlc = 6, .crc_ok = true}, abs = {.code = 0x35, .dlc = 8, .crc_ok = true, .val = llround(0.8 * FW_ABS_AXIS)};
+    l->ask_t = w.now + 0.001;
+    fw_boot_done(&w.f, LEG, RQ_ERR, &err, w.now + 0.002);
+    fw_boot_done(&w.f, LEG, RQ_DORIGIN, &abs, w.now + 0.003);
+    CHECK(d->rd[0].asked == w.now + 0.001 && d->rd[0].answered == w.now + 0.002);
+    CHECK(fabs(d->origin - at) < 0.01);
+}
+
 /* ---- the sending ---- */
 static int fdiags(void) { /* the FDIAG frames written since the last call, each one checked against the record */
     uint8_t want[FW_WIRE_OUT];
@@ -160,6 +204,7 @@ static void the_app_sends_a_diagnosis_when_it_is_over_and_the_port_takes_it(void
 }
 
 static void the_app_sends_it_again_once_a_second_while_the_fault_stands(void) {
+    CHECK(fabs(FW_DIAG_AGAIN * FW_HEALTH_TICKS * FW_TICK - 1.0) < 1e-9); /* (the second itself: the counts below are in the constant's own units) */
     ua_start(FW_RESET_POWER, false);
     r.a.core.state = FW_FAULT;
     record(1, DE_CAP);
@@ -237,6 +282,9 @@ void ut_diag_record(void) {
     an_unanswered_register_is_told_from_one_that_was_never_sent();
     what_cut_it_short_and_what_became_of_the_leg();
     a_leg_whose_read_was_old_at_the_fault_is_said_to_keep_its_command();
+    a_position_read_still_out_at_the_fault_is_not_a_register_asked();
+    the_command_is_a_crank_angle_whichever_way_the_drive_turns();
+    a_reply_keeps_its_two_times_and_the_turn_the_leg_is_in();
     the_app_sends_a_diagnosis_when_it_is_over_and_the_port_takes_it();
     the_app_sends_it_again_once_a_second_while_the_fault_stands();
     a_diagnosis_whose_fault_was_left_before_it_went_up_goes_up_once();

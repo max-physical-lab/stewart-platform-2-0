@@ -1,6 +1,7 @@
 """host/rtclient/machine.py: the daemon's steady-CONFIG outcomes (`config_reply`) and any event this host does not know are logged,
 never dropped (#1278, rule 13)."""
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -59,6 +60,12 @@ def test_an_aux_line_without_a_seq_is_logged_as_malformed_and_never_fed_to_the_l
     m.handle_event({"event": "aux_line", "seq": "3", "text": "pong 2"})
     assert [e["fields"] for e in log.events("aux_malformed")] == [["event", "text"], ["event", "seq", "text"]]
     assert fed == []
+
+
+def test_a_follow_diagnosis_reaches_the_link_log():
+    log, m = _machine()
+    m.handle_event(json.loads((Path(__file__).parent / "fixtures" / "ipc_follow_diag_event.json").read_text()))
+    assert [(e["n"], e["leg"]) for e in log.events("follow_diag")] == [(2, 4)] and not log.events("rt_event_unknown")
 
 
 def test_a_steady_config_outcome_is_logged_with_its_seq_and_text():
