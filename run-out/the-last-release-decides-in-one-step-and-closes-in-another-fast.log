@@ -1,0 +1,21 @@
+.....F
+=================================== FAILURES ===================================
+________ test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera ________
+
+    def test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera():
+        camd = Camd()
+        s = lazy(camd)
+        s.acquire()
+        assert until(lambda: s.phase == "live")
+        s.lock = cast(Any, Then(s.lock, threading.current_thread().name, s.acquire))
+        s.release()
+>       assert served(s) and s.wants == 1 and camd.opened == 2, (s.phase, s.wants, camd.opened)
+E       AssertionError: ('idle', 1, 1)
+E       assert (False)
+E        +  where False = served(<vision.remote.RemoteSensor object at 0x7f5d80ecd0f0>)
+
+tests/test_camera_hold.py:219: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 passed, 1 deselected in 9.21s

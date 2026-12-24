@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: survived
+  a new connection's age is counted from the old one's last frame | fast: survived | emu: survived | mine: survived
+  the last release decides in one step and closes in another | fast: KILLED by 'tests/test_camera_hold.py::test_a_holder_that_comes_as_the_last_one_lets_go_gets_a_camera'
+  a new connection is live before its first frame (both) | fast: survived | emu: survived | mine: KILLED by 'tests/test_camera_edges.py::test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame'
+  the loss of the camera ends the trial with no reason | fast: KILLED by 'tests/test_camera_hold.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]'
