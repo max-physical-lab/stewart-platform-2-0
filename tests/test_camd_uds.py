@@ -46,7 +46,7 @@ def sock(tmp_path, monkeypatch):
     d.src.close()
 
 
-def subscribe(path: str):
+def subscribe(path: str, f: float | str = 650.0):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(5)
     s.connect(path)
@@ -56,7 +56,7 @@ def subscribe(path: str):
                 "op": "subscribe",
                 "head": "ball",
                 "spec": {},
-                "f": 650.0,
+                "f": f,
                 "center": [640, 480],
                 "stamp_lag": 0.0,
                 "queue": 16,
@@ -111,6 +111,21 @@ def test_subscribe_streams_frames_with_monotonic_stamps(sock):
     assert d.profile == "ball"
     rd.close()
     s.close()
+
+
+def test_the_ball_stream_stays_while_anybody_reads_it_and_goes_with_the_last_one(sock):
+    """One of the three asks for what camd cannot read (its answer is an error): it holds nothing."""
+    d, path = sock
+    (one, rd1), (two, rd2) = subscribe(path), subscribe(path)
+    assert json.loads(rd1.readline())["op"] == json.loads(rd2.readline())["op"] == "ok"
+    bad, rd3 = subscribe(path, f="none")
+    assert json.loads(rd3.readline())["op"] == "error"
+    rd1.close()
+    one.close()
+    assert holds_within(lambda: len(d.taps) == 2) and d.profile == "ball"  # (the board head's tap, and the one left)
+    for end in (rd2, two, rd3, bad):
+        end.close()
+    assert holds_within(lambda: d.profile == "board" and len(d.taps) == 1)
 
 
 def seconds(caplog) -> list[dict]:
