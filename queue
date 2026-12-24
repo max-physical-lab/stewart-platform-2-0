@@ -243,6 +243,7 @@ tsl-r6 cmd cloud/tsl-read tsl-r6 export SP2_NO_JOBDESK='cloud session: no jobdes
 ck-suite cmd cone-bound ck-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
 ck-lint cmd cone-bound ck-lint SP2_LINT_KEEP_GOING=1 npm run lint
 ck-py cmd cone-bound ck-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_host_switch.py tests/test_accel_bound.py tests/test_stop_trim_freeze_writes.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py tests/test_pathlimits.py tests/test_repo_rules.py
+cbm-h7 cmd cloud/cbm-probe cbm-h7 sh review/cbm/cbm.sh here hunt next 120 7; PIV=-22.0546 CAP=23.61 ./review/cbm/target/release/hunt next 120 8
 cbm-bound cmd cloud/cbm-probe cbm-bound sh review/cbm/cbm.sh here bound
 cbm-h1 cmd cloud/cbm-probe cbm-h1 sh review/cbm/cbm.sh here hunt far 100 1; ./review/cbm/target/release/hunt play 100 1
 cbm-mh0 cmd cloud/cbm-probe cbm-mh0 python3 review/cbm/mutants.py run hand 0 4
