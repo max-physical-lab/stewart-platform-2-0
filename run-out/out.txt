@@ -1,0 +1,159 @@
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 26, in go
+    async with emu_server(booted=True, camera="emu") as (c, hub, live):
+               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 270, in emu_server
+    async with _served(app, dark, hello_s) as got:
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 329, in _served
+    await next_msg(ws, "hello", hello_s)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 98, in next_msg
+    raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+AssertionError: no hello  within 120 s; the event loop's longest stall: 0.4 s
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 26, in go
+    async with emu_server(booted=True, camera="emu") as (c, hub, live):
+               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 270, in emu_server
+    async with _served(app, dark, hello_s) as got:
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 329, in _served
+    await next_msg(ws, "hello", hello_s)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 98, in next_msg
+    raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+AssertionError: no hello  within 120 s; the event loop's longest stall: 0.4 s
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 26, in go
+    async with emu_server(booted=True, camera="emu") as (c, hub, live):
+               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 270, in emu_server
+    async with _served(app, dark, hello_s) as got:
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 329, in _served
+    await next_msg(ws, "hello", hello_s)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 98, in next_msg
+    raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+AssertionError: no hello  within 120 s; the event loop's longest stall: 0.4 s
+  File "/home/user/stewart-platform-2-0/tests/waiting.py", line 59, in patient
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/review-scripts/crp/tilt.py", line 26, in go
+    async with emu_server(booted=True, camera="emu") as (c, hub, live):
+               ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 270, in emu_server
+    async with _served(app, dark, hello_s) as got:
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/contextlib.py", line 214, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 329, in _served
+    await next_msg(ws, "hello", hello_s)
+  File "/home/user/stewart-platform-2-0/tests/realws.py", line 98, in next_msg
+    raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s{heard()}") from None
+AssertionError: no hello  within 120 s; the event loop's longest stall: 0.5 s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:57:02.592+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+== silent, lost 1.5 s after it saw the ball, 1.5 s into the trial: ms after the last frame: fault 507, mode stopped 507, trial over 507
+   +0.00 s: tilt commanded  1.09 deg, mode Balance  ball at [-3.7, 0.1] mm from the centre 4
+   +0.10 s: tilt commanded  0.22 deg, mode Balance  ball at [-4.1, -0.0] mm from the centre 4
+   +0.30 s: tilt commanded  1.42 deg, mode Balance  ball at [-4.6, -0.0] mm from the centre 5
+   +0.45 s: tilt commanded  1.18 deg, mode Balance  ball at [-4.4, -0.1] mm from the centre 4
+   +0.50 s: tilt commanded  1.07 deg, mode Brake    ball at [-4.5, -0.1] mm from the centre 5
+   +0.55 s: tilt commanded  1.06 deg, mode Brake    ball at [-4.5, -0.0] mm from the centre 4
+   +0.60 s: tilt commanded  1.06 deg, mode Brake    ball at [-4.4, -0.1] mm from the centre 4
+   +1.00 s: tilt commanded  1.06 deg, mode Brake    ball at [-4.6, 0.2] mm from the centre 5
+   +1.50 s: tilt commanded  1.06 deg, mode Brake    ball at [-4.6, 0.2] mm from the centre 5
+   +2.00 s: tilt commanded  1.06 deg, mode Brake    ball at [-4.4, -0.0] mm from the centre 4
+   +3.00 s: tilt commanded  1.06 deg, mode Brake    ball at [-4.4, -0.1] mm from the centre 4
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== quiet, lost 1.5 s after it saw the ball, 1.5 s into the trial: ms after the last frame: fault 5004, mode stopped 5004, trial over 5004
+   +0.00 s: tilt commanded  1.32 deg, mode Balance  ball at [-3.1, 0.1] mm from the centre 3
+   +0.10 s: tilt commanded  0.19 deg, mode Balance  ball at [-4.1, -0.0] mm from the centre 4
+   +0.30 s: tilt commanded  1.38 deg, mode Balance  ball at [-4.5, -0.0] mm from the centre 4
+   +0.45 s: tilt commanded  1.32 deg, mode Balance  ball at [-4.7, 0.1] mm from the centre 5
+   +0.50 s: tilt commanded  1.15 deg, mode Balance  ball at [-4.7, 0.0] mm from the centre 5
+   +0.55 s: tilt commanded  0.96 deg, mode Balance  ball at [-4.4, -0.1] mm from the centre 4
+   +0.60 s: tilt commanded  0.77 deg, mode Balance  ball at [-4.5, 0.0] mm from the centre 4
+   +1.00 s: tilt commanded  0.43 deg, mode Balance  ball at [-4.3, -0.1] mm from the centre 4
+   +1.50 s: tilt commanded  0.43 deg, mode Balance  ball at [-4.5, -0.1] mm from the centre 5
+   +2.00 s: tilt commanded  0.43 deg, mode Balance  ball at [-4.3, 0.0] mm from the centre 4
+   +3.00 s: tilt commanded  0.43 deg, mode Balance  ball at [-4.3, 0.0] mm from the centre 4
+   +4.00 s: tilt commanded  0.43 deg, mode Balance  ball at [-4.1, -0.0] mm from the centre 4
+   +5.00 s: tilt commanded  0.43 deg, mode Hold     ball at [-4.4, 0.2] mm from the centre 4
+   +6.00 s: tilt commanded  0.43 deg, mode Hold     ball at [-4.2, -0.0] mm from the centre 4
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== quiet, lost 0.4 s after it saw the ball, 0.4 s into the trial: ms after the last frame: fault 5005, mode stopped 5005, trial over 5005
+   +0.00 s: tilt commanded  0.00 deg, mode Balance  ball at [64.9, 0.2] mm from the centre 65
+   +0.10 s: tilt commanded  0.00 deg, mode Balance  ball at [65.5, -0.1] mm from the centre 66
+   +0.30 s: tilt commanded  3.47 deg, mode Balance  ball at [64.6, -0.2] mm from the centre 65
+   +0.45 s: tilt commanded  3.58 deg, mode Balance  ball at [63.2, -0.4] mm from the centre 63
+   +0.50 s: tilt commanded  2.69 deg, mode Balance  ball at [61.8, -0.5] mm from the centre 62
+   +0.55 s: tilt commanded  2.09 deg, mode Balance  ball at [60.0, -0.7] mm from the centre 60
+   +0.60 s: tilt commanded  1.58 deg, mode Balance  ball at [57.7, -1.0] mm from the centre 58
+   +1.00 s: tilt commanded  0.04 deg, mode Balance  ball at [42.4, -3.3] mm from the centre 43
+   +1.50 s: tilt commanded  0.04 deg, mode Balance  ball at [39.7, -3.8] mm from the centre 40
+   +2.00 s: tilt commanded  0.04 deg, mode Balance  ball at [40.0, -3.8] mm from the centre 40
+   +3.00 s: tilt commanded  0.04 deg, mode Balance  ball at [39.8, -3.7] mm from the centre 40
+   +4.00 s: tilt commanded  0.04 deg, mode Balance  ball at [39.9, -3.8] mm from the centre 40
+   +5.00 s: tilt commanded  0.04 deg, mode Hold     ball at [39.7, -3.8] mm from the centre 40
+   +6.00 s: tilt commanded  0.04 deg, mode Hold     ball at [39.9, -3.7] mm from the centre 40
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the lamp read 0 with 1 asked last: sent again
+== quiet, lost 0.8 s after it saw the ball, 0.8 s into the trial: ms after the last frame: fault 5005, mode stopped 5005, trial over 5005
+   +0.00 s: tilt commanded  6.46 deg, mode Balance  ball at [62.7, -0.1] mm from the centre 63
+   +0.10 s: tilt commanded  7.44 deg, mode Balance  ball at [55.3, 0.0] mm from the centre 55
+   +0.30 s: tilt commanded  1.80 deg, mode Balance  ball at [26.6, 0.4] mm from the centre 27
+   +0.45 s: tilt commanded  2.38 deg, mode Balance  ball at [1.6, 0.7] mm from the centre 2
+   +0.50 s: tilt commanded  2.99 deg, mode Balance  ball at [-5.4, 0.8] mm from the centre 5
+   +0.55 s: tilt commanded  2.96 deg, mode Balance  ball at [-10.7, 1.0] mm from the centre 11
+   +0.60 s: tilt commanded  2.61 deg, mode Balance  ball at [-16.3, 1.3] mm from the centre 16
+   +1.00 s: tilt commanded  0.30 deg, mode Balance  ball at [-34.5, 2.6] mm from the centre 35
+   +1.50 s: tilt commanded  0.41 deg, mode Balance  ball at [-35.4, 2.5] mm from the centre 35
+   +2.00 s: tilt commanded  0.41 deg, mode Balance  ball at [-35.3, 2.6] mm from the centre 35
+   +3.00 s: tilt commanded  0.41 deg, mode Balance  ball at [-35.5, 2.6] mm from the centre 36
+   +4.00 s: tilt commanded  0.41 deg, mode Balance  ball at [-35.5, 2.5] mm from the centre 36
+   +5.00 s: tilt commanded  0.41 deg, mode Hold     ball at [-35.4, 2.5] mm from the centre 35
+   +6.00 s: tilt commanded  0.41 deg, mode Hold     ball at [-35.3, 2.6] mm from the centre 35
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
