@@ -267,6 +267,17 @@ class TwoKF(BallKF):
         return st
 
 
+class Known(TwoKF):
+    """Told the ball's true resistance and gain: the most any estimate of them could give."""
+
+    def __init__(self, k, ball):
+        self.true = G / (1 + ball.k) * ball.roll / ball.radius, (1 + k) / (1 + ball.k) - 1
+        super().__init__(k)
+
+    def _forget_roll(self): super()._forget_roll(); self.roll, self.gain = self.true
+    def _learn_roll(self, x, dt): pass
+
+
 class GainLaw(Balancer):
     """The path law for a ball that accelerates (1 + gain) times as much as thought."""
 
@@ -303,8 +314,8 @@ def fly(j: dict) -> dict:
     latency, noise = float(rng0.uniform(10, 40)) / 1000, float(rng0.uniform(0.2, 1.0)) / M["px_mm"]
     ball = truth_of(j["truth"], seed); Pm, waves = params(ball, 3e-4)
     est_kind = way.get("est", "law")
-    kf = {"law": BallKF, "two": TwoKF, "none": lambda k: BallKF(k, KFSpec(roll_max=0.0))}[est_kind]
-    law = (GainLaw if est_kind == "two" else Balancer)(B.k, M["c"], M["cone"], ControlSpec(), lag=way.get("tell", M["lag"]))
+    kf = {"law": BallKF, "two": TwoKF, "none": lambda k: BallKF(k, KFSpec(roll_max=0.0)), "known": lambda k: Known(k, ball)}[est_kind]
+    law = (GainLaw if est_kind in ("two", "known") else Balancer)(B.k, M["c"], M["cone"], ControlSpec(), lag=way.get("tell", M["lag"]))
     law.shape(M["limits"].omega, M["limits"].w_cap); law.limits = M["limits"]
     est = kf(B.k); trap, N = j.get("trap"), j["laps"]
     draw = random.Random(f"{j['path']}/{seed}"); turn = draw.uniform(0, 2 * math.pi); r2 = np.random.default_rng([seed, 31])
