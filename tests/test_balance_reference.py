@@ -1,5 +1,5 @@
-"""control/reference.py Path and control/balancer.py set_reference: the path's derivatives, its start, its limits, and that the feedforward
-makes a ball follow a sinusoid (an ideal plate: the ball's accel is the law's own state)."""
+"""control/reference.py Path and control/balancer.py set_path: a path's derivatives, its start and end at rest, its limits, and the law that follows it and
+leaves it (an ideal plate: the ball's acceleration is the law's own state)."""
 
 import inspect
 import math
@@ -8,107 +8,252 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
-from control.reference import Infeasible, Path, check
+from control.reference import SHAPES, Infeasible, Path, check, path
 from core.angle import DEG
 from core.units import G_MM
-from evals.scenarios import track
 
 PIVOT = (0.0, 0.0, 60.0)
+CAPS = {"a_cap": 1369.0, "w_cap": 12000.0}
 
 
-@pytest.mark.parametrize("shape", ["circle", "figure8"])
-def test_the_path_derivatives_are_those_of_its_position(shape):
-    P = Path(shape, 40.0, 2.5, 2.5)
-    h = 1e-5
-    for t in np.linspace(0.05, 6.0, 120):
-        _, v, a, j = P.at(t)
-        rp, vp, ap, _ = P.at(t + h)
-        rm, vm, am, _ = P.at(t - h)
-        assert np.abs((rp - rm) / (2 * h) - v).max() < 1e-4
-        assert np.abs((vp - vm) / (2 * h) - a).max() < 1e-3
-        assert np.abs((ap - am) / (2 * h) - j).max() < 1e-2
+def of(
+    shape: str = "circle", size: float = 40.0, lap: float = 2.5, ramp: float = 2.5, duration: float = 9.0, **kw
+) -> Path:
+    return path(shape, size, lap, ramp, duration, **kw)
 
 
-@pytest.mark.parametrize("shape", ["circle", "figure8"])
-def test_the_path_starts_at_rest_on_the_centre_and_repeats_after_the_ramp(shape):
-    P = Path(shape, 40.0, 2.0, 2.0)
-    for d in P.at(0.0):
-        assert not d.any()  # r, ṙ, r̈, r⃛ all zero at the start (the smoother-step's three zero-ends)
-    for t in (2.5, 3.1, 4.7):
-        for x, y in zip(P.at(t), P.at(t + 2.0), strict=True):
-            assert np.allclose(x, y, atol=1e-9)
+@pytest.mark.parametrize("shape", list(SHAPES))
+def test_a_paths_speed_and_acceleration_are_those_of_its_position(shape):
+    p, h = of(shape, seed=3, turn=0.7), 1e-5
+    t = np.linspace(0.05, 8.95, 200)  # growing, at its size and shrinking
+    (r, v, a), (rp, vp, _), (rm, vm, _) = p.at(t), p.at(t + h), p.at(t - h)
+    assert np.abs((rp - rm) / (2 * h) - v).max() < 1e-4 and np.abs((vp - vm) / (2 * h) - a).max() < 1e-3
+    for i in (
+        0,
+        77,
+        199,
+    ):  # one time alone is as in an array (but for the last bits: Linux's matrix library adds up one row in another order than many)
+        assert all(
+            np.allclose(one, many[i], rtol=0, atol=1e-9) for one, many in zip(p.at(t[i]), (r, v, a), strict=True)
+        )
 
 
-def test_check_refuses_a_path_the_plate_cannot_follow_and_names_the_limit():
-    ok = check(Path("circle", 40.0, 2.5, 2.5), a_cap=1369.0, w_cap=12000.0)
-    steady = (2 * math.pi / 2.5) ** 2 * 40.0  # ω²R, the centripetal accel of the full-size circle
-    assert steady <= ok["accel"] <= 1.25 * steady  # the peak is the ramp's, a little above it
-    with pytest.raises(Infeasible, match="peak accel .* > 1369 .*tilt cap"):
-        check(Path("circle", 60.0, 1.0, 1.0), a_cap=1369.0, w_cap=12000.0)
-    with pytest.raises(Infeasible, match="reach"):
-        check(Path("circle", 105.0, 4.0, 4.0), a_cap=1e9, w_cap=1e9, reach=104.0)
-    with pytest.raises(ValueError, match="shape"):
-        Path("square", 40.0, 2.0, 2.0)
+@pytest.mark.parametrize("shape", list(SHAPES))
+def test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk(shape):
+    p = of(shape, seed=3)
+    for t in (-1.0, 0.0, 9.0, 12.0):
+        assert not any(x.any() for x in p.at(t))
+    t = np.arange(-0.1, 9.1, 1e-3)
+    jerk = np.gradient(p.at(t)[2], 1e-3, axis=0)
+    assert np.hypot(*np.diff(jerk, axis=0).T).max() < 0.02 * np.hypot(*jerk.T).max()
 
 
-def _law(k: float) -> Balancer:
+def test_the_shapes_are_what_they_are_called_and_their_size_is_the_farthest_they_go():
+    t = np.linspace(2.5, 5.0, 401)  # a lap at the full size
+    th = 2 * math.pi * t / 2.5
+    assert np.allclose(of("circle").at(t)[0], 40 * np.stack([np.cos(th), np.sin(th)], -1), atol=1e-3)
+    assert np.allclose(of("figure8").at(t)[0], 40 * np.stack([np.sin(th), np.sin(2 * th) / 2], -1), atol=1e-3)
+    for shape in SHAPES:
+        assert np.hypot(*of(shape, seed=5).at(t)[0].T).max() == pytest.approx(40.0, abs=0.01)
+    assert of("irregular", seed=5) == of("irregular", seed=5) != of("irregular", seed=6)
+
+
+def test_a_turned_path_is_the_same_path_turned():
+    t = np.linspace(0.0, 9.0, 300)
+    turn = np.array([[0.0, 1.0], [-1.0, 0.0]])  # (rows: a quarter turn to the left)
+    for a, b in zip(of("figure8").at(t), of("figure8", turn=math.pi / 2).at(t), strict=True):
+        assert np.allclose(a @ turn, b, atol=1e-2)
+
+
+@pytest.mark.parametrize(
+    ("bad", "match"),
+    [
+        ({"shape": "square"}, "one of circle"),
+        ({"lap": 0.0}, "lap"),
+        ({"ramp": 4.6}, "half"),
+        ({"ramp": 0.0}, "ramp"),
+        ({"size": math.nan}, "finite"),
+        ({"duration": math.inf}, "finite"),
+    ],
+)
+def test_what_makes_no_path_is_refused(bad, match):
+    with pytest.raises(ValueError, match=match):
+        of(**bad)
+
+
+def test_check_refuses_a_path_the_plate_cannot_give_with_the_numbers():
+    ok = check(of(), **CAPS)
+    steady = (2 * math.pi / 2.5) ** 2 * 40.0  # ω²R, the acceleration of the full-size circle
+    assert steady <= ok["accel"] <= 1.25 * steady and ok["reach"] == pytest.approx(40.0, abs=0.01)
+    with pytest.raises(Infeasible, match=r"asks 2\d\d\d mm/s² of acceleration, more than the tilt cap gives \(1369\)"):
+        check(of(size=60.0, lap=1.0), **CAPS)
+    with pytest.raises(Infeasible, match=r"mm/s³ of jerk, more than the plate's tilt rate gives \(500\)"):
+        check(of(), a_cap=1369.0, w_cap=500.0)
+    with pytest.raises(Infeasible, match=r"mm/s⁴ of jerk rate, .* tilt acceleration gives \(1000\)"):
+        check(of(), **CAPS, dw=1000.0)
+    with pytest.raises(Infeasible, match=r"asks 40 mm from the centre, past the reach \(30\)"):
+        check(of(), **CAPS, reach=30.0)
+
+
+def _law(k: float = 0.4, plan: float = 0.5) -> Balancer:
     """A law on a 12° cone shaped as the bound one was before 12-14 (ω 15 rad/s, r of 66°/s): the paths here are within it."""
-    law = Balancer(k, PIVOT, 12.0, ControlSpec())
+    law = Balancer(k, PIVOT, 12.0, ControlSpec(plan=plan))
     law.shape(15.0, G_MM / (1 + k) * 66.0 * DEG)
     return law
 
 
-def _track(path: Path, duration: float = 8.0, k: float = 0.4):
-    """The law on an ideal plate: the ball's accel is the law's state a (no lag, no camera, no bias), its path from t = 0 at rest on the centre."""
-    law = _law(k)
-    law.set_reference(path, 0.0)
-    p, v, dt, err = np.zeros(2), np.zeros(2), 1e-3, []
-    for i in range(round(duration / dt)):
-        t = i * dt
-        law(t, {"ok": True, "pos": p.copy(), "vel": v.copy(), "bias": np.zeros(2)})
-        v = v + law.a * dt
-        p = p + v * dt
-        if t >= path.ramp:
-            err.append(np.hypot(*(p - path.at(t)[0])))
-    return float(np.sqrt(np.mean(np.square(err))))
+def _est(p, v) -> dict:
+    return {"ok": True, "pos": np.array(p, float), "vel": np.array(v, float), "bias": np.zeros(2)}
 
 
-def test_the_feedforward_tracks_a_sinusoid():
-    assert _track(Path("circle", 40.0, 2.5, 2.5)) < 0.5  # mm: the feedback's own error on the ideal plate
+class Plate:
+    """The ball on an ideal plate under `law`: its acceleration is the law's state a, `late` s after (no camera, no bias)."""
+
+    DT = 1e-3
+
+    def __init__(self, law: Balancer, p=(0.0, 0.0), late: float = 0.0):
+        self.law, self.t, self.p, self.v = law, 0.0, np.array(p, float), np.zeros(2)
+        self.asked = [np.zeros(2)] * round(late / self.DT)
+
+    def run(self, until: float, seen: bool = True) -> np.ndarray:
+        """The ball's distance (mm) from where the law has it be, each tick to `until`."""
+        off = []
+        while self.t < until - 1e-9:
+            self.law(self.t, _est(self.p, self.v) if seen else {"ok": False})
+            off.append(math.dist(self.p, self.law.goal(self.t)))
+            self.asked.append(self.law.a)
+            self.v = self.v + self.asked.pop(0) * self.DT
+            self.p = self.p + self.v * self.DT
+            self.t += self.DT
+        return np.array(off)
 
 
-def test_a_new_target_replaces_the_path_and_is_the_fixed_target_law():
-    path = Path("figure8", 40.0, 2.0, 2.0)
-    a = _law(0.4)
-    a.set_reference(path, 0.0)
-    a.set_target((10.0, -5.0))
-    b = _law(0.4)
-    b.set_target((10.0, -5.0))
-    assert a.ref is None
-    for i in range(1, 200):
-        est = {"ok": True, "pos": np.array([0.5 * i, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)}
-        assert np.array_equal(a(i * 1e-3, est), b(i * 1e-3, est))
+@pytest.mark.parametrize(("shape", "lap"), [("circle", 4.0), ("figure8", 4.0), ("irregular", 8.0)])
+def test_the_law_follows_a_path_to_its_end_and_rests_the_ball_there(shape, lap):
+    """The laps: the fastest vector of each turns no faster than a fifth of the shaper's 15 rad/s (the lead makes up for its lag to first order in that)."""
+    law = _law()
+    plate = Plate(law)
+    law.set_path(of(shape, lap=lap, duration=12.0, seed=1), 0.0)
+    assert plate.run(12.0).max() < 0.7  # mm: the feedback's own error on the ideal plate
+    plate.run(12.5)
+    assert law.path is None and law.way is None and np.array_equal(law.goal(plate.t), (0.0, 0.0))
+    assert math.hypot(*plate.p) < 0.5 and math.hypot(*plate.v) < 2.0
+
+
+def test_the_law_leads_the_path_by_what_the_drives_lag():
+    off = []
+    for lag in (0.03, 0.0):
+        law = _law()
+        law.lag = lag
+        plate = Plate(law, late=0.03)
+        law.set_path(of(size=60.0, lap=3.0), 0.0)
+        off.append(plate.run(9.0).max())
+    assert off[0] < 1.0 < 2.0 < off[1], off
+
+
+def test_the_law_waits_at_the_start_of_a_path_that_is_to_begin_later():
+    law = _law()
+    plate = Plate(law, (5.0, 0.0))
+    p = of()
+    law.set_path(p, 1.0)
+    plate.run(1.0)
+    assert math.hypot(*plate.p) < 0.5 and np.array_equal(law.goal(0.5), (0.0, 0.0))
+    plate.run(4.0)
+    assert np.array_equal(law.goal(4.0), p.at(3.0)[0]) and math.dist(plate.p, p.at(3.0)[0]) < 0.5
 
 
 def test_a_path_told_on_the_way_to_a_target_is_followed():
     """The way is dropped: walked on, it would stand in force at its end, and the path never followed (#1921)."""
-    path, law = Path("circle", 40.0, 4.0, 4.0), _law(0.4)
-    p, v, dt = np.array([60.0, 0.0]), np.zeros(2), 1e-3
+    law = _law()
+    plate = Plate(law, (60.0, 0.0))
+    law.set_target((-20.0, 10.0))
+    plate.run(0.2)
+    assert law.way is not None and law.path is None
+    law.set_path(of(lap=4.0), 0.2)
+    assert plate.run(6.0)[-1000:].max() < 0.5
+    plate.run(10.0)
+    assert np.array_equal(law.goal(10.0), (0.0, 0.0)) and math.hypot(*plate.p) < 0.5, "at rest where the path ended"
+
+
+def test_a_target_told_on_a_path_goes_on_from_the_paths_own_motion():
+    """Begun anew from the ball it would drop the speed the ball has, and the feedback has all of it to undo (control/pointplan.py onward)."""
+    p, law = of(size=60.0, lap=4.0), _law()
+    plate = Plate(law)
+    law.set_path(p, 0.0)
+    plate.run(4.0)
+    law.set_target((-20.0, 10.0))
+    assert law.path is None and np.array_equal(law.goal(4.0), (-20.0, 10.0))
+    plate.run(4.001)
+    way = law.way
+    assert way is not None and law.path is None
+    assert np.allclose(way.at(0.0)[:2], p.at(4.0)[:2], atol=1e-6) and np.allclose(
+        way.at(0.0)[2], p.at(4.0)[2], atol=1e-6
+    )
+    plate.run(6.0)
+    assert math.dist(plate.p, (-20.0, 10.0)) < 1.0
+
+
+def test_the_target_a_path_ends_at_told_on_the_path_ends_it_now():
+    """The centre, where the path will end: another order, not the same one again."""
+    law = _law()
+    plate = Plate(law)
+    law.set_path(of(), 0.0)
+    plate.run(3.0)
     law.set_target((0.0, 0.0))
-    for i in range(9000):
-        if i == 200:
-            assert law.way is not None
-            law.set_reference(path, 0.2)
-        law(i * dt, {"ok": True, "pos": p.copy(), "vel": v.copy(), "bias": np.zeros(2)})
-        v = v + law.a * dt
-        p = p + v * dt
-    assert np.hypot(*(p - path.at(8999 * dt - 0.2)[0])) < 0.5
+    plate.run(4.5)
+    assert law.path is None and math.hypot(*plate.p) < 1.0
 
 
-def test_following_a_path_has_one_implementation_with_its_feedforward_and_no_switch():
-    """#1341: the unfed baseline was an experiment, not a mode: set_reference, the law's state and the tracking case carry no feedforward flag."""
-    assert list(inspect.signature(Balancer.set_reference).parameters) == ["self", "path", "t0"]
-    law = _law(0.4)
-    law.set_reference(Path("circle", 40.0, 2.5, 2.5), 0.0)
-    assert not hasattr(law, "ref_ff")
-    assert "ff" not in track("circle", 40.0, 2.5) and "ff" not in inspect.signature(track).parameters
+def test_without_a_planner_a_target_still_ends_the_path():
+    law = _law(plan=0.0)
+    plate = Plate(law)
+    law.set_path(of(), 0.0)
+    plate.run(3.0)
+    law.set_target((10.0, 0.0))
+    plate.run(3.001)
+    assert law.way is None and law.path is None
+
+
+def test_a_ball_lost_and_found_goes_on_along_the_path():
+    """The path is an order: a ball the camera forgot is asked for where the path is by then."""
+    law = _law()
+    plate = Plate(law)
+    law.set_path(of(size=30.0, lap=4.0), 0.0)
+    plate.run(3.0)
+    plate.run(3.3, seen=False)
+    assert law.path is not None
+    assert plate.run(6.0)[-1000:].max() < 0.5
+
+
+def test_a_ball_found_after_its_path_has_ended_is_fetched_by_a_way():
+    law = _law()
+    plate = Plate(law)
+    law.set_path(of(), 0.0)
+    plate.run(8.0)
+    plate.run(9.2, seen=False)
+    plate.p, plate.v = np.array([50.0, 0.0]), np.zeros(2)
+    plate.run(9.202)
+    assert law.way is not None and np.allclose(law.way.at(0.0)[0], (50.0, 0.0), atol=0.1)
+
+
+def test_a_paths_check_by_the_law_is_against_its_own_limits():
+    law = _law()
+    law.check_path(of(), reach=100.0)
+    for bad, match in ((of(size=60.0, lap=1.0), "acceleration"), (of(size=101.0, lap=8.0), "reach")):
+        with pytest.raises(Infeasible, match=match):
+            law.check_path(bad, reach=100.0)
+    for omega, w_cap, match in (
+        (15.0, 500.0, r"tilt rate gives \(500\)"),
+        (0.1, 5000.0, r"tilt acceleration gives \(1000\)"),
+    ):
+        law.shape(omega, w_cap)
+        with pytest.raises(Infeasible, match=match):
+            law.check_path(of(), reach=100.0)
+
+
+def test_the_law_is_led_by_one_way_and_following_has_no_switch():
+    """#1341: the unfed baseline was an experiment, not a mode; a path is one of the law's ways, not a state beside them."""
+    assert list(inspect.signature(Balancer.set_path).parameters) == ["self", "path", "t0"]
+    law = _law()
+    law.set_path(of(), 0.0)
+    assert law.way is law.path and not [name for name in vars(law) if name.startswith("ref")]
