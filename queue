@@ -32,6 +32,12 @@ cl1-m4 cmd cloud/cl1-probe cl1-m4 sh tools/cl1.sh mut L12 L13 L14 L15 L16
 cl1-m5 cmd cloud/cl1-probe cl1-m5 sh tools/cl1.sh mut O8 P1
 cl1-p2 cmd cloud/cl1-probe cl1-p2 sh tools/cl1.sh a
 cl1-q2 cmd cloud/cl1-probe cl1-q2 sh tools/cl1.sh b
+crl-u-old cmd cloud/cr-life-train crl-u-old sh crl/run.sh 2 tests/test_camera_race.py
+crl-u-race cmd cloud/cr-life-train2 crl-u-race sh crl/run.sh 2 tests/test_camera_race.py
+crl-u-stub cmd cloud/cr-life-train2 crl-u-stub sh crl/run.sh 4 tests/test_camera_life.py tests/test_camera_edges.py
+crl-u-train cmd cloud/cr-life-train2 crl-u-train sh crl/run.sh 4 tests/test_camera_train.py tests/test_camera_lost.py tests/test_camera_replaced.py
+crl-u-emu cmd cloud/cr-life-train2 crl-u-emu sh crl/run.sh 2 tests/test_camera_life_emu.py
+crl-u-emu2 cmd cloud/cr-life-train2 crl-u-emu2 sh crl/run.sh 2 tests/test_run_replaced_emu.py tests/test_real_modes_emu.py tests/test_real_camera_fault_emu.py
 crl-t-new2 cmd cloud/cr-life-train crl-t-new2 sh crl/run.sh 4 tests/test_camera_train.py
 crl-t-r1 cmd cloud/cr-life-train crl-t-r1 env CRL_ONLY=zero_pose+end_leaves_the_connection+end_leaves_the_socket+last_frame+is_not_counted+a_trial_over_a_trial uv run python crl/mutants.py 1/2
 crl-t-r2 cmd cloud/cr-life-train crl-t-r2 env CRL_ONLY=zero_pose+end_leaves_the_connection+end_leaves_the_socket+last_frame+is_not_counted+a_trial_over_a_trial uv run python crl/mutants.py 2/2
