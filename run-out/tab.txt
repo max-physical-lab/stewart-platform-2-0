@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F4   tennis   late  15 today          ok 3/3 rms med   5.0 worst   5.5 | max med  12.2 worst  12.8 | lag [33, 30, 29] crank 42.8 1139 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late  15 learnt         ok 3/3 rms med   2.3 worst   2.3 | max med  12.2 worst  12.8 | lag [6, 5, 5] crank 42.5 1145 th [[95], [96], [95]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late  15 x0.5           ok 3/3 rms med   2.7 worst   3.0 | max med  12.1 worst  12.1 | lag [15, 14, 13] crank 43.2 1150 th [[57], [57], [57]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late  15 x1.5           ok 3/3 rms med   2.8 worst   3.3 | max med  11.0 worst  11.9 | lag [-17, -15, -15] crank 48.1 1147 th [[170], [170], [170]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F4   tennis   late  15 x2             ok 3/3 rms med   4.6 worst   5.2 | max med  11.7 worst  11.8 | lag [-32, -29, -28] crank 50.4 1148 th [[227], [227], [227]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late  15 today          ok 3/3 rms med   5.6 worst   6.0 | max med  12.1 worst  12.3 | lag [29, 27, 26] crank 44.9 1213 th [[0], [0], [0]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late  15 learnt         ok 3/3 rms med   2.6 worst   2.7 | max med  12.1 worst  12.2 | lag [8, 7, 8] crank 44.9 1225 th [[72], [73], [72]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late  15 x0.5           ok 3/3 rms med   2.8 worst   2.9 | max med  10.6 worst  11.7 | lag [11, 11, 10] crank 48.4 1223 th [[57], [57], [57]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late  15 x1.5           ok 3/3 rms med   4.0 worst   4.5 | max med  10.5 worst  11.1 | lag [-20, -17, -17] crank 51.1 1223 th [[170], [170], [170]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
+F6   tennis   late  15 x2             ok 3/3 rms med   6.9 worst   7.4 | max med  21.0 worst  24.9 | lag [-33, -29, -28] crank 52.9 1218 th [[227], [227], [227]] true [(113, 0.0), (113, 0.0), (113, 0.0)] 
