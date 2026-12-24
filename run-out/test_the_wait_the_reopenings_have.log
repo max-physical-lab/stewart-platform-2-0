@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+WAIT 5.0 6.0 2 0.2
+.
+1 passed in 0.65s

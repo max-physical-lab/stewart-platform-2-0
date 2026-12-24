@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.
+1 passed in 1.27s
+camera died: UvcError("no uvc-util (build jtfrey/uvc-util into ~/.local/bin, or set SP2_UVC_UTIL): the camera's exposure cannot be set from macOS without it"); camd exits 3

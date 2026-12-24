@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+DIES no frame: after 2.01 s why='camd closed the socket' rc=3 fatal=["camera died: CameraError('30 frames in a row not delivered'); camd exits 3"]
+AWAY after 0.01 s why='ConnectionRefusedError: [Errno 111] Connection refused'
+.
+1 passed in 6.13s

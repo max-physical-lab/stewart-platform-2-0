@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ASK /profile?name=board s=3.32 code=200 b'{\n "ok": true,\n "msg": "profile board"\n}' trial why=None profile=board fps=30 rec=False
+.
+1 passed in 6.79s

@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+TOOK after=a trial times=(1.2, 0.89) bunched=4 s=4.71 ok_s={'ok_s': 4.694, 'first_frame_s': 4.71} why=None openings=4
+NEXT after=a trial times=(1.2, 0.89) bunched=4 s=0.04 why=None
+.
+1 passed in 9.14s
