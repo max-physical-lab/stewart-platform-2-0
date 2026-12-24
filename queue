@@ -55,6 +55,7 @@ en-1 cmd cloud/served-joined4 en-1 export SP2_NO_JOBDESK='cloud session: no jobd
 sj-3 cmd cloud/served-joined3 sj-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/joined3.sh
 sj-1 cmd cloud/served-joined sj-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/joined.sh tests/test_cal_sync.py tests/test_idlepark.py tests/test_session_ready.py tests/test_stop_rests.py tests/test_run_replaced.py tests/test_run_replaced_emu.py tests/test_recalibrate.py tests/test_recvideo.py tests/test_client_runs.py tests/test_trial_finish.py tests/test_power_dispatch.py tests/test_drive_gate.py tests/test_move_save_window.py tests/test_rtrun_host_died.py tests/test_fake_names.py tests/test_move_jobs.py tests/test_balance_start.py
 sj-2 cmd cloud/served-joined2 sj-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/joined2.sh
+crl-r2-m12 cmd cloud/cr-life-r2 crl-r2-m12 env CRL_ONLY=loses uv run python crl/mutants.py 1/1
 crl-r2-edge2 cmd cloud/cr-life-r2 crl-r2-edge2 sh crl/run.sh 4 tests/test_camera_edges.py tests/test_camera_life.py
 crl-r2-m2 cmd cloud/cr-life-r2 crl-r2-m2 uv run python crl/mutants.py 2/10
 crl-r2-m3 cmd cloud/cr-life-r2 crl-r2-m3 uv run python crl/mutants.py 3/10
