@@ -1,0 +1,36 @@
+== budget2-2 shard fix-budget 2 3
+budget2-2 shard fix-budget 20a500306d5f02258ec46b24623601fc55780792 rc=0 ready_s=305 run_s=41 host=vm ended=17:07:58Z
+remote: 
+remote: Create a pull request for 'review/run-budget2-2' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-budget2-2        
+remote: 
+== h-10-14 cmd three-modes h-10-14 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 10-14 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-10-14 cmd three-modes 3d952edbf40e99901830add3d380cd02e6451807 rc=0 ready_s=6 run_s=897 host=vm ended=17:23:13Z
+remote: 
+remote: Create a pull request for 'review/run-h-10-14' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-h-10-14        
+remote: 
+== t1225b-4 shard train-1225 4 8
+t1225b-4 shard train-1225 0cd86b735ef389224aa57cbe1b824d9d27819aef rc=0 ready_s=93 run_s=511 host=vm ended=17:33:25Z
+remote: 
+remote: Create a pull request for 'review/run-t1225b-4' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1225b-4        
+remote: 
+== mut-h-1 cmd cloud/modes-h-mutants mut-h-1 uv run python tools/mutants_h.py throw-stays throw-lost throw-again throw-walked throw-retold throw-zero throw-nan jerk-double ramp-only ramp-back way-shy 
+mut-h-1 cmd cloud/modes-h-mutants cf30be5ae10c4d052a79927bf2b982ed6caf8af6 rc=1 ready_s=99 run_s=261 host=vm ended=17:39:31Z
+remote: 
+remote: Create a pull request for 'review/run-mut-h-1' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-mut-h-1        
+remote: 
+== t1225e-1 shard train-1225 1 2
+t1225e-1 shard train-1225 0cd86b735ef389224aa57cbe1b824d9d27819aef rc=1 ready_s=40 run_s=2346 host=vm ended=18:19:24Z
+remote: 
+remote: Create a pull request for 'review/run-t1225e-1' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1225e-1        
+remote: 
+== lad-g5-9 cmd cloud/path-ladder-give lad-g5-9 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 5-9 -j 4 > $OUT/lad.jsonl 2> $OUT/err
+lad-g5-9 cmd cloud/path-ladder-give 8c7595921fd0406a39568ec8ff5628dd2a5d05dc rc=0 ready_s=112 run_s=2270 host=vm ended=18:59:13Z
+remote: 
+remote: Create a pull request for 'review/run-lad-g5-9' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-lad-g5-9        
+remote: 
