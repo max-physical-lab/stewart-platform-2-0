@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base 
+ rand   main                                         G1    -    G2    -    H1  31/40  H6    -    F1    -    rail  0 err 0 | knock 40: far  4.2/11.2
+tennis main                                         G1    -    G2    -    H1  33/40  H6    -    F1    -    rail  0 err 0 | knock 40: far  5.8/10.1
+ 
+nostop 
+ rand   main                                         G1    -    G2    -    H1  30/40  H6    -    F1    -    rail  0 err 0 | knock 40: far  4.9/11.2
+tennis main                                         G1    -    G2    -    H1  29/40  H6    -    F1    -    rail  0 err 0 | knock 40: far  6.3/13.0
+ 
