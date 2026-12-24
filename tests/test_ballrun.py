@@ -90,7 +90,7 @@ def test_the_pushes_a_test_made_are_read_from_its_tape():
     assert pushed([line, {**line, "what": "target"}]) == [(3.0, 50.0)]
 
 
-def test_a_path_is_what_the_ball_of_its_tape_was_asked(tmp_path):
+def test_a_path_is_what_the_ball_of_its_tape_was_asked(tmp_path: Path):
     p = program("F5", 3)
     assert p.path is not None
     t = np.arange(0.0, p.secs, 0.01)
