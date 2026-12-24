@@ -1,0 +1,9 @@
+test_balance_parts rc=0 6 passed in 3.15s
+test_balance_control rc=1 2 failed, 5 passed in 49.84s
+test_balltests rc=0 60 passed in 2.51s
+test_ball_ladder rc=0 28 passed in 6.14s
+test_ballplay rc=0 70 passed in 79.60s (0:01:19)
+test_balance_plant rc=0 18 passed in 80.98s (0:01:20)
+test_balance_target rc=0 9 passed in 95.28s (0:01:35)
+FAILED tests/test_balance_control.py::test_the_balancer_catches_the_ball[offset-1.0]
+FAILED tests/test_balance_control.py::test_the_balancer_catches_the_ball[flick-1.5]
