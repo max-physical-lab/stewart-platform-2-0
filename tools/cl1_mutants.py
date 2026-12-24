@@ -30,11 +30,11 @@ M = [
     ("P1-late-zeros-do-not-pass", REF, "HOLD_ENDED, CAL_LATE})", "HOLD_ENDED})"),
     ("L1-never-dies", RUN, RAISE, "            if False:\n                raise"),
     ("L2-taken-does-not-clear", RUN, "        self._unheard.pop(cmd, None)\n        return True", "        return True"),
-    ("L3-not-sent-again", RUN, "(cur != self._last_cal or CAL_ZERO in self._unheard)", "cur != self._last_cal"),
+    ("L3-not-sent-again", RUN, "cur != self._last_cal or CAL_ZERO in self._unheard", "cur != self._last_cal"),
     ("L4-motion-keeps-the-lost-hold", RUN, '                self._unheard.pop("hold", None)', "                pass"),
     ("L5-a-hold-waits-too", RUN, FWD, "if (self.stop_pending() and not isinstance(mode, Hold)) or self.cal_late is not None:"),
     ("L6-lost-hold-not-again", RUN, "            self._held = None  # (no hold is told", "            pass  # (no hold is told"),
-    ("L7-miss-taken-as-told", RUN, "        ):\n            self._last_cal = cur\n", "        ):\n            pass\n        self._last_cal = cur\n"),
+    ("L7-miss-taken-as-told", RUN, "            self._last_cal, self._told_cal = cur, cal", "            self._last_cal, self._told_cal = cur, cal\n        else:\n            self._last_cal = cur"),
     ("L8-no-row", RUN, "                self.log.add(row, why=str(e))", "                pass"),
     ("L9-one-count-for-both", RUN, "            if cmd in self._unheard:\n                raise", "            if self._unheard:\n                raise"),
     ("L10-dies-at-the-third", RUN, "            if cmd in self._unheard:\n                raise\n            self._unheard[cmd] = str(e)", '            if cmd in self._unheard and "again" in self._unheard[cmd]:\n                raise\n            self._unheard[cmd] = f"{e} again" if cmd in self._unheard else str(e)'),
@@ -61,6 +61,8 @@ def run(tests):
         return list(pool.map(one, tests))
 
 
+if "fast" in sys.argv:  # (the ones the other files let through on the commit before)
+    LOOP = LOOP[:1]
 todo = [m for m in M if not sys.argv[1:] or m[0].split("-")[0] in sys.argv[1:] or "--check" in sys.argv]
 for i, f, a, _ in todo:
     assert Path(f).read_text().count(a) == 1, (i, Path(f).read_text().count(a))

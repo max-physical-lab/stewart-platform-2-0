@@ -1,7 +1,6 @@
 """Review probes (branch cloud/cl1-probe, not for main): each prints and writes one JSON line per case to $OUT/probe-<name>.jsonl; no verdict here."""
 
 import asyncio
-import ctypes
 import json
 import os
 import signal
@@ -28,11 +27,11 @@ OUT = Path(os.environ.get("OUT", "/tmp/cl1"))
 RHO = None
 
 
-def say(name: str, **row) -> None:
+def say(kind: str, **row) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     line = json.dumps({"tag": os.environ.get("TAG", "new"), **row}, default=str)
     print(line)
-    with open(OUT / f"probe-{name}.jsonl", "a") as f:
+    with open(OUT / f"probe-{kind}.jsonl", "a") as f:
         f.write(line + "\n")
 
 
@@ -48,6 +47,17 @@ def daemon_pid() -> int:
     return pid
 
 
+def lash_like(live) -> None:
+    """The emulator has no backlash fit, so its zeros never change in a motion; the real machine's do with every setpoint (Host.trim_target)."""
+    host, trim = live.session.host, live.session.host.trim_target
+
+    def target():
+        base = trim()
+        return (np.zeros(6) if base is None else np.asarray(base, float)) + 1e-6 * float(np.sum(host.setpoint))
+
+    host.trim_target = target
+
+
 class Watch(threading.Thread):
     """Every 5 ms: what the hub says, each change with its wall time."""
 
@@ -57,6 +67,7 @@ class Watch(threading.Thread):
         self.seen: dict = {}
         self.rows: list = []
         self.z: list = []
+        self.block = 0.0  # s, the longest the loop thread went without a new round
 
     def at(self, k, v) -> None:
         if self.seen.get(k, "-") != v:
@@ -67,6 +78,7 @@ class Watch(threading.Thread):
         while not self.done.wait(0.005):
             s = self.s
             try:
+                self.block = max(self.block, time.perf_counter() - s.runner.beat_at)
                 self.at("late_rows", len(s.log.events("cal_sync_late")))
                 self.at("hold_rows", len(s.log.events("hold_unanswered")))
                 self.at("host_died", [e.get("why") for e in s.log.events("host_died")])
@@ -104,12 +116,13 @@ def span(w: Watch, t0: float, t1: float, i: int) -> float:
 
 # 1. The daemon paused in the middle of a move, or at rest
 @pytest.mark.parametrize("how_long", [0.2, 0.9, 1.3, 1.9, 2.5, 5.0])
-@pytest.mark.parametrize("when", ["go", "rest", "rest-zero"])
+@pytest.mark.parametrize("when", ["go", "still", "newzero"])
 def test_pause(when, how_long):
     async def body():
         async with emu_server(booted=True) as (c, hub, live):
             a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
+            lash_like(live)
             if when == "go":
                 go = await _go_up(a, live)
                 await asyncio.sleep(0.3)
@@ -122,7 +135,7 @@ def test_pause(when, how_long):
             w = Watch(live)
             w.start()
             await asyncio.sleep(0.05)
-            if when == "rest-zero":
+            if when == "newzero":
                 with live.session.runner.lock:
                     live.session.host.cal = np.full(6, 1e-3) + np.asarray(live.session.host.cal if live.session.host.cal is not None else np.zeros(6), float)
             t0, t1 = await asyncio.to_thread(pause, pid, how_long)
@@ -132,7 +145,7 @@ def test_pause(when, how_long):
                 "pause", when=when, pause_s=how_long, stopped_at=round(t0 - w.t0, 3), cont_at=round(t1 - w.t0, 3), rows=rows,
                 setpoint_moves_first_s=span(w, t1, t1 + 1, 1), setpoint_moves_1_to_6s=span(w, t1 + 1, t1 + 6, 1),
                 plate_moves_first_s=span(w, t1, t1 + 1, 2), plate_moves_1_to_6s=span(w, t1 + 1, t1 + 6, 2),
-                go_T=None if go is None else go.plan.T,
+                go_T=None if go is None else go.plan.T, loop_blocked_s=round(w.block, 2), link_per_wall=None,
             )
             await a.close()
 
@@ -173,9 +186,14 @@ def test_go_waiting(how_long, zero):
             await until(lambda: fired, 60)
             await asyncio.sleep(how_long + 7.0)
             rows = w.end()
+            t1 = fired[0] + how_long
+            moved = {
+                k: (span(w, a0, b0, 1), span(w, a0, b0, 2))
+                for k, a0, b0 in (("pause", fired[0], t1), ("first_0.3s", t1, t1 + 0.3), ("0.3_to_7s", t1 + 0.3, t1 + 7))
+            }
             z0 = [r for r in w.z if r[0] + w.t0 <= fired[0]][-1][1]
             began = next((round(r[0] + w.t0 - fired[0], 3) for r in w.z if r[0] + w.t0 > fired[0] and abs(r[1] - z0) > 0.05), None)
-            say("gowait", pause_s=how_long, zero=zero, fired_at=round(fired[0] - w.t0, 3), setpoint_leaves_after_s=began, rows=rows)
+            say("gowait", pause_s=how_long, zero=zero, fired_at=round(fired[0] - w.t0, 3), setpoint_leaves_after_s=began, setpoint_and_plate_mm=moved, rows=rows)
             await a.close()
 
     run(body(), 200)
@@ -184,8 +202,8 @@ def test_go_waiting(how_long, zero):
 class Lossy:
     """The client's rpc whose answers to `set_cal_zero` `lose(k)` says are lost: the daemon takes each one, the host hears nothing for its 1 s."""
 
-    def __init__(self, client, lose):
-        self.real, self.lose, self.k, self.lost, self.sent = client.rpc, lose, 0, [], 0
+    def __init__(self, client, lose, clock=None):
+        self.real, self.lose, self.k, self.lost, self.sent, self.clock = client.rpc, lose, 0, [], 0, clock
         client.rpc = self
 
     def __call__(self, cmd, params=None, timeout_s=2.0):
@@ -195,6 +213,10 @@ class Lossy:
             if self.lose(self):
                 self.real(cmd, params, timeout_s=timeout_s)
                 self.lost.append(t)
+                if self.clock is not None:  # (1 s of the machine's own time: a slow emulator's clock runs behind the wall)
+                    end = self.clock.now() + timeout_s
+                    while self.clock.now() < end:
+                        time.sleep(0.005)
                 time.sleep(max(0.0, timeout_s - (time.monotonic() - t)))
                 raise RtError(f"IPC RPC 'set_cal_zero' timed out after {timeout_s:.2f} s (planted)")
         return self.real(cmd, params, timeout_s=timeout_s)
@@ -209,81 +231,138 @@ def path_off(poses, table, rho) -> np.ndarray:
     return np.array(out)
 
 
-CORNER = {
-    "points": [
-        {"x": 12.0, "move": 1.0, "dwell": 0.0},
-        {"x": 12.0, "y": 12.0, "move": 1.0, "dwell": 0.0},
-        {"x": -12.0, "y": 12.0, "move": 1.5, "dwell": 0.0},
-        {"x": -12.0, "y": -12.0, "move": 1.5, "dwell": 0.0},
-        {"move": 1.0, "dwell": 1.0},
-    ]
-}
+ROTATED = np.array([1.0, 1.0, 1.0, 2.6, 2.6, 2.6])  # mm per mm and per deg (RHO 150 mm a rad)
 
 
-# 3. A running routine and one late answer (the daemon is well), or the whole host still for a while (its threads all wait: the GIL is held)
-@pytest.mark.parametrize("fault", ["none", "one-late", "every-other", "host-still"])
-def test_stream(fault):
+def chords(secs: float) -> dict:
+    """Walks A -> V -> B that the motion space certifies, and what it says of the straight line A -> B."""
+    from space.runtime import Space
+    from space.space import FAST
+
+    sp, rng, home = Space(), np.random.default_rng(1), np.asarray(HOME, float)
+    lim, step = np.array([25.0, 25.0, 15.0, 14.0, 14.0, 14.0]), np.array([22.0, 22.0, 14.0, 12.0, 12.0, 12.0])
+    n, hits, t = 0, [], time.monotonic()
+    while time.monotonic() - t < secs:
+        sp.reset()
+        if sp.check(home, FAST) is not None:
+            raise AssertionError("home is refused")
+        ends = []
+        at = home
+        for k in range(3):
+            aim = home + rng.uniform(-1, 1, 6) * lim if k == 0 else at + rng.uniform(-1, 1, 6) * step
+            at = np.asarray(sp.segment(aim, FAST).pose, float)
+            ends.append(at)
+        a, v, b = ends
+        if min(np.linalg.norm((b - a) * ROTATED), np.linalg.norm((v - a) * ROTATED)) < 5:
+            continue
+        n += 1
+        sp.reset()
+        sp.certify_path([home, a], FAST)
+        w = sp.segment(b, FAST)
+        if w.stop is None:
+            continue
+        true = Space()
+        true.certify_path([home, a], True)
+        wt = true.segment(b, True)
+        if wt.stop is None:
+            continue
+        worst = {"past": 0.0, "d": 99.0, "what": None}
+        for u in np.linspace(0, 1, 21):
+            r = sp.report(a + (b - a) * u)
+            if "reach" in r:
+                worst = {"past": 99.0, "d": -99.0, "what": f"reach {r['reach']}"}
+                break
+            for j in r["joints"]:
+                if j["past"] > worst["past"]:
+                    worst["past"], worst["what"] = float(j["past"]), f"{j['joint']} of leg {j['leg']}"
+            for q in r["pairs"]:
+                worst["d"] = min(worst["d"], float(q["d"]))
+        hits.append({"a": (a - home).tolist(), "v": (v - home).tolist(), "b": (b - home).tolist(), "u": round(wt.u, 2), "stop": str(wt.stop["text"])[:120], **worst,
+                     "way": float(np.linalg.norm((v - a) * ROTATED) + np.linalg.norm((b - v) * ROTATED))})
+    return {"walks": n, "refused": hits}
+
+
+def test_chord():
+    from host.routines.model import AXES
+    from space.runtime import Space
+
+    got = chords(50.0)
+    hits = sorted(got["refused"], key=lambda h: -(h["past"] + max(0.0, -h["d"])))
+    say("chord-search", walks=got["walks"], refused=len(hits), past_a_joint=sum(h["past"] > 0 for h in hits), in_contact=sum(h["d"] <= 0 for h in hits), worst=hits[:4])
+    assert hits
+
     async def body():
         async with emu_server(booted=True) as (c, _hub, live):
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 cl.hello()
                 await off_loop(cl.claim)
-                done = await off_loop(lambda: cl.ask({"type": "routines", "action": "compile", "gen": "waypoints", "params": CORNER, "req": 1}, 120.0))
-                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "corner", "compiled": done["id"]}))
+                chosen = None
+                for h in hits[:6]:
+                    for m in (0.5, 0.7, 1.0):
+                        pts = [{**dict(zip(AXES, [float(x) * 0.995 for x in q], strict=True)), "move": mv, "dwell": 0.0} for q, mv in ((h["a"], 2.0), (h["v"], m), (h["b"], m))]
+                        pts.append({"move": 2.0, "dwell": 0.5})
+                        try:
+                            done = await off_loop(lambda q=pts: cl.ask({"type": "routines", "action": "compile", "gen": "waypoints", "params": {"points": q}, "req": 1}, 120.0))
+                        except hc.Refused as e:
+                            say("chord-compile", refused=str(e)[:200], move=m)
+                            continue
+                        bad = done["check"]["bad"]
+                        if bad is None and done["check"]["k"] == 1.0:
+                            chosen = (h, m, done["id"])
+                            break
+                        say("chord-compile", bad=str(bad)[:200], k=done["check"]["k"], move=m)
+                    if chosen:
+                        break
+                assert chosen, "none of the walks compiles"
+                h, m, rid = chosen
+                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "cut", "compiled": rid}))
                 await enable_when_allowed(cl)
                 await move_home(cl, live)
-                s = live.session
-                home = np.asarray(s.ready()[0].home, float)
-                armed = threading.Event()
-                last = [False]
-
-                def lose(l):
-                    if not armed.is_set():
-                        return False
-                    if fault == "one-late":
-                        return not l.lost
-                    if fault == "every-other":
-                        last[0] = not last[0]
-                        return last[0]
-                    return False
-
-                lossy = Lossy(s.machine.client, lose)
+                lash_like(live)
+                s, armed = live.session, threading.Event()
+                lossy = Lossy(s.machine.client, lambda l: armed.is_set() and not l.lost, clock=s.clock)
                 w = Watch(live)
                 w.start()
-                with _setpoints(s.runner) as tape:
-                    await off_loop(
-                        lambda: cl.command(
-                            {"type": "script", "name": "routine", "routine": "corner", "record": "corner-a"},
-                            until=lambda: isinstance(s.host.mode, ScriptRun), timeout=30.0,
-                        )
-                    )
-                    mode = s.host.mode
-                    await until(lambda: mode.elapsed(s.clock.now()) > 0.6, 60)
-                    armed.set()
-                    if fault == "host-still":
-                        ctypes.PyDLL(None).usleep(ctypes.c_uint(900_000))
-                        ctypes.PyDLL(None).usleep(ctypes.c_uint(400_000))
-                    t = time.monotonic()
-                    while time.monotonic() - t < 25 and s.host.mode is mode and not live.fatal:
-                        await asyncio.sleep(0.05)
-                    await asyncio.sleep(1.0)
+                await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "cut"}, until=lambda: isinstance(s.host.mode, ScriptRun), timeout=60.0))
+                mode, seen, done = s.host.mode, [], threading.Event()
+
+                def sample():
+                    while not done.wait(0.002):
+                        if not armed.is_set() and mode.elapsed(0) >= 1.95:
+                            armed.set()
+                        snap = s.machine._snap()
+                        if snap is not None and (not seen or tuple(snap.pose) != seen[-1]):
+                            seen.append(tuple(snap.pose))
+
+                th = threading.Thread(target=sample, daemon=True)
+                th.start()
+                t = time.monotonic()
+                while time.monotonic() - t < 60 and s.host.mode is mode and not live.fatal:
+                    await asyncio.sleep(0.05)
+                await asyncio.sleep(1.0)
+                done.set()
+                th.join()
                 rows = w.end()
-                ts, pose, _q = tape.arrays()
-                rho = mode.followed.rho
+                home = np.asarray(s.ready()[0].home, float)
                 table = np.array([home + mode.script.trajectory(float(x)) for x in np.arange(0, mode.script.duration, 0.002)])
-                on = ts >= mode.t0 + mode.home.T
-                off = path_off(pose[on], table, rho)
-                last_set = np.concatenate(([0.0], np.linalg.norm(np.diff(pose[on][:, :3], axis=0), axis=1) / np.maximum(np.diff(ts[on]), 1e-4)))
-                say(
-                    "stream", fault=fault, certified_ball_mm=mode.followed.e, worst_off_path_mm=round(float(off.max()), 3), ticks=int(on.sum()),
-                    fastest_mm_s=round(float(np.percentile(last_set, 99.5)), 1), outcome=mode.outcome(), over=mode.over(s.clock.now()),
-                    lost_answers=len(lossy.lost), zeros_sent=lossy.sent, recorded=[r.get("ended") for r in cl.recorded], rows=rows,
-                )
+                pose = np.array(seen)
+                off = path_off(pose, table, mode.followed.rho)
+                sp, worst, refused = Space(), {"past": 0.0, "d": 99.0}, 0
+                sp.reset()
+                for q in pose[:: max(1, len(pose) // 400)]:
+                    refused += sp.check(q, True) is not None
+                    r = sp.report(q)
+                    if "reach" in r:
+                        worst["past"] = 99.0
+                        continue
+                    worst["past"] = max([worst["past"], *[float(j["past"]) for j in r["joints"]]])
+                    worst["d"] = min([worst["d"], *[float(x["d"]) for x in r["pairs"]]])
+                say("chord-run", leg_move_s=m, hit=h, worst_off_path_mm=round(float(off.max()), 2), samples=len(pose), poses_the_space_refuses=refused, worst=worst, outcome=mode.outcome(), lost=len(lossy.lost), recorded=[x.get("ended") for x in cl.recorded], loop_blocked_s=round(w.block, 2), rows=rows)
             finally:
                 await off_loop(cl.close)
 
-    run(body(), 300)
+    run(body(), 250)
 
 
 # 4. Every second answer late for as long as a long move lasts: what ends it, what says it
@@ -302,6 +381,7 @@ def test_every_other():
                 last[0] = not last[0]
                 return last[0]
 
+            lash_like(live)
             up = [*map(float, HOME[:2]), float(HOME[2]) + 14.0, *map(float, HOME[3:])]
             await a.send_str(json.dumps({"type": "move", "target": up, "speed": 0.01}))
             await next_msg(a, "planned", timeout=90)
@@ -322,7 +402,7 @@ def test_every_other():
             d = np.diff(gaps)
             rows = w.end()
             say(
-                "everyother", go_T=go.plan.T, secs=25, lost=len(lossy.lost), sent=lossy.sent, fatal=live.fatal, failed=s.runner.failed,
+                "everyother", go_T=go.plan.T, secs=25, lost=len(lossy.lost), sent=lossy.sent, fatal=live.fatal, failed=s.runner.failed, loop_blocked_s=round(w.block, 2),
                 host_mirror_worst_gap_s=round(float(d.max()), 3), host_mirror_stale_share=round(float(d[d > 0.2].sum() / d.sum()), 2),
                 frame_words=[k for k in f if "late" in json.dumps(f[k]) or "zero" in json.dumps(f[k])], power_can=f.get("power_can"), rows=rows[:12], n_rows=len(rows),
             )
@@ -339,6 +419,7 @@ def test_stop_latency(stop, late):
         async with emu_server(booted=True) as (c, hub, live):
             a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
+            lash_like(live)
             await _go_up(a, live)
             s = live.session
             lossy = Lossy(s.machine.client, lambda l: late and not l.lost)
