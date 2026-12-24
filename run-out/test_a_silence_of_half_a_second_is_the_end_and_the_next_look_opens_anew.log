@@ -1,0 +1,27 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F
+=================================== FAILURES ===================================
+___ test_a_silence_of_half_a_second_is_the_end_and_the_next_look_opens_anew ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f5d28ced6e0>
+
+    def test_a_silence_of_half_a_second_is_the_end_and_the_next_look_opens_anew(monkeypatch):
+        """The REAL loss of 12-25: camd sends nothing at all, and goes on after it on the same connection."""
+    
+        def pause():
+            for _ in range(30):
+                yield 0.01, "frame"
+            yield 0.7, "frame"
+            while True:
+                yield 0.01, "frame"
+    
+        with Hub(Camd(pause), monkeypatch) as hub:
+            assert hub.trial(1) is None
+>           assert until(lambda: bool(hub.ends)) and "no line from camd for 0.5 s" in hub.ends[0][1]
+E           assert (False)
+E            +  where False = until(<function test_a_silence_of_half_a_second_is_the_end_and_the_next_look_opens_anew.<locals>.<lambda> at 0x7f5d27997d80>)
+
+tests/test_camera_life.py:232: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_life.py::test_a_silence_of_half_a_second_is_the_end_and_the_next_look_opens_anew
+1 failed in 6.09s

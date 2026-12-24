@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F
+=================================== FAILURES ===================================
+__________ test_a_hold_taken_while_the_last_one_lets_go_gets_a_camera __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f20c7499810>
+
+    def test_a_hold_taken_while_the_last_one_lets_go_gets_a_camera(monkeypatch):
+        """The last release counts itself out and then closes the connection, in two steps: a look or a trial that comes between them finds a connection
+        that is there, opens none, and has it closed under it."""
+        camd = Camd()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        one = rs.hold()
+        assert until(lambda: rs.poll() is not None and rs.state == "live")
+        drop, two = rs.sensor._drop, []
+    
+        def another_comes_first():
+            rs.sensor._drop = drop
+            two.append(rs.hold())
+            drop()
+    
+        rs.sensor._drop = another_comes_first
+        one.release()
+        got = until(lambda: rs.poll() is not None and rs.state == "live", 2.0)
+>       assert got, f"held by {rs.sensor.wants}, state {rs.state}, fault {rs.fault}: no camera and no reason"
+E       AssertionError: held by 1, state idle, fault None: no camera and no reason
+E       assert False
+
+tests/test_camera_life.py:132: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_life.py::test_a_hold_taken_while_the_last_one_lets_go_gets_a_camera
+1 failed in 2.99s
