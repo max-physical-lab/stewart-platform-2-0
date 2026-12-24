@@ -1,5 +1,6 @@
 """Control taken back with no person, over a connected link: the reprobe (release what came up enabled, reboot each silent leg) and the wait for the
-motor power (a session whose drives give no read stays connected and asks again every period). Functions over the session (host/served/realsession.py
+motor power (a session whose drives give no read stays connected and asks again every period, a leg that answers and does not boot only as often as
+that can help: host/served/reboots.py). Functions over the session (host/served/realsession.py
 Session), which keeps them under the 500-line rule; tests call them as `Session.reprobe(stand_in)` and `Session.power_step(stand_in)`."""
 
 from __future__ import annotations
@@ -81,6 +82,8 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
     while s.host.enc is None and s.clock.now() < end:  # (the first status: the state and the reads it carries)
         s.clock.sleep(0.01)
     st = s.machine.status()
+    if over := s.turns.boots.see(st, realturn.named_legs(s.machine), s.clock.now()):
+        _hand_over(s, st, over)
     silent = _silent(st)
     if (
         st.state not in ("fault", "off") or not silent
@@ -98,19 +101,28 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
     return rebooted
 
 
+def _hand_over(s, st, over: dict[int, str]) -> None:
+    """The legs whose tries are used up and their words (host/served/reboots.py): logged once, as an error; the wait goes on saying them (power_step)."""
+    s.log.add("reboot_gave_up", legs=list(over), fault=st.fault)
+    jsonlog.event(_log, logging.ERROR, "reboot_gave_up", "; ".join(realturn.by_reason(tuple(over.values()))))
+
+
 def recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
     """The legs the G474 named ambiguous (its HEALTH tail: realturn.named_legs) get their whole turn from the host's own sources first
     (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before.
     Once the drives are off the picks are read again, and only those are sent (#1419): a HEALTH or a camera pose read before the release is
-    not what the G474 holds after it. A leg named at either read is rebooted only once its q_ref was sent."""
+    not what the G474 holds after it. A leg named at either read is rebooted only once its q_ref was sent. Any other is rebooted, and its drive
+    released for it, only while it has a try left (host/served/reboots.py)."""
     named, picks = _named_picks(s, st, silent)
     accepted = [p.leg for p in picks if p.accepted]
+    now = s.clock.now()
+    due = [i for i in silent if i in named or s.turns.boots.due(i, now)]
     if (
-        any(st.drives[i] != "off" for i in silent) or (accepted and st.state != "off")
+        any(st.drives[i] != "off" for i in due) or (accepted and st.state != "off")
     ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque; CONFIG q_ref is taken off only)
-        _drives_off(
-            s, off_wait
-        )  # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
+        if (why := _still_on(s, st, off_wait)) is not None:
+            return _reboot(s, st, _not_released(s, st, due, named, accepted, why), silent)
+        # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
         # release is refused while a leg's boot failed, so waiting for every drive off while a leg is still to come back was a deadlock, bench 12-11)
         named_now, picks = _named_picks(
             s, st, silent
@@ -120,7 +132,40 @@ def recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
     if picks:
         sent = realturn.send(s, s.turns, picks, s.clock.now())
         realturn.prune(s.turns, silent)
-    return _reboot(s, [i for i in silent if i not in named or i in sent], silent)
+    plain = set(due) - set(named)
+    return _reboot(s, st, [i for i in silent if i in plain or i in sent], silent)
+
+
+def _still_on(s, st, off_wait: float) -> str | None:
+    """Every drive off (None), or why not. Without the heartbeat (`st.back` None) no try is counted, so it is raised."""
+    try:
+        _drives_off(s, off_wait)
+    except (ValueError, StillOn) as e:
+        if st.back is None:
+            raise
+        return str(e)
+    return None
+
+
+def _not_released(s, st, due: list[int], named: list[int], accepted: list[int], why: str) -> list[int]:
+    """A release that was not taken is an attempt of each leg that needed it -> the legs of `due` that need none, to be rebooted as they are: the
+    G474 refuses a release while a leg's boot failed (fw_power.c power_release), and only that leg's reboot ends that. `accepted`: the legs of
+    `named` whose q_ref waits for the drives to be off."""
+    now = s.clock.now()
+    plain = [i for i in due if i not in named]
+    held = [i for i in plain if st.drives[i] != "off"]
+    _refused(s, held, now, why)
+    for i in accepted:
+        s.turns.attempts[i] = now
+        s.turns.refused[i] = f"leg {i}: its whole turn is not sent, the drives were not released ({why})"
+    return [i for i in plain if i not in held]
+
+
+def _refused(s, legs: list[int], now: float, why: str) -> None:
+    for i in legs:
+        s.turns.boots.tried(i, now, why)
+    if legs:
+        s.log.add("reprobe_refused", legs=legs, why=why)
 
 
 def _named_picks(s, st, silent: list[int]):
@@ -139,8 +184,15 @@ def _named_picks(s, st, silent: list[int]):
     return named, realturn.decide(s, s.turns, delta, named, s.clock.now())
 
 
-def _reboot(s, legs: list[int], silent: list[int]) -> list[int]:
-    """Each leg rebooted once: a reboot the G474 does not answer waits on a silent drive (NotReady: the note says why)."""
+class StillOn(LinkError):
+    """The drives read on after two Releases and a Stop."""
+
+
+def _reboot(s, st, legs: list[int], silent: list[int]) -> list[int]:
+    """Each leg rebooted once, a try each (host/served/reboots.py) -> those the G474 rebooted. Its refusal of one is a try too, said when the leg is
+    handed over; without the heartbeat (`st.back` None) no try is counted, so it is raised. A reboot the G474 does not answer is no try: it waits
+    on a silent drive (NotReady: the note says why)."""
+    rebooted = []
     for i in legs:
         try:
             s.machine.power("reboot", i)
@@ -152,18 +204,25 @@ def _reboot(s, legs: list[int], silent: list[int]) -> list[int]:
                 f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)",
                 silent,
             ) from e
-    return legs
+        except ValueError as e:
+            if st.back is None:
+                raise
+            _refused(s, [i], s.clock.now(), str(e))
+        else:
+            s.turns.boots.tried(i, s.clock.now())
+            rebooted.append(i)
+    return rebooted
 
 
 def _drives_off(s, off_wait: float) -> None:
-    """Every drive off (LinkError if not within `off_wait` s): released, and a drive that refuses F3 0 (still running) is braked (Stop: F7, no
+    """Every drive off (StillOn if not within `off_wait` s): released, and a drive that refuses F3 0 (still running) is braked (Stop: F7, no
     coordinates) and released again."""
     for attempt in range(2):
         _release(s.machine)
         if _settled_off(s.machine, s.clock, off_wait):
             return
         if attempt == 1:
-            raise LinkError(
+            raise StillOn(
                 f"reprobe: the drives did not go off within {off_wait:g} s ({list(s.machine.status().drives)}; {s.machine.status().fault})"
             )
         s.log.add("reprobe_stop", drives=list(s.machine.status().drives), fault=s.machine.status().fault)
@@ -256,6 +315,7 @@ def power_step(s) -> bool:
         s, s.turns, st
     )  # the legs that read again: checked against the camera's whole turn (host/served/realturn.py)
     refusals = realturn.said(s, s.turns, st)  # (said once per distinct reason, not per look)
+    refusals += realturn.by_reason(tuple(s.turns.boots.words().values()))
     if (
         why or s.turns.bad or s.turns.unconfirmed
     ):  # a read the camera disagrees with, or one it has not confirmed, is no drive (host/served/realturn.py settle)
