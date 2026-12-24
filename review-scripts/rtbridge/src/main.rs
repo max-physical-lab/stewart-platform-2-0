@@ -1,7 +1,8 @@
 //! The daemon's own engine (sp2-core ControlEngine, this checkout's) as a filter on stdin/stdout, for review-scripts/rvbench.py: what stands between the
 //! law and the drives on the machine. It is built and ticked as rtcore/crates/sp2-core/tests/tube_region.rs `Bench` does.
 //!
-//! First line in: `home[3] pivot[3] cap_deg`. Then per 800 Hz tick: `fresh pose[6]` (fresh 1: a new target, good for 50 ms, POSE_TTL_S). Out: the pose
+//! First line in: `home[3] pivot[3] cap_deg`. Then per tick: `fresh pose[6] dt` (fresh 1: a new target, good for 50 ms, POSE_TTL_S;
+//! dt: s since the tick before). Out: the pose
 //! commanded and the count of tube exits. The legs are the ones of rtcore/testdata/balance_stream.json.
 
 use std::io::{BufRead, Write};
@@ -61,8 +62,8 @@ fn main() {
     let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
     let (mut t, mut seq) = (0.0, 0u16);
     let mut out = std::io::stdout().lock();
-    let mut tick = |eng: &mut ControlEngine, t: &mut f64, state: BoardState| {
-        *t += DT;
+    let mut tick = |eng: &mut ControlEngine, t: &mut f64, dt: f64, state: BoardState| {
+        *t += dt;
         let o = eng.step(TickInput {
             t: *t,
             link_t: *t,
@@ -78,7 +79,7 @@ fn main() {
         o.tube_exits
     };
     for s in [BoardState::Off, BoardState::Off, BoardState::On, BoardState::On] {
-        tick(&mut eng, &mut t, s);
+        tick(&mut eng, &mut t, DT, s);
     }
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
     for line in lines {
@@ -87,7 +88,7 @@ fn main() {
             let pose = std::array::from_fn(|i| x[i + 1]);
             assert!(eng.apply_cmd(EngineCmd::SetPoseTarget { pose, expires_at: t + 0.05 }));
         }
-        let exits = tick(&mut eng, &mut t, BoardState::On);
+        let exits = tick(&mut eng, &mut t, x[7], BoardState::On);
         let p = eng.setpoint;
         writeln!(out, "{} {} {} {} {} {} {exits}", p[0], p[1], p[2], p[3], p[4], p[5]).unwrap();
         out.flush().unwrap();

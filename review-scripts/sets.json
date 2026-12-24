@@ -1,0 +1,432 @@
+{
+ "base": {
+  "v": {},
+  "per": 8,
+  "total": 200
+ },
+ "push150": {
+  "v": {},
+  "shove": 150,
+  "total": 200,
+  "per": 8
+ },
+ "drop5": {
+  "v": {
+   "drop": 5
+  },
+  "total": 200,
+  "per": 8
+ },
+ "kick200_left": {
+  "v": {},
+  "kind": "kick",
+  "kick": 2.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6
+ },
+ "kick200_again.05": {
+  "v": {},
+  "kind": "kick",
+  "kick": 2.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.05
+ },
+ "kick200_again.4": {
+  "v": {},
+  "kind": "kick",
+  "kick": 2.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "kick200_again.4_guard": {
+  "v": {
+   "guard": 120
+  },
+  "kind": "kick",
+  "kick": 2.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "kick300_left": {
+  "v": {},
+  "kind": "kick",
+  "kick": 3.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6
+ },
+ "kick300_again.05": {
+  "v": {},
+  "kind": "kick",
+  "kick": 3.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.05
+ },
+ "kick300_again.4": {
+  "v": {},
+  "kind": "kick",
+  "kick": 3.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "kick300_again.4_guard": {
+  "v": {
+   "guard": 120
+  },
+  "kind": "kick",
+  "kick": 3.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "held1_100": {
+  "v": {},
+  "kind": "held",
+  "at": 100,
+  "hold": 1.0,
+  "total": 12,
+  "per": 6,
+  "every": 4.0
+ },
+ "held1_100_bias0": {
+  "v": {
+   "bias": "zero"
+  },
+  "kind": "held",
+  "at": 100,
+  "hold": 1.0,
+  "total": 12,
+  "per": 6,
+  "every": 4.0
+ },
+ "rail300": {
+  "v": {
+   "rail": true
+  },
+  "kind": "kick",
+  "kick": 3,
+  "radii": [
+   100
+  ],
+  "then": 0.05,
+  "total": 12,
+  "per": 6
+ },
+ "rail300_noway": {
+  "v": {
+   "rail": true,
+   "edge": "noway"
+  },
+  "kind": "kick",
+  "kick": 3,
+  "radii": [
+   100
+  ],
+  "then": 0.05,
+  "total": 12,
+  "per": 6
+ },
+ "rail300_bias0": {
+  "v": {
+   "rail": true,
+   "edge": "bias0"
+  },
+  "kind": "kick",
+  "kick": 3,
+  "radii": [
+   100
+  ],
+  "then": 0.05,
+  "total": 12,
+  "per": 6
+ },
+ "rail600": {
+  "v": {
+   "rail": true
+  },
+  "kind": "kick",
+  "kick": 6,
+  "radii": [
+   100
+  ],
+  "total": 12,
+  "per": 6
+ },
+ "edge": {
+  "v": {
+   "rail": true
+  },
+  "kind": "edge",
+  "at": 124,
+  "total": 12,
+  "per": 6,
+  "every": 4.0
+ },
+ "kick200_again0.4_line": {
+  "v": {
+   "way": "line"
+  },
+  "kind": "kick",
+  "kick": 2.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "kick200_again0.4_line_strict": {
+  "v": {
+   "way": "line",
+   "strict": 10
+  },
+  "kind": "kick",
+  "kick": 2.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "kick300_again0.4_line": {
+  "v": {
+   "way": "line"
+  },
+  "kind": "kick",
+  "kick": 3.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "kick300_again0.4_line_strict": {
+  "v": {
+   "way": "line",
+   "strict": 10
+  },
+  "kind": "kick",
+  "kick": 3.0,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6,
+  "then": 0.4
+ },
+ "push150_bias0": {
+  "v": {
+   "bias": "zero"
+  },
+  "shove": 150,
+  "total": 96
+ },
+ "push150_line_strict": {
+  "v": {
+   "way": "line",
+   "strict": 10
+  },
+  "shove": 150,
+  "total": 96
+ },
+ "push150_line_strict_bias0": {
+  "v": {
+   "way": "line",
+   "strict": 10,
+   "bias": "zero"
+  },
+  "shove": 150,
+  "total": 96
+ },
+ "push150_shares": {
+  "v": {
+   "way": "shares"
+  },
+  "shove": 150,
+  "total": 48
+ },
+ "shares": {
+  "v": {
+   "way": "shares"
+  },
+  "total": 48
+ },
+ "swap": {
+  "v": {},
+  "swap": "rand",
+  "total": 48
+ },
+ "push150_walk100": {
+  "v": {
+   "kf": {
+    "bias_walk": 100.0
+   }
+  },
+  "shove": 150,
+  "total": 48
+ },
+ "push150_strict_walk100": {
+  "v": {
+   "kf": {
+    "bias_walk": 100.0
+   },
+   "strict": 10
+  },
+  "shove": 150,
+  "total": 48
+ },
+ "rt120": {
+  "v": {
+   "rt": "engine",
+   "hz": 120
+  },
+  "total": 48
+ },
+ "push150_line_strict_rt120": {
+  "v": {
+   "rt": "engine",
+   "hz": 120,
+   "way": "line",
+   "strict": 10
+  },
+  "shove": 150,
+  "total": 48
+ },
+ "push150_line_strict_rt120_steadyA": {
+  "v": {
+   "rt": "engine:<out of engineparts.sh>/steadyA/review-scripts/rtbridge/target/release/rtbridge",
+   "hz": 120,
+   "way": "line",
+   "strict": 10
+  },
+  "shove": 150,
+  "total": 48
+ },
+ "rail800": {
+  "v": {
+   "rail": true
+  },
+  "kind": "kick",
+  "kick": 8.0,
+  "radii": [
+   100
+  ],
+  "every": 5.0,
+  "total": 12,
+  "per": 6
+ },
+ "rail800_bias0": {
+  "v": {
+   "rail": true,
+   "edge": "bias0"
+  },
+  "kind": "kick",
+  "kick": 8.0,
+  "radii": [
+   100
+  ],
+  "every": 5.0,
+  "total": 12,
+  "per": 6
+ },
+ "kick300_again.05_line": {
+  "v": {
+   "way": "line"
+  },
+  "kind": "kick",
+  "kick": 3.0,
+  "then": 0.05,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6
+ },
+ "kick300_again.05_guard": {
+  "v": {
+   "guard": 120
+  },
+  "kind": "kick",
+  "kick": 3.0,
+  "then": 0.05,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 6
+ },
+ "kick300_again.05_alone": {
+  "v": {},
+  "kind": "kick",
+  "kick": 3.0,
+  "then": 0.05,
+  "radii": [
+   100
+  ],
+  "every": 3.0,
+  "total": 12,
+  "per": 1
+ },
+ "held1_100_alone": {
+  "v": {},
+  "kind": "held",
+  "at": 100,
+  "hold": 1.0,
+  "every": 4.0,
+  "total": 8,
+  "per": 1
+ },
+ "held1_60_alone": {
+  "v": {},
+  "kind": "held",
+  "at": 60,
+  "hold": 1.0,
+  "every": 4.0,
+  "total": 8,
+  "per": 1
+ }
+}

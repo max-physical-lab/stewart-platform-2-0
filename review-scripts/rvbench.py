@@ -216,7 +216,7 @@ class Held:
     def __init__(self, mode: Balance, host, hz: int, engine):
         self.mode, self.host, self.engine = mode, host, engine
         self.every = 1 if not hz else max(1, round(host.rate / hz))
-        self.n, self.last = 0, None
+        self.n, self.last, self.t = 0, None, None
         self.own = mode.pose
         mode.pose = self.pose
 
@@ -227,7 +227,8 @@ class Held:
         if fresh:
             self.last = self.own(t, host)
         self.n += 1
-        return self.last if self.engine is None else self.engine.step(self.last, fresh)
+        h, self.t = 1 / host.rate if self.t is None else t - self.t, t
+        return self.last if self.engine is None else self.engine.step(self.last, fresh, h)
 
 
 def feed(mode: Balance, v: Variant):
