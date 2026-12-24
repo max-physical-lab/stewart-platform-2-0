@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......F.
+=================================== FAILURES ===================================
+__ test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number __
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-86/test_the_run_name_is_the_routi0')
+
+    def test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number(tmp_path):
+        assert routinerun.run_name("wobble", 0).startswith("wobble-") and len(routinerun.run_name("x" * 40, 0)) == 51
+        a = routinerun.run_name("wobble", 1_000_000)
+        runbundle.tape_file(a).parent.mkdir(parents=True)
+        runbundle.tape_file(a).write_bytes(b"x")
+        assert routinerun.run_name("wobble", 1_000_000) == f"{a}-2"
+        realrecord.doc_path(f"{a}-2").parent.mkdir(parents=True)
+        realrecord.doc_path(f"{a}-2").write_text("{}")
+        assert routinerun.run_name("wobble", 1_000_000) == f"{a}-3"
+>       assert routinerun.run_name("wobble", 1_000_000, {f"{a}-3"}) == f"{a}-4"  # (being taken or written: no file yet)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'wobble-0112134640-3' == 'wobble-0112134640-4'
+E         
+E         - wobble-0112134640-4
+E         ?                   ^
+E         + wobble-0112134640-3
+E         ?                   ^
+
+tests/test_routinerun.py:125: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_routinerun.py::test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number
+1 failed, 8 passed in 1.51s

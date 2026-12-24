@@ -1,0 +1,86 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..................FF...
+=================================== FAILURES ===================================
+_ test_a_routine_run_again_while_its_first_tape_is_being_written_gets_a_name_of_its_own _
+
+served = <test_run_replaced.Served object at 0x7f26621d6830>
+
+    def test_a_routine_run_again_while_its_first_tape_is_being_written_gets_a_name_of_its_own(served):
+        """The hub stamps that name itself, to the second: nobody could choose another."""
+        started: list[str] = []
+        clock = SimpleNamespace(localtime=lambda now: None, strftime=lambda form, t: "0101000000")
+        served.patch.setattr(realcmd.routinerun, "time", clock)
+        served.patch.setattr(realcmd.realscripts, "start", lambda live, page, loaded, rec: started.append(rec.name))
+        served.live.recs.saving.add("r-0101000000")
+>       _a_routine(served, record=None)
+
+tests/test_run_replaced.py:240: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_run_replaced.py:221: in _a_routine
+    realcmd.record(served.live, 1, {"type": "script", "routine": "r", "record": record})
+host/served/realcmd.py:318: in record
+    rec = realrecord.ServedRecording(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.realrecord.ServedRecording object at 0x7f26620010f0>
+name = 'r-0101000000', label = "namespace(kind='real') machine: a routine"
+meta = {'script': 'routine', 'params': {}, 'machine': "namespace(kind='real')"}
+video_s = None, taken = {'r-0101000000'}
+
+    def __init__(
+        self, name: str, label: str, meta: dict, video_s: float | None = None, taken: Collection[str] = frozenset()
+    ):
+        """`taken`: the names under way (RecordingState.names), read by the caller before the files are looked for here: a recording leaves the
+        one for the other as it is written."""
+        if not paths.RECORD_NAME.match(name) or name in RESERVED:
+            raise ValueError(
+                f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}"
+            )
+        if name in taken:
+>           raise ValueError(
+                f"record name {name!r}: a recording of that name is being taken or written: choose another"
+            )
+E           ValueError: record name 'r-0101000000': a recording of that name is being taken or written: choose another
+
+host/served/realrecord.py:150: ValueError
+_ test_a_session_recording_started_again_while_its_first_tape_is_being_written_gets_a_name_of_its_own _
+
+served = <test_run_replaced.Served object at 0x7f2662025ef0>
+
+    def test_a_session_recording_started_again_while_its_first_tape_is_being_written_gets_a_name_of_its_own(served):
+        served.patch.setattr(realrecord, "stamp_name", lambda machine, what: f"{what}-0101-000000")
+        served.live.recs.saving.add("session-0101-000000")
+>       realsessionrec.start(served.live, None, None)
+
+tests/test_run_replaced.py:247: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realsessionrec.py:86: in start
+    rec = realrecord.ServedRecording(name, label, meta, taken=live.recs.names())
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.served.realrecord.ServedRecording object at 0x7f2662000b00>
+name = 'session-0101-000000', label = "namespace(kind='real') machine: session"
+meta = {'kind': 'session', 'machine': "namespace(kind='real')"}, video_s = None
+taken = {'session-0101-000000'}
+
+    def __init__(
+        self, name: str, label: str, meta: dict, video_s: float | None = None, taken: Collection[str] = frozenset()
+    ):
+        """`taken`: the names under way (RecordingState.names), read by the caller before the files are looked for here: a recording leaves the
+        one for the other as it is written."""
+        if not paths.RECORD_NAME.match(name) or name in RESERVED:
+            raise ValueError(
+                f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}"
+            )
+        if name in taken:
+>           raise ValueError(
+                f"record name {name!r}: a recording of that name is being taken or written: choose another"
+            )
+E           ValueError: record name 'session-0101-000000': a recording of that name is being taken or written: choose another
+
+host/served/realrecord.py:150: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_routine_run_again_while_its_first_tape_is_being_written_gets_a_name_of_its_own
+FAILED tests/test_run_replaced.py::test_a_session_recording_started_again_while_its_first_tape_is_being_written_gets_a_name_of_its_own
+2 failed, 21 passed in 1.26s
