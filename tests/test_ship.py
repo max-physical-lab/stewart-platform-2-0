@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("tools/ship.sh",)
 BASE = "one\n2\n3\n4\n5\n"
@@ -43,10 +45,12 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     )
     # uv: ruff format rewrites nothing; source.affected reaches one test, or those bin/reaches names. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
-    # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given; `note` logs what ship keeps.
+    # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given; `note` logs what ship keeps; `lint` is green when
+    # bin/cloud_lint is there.
     (bin_dir / "uv").write_text(
         '#!/bin/sh\ncase "$*" in\n*source.affected*) cat "$(dirname "$0")/reaches" 2>/dev/null || echo tests/test_x.py ;;\n'
         '*"source.cloudgreen note"*) shift 4; echo "$*" >> "$(dirname "$0")/note.log" ;;\n'
+        '*"source.cloudgreen lint"*) [ -f "$(dirname "$0")/cloud_lint" ]; exit ;;\n'
         '*source.cloudgreen*) shift 6; for t in "$@"; do grep -qsx "$t" "$(dirname "$0")/cloud_green" || echo "$t"; done ;;\n'
         "esac\nexit 0\n"
     )
@@ -54,7 +58,7 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     # -5: the first `test` runs nothing in that file (5), the timing task then passes
     first_rc, then_rc = {-1: (1, 0), -5: (5, 0)}.get(test_rc, (test_rc, test_rc))
     (bin_dir / "jobdesk").write_text(
-        '#!/bin/sh\ncase $1 in test|timing) ;; *) exit 0 ;; esac\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
+        '#!/bin/sh\nd=$(dirname "$0")\ncase $1 in test|timing) ;; lint) echo lint >> "$d/lint.log"; exit 0 ;; *) exit 0 ;; esac\nprintf "%s\\n" "$*" >> "$d/test.log"\n'
         f'if [ -f "$d/ran" ]; then exit {then_rc}; fi\ntouch "$d/ran"\n'
         f'if [ -f "$d/first_run" ]; then cat "$d/first_run"; exit {first_rc}; fi\n'
         f'[ {first_rc} -eq 0 ] || echo "--- tests/test_x.py: FAILED rc={first_rc} (1 s)"\nexit {first_rc}\n'
@@ -74,6 +78,7 @@ def _ship_scenario(
     first_run: str = "",
     cloud: str = "",
     reaches: str = "",
+    cloud_lint: bool = False,
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
@@ -85,6 +90,8 @@ def _ship_scenario(
         (tmp_path / "bin/cloud_green").write_text(cloud)
     if reaches:
         (tmp_path / "bin/reaches").write_text(reaches)
+    if cloud_lint:
+        (tmp_path / "bin/cloud_lint").touch()
     env = _env(tmp_path)
     origin, repo = tmp_path / "origin.git", tmp_path / "repo"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
@@ -236,6 +243,15 @@ def test_ship_leaves_out_what_the_cloud_ran_green(tmp_path: Path):
     )
     assert r.returncode == 0, r.stderr
     assert "tests/test_x.py" not in (tmp_path / "bin/test.log").read_text()
+
+
+@pytest.mark.parametrize("cloud_lint", [True, False])
+def test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green(tmp_path: Path, cloud_lint: bool):
+    """Mutants: the cloud's verdict not asked for, or its refusal taken for a pass."""
+    changed, main = BASE.replace("5", "five"), BASE.replace("one", "ONE")
+    r, _, _ = _ship_scenario(tmp_path, feature_text=changed, main_text=main, cloud_lint=cloud_lint)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "bin/lint.log").exists() is not cloud_lint
 
 
 TWO_TASKS = "task 1: 1 cpu 1 GB, predicted 9s\ntask 2: 1 cpu 1 GB, predicted 9s\nFAILED tests/test_x.py::test_1\ntask 1 rc=1 on felix: ran 9s\n"
