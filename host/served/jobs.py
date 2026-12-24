@@ -35,7 +35,7 @@ from typing import Any
 
 from core import paths
 from host import jsonlog
-from host.base.refused import Refused, is_int
+from host.base.refused import JOURNAL_LATE, Refused, is_int
 from host.cal import calhist
 from host.session import leasing
 
@@ -195,7 +195,7 @@ class Journal:
                 self._unsaved.popleft().saved = True
 
     def intent(self, go, by: dict, target: list[float], digest: str, park: bool) -> str:
-        """`go`'s job (its id set on it as `go.job`), its intent on disk. JobRefused when the intent is not saved within INTENT_WAIT_S: the
+        """`go`'s job (its id set on it as `go.job`), its intent on disk. JobRefused when the intent is not saved within INTENT_WAIT_S (`journal_late`), or not at all (`journal_unsaved`): the
         job is then refused (`refused`) and the Go must not be installed."""
         path = self.path
         with self._lock:
@@ -218,9 +218,11 @@ class Journal:
             go.job = job
         if (why := write.wait(INTENT_WAIT_S)) is None:
             return job
-        reason = f"journal_unsaved: not run: the job journal {path} could not save the intent ({why}): nothing was sent"
+        # (no error: the disk has not answered yet, and may a moment later; one that refused the row needs a person)
+        code = JOURNAL_LATE if write.error is None else "journal_unsaved"
+        reason = f"{code}: not run: the job journal {path} could not save the intent ({why}): nothing was sent"
         self.refused(go, reason)
-        raise JobRefused(reason, job)
+        raise JobRefused(reason, job, code=code)
 
     def placed(self, go, session) -> None:
         """`go` is installed on `session` (RealLive.drive, under the runner's lock: no disk access): a Go's job's end is from now the hold's or the

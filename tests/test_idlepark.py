@@ -11,7 +11,16 @@ import numpy as np
 import pytest
 from hwc.serve.lease import LEASE, Lease
 
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import (
+    HOST_STALLED,
+    JOURNAL_LATE,
+    LOOK_STALE,
+    SETPOINT_MOVED,
+    START_UNDER_WAY,
+    Reason,
+    Refused,
+    refused_for,
+)
 from host.served import idlepark, realmove, realpark
 from host.served.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
@@ -230,8 +239,12 @@ def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
         Refused("the setpoint was not seen at rest", code=SETPOINT_MOVED),  # (before the certification)
         JobRefused("the machine moved while it was certified", "j1", code=SETPOINT_MOVED),  # (at the install)
         CertifyTimeout("plan_home: not certified: the certify worker said nothing"),  # (it is restarted)
+        refused_for("move", Reason("the last agreeing look is 31 s old", LOOK_STALE)),
+        refused_for("not run", Reason("the host stalled 300 ms", HOST_STALLED)),
+        Refused("not run: another start is under way", code=START_UNDER_WAY),
+        JobRefused("not run: the intent was not saved in time", "j1", code=JOURNAL_LATE),
     ],
-    ids=["not at rest", "moved", "worker stuck"],
+    ids=["not at rest", "moved", "worker stuck", "look stale", "host stalled", "another start", "journal late"],
 )
 def test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_wait(monkeypatch, refusal):
     """#1912: pinned for good, the machine stayed powered with nobody at it."""
@@ -277,7 +290,12 @@ def test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_p
 
 @pytest.mark.parametrize(
     "refusal",
-    [ValueError("park: the zeros are not checked"), JobRefused("a guard tripped", "j1"), Refused("no way", code="x")],
+    [
+        ValueError("park: the zeros are not checked"),
+        JobRefused("a guard tripped", "j1"),
+        JobRefused("the disk is full", "j1", code="journal_unsaved"),
+        Refused("no way", code="x"),
+    ],
 )
 def test_a_park_refused_for_what_a_person_must_change_is_pinned_and_says_why(monkeypatch, refusal):
     f = Fake(monkeypatch)
