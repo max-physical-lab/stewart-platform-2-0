@@ -1,0 +1,49 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798142117-1of33, 10 parts
+ok  tests/test_envelope_contract.py 28.9 s 1681 MB
+ok  tests/test_real_stream_wall_emu.py 35.8 s 1157 MB
+ok  tests/test_espota.py 7.1 s 301 MB
+ok  tests/test_assets_fresh.py 5.3 s 657 MB
+ok  tests/test_zeros_frame_log.py 20.9 s 771 MB
+ok  tests/test_real_path_characterization.py 3.0 s 257 MB
+ok  tests/test_fault_matrix_supply_emu.py 52.4 s 1046 MB
+cloudgreen: took 1798142117-17of33, 10 parts
+ok  tests/test_web_fk.py 8.4 s 237 MB
+ok  tests/test_vision_usb.py 7.0 s 156 MB
+ok  tests/test_realturn_emu.py 31.7 s 390 MB
+ok  tests/test_hold_takeover.py 41.1 s 1232 MB
+ok  tests/test_sim_stack_parity.py 19.3 s 685 MB
+ok  tests/test_sense_ball.py 7.3 s 447 MB
+ok  tests/test_balance_ending_emu.py 59.7 s 1056 MB
+ok  tests/test_park_hub.py 18.1 s 1039 MB
+ok  tests/test_power_dispatch.py 2.5 s 220 MB
+ok  tests/test_enable_on_fault_text.py 2.9 s 301 MB
+cloudgreen: took 1798142117-20of33, 9 parts
+ok  tests/test_readiness_push_faults.py 6.6 s 303 MB
+ok  tests/test_rtclient_rawlog.py 3.3 s 73 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 3 s: cloud/green-train-1228-d85821a80-1798142117-17of33
+ok  tests/test_session_rec.py 136.2 s 1703 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-1of33
+ok  tests/test_g474c_scenarios.py 27.7 s 286 MB
+ok  tests/test_zero_lock_hold.py 26.2 s 520 MB
+ok  tests/test_cal_provenance.py 18.5 s 489 MB
+ok  tests/test_write_path_guard.py 8.9 s 386 MB
+ok  tests/test_enable_after_stop.py 3.6 s 302 MB
+ok  tests/test_camd_uds.py 3.9 s 325 MB
+cloudgreen: took 1798142117-26of33, 10 parts
+ok  tests/test_keeper_winddown.py 55.2 s 1219 MB
+ok  tests/test_realsession_lifecycle.py 5.3 s 157 MB
+ok  tests/test_balance_ending_emu.py 76.4 s 1058 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-20of33
+ok  tests/test_real_scripts.py 32.0 s 1518 MB
+ok  tests/test_zerocheck.py 39.0 s 520 MB
+ok  tests/test_rezero_still.py 9.9 s 467 MB
+ok  tests/test_rtclient_e2e.py 17.9 s 328 MB
+ok  tests/test_private_reach_ratchet.py 1.6 s 252 MB
+ok  tests/test_rtrun_trip_doubt.py 2.6 s 270 MB
+ok  tests/test_real_signals.py 32.4 s 1138 MB
+ok  tests/test_powerview.py 2.2 s 223 MB
+ok  tests/test_entrypoints.py 2.7 s 135 MB
+ok  tests/test_balance_ending_emu.py 71.8 s 1057 MB
+cloudgreen: 10 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-1228-d85821a80-1798142117-26of33
+cloudgreen: the cores were 81 % busy, memory peaked at 2.7 GB
