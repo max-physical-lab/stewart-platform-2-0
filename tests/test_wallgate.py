@@ -4,7 +4,7 @@ thread said and replaced (stale replies: tests/test_stream_chain.py)."""
 import numpy as np
 import pytest
 
-from host.safety.wallgate import Mailbox, WallGate
+from host.safety.wallgate import Mailbox, WallGate, Work
 from tests.built import home
 from tests.waiting import first_value, wait_until
 
@@ -106,6 +106,24 @@ def test_the_mailbox_keeps_the_latest_target_and_one_request_a_page():
     assert start == ("start", 2, [0]) and stream is None and asked == []
     b.close()
     assert b.take(wait=True)[3]
+
+
+@pytest.mark.parametrize("background", [False, True])
+@pytest.mark.parametrize("what", ["start", "stream"])
+def test_a_crash_says_which_stream_it_was_for(monkeypatch, what, background):
+    def crash(*_):
+        raise RuntimeError("engine")
+
+    monkeypatch.setattr(Work, what, crash)
+    g = WallGate(background)
+    try:
+        gen = g.start(home().tolist())
+        g.stream(home().tolist())
+        m = first_value(lambda: next((m for m in g.poll() if m[0] == "error"), None), 120, "the crash")
+        assert m[:4] == ("error", what, "RuntimeError: engine", gen)
+        assert what == "start" or not g.walking  # (the target is answered: no walk of it comes back)
+    finally:
+        g.close()
 
 
 def test_a_signature_that_is_not_the_plants_refuses_every_start():

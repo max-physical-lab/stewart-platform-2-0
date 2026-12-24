@@ -66,7 +66,7 @@ def _live(safety):
 
 
 class Between:
-    """The runner's lock, with what another thread did just `before` the nth time it is taken, or just `after` it is let go."""
+    """A lock, with what another thread did just `before` the nth time it is taken, or just `after` it is let go."""
 
     def __init__(self, act, before=0, after=0):
         self.act, self.before, self.after, self.n = act, before, after, 0
@@ -229,6 +229,19 @@ def test_a_look_at_a_stream_the_host_left_does_not_end_the_one_started_since():
     w.live.session.runner.lock = Between(restart, after=1)  # (the look)
     w.turn()
     assert w.mode is new and sf.anchored
+
+
+def test_a_stream_started_just_before_the_poll_gets_the_pose_polled_for_it(monkeypatch):
+    sf = FakeSafety()
+    w, old, _, new, restart, _ = _streaming(sf)
+
+    def begin():
+        restart()
+        sf.chain.append(np.ones(6))  # its first pose
+
+    monkeypatch.setattr(w, "lock", Between(begin, before=1))  # (the poll)
+    w.turn()
+    assert new.got == [[1.0] * 6] and old.got == []
 
 
 def test_a_pose_walked_for_one_stream_never_reaches_the_next():
