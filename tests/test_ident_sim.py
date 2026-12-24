@@ -37,13 +37,11 @@ def test_the_vision_zero_calibrates_the_machine(pool):
     from ident.stills import cal_of, still_errors
 
     cals = {s: cal_of(still_errors(sim.World(zero=zero(s), seed=s))) for s in SEEDS}
-    jobs = [(s, j, None) for s in SEEDS for j in range(len(C.TESTS))] + [
-        (s, j, cals[s].zero) for s in SEEDS for j in range(len(C.TESTS))
-    ]
-    stands = np.array(list(pool.map(stand, jobs)))
-    want = np.array([C.TESTS[j] for s in SEEDS for j in range(len(C.TESTS))] * 2)
-    raw, cal = np.abs(stands - want)[: len(want) // 2], np.abs(stands - want)[len(want) // 2 :]
-    assert raw[:, :3].max() > 1.0 and raw[:, 3:].max() > 0.3  # the injected error shows without it
+    # the uncalibrated machine at one pose a seed (what the error does there is not in question), the calibrated one at all
+    jobs = [(s, 0, None) for s in SEEDS] + [(s, j, cals[s].zero) for s in SEEDS for j in range(len(C.TESTS))]
+    off = np.abs(np.array(list(pool.map(stand, jobs))) - np.array([C.TESTS[j] for _, j, _ in jobs]))
+    raw, cal = off[: len(SEEDS)], off[len(SEEDS) :]
+    assert (raw[:, :3].max(1) > 1.0).all() and (raw[:, 3:].max(1) > 0.3).all()  # the injected error shows without it
     assert cal[:, :3].max() < 0.5 and cal[:, 3:].max() < 0.25, (cal[:, :3].max(), cal[:, 3:].max())  # mm, deg
     assert (
         np.degrees(np.abs(np.array([zero(s) - cals[s].zero for s in SEEDS]))).max() < 0.5
