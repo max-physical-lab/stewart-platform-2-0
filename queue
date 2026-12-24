@@ -8,6 +8,10 @@ tb3a-7 cmd train-balance3 tb3a-7 git fetch -q origin +refs/heads/cloud/gate:refs
 tb3a-8 cmd train-balance3 tb3a-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 tb3a-9 cmd train-balance3 tb3a-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 tb3a-10 cmd train-balance3 tb3a-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+cj1-1 cmd cloud-judge cj1-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+cj1-2 cmd cloud-judge cj1-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+cj1-3 cmd cloud-judge cj1-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+cj1-mut cmd cloud-judge-proof cj1-mut uv run python mut6.py
 tbh-1 cmd train-balance2 tbh-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-2 cmd train-balance2 tbh-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-3 cmd train-balance2 tbh-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
