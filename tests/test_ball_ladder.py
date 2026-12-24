@@ -18,7 +18,14 @@ from evals import balltests as bt
 
 
 def verdict(test: str, seed: int, how: str) -> dict[str, Any]:
-    v: dict[str, Any] = {"test": test, "seed": seed, "ok": how == "ok", "void": "blind" if how == "void" else None}
+    void = "blind" if how == "void" else None
+    v: dict[str, Any] = {
+        "test": test,
+        "seed": seed,
+        "ok": how == "ok",
+        "void": void,
+        "rail": {"contacts": int(how == "rail")},
+    }
     if how == "rail":
         v["fail"] = {"why": "rail", "at_s": 7.5, "out_mm": 131.0, "speed_mm_s": 300, "unseen_s": 0.01}
     return v
@@ -168,6 +175,22 @@ def test_a_levels_paths_are_pooled_over_its_runs_and_said():
     assert told == [
         "F1  3/3 passed, 0 void, rms off the path 4 (worst 5) mm, at most 6 (worst 6) mm, behind 39 (worst 40) ms"
     ]
+
+
+def test_how_precise_f_was_is_one_figure_over_its_levels_and_the_other_modes_have_none():
+    def path(test: str) -> dict[str, Any]:
+        return {"rms_mm": 4.0 if test == "F1" else 12.0, "max_mm": 20.0, "at_s": 4.0, "lag_ms": 40}
+
+    def runs(test: str, seeds, _):
+        return ({**verdict(test, s, "ok"), "path": path(test)} for s in seeds)
+
+    out = bt.climb("F", 1, 2, 3, runs, stop_early=False, say=lambda _: None)
+    assert out["precision"] == [
+        {"under_mm": 5.0, "mm_s": 48, "at_least": False},
+        {"under_mm": 10.0, "mm_s": 81, "at_least": False},
+    ]
+    assert bt.line([out], 1) == "F2\nF: rms off the path under 5 mm up to 48 mm/s, under 10 mm up to 81 mm/s"
+    assert climb(lambda *_: "ok")[0]["precision"] == []
 
 
 def test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none(tmp_path):
