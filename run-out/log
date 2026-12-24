@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: took 1798141884-23of33, 9 parts
+ok  tests/test_unknown_ball_emu.py 39.1 s 534 MB
+ok  tests/test_page_contract.py 43.3 s 1580 MB
+ok  tests/test_rezero_settle.py 6.9 s 499 MB
+ok  tests/test_g474c_provision.py 6.7 s 280 MB
+ok  tests/test_rezero_handshake.py 5.2 s 282 MB
+ok  tests/test_current_trial_hub.py 24.4 s 1067 MB
+cloudgreen: took 1798141884-32of33, 9 parts
+ok  tests/test_emu_stall.py 66.4 s 880 MB
+ok  tests/test_release_patience.py 4.2 s 94 MB
+ok  tests/test_real_emu.py 70.4 s 1227 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-23of33
+ok  tests/test_follow_diag_record.py 52.2 s 633 MB
+ok  tests/test_wiring_emu.py 58.6 s 1209 MB
+ok  tests/test_move_jobs_emu.py 62.2 s 1088 MB
+ok  tests/test_continuity_slowboot_emu.py 10.2 s 521 MB
+ok  tests/test_park_fault.py 71.6 s 1095 MB
+ok  tests/test_tape_route.py 3.9 s 333 MB
+ok  tests/test_config_reference.py 3.9 s 274 MB
+ok  tests/test_vision_sensor.py 7.0 s 351 MB
+ok  tests/test_emu_marks_e2e.py 24.1 s 888 MB
+cloudgreen: 9 parts, 0 red []: last part ended at 0 s, pushed at 2 s: cloud/green-train-balance2-c4d25580f-1798141884-32of33
+cloudgreen: the cores were 92 % busy, memory peaked at 2.7 GB
