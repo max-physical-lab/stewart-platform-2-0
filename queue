@@ -2,7 +2,6 @@ t1225-reds cmd train-1225 t1225-reds r=0; for f in rezero balance_target lane_pl
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
 t1225a-lint cmd train-1225 lint-train-1225 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
 t1225a-15 shard train-1225 15 16
-t1225a-16 shard train-1225 16 16
 push-moves0 cmd cloud/push-bias-sim push-moves0 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 0 --of 3 -j 4 -o $OUT/moves.0.json
 push-moves1 cmd cloud/push-bias-sim push-moves1 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 1 --of 3 -j 4 -o $OUT/moves.1.json
 push-moves2 cmd cloud/push-bias-sim push-moves2 PYTHONPATH=.:review-scripts/push uv run python review-scripts/push/pushsim.py --set moves --part 2 --of 3 -j 4 -o $OUT/moves.2.json
