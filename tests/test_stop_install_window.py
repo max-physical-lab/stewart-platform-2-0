@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from host.safety import certify
 from host.session.host import FreezeCell, Hold
 from host.served.realstops import StopQueue
 from tests.livestub import double_live, runner_stub, session_stub
@@ -33,9 +34,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     live.consistency.look("camera", True)
     live.vision = None
     live.session = session
-    live.planning = SimpleNamespace(
-        cancel=lambda: None, stopped=False
-    )  # the start's certification Watch (set until its drive returns)
+    live.planning = certify.Watch({"kind": "script"})  # the start's Watch (set until its drive returns)
     live.stops.queue = StopQueue(
         run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
     )  # the Stop runs on the test's thread below

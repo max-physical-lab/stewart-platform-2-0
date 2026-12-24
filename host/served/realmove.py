@@ -142,26 +142,23 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
     s = live.session
     if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
-    s.require_on(
-        planning=dry, settle=True
-    )  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
-    p = s.ready()[0]
-    # the allow-list's move home (host/rules/zeros.py): the same as at the install
-    going_home = not park and bool(np.allclose(target, p.home))
-    if (
-        not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
-    ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
-        raise ValueError(f"move: {why}")
-    epoch = (
-        live.admitted_epoch() if epoch is None else epoch
-    )  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
-    with s.runner.lock:
-        since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
     watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
-    live.planning = (
-        watch  # the frames' `certifying` meanwhile; a Stop from here on cancels it, even before the worker is made
-    )
-    try:
+    with certify.certifying(live, watch):
+        s.require_on(
+            planning=dry, settle=True, still=None if dry else watch
+        )  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
+        p = s.ready()[0]
+        # the allow-list's move home (host/rules/zeros.py): the same as at the install
+        going_home = not park and bool(np.allclose(target, p.home))
+        if (
+            not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
+        ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
+            raise ValueError(f"move: {why}")
+        epoch = (
+            live.admitted_epoch() if epoch is None else epoch
+        )  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
+        with s.runner.lock:
+            since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
         walks = watch.worker = certify.planner(p.signature)
 
         def plan_at_speed(limited_speed):
@@ -185,7 +182,5 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
                 rate_deg_s=rate,
             )
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
-    finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
-        live.planning = None
     if page is not None:  # (the idle park's Go answers nobody)
         live._out({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": dry})

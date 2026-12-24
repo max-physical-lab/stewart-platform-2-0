@@ -1,19 +1,22 @@
 """host/served/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
 drives nothing, then a move that runs to a Hold at its target, also when its page leaves mid-way (the Z-move page is retired with the
-legs daemon), and park (host/served/realpark.py)."""
+legs daemon), a Go pressed while a stop-script's hold still settles, and park (host/served/realpark.py)."""
 
 import asyncio
 import json
+import threading
 from typing import Any
 
+import aiohttp
 import numpy as np
+import pytest
 
 from host.base.rigdata import PARK_POSE
-from host.served import realpark
+from host.served import realpark, realsession
 from host.session.host import Hold
 from host.cal.calibrate import HOME
 
-from tests.realws import claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
+from tests.realws import claimed_ws, emu_server, enable_on, frame_where, loaded, next_msg, run, until
 from tests.livestub import live_stub
 
 
@@ -80,6 +83,86 @@ def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 60)
             assert abs(live.session.host.setpoint[2] - (z0 + 6)) < 0.05 and not live.fatal
             assert live.session.status().state == "on"  # no Stop: the guard saw nothing
+
+    run(go(), 300)
+
+
+async def _planned_or_refused(ws, timeout: float = 90.0) -> dict:
+    """The next `planned`, or the next refusal of a `move`, on the socket (a refused Go answers with nothing else)."""
+
+    async def read() -> dict:
+        while True:
+            f = await ws.receive()
+            assert f.type == aiohttp.WSMsgType.TEXT, f"the socket closed (code {f.data}) before the Go was answered"
+            m = json.loads(f.data)
+            if m.get("type") == "planned" or (m.get("type") == "refused" and m.get("re") == "move"):
+                return m
+
+    return await asyncio.wait_for(read(), loaded(timeout))
+
+
+def test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest():
+    """#1833: the hold a stop-script leaves goes on moving the setpoint for a while (on the emulator it ran 3.3-3.6 mm on), and a Go pressed at
+    once took its start from it: its install refused it as `the machine moved while it was certified` (3 of 3). The start waits for the
+    hold's setpoint to stand (Session.wait_still) and runs from there."""
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            z0 = float(HOME[2])
+            await enable_on(a, live, 30)
+            await a.send_str(json.dumps(_move(z0 + 6, speed=0.3)))
+            await next_msg(a, "planned", timeout=90)
+            await until(lambda: live.session.host.setpoint[2] > z0 + 2, 60)
+            await a.send_str(json.dumps({"type": "stopScript"}))
+            await until(lambda: isinstance(live.session.host.mode, Hold) and not live.stops.pending(), 10)
+            await a.send_str(json.dumps(_move(z0)))
+            got = await _planned_or_refused(a)
+            assert got["type"] == "planned", got
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
+            assert abs(live.session.host.setpoint[2] - z0) < 0.05 and not live.fatal
+            await a.close()
+
+    run(go(), 300)
+
+
+@pytest.mark.parametrize(
+    "ending, why",
+    [
+        ({"type": "stopScript"}, "a Stop came while it was certified"),
+        ({"type": "mode", "mode": "idle"}, "superseded by mode idle"),
+        ({"type": "power", "action": "release"}, "superseded by release"),
+    ],
+    ids=["stop-script", "mode-idle", "release"],
+)
+def test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended(monkeypatch, ending, why):
+    """The Hold and the Release waited behind that start, which was certified and began to move before their turn came; the stop-script, which had
+    ended it, was refused with `no script is running`."""
+    waits, stands, real = threading.Event(), threading.Event(), realsession._stood
+
+    def stood(host) -> bool:
+        waits.set()
+        return stands.is_set() and real(host)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            await until(lambda: real(live.session.host), 10)
+            at = live.session.host.setpoint.copy()
+            monkeypatch.setattr(realsession, "_stood", stood)
+            await a.send_str(json.dumps(_move(float(HOME[2]) + 6, speed=0.3)))
+            await until(waits.is_set, 10)
+            await a.send_str(json.dumps(ending))
+            answer = await _planned_or_refused(a, timeout=5.0)  # (before the wait's own end: 2 link s, 8 wall s)
+            stands.set()
+            assert answer.get("message") == f"not run: {why}", answer
+            if ending["type"] == "power":
+                await until(lambda: live.session.status().state == "off", 20)
+            await asyncio.sleep(1.0)
+            assert isinstance(live.session.host.mode, Hold) and np.allclose(live.session.host.setpoint, at)
+            assert live.session.log.events("move") == [] and not live.fatal
+            await a.close()
 
     run(go(), 300)
 
