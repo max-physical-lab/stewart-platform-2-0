@@ -1,0 +1,40 @@
+tests/test_cl1_probe.py:468: TypeError
+__________________ test_ready_meets_rest[dark-one-reads-once] __________________
+
+name = 'dark-one-reads-once'
+
+    @pytest.mark.parametrize(
+        "name",
+        ["dark-never-read", "dark-old-fast-rates", "dark-mirror-one-round-late", "fed-past-switch-first-read", "fed-past-switch-moving", "fed-past-switch-late-drives", "live-first-read", "live-unread-unknown-supply", "dark-one-reads-once"],
+    )
+    def test_ready_meets_rest(name):
+        r = lambda t, q, qd: (t.copy(), q.copy(), qd.copy())  # noqa: E731
+        off, on = (lambda t: "off"), (lambda t: "on")
+        one = np.where(np.arange(6) == 2, 0.0, np.nan)
+        st, enc, supply, want = {
+            "dark-never-read": (lambda t: r(NAN, NAN, NAN), lambda t: r(NAN, NAN, FIRST), off, lambda o: o.t == 0.0 and "supply is off" in o.end and len(o.legs) == 6),
+            "dark-old-fast-rates": (lambda t: r(NAN, NAN, NAN), lambda t: r(NAN, NAN, FAST), off, lambda o: o.t == 0.0 and "supply is off" in o.end),
+            "dark-mirror-one-round-late": (lambda t: r(NAN, NAN, NAN), lambda t: r(Z, Z, FAST) if t < 0.005 else r(NAN, NAN, FAST), off, lambda o: 0 < o.t <= 0.02 and "supply is off" in o.end),
+            "fed-past-switch-first-read": (lambda t: r(Z, Z, Z), lambda t: r(Z, Z, FIRST if t < 0.3 else Z), off, lambda o: o.end == "ready" and 0.29 < o.t < 0.32),
+            "fed-past-switch-moving": (lambda t: r(Z, Z, Z), lambda t: r(Z, Z, FAST if t < 2.0 else Z), off, lambda o: o.end == "ready" and 1.99 < o.t < 2.02),
+            "fed-past-switch-late-drives": (lambda t: r(NAN, NAN, NAN) if t < 0.5 else r(Z, Z, Z), lambda t: r(NAN, NAN, FIRST) if t < 0.5 else r(Z, Z, Z), off, lambda o: o.t == 0.0 and len(o.legs) == 6),
+            "live-first-read": (lambda t: r(Z, Z, Z), lambda t: r(Z, Z, FIRST if t < 0.1 else Z), on, lambda o: o.end == "ready" and 0.09 < o.t < 0.12),
+            "live-unread-unknown-supply": (lambda t: r(NAN, NAN, NAN) if t < 3 else r(Z, Z, Z), lambda t: r(NAN, NAN, FIRST) if t < 3 else r(Z, Z, Z), lambda t: None if t < 1 else "on", lambda o: o.end == "ready" and 2.99 < o.t < 3.02),
+            "dark-one-reads-once": (lambda t: r(one, one, one), lambda t: r(one, one, FIRST), off, lambda o: o.t >= 15.0 and len(o.legs) == 5),
+        }[name]
+        o = _Open(st, enc, supply)
+>       say("ready", name=name, waited=o.t, end=o.end, legs=o.legs, as_expected=bool(want(o)))
+E       TypeError: say() got multiple values for argument 'name'
+
+tests/test_cl1_probe.py:468: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[dark-never-read] - Type...
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[dark-old-fast-rates] - ...
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[dark-mirror-one-round-late]
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[fed-past-switch-first-read]
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[fed-past-switch-moving]
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[fed-past-switch-late-drives]
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[live-first-read] - Type...
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[live-unread-unknown-supply]
+FAILED tests/test_cl1_probe.py::test_ready_meets_rest[dark-one-reads-once] - ...
+9 failed, 35 deselected in 1.24s
