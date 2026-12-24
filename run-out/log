@@ -1,0 +1,66 @@
+== budget2-cone-b cmd fix-budget-search2 budget2-cone-b sh tools/zz_sweep.sh cone-b here zz_run_cone 6001 1500
+budget2-cone-b cmd fix-budget-search2 084ca17b4ca1495b88ab44ac20634d7141985548 rc=0 ready_s=293 run_s=330 host=vm ended=17:08:03Z
+remote: 
+remote: Create a pull request for 'review/run-budget2-cone-b' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-budget2-cone-b        
+remote: 
+== h-15-19 cmd three-modes h-15-19 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --seeds 15-19 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+h-15-19 cmd three-modes 3d952edbf40e99901830add3d380cd02e6451807 rc=0 ready_s=8 run_s=749 host=vm ended=17:20:50Z
+remote: 
+remote: Create a pull request for 'review/run-h-15-19' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-h-15-19        
+remote: 
+== t1225b-3 shard train-1225 3 8
+t1225b-3 shard train-1225 0cd86b735ef389224aa57cbe1b824d9d27819aef rc=0 ready_s=69 run_s=924 host=vm ended=17:37:30Z
+remote: 
+remote: Create a pull request for 'review/run-t1225b-3' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1225b-3        
+remote: 
+== m2-lint cmd cloud/modes-round2 m2-lint npm run lint
+m2-lint cmd cloud/modes-round2 c00ac54e0699296a2a1ce30d9c8e6e0f24048ce8 rc=0 ready_s=92 run_s=127 host=vm ended=17:41:16Z
+remote: 
+remote: Create a pull request for 'review/run-m2-lint' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-m2-lint        
+remote: 
+== path-base cmd three-modes path-base export SP2_NO_JOBDESK='cloud session: no jobdesk'; for f in test_client_runs test_felix_recover test_repo_rules test_delivery_version test_agentbench_coverage te
+path-base cmd three-modes 3d56967c0a7ae18e9f1771747efe95ab60367126 rc=0 ready_s=7 run_s=150 host=vm ended=17:44:00Z
+remote: 
+remote: Create a pull request for 'review/run-path-base' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-path-base        
+remote: 
+== tb-lint3 cmd train-balance tb-lint3 npm run lint
+tb-lint3 cmd train-balance 42d4e56c4b12b97e5610b11730f50dd230951f22 rc=1 ready_s=60 run_s=144 host=vm ended=17:47:32Z
+remote: 
+remote: Create a pull request for 'review/run-tb-lint3' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-lint3        
+remote: 
+== tb-2 shard train-balance 2 8
+tb-2 shard train-balance 6d31507eacb5acd71ac377aa06bf24137b4bba26 rc=0 ready_s=6 run_s=985 host=vm ended=18:04:10Z
+remote: 
+remote: Create a pull request for 'review/run-tb-2' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-2        
+remote: 
+== lad-h-5-9 cmd train-balance lad-h-5-9 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth tennis --seeds 5-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+lad-h-5-9 cmd train-balance 3b1ad2bb13d55cb5292368e411c8e0d5694bcd26 rc=0 ready_s=6 run_s=708 host=vm ended=18:16:12Z
+remote: 
+remote: Create a pull request for 'review/run-lad-h-5-9' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-lad-h-5-9        
+remote: 
+== tb-lint7 cmd train-balance tb-lint7 npm run lint
+tb-lint7 cmd train-balance 07b5efb73e5b83e3d40a167702a45b267b092b35 rc=0 ready_s=6 run_s=134 host=vm ended=18:18:40Z
+remote: 
+remote: Create a pull request for 'review/run-tb-lint7' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-tb-lint7        
+remote: 
+== cb-evo1 cmd cone-bound-search cb-evo1 sh review/judge.sh here evo worst | tail -1; sh review/judge.sh here evo far 900 11
+cb-evo1 cmd cone-bound-search 582fb99b4800bdd6b7f63c8c864b97c86ce72ccd rc=0 ready_s=13 run_s=906 host=vm ended=18:34:06Z
+remote: 
+remote: Create a pull request for 'review/run-cb-evo1' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-cb-evo1        
+remote: 
+== t1227a-1 cmd train-1227 t1227a-1 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main ef3e8ebf1d9aa75ce259920433bc0dbedecae184; uv run python -m source.cloudgreen run train-1227 
+t1227a-1 cmd train-1227 83f28cecba6b9be96ea584d0bfc413b583638199 rc=0 ready_s=6 run_s=727 host=vm ended=18:46:26Z
+remote: 
+remote: Create a pull request for 'review/run-t1227a-1' on GitHub by visiting:        
+remote:      https://github.com/max-physical-lab/stewart-platform-2-0/pull/new/review/run-t1227a-1        
+remote: 
