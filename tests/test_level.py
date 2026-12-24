@@ -22,7 +22,22 @@ def test_the_ramp_is_speed_and_acceleration_limited_and_stops_on_the_target():
     vs = np.array(vs)
     assert trim is not None and v is not None and trim == pytest.approx(want) and v[0] == 0
     assert np.abs(vs).max() <= RAMP * (1 + 1e-9) and np.abs(np.diff(vs)).max() * 800 <= RAMP_ACC * (1 + 1e-6)
-    assert ramp(np.full(6, 1e-6), None, 1 / 800)[0] is None and ramp(None, None, 1 / 800) == (None, None)
+    at, slow = ramp(np.full(6, 1e-6), None, 1 / 800)
+    assert ramp(at, None, 1 / 800, slow)[0] is None and ramp(None, None, 1 / 800) == (None, None)
+
+
+def test_a_target_that_jumps_changes_the_speed_by_no_more_than_the_acceleration():
+    """Most often to just ahead of a trim at full speed, at spacings that change: a stop dead on it was 2269 deg/s² in one tick (#1954)."""
+    rng = np.random.default_rng(1)
+    trim, v, want = np.zeros(6), np.zeros(6), np.zeros(6)
+    for _ in range(20_000):
+        if rng.random() < 0.02:
+            want = np.where(rng.random(6) < 0.7, trim + v * 0.0025 * rng.random(6), rng.uniform(-0.03, 0.03, 6))
+        dt = rng.uniform(0.3e-3, 5e-3)
+        to, went = ramp(trim, want, dt, v)
+        assert to is not None and went is not None
+        assert np.abs((to - trim) / dt - went).max() < 1e-9 and np.abs(went - v).max() <= RAMP_ACC * dt * (1 + 1e-6)
+        trim, v = to, went
 
 
 def test_a_trim_under_jittered_ticks_stays_under_the_acceleration_cap(rig_json):
