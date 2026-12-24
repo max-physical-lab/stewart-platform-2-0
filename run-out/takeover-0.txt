@@ -1,0 +1,33 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized] target(s) in 0.02s
+     Running tests/tube_region.rs (rtcore/target/release/build/sp2-core/e086f365e169866c/out/tube_region-e086f365e169866c)
+
+running 1 test
+test zz_run_takeover has been running for over 60 seconds
+4120 seed 48, hold 0.1, the least
+3431 seed 129, hold 0.15, the least
+3377 seed 441, hold 0, the greatest now and then
+3311 seed 574, hold 0, the least
+3159 seed 799, hold 0, the least
+3103 seed 483, hold 0, the least
+2988 seed 91, hold 0, the least
+2965 seed 846, hold 0.05, the greatest now and then
+2964 seed 438, hold 0.15, the grid's
+2956 seed 213, hold 0.15, the greatest now and then
+2941 seed 747, hold 0.1, the greatest now and then
+2935 seed 526, hold 0.1, the least
+longest step before it first stood: 1.8566 deg of 1.8568
+over the budget: 0
+993 ran, short 0 unverified 0
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.1139212713427575, limit_deg:
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.350449501118006, limit_deg: 
+1 stood true, the greatest now and then, hold 0.1: tripped: Some(Jump { gap_deg: 2.010899238125223, limit_deg: 
+1 stood true, the least and the greatest, hold 0.05: tripped: Some(Jump { gap_deg: 2.1005426781790923, limit_deg:
+1 stood true, the least and the greatest, hold 0: tripped: Some(Jump { gap_deg: 2.0502709512740322, limit_deg:
+1 stood true, the least and the greatest, hold 0: tripped: Some(Jump { gap_deg: 2.0831118395132058, limit_deg:
+1 stood true, the least and the greatest, hold 0: tripped: Some(Jump { gap_deg: 2.2746851530661276, limit_deg:
+test zz_run_takeover ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 273.20s
+

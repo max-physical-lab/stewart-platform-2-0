@@ -1,0 +1,40 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized] target(s) in 0.02s
+     Running tests/tube_region.rs (rtcore/target/release/build/sp2-core/e086f365e169866c/out/tube_region-e086f365e169866c)
+
+running 1 test
+test zz_run_takeover has been running for over 60 seconds
+4037 seed 2853, hold 0, the greatest now and then
+3896 seed 2644, hold 0.1, any
+3498 seed 2080, hold 0, the grid's
+3272 seed 2650, hold 0, the least
+3180 seed 2343, hold 0, the greatest now and then
+3167 seed 2379, hold 0, the greatest now and then
+3152 seed 2901, hold 0, the grid's
+3077 seed 2154, hold 0, the least
+2973 seed 2602, hold 0, the grid's
+2969 seed 2316, hold 0.15, any
+2960 seed 2427, hold 0, the least
+2959 seed 2706, hold 0.1, the least
+longest step before it first stood: 1.8566 deg of 1.8568
+over the budget: 0
+986 ran, short 0 unverified 0
+1 stood true, any, hold 0.05: tripped: Some(Jump { gap_deg: 2.1127855785176335, limit_deg:
+1 stood true, any, hold 0.05: tripped: Some(Jump { gap_deg: 2.271831754582323, limit_deg: 
+1 stood true, any, hold 0.05: tripped: Some(Jump { gap_deg: 2.29489622531784, limit_deg: 2
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.2230865589104587, limit_deg:
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.292668852213791, limit_deg: 
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.6160260083331055, limit_deg:
+1 stood true, any, hold 0.1: tripped: Some(Jump { gap_deg: 2.1131654492406056, limit_deg:
+1 stood true, any, hold 0.1: tripped: Some(Jump { gap_deg: 2.4379309941084903, limit_deg:
+1 stood true, any, hold 0.1: tripped: Some(Jump { gap_deg: 2.7853256097914443, limit_deg:
+1 stood true, any, hold 0: tripped: Some(Jump { gap_deg: 2.543183860997164, limit_deg: 
+1 stood true, the greatest now and then, hold 0.15: tripped: Some(Jump { gap_deg: 2.4625594510461677, limit_deg:
+1 stood true, the least and the greatest, hold 0.1: tripped: Some(Jump { gap_deg: 2.03972522981568, limit_deg: 2
+1 stood true, the least and the greatest, hold 0.1: tripped: Some(Jump { gap_deg: 2.093719415933255, limit_deg: 
+1 stood true, the least and the greatest, hold 0: tripped: Some(Jump { gap_deg: 2.0711718002269466, limit_deg:
+test zz_run_takeover ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 255.68s
+

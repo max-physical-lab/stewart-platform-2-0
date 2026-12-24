@@ -1,0 +1,36 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized] target(s) in 0.02s
+     Running tests/tube_region.rs (rtcore/target/release/build/sp2-core/e086f365e169866c/out/tube_region-e086f365e169866c)
+
+running 1 test
+test zz_run_takeover has been running for over 60 seconds
+3325 seed 3222, hold 0, the least
+3254 seed 3458, hold 0, the grid's
+3168 seed 3824, hold 0, the grid's
+3137 seed 3440, hold 0, the greatest now and then
+3068 seed 3468, hold 0, the grid's
+3058 seed 3720, hold 0, the grid's
+3029 seed 3818, hold 0, the grid's
+3026 seed 3322, hold 0, the grid's
+3019 seed 3247, hold 0, the least
+3007 seed 3186, hold 0.15, the greatest now and then
+2997 seed 3863, hold 0.1, the greatest now and then
+2988 seed 3375, hold 0.1, the greatest now and then
+longest step before it first stood: 1.8567 deg of 1.8568
+over the budget: 0
+991 ran, short 0 unverified 0
+1 stood true, any, hold 0.05: tripped: Some(Jump { gap_deg: 2.0552415843254375, limit_deg:
+1 stood true, any, hold 0.05: tripped: Some(Jump { gap_deg: 2.270157706971643, limit_deg: 
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.072100937059022, limit_deg: 
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.1584349248817363, limit_deg:
+1 stood true, any, hold 0.15: tripped: Some(Jump { gap_deg: 2.4593104464931015, limit_deg:
+1 stood true, any, hold 0.1: tripped: Some(Jump { gap_deg: 2.178037194473187, limit_deg: 
+1 stood true, the greatest now and then, hold 0.15: tripped: Some(Jump { gap_deg: 2.132841509918289, limit_deg: 
+1 stood true, the greatest now and then, hold 0.15: tripped: Some(Jump { gap_deg: 2.3671173342529057, limit_deg:
+1 stood true, the least and the greatest, hold 0.1: tripped: Some(Jump { gap_deg: 2.1011951085015332, limit_deg:
+test zz_run_takeover ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 266.07s
+
