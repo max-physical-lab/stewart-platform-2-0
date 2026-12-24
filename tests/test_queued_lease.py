@@ -197,6 +197,23 @@ def test_a_hold_whose_page_left_runs_under_its_own_bench_hold_and_not_under_anot
         assert hub.ran == [(A, IDLE)], hub.said
 
 
+def test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_though_both_have_left(
+    hub, monkeypatch, tmp_path
+):
+    """#1870: the job's `mode idle` would hold the machine as the person left it; nobody leads, so only the hold it was sent under says so."""
+    record = tmp_path / holding.FILE
+    monkeypatch.setattr(holding, "record_path", lambda: record)
+    holding.take(record, "h1", "me", "a window")
+    hub.join(A, hold="h1")
+    hub.send(A, dict(IDLE))
+    hub.leave(A)
+    hub.join(B, role="gui")
+    hub.send(B, {"type": "claim", "action": "take", "who": "playground"})
+    hub.leave(B)
+    hub.turn()
+    assert hub.ran == [] and "a person (playground) took the machine over" in hub.refusals(A)[0], hub.said
+
+
 def test_a_command_waiting_when_somebody_takes_the_bench_is_not_run(hub, monkeypatch, tmp_path):
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
     hub.send(A, dict(ENABLE))

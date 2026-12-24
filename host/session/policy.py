@@ -76,6 +76,8 @@ def _admit_driver(live, msg, page, kind: str, policy: Policy):
         return leasing.admit_claim(live, msg, page)
     if not leasing.leads(live, msg, page, policy):
         return _no(live, msg, page, kind, leasing.not_leading(live, msg))
+    if policy.key(msg) not in policy.free:
+        leasing.person_drives(live, page)
     return None
 
 

@@ -15,7 +15,9 @@ A connection is "gui" only when it says so (`?role=gui`) AND its Origin header i
 Allow.own: the playground switches hubs without loading again; a browser always sends one; host.client sends none): anything else is "agent". The threat model is misuse and unconsented automation, not a forged browser.
 `who` (≤ 40 chars) is what a claim calls itself: shown, never trusted.
 Above the lease is the hold (host/session/holding.py), who has the bench for a whole window: while one is live, only connections that name it
-(`?hold=<id>`) send what the lease governs; free verbs stay everybody's and a person's `claim.take` ends it. `hold` takes it, `hold.renew`
+(`?hold=<id>`) send what the lease governs; free verbs (the reads, Stop, recordings) stay everybody's. A person's `claim.take` ends it for good, and so
+does a person who claims or commands the machine once it ran out: connections that name it are refused what the lease governs (`taken_over`) from then on,
+by a restarted hub too, and no other hold is taken while a person's page leads (`person_has_control`), until one has been. `hold` takes it, `hold.renew`
 carries it on, `hold.release` or running out ends it, and the drives then hold where they stand (`watch_hold`). A hold has a scope
 (`hold` with `scope`, holding.Hold.scope): a `motion` one admits its connections the verbs of that scope only (the verb table's `scope`: the motion, observe and
 routine verbs; not power off, flash, calibration, zero, restore, inject) and refuses the rest in the verb's own refusal shape, so a trial's refused verb is a
@@ -153,7 +155,7 @@ def gui_refusal(live, msg: dict, page) -> str | None:
 
 
 # A deliberate end of the bench hold is one step for the watchdog: the record's end and what says it was on purpose (admit_hold's let-go mark,
-# admit_claim's takeover: the idle park told no hold is seen) are taken under this lock, and watch_hold reads the record and the mark under it
+# _take_over's: the idle park told no hold is seen) are taken under this lock, and watch_hold reads the record and the mark under it
 # too, so no pass sees a hold ended on purpose as one that ran out, the #953 fault (#1451). The watchdog never waits on it: a pass that finds it
 # taken skips, and the next pass sees the end whole. Only these reads and writes are under it (no `live.hold`).
 _RELEASE = threading.Lock()
@@ -169,13 +171,38 @@ def admit_claim(live, msg: dict, page) -> str:
     if lease is not None and lease.holder not in (None, page):
         _TERMS[lease] = _TERMS.get(lease, 0) + 1
     if msg.get("action") == "take" and lease is not None:
-        with _RELEASE:  # (one step for the watchdog, as hold.release is: a takeover is no hold that ran out, #1451)
-            holding.release(
-                holding.record_path()
-            )  # a person takes over: the hold is over, and the drives are the person's as they stand
-            live.idle.saw_hold(None)
+        _take_over(live, page)
         lease.hand(page)
+    elif lease is not None and lease.holder != page:  # (a renewal is the page's timer's, not a person's)
+        person_drives(live, page)
     return "claimed"
+
+
+def _take_over(live, page) -> None:
+    """A person has the machine: the hold on record is over, and the drives are the person's as they stand. What the disk did not take is told to their
+    page and does not keep them from it."""
+    with _RELEASE:
+        try:
+            holding.take_over(holding.record_path(), who(live, page) or "from the playground")
+        except (OSError, ValueError) as e:
+            live._out({"type": "error", "to": page, "message": f"Take control: not all of it is on record: {e}"})
+        live.idle.saw_hold(None)
+
+
+def person_drives(live, page) -> None:
+    """`page` claims or commands the machine: from a person's, that ends a hold that ran out as `claim.take` ends a live one. Its keeper would have the
+    bench back within a beat, under the person's hands."""
+    if role(live, page) == "gui" and holding.ran_out(holding.record_path()):
+        _take_over(live, page)
+
+
+def person_leads(live) -> bool:
+    """A person who took the machine over still has it: a person's page leads (theirs under whatever number, after a reload or a hub restart), and its
+    claims come."""
+    lease = live.lease
+    if role(live, lease.holder) != "gui" or lease.clock() - lease.last > LEASE:
+        return False
+    return holding.person_has(holding.record_path())
 
 
 def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
@@ -190,13 +217,15 @@ def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
 
 
 def held_refusal(live, msg: dict, named: str | None, policy) -> str | None:
-    """Why a connection that names the hold `named` (`names_hold`) may not send this because somebody else holds the bench, or because its hold is
-    narrower than the verb (its scope), or None. The holder's own command is noted as its latest use."""
+    """Why a connection that names the hold `named` (`names_hold`) may not send this because somebody else holds the bench, or because a person took
+    over from its hold, or that hold is narrower than the verb (its scope), or None. The holder's own command is noted as its latest use."""
     free = policy.key(msg) in policy.free
     if live.lease is None or (free and not named):
         return None
     now = holding.clock()
     try:
+        if not free and (why := holding.taken_over(holding.record_path(), named)):
+            return why
         hold = holding.read(holding.record_path(), now)
     except (OSError, ValueError, TypeError) as e:
         if free:
@@ -251,6 +280,8 @@ def admit_hold(live, msg: dict, page) -> str | None:
     ttl = float(msg.get("ttl_s") or holding.TTL_S)
     try:
         path, data = holding.record_path(), None
+        if why := holding.taken_over(path, hid):
+            return why
         if action == "release":
             with _RELEASE:
                 holding.release(path, hid)
@@ -258,6 +289,11 @@ def admit_hold(live, msg: dict, page) -> str | None:
         elif action == "renew":
             used = _USED.get(lease)
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
+        elif person_leads(live):
+            return (
+                f"person_has_control: a person ({who(live, lease.holder) or 'from the playground'}) took the machine over and still leads: "
+                "the bench is free once they let it go (their page closed or hidden)"
+            )
         else:
             name = str(msg.get("who") or who(live, page) or "agent")[:WHO_MAX]
             data = holding.take(
