@@ -98,6 +98,7 @@ crl-u-m8 cmd cloud/cr-life-train2 crl-u-m8 uv run python crl/mutants.py 8/12
 crl-u-m9 cmd cloud/cr-life-train2 crl-u-m9 uv run python crl/mutants.py 9/12
 crl-u-m10 cmd cloud/cr-life-train2 crl-u-m10 uv run python crl/mutants.py 10/12
 crl-u-m11 cmd cloud/cr-life-train2 crl-u-m11 uv run python crl/mutants.py 11/12
+crl-u-m12 cmd cloud/cr-life-train2 crl-u-m12 uv run python crl/mutants.py 12/12
 crp4-quick0 cmd cloud/cr-prio3 crp4-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1
 crp4-quick1 cmd cloud/cr-prio3 crp4-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1
 crp4-tilt cmd cloud/cr-prio3 crp4-tilt sh review-scripts/crp/run.sh tilt > $OUT/out.txt 2>&1
