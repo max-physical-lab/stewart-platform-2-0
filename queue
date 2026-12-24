@@ -150,6 +150,8 @@ tsw-co cmd review/tsw-o2 tsw-co sh lab/many.sh 4 "natural:from_park:1 natural:fr
 tsw-m0 cmd review/tsw-n2 tsw-m0 uv run python lab/mutants.py $OUT/m.jsonl none auto_motor_speed none+emu
 tsw-r0 cmd review/tsw-n2 tsw-r0 uv run python lab/mutants.py $OUT/m.jsonl r_too_fast_off r_too_fast_net r_v_without_ramps r_expiry_goes_on r_region_never_brakes
 tsw-q cmd review/tsw-n2 tsw-q sh lab/oldctl.sh
+tsw-dn cmd review/tsw-n2 tsw-dn sh lab/many.sh 4 "stop:0:cross stop:40:out stop:75:flip stop:110:spin stall_8:80:cross natural:from_park:1" "none:0:flip none:30:flip none:60:flip none:90:flip none:200:spin drive_mute:20:cross drive_trip:50:flip" "dstall_300:80:flip dstall_300:20:cross dstall_100:0:flip dstall_100:45:cross drive_mute:70:flip drive_trip:10:cross" "natural:lost_and_back:1 natural:camera_quiet:2 natural:targets:3 natural:hand:3"
+tsw-do cmd review/tsw-o2 tsw-do sh lab/many.sh 4 "stop:0:cross stop:40:out stop:75:flip stop:110:spin stall_8:80:cross natural:from_park:1" "none:0:flip none:30:flip none:60:flip none:90:flip none:200:spin drive_mute:20:cross drive_trip:50:flip" "dstall_300:80:flip dstall_300:20:cross dstall_100:0:flip dstall_100:45:cross drive_mute:70:flip drive_trip:10:cross" "natural:lost_and_back:1 natural:camera_quiet:2 natural:targets:3 natural:hand:3"
 sm-1 cmd cloud/tilt-speed-mut sm-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 0-7 > $OUT/m.txt 2>&1
 sm-2 cmd cloud/tilt-speed-mut sm-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 7-13 > $OUT/m.txt 2>&1
 sm-3 cmd cloud/tilt-speed-mut sm-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/mut.py py 13-14 > $OUT/m.txt 2>&1
