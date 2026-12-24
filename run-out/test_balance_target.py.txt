@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........F                                                                [100%]
+=================================== FAILURES ===================================
+_ test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too _
+
+plant = <plant.plant.Plant object at 0x7fa9005970e0>
+
+    def test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too(plant):
+        """Across the whole reach and back every 0.5 s, with REAL's cone and the camera's stamps 10 ms off: a way begun anew from the ball at each
+        target takes it over the edge at the third."""
+        far = TRANSITIONS["reach"]["to"]
+        back = [-x for x in far]
+        orders = tuple((0.5 * n, x, y) for n, (x, y) in enumerate([back, far, back, far]))
+        case = {"kind": "test", "program": Program("across", 0, 2.0, orders)}
+    
+        def bench(nominal, p, control, cone):
+            return Balancer(nominal.k, pivot(p), 19.511, control, lag=lag("tennis"))
+    
+        _, log = run(case, "tennis", seed=0, perturb=Perturb(stamp_ms=10.0), policy=bench)
+        out = float(np.hypot(*log["pos"].T).max())
+>       assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out
+E       AssertionError: 3615.398197749917
+E       assert 3615.398197749917 < (140.0 - 20.0)
+E        +  where 140.0 = plate_radius_mm(<plant.plant.Plant object at 0x7fa9005970e0>)
+E        +  and   20.0 = realtarget.EDGE_MARGIN_MM
+
+tests/test_balance_target.py:129: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_balance_target.py::test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too
+1 failed, 8 passed in 96.32s (0:01:36)
