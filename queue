@@ -379,3 +379,4 @@ cord4-left cmd cloud/calm-order-join3 cord4-left uv run python run-order/run.py 
 srec-red-emu cmd cloud/served-record-red srec-red-emu sh probe.sh $OUT emu
 srec-green-lint cmd cloud/served-record srec-green-lint export SP2_NO_JOBDESK=cloud; npm run lint >$OUT/lint.txt 2>&1; echo rc=$? >>$OUT/lint.txt
 hb-full-1 cmd cloud/law-held-b-lab hb-full-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; printf 'H1 0\nH1 6\nH1 2\nG6 0\nG6 2\nG1 0\nG1 2\nH6 0\n' | xargs -P4 -L1 sh -c 'PYTHONPATH=. uv run python lab/full.py $0 $1 tennis:relief_seed=$1 $OUT/$0-$1.npz >> $OUT/table.txt 2>> $OUT/err.txt'
+pk-m1 cmd train-balance3 pk-m1 git fetch -q origin cloud/runner-pack && git show FETCH_HEAD:run.sh > /tmp/pk.sh && git show FETCH_HEAD:facts.sh > /tmp/pkfacts.sh && sh /tmp/pkfacts.sh > $OUT/facts 2>&1; mkdir -p /tmp/pk; RUN_DIR=/tmp/pk sh /tmp/pk.sh do cmd train-balance3 pk-in1 'npm run lint'; cp -R /tmp/pk/pk-in1 $OUT/inner
