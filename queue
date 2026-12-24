@@ -355,3 +355,7 @@ hb-c-1 cmd cloud/law-held-b-lab hb-c-1 export SP2_NO_JOBDESK='cloud session: no 
 hb-c-2 cmd cloud/law-held-b-lab hb-c-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'gov:e0=25,e1=8;gov:e0=60,e1=25;gov:near=8,keep=10;gov:near=3,keep=5;gov:near=0;gov:near=5,rest=5;gov:near=5,rest=12;gov:b_free=300' G1,G2,G4,G6,H1,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c-3 cmd cloud/law-held-b-lab hb-c-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'gov:bias_walk=250;gov:bias_walk=1000;gov:accel=60;gov:accel=15;gov:bias_max=1000;gov:bias_max=400;gov:drift=8;gov:hold=1.5' G1,G2,G4,G6,H1,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c-4 cmd cloud/law-held-b-lab hb-c-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'gov:n=7;gov:n=13;gov:z=5;gov:z=3;gov:e=3;gov:e=5.5;gov:v=70;gov:v=140' G1,G2,G4,G6,H1,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+calm-g1 shard calm-ball 1 4
+calm-g2 shard calm-ball 2 4
+calm-g3 shard calm-ball 3 4
+calm-g4 shard calm-ball 4 4
