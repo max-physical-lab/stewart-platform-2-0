@@ -10,7 +10,10 @@ from types import SimpleNamespace as NS
 import pytest
 from hwc.serve.lease import LEASE, Lease
 
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.served import idlepark, realmove, realpark
+from host.served.jobs import JobRefused
+from host.served.realscripts import CertifyTimeout
 from host.session import holding, leasing
 from host.session.host import Hold
 
@@ -211,6 +214,46 @@ def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
     monkeypatch.setattr(realpark, "start", refused)
     f.after(idlepark.PARK_AFTER)
     assert f.idle.pinned is None
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        Refused("the setpoint was not seen at rest", code=SETPOINT_MOVED),  # (before the certification)
+        JobRefused("the machine moved while it was certified", "j1", code=SETPOINT_MOVED),  # (at the install)
+        CertifyTimeout("plan_home: not certified: the certify worker said nothing"),  # (it is restarted)
+    ],
+    ids=["not at rest", "moved", "worker stuck"],
+)
+def test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_wait(monkeypatch, refusal):
+    """#1912: pinned for good, the machine stayed powered with nobody at it."""
+    f = Fake(monkeypatch)
+
+    def refused(live, page, msg, epoch=None):
+        raise refusal
+
+    monkeypatch.setattr(realpark, "start", refused)
+    f.after(idlepark.PARK_AFTER)
+    assert f.idle.pinned is None
+    monkeypatch.setattr(realpark, "start", f.start)
+    assert f.after(idlepark.PARK_AFTER - 1) == [] and f.said()["in_s"] == 1
+    assert len(f.after(1)) == 1
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [ValueError("park: the zeros are not checked"), JobRefused("a guard tripped", "j1"), Refused("no way", code="x")],
+)
+def test_a_park_refused_for_what_a_person_must_change_is_pinned_and_says_why(monkeypatch, refusal):
+    f = Fake(monkeypatch)
+
+    def refused(live, page, msg, epoch=None):
+        raise refusal
+
+    monkeypatch.setattr(realpark, "start", refused)
+    f.after(idlepark.PARK_AFTER)
+    monkeypatch.setattr(realpark, "start", f.start)
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and str(refusal) in f.said()["why_not"]
 
 
 def test_the_idle_parks_own_move_gives_way_to_whoever_takes_the_machine(monkeypatch):
