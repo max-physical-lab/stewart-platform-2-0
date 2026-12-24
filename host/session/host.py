@@ -69,22 +69,28 @@ NEAR_BACKOFF = 0.97  # how far inside the closing fraction it draws
 @dataclass(frozen=True)
 class Reading:
     """The host's view of the encoders: per drive the last read (t, q) and
-    the rate between its last two reads."""
+    the rate between its last two reads (NaN: it has not been read twice, so its speed is not known)."""
 
     t: np.ndarray
     q: np.ndarray
     qd: np.ndarray
 
+    @classmethod
+    def first(cls, t: np.ndarray, q: np.ndarray) -> Reading:
+        """Each drive's first read."""
+        return cls(t.copy(), q.copy(), np.full(len(q), np.nan))
+
     def at(self, t: float) -> np.ndarray:
         """Crank angles carried to time t: at most AGE_MAX s past the read (an older read is not carried further: a clock
-        map that is off, or a drive that stopped answering, would otherwise send its last rate on for seconds), never back."""
-        return self.q + self.qd * np.clip(t - self.t, 0.0, AGE_MAX)
+        map that is off, or a drive that stopped answering, would otherwise send its last rate on for seconds), never back.
+        A drive with no rate yet is not carried."""
+        return self.q + np.where(np.isfinite(self.qd), self.qd, 0.0) * np.clip(t - self.t, 0.0, AGE_MAX)
 
     def update(self, st: Status) -> Reading:
         """With the reads in `st`; a drive not read yet (t NaN: a machine still
         booting) has no angle (NaN), its first read no rate."""
         qd = [
-            ((q - q0) / (t - t0) if math.isfinite(t0) else 0.0) if math.isfinite(t) and not t <= t0 else qd0
+            ((q - q0) / (t - t0) if math.isfinite(t0) else math.nan) if math.isfinite(t) and not t <= t0 else qd0
             for t, q, t0, q0, qd0 in zip(
                 st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(), self.qd.tolist(), strict=True
             )
@@ -220,9 +226,8 @@ class Host:
         self.retrim(t)
         if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
             status = replace(status, q=status.q + self.trim)
-        z = np.zeros_like(status.q)
         self.latency.heard("status", "g474", status.now, t, status.off)
-        self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
+        self.enc = Reading.first(status.t, status.q) if self.enc is None else self.enc.update(status)  # (G474 time)
         self.t = t
         was, self.power = self.power, status.state
         self._energize(t)
