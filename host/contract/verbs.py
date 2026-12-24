@@ -269,12 +269,13 @@ def check(v: Verb | None, msg: dict) -> None:
                 raise ValueError(f"{v.name}: {a.name} {a.lo:g}..{a.hi:g}, not {x!r}")
 
 
-def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
+def refusal(msg, message: str, to=None, kind: str = REAL, code: str | None = None) -> dict:
     """A refused command's answer to its page, the one shape on every machine (hwc's, with the verb row's `widget` and, when the host
-    gave one, a stable `code` — "no_device", "not_on_kind": the message then without it). The message loses the command's own prefix
-    ("stopScript: …", "take.gui: …"): the page routes by `widget` and `re` (+`action` where the kind's rows say so), not by the words."""
+    gave one, a stable `code` — "no_device", "not_on_kind": the message's prefix, the message then without it, else the `code` passed). The
+    message loses the command's own prefix ("stopScript: …", "take.gui: …"): the page routes by `widget` and `re` (+`action` where the kind's
+    rows say so), not by the words."""
     v = find(msg)
-    code = m.group(1) if (m := CODE.match(message)) else None
+    code = m.group(1) if (m := CODE.match(message)) else code
     text = message[m.end() :] if m else message
     own = (msg.get("type"), msg.get("action")) if isinstance(msg, dict) else (None, None)
     for prefix in (f"{own[0]}.{own[1]}: ", f"{own[0]}: "):

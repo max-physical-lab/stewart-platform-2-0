@@ -3,8 +3,9 @@ installed in that window is gone with `ok` said, so `Session.require_on` (what e
 runner's lock, waits for that tick first (`settle`). Measured before: 11 of 56 emulated installs right after `wait("on")` were dropped, each with
 `host.power == "enabling"`.
 
-#1833: a start certified from the setpoint (`still`) also waits for a hold's setpoint to stand first: the hold a routine's end or a stop leaves
-goes on moving it a while, and the start's install refused a setpoint that moved while it was certified as a machine that moved."""
+#1833: a start certified from the setpoint (`still`) also waits for a hold's setpoint to stand first, in frames the daemon stamped after it took
+that hold: the hold a routine's end or a stop leaves goes on moving it a while, and the start's install refused a setpoint that moved while it
+was certified as a machine that moved."""
 
 import threading
 from collections import deque
@@ -18,11 +19,13 @@ from host.cal import zerogate
 from host.served import realmodes, realmove, realscripts
 from host.served.realsession import ON_SETTLE_S, STILL_FRAMES, Session
 from host.base.linkvocab import Status
+from host.base.refused import SETPOINT_MOVED, Refused
+from host.rtclient.conn import RtError
 from host.safety import certify
 from host.session import streamverb
 from host.session.host import Hold
 from tests.certify_support import balance_live
-from tests.livestub import host_stub, live_stub, resting_machine, session_stub
+from tests.livestub import host_stub, live_stub, resting_machine, runner_stub, session_stub
 
 
 def session(*, host_sees_on_after: float | None):
@@ -127,51 +130,139 @@ def start_watch() -> certify.Watch:
     return certify.Watch({"kind": "move", "name": "move"})
 
 
-def holding(*, moves_until: float | None, mode: Any = None):
-    """A session on, its host holding (or in `mode`): every FRAME link s of sleeping mirrors a telemetry frame into the setpoint history, the
-    setpoint creeping CREEP mm in x until `moves_until` link s (None: never), then standing. Its history starts with frames that moved."""
-    now, due = [0.0], [0.0]
+def holding(
+    *,
+    moves_until: float | None,
+    moves_from: float = 0.0,
+    axis: int = 0,
+    mode: Any = None,
+    stood_before: bool = False,
+    last_frame: float | None = None,
+    answers: bool = True,
+):
+    """A session on, its host holding (or in `mode`), the daemon told that hold at link s 0 (`answers`: it takes it; else no answer comes). Every
+    FRAME link s of sleeping mirrors a telemetry frame into the setpoint history (the last at link s `last_frame`; None: they go on), the setpoint
+    creeping CREEP a frame on `axis` between `moves_from` and `moves_until` link s (None: for ever), else standing. The frames from before the hold
+    moved too, or `stood_before`."""
+    now, n = [0.0], [0]
     host = host_stub(power="on", lost=None, mode=Hold(np.zeros(6), "script") if mode is None else mode, ticks=deque())
 
-    def frame(moving: bool) -> None:
+    def frame(t: float, moving: bool) -> None:
         if moving:
-            host.setpoint = host.setpoint + np.r_[CREEP, 0.0, 0.0, 0.0, 0.0, 0.0]
-        host.ticks.append((now[0], host.setpoint.copy()))
+            host.setpoint = host.setpoint + CREEP * np.eye(6)[axis]
+        host.ticks.append((t, host.setpoint.copy()))
 
-    for _ in range(STILL_FRAMES):
-        frame(True)
+    for k in range(5, 0, -1):
+        frame(-k * FRAME, not stood_before)
 
     def sleep(dt: float) -> None:
         now[0] += dt
-        while due[0] + FRAME <= now[0] + 1e-9:
-            due[0] += FRAME
-            frame(moves_until is None or due[0] < moves_until)
+        while (t := (n[0] + 1) * FRAME) <= now[0] + 1e-9:
+            n[0] += 1
+            if last_frame is None or t < last_frame + 1e-9:
+                frame(t, moves_from - 1e-9 < t and (moves_until is None or t < moves_until - 1e-9))
 
+    def rpc(cmd: str, timeout_s: float) -> str:
+        if not answers:
+            raise RtError(f"no answer to {cmd} in {timeout_s:g} s")
+        return cmd
+
+    clock = SimpleNamespace(now=lambda: now[0], sleep=sleep)
+    daemon = resting_machine(tape_dropped=0, client=SimpleNamespace(connected=True, rpc=rpc))
     s = session_stub(
         host=host,
-        clock=SimpleNamespace(now=lambda: now[0], sleep=sleep),
+        clock=clock,
         machine=resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on")),
+        runner=runner_stub(host=host, clock=clock, machine=daemon),
         waiting=None,
     )
+    if isinstance(host.mode, Hold):
+        s.runner.forward_mode()
     return s, now
 
 
-def test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has():
-    s, now = holding(moves_until=0.1)
+NOT_AT_REST = r"was not seen at rest in the 2 s this start waited for it"
+
+
+@pytest.mark.parametrize("axis", range(6))
+def test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has(axis):
+    """The creep's last frame is at 0.08: the setpoint is the same in the frames at 0.08, 0.1 and 0.12, three (chosen), no fewer and no more."""
+    s, now = holding(moves_until=0.1, axis=axis)
     s.require_on(settle=True, still=start_watch())
     stood = s.host.setpoint.copy()
-    judged = list(s.host.ticks)[-STILL_FRAMES:]
-    assert all(np.allclose(p, stood) for _, p in judged)
-    assert 0.1 < now[0] < 0.1 + STILL_FRAMES * FRAME, now[0]  # past the creep, no longer than its frames take
+    assert now[0] == pytest.approx(0.12, abs=0.011)
+    assert all(np.array_equal(p, stood) for _, p in list(s.host.ticks)[-3:])
     s.clock.sleep(10 * FRAME)
     assert np.array_equal(s.host.setpoint, stood)
 
 
-def test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time():
-    s, now = holding(moves_until=None)
-    with pytest.raises(ValueError, match="did not come to rest"):
+def test_the_frames_from_before_a_hold_do_not_say_that_it_stands():
+    """The first Go after a fresh Enable and `mode move`: the frames of the rest before the hold were the same, so the start took a setpoint the
+    hold then moved, and its install refused it (5 of 5 on the emulator)."""
+    s, now = holding(moves_until=0.1, stood_before=True)
+    s.require_on(settle=True, still=start_watch())
+    assert now[0] == pytest.approx(0.12, abs=0.011)
+
+
+@pytest.mark.parametrize("n", [0, 1, 2])
+def test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand(n):
+    """Telemetry ends `n` frames after the hold (and with no link time in its frames the history is empty: host/served/rtrun.py mirror_host)."""
+    s, now = holding(moves_until=0.0, stood_before=True, last_frame=n * FRAME)
+    with pytest.raises(Refused, match=NOT_AT_REST):
         s.require_on(settle=True, still=start_watch())
     assert ON_SETTLE_S <= now[0] < ON_SETTLE_S + 0.1
+
+
+def test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever():
+    s, now = holding(moves_until=0.0, last_frame=1.0)
+    s.clock.sleep(1.0)
+    s.require_on(settle=True, still=start_watch())
+    assert now[0] == 1.0
+    s.clock.sleep(0.2)  # (past what the history keeps: host/session/host.py HISTORY)
+    with pytest.raises(Refused, match=NOT_AT_REST):
+        s.require_on(settle=True, still=start_watch())
+
+
+def test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand():
+    s, _ = holding(moves_until=0.0, stood_before=True, answers=False)
+    with pytest.raises(Refused, match=NOT_AT_REST):
+        s.require_on(settle=True, still=start_watch())
+
+
+def test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time():
+    s, now = holding(moves_until=None)
+    with pytest.raises(Refused, match=NOT_AT_REST) as e:
+        s.require_on(settle=True, still=start_watch())
+    assert e.value.code == SETPOINT_MOVED  # (what a recorder asks again on: host/analysis/recdrive.py)
+    assert ON_SETTLE_S <= now[0] < ON_SETTLE_S + 0.1
+
+
+@pytest.mark.parametrize("what, why", [("off", "Enable it first"), ("lost", "pose is unknown")])
+def test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does(what, why):
+    s, now = holding(moves_until=None)
+    if what == "off":
+        s.machine.status = lambda: Status(np.zeros(6), np.zeros(6), state="off")
+    else:
+        s.host.lost = "the crank angles have no platform pose"
+    with pytest.raises(ValueError, match=why):
+        s.require_on(settle=True, still=start_watch())
+    assert now[0] == 0.0
+
+
+def test_the_wait_for_the_setpoint_comes_after_the_wait_for_the_drives():
+    """What the setpoint did before the host took the drives in says nothing of the hold they come on in."""
+    s, now = holding(moves_from=0.3, moves_until=0.4)
+    s.host.power = "enabling"
+    sleep = s.clock.sleep
+
+    def sleep_until_on(dt: float) -> None:
+        sleep(dt)
+        if now[0] >= 0.3:
+            s.host.power = "on"
+
+    s.clock.sleep = sleep_until_on
+    s.require_on(settle=True, still=start_watch())
+    assert now[0] == pytest.approx(0.42, abs=0.011)
 
 
 def test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_not_waited_for():
@@ -213,7 +304,7 @@ def test_every_start_certified_from_the_setpoint_waits_for_it_to_stand(monkeypat
     """Each of the four starts asks for a setpoint that stands: over a hold that never does, it is refused in those words and goes no further."""
     s, now = holding(moves_until=None)
     live, start = start_over(monkeypatch, verb, s)
-    with pytest.raises(ValueError, match="did not come to rest"):
+    with pytest.raises(Refused, match=NOT_AT_REST):
         start()
     assert now[0] >= ON_SETTLE_S and live.planning is None
 

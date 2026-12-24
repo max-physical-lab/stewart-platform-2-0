@@ -5,11 +5,15 @@ is asked again; any other refusal is not (12-05: c1205e stopped at its first hol
 from __future__ import annotations
 
 import json
+from unittest.mock import MagicMock
 
 import pytest
 
 from host.analysis import recdrive
-from host.base.refused import Refused
+from host.base.refused import SETPOINT_MOVED, Refused
+from host.served import reallive
+
+from tests.livestub import double_live
 
 
 class _Client:
@@ -76,22 +80,51 @@ def test_a_release_refused_otherwise_raises_and_the_late_read_gives_up(monkeypat
 
 
 class _Mover:
-    def __init__(self, outcome: str, refusals: tuple = ()):
+    def __init__(self, outcome: str, refusals: tuple[Refused, ...] = ()):
         self.outcome, self.refusals, self.moves = outcome, list(refusals), 0
 
     def move(self, target: list, speed: float) -> dict:
         self.moves += 1
         if self.refusals:
-            raise Refused(self.refusals.pop(0))
+            raise self.refusals.pop(0)
         return {"T": 1.0}
 
     def finish_move(self, plan: dict, target: list) -> dict:
         return {"outcome": self.outcome, "why": "fault: leg 3 stalled"}
 
 
+MOVED = Refused("not run: the machine moved while it was certified", re="move", code=SETPOINT_MOVED)
+
+
+def _as_the_client_hears_it(monkeypatch, refusal: Exception) -> Refused:
+    """The refusal of a move by the hub, sent to its page and read by the client (host/client/api.py)."""
+    said: list[dict] = []
+    monkeypatch.setattr(reallive.realcmd, "run", MagicMock(side_effect=refusal))
+    double_live(said.append).run_command(1, {"type": "move", "target": [0.0] * 6})
+    [r] = said
+    return Refused(r["message"], re=r["re"], code=r.get("code"))
+
+
+def test_a_move_the_hub_refused_for_its_setpoint_is_asked_again_whatever_the_words(monkeypatch):
+    monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
+    c = _Mover("done", (_as_the_client_hears_it(monkeypatch, Refused("in any words", code=SETPOINT_MOVED)),))
+    recdrive.go(c, [0.0] * 6)
+    assert c.moves == 2
+
+
+def test_a_move_a_stop_ended_is_not_asked_again(monkeypatch):
+    """Nothing moves by itself after a Stop: the recorder ends with the Stop's words."""
+    c = _Mover(
+        "done", (_as_the_client_hears_it(monkeypatch, ValueError("not run: a Stop came while it was certified")),)
+    )
+    with pytest.raises(Refused, match="a Stop came"):
+        recdrive.go(c, [0.0] * 6)
+    assert c.moves == 1
+
+
 def test_a_move_refused_for_the_moment_is_asked_again_and_ends_at_the_pose(monkeypatch):
     monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
-    c = _Mover("done", ("move: the setpoint moved while it was certified",))
+    c = _Mover("done", (MOVED,))
     recdrive.go(c, [0.0] * 6)
     assert c.moves == 2
 
@@ -104,7 +137,7 @@ def test_a_move_that_ends_short_stops_the_recorder():
 def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
     monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
     said: list[str] = []
-    recdrive.go(_Mover("done", ("move: the setpoint moved while it was certified",) * 2), [0.0] * 6, log=said.append)
+    recdrive.go(_Mover("done", (MOVED,) * 2), [0.0] * 6, log=said.append)
     assert [json.loads(line)["try"] for line in said] == [1, 2]
     assert all("while it was certified" in line for line in said)
     said.clear()
@@ -119,7 +152,7 @@ def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
 
 def test_a_retry_surfaces_on_stderr_when_no_log_is_given(monkeypatch, capsys):
     monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
-    recdrive.go(_Mover("done", ("move: the setpoint moved while it was certified",)), [0.0] * 6)
+    recdrive.go(_Mover("done", (MOVED,)), [0.0] * 6)
     assert "while it was certified" in capsys.readouterr().err
 
 

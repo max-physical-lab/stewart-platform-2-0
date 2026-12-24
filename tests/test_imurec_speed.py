@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host.analysis import imurec, recdrive
-from host.base.refused import Refused
+from host.base.refused import SETPOINT_MOVED, Refused
 from host.client import api
 
 
@@ -60,7 +60,7 @@ def test_level_invocation_uses_speed_for_each_position_and_home_return(
 
 def test_retry_keeps_the_requested_speed(monkeypatch):
     client = MagicMock()
-    client.move.side_effect = [Refused("the setpoint moved while it was certified"), {"T": 1}]
+    client.move.side_effect = [Refused("not run: the machine moved", code=SETPOINT_MOVED), {"T": 1}]
     client.finish_move.return_value = {"outcome": "done"}
     monkeypatch.setattr(recdrive.time, "sleep", lambda _: None)
     recdrive.go(client, [0.0] * 6, 0.05)

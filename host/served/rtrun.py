@@ -67,6 +67,7 @@ class RtRunner:
     # the loop thread (rt-sync): public, the name tests/test_real_safety.py `ticking` reads (#1527)
     thread: threading.Thread | None = None
     _held: Any = None
+    _held_at: float | None = None  # link s the daemon answered the `hold` of `_held` at (held_since); None: not yet
     _hold_unheard = False  # the last `hold` was not taken: a second one in a row raises (_tell_hold)
     _traj: Any = None
     _stream: Any = None  # the pose-stream mode the board was last asked to move for (SC3, #1199: one resume_motion per mode, never per tick)
@@ -395,8 +396,13 @@ class RtRunner:
         would pull the plate off where it stopped (#1873)."""
         if mode is self._held:
             return False
-        self._held, self._traj = mode, None
+        self._held, self._held_at, self._traj = mode, None, None
         return True
+
+    def held_since(self, mode: Any) -> float | None:
+        """Since when (link s) the daemon holds for the host's Hold `mode`: a frame stamped later shows that hold's setpoint, an earlier one what
+        came before it. None: the daemon has not been told that hold, or has not answered. Under the lock."""
+        return self._held_at if mode is self._held else None
 
     def _tell_hold(self, client: Any) -> None:
         """The daemon's `hold`. One it did not take (no answer in 1 s, or its queue full) is sent again in the next round: one late answer is
@@ -411,7 +417,7 @@ class RtRunner:
             if self.log is not None:
                 self.log.add("hold_unanswered", why=str(e))
             return
-        self._hold_unheard = False
+        self._hold_unheard, self._held_at = False, self.clock.now()
 
     def _renew_recovery(self, client: Any, mode: Any) -> None:
         try:
