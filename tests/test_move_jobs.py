@@ -310,7 +310,7 @@ class _Plan:
         return np.array(TARGET)
 
 
-def _running(tmp_path, *, park: bool = False):
+def running(tmp_path, *, park: bool = False):
     """(its Go, the session it runs on, a live with its journal): a placed job whose plate is measured at its end on fresh reads."""
     go = Go(_Plan(), t0=0.0, park=park)
     host = host_stub(
@@ -330,7 +330,7 @@ def _running(tmp_path, *, park: bool = False):
 
 
 def test_the_hold_writes_the_outcome_with_stopped_and_the_frames_moved_names_the_job(tmp_path):
-    go, s, live = _running(tmp_path)
+    go, s, live = running(tmp_path)
     realhold.locked(live, None, True, session=s)
     assert live.idle.moved == {"outcome": "done", "t": live.idle.moved["t"], "stopped": True, "job": _id(go)}
     record = live.jobs.record(_id(go))
@@ -340,7 +340,7 @@ def test_the_hold_writes_the_outcome_with_stopped_and_the_frames_moved_names_the
 
 
 def test_the_watchdog_ends_a_job_whose_go_left_with_no_hold_and_skips_one_still_running(tmp_path):
-    go, s, live = _running(tmp_path, park=True)
+    go, s, live = running(tmp_path, park=True)
     realhold.ended_unjudged(live)
     assert status_of(live.jobs, _id(go)) == "running"  # (still the host's mode)
     s.host.mode = Hold(np.array(TARGET), "idle")  # (a park's release: the mode replaced with no hold's verdict)
@@ -357,7 +357,7 @@ def test_the_watchdog_ends_a_job_whose_go_left_with_no_hold_and_skips_one_still_
 
 
 def test_a_job_whose_session_was_swapped_out_ends_stale(tmp_path):
-    go, old, live = _running(tmp_path)
+    go, old, live = running(tmp_path)
     old.clock = Clock()  # (Session.close reads its file; the stub's has none)
     live.demote("the cable is pulled")
     assert old.host.mode is go and live.snapshot()[0] is not old  # (no one ends the mode of a closed session)
@@ -392,7 +392,7 @@ ENDS = {
 @pytest.mark.parametrize("watchdog_first", [False, True])
 def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
     """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
-    go, s, live = _running(tmp_path)
+    go, s, live = running(tmp_path)
     s.require_on = lambda *a, **k: None
     s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
     live.lease.holder = 1
@@ -411,7 +411,7 @@ def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchd
 
 
 def test_a_release_refused_while_the_cranks_move_holds_the_move_and_its_outcome_says_so(tmp_path):
-    go, s, live = _running(tmp_path)
+    go, s, live = running(tmp_path)
     s.drive_power = lambda *a, **k: _refuse("not while a crank moves")
     with pytest.raises(ValueError, match="a crank moves"):
         powerverb.power(live, {"action": "release"})
@@ -419,7 +419,7 @@ def test_a_release_refused_while_the_cranks_move_holds_the_move_and_its_outcome_
 
 
 def test_a_move_that_ran_its_length_says_no_reason(tmp_path):
-    go, s, live = _running(tmp_path)
+    go, s, live = running(tmp_path)
     live.hold()
     (outcome,) = [r for r in live.jobs.record(_id(go))["evidence"] if r["event"] == "outcome"]
     assert outcome["outcome"] == "done" and "why" not in outcome
@@ -515,7 +515,7 @@ def _shut_down(live, s) -> None:
 
 
 def test_an_orderly_shutdown_ends_every_open_job_with_its_reason_and_its_rows_are_on_disk(monkeypatch, tmp_path):
-    go, s, live = _running(tmp_path)
+    go, s, live = running(tmp_path)
     cut, dropped, waiting = (_intent(live.jobs) for _ in range(3))
     live.jobs.placed(cut, s)
     live.jobs.placed(dropped, s)
@@ -535,7 +535,7 @@ def test_an_orderly_shutdown_ends_every_open_job_with_its_reason_and_its_rows_ar
 
 
 def test_an_end_told_just_before_the_shutdown_is_on_disk_when_it_returns(monkeypatch, tmp_path):
-    go, s, live = _running(tmp_path)
+    go, s, live = running(tmp_path)
     real = calhist.append_log
     monkeypatch.setattr(calhist, "append_log", lambda path, row: (time.sleep(0.2), real(path, row)))
     live.jobs.ended(go, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
@@ -545,7 +545,7 @@ def test_an_end_told_just_before_the_shutdown_is_on_disk_when_it_returns(monkeyp
 
 
 def test_a_wedged_disk_holds_the_shutdown_no_longer_than_its_bound_and_is_said(monkeypatch, tmp_path, caplog):
-    go, s, live = _running(tmp_path)
+    go, s, live = running(tmp_path)
     gate, real = threading.Event(), calhist.append_log
     monkeypatch.setattr(calhist, "append_log", lambda path, row: (gate.wait(20.0), real(path, row)))
     monkeypatch.setattr(jobs, "CLOSE_WAIT_S", 0.1)

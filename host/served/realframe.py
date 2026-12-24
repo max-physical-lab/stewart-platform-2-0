@@ -5,7 +5,7 @@ The readiness document rides hello; its changes are pushed once a frame by host/
 The same `host` block as the simulated session's (host/session/hostframe.py), without what only a simulation has: no `sim`, no ball, no
 camera. Hello and the frame envelope come from hostframe (hello_of, envelope): one builder for both sessions. The pages draw `q` at
 `base.pose`; the host solves `q` (host/session/hostframe.py Drawn) at the pose the encoders say. What the real machine adds: `host.link` (the link's
-counters), `host.tick` (the host's own tick lateness: host/served/rtrun.py jitter), `host.failed`, `host.moved` (how the last move ended: host/served/realmove.py ended), and `driver` (the page that holds the lease)."""
+counters), `host.tick` (the host's own tick lateness: host/served/rtrun.py jitter), `host.failed`, `host.moved` (how the last move ended, and `why` when something ended it: host/served/realhold.py `_verdict`), and `driver` (the page that holds the lease)."""
 
 from __future__ import annotations
 
