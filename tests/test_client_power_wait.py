@@ -73,6 +73,15 @@ def test_an_enable_that_faults_again_with_the_same_text_is_refused_once_the_coun
     assert hub.asked == [False, False, False, True]
 
 
+@pytest.mark.parametrize(
+    ("left", "then"), [(FAULT, None), (None, FAULT)], ids=["the text goes first", "the text comes late"]
+)
+def test_a_fault_whose_text_is_not_there_is_not_another_fault(left: str | None, then: str | None):
+    """The daemon tells a fault's text apart from the state (its `board_fault` event), so on some frames the machine is in a fault without one."""
+    hub = enable([frame("fault", then), frame("on", None, acked=6)], start=frame("fault", left))
+    assert hub.asked == [False, False, True]
+
+
 def test_a_slow_enable_is_never_taken_for_a_refusal_however_many_frames_say_the_old_fault():
     """Not a time bound: 10 000 frames (minutes of them) of the same fault and the same count, then the machine is on."""
     hub = enable([frame("fault", FAULT)] * 10_000 + [frame("on", None, acked=6)])
