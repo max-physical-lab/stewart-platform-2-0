@@ -1,0 +1,1 @@
+rand   main                                         G1  25/40  G2  21/40  H1  28/40  H6  25/40  F1  39/40  rail 20 err 0 | swing   19% late>10  16% rate still  5.2 wobble 1.1 | rest: swing   2% rate  5.3 far   4 | knock 40: far  3.3/ 7.8 | 300: far   70/  89 back 0.90/1.96 over 120: 0
