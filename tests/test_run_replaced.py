@@ -98,6 +98,12 @@ def test_a_scripts_own_recording_ends_with_the_script(served):
     assert served.ends == [("routine", "tape", "a stream took its place")] and served.tapped() is None
 
 
+def test_a_park_is_named_as_one(served):
+    served.trial("one")
+    served.live.drive(1, Go(SimpleNamespace(T=60.0, end=[0.0] * 6), park=True))
+    assert {why for _, _, why in served.ends} == {"a park took its place"}
+
+
 def _moving(served) -> Go:
     """A Move under way with no trial and no recording."""
     go = Go(SimpleNamespace(T=60.0, end=[0.0] * 6), t0=0.0)
