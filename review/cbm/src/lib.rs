@@ -160,8 +160,21 @@ impl Bench {
         b.t0 = b.t;
         Some(b)
     }
+    /// How far coordinates stand from the cone (mm), by a ruler of the probe's own: the lean read off the turn itself, not by the product's `dist`.
     fn off(&self, coords: &P) -> f64 {
-        self.rig.region().dist(coords)
+        let lean = |r: f64, p: f64| rpy_matrix(r, p, 0.0)[8].clamp(-1.0, 1.0).acos() / DEG;
+        let (mut r, mut p) = (coords[3], coords[4]);
+        for _ in 0..20 {
+            let l = lean(r, p);
+            if l <= self.rig.cap {
+                break;
+            }
+            (r, p) = (r * self.rig.cap / l, p * self.rig.cap / l);
+        }
+        let (a, b) = (rpy_matrix(coords[3], coords[4], coords[5]), rpy_matrix(r, p, 0.0));
+        let turned = 2.0 * (a.iter().zip(&b).map(|(x, y)| (x - y).powi(2)).sum::<f64>().sqrt() / 8f64.sqrt()).min(1.0).asin();
+        let moved = (0..3).map(|i| (coords[i] - self.rig.home[i]).powi(2)).sum::<f64>().sqrt();
+        moved + (150.0 + self.rig.pivot.iter().map(|v| v * v).sum::<f64>().sqrt()) * turned
     }
     pub fn send(&mut self, pose: P) -> bool {
         self.eng.apply_cmd(EngineCmd::SetPoseTarget { pose, expires_at: self.t + 0.1 })
