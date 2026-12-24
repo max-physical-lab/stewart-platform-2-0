@@ -90,7 +90,7 @@ class _Bench:
         self.host = host_stub(t=0.0)
         session = session_stub(machine=machine, host=self.host)
         monkeypatch.setattr(realrecord.ServedRecording, "attach", lambda rec, host, *a, **k: setattr(rec, "t0", host.t))
-        monkeypatch.setattr(realrecord.ServedRecording, "detach", lambda rec: None)
+        monkeypatch.setattr(realrecord.ServedRecording, "detach", lambda rec, follows=False: None)
         monkeypatch.setattr(realrecord, "camera_of", lambda live: None)
         monkeypatch.setattr(realsessionrec.recimu, "pinned", lambda m: __import__("contextlib").nullcontext())
         monkeypatch.setattr(

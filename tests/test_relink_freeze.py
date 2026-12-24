@@ -94,7 +94,7 @@ def _recording(name: str = "r1", *, detach_raises: bool = False) -> SimpleNamesp
     the test's save_soon makes), so a test sees a step that was skipped, not only the ones that ran; its detach may raise."""
     calls: list[str] = []
 
-    def detach() -> None:
+    def detach(follows: bool = False) -> None:
         calls.append("detach")
         if detach_raises:
             raise OSError("the tap is gone")

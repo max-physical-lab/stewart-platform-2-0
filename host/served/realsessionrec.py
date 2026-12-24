@@ -84,7 +84,6 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
     label = label or f"{live.spec} machine: session"
     meta = {"kind": "session", "machine": str(live.spec), **(owner or {})}
     rec = realrecord.ServedRecording(name, label, meta, taken=live.recs.names())
-    rec.await_kind = "rec_start"  # the tape begins at the marker logged after the attach (#557)
     # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
     with handover(live, s) as given, live.swap, s.runner.lock:
         if live.absent or live.session is not s:
@@ -96,9 +95,16 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
                 f"rec start: the recording {live.recs.recording.name} of the run under way holds the tap: it ends with the run"
             )
         yield_auto(live, rec, given)
-        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
-        live.recs.session_rec = rec
-    s.log.add("rec_start", name=name)  # (the tap sees it: the tape's first event)
+        _attach(live, s, rec)
+    s.log.add("rec_start", name=name)
+
+
+def _attach(live, s, rec) -> None:
+    """Under the tick's lock: `rec` taps the session `s` as its recording. Its tape begins at the `rec_start` line its caller logs once the lock is let
+    go: what another thread logs before that is not its first event (#557)."""
+    rec.await_kind = "rec_start"
+    rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
+    live.recs.session_rec = rec
 
 
 def finish(live, ended: str, *, refuse_internal: bool = False) -> bool:
@@ -116,8 +122,9 @@ def finish(live, ended: str, *, refuse_internal: bool = False) -> bool:
     return True
 
 
-def _take(live, ended: str) -> tuple | None:
-    """Under the tick's lock: the session recording off the tap (None: none was on). Returns what `_save` needs, after the lock."""
+def _take(live, ended: str, follows: bool = False) -> tuple | None:
+    """Under the tick's lock: the session recording off the tap (None: none was on), `follows` by another at once (ServedRecording.detach). Returns what
+    `_save` needs, after the lock."""
     s = live.session
     rec, live.recs.session_rec = (
         live.recs.session_rec,
@@ -126,7 +133,7 @@ def _take(live, ended: str) -> tuple | None:
     if rec is None:
         return None
     failed: list[str] = []
-    for step in (lambda: s.log.add("rec_end", name=rec.name, ended=ended), rec.detach):
+    for step in (lambda: s.log.add("rec_end", name=rec.name, ended=ended), lambda: rec.detach(follows)):
         try:  # (each step runs even when an earlier one raised: the recording is saved with what it holds)
             step()
         except Exception as e:  # noqa: BLE001 (said to the page below, not raised: the swap that calls finish goes on)
@@ -163,9 +170,9 @@ def handover(live, s):
         ):  # (the ESP's IMU stream: the one that leaves keeps it on for the next, host/served/recimu.py)
             yield given
     finally:
-        for save in given:
+        for step in given:
             try:
-                save()
+                step()
             except Exception as e:  # noqa: BLE001 (said, not raised: the docstring)
                 live._out({"type": "error", "message": f"what ran before was not saved whole: {type(e).__name__}: {e}"})
 
@@ -173,8 +180,14 @@ def handover(live, s):
 def yield_auto(live, rec, given: list) -> None:
     """Under the tick's lock, just before the explicit recording `rec` attaches: the automatic one comes off the tap (one tap; `given`, from
     `handover`, saves it). Nothing when `rec` is None or no automatic recording is on."""
-    if rec is not None and auto(live.recs.session_rec) and (taken := _take(live, runfiles.AUTO_YIELDED)) is not None:
-        given.append(partial(_save, live, *taken))
+    if rec is not None and auto(live.recs.session_rec):
+        _give(live, runfiles.AUTO_YIELDED, given)
+
+
+def _give(live, ended: str, given: list) -> None:
+    """Under the tick's lock of a `handover`, just before the next recording attaches: the one on the tap ends, and gives the next one its place."""
+    if (taken := _take(live, ended, follows=True)) is not None:
+        given += [taken[0].let_go, partial(_save, live, *taken)]
 
 
 def watch(live) -> None:
@@ -235,10 +248,9 @@ def roll_auto(live, last) -> None:
     with handover(live, s) as given, live.swap, s.runner.lock:
         if live.absent or live.session is not s or live.recs.session_rec is not last or live.recs.recording is not None:
             return  # (a recording began, or the device went, since the look above: the next pass looks again)
-        if last is not None and (taken := _take(live, STILL if last.motion.over(s.host.t) else "limit")) is not None:
-            given.append(partial(_save, live, *taken))
-        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
-        live.recs.session_rec = rec
+        if last is not None:
+            _give(live, STILL if last.motion.over(s.host.t) else "limit", given)
+        _attach(live, s, rec)
     s.log.add("rec_start", name=name, auto=True)
 
 

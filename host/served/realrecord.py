@@ -10,6 +10,8 @@ from that tape by host/served/tape_export.py, the one builder of hwc.run/1 docum
 
 from __future__ import annotations
 
+import contextlib
+import inspect
 import logging
 import math
 import os
@@ -134,6 +136,14 @@ def _legs_meta(host) -> dict:
     return {} if geom is None else {"legs_geom": {geomread.MECH: geom[geomread.MECH]}}
 
 
+def _refuse_held(tap, what: str) -> None:
+    """One recording at a time holds a stream's tap: a second is refused it (the session's gates come first), but for the one that takes it over
+    from a recording that gives way (`ServedRecording.detach`)."""
+    holder = tap.__self__ if inspect.ismethod(tap) else None
+    if tap is not None and not (isinstance(holder, ServedRecording) and holder.gives_way):
+        raise RuntimeError(f"another recording holds {what}")
+
+
 class ServedRecording:
     """The tap on the served machine's host while a script, a trial or a session recording runs (attach and detach under the tick's lock: host/served/rtrun.py)."""
 
@@ -184,6 +194,8 @@ class ServedRecording:
             None,
         )  # camd's video of the run while it is on, at most video_s long (host/served/recvideo.py); None: none
         self._runner, self._mark, self._log = None, None, None
+        self._end = None  # the runner's counters as the ticks' tap left this recording (`_tape_over`)
+        self.gives_way = False  # over, and the next recording takes the streams' taps from it (`detach`)
         self.imu: recimu.ImuStream | None = (
             None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
         )
@@ -282,17 +294,13 @@ class ServedRecording:
                 None if link is None else link.on_aux
             )  # (the link's espaux.Heard: the real and the emulated machine alike, realsession.py hear)
             if heard is not None and hasattr(heard, "tap"):
-                if (
-                    heard.tap is not None
-                ):  # (one recording at a time: the session's gates; a second would take the first's lines)
-                    raise RuntimeError("another recording holds the ESP's AUX lines")
+                _refuse_held(heard.tap, "the ESP's AUX lines")
                 self.meta["imu_cfg"] = (
                     heard.cfg
                 )  # the IMU's ranges as the run begins (its last `ok imu` answer; None: none heard yet; a range set later is its own aux line)
                 self._heard, heard.tap = heard, self._aux
             if camera is not None and runner is not None and not self.simulated():
-                if camera.tap is not None:  # (one recording at a time, as the AUX lines')
-                    raise RuntimeError("another recording holds the camera's detections")
+                _refuse_held(camera.tap, "the camera's detections")
                 self.meta["camera"] = {
                     "source": "camd",
                     "tau_s": camera.tau,
@@ -302,7 +310,7 @@ class ServedRecording:
                 self._start_video()
             if runner is not None:
                 # the counters at the tap's switch, not a mark taken apart from it: the daemon's tape comes on a thread of its own (#1528)
-                self._runner, self._mark = runner, runner.set_recording(self.sent, self.tap)
+                self._runner, self._mark = runner, runner.set_recording(self.sent, self.tap, self._tape_over)
                 self.meta["rate"] = float(runner.rate)
             self._start_imu(machine)
         except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
@@ -317,46 +325,63 @@ class ServedRecording:
         host.__dict__.pop("frame", None)
         if self._log is not None:
             self._log.observer, self._log = None, None
-        if self._heard is not None:
-            if self._heard.tap == self._aux:  # (ours only)
-                self._heard.tap = None
-            self._heard = None
-        self._untap_camera()
+        self._stop_video()
+        self._untap()
         if self._runner is not None:
             self._runner.set_recording(None, None)
             self._runner, self._mark = None, None
         self._stop_imu()
 
-    def detach(self) -> None:
+    def detach(self, follows: bool = False) -> None:
+        """Off the host, under the tick's lock. The daemon's ticks, the ESP's lines and the camera's detections come on threads of their own, which do
+        not wait for that lock. With `follows`, another recording attaches before the lock is let go: those three stay on this one until that one takes
+        each in one switch, so none that comes between is lost (#1959); `let_go` ends what it did not take."""
+        self.gives_way = follows
         host = self._host
         assert host is not None
         host.__dict__.pop("tick", None)  # (the tap's wrappers were instance attributes over the class's methods)
         host.__dict__.pop("frame", None)
         if self._log is not None:
             self._log.observer = None
-        if self._heard is not None and self._heard.tap == self._aux:  # (ours only)
-            self._heard.tap = None
-        self._untap_camera()
+        self._stop_video()
         self.trim = None if host.trim is None else host.trim.copy()
-        if (runner := self._runner) is not None and (mark := self._mark) is not None:  # (set together at attach)
-            end = runner.set_recording(None, None)
+        self._stop_imu()  # (off the tick's lock: the stop's send waits on a thread of its own, recimu.py)
+        if not follows:
+            self.let_go()
+
+    def let_go(self) -> None:
+        """The end of a detached recording: the streams' taps still on it come off, and the loop's numbers over it are kept (`meta.loop`)."""
+        runner = self._runner
+        with (
+            contextlib.nullcontext() if runner is None else runner.lock
+        ):  # (every attach holds it: the taps looked at are the taps cleared)
+            self._untap()
+            if runner is not None and self._end is None:
+                runner.set_recording(None, None)
+        if runner is not None and self._mark is not None and "loop" not in self.meta:
             # the loop over this run: lateness (ms), overruns, skipped, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health);
             # its ticks are the ones between the tap's two switches, the span its tape covers (#1528)
-            loop = {**runner.since(mark), "ticks": end[0] - mark[0]}
-            self.meta["loop"] = {**loop, "load1": round(os.getloadavg()[0], 2)}
-        self._stop_imu()  # (off the tick's lock: the stop's send waits on a thread of its own, recimu.py)
+            self.meta["loop"] = {**runner.since(self._mark, self._end), "load1": round(os.getloadavg()[0], 2)}
+
+    def _tape_over(self, at) -> None:
+        self._end = at
+
+    def _untap(self) -> None:
+        """The ESP's lines and the camera's detections, off this recording where they are still on it (ours only)."""
+        if self._heard is not None and self._heard.tap == self._aux:
+            self._heard.tap = None
+        if self._stream is not None and self._stream.tap == self.cam_tap:
+            self._stream.tap = None
+        self._heard = self._stream = None
 
     def _start_video(self) -> None:
         if self.video_s is not None:
             self._video = recvideo.Video(self.name, self.video_s)
 
-    def _untap_camera(self) -> None:
+    def _stop_video(self) -> None:
         if self._video is not None:
             self._video.stop()
             self._video = None
-        if self._stream is not None and self._stream.tap == self.cam_tap:  # (ours only)
-            self._stream.tap = None
-        self._stream = None
 
     def _start_imu(self, machine) -> None:
         """The ESP's IMU stream for this run (host/served/recimu.py): started on its own thread, never under the tick's lock. Its answers land in

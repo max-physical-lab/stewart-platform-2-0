@@ -33,6 +33,7 @@ from .loopstats import LoopStats
 from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
+Counters = tuple[int, int, int | None, dict[str, int]]  # RtRunner.mark: ticks, overruns, skipped, late by
 CAL_ZERO = "set_cal_zero"  # the daemon's command that takes the crank zeros it drives by (`_sync_cal_if_changed`)
 
 
@@ -48,6 +49,7 @@ class RtRunner:
     tripped: str | None = None
     sent_log: Any = None
     _tape_rec: Any = None
+    _tape_over: Callable[[Counters], None] | None = None  # told when the tap leaves `_tape_rec` (set_recording)
     beat_at: float | None = None
     # the loop thread (rt-sync): public, the name tests/test_real_safety.py `ticking` reads (#1527)
     thread: threading.Thread | None = None
@@ -94,13 +96,21 @@ class RtRunner:
         self.command_age = CommandAge()  # judged per telemetry frame, taken by the watchdog (realhold.watch)
         self.motion_pose_tap: Callable[[Telemetry], None] | None = None
 
-    def set_recording(self, sent_log: Any, tape_rec: Any = None) -> tuple[int, int, int | None, dict[str, int]]:
+    def set_recording(
+        self, sent_log: Any, tape_rec: Any = None, over: Callable[[Counters], None] | None = None
+    ) -> Counters:
         """Switch the tap, and the counters (`mark`) at the switch: taken under the lock on_tape counts and records under, so a recording's
         count and its tape cover the same batches (#1528). Not runner.lock: on_tape runs on the IPC reader thread, which also delivers the
-        replies a runner.lock holder may wait on (job 34783: on_tape under runner.lock timed out a `power` RPC in 2 of 3 runs)."""
+        replies a runner.lock holder may wait on (job 34783: on_tape under runner.lock timed out a `power` RPC in 2 of 3 runs). That thread
+        waits for no runner.lock either, so a recording that follows another at once takes the tap from it in this one call: `over` of the one
+        that leaves is told the counters the next one begins at, and no batch comes between (#1959)."""
         with self._rec_lock:
+            left, self._tape_over = self._tape_over, over
             self.sent_log, self._tape_rec = sent_log, tape_rec
-            return self._counters()
+            at = self._counters()
+        if left is not None:
+            left(at)
+        return at
 
     @property
     def next(self) -> float:
@@ -519,7 +529,7 @@ class RtRunner:
             with self.lock:
                 heard.ask(self.host.asked, self.clock.now(), pose_vec)
 
-    def mark(self) -> tuple[int, int, int | None, dict[str, int]]:
+    def mark(self) -> Counters:
         """The counters a run's `since` takes its share from. Its ticks are the tape's (#1528), not the telemetry snapshot's: the
         snapshot comes on a stream of its own, so a span marked on it was up to 11 ticks off the tape it recorded (job 34778). The
         tape's ticks count each sample received and each the daemon dropped (`tape_dropped`), so a tick lost to the tape still
@@ -527,21 +537,21 @@ class RtRunner:
         with self._rec_lock:
             return self._counters()
 
-    def _counters(self) -> tuple[int, int, int | None, dict[str, int]]:
+    def _counters(self) -> Counters:
         # skipped is None, not 0: the daemon's telemetry carries no such count (protocol.py Telemetry: ticks, overruns, trips) and its
         # rt_loop rebases its grid after a late wake, counting each wake a period late as an overrun, so no never-run tick exists here.
         return self.tape_ticks + self.machine.tape_dropped, self.overruns, None, dict(self.late_by)
 
-    def since(self, m: tuple[int, int, int | None, dict[str, int]]) -> dict[str, Any]:
-        """The ticks, overruns, skipped and late-by counts since `m` (mark()). `skipped` is None: the daemon sends no such count (see
+    def since(self, m: Counters, to: Counters | None = None) -> dict[str, Any]:
+        """The ticks, overruns, skipped and late-by counts since `m` (mark()), up to `to` (None: now). `skipped` is None: the daemon sends no such count (see
         `_counters`). `mean_ms` and `max_ms` are NOT the span's: they are the daemon's jitter over its last 512 ticks as of the last
         telemetry received, `mean_ms` its p50 (the key name is kept: tape meta readers use it), `max_ms` its max; both None when the
         span had no tick."""
-        now = self.mark()
+        now = self.mark() if to is None else to
         dt, ov = now[0] - m[0], now[1] - m[1]
         sk = None if now[2] is None or m[2] is None else now[2] - m[2]
         lb, (mm, mx) = (
-            {k: self.late_by[k] - m[3][k] for k in self.late_by},
+            {k: n - m[3][k] for k, n in now[3].items()},
             (self.period.p50_ms, self.period.max_ms) if dt else (None, None),
         )
         return {"ticks": dt, "overruns": ov, "skipped": sk, "late_by": lb, "mean_ms": mm, "max_ms": mx}

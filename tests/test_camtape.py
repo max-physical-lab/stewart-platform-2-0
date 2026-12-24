@@ -237,7 +237,7 @@ class _Clock:
 
 
 def _runner():
-    return runner_stub(rate=200.0, clock=_Clock(), since=lambda mark: {"ticks": 3})
+    return runner_stub(rate=200.0, clock=_Clock(), since=lambda mark, to=None: {"ticks": 3})
 
 
 def _recording(monkeypatch, tmp_path, machine="real:/dev/x"):
