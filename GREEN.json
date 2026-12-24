@@ -1,0 +1,326 @@
+{
+ "commit": "9f94b885122fb4d9c338ea41ac2ff0ab5ac98f02",
+ "files": {
+  "tests/test_agentbench_real.py": {
+   "ran": 32,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_autorecord.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 6.2,
+   "skipped": 0
+  },
+  "tests/test_balance_target.py": {
+   "ran": 7,
+   "rc": 1,
+   "s": 119.8,
+   "skipped": 0,
+   "tail": "......F                                                                  [100%]\n=================================== FAILURES ===================================\n_ test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too _\n\nplant = <plant.plant.Plant object at 0x7f4f98b8e3c0>\n\n    def test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too(plant):\n        \"\"\"Across the whole reach and back every 0.5 s, with REAL's cone and the camera's stamps 10 ms off: a way begun anew from the ball at each\n        target takes it over the edge at the third.\"\"\"\n        far = TRANSITIONS[\"reach\"][\"to\"]\n        back = [-x for x in far]\n        case = {\"kind\": \"steps\", \"at\": 0.3, \"every\": 0.5, \"to\": [back, far, back, far], \"duration\": 2.3}\n    \n        def bench(nominal, p, control, cone):\n            return Balancer(nominal.k, pivot(p), 19.511, control, lag=lag(\"tennis\"))\n    \n        _, log = run(case, \"tennis\", seed=0, perturb=Perturb(stamp_ms=10.0), policy=bench)\n        out = float(np.hypot(*log[\"pos\"].T).max())\n>       assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out\nE       AssertionError: 128.90288768625214\nE       assert 128.90288768625214 < (140.0 - 20.0)\nE        +  where 140.0 = plate_radius_mm(<plant.plant.Plant object at 0x7f4f98b8e3c0>)\nE        +  and   20.0 = realtarget.EDGE_MARGIN_MM\n\ntests/test_balance_target.py:101: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_balance_target.py::test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too\n1 failed, 6 passed in 117.65s (0:01:57)\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_bootstrap.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_caljobs_stop_real_child.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 4.8,
+   "skipped": 0
+  },
+  "tests/test_camd.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 11.7,
+   "skipped": 0
+  },
+  "tests/test_camtape.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 35.6,
+   "skipped": 0
+  },
+  "tests/test_clearstamp.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 7.0,
+   "skipped": 0
+  },
+  "tests/test_client_stir.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 3.8,
+   "skipped": 0
+  },
+  "tests/test_complexity_cache.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_current_trial_hub.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 160.1,
+   "skipped": 0
+  },
+  "tests/test_deploy_gate.py": {
+   "ran": 32,
+   "rc": 0,
+   "s": 6.2,
+   "skipped": 0
+  },
+  "tests/test_emu_drivelink.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_emurate.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 6.2,
+   "skipped": 0
+  },
+  "tests/test_excite_admission.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 8.5,
+   "skipped": 0
+  },
+  "tests/test_follow_verb_path.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 5.3,
+   "skipped": 0
+  },
+  "tests/test_g474c_admit.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 160.9,
+   "skipped": 0
+  },
+  "tests/test_geometry_docs.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_hold_scope.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_host_joints.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 49.0,
+   "skipped": 0
+  },
+  "tests/test_ident_extrinsics.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 129.6,
+   "skipped": 0
+  },
+  "tests/test_imu_freshness.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 4.0,
+   "skipped": 0
+  },
+  "tests/test_imurec_wide.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_kept.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_leasing.py": {
+   "ran": 40,
+   "rc": 0,
+   "s": 5.9,
+   "skipped": 0
+  },
+  "tests/test_machine_link_states.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 4.3,
+   "skipped": 0
+  },
+  "tests/test_modegate_reads.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 4.4,
+   "skipped": 0
+  },
+  "tests/test_move_speed.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_park_hub.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 91.1,
+   "skipped": 0
+  },
+  "tests/test_pointplan.py": {
+   "ran": 50,
+   "rc": 0,
+   "s": 25.4,
+   "skipped": 0
+  },
+  "tests/test_prune_deploys.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.7,
+   "skipped": 0
+  },
+  "tests/test_real_client.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 75.1,
+   "skipped": 0
+  },
+  "tests/test_real_server.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 65.7,
+   "skipped": 0
+  },
+  "tests/test_realrecord_attach.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.6,
+   "skipped": 0
+  },
+  "tests/test_reboot_refused.py": {
+   "ran": 15,
+   "rc": 0,
+   "s": 4.6,
+   "skipped": 0
+  },
+  "tests/test_relabel_reach_emu.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 20.3,
+   "skipped": 0
+  },
+  "tests/test_rezero_handshake.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.9,
+   "skipped": 0
+  },
+  "tests/test_routine_model.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 2.8,
+   "skipped": 0
+  },
+  "tests/test_rtclient_jumps.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 4.2,
+   "skipped": 0
+  },
+  "tests/test_run_fault_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 119.1,
+   "skipped": 0
+  },
+  "tests/test_selection_lane_declaration.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_shadow_engine.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 199.3,
+   "skipped": 0
+  },
+  "tests/test_slide.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 7.5,
+   "skipped": 0
+  },
+  "tests/test_space_error.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 91.0,
+   "skipped": 0
+  },
+  "tests/test_space_trajectory.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 5.0,
+   "skipped": 0
+  },
+  "tests/test_stop_install_window.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 5.3,
+   "skipped": 0
+  },
+  "tests/test_stream_gravity.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 13.1,
+   "skipped": 0
+  },
+  "tests/test_tapestat_perleg.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_turn_apply.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 4.6,
+   "skipped": 0
+  },
+  "tests/test_vision_latency.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 20.7,
+   "skipped": 0
+  },
+  "tests/test_visual.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 15.3,
+   "skipped": 0
+  },
+  "tests/test_wiring.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 80.8,
+   "skipped": 0
+  },
+  "tests/test_zerogate.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 4.5,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
