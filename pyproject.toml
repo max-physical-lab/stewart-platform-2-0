@@ -290,6 +290,7 @@ strict = [
     "tests/test_rtclient_events.py",
     "vision/camowner.py",
     "tests/test_f5_limits.py",
+    "tests/test_followfault.py",
     "tests/test_rtclient_telemetry_golden.py",
     "tests/test_rtrun_tape_ticks.py",
     "tests/test_home_sends_end_with_the_state.py",
