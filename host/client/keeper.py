@@ -26,6 +26,7 @@ from host.session import holding
 
 RENEW_S = holding.TTL_S / 3
 RETRY_S = 10.0  # s between asks while somebody else has the bench (outside the queue: the queue itself gives one holder at a time)
+ANSWER_S = 10.0  # s the wind-down waits for the hub's word: the next task of the bench waits for this process to end
 
 
 def say(text: str) -> None:
@@ -82,9 +83,9 @@ class Keeper:
         self.close()
 
     def wind_down(self) -> None:
-        """Ask the idle park to wind the machine down now (`park --after 0`), and say what the hub answers: that it will, or `park.why_not`. A hub that
-        does not answer leaves the machine holding where it is, for the idle park's own wait."""
-        refused, park = None, None
+        """Ask the idle park to wind the machine down now (`park --after 0`), and say what the hub answers: that it will, or why not. Without an
+        answer it says that this is not known: the command stays in the hub's queue and outlives this connection (the verb table's `only_ends`)."""
+        asked = False
         try:
             if self.client is None:
                 self.client = api.Client(self.url, who=self.who)
@@ -92,24 +93,23 @@ class Keeper:
             if self.client.frame(fresh=True)["host"]["power"]["state"] == "off":
                 say("the drives are off already: nothing to wind down")
                 return
-            try:
-                self.client.command({"type": "park", "after": 0})
-            except api.Refused as e:
-                refused = str(e)
-            park = self.client.frame(fresh=True)["host"].get("park")
+            asked = True
+            park = self.client.ask({"type": "park", "after": 0}, ANSWER_S, stir=False)
+        except api.Refused as e:
+            say(f"the machine is NOT wound down: {e}")
         except Exception as e:  # noqa: BLE001 said, not swallowed: the hold has been let go
             say(
-                f"not asked to wind the machine down ({type(e).__name__}: {e}); the machine holds where it is until the idle park takes it (its own wait, `park` in the frames)"
+                f"it is NOT KNOWN whether the machine is wound down: the hub did not answer `park --after 0` ({type(e).__name__}: {e}). Behind a command "
+                "that still runs there, it is taken once that ends, unless somebody else takes the machine first; else the idle park's own wait does it "
+                "(`park` in the frames says which)"
+                if asked
+                else f"not asked to wind the machine down ({type(e).__name__}: {e}); the machine holds where it is until the idle park takes it (its own wait, `park` in the frames)"
             )
-            return
+        else:
+            why = park.get("why_not") if isinstance(park, dict) else None
+            say(f"the machine is NOT wound down: {why}" if why else f"winding the machine down now (park: {park})")
         finally:
             self.close()
-        if why := (park or {}).get("why_not"):
-            say(f"the machine is NOT wound down: {why}")
-        elif refused:
-            say(f"the machine is NOT wound down: {refused}")
-        else:
-            say(f"winding the machine down now (park: {park})")
 
     def close(self) -> None:
         if self.client is not None:

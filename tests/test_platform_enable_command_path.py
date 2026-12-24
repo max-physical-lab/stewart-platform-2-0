@@ -37,12 +37,12 @@ class _Machine(MachineStub):
 def _marking(real_power, action: str, entered: threading.Event, finished: threading.Event):
     """powerverb.power as the command loop's dispatch reaches it: the Enable's entry is its dequeue, its exit is its end (other actions pass)."""
 
-    def marked(live_, msg):
+    def marked(live_, msg, *a):
         if msg.get("action") != action:
-            return real_power(live_, msg)
+            return real_power(live_, msg, *a)
         entered.set()
         try:
-            return real_power(live_, msg)
+            return real_power(live_, msg, *a)
         finally:
             finished.set()
 
