@@ -1,0 +1,8 @@
+killed | room is AIM_MM only | rc 101 | engine::crank_check::tests::a_filter_off_its_region_comes_back
+SURVIVED | the plan after a step is the one at the target | rc 0 | 
+killed | the stop ends 10 % on | rc 101 | engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way
+SURVIVED | free after the cone is not in force | rc 0 | 
+killed | the age is not the newest target's | rc 101 | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_command a_balance_follows_the_newest_command_in_its_cone_and_an_older_one_only_off_it a_real_balance_stream_is_followed_without_falling_behind
+killed | the landing speed is forgotten | rc 101 | the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps the_trim_and_the_switch_go_on_by_the_time_that_passed
+SURVIVED | trim: any time | rc 0 | 
+killed | the unverified brake goes to the target | rc 101 | engine::crank_check::tests::with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region
