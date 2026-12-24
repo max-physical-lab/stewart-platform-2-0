@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -23,7 +24,7 @@ from host.base.fwcfg import QOK_ALL
 from host.base.refused import Refused
 from host.link import stopnote
 from host.rules import zeros
-from host.served import realmove
+from host.served import realmove, realturn
 from host.session import leasing, powerverb
 from host.session.basicmodes import cut
 
@@ -223,7 +224,8 @@ class Recalibrate:
         self._boot_silent()
 
     def _boot_silent(self) -> None:
-        """A leg with no angle (its drive reset, or the supply was off) is let go and booted again: the camera needs all six."""
+        """A leg with no angle (its drive reset, or the supply was off) is let go and booted again, for as long as it is due (host/served/reboots.py)
+        and BOOT_S lasts: the camera needs all six. The end without one says what refused it."""
         s = self._session
         if s.machine.qok == QOK_ALL:
             return
@@ -232,11 +234,24 @@ class Recalibrate:
             s.drive_power("release")
         s.turns.boots.forget()  # (a person asks: also for the legs the wait left to one)
         s.reprobe()
-        self._until(
-            lambda: s.machine.qok == QOK_ALL,
-            BOOT_S,
-            "no_leg",
-            f"legs {[i for i in range(6) if not s.machine.qok >> i & 1]} give no angle",
+
+        def reads() -> bool:
+            if s.machine.qok == QOK_ALL:
+                return True
+            # (a waiting session's own looks try its legs; a G474 that reports no drive back counts no try, so it is asked the once)
+            if s.waiting is None and s.machine.status().back is not None:
+                s.reprobe()
+            return False
+
+        self._until(reads, BOOT_S, "no_leg", self._no_angle)
+
+    def _no_angle(self) -> str:
+        """The legs that give no angle now, and why where the host knows: the G474 refused the boot, or no whole turn could be named."""
+        s = self._session
+        silent = [i for i in range(6) if not s.machine.qok >> i & 1]
+        said = {**s.turns.boots.refusals(), **s.turns.refused}
+        return "; ".join(
+            [f"legs {silent} give no angle", *realturn.by_reason(tuple(said[i] for i in silent if i in said))]
         )
 
     def _out_of_fault(self) -> None:
@@ -311,12 +326,12 @@ class Recalibrate:
         if live.stops.came_since(self._epoch):
             raise _End("stopped", "a Stop came")
 
-    def _until(self, done, limit: float, code: str, why: str) -> None:
+    def _until(self, done, limit: float, code: str, why: str | Callable[[], str]) -> None:
         end = time.monotonic() + limit
         while True:
             self._check()
             if done():
                 return
             if time.monotonic() > end:
-                raise _End(code, why)
+                raise _End(code, why if isinstance(why, str) else why())
             time.sleep(POLL_S)
