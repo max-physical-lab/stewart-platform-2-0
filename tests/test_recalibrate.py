@@ -89,7 +89,6 @@ class World:
             motor_supply=lambda: "on",
             zeros_injected=None,
             zeros_unverified=DOUBT,
-            admits_turns_proven=True,
             turns_proven=False,
             turns_epoch=0,
             prove_turns=lambda p, e: None,

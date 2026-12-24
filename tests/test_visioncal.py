@@ -541,7 +541,7 @@ def test_calibration_lights_the_plate_and_restores_its_setting(tmp_path, store, 
 @pytest.mark.parametrize("ending", ["home", "proof_lost", "session_swap", "shutdown"])
 def test_recovery_lighting_follows_the_whole_turn_proof(tmp_path, store, monkeypatch, ending):
     history = []
-    machine = resting_machine(admits_turns_proven=True, zeros_unverified="camera must check the zeros")
+    machine = resting_machine(zeros_unverified="camera must check the zeros")
     session = session_stub(machine=machine, host=host_stub())
     live = live_stub(session=session)
 
