@@ -30,10 +30,13 @@ from control.estimator import ball_accel
 from evals import scenarios
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
+from host.safety.ladder import STAGES
+from host.safety.trialmeter import Trial
+from host.served import realhold
 from host.session.ballplay import Play, check
-from host.session.modes import END_S, Balance
+from host.session.modes import END_S, LEARN_S, Balance
 
-from tests.livestub import host_stub
+from tests.livestub import host_stub, live_stub, session_stub
 
 DT = 1 / 200
 BALL = BALLS["tennis"]
@@ -258,7 +261,7 @@ def test_the_end_on_a_run_up_stops_the_ball(rig_json):
 def test_an_ended_balance_leaves_the_ball_at_rest_near_the_middle(rig_json, v, late):
     b = Bench(rig_json, late=late, drag=113.0)
     b.law.set_target((60.0, 0.0))
-    b.run(2.0)
+    b.run(LEARN_S)  # (the level is learnt: only the ball keeps the plate from going to rest)
     b.v = np.array(v)
     took = b.end()
     b.run(2.0)
@@ -303,26 +306,28 @@ def test_the_end_stops_the_orders_and_the_meter(rig_json):
     assert n >= 2 and len(told) == n
 
 
-@pytest.mark.parametrize("late", [0.0, 0.02])
-def test_the_coast_says_where_a_plate_let_go_leaves_the_ball(rig_json, late):
-    b = Bench(rig_json, xy=(50.0, -20.0), late=late)
+LEAN = np.array([120.0, -90.0])  # mm/s² a ball feels on the plate's base: 1.4 deg off level (REAL 12-24: 0.7 to 1.8)
+
+
+@pytest.mark.parametrize(
+    "late, lean", [(0.0, 0 * LEAN), (0.02, 0 * LEAN), (0.02, LEAN)], ids=["prompt", "late", "leans"]
+)
+def test_the_coast_says_where_a_plate_let_go_leaves_the_ball(rig_json, late, lean):
+    b = Bench(rig_json, xy=(50.0, -20.0), late=late, lean=lean)
     b.run(0.25)
     b.law.lag = late
     a = float(np.hypot(*b.law.a))
     takes = (
-        late + 1 / b.law.omega + float(np.hypot(*b.law.x1)) / b.law.w_level
+        late + 1 / b.law.omega + float(np.hypot(*(b.law.x1 + lean))) / b.law.w_level
     )  # s until the plate is there: from then on the ball rolls on as it does
     assert a > 400.0  # (a tilt worth the name)
-    pos, vel = b.law.coast({"ok": True, "pos": b.p.copy(), "vel": b.v.copy()})
+    pos, vel = b.law.coast({"ok": True, "pos": b.p.copy(), "vel": b.v.copy(), "bias": lean})
     b.bal.end()
     b.bal.end_by = t0 = b.t
-    b.bal.lean = np.zeros(2)
+    b.bal.lean = lean
     b.run(3.0, lambda: b.bal.levelled)
     b.run(late)
     assert np.hypot(*(b.v - vel)) < 4.0 and np.hypot(*(b.p - (pos + vel * (b.t - t0 - takes)))) < 2.0
-
-
-LEAN = np.array([120.0, -90.0])  # mm/s² a ball feels on the plate's base: 1.4 deg off level (REAL 12-24: 0.7 to 1.8)
 
 
 @pytest.mark.parametrize("learns", [True, False], ids=["learnt", "the base alone rolls it off"])
@@ -355,6 +360,48 @@ def test_what_is_learnt_of_the_level_is_bounded_by_what_the_filter_believes(rig_
     assert np.hypot(*b.law.a) > 700.0 and np.hypot(*b.p) < REST_MM, "the ball is held there"
     x, y = b.bal.lean
     assert 0.8 * b.bal.kf.b0 < math.hypot(x, y) <= b.bal.kf.b0 and x > y > 0
+
+
+def test_what_is_learnt_of_the_level_is_what_the_ball_shows_now(rig_json):
+    """The base comes to lean the other way (the board is moved): 8 s on, the ball's last seconds count for more than the 16 s before them."""
+    b = Bench(rig_json, lean=LEAN)
+    b.run(16.0)
+    assert b.bal.lean @ LEAN > 0.8 * LEAN @ LEAN
+    b.lean = -LEAN
+    b.run(8.0)
+    assert b.bal.lean @ LEAN < 0.0
+
+
+def test_a_balance_ends_once(rig_json, monkeypatch):
+    b = Bench(rig_json, xy=(60.0, 0.0))
+    b.run(0.5)
+    told: list = []
+    monkeypatch.setattr(b.law, "set_target", told.append)
+    b.bal.end()
+    b.bal.end()
+    assert told == [CENTRE]
+
+
+@pytest.mark.parametrize("ends", ["its page has left", "its time is up"])
+def test_with_the_pose_lost_no_ball_is_put_down(rig_json, ends):
+    """No tick asks a mode for a pose then: the hold comes at once, and the tape does not say that the ball was brought to the centre from here on."""
+    b, told, held = Bench(rig_json), [], []
+    log = SimpleNamespace(add=lambda what, **_: told.append(what))
+    session = session_stub(host=host_stub(mode=b.bal, power="on", lost="no platform pose", t=20.0), log=log)
+    live = live_stub(session=session, hold=lambda why=None, **_: held.append(why))
+    if ends == "its page has left":
+        live.started_by = 1
+    else:
+        live.trials.trial = Trial("balance", next(iter(STAGES)), 1.0, 0.0, 10.0)
+    realhold.watch(live)
+    assert len(held) == 1 and not b.bal.ending and told == []
+
+
+def test_a_plate_with_no_ball_leans_no_farther_than_the_law_may_whatever_level_it_is_told(rig_json):
+    law = Bench(rig_json).law
+    for k in range(600):
+        law(k * DT, {"ok": False, "bias": np.array([-9000.0, 0.0])})
+    assert float(np.hypot(*law.a)) == pytest.approx(law.a_cap, rel=1e-3)
 
 
 @pytest.mark.parametrize("held_s", [1.0, 1.5, 3.0])

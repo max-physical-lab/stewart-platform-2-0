@@ -152,12 +152,13 @@ def test_a_forced_place_skips_the_asking(tmp_path):
     )  # the Mac it is on: the lane here
 
 
-def felix_run(b: Box, *args: str, **extra: str) -> subprocess.CompletedProcess[str]:
-    """The real tools/felix-run.sh in the Box's checkout against a fake ssh that grants the lock and refuses the fetch (nothing is started)."""
+def felix_run(b: Box, *args: str, log: str = "ssh-calls", **extra: str) -> subprocess.CompletedProcess[str]:
+    """The real tools/felix-run.sh in the Box's checkout against a fake ssh that grants the lock and refuses the fetch (nothing is started).
+    The calls go to `log`, by name: the clean-up it leaves in the background may still call after it has returned, and that call is this run's."""
     b.write(
         b.t / "bin" / "ssh",
-        f"""
-printf "@@ %s\\n" "$*" >> {b.t}/ssh-calls
+        """
+printf "@@ %s\\n" "$*" >> "$SSH_CALLS"
 case "$*" in *lockf*) echo held; cat >/dev/null ;; *"git fetch"*|*"worktree add"*) exit 1 ;; esac
 exit 0
 """,
@@ -165,15 +166,15 @@ exit 0
     return subprocess.run(
         ["sh", str(ROOT / "tools" / "felix-run.sh"), *args],
         cwd=b.repo,
-        env=b.env | extra,
+        env=b.env | {"SSH_CALLS": str(b.t / log)} | extra,
         capture_output=True,
         text=True,
         timeout=60,
     )
 
 
-def sshes(b: Box) -> list[str]:
-    p = b.t / "ssh-calls"
+def sshes(b: Box, log: str = "ssh-calls") -> list[str]:
+    p = b.t / log
     return p.read_text().split("@@ ")[1:] if p.exists() else []
 
 
@@ -195,9 +196,8 @@ def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):
         and any("origin +refs/heads/main:refs/remotes/origin/main" in c for c in calls)
         and not any("FETCH_HEAD" in c for c in calls)
     )  # felix: its main is fast-forwarded from origin by name, never FETCH_HEAD
-    (tmp_path / "ssh-calls").unlink()
-    r = felix_run(b, "2", "HEAD", "true", SP2_REMOTE="oscar", SP2_RUN_STARTED=str(marker))
-    calls = sshes(b)
+    r = felix_run(b, "2", "HEAD", "true", log="oscar-calls", SP2_REMOTE="oscar", SP2_RUN_STARTED=str(marker))
+    calls = sshes(b, "oscar-calls")
     assert r.returncode == 69 and calls and all(OSCAR in c for c in calls), calls
     assert not any("refs/heads/main" in c for c in calls) and any(
         "fetch -q --no-write-fetch-head origin" in c for c in calls

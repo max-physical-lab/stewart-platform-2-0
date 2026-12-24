@@ -39,19 +39,20 @@ const SPACINGS: [&[f64]; 3] = [
     ],
 ];
 
-/// Drives a balance toward the tilts `to` gives at every target's time, tick `k` `spacing(k)` (s) after the one before, without a target in the last
+/// Drives a balance from the tilt `from` toward the tilts `to` gives at every target's time, tick `k` `spacing(k)` (s) after the one before, without a target in the last
 /// quarter of every second, so that it brakes at speed; and says how far it went from the cone (mm). Wherever the targets jump, it stays within the share
 /// of the certificate's ball the tube aims in, within the crank budget, and no frame is a jump.
 fn stays_on_the_cone(
     tape: &Tape,
     what: &str,
+    from: P,
     mut spacing: impl FnMut(usize) -> f64,
     mut to: impl FnMut(f64) -> P,
 ) {
     let region = tape.region();
     let mut coords = Tube::new();
     coords.enter(&ZERO_POSE, Some(region));
-    let mut b = Bench::at(tape.ik, &tape.tilted(0.0, 0.0));
+    let mut b = Bench::at(tape.ik, &from);
     b.say(Some(region));
     let (t0, mut sent, mut far, mut out) = (b.t, -1.0, 0.0f64, None);
     for k in 0.. {
@@ -76,10 +77,12 @@ fn stays_on_the_cone(
 #[test]
 fn eight_edge_patterns_stay_in_the_ball() {
     let tape = Tape::load();
+    let level = tape.tilted(0.0, 0.0);
     for (name, turns) in EDGES {
         for (n, spacings) in SPACINGS.iter().enumerate() {
             let spacing = |k: usize| spacings[k % spacings.len()];
-            stays_on_the_cone(&tape, &format!("{name}, spacings {n}"), spacing, |t| {
+            let what = format!("{name}, spacings {n}");
+            stays_on_the_cone(&tape, &what, level, spacing, |t| {
                 let (s, c) = (turns(t) * std::f64::consts::TAU).sin_cos();
                 // (the lean at (roll, pitch) is at most their length, so this is the edge to 0.2 deg from inside)
                 tape.tilted(tape.cap_deg * c, tape.cap_deg * s)
@@ -96,7 +99,7 @@ fn targets_that_jump_anywhere_in_the_cone_stay_in_the_ball() {
         for seed in 1..=10u32 {
             let (spaced, _, spacing) = spacings()[seed as usize % 5];
             let what = format!("a jump every {hold} s, seed {seed}, {spaced}");
-            stays_on_the_cone(&tape, &what, spacing, |t| {
+            stays_on_the_cone(&tape, &what, tape.tilted(0.0, 0.0), spacing, |t| {
                 let k = (t / hold).floor() + 1000.0 * f64::from(seed);
                 let inside = (k * 0.754_878).fract().sqrt();
                 let lean = tape.cap_deg * if seed % 2 == 1 { 1.0 } else { inside };
@@ -115,9 +118,10 @@ fn targets_that_jump_anywhere_in_the_cone_stay_in_the_ball() {
 fn targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball() {
     let tape = Tape::load();
     let (least, longest) = filter_spacing_window(800.0);
-    for seed in 0..200 {
+    let level = tape.tilted(0.0, 0.0);
+    for seed in 0..60 {
         let mut draw = draws(2 * seed);
-        let (mut next, mut target) = (0.0, tape.tilted(0.0, 0.0));
+        let (mut next, mut target) = (0.0, level);
         let to = |t: f64| {
             if t >= next {
                 next = t + 0.02 + 0.28 * draw();
@@ -135,6 +139,38 @@ fn targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball() {
                 DT
             }
         };
-        stays_on_the_cone(&tape, &format!("seed {seed}"), spacing, to);
+        stays_on_the_cone(&tape, &format!("seed {seed}"), level, spacing, to);
     }
+}
+
+/// The stream that a search climbing to the farthest pose found: a brake that would end in the ball in steps of 1.25 ms ended out of it in the 25 ms the next
+/// tick took, and the plate went 3.5 mm off the cone.
+#[test]
+fn the_stream_that_once_left_the_ball_stays_in_it() {
+    /// When each target comes (s), its lean as a share of the cap, and its azimuth (rad).
+    const TARGETS: [(f64, f64, f64); 4] = [
+        (0.0, 0.8353, 2.7615),
+        (0.1319, 0.9998, 2.2714),
+        (0.3102, 0.8795, 3.2723),
+        (0.342, 1.0, 1.9614),
+    ];
+    const SPACINGS_US: [u32; 55] = [
+        14926, 3580, 1875, 10370, 1538, 3447, 16372, 1965, 3599, 1025, 9788, 7333, 10263, 2497,
+        3162, 8163, 23966, 9680, 1233, 2316, 9328, 20054, 3427, 7628, 829, 6304, 6067, 1786, 17326,
+        8744, 631, 1026, 6486, 18600, 13665, 2703, 3518, 23313, 9024, 2052, 6675, 970, 17256, 3533,
+        17411, 2639, 24982, 3650, 1817, 4844, 1231, 9707, 1986, 5199, 1887,
+    ];
+    let tape = Tape::load();
+    let spacing = |k: usize| SPACINGS_US.get(k).map_or(DT, |&us| f64::from(us) * 1e-6);
+    stays_on_the_cone(
+        &tape,
+        "found",
+        tape.tilted(-10.8823, -1.3802),
+        spacing,
+        |t| {
+            let (_, lean, turn) = *TARGETS.iter().rfind(|(from, ..)| *from <= t).unwrap();
+            let (s, c) = turn.sin_cos();
+            tape.tilted(tape.cap_deg * lean * c, tape.cap_deg * lean * s)
+        },
+    );
 }

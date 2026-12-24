@@ -27,7 +27,7 @@
 //! that the poses sent are samples of one path, whose reading at any spacing is a mean of the same crank acceleration (`tag_grid`). Measured on 52
 //! certified rays, at seven patterns of spacings that change from tick to tick or stall (0.63 to 12 ms): no trip, no shortfall, 2994 deg/s^2 at
 //! most. On two REAL balance streams, across the whole tilt cone and toward targets that jump anywhere in it, at spacings to 25 ms: every step
-//! verified, 4381 at most (`tests/tube_region.rs`, `cone_ball.rs`). What it does not cover: a spacing that changes within half a millimetre of the reach's edge
+//! verified, 4398 at most (`tests/tube_region.rs`, `cone_ball.rs`). What it does not cover: a spacing that changes within half a millimetre of the reach's edge
 //! (max-physical-lab/stewart-platform-2-0#1518), nearer to it than any certified pose stands, where a crank's acceleration varies too much within one
 //! step; what the engine adds after the filter (the zero trim and the source switch's blend, both inside the reserve `A_G` already holds back).
 
@@ -454,12 +454,13 @@ impl PoseFilter {
     }
 
     /// The plan's next step, from here, at this tick's spacing `dt`: the filter after it, whether it has stopped, the cranks (deg) it leaves, the
-    /// target its plan is for, and whether the stop after it is verified at this spacing. The kept plan's own next step (toward `plan_start`, read
-    /// under the plan's cap) when the plan was verified at this spacing: the steps after it are the plan's and were verified with it (the recursion
-    /// of the invariant: the filter's braking steps are a function of the state, the cranks it left and the spacing), so this costs one step. At
-    /// another spacing, or with no kept plan, the ladder's hardest level toward the plan's target and then toward `fallback` (this tick's), each
-    /// with the stop after it verified at `dt` within the work left (`map`); where that is spent the step toward the kept plan's target (or this tick's, with no kept plan) is taken without a verified stop, flagged: such a step keeps no plan (`step_with`, `brake_with`), so the next tick verifies anew and counts it again (`crank_unverified`).
-    /// `None`: no step at all.
+    /// target its plan is for, and whether the stop after it is verified at this spacing. The kept plan's own next step (toward `plan_start`, in a region
+    /// the straight stop's end; read under the plan's cap) when the plan was verified at this spacing: the steps after it are the plan's and were verified
+    /// with it (the recursion of the invariant: the filter's braking steps are a function of the state, the cranks it left and the spacing), so this costs
+    /// one step. At another spacing, or with no kept plan, the ladder's hardest level toward the plan's target and then, out of a region, toward `fallback`
+    /// (this tick's), each with the stop after it verified at `dt` within the work left (`map`); where that is spent the step toward the kept plan's target
+    /// (or this tick's, with no kept plan) is taken without a verified stop, flagged: such a step keeps no plan (`step_with`, `brake_with`), so the next
+    /// tick verifies anew and counts it again (`crank_unverified`). `None`: no step at all.
     fn plan_next(
         &self,
         dt: f64,
@@ -685,3 +686,6 @@ fn next_hist(prior: &Hist, q: [f64; LEGS], dt: f64) -> Hist {
         dt,
     }
 }
+
+#[cfg(test)]
+mod tests;
