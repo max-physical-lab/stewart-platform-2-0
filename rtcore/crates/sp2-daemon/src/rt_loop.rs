@@ -23,14 +23,14 @@ use crate::diag::warn;
 use crate::link_clock::{LinkTime, monotonic_s};
 use crate::link_stats::LinkStats;
 use crate::os_rt::promote_rt_tick;
-use crate::protocol::{
-    RtAction, RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
-};
+use crate::protocol::{RtAction, RtCommand, RtEvent, TapeSample, TelemetrySnapshot};
 use crate::serial_io::{RtToSerial, SerialToRt};
 use crate::stop_owed::{StopCause, StopSignal};
 
+mod frames;
 mod recovery;
 
+use frames::{Stamps, tape_sample, telemetry};
 use recovery::{recovery_command, running_trajectory};
 
 const JITTER_RING: usize = 512;
@@ -505,18 +505,11 @@ pub fn run_rt_thread(
         told.push_new(&out, &mut ch.event_tx);
 
         // 8. Stream 800 Hz tape sample (a full ring drops the sample, and counts it: never block RT, never lose one unseen).
-        let q_wire = out.send_q.unwrap_or(out.q_cmd);
-        let sample = TapeSample {
-            t_s: wall_s,
-            q_cmd: core::array::from_fn(|i| q_wire[i] as f32),
-            q_read: core::array::from_fn(|i| out.q_read[i] as f32),
-            status_seq: latest_status.map_or(0, |s| s.seq),
-            board_state: board_state_code(latest_status.map(|s| s.board_state)),
-            qok: latest_status.map_or(0, |s| s.qok),
-            t_read: board_clock(latest_status.as_ref()).0,
+        let at = Stamps {
+            wall_s,
             link_s: link_now,
-            pose: out.pose,
         };
+        let sample = tape_sample(at, &out, latest_status.as_ref());
         if ch.tape_tx.push(sample).is_err() {
             ch.tape_dropped.fetch_add(1, Ordering::Relaxed);
         }
@@ -524,66 +517,18 @@ pub fn run_rt_thread(
         // 9. Emit telemetry snapshot at 50 Hz or immediately on state transition.
         if ticks.is_multiple_of(TELEM_STRIDE) || out.state != prev_state {
             prev_state = out.state;
-            let (p50, p99, max) = jitter.summary();
-            let flags = u8::from(link_flags.up)
-                | (u8::from(out.unreachable) << 1)
-                | (u8::from(out.lost_pose) << 2)
-                | (u8::from(out.stream_expired) << 3)
-                | (u8::from(engine.is_trim_frozen()) << 4)
-                | TelemetrySnapshot::trip_flags(out.tripped)
-                | (u8::from(latest_status.is_some_and(|s| s.clearable)) << 6);
-            let drives_packed = latest_status.map_or(0x0555, |s| pack_drives(s.drives));
-            let back_byte = latest_status
-                .and_then(|s| s.back_mask)
-                .map_or(0, |m| 0x80 | (m & 0x3F));
-            let link_counts = ch.link_stats.counts();
-            let snap = TelemetrySnapshot {
-                t_s: wall_s,
-                state: out.state,
-                board_state: board_state_code(latest_status.map(|s| s.board_state)),
-                mode_kind: out.mode_kind,
-                qok: latest_status.map_or(0, |s| s.qok),
-                flags,
-                drives_packed,
-                back_byte,
-                pose: out.pose,
-                q_cmd: out.q_cmd,
-                q_read: out.q_read,
-                theta_s: engine.clock.known_theta(),
-                jitter_p50_ms: p50,
-                jitter_p99_ms: p99,
-                jitter_max_ms: max,
+            let snap = telemetry(
+                at,
                 ticks,
-                overruns: jitter.overruns,
-                trips: out.trips,
-                cfg: latest_status.map_or(0, |s| s.cfg),
-                t_read: board_clock(latest_status.as_ref()).0,
-                board_now_s: board_clock(latest_status.as_ref()).1,
-                board_off_s: board_clock(latest_status.as_ref()).2,
-                link_s: link_now,
-                spacing_violations: out.spacing_violations,
-                relabels: out.relabels,
-                link: link_counts,
-                crank_shortfalls: out.crank_shortfalls,
-                crank_unverified: out.crank_unverified,
-                crank_budget_out: out.crank_budget_out,
-                abandons: out.abandons,
-                resynced: out.resynced,
-                tube_exits: out.tube_exits,
-                gyro_resid_deg: out.gyro_resid_deg,
-                gyro_state: out.gyro_state.code(),
-            };
+                &out,
+                &engine,
+                latest_status.as_ref(),
+                (&link_flags, ch.link_stats.counts()),
+                &mut jitter,
+            );
             push_telemetry(&mut ch, snap);
         }
     }
-}
-
-/// The board's clock in the latest STATUS, as the telemetry and the tape carry it: each drive's encoder read time, the STATUS's `now` and `off`
-/// (G474 s; NaN with no STATUS). Raw: the host masks the legs qok does not set (#1327: the host once stamped every drive with the tick's time).
-fn board_clock(st: Option<&StatusSnapshot>) -> ([f64; LEGS], f64, f64) {
-    st.map_or(([f64::NAN; LEGS], f64::NAN, f64::NAN), |s| {
-        (s.t_s, s.now_s, s.off_s)
-    })
 }
 
 /// The times of one tick, from the link time the loop woke at (`link_s`) and the link time it was due.
@@ -685,18 +630,6 @@ mod tests {
             fw: 1,
             back_mask: None,
         }
-    }
-
-    #[test]
-    fn the_board_clock_is_each_drives_read_time_and_the_statuss_now_and_off_and_nan_with_no_status()
-    {
-        let mut st = status(3, BoardState::On, 2.0, [0.0; LEGS]);
-        st.t_s = [1.0, 1.5, 1.25, 1.75, 1.125, 1.875]; // (each drive read at its own time, none at `now`)
-        st.qok = 0b11_1110; // (raw: leg 0's is the host's to mask)
-        st.off_s = -0.25;
-        assert_eq!(board_clock(Some(&st)), (st.t_s, 2.0, -0.25));
-        let (t, now, off) = board_clock(None);
-        assert!(t.iter().all(|x| x.is_nan()) && now.is_nan() && off.is_nan());
     }
 
     /// The daemon's channels, with the test holding the near ends it feeds and the far ends it reads.
@@ -2102,8 +2035,10 @@ mod tests {
             abandons: 0,
             resynced: 0,
             tube_exits: 0,
+            stream_expiries: 0,
             gyro_resid_deg: 0.0,
             gyro_state: 0,
+            aim_age_ms: 0.0,
         }
     }
 

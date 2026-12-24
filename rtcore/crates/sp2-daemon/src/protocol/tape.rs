@@ -17,9 +17,11 @@ pub struct TapeSample {
     pub link_s: f64,
     /// Engine setpoint on this tick (mm, degrees). A later guard can reject sending it.
     pub pose: [f64; LEGS],
+    /// The age of the command the plate is following on this tick, ms, as the telemetry's `aim_age_ms` (NaN: no pose stream is followed).
+    pub aim_age_ms: f32,
 }
 
-pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4 + 6 * 8 + 8 + 6 * 8;
+pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4 + 6 * 8 + 8 + 6 * 8 + 4;
 
 impl TapeSample {
     pub fn encode_into(&self, out: &mut Vec<u8>) {
@@ -40,6 +42,7 @@ impl TapeSample {
         for v in self.pose {
             out.extend_from_slice(&v.to_le_bytes());
         }
+        out.extend_from_slice(&self.aim_age_ms.to_le_bytes());
     }
 }
 
@@ -62,7 +65,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_tape_sample_is_its_size_and_ends_with_each_drives_read_time_and_the_ticks_link_time() {
+    fn a_tape_sample_is_its_size_and_ends_with_the_read_times_the_link_time_the_pose_and_the_age() {
         let t_read = [1.0, 1.5, 1.25, 1.75, 1.125, 1.875];
         let mut out = Vec::new();
         TapeSample {
@@ -75,13 +78,15 @@ mod tests {
             t_read,
             link_s: 2.25,
             pose: [3.0; LEGS],
+            aim_age_ms: 12.5,
         }
         .encode_into(&mut out);
         assert_eq!(out.len(), TAPE_SAMPLE_BYTES);
-        let (words, _) = out[TAPE_SAMPLE_BYTES - 104..].as_chunks::<8>();
+        let (words, age) = out[TAPE_SAMPLE_BYTES - 108..].as_chunks::<8>();
         let tail: Vec<f64> = words.iter().map(|b| f64::from_le_bytes(*b)).collect();
         assert_eq!(tail[..LEGS], t_read);
         assert_eq!(tail[LEGS], 2.25);
         assert_eq!(tail[LEGS + 1..], [3.0; LEGS]);
+        assert_eq!(age, 12.5f32.to_le_bytes());
     }
 }

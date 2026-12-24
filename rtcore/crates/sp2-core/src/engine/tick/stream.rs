@@ -21,8 +21,9 @@ pub(super) struct Stream {
     pub(super) region: Option<(TiltRegion, f64)>,
     /// Link time (s) of the tick that took its latest target.
     rx_s: f64,
-    /// Its latest target outlived its TTL.
+    /// Its latest target outlived its TTL, and how many streams' did since the engine was made (#1876).
     pub(super) expired: bool,
+    pub(super) expiries: u64,
 }
 
 impl ControlEngine {
@@ -64,6 +65,7 @@ impl ControlEngine {
         expires_at: f64,
     ) -> [f64; LEGS] {
         if !expires_at.is_finite() || link_t > expires_at {
+            self.stream.expiries += u64::from(!self.stream.expired);
             self.stream.expired = true;
             return self.brake_pose_stream();
         }
@@ -75,6 +77,16 @@ impl ControlEngine {
             .tube
             .with_map(&self.ik, |map| self.pose_filter.step_with(&aim, dt, map));
         self.command_filtered(&x)
+    }
+
+    /// `TickOutput::aim_age_s`.
+    pub(super) fn aim_age_s(&self) -> f64 {
+        let followed = self.stream.expired || matches!(self.mode, ControlMode::PoseStream { .. });
+        if self.state == MachineState::On && followed {
+            self.tube.aim_age_s(self.last_t)
+        } else {
+            f64::NAN
+        }
     }
 
     /// Commands the filter's `x`; where it is out of reach the filter starts again, at rest, from the pose still held.
