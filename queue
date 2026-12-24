@@ -1,3 +1,4 @@
+le4-ladF cmd cloud/law-edge-lab-4 le4-ladF export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,fast tennis,rand F1,F2,F3,F4,F5,F6 0-39 > $OUT/gl.txt 2>&1
 cord3-f0 cmd cloud/calm-order-join2 cord3-f0 uv run python run-order/run.py fast part=0/3
 cord3-f1 cmd cloud/calm-order-join2 cord3-f1 uv run python run-order/run.py fast part=1/3
 cord3-f2 cmd cloud/calm-order-join2 cord3-f2 uv run python run-order/run.py fast part=2/3
