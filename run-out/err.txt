@@ -1,0 +1,63 @@
+Traceback (most recent call last):
+  File "/tmp/cost.py", line 14, in <module>
+    b = resolve(spec); run(b, 0.3)
+                       ~~~^^^^^^^^
+  File "/tmp/cost.py", line 6, in run
+    p = Plant(ball); p.advance(0.3); p.place_ball((0, 0)); p.advance(p.t + 0.3)
+  File "/tmp/old/plant/plant.py", line 111, in __init__
+    rig_cad = rig_of(xml.parent)
+  File "/tmp/old/core/rig.py", line 22, in rig_of
+    return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/old/core/rig.py", line 17, in rig_bytes
+    return (paths.rig_json() if path is None else path).read_bytes()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/old/web/assets/rig.json'
+Traceback (most recent call last):
+  File "/tmp/cost.py", line 14, in <module>
+    b = resolve(spec); run(b, 0.3)
+                       ~~~^^^^^^^^
+  File "/tmp/cost.py", line 6, in run
+    p = Plant(ball); p.advance(0.3); p.place_ball((0, 0)); p.advance(p.t + 0.3)
+  File "/tmp/old/plant/plant.py", line 111, in __init__
+    rig_cad = rig_of(xml.parent)
+  File "/tmp/old/core/rig.py", line 22, in rig_of
+    return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/old/core/rig.py", line 17, in rig_bytes
+    return (paths.rig_json() if path is None else path).read_bytes()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/old/web/assets/rig.json'
+Traceback (most recent call last):
+  File "/tmp/cost.py", line 14, in <module>
+    b = resolve(spec); run(b, 0.3)
+                       ~~~^^^^^^^^
+  File "/tmp/cost.py", line 6, in run
+    p = Plant(ball); p.advance(0.3); p.place_ball((0, 0)); p.advance(p.t + 0.3)
+  File "/tmp/old/plant/plant.py", line 111, in __init__
+    rig_cad = rig_of(xml.parent)
+  File "/tmp/old/core/rig.py", line 22, in rig_of
+    return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/old/core/rig.py", line 17, in rig_bytes
+    return (paths.rig_json() if path is None else path).read_bytes()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/old/web/assets/rig.json'
