@@ -1,0 +1,52 @@
+UNCHANGED rc 0 2 s tests/test_uvc.py -- 20 passed in 0.80s
+UNCHANGED rc 0 2 s tests/test_uvc.py -- 20 passed in 0.89s
+UNCHANGED rc 0 2 s tests/test_uvc.py -- 20 passed in 0.86s
+UNCHANGED rc 0 2 s tests/test_uvc.py -- 20 passed in 0.84s
+UNCHANGED rc 0 3 s tests/test_balljudge.py tests/test_trialmeter.py -- 143 passed in 2.08s
+UNCHANGED rc 0 3 s tests/test_balljudge.py tests/test_trialmeter.py -- 143 passed in 2.10s
+UNCHANGED rc 0 3 s tests/test_balljudge.py tests/test_trialmeter.py -- 143 passed in 2.10s
+UNCHANGED rc 0 3 s tests/test_balljudge.py tests/test_trialmeter.py -- 143 passed in 2.08s
+UNCHANGED rc 0 85 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- 254 passed in 82.13s (0:01:22)
+UNCHANGED rc 0 86 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- 254 passed in 83.70s (0:01:23)
+killed look-hole-6 -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.84s
+killed open-not-closed -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.88s
+UNCHANGED rc 0 89 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- 254 passed in 86.61s (0:01:26)
+UNCHANGED rc 0 92 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- 254 passed in 89.04s (0:01:29)
+SURVIVED look-hole-5 -- 20 passed in 0.80s
+UNCHANGED rc 0 6 s tests/test_camd_uds.py tests/test_cpuuse.py -- 13 passed, 1 skipped, 1 deselected in 4.61s
+killed thin-half-the-gap -- E       AssertionError: assert (not False and 1 == 1 and ('fail' in {'test': 'G3', 'seed': 0, 'ok': False, 'void': 'the camera gave 50 of 60 frames in the 0.5 s to 8.7 s', ...}) is (None is None)) | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera2-None] | 1 failed, 101 passed in 1.86s
+SURVIVED look-only-above-120 -- 20 passed in 0.91s
+SURVIVED look-hole-1 -- 20 passed in 0.88s
+killed thin-the-end-only -- E       assert False | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s] | 1 failed, 100 passed in 1.86s
+killed look-no-rate -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.86s
+killed thin-always -- E       AssertionError: assert (not False and 1 == 1 and ('fail' in {'test': 'G3', 'seed': 0, 'ok': False, 'void': 'the camera gave 60 of 60 frames in the 0.5 s to 8.0 s', ...}) is (None is None)) | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera0-None] | 1 failed, 99 passed in 1.85s
+UNCHANGED rc 0 5 s tests/test_camd_uds.py tests/test_cpuuse.py -- 13 passed, 1 skipped, 1 deselected in 4.60s
+killed stretch-rail-half -- E       AssertionError: assert (not False and 1 == 1 and ('fail' in {'test': 'G3', 'seed': 0, 'ok': False, 'void': None, ...}) is ('45 of 60 frames' is None)) | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera3-45 of 60 frames] | 1 failed, 102 passed in 1.86s
+SURVIVED look-hole-2 -- 20 passed in 0.85s
+killed thin-never -- E       AssertionError: assert (not False and 1 == 1 and ('fail' in {'test': 'G3', 'seed': 0, 'ok': False, 'void': None, ...}) is ('the camera gave 34 of 60 frames in the 0.5 s to 8.8 s' is None)) | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s] | 1 failed, 100 passed in 2.43s
+killed thin-not-at-the-end -- E       assert False | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera7-25 of 60 frames] | 1 failed, 106 passed in 1.84s
+killed look-every-rate -- E       AttributeError: 'types.SimpleNamespace' object has no attribute 'read' | FAILED tests/test_uvc.py::test_open_source_on_macos_opens_with_none_then_sets_through_uvc | 1 failed, 4 passed in 0.82s
+killed thin-window-past-since -- E       AssertionError: assert (not False and 1 == 1 and ('fail' in {'test': 'G3', 'seed': 0, 'ok': False, 'void': 'the camera gave 14 of 60 frames in the 0.5 s to 7.5 s', ...}) is (None is None)) | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None] | 1 failed, 103 passed in 1.83s
+killed stretch-rail-3s -- E       AssertionError: assert (not False and 1 == 1 and ('fail' in {'test': 'G3', 'seed': 0, 'ok': False, 'void': 'the camera gave 12 of 60 frames in the 0.5 s to 7.4 s', ...}) is (None is None)) | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None] | 1 failed, 103 passed in 1.85s
+killed open-looks-before-exposure -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.84s
+killed thin-before-the-rail -- E       AssertionError: assert (not False and 1 == 1 and ('fail' in {'test': 'G3', 'seed': 0, 'ok': False, 'void': 'the camera gave 12 of 60 frames in the 0.5 s to 7.4 s', ...}) is (None is None)) | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None] | 1 failed, 103 passed in 1.83s
+killed thin-quarter-window -- E       assert False | FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s] | 1 failed, 100 passed in 1.86s
+killed meter-only-taken -- E       KeyError: 'fail' | FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void | 1 failed, 140 passed in 5.24s
+killed stretch-no-kicks -- E           assert (('the camera gave 25 of 60 frames in the 0.5 s to 9.4 s' is not None) is False) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 115 passed in 1.97s
+killed thin-not-for-the-marks -- E       assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole0-True] | 1 failed, 111 passed in 1.87s
+killed meter-only-with-a-ball -- E       KeyError: 'fail' | FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void | 1 failed, 140 passed in 5.30s
+SURVIVED stretch-kick-at -- 143 passed in 2.08s
+killed mode-always-read -- E         Use -v to get more diff | FAILED tests/test_ball_score.py::test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did_not_take | 1 failed, 177 passed in 7.38s
+quick 7/8: 7 of 7 killed; survived []; not judged []
+part 3 rc 0
+killed mode-says-seen-frames-only -- E         Use -v to get more diff | FAILED tests/test_ball_score.py::test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did_not_take | 1 failed, 177 passed in 7.18s
+killed mode-unposed-is-a-ball -- E         Use -v to get more diff) | FAILED tests/test_ball_score.py::test_a_balance_tells_the_meter_of_every_frame_and_of_a_sighting_its_gate_did_not_take | 1 failed, 177 passed in 7.13s
+quick 6/8: 5 of 7 killed; survived ['look-hole-5', 'look-only-above-120']; not judged []
+part 2 rc 0
+killed start-keeps-old-sight -- E        +      where TrialState(trial=Trial(mode='balance', stage='S2', scale=1.0, t0=12.5, secs=24.0, record=None, ctl='', test=Program(te..., mark=0, camera=None, finishers=[], finish_lock=<unlocked _thread.lock objec | FAILED tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate | 1 failed, 165 passed in 6.73s
+killed second-longest-is-mean -- E        +  where 10.3 = max(<generator object test_a_second_without_a_frame_says_so_and_the_hole_shows_when_it_ends.<locals>.<genexpr> at 0x7f30fced3ca0>) | FAILED tests/test_camd_uds.py::test_a_second_without_a_frame_says_so_and_the_hole_shows_when_it_ends | 1 failed, 2 passed, 1 deselected in 3.51s
+quick 4/8: 6 of 8 killed; survived ['look-hole-2', 'stretch-kick-at']; not judged []
+part 0 rc 0
+killed second-never-stops -- E        +  where False = holds_within(<function test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave.<locals>.<lambda> at 0x7fdc53fa18a0>, 5.0) | FAILED tests/test_camd_uds.py::test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave | 1 failed, 1 passed, 1 deselected, 1 warning in 51.67s
+quick 5/8: 7 of 8 killed; survived ['look-hole-1']; not judged []
+part 1 rc 0
