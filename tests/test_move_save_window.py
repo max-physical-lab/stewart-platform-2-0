@@ -7,8 +7,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.base.refused import SETPOINT_MOVED
-from host.cal import calhist
+from host.base.refused import HOST_STALLED, SETPOINT_MOVED, START_UNDER_WAY, Reason, Refused
+from host.cal import calhist, zerogate
+from host.safety import certify
 from host.served import jobs, realhold, realpark
 from host.served.realmove import Go
 from host.session import leasing
@@ -184,11 +185,36 @@ def test_an_error_after_the_install_leaves_the_job_running_with_its_go(monkeypat
     assert isinstance(go, Go) and go.job is not None and status_of(live.jobs, go.job) == "running"
 
 
-def _parks(live) -> str:
+def _park_refused(live) -> ValueError:
     """The refusal of the idle park's start (host/served/idlepark.py `_park`: no page, the Stop count it was decided at)."""
     with pytest.raises(ValueError) as e:
         realpark.start(live, None, {}, live.stops.epoch)
-    return str(e.value)
+    return e.value
+
+
+def _parks(live) -> str:
+    return str(_park_refused(live))
+
+
+@pytest.mark.parametrize("installing", [False, True], ids=["at admission", "at the install"])
+def test_a_gate_that_closes_for_a_moment_refuses_the_idle_park_with_its_code(monkeypatch, tmp_path, installing):
+    """#1941: without the code the idle park took a stale look or a recent stall for what a person must change, and pinned the hold for good."""
+    live, _ = _hub(monkeypatch, tmp_path)
+    live.lease.leave(1)
+    why = Reason("the host stalled 300 ms", HOST_STALLED)
+    monkeypatch.setattr(
+        zerogate, "drive_gate", lambda *a, **k: why if k.get("installing", False) is installing else None
+    )
+    refused = _park_refused(live)
+    assert isinstance(refused, Refused) and refused.code == HOST_STALLED and "the host stalled" in str(refused)
+
+
+def test_the_idle_park_beside_another_start_is_refused_with_its_code_and_leaves_that_start_alone(monkeypatch, tmp_path):
+    live, _ = _hub(monkeypatch, tmp_path)
+    other = certify.Watch({"kind": "script", "name": "a page's"})
+    with certify.certifying(live, other):
+        refused = _park_refused(live)
+    assert isinstance(refused, Refused) and refused.code == START_UNDER_WAY and not other.stopped
 
 
 @pytest.mark.parametrize(
