@@ -526,3 +526,4 @@ cz1-s-recovery-forwarded cmd cloud/cz1-probe cz1-s-recovery-forwarded sh tools/c
 cz1-s-go-sent-again cmd cloud/cz1-probe cz1-s-go-sent-again sh tools/cz1.sh mut slow go-sent-again
 cz1-s-only-idle-holds cmd cloud/cz1-probe cz1-s-only-idle-holds sh tools/cz1.sh mut slow only-idle-holds
 lf-mut cmd land-faster-proof lf-mut uv run python mut7.py
+sj-3 cmd cloud/served-joined3 sj-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/joined3.sh
