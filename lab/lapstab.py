@@ -5,7 +5,7 @@ R = [json.loads(l) for f in sys.argv[1:] if f[0] != "-" for l in open(f) if l.st
 for r in R:
     if "took" in r: print("#", r)
     if "error" in r: print("ERR", r["path"], r["truth"], r["seed"], r["way"], r["error"][-300:])
-R = [r for r in R if "sets" in r]
+print("# not run, no time left:", sum("late" in r for r in R)); R = [r for r in R if "sets" in r]
 key = lambda r: (r["path"], r["truth"], str(r["trap"]))
 for k in dict.fromkeys(map(key, R)):
     G = [r for r in R if key(r) == k]; ways = list(dict.fromkeys(r["way"] for r in G)); ref = {r["seed"]: r for r in G if r["way"] == ways[0]}

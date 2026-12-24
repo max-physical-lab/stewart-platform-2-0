@@ -366,6 +366,7 @@ def jobs_of(J):
 
 
 def safe(j):
+    if time.time() > j["till"]: return {"path": j["path"], "seed": j["seed"], "truth": j["truth"], "way": j["name"], "trap": j.get("trap"), "late": True}
     try: return fly(j)
     except Exception as e:
         import traceback
@@ -373,10 +374,10 @@ def safe(j):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("jobs"); ap.add_argument("-j", type=int, default=4); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("jobs"); ap.add_argument("-j", type=int, default=4); ap.add_argument("-t", type=float, default=270, help="s: no more is begun after it"); a = ap.parse_args()
     J = json.loads(a.jobs) if a.jobs.lstrip().startswith(("{", "[")) else json.load(open(a.jobs)); J = J if isinstance(J, list) else [J]
     from multiprocessing import get_context
-    t0 = time.time(); todo = [j for x in J for j in jobs_of(x)]
+    t0 = time.time(); todo = [{**j, "till": t0 + a.t} for x in J for j in jobs_of(x)]
     with get_context("spawn").Pool(a.j) as ex:
         for r in ex.imap(safe, todo, chunksize=1): print(json.dumps(r), flush=True)
     print(json.dumps({"took": round(time.time() - t0), "runs": len(todo)}), flush=True)
