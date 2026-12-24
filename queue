@@ -1,3 +1,21 @@
+tb-1 shard train-balance 1 8
+tb-2 shard train-balance 2 8
+tb-3 shard train-balance 3 8
+tb-4 shard train-balance 4 8
+tb-5 shard train-balance 5 8
+tb-6 shard train-balance 6 8
+tb-7 shard train-balance 7 8
+tb-8 shard train-balance 8 8
+lad-h-0-4 cmd train-balance lad-h-0-4 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth tennis --seeds 0-4 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+lad-f-0-4 cmd train-balance lad-f-0-4 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth tennis --seeds 0-4 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+lad-h-5-9 cmd train-balance lad-h-5-9 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth tennis --seeds 5-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+lad-f-5-9 cmd train-balance lad-f-5-9 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth tennis --seeds 5-9 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+lad-h-10-14 cmd train-balance lad-h-10-14 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth tennis --seeds 10-14 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+lad-f-10-14 cmd train-balance lad-f-10-14 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth tennis --seeds 10-14 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+lad-h-15-19 cmd train-balance lad-h-15-19 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth tennis --seeds 15-19 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+lad-f-15-19 cmd train-balance lad-f-15-19 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth tennis --seeds 15-19 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+lad-g-0-9 cmd train-balance lad-g-0-9 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth tennis --seeds 0-9 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+lad-g-10-19 cmd train-balance lad-g-10-19 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth tennis --seeds 10-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 tb-lint2 cmd train-balance tb-lint2 npm run lint
 path-base cmd three-modes path-base export SP2_NO_JOBDESK='cloud session: no jobdesk'; for f in test_client_runs test_felix_recover test_repo_rules test_delivery_version test_agentbench_coverage test_park_fault test_balance_score_emu test_verbs; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; echo "$f rc $?"; done
 path-reds cmd mode-path path-reds export SP2_NO_JOBDESK='cloud session: no jobdesk'; for f in test_client_runs test_felix_recover test_repo_rules test_delivery_version test_agentbench_coverage test_park_fault test_balance_score_emu test_verbs test_balltests; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; echo "$f rc $?"; done
