@@ -1286,6 +1286,13 @@
                 "null"
               ]
             },
+            "stream_expiries": {
+              "description": "pose streams the daemon braked because no target came within the last one's TTL (#1876); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "gyro_resid_deg": {
               "description": "the plate IMU's rotation less the encoders' over the moving-gyro alarm's window, degrees (#1617); null while the alarm is not watching, and before the daemon's first telemetry",
               "type": [
@@ -1297,6 +1304,20 @@
               "description": "the moving-gyro alarm's state: idle, watching, or blind with the reason (#1617); null before the daemon's first telemetry",
               "type": [
                 "string",
+                "null"
+              ]
+            },
+            "aim_age_ms": {
+              "description": "ms of link time since the daemon received the command the plate is following (host/served/cmdage.py says what an old one means); null while no pose stream is followed, and before the daemon's first telemetry",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "stream_expired": {
+              "description": "whether the plate is held where the last pose target left it because no other came within its TTL (#1876); null before the daemon's first telemetry",
+              "type": [
+                "boolean",
                 "null"
               ]
             },
