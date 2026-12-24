@@ -243,6 +243,33 @@ def test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_w
     assert len(f.after(1)) == 1
 
 
+@pytest.mark.parametrize("taken", [False, True], ids=["left alone", "its bench hold let go later"])
+@pytest.mark.parametrize(
+    "refusal",
+    [Refused("the setpoint was not seen at rest", code=SETPOINT_MOVED), CertifyTimeout("the certify worker is stuck")],
+    ids=["not at rest", "worker stuck"],
+)
+def test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_park(monkeypatch, refusal, taken):
+    """The Stop found no start to cancel yet, and the next pass, which saw the park's start, took it for a Stop before that work: tried again after
+    another wait, the plate moved by itself after a Stop."""
+    f = Fake(monkeypatch)
+
+    def stopped_then_refused(live, page, msg, epoch=None):
+        live.stops.epoch += 1
+        live.planning = object()  # (the start's Watch)
+        if taken:
+            holding.take(holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9)
+        f.idle.watch()
+        live.planning = None
+        raise refusal
+
+    monkeypatch.setattr(realpark, "start", stopped_then_refused)
+    f.after(idlepark.PARK_AFTER)
+    monkeypatch.setattr(realpark, "start", f.start)
+    holding.release(holding.record_path(), "h1")
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and "after a Stop" in f.said()["why_not"]
+
+
 @pytest.mark.parametrize(
     "refusal",
     [ValueError("park: the zeros are not checked"), JobRefused("a guard tripped", "j1"), Refused("no way", code="x")],
