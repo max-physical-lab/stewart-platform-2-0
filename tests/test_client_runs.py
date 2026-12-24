@@ -2,6 +2,7 @@
 (one document, one exit code). A fake Client: no server."""
 
 import json
+import os
 from typing import cast
 
 import pytest
@@ -158,7 +159,9 @@ def test_ctrl_c_a_surprise_and_a_lost_hello_each_end_with_the_one_document(fake,
         bare.hello()
 
 
-def test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked(fake, capsys, tmp_path):
+def test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked(
+    fake, capsys, tmp_path, monkeypatch
+):
     doc = ended_with(capsys, ["runs", "tape", "x", "--out", str(tmp_path / "no" / "such" / "x.gz")], 64)
     assert (
         doc["error"]["code"] == "usage"
@@ -167,14 +170,12 @@ def test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_a
     )
     locked = tmp_path / "ro"
     locked.mkdir()
-    locked.chmod(0o500)
-    try:
-        assert (
-            "not writable"
-            in ended_with(capsys, ["runs", "tape", "x", "--out", str(locked / "x.gz")], 64)["error"]["message"]
-        )
-    finally:
-        locked.chmod(0o700)
+    # (the system's answer, not a mode bit: root, as in a container, may write to a 0o500 folder)
+    monkeypatch.setattr(os, "access", lambda path, how: (path, how) != (str(locked), os.W_OK))
+    assert (
+        "not writable"
+        in ended_with(capsys, ["runs", "tape", "x", "--out", str(locked / "x.gz")], 64)["error"]["message"]
+    )
 
 
 class _NoRecording:
