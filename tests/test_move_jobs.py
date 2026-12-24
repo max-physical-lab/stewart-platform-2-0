@@ -206,6 +206,21 @@ def test_a_torn_last_line_is_left_out_and_the_next_row_starts_its_own(tmp_path):
     assert [r["job"] for r in listed["jobs"]] == [_id(b), _id(a)] and listed["journal"]["jobs"] == 2
 
 
+def test_a_line_with_a_bad_byte_is_left_out_and_every_other_row_is_read(tmp_path):
+    path = tmp_path / "jobs.jsonl"
+    old = jobs.Journal(path)
+    a = _intent(old)
+    _flushed(old)
+    with open(path, "ab") as f:
+        f.write(b'{"job": "x-9", "boot": "x", "event": "int\xffent"}\n')
+    b = _intent(old)
+    _flushed(old)
+    now = jobs.Journal(path)
+    assert (_status(now, _id(a)), _status(now, _id(b))) == ("unknown", "unknown")
+    listed = now.recent(10)["journal"]
+    assert listed["jobs"] == 2 and "unread" not in listed
+
+
 def test_an_unknown_id_is_not_found_with_the_journals_coverage_never_a_guess(tmp_path):
     j = jobs.Journal(tmp_path / "jobs.jsonl")
     near = _intent(j)
