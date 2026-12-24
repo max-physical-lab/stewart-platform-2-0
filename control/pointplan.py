@@ -12,8 +12,15 @@ what can still stop there. The rest of the ball's motion, across the line or awa
 feedback brakes it with all the plate can give. A way that took it over would have to stop it within the way's own smaller share, and run off
 the plate meanwhile (#1911).
 
-The planner is Ruckig (jerk-limited online trajectory generation, the robotics community's standard; Berscheid & Kröger, RSS 2021), in the one
-dimension along the line."""
+**A target told while a way is walked** (`onward`): the next way starts from this one's own point, speed and acceleration, so what the law follows has no
+jump and the feedback stays small. A way begun anew from the ball drops the motion in progress; the feedback then has all of it to undo, at the tilt's
+rate bound, and targets told 0.4–0.7 s apart take the ball off the plate that way (SIM 12-24). Such a way can leave the segment while it turns: one
+that would go farther out than OUT_MM is not walked.
+
+The planner is Ruckig (jerk-limited online trajectory generation, the robotics community's standard; Berscheid & Kröger, RSS 2021): in the one
+dimension along the line, and onward in both axes. An axis's bounds there are its part, cos θ or sin θ, of the plan's, so the vector stays within
+them at any angle, and of a few θ the quickest way is walked: an even split alone leaves a way along one axis too little to stop with where the one
+before it could, and the whole bounds on each axis ask √2 of them at 45°, which a plate that follows 40 ms late does not give (12-24)."""
 
 from __future__ import annotations
 
@@ -23,18 +30,24 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from ruckig import InputParameter, Result, Ruckig, RuckigError, Trajectory
 
+OUT_MM = 115.0  # mm from the plate's centre: 5 inside the rail (host/base/tracking.py RAIL_MM), for the ball's error from the way
+SPLITS_DEG = (15.0, 30.0, 45.0, 60.0, 75.0)  # θ: how `onward` shares the bounds between the axes
+
 
 class PointPlan:
     """A planned way to the rest point: `at(τ)` gives (r, ṙ, r̈) at τ s from the plan's start (mm, mm/s, mm/s²); past `duration` it is
     at rest on the target."""
 
-    def __init__(self, traj: Trajectory, start: NDArray[np.float64], u: NDArray[np.float64]):
-        self._traj, self._start, self._u = traj, start, u
+    def __init__(
+        self, traj: Trajectory, start: NDArray[np.float64], axes: NDArray[np.float64], target: NDArray[np.float64]
+    ):
+        """`axes`: the plate direction of each of `traj`'s dimensions (n, 2), from `start`."""
+        self._traj, self._start, self._axes, self.target = traj, start, axes, target
         self.duration = float(traj.duration)
 
     def at(self, tau: float) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-        (s,), (v,), (a,) = self._traj.at_time(min(max(tau, 0.0), self.duration))
-        return self._start + s * self._u, v * self._u, a * self._u
+        s, v, a = self._traj.at_time(min(max(tau, 0.0), self.duration))
+        return self._start + s @ self._axes, v @ self._axes, a @ self._axes
 
 
 def _stops_within(n: float, a_max: float, j_max: float) -> float:
@@ -50,8 +63,8 @@ def plan(
     """The way for a ball at `pos` with speed `vel` (mm, mm/s, 2-vectors) to rest at `target` along the segment between them, within
     |r̈| ≤ a_max, |r⃛| ≤ j_max, |ṙ| ≤ v_max. None where there is none (the ball is there, or Ruckig finds none): the law then steps, as without a
     plan."""
-    start = np.asarray(pos, float)
-    d = np.asarray(target, float) - start
+    start, to = np.asarray(pos, float), np.asarray(target, float)
+    d = to - start
     n = math.hypot(d[0], d[1])
     if n < 1e-9:
         return None
@@ -60,9 +73,35 @@ def plan(
     inp.current_velocity = [min(max(float(u @ np.asarray(vel, float)), 0.0), _stops_within(n, a_max, j_max), v_max)]
     inp.target_position = [n]
     inp.max_velocity, inp.max_acceleration, inp.max_jerk = [v_max], [a_max], [j_max]
-    traj = Trajectory(1)
+    traj = _solved(inp)
+    return None if traj is None else PointPlan(traj, start, u[None], to)
+
+
+def onward(way: PointPlan, tau: float, target: ArrayLike, a_max: float, j_max: float, v_max: float) -> PointPlan | None:
+    """The way to rest at `target` from where `way` is at `tau`, with the speed and acceleration it has there, within the bounds of `plan`: the
+    quickest over SPLITS_DEG and the target's own direction. None where each would go farther out than OUT_MM, its start and its target are, or
+    there is none."""
+    (start, v, a), to = way.at(tau), np.asarray(target, float)
+    dx, dy = np.abs(to - start)
+    ways = []
+    for split in (min(max(math.degrees(math.atan2(dy, dx)), 5.0), 85.0), *SPLITS_DEG):
+        part = np.array([math.cos(math.radians(split)), math.sin(math.radians(split))])
+        inp = InputParameter(2)
+        inp.current_velocity, inp.current_acceleration, inp.target_position = v, a, to - start
+        inp.max_velocity, inp.max_acceleration, inp.max_jerk = v_max * part, a_max * part, j_max * part
+        if (traj := _solved(inp)) is not None:
+            ways.append(PointPlan(traj, start, np.eye(2), to))
+    most = max(OUT_MM, math.hypot(*start), math.hypot(*to)) + 1e-6
+    for onto in sorted(ways, key=lambda w: w.duration):
+        if all(math.hypot(*onto.at(x)[0]) <= most for x in np.linspace(0, onto.duration, 40)):
+            return onto
+    return None
+
+
+def _solved(inp: InputParameter) -> Trajectory | None:
+    traj = Trajectory(inp.degrees_of_freedom)
     try:
-        ok = Ruckig(1).calculate(inp, traj) in (Result.Working, Result.Finished)
+        ok = Ruckig(inp.degrees_of_freedom).calculate(inp, traj) in (Result.Working, Result.Finished)
     except (RuckigError, ValueError):  # (ValueError: a code the binding's Result does not name)
         ok = False
-    return PointPlan(traj, start, u) if ok else None
+    return traj if ok else None
