@@ -1,0 +1,48 @@
+== host/served/recvideo.py of served-host
+        assert asked.wait(5.0)
+        second.thread.join(0.2)  # (time enough for a record that does not wait)
+        answer.set()
+        second.stop()
+        second.thread.join(5.0)
+>       assert said == ["/record?name=one", "/stop?mode=video", "/record?name=two", "/stop?mode=video"]
+E       AssertionError: assert ['/record?nam...p?mode=video'] == ['/record?nam...p?mode=video']
+E         
+E         At index 1 diff: '/record?name=two' != '/stop?mode=video'
+E         Use -v to get more diff
+
+tests/test_recvideo.py:56: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recvideo.py::test_the_next_runs_video_waits_for_the_stop_of_the_last_one
+1 failed, 18 passed in 1.91s
+== host/served/realhold.py of served-host
+            raise RuntimeError("probe: no thread for the verdict")
+    
+        served.trial("one")
+        monkeypatch.setattr(realmodes, "start_finisher", broken)
+        served.trial("two")
+>       assert served.ends == [("one", "tape", TRIAL)]
+E       AssertionError: assert [] == [('one', 'tap...k its place')]
+E         
+E         Right contains one more item: ('one', 'tape', 'a balance trial took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:134: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place
+1 failed, 18 passed in 1.59s
+== host/served/realsessionrec.py of served-host
+/usr/local/lib/python3.13/contextlib.py:148: in __exit__
+    next(self.gen)
+host/served/realsessionrec.py:166: in handover
+    save()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+>   given += [lambda: 1 / 0, lambda: made.append("the automatic recording")]
+                      ^^^^^
+E   ZeroDivisionError: division by zero
+
+tests/test_run_replaced.py:145: ZeroDivisionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place
+FAILED tests/test_run_replaced.py::test_a_save_that_fails_after_a_start_leaves_the_next_one_made
+2 failed, 17 passed in 2.05s

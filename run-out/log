@@ -1,0 +1,100 @@
+green=0 lint=2
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 64%]
+........................................                                 [100%]
+112 passed in 287.73s (0:04:47)
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: no BASE: origin/main is absent or shares no history with HEAD, so the changed-file checks would judge nothing. git fetch origin, or set BASE=<commit>.
+[lint] 1/1 sh tools/lint.sh: failed rc=2 in 0s  (01-sh-tools-lint-sh.log)
+== host/served/recvideo.py of served-host
+        assert asked.wait(5.0)
+        second.thread.join(0.2)  # (time enough for a record that does not wait)
+        answer.set()
+        second.stop()
+        second.thread.join(5.0)
+>       assert said == ["/record?name=one", "/stop?mode=video", "/record?name=two", "/stop?mode=video"]
+E       AssertionError: assert ['/record?nam...p?mode=video'] == ['/record?nam...p?mode=video']
+E         
+E         At index 1 diff: '/record?name=two' != '/stop?mode=video'
+E         Use -v to get more diff
+
+tests/test_recvideo.py:56: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recvideo.py::test_the_next_runs_video_waits_for_the_stop_of_the_last_one
+1 failed, 18 passed in 1.91s
+== host/served/realhold.py of served-host
+            raise RuntimeError("probe: no thread for the verdict")
+    
+        served.trial("one")
+        monkeypatch.setattr(realmodes, "start_finisher", broken)
+        served.trial("two")
+>       assert served.ends == [("one", "tape", TRIAL)]
+E       AssertionError: assert [] == [('one', 'tap...k its place')]
+E         
+E         Right contains one more item: ('one', 'tape', 'a balance trial took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:134: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place
+1 failed, 18 passed in 1.59s
+== host/served/realsessionrec.py of served-host
+/usr/local/lib/python3.13/contextlib.py:148: in __exit__
+    next(self.gen)
+host/served/realsessionrec.py:166: in handover
+    save()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+>   given += [lambda: 1 / 0, lambda: made.append("the automatic recording")]
+                      ^^^^^
+E   ZeroDivisionError: division by zero
+
+tests/test_run_replaced.py:145: ZeroDivisionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place
+FAILED tests/test_run_replaced.py::test_a_save_that_fails_after_a_start_leaves_the_next_one_made
+2 failed, 17 passed in 2.05s
+ServedRecording.detach:325 | None | made under the lock: [None]
+ServedRecording.detach:326 | None | made under the lock: [None]
+ServedRecording.detach:329 | None | made under the lock: [None]
+ServedRecording.detach:331 | None | made under the lock: [None, 'auto']
+ServedRecording.detach:333 | None | made under the lock: [None]
+ServedRecording.detach:337 | None | made under the lock: [None]
+ServedRecording.detach:338 | None | made under the lock: [None]
+ServedRecording.detach:339 | None | made under the lock: [None]
+_take:133 | None | made under the lock: [None]
+yield_auto:176 | None | made under the lock: [None]
+RealLive.drive:604 | None | made under the lock: [None]
+ServedRecording.attach:257 | None | made under the lock: [None]
+ServedRecording.attach:259 | None | made under the lock: [None]
+ServedRecording.attach:260 | None | made under the lock: [None]
+ServedRecording.attach:262 | None | made under the lock: [None]
+ServedRecording.attach:263 | None | made under the lock: [None]
+ServedRecording.attach:264 | None | made under the lock: [None]
+ServedRecording.attach:258 | None | made under the lock: [None]
+ServedRecording.attach:267 | None | made under the lock: [None]
+ServedRecording.attach:268 | None | made under the lock: [None]
+ServedRecording.attach:271 | None | made under the lock: [None]
+ServedRecording.attach:272 | None | made under the lock: [None]
+ServedRecording.attach:273 | None | made under the lock: [None]
+ServedRecording.attach:276 | None | made under the lock: [None]
+ServedRecording.attach:295 | None | made under the lock: [None]
+ServedRecording.attach:297 | None | made under the lock: [None]
+ServedRecording.attach:298 | None | made under the lock: [None]
+RealLive.drive:608 | None | made under the lock: [None]
+RealLive.drive:606 | None | made under the lock: [None]
+RealLive.drive:614 | None | made under the lock: [None]
+RealLive.drive:613 | None | made under the lock: [None]
+RealLive.drive:584 | None | made under the lock: [None]
+.
+== verdict raises, rec: refused: None; ends [('one', 'tape', 'a balance trial took its place')]; now on: two, mode namespace(label='balance')
+
+== verdict raises, auto: refused: None; ends [('auto', 'tape', 'yielded')]; now on: two, mode namespace(label='balance')
+.
+== 300 hand-overs: the second trial has no video in 0; orders {'record one > stop > record two': 300}
+.
+16 passed in 128.25s (0:02:08)

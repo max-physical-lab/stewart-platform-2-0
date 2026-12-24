@@ -1,0 +1,3484 @@
+[
+{
+"n": 1,
+"at": "RealLive.drive:583",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 2,
+"at": "RealLive.drive:584",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 3,
+"at": "handover:158",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 4,
+"at": "handover:159",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 5,
+"at": "handover:160",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 6,
+"at": "handover:161",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 7,
+"at": "handover:160",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 8,
+"at": "handover:163",
+"raised": null,
+"said": "[True]",
+"bad": [
+"after the Stop script drives"
+],
+"ends": [
+[
+null,
+"verdict",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 9,
+"at": "RealLive.drive:585",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 10,
+"at": "RealLive.drive:586",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 11,
+"at": "RealLive.drive:587",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 12,
+"at": "RealLive.drive:589",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 13,
+"at": "RealLive.drive:590",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 14,
+"at": "refuse_second_tap:426",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 15,
+"at": "RealLive.drive:591",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 16,
+"at": "RealLive.drive:600",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 17,
+"at": "RealLive.drive:601",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 18,
+"at": "RealLive.make_way:618",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 19,
+"at": "make_way:128",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 20,
+"at": "make_way:129",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 21,
+"at": "locked:33",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None, 'auto']"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 22,
+"at": "locked:34",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 23,
+"at": "locked:35",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 24,
+"at": "locked:36",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None, 'auto']"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 25,
+"at": "locked:37",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 26,
+"at": "locked:38",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 27,
+"at": "locked:40",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 28,
+"at": "locked:41",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 29,
+"at": "locked:39",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 30,
+"at": "locked:43",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 31,
+"at": "locked:44",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 32,
+"at": "locked:45",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 33,
+"at": "locked:47",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 34,
+"at": "locked:48",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 35,
+"at": "locked:49",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 36,
+"at": "locked:51",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 37,
+"at": "locked:52",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 38,
+"at": "locked:50",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 39,
+"at": "locked:54",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 40,
+"at": "locked:55",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 41,
+"at": "locked:58",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None, 'auto']"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 42,
+"at": "locked:59",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 43,
+"at": "locked:61",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 44,
+"at": "locked:62",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 45,
+"at": "RealLive.drive:602",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 46,
+"at": "RealLive.drive:603",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 47,
+"at": "yield_auto:175",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 48,
+"at": "_take:120",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 49,
+"at": "_take:122",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 50,
+"at": "_take:123",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 51,
+"at": "_take:121",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 52,
+"at": "_take:125",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 53,
+"at": "_take:127",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 54,
+"at": "_take:128",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 55,
+"at": "_take:129",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 56,
+"at": "_take:130",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 57,
+"at": "_take:128",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 58,
+"at": "_take:129",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 59,
+"at": "_take:130",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 60,
+"at": "ServedRecording.detach:323",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 61,
+"at": "ServedRecording.detach:324",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None, 'auto']"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 62,
+"at": "ServedRecording.detach:325",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 63,
+"at": "ServedRecording.detach:326",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 64,
+"at": "ServedRecording.detach:327",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 65,
+"at": "ServedRecording.detach:329",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 66,
+"at": "ServedRecording.detach:331",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None, 'auto']"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 67,
+"at": "ServedRecording.detach:332",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 68,
+"at": "ServedRecording.detach:333",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 69,
+"at": "ServedRecording.detach:334",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 70,
+"at": "ServedRecording.detach:337",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 71,
+"at": "ServedRecording.detach:338",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 72,
+"at": "ServedRecording.detach:339",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 73,
+"at": "_take:128",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 74,
+"at": "_take:133",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 75,
+"at": "yield_auto:176",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 76,
+"at": "RealLive.drive:604",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 77,
+"at": "ServedRecording.attach:257",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 78,
+"at": "ServedRecording.attach:258",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 79,
+"at": "ServedRecording.attach:259",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 80,
+"at": "ServedRecording.attach:260",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 81,
+"at": "ServedRecording.attach:261",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 82,
+"at": "ServedRecording.attach:262",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 83,
+"at": "ServedRecording.attach:258",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 84,
+"at": "ServedRecording.attach:263",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 85,
+"at": "ServedRecording.attach:258",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 86,
+"at": "ServedRecording.attach:264",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 87,
+"at": "ServedRecording.attach:258",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 88,
+"at": "ServedRecording.attach:266",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 89,
+"at": "ServedRecording.attach:267",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 90,
+"at": "ServedRecording.attach:268",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 91,
+"at": "ServedRecording.attach:269",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 92,
+"at": "ServedRecording.attach:271",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 93,
+"at": "ServedRecording.attach:272",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 94,
+"at": "ServedRecording.attach:274",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 95,
+"at": "ServedRecording.attach:273",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 96,
+"at": "ServedRecording.attach:276",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 97,
+"at": "ServedRecording.attach:285",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 98,
+"at": "ServedRecording.attach:295",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 99,
+"at": "ServedRecording.attach:297",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 100,
+"at": "ServedRecording.attach:298",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 101,
+"at": "ServedRecording.attach:299",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 102,
+"at": "RealLive.drive:605",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 103,
+"at": "RealLive.drive:607",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 104,
+"at": "RealLive.drive:608",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+},
+{
+"n": 105,
+"at": "RealLive.drive:609",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 106,
+"at": "RealLive.drive:606",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 107,
+"at": "RealLive.drive:611",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 108,
+"at": "RealLive.drive:614",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 109,
+"at": "RealLive.drive:613",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 110,
+"at": "RealLive.drive:584",
+"raised": null,
+"said": "[True]",
+"bad": [
+"made under the lock: [None]"
+],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 111,
+"at": "handover:160",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 112,
+"at": "handover:165",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 113,
+"at": "handover:166",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 114,
+"at": "handover:167",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 115,
+"at": "_finish:166",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 116,
+"at": "_finish:167",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 117,
+"at": "_finish:168",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 118,
+"at": "_finish:169",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 119,
+"at": "_finish:170",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 120,
+"at": "_finish:171",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 121,
+"at": "_finish:172",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 122,
+"at": "_finish:173",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 123,
+"at": "_finish:174",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 124,
+"at": "_finish:175",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 125,
+"at": "_finish:179",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 126,
+"at": "_finish:180",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 127,
+"at": "_finish:181",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 128,
+"at": "_finish:182",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 129,
+"at": "_finish:183",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 130,
+"at": "_finish:184",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 131,
+"at": "_finish:182",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 132,
+"at": "_finish:180",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+"two",
+"tape",
+"stopped"
+],
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 133,
+"at": "_finish:188",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 134,
+"at": "handover:165",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 135,
+"at": "handover:166",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 136,
+"at": "handover:167",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 137,
+"at": "_save:137",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 138,
+"at": "_save:139",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 139,
+"at": "_save:149",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 140,
+"at": "_save:150",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"two",
+"tape",
+"stopped"
+],
+[
+"auto",
+"tape",
+"yielded"
+]
+]
+},
+{
+"n": 141,
+"at": "handover:165",
+"raised": null,
+"said": "[True]",
+"bad": [],
+"ends": [
+[
+null,
+"verdict",
+"a script took its place"
+],
+[
+"auto",
+"tape",
+"yielded"
+],
+[
+"two",
+"tape",
+"stopped"
+]
+]
+}
+]

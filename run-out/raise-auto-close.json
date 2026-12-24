@@ -1,0 +1,664 @@
+[
+{
+"n": 1,
+"at": "close:135",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 2,
+"at": "close:136",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 3,
+"at": "close:137",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 4,
+"at": "close:138",
+"raised": null,
+"bad": []
+},
+{
+"n": 5,
+"at": "_take:120",
+"raised": null,
+"bad": []
+},
+{
+"n": 6,
+"at": "_take:122",
+"raised": null,
+"bad": []
+},
+{
+"n": 7,
+"at": "_take:123",
+"raised": null,
+"bad": []
+},
+{
+"n": 8,
+"at": "_take:121",
+"raised": null,
+"bad": []
+},
+{
+"n": 9,
+"at": "_take:125",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 10,
+"at": "_take:127",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 11,
+"at": "_take:128",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 12,
+"at": "_take:129",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 13,
+"at": "_take:130",
+"raised": null,
+"bad": []
+},
+{
+"n": 14,
+"at": "_take:128",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 15,
+"at": "_take:129",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped",
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 16,
+"at": "_take:130",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped"
+]
+},
+{
+"n": 17,
+"at": "ServedRecording.detach:323",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped"
+]
+},
+{
+"n": 18,
+"at": "ServedRecording.detach:324",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped"
+]
+},
+{
+"n": 19,
+"at": "ServedRecording.detach:325",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []",
+"the host's tick is still wrapped"
+]
+},
+{
+"n": 20,
+"at": "ServedRecording.detach:326",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []"
+]
+},
+{
+"n": 21,
+"at": "ServedRecording.detach:327",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []"
+]
+},
+{
+"n": 22,
+"at": "ServedRecording.detach:329",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []"
+]
+},
+{
+"n": 23,
+"at": "ServedRecording.detach:331",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []"
+]
+},
+{
+"n": 24,
+"at": "ServedRecording.detach:332",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []"
+]
+},
+{
+"n": 25,
+"at": "ServedRecording.detach:333",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []"
+]
+},
+{
+"n": 26,
+"at": "ServedRecording.detach:334",
+"raised": null,
+"bad": [
+"the tap: sent_log on, owners []"
+]
+},
+{
+"n": 27,
+"at": "ServedRecording.detach:337",
+"raised": null,
+"bad": []
+},
+{
+"n": 28,
+"at": "ServedRecording.detach:338",
+"raised": null,
+"bad": []
+},
+{
+"n": 29,
+"at": "ServedRecording.detach:339",
+"raised": null,
+"bad": []
+},
+{
+"n": 30,
+"at": "_take:128",
+"raised": null,
+"bad": [
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 31,
+"at": "_take:133",
+"raised": null,
+"bad": [
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 32,
+"at": "_save:137",
+"raised": null,
+"bad": [
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 33,
+"at": "_save:139",
+"raised": null,
+"bad": [
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 34,
+"at": "_save:149",
+"raised": null,
+"bad": [
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 35,
+"at": "_save:150",
+"raised": null,
+"bad": [
+"auto's tape: made 0 times, still on: False"
+]
+},
+{
+"n": 36,
+"at": "close:136",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 37,
+"at": "close:137",
+"raised": "Planted: planted",
+"bad": []
+},
+{
+"n": 38,
+"at": "close:138",
+"raised": null,
+"bad": []
+},
+{
+"n": 39,
+"at": "_close_run:145",
+"raised": null,
+"bad": []
+},
+{
+"n": 40,
+"at": "_close_run:146",
+"raised": null,
+"bad": []
+},
+{
+"n": 41,
+"at": "locked:33",
+"raised": null,
+"bad": []
+},
+{
+"n": 42,
+"at": "locked:34",
+"raised": null,
+"bad": []
+},
+{
+"n": 43,
+"at": "locked:35",
+"raised": null,
+"bad": []
+},
+{
+"n": 44,
+"at": "locked:36",
+"raised": null,
+"bad": []
+},
+{
+"n": 45,
+"at": "locked:37",
+"raised": null,
+"bad": []
+},
+{
+"n": 46,
+"at": "locked:38",
+"raised": null,
+"bad": []
+},
+{
+"n": 47,
+"at": "locked:40",
+"raised": null,
+"bad": []
+},
+{
+"n": 48,
+"at": "locked:41",
+"raised": null,
+"bad": []
+},
+{
+"n": 49,
+"at": "locked:39",
+"raised": null,
+"bad": []
+},
+{
+"n": 50,
+"at": "locked:43",
+"raised": null,
+"bad": []
+},
+{
+"n": 51,
+"at": "locked:44",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 52,
+"at": "locked:45",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 53,
+"at": "locked:47",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 54,
+"at": "locked:48",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 55,
+"at": "locked:49",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 56,
+"at": "locked:51",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 57,
+"at": "locked:52",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 58,
+"at": "locked:50",
+"raised": null,
+"bad": [
+"a Balance drives without its trial",
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 59,
+"at": "locked:54",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 60,
+"at": "locked:55",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 61,
+"at": "locked:58",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 62,
+"at": "locked:59",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 63,
+"at": "locked:61",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 64,
+"at": "locked:62",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 65,
+"at": "_close_run:145",
+"raised": null,
+"bad": [
+"the lock is held"
+]
+},
+{
+"n": 66,
+"at": "_close_run:147",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 67,
+"at": "_close_run:148",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 68,
+"at": "_finish:166",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 69,
+"at": "_finish:167",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 70,
+"at": "_finish:168",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 71,
+"at": "_finish:169",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 72,
+"at": "_finish:170",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 73,
+"at": "_finish:171",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 74,
+"at": "_finish:172",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 75,
+"at": "_finish:173",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 76,
+"at": "_finish:174",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 77,
+"at": "_finish:175",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 78,
+"at": "_finish:179",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 79,
+"at": "_finish:180",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 80,
+"at": "_finish:181",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 81,
+"at": "_finish:182",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 82,
+"at": "_finish:183",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 83,
+"at": "_finish:184",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 84,
+"at": "_finish:182",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 85,
+"at": "_finish:180",
+"raised": null,
+"bad": [
+"None's verdict: made 0 times, still on: False"
+]
+},
+{
+"n": 86,
+"at": "_finish:188",
+"raised": null,
+"bad": []
+},
+{
+"n": 87,
+"at": "close:136",
+"raised": "Planted: planted",
+"bad": []
+}
+]

@@ -1,0 +1,7 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: no BASE: origin/main is absent or shares no history with HEAD, so the changed-file checks would judge nothing. git fetch origin, or set BASE=<commit>.
+[lint] 1/1 sh tools/lint.sh: failed rc=2 in 0s  (01-sh-tools-lint-sh.log)
