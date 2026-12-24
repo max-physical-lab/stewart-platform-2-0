@@ -8,13 +8,14 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
-from control.balltests import CENTRE, Program
+from control.balltests import CENTRE, Program, program
 from evals.perturb import Perturb
 from evals.scenarios import TRANSITIONS, run
 from host.base.tracking import RAIL_MM
 from host.contract import verbs
 from host.served import realcmd, realtarget
 from host.served.realtarget import plate_radius_mm
+from host.session.ballplay import Play
 from host.session.modes import Balance
 from host.session.simtrial import lag
 from hw.camera import Camera
@@ -70,6 +71,17 @@ def test_a_balance_that_puts_its_ball_down_takes_no_target(plant):
     mode.end()
     with pytest.raises(ValueError, match="ending"):
         realtarget.target(live, 1, {"type": "target", "x": 100.0, "y": 0.0})
+    np.testing.assert_array_equal(law.r, CENTRE)
+
+
+def test_a_ball_test_takes_no_target_but_its_own(plant):
+    """One from outside would send the ball off the test's path or its push's place, and the run would be judged as the law's failure."""
+    law = Balancer(0.4, (0.0, 0.0, 60.0), 12.0, ControlSpec())
+    live = _live(plant, "balance", law)
+    live.session.host.mode = mode = Balance(law, 0.4, 21.0, Camera(plant.rig), log=False)
+    mode.play = Play(program("G1", 0), law, lambda t: None, lambda x, y: None, lambda t, v: None)
+    with pytest.raises(ValueError, match="test G1 is running"):
+        realtarget.target(live, 1, {"type": "target", "x": 60.0, "y": 0.0})
     np.testing.assert_array_equal(law.r, CENTRE)
 
 
