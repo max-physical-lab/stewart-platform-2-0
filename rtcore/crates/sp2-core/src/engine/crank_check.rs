@@ -224,10 +224,6 @@ const BISECT: usize = 6;
 /// The fractions of what the allowance gives above what the stop owes that a braking step tries, hardest first; the last is the stop that owes least.
 const SIGMAS: [f64; 5] = [1.0, 0.5, 0.25, 0.125, 0.0];
 
-/// The share of its budget the straight stop of a balance is planned at (`PoseFilter::straight_stop`), so that the board reads no more than the whole at any
-/// spacing: the cranks' own curvature, up to 2.5 % of it at the greatest speed, comes on top of what the gains give (`region.rs` tests sweep the cones).
-const STRAIGHT_SHARE: f64 = 0.97;
-
 /// How far (relative) a reading may stand over its cap and still pass: rounding. A step cut to the cap leaves the stop after it reading the
 /// cap on the next tick, at equality by design (as `BUDGET_EQUALITY` in `modes.rs`): one part in 1e9 is six orders over the arithmetic's errors.
 const READING_EQUALITY: f64 = 1e-9;
