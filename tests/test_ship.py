@@ -45,13 +45,13 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     )
     # uv: ruff format rewrites nothing; source.affected reaches one test, or those bin/reaches names. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
-    # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given; `note` logs what ship keeps; `lint` is green when
-    # bin/cloud_lint is there.
+    # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given, or answers with bin/left; `note` logs what ship keeps;
+    # `lint` is green when bin/cloud_lint is there.
     (bin_dir / "uv").write_text(
         '#!/bin/sh\ncase "$*" in\n*source.affected*) cat "$(dirname "$0")/reaches" 2>/dev/null || echo tests/test_x.py ;;\n'
         '*"source.cloudgreen note"*) shift 4; echo "$*" >> "$(dirname "$0")/note.log" ;;\n'
         '*"source.cloudgreen lint"*) [ -f "$(dirname "$0")/cloud_lint" ]; exit ;;\n'
-        '*source.cloudgreen*) shift 6; for t in "$@"; do grep -qsx "$t" "$(dirname "$0")/cloud_green" || echo "$t"; done ;;\n'
+        '*source.cloudgreen*) cat "$(dirname "$0")/left" 2>/dev/null && exit; shift 6; for t in "$@"; do grep -qsx "$t" "$(dirname "$0")/cloud_green" || echo "$t"; done ;;\n'
         "esac\nexit 0\n"
     )
     # test_rc -1: the first `test` fails naming the one reached file, the rerun passes (a load-sensitive test);
@@ -78,6 +78,8 @@ def _ship_scenario(
     first_run: str = "",
     cloud: str = "",
     reaches: str = "",
+    left: str = "",
+    page: str = "",
     cloud_lint: bool = False,
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
@@ -90,6 +92,8 @@ def _ship_scenario(
         (tmp_path / "bin/cloud_green").write_text(cloud)
     if reaches:
         (tmp_path / "bin/reaches").write_text(reaches)
+    if left:
+        (tmp_path / "bin/left").write_text(left)
     if cloud_lint:
         (tmp_path / "bin/cloud_lint").touch()
     env = _env(tmp_path)
@@ -121,6 +125,8 @@ def _ship_scenario(
     commit("file.txt", BASE, "base")
     if reached:
         commit("tests/test_x.py", reached, "the reached test")
+    if page:
+        commit(page, "", "a page test")
     git("add", "tools/ship.sh", "tools/regen.sh")
     git("commit", "-qm", "ship harness")
     git("remote", "add", "origin", str(origin))
@@ -240,9 +246,26 @@ def test_ship_leaves_out_what_the_cloud_ran_green(tmp_path: Path):
         feature_text=BASE.replace("5", "five"),
         main_text=BASE.replace("one", "ONE"),
         cloud="tests/test_x.py\n",
+        reaches="tests/test_x.py\ntests/test_y.py\n",
     )
     assert r.returncode == 0, r.stderr
-    assert "tests/test_x.py" not in (tmp_path / "bin/test.log").read_text()
+    ran = (tmp_path / "bin/test.log").read_text()
+    assert "tests/test_x.py" not in ran and "tests/test_y.py" in ran
+
+
+def test_ship_runs_page_tests_unless_the_cloud_ran_them_green(tmp_path: Path):
+    """Mutants: the page tests run whatever was judged; `jobdesk test` called with nothing left to run."""
+    changed, main = BASE.replace("5", "five"), BASE.replace("one", "ONE")
+    page = "tests/a.test.mjs"
+    r, _, _ = _ship_scenario(tmp_path, feature_text=changed, main_text=main, page=page, cloud="tests/test_x.py\n")
+    log = tmp_path / "bin/test.log"
+    assert r.returncode == 0 and log.read_text().endswith(f"feature {page}\n"), r.stderr
+    log.unlink()
+    again = tmp_path / "again"
+    again.mkdir()
+    r, _, _ = _ship_scenario(again, feature_text=changed, main_text=main, page=page, cloud=f"tests/test_x.py\n{page}\n")
+    assert r.returncode == 0 and not (again / "bin/test.log").exists(), r.stderr
+    assert (again / "bin/note.log").read_text() == f"note feature tests/test_x.py {page}\n"
 
 
 @pytest.mark.parametrize("cloud_lint", [True, False])
@@ -281,6 +304,23 @@ def test_ship_keeps_the_green_files_of_a_ship_it_refuses(tmp_path: Path):
 def test_ship_keeps_a_file_that_was_green_on_its_rerun(tmp_path: Path):
     ended = TWO_TASKS + "task 2 rc=0 on felix: ran 9s\n"
     assert _kept(tmp_path, -1, ended) == "note feature tests/test_c.py tests/test_x.py tests/test_y.py"
+
+
+def test_ship_runs_what_a_cloud_machine_skipped_by_name_and_keeps_no_file_of_a_red_one(tmp_path: Path):
+    """jobdesk names what failed as it was given. Mutant: the test's name left on the file's (a red file is kept as green)."""
+    r, _, _ = _ship_scenario(
+        tmp_path,
+        feature_text="one\n2\n3\n4\nfive\n",
+        main_text="ONE\n2\n3\n4\n5\n",
+        test_rc=1,
+        reaches="tests/test_x.py\ntests/test_y.py\ntests/test_z.py\n",
+        left="tests/test_x.py::test_1\ntests/test_y.py::T::test_2\ntests/test_z.py::test_3\n",
+        first_run="--- tests/test_x.py::test_1: FAILED rc=1 (1 s)\n--- did not run: tests/test_y.py::T::test_2\ntask 1 rc=1 on oscar: ran 1s\n",
+    )
+    first, again = (tmp_path / "bin/test.log").read_text().splitlines()
+    assert first.endswith(" tests/test_x.py::test_1 tests/test_y.py::T::test_2 tests/test_z.py::test_3")
+    assert again.endswith(" tests/test_x.py tests/test_y.py") and r.returncode == 1, r.stderr
+    assert (tmp_path / "bin/note.log").read_text() == "note feature tests/test_z.py\n"
 
 
 def test_ship_keeps_nothing_of_a_run_that_broke_off(tmp_path: Path):

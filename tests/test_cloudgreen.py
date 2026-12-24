@@ -10,9 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.cloud_box import FILES, MINE, Repo, slow_file
+from source.cloudplan import digest
+from source.cloudverdict import rest
+from tests.cloud_box import FILES, MINE, SKIPPED, Repo, slow_file
 
-SELECTED_BY = ("tools/test-one.sh", "tests/part.py")
+SELECTED_BY = ("tools/test-one.sh", "tools/node-test.sh", "tests/part.py", "tests/part.mjs")
 
 
 @pytest.fixture
@@ -33,7 +35,63 @@ def test_only_what_the_session_vouches_for_is_taken_off_the_gate(repo: Repo):
     assert sorted(ran) == MINE, "the gate's own selection: test_far is not reached"
     assert "assert 2 == 1" in ran["tests/test_red.py"]["tail"]
     assert ran["tests/test_a.py"]["peak"] > 10, "MB"
-    assert repo.left() == ["tests/test_part.py", "tests/test_red.py"], "a skipped test and a red one still run here"
+    assert repo.left() == [SKIPPED, "tests/test_red.py"], "a skipped test and a red one still run here"
+
+
+@pytest.mark.parametrize(
+    ("passed", "skipped", "left"),
+    [
+        (["f::a", "f::b"], [], []),
+        (["f::a"], ["f::c", "f::T::b"], ["f::T::b", "f::c"]),
+        ([], ["f::a", "f::b"], ["f"]),
+        (["f::a"], ["f::b[x y]"], ["f"]),
+        (["f::a"], ["f::b[*]"], ["f"]),
+    ],
+    ids=["all passed", "some skipped", "all skipped", "a name of two words", "a name that is a pattern"],
+)
+def test_what_a_machine_skipped_is_left_by_name(passed: list[str], skipped: list[str], left: list[str]):
+    """Mutant: any name given to the shell of tools/ship.sh."""
+    every = digest([*passed, *skipped])
+    assert rest("f", [{"tests": dict.fromkeys(passed, [1.0]), "skipped": skipped, "all": every}]) == left
+    assert rest("f", [{"tests": dict.fromkeys(passed, [1.0]), "skipped": skipped, "all": "more"}]) is None
+    assert rest("f", [{"rc": 137}, None]) == [], "ship ran all of it"
+
+
+def test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes(repo: Repo):
+    """Mutants: the page tests left out of `ask`; what a page test, or a module it imports, names not looked for in a change."""
+    head = "import { test } from 'node:test';\nimport { readFileSync } from 'node:fs';\nconst root = new URL('..', import.meta.url);\n"
+    pages = {
+        "alone": "test('t', () => {});\n",
+        "doc": "test('t', () => { readFileSync(new URL('docs/a.md', root)); });\n",
+        "named": "test('t', () => { for (const kind of ['md']) readFileSync(new URL(`docs/a.${kind}`, root)); });\n",
+        "helped": "import './help.mjs';\ntest('t', () => {});\n",
+        "folder": "test('t', () => { readFileSync(new URL('host/' + 'link.py', root)); });\n",
+    }
+    for name, body in pages.items():
+        repo.write(f"tests/{name}.test.mjs", head + body)
+    repo.write("tests/help.mjs", "export const at = '../host';\n")
+    for name in ("docs/a.md", "host/link.py", "web/x.js", "c.md"):
+        repo.write(name, "")
+    repo.commit("page tests")
+    p = repo.tool("ask")
+    assert "asked for 9 test files" in p.stdout, p.stdout + p.stderr
+    repo.work("m1")
+    repo.git("fetch", "-q", "origin")
+    files = {name: f"tests/{name}.test.mjs" for name in pages}
+    base = repo.git("rev-parse", "HEAD")
+    for changed, again in (
+        ("c.md", []),
+        ("docs/a.md", ["doc", "named"]),
+        ("host/link.py", ["helped", "folder"]),
+        ("tests/help.mjs", ["helped"]),
+        ("tests/alone.test.mjs", ["alone"]),
+        ("web/x.js", list(pages)),
+        ("package-lock.json", list(pages)),
+    ):
+        repo.write(changed, "// changed\n")
+        repo.commit(changed)
+        assert repo.tool("left", "feature", *files.values()).stdout.split() == [files[n] for n in again], changed
+        repo.git("reset", "-q", "--hard", base)
 
 
 def test_after_a_rebase_only_what_main_changed_runs_again(repo: Repo):
@@ -45,7 +103,7 @@ def test_after_a_rebase_only_what_main_changed_runs_again(repo: Repo):
     repo.git("push", "-q", "origin", "main")
     repo.git("switch", "-q", "feature")
     repo.git("rebase", "-q", "main")
-    assert repo.left() == ["tests/test_b.py", "tests/test_part.py", "tests/test_red.py"]
+    assert repo.left() == ["tests/test_b.py", SKIPPED, "tests/test_red.py"]
 
 
 @pytest.mark.parametrize("built", ["rtcore/crates/sp2-core/src/lib.rs", "firmware/g474/core/fw_reads.c"])
@@ -176,8 +234,8 @@ def test_ask_work_status_left(repo: Repo):
     assert s.returncode == 1 and "RED tests/test_red.py" in s.stdout and "assert 2 == 1" in s.stdout, (
         s.stdout + s.stderr
     )
-    assert "lint green" in s.stdout and "ship runs it here: tests/test_part.py" in s.stdout, s.stdout
-    assert repo.left() == ["tests/test_part.py", "tests/test_red.py"]
+    assert "lint green" in s.stdout and "ship runs the rest here: tests/test_part.py" in s.stdout, s.stdout
+    assert repo.left() == [SKIPPED, "tests/test_red.py"]
     assert repo.tool("lint", "feature").returncode == 0
     repo.write("tests/test_red.py", FILES["tests/test_red.py"].replace("== 1", "== 2"))
     repo.commit("the fix")
@@ -185,6 +243,28 @@ def test_ask_work_status_left(repo: Repo):
     p, _ = repo.work("m2")
     s = repo.tool("status")
     assert s.returncode == 0 and "red [], lint green" in s.stdout, p.stdout + p.stderr + s.stdout
+
+
+def test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line(repo: Repo):
+    """12-25: `status` died with a traceback when two worktrees of one repository fetched at once. Mutant: git() in place of origin()."""
+    repo.tool("ask")
+    bin_, fail = repo.dir.parent / "bin", repo.dir.parent / "fail"
+    (bin_ / "git").write_text(
+        f'#!/bin/sh\nif [ "$1" = fetch ] && [ -s "{fail}" ]; then sed -i.old 1d "{fail}"; echo "error: cannot lock ref" >&2; exit 1; fi\n'
+        f'exec "{shutil.which("git")}" "$@"\n'
+    )
+    (bin_ / "git").chmod(0o755)
+    fail.write_text("once\n")
+    p = repo.tool("status")
+    assert (p.returncode, p.stderr, fail.read_text()) == (3, "", ""), "not finished, as asked"
+    fail.write_text("again\n" * 9)
+    code = "import sys\nfrom source import cloudgreen, cloudwork\ncloudwork.WAITS = (0, 0)\nsys.exit(cloudgreen.main(sys.argv[1:]))\n"
+    for verb in ("status", "ask"):
+        p = subprocess.run(
+            [sys.executable, "-c", code, verb], cwd=repo.dir, env=repo.env, capture_output=True, text=True
+        )
+        said = "cloudgreen: `git fetch -q origin` failed 2 times: error: cannot lock ref\n"
+        assert (p.returncode, p.stdout, p.stderr) == (4, "", said)
 
 
 def test_a_commit_that_was_red_by_chance_can_be_asked_again(repo: Repo):
@@ -204,7 +284,7 @@ def test_a_commit_that_was_red_by_chance_can_be_asked_again(repo: Repo):
     assert "asked for 1 test files" in repo.tool("ask").stdout
     repo.work("m2")
     assert repo.tool("status").returncode == 0
-    assert repo.left() == ["tests/test_part.py"]
+    assert repo.left() == [SKIPPED]
 
 
 def test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only(repo: Repo):
@@ -245,28 +325,6 @@ def test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only(
     repo.commit("no test to run (pytest's 5) is a green test file, never a green gate")
     assert repo.tool("run", "feature", "--shard", "lint").returncode == 1
 
-def test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line(repo: Repo):
-    """12-25: `status` died with a traceback when two worktrees of one repository fetched at once. Mutant: git() in place of origin()."""
-    repo.tool("ask")
-    bin_, fail = repo.dir.parent / "bin", repo.dir.parent / "fail"
-    (bin_ / "git").write_text(
-        f'#!/bin/sh\nif [ "$1" = fetch ] && [ -s "{fail}" ]; then sed -i.old 1d "{fail}"; echo "error: cannot lock ref" >&2; exit 1; fi\n'
-        f'exec "{shutil.which("git")}" "$@"\n'
-    )
-    (bin_ / "git").chmod(0o755)
-    fail.write_text("once\n")
-    p = repo.tool("status")
-    assert (p.returncode, p.stderr, fail.read_text()) == (3, "", ""), "not finished, as asked"
-    fail.write_text("again\n" * 9)
-    code = "import sys\nfrom source import cloudgreen, cloudwork\ncloudwork.WAITS = (0, 0)\nsys.exit(cloudgreen.main(sys.argv[1:]))\n"
-    for verb in ("status", "ask"):
-        p = subprocess.run(
-            [sys.executable, "-c", code, verb], cwd=repo.dir, env=repo.env, capture_output=True, text=True
-        )
-        said = "cloudgreen: `git fetch -q origin` failed 2 times: error: cannot lock ref\n"
-        assert (p.returncode, p.stdout, p.stderr) == (4, "", said)
-
-
 
 def test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch(repo: Repo):
     """The gate looks at what the commits after BASE change and at what each one says of itself. Mutants: the base it was given not compared (a
@@ -292,34 +350,6 @@ def test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_
     assert lint() == 1, "the same commits in another order"
 
 
-def test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept(repo: Repo):
-    repo.tool("ask")
-    repo.work("m1")
-    assert any(v.startswith("feature-") for v in repo.verdicts())
-    repo.git("push", "-q", "origin", "--delete", "feature")
-    repo.git("switch", "-qc", "feature-2")
-    repo.write("b.py", "B = 2  # more\n")
-    repo.commit("more")
-    p = repo.tool("ask")
-    assert p.returncode == 0 and repo.verdicts() == [], p.stdout + p.stderr
-    repo.git("fetch", "-q", "origin")
-    table = json.loads(repo.git("show", "origin/cloud/gate:seconds.json"))
-    assert table["tests/test_b.py"]["s"] > 0 and table["lint"]["peak"] >= 0
-
-
-def test_a_verdict_of_an_older_version_is_not_counted_and_said(repo: Repo):
-    repo.git("switch", "-q", "--detach")
-    old = {
-        "schema": "sp2.cloudgreen/1",
-        "commit": repo.git("rev-parse", "HEAD"),
-        "files": {"tests/test_a.py": {"rc": 0}},
-    }
-    repo.write("GREEN.json", json.dumps(old))
-    repo.commit("old")
-    repo.git("update-ref", "refs/ship-green/feature/gate", "HEAD")
-    repo.git("switch", "-q", "feature")
-    p = repo.tool("left", "feature", *MINE)
-    assert p.returncode == 0 and p.stdout.split() == MINE and "another version" in p.stderr
 def test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was(repo: Repo):
     """12-25: train-1228, judged on top of train-balance2, had to run the gate again when that was on main. Mutants: the commits below not
     looked for on main; the branch's own commits looked for anywhere in what was judged."""
@@ -355,3 +385,31 @@ def test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has
     assert lint() == 1
 
 
+def test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept(repo: Repo):
+    repo.tool("ask")
+    repo.work("m1")
+    assert any(v.startswith("feature-") for v in repo.verdicts())
+    repo.git("push", "-q", "origin", "--delete", "feature")
+    repo.git("switch", "-qc", "feature-2")
+    repo.write("b.py", "B = 2  # more\n")
+    repo.commit("more")
+    p = repo.tool("ask")
+    assert p.returncode == 0 and repo.verdicts() == [], p.stdout + p.stderr
+    repo.git("fetch", "-q", "origin")
+    table = json.loads(repo.git("show", "origin/cloud/gate:seconds.json"))
+    assert table["tests/test_b.py"]["s"] > 0 and table["lint"]["peak"] >= 0
+
+
+def test_a_verdict_of_an_older_version_is_not_counted_and_said(repo: Repo):
+    repo.git("switch", "-q", "--detach")
+    old = {
+        "schema": "sp2.cloudgreen/1",
+        "commit": repo.git("rev-parse", "HEAD"),
+        "files": {"tests/test_a.py": {"rc": 0}},
+    }
+    repo.write("GREEN.json", json.dumps(old))
+    repo.commit("old")
+    repo.git("update-ref", "refs/ship-green/feature/gate", "HEAD")
+    repo.git("switch", "-q", "feature")
+    p = repo.tool("left", "feature", *MINE)
+    assert p.returncode == 0 and p.stdout.split() == MINE and "another version" in p.stderr

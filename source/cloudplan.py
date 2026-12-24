@@ -24,6 +24,7 @@ PER_CORE = 4  # a part is at most a quarter of what each core has to do, so the 
 WORTH = 3.0  # a part is at least this many times what every part of the file pays again (its start and shared fixtures)
 SHARE = 240.0  # s of one core: the smallest share, a minute of a machine; each costs origin two pushes
 UNTIMED = 15.0  # s: a file no verdict has timed (the median of 765 files is 8 s, the mean 24 s)
+PAGE_S = 1.0  # s: a page test file no verdict has timed (173 took 147 s of one core)
 LINT_S = 300.0  # the push gate, until a verdict has timed it
 START_S = 5.0  # what a test process costs before its first test, until a green run has timed it
 PEAK = 1500  # MB: a part no verdict has measured
@@ -57,17 +58,31 @@ def digest(ids: Iterable[str]) -> str:
     return hashlib.sha256("\n".join(sorted(set(ids))).encode()).hexdigest()[:16]
 
 
-def complete(records: list[dict], or_skipped: bool = False) -> bool:
-    """Whether the runs in `records`, all of one file on one commit, passed (`or_skipped`: or skipped) every test the file has: each saw the
-    same tests in it, and those are all of them. (A run that broke off has no "all".)"""
-    every = {r.get("all") for r in records}
-    ran = {i for r in records for i in (*r.get("tests", ()), *(r.get("skipped", ()) if or_skipped else ()))}
-    return bool(ran) and every == {digest(ran)}
+def ran(records: list[dict]) -> tuple[set[str], set[str]] | None:
+    """(the tests that passed, those that were only skipped) in `records`, the runs of one file on one commit; None unless each run saw the
+    same tests in the file, and these are all of them. (A run that broke off has no "all".)"""
+    passed = {i for r in records for i in r.get("tests", ())}
+    skipped = {i for r in records for i in r.get("skipped", ())} - passed
+    whole = passed | skipped
+    return (passed, skipped) if whole and {r.get("all") for r in records} == {digest(whole)} else None
+
+
+def all_passed(records: list[dict]) -> bool:
+    return (of := ran(records)) is not None and not of[1]
+
+
+def expected(file: str, seen: dict) -> dict:
+    """What the table says of `file` (`seen`), with a guess for what it does not say; of a page test file never its tests, because node runs
+    it whole."""
+    if file.endswith(".mjs"):
+        return {"s": PAGE_S, "peak": PEAK} | seen | {"tests": {}}
+    return {"s": UNTIMED, "peak": PEAK} | seen
 
 
 def cut(file: str, seen: dict, piece: float) -> list[Part]:
     """`file` as one part, or as parts of about `piece` seconds when its tests were timed and dividing it is worth what every part pays again."""
-    s, peak = seen.get("s", UNTIMED), seen.get("peak", PEAK)
+    seen = expected(file, seen)
+    s, peak = seen["s"], seen["peak"]
     tests, shared = seen.get("tests", {}), seen.get("shared", {})
     again = seen.get("start", 0.0) + sum(shared.values())
     size = max(piece, WORTH * again)
@@ -99,7 +114,7 @@ def cut(file: str, seen: dict, piece: float) -> list[Part]:
 def parts(files: Iterable[str], seen: dict[str, dict], machines: int) -> list[Part]:
     """`files` cut for `machines` machines, longest part first."""
     files = sorted(files)
-    each = sum(seen.get(f, {}).get("s", UNTIMED) for f in files) / (machines * CORES)
+    each = sum(expected(f, seen.get(f, {}))["s"] for f in files) / (machines * CORES)
     cut_ = [p for f in files for p in cut(f, seen.get(f, {}), max(PIECE, each / PER_CORE))]
     return sorted(cut_, key=lambda p: (-p.s, p.file, p.only or ()))
 
@@ -167,8 +182,8 @@ def learn(seen: dict[str, dict], file: str, records: list[dict]) -> None:
     if whole and whole["s"] <= PIECE:
         seen[file] = {"s": whole["s"], "peak": peak}
         return
-    # what was known of the tests goes when all of them ran again
-    known = {} if whole or complete(ended) else seen.get(file, {})
-    now = merged([known, *records])
-    start = process_start(ended) if ended else known.get("start", START_S)
+    # what was known of the tests goes when all of them passed again
+    before = {} if whole or all_passed(ended) else seen.get(file, {})
+    now = merged([before, *records])
+    start = process_start(ended) if ended else before.get("start", START_S)
     seen[file] = {"s": whole["s"] if whole else round(start + total(now), 1), "peak": peak, "start": start, **now}
