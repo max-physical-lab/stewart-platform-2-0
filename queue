@@ -23,6 +23,7 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+en-1 cmd cloud/served-joined4 en-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-1.sh
 crl-base-emu cmd cloud/cr-life-base crl-base-emu sh crl/run.sh 4 tests/test_camera_life_emu.py -k "put_down or over_a_balance or certified"
 crl-emu2 cmd cloud/cr-life crl-emu2 sh crl/run.sh 4 tests/test_camera_life_emu.py -k "put_down or over_a_balance or new_connection"
 crl-base-stub cmd cloud/cr-life-base crl-base-stub sh crl/run.sh 4 tests/test_camera_life.py -k "taken or replaces or silence or before or slow or nothing"
