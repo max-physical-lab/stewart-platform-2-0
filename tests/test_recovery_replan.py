@@ -30,7 +30,6 @@ def run(monkeypatch, *, recovery, dry=False, rates=(10.0, 0.98)):
     monkeypatch.setattr(realmove.zeros, "home_cap_deg_s", lambda: 1.0)
     monkeypatch.setattr(realmove.zerogate, "drive_gate", lambda *a, **kw: None)
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: object())
-    monkeypatch.setattr(realmove.certify, "Watch", lambda info: SimpleNamespace(worker=None))
     monkeypatch.setattr(realmove.zerogate, "planned_rate_deg_s", lambda plan, rig: rates[len(speeds) - 1])
 
     def ask(worker, name, start, target, rate, rig, speed, **kwargs):
