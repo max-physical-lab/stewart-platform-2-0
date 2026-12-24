@@ -186,10 +186,6 @@ def start(live, page, msg: dict) -> None:
         else None
     )  # (a bad or taken name is refused here, before the machine moves)
     s = live.session
-    if s.runner.sensor_fault is not None:
-        raise ValueError(
-            f"camera: {s.runner.sensor_fault}: Balance is not run without its camera (open the session again)"
-        )
     watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
     with certify.certifying(live, watch):
         s.require_on(settle=True, still=watch)
@@ -241,7 +237,7 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
             ballplay.check(p.request.test, mode.policy)
     if hold is not None:
         if (why := s.runner.sensor.wait_ready()) is not None:
-            raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run (its camera did not open)")
+            raise ValueError(f"mode {p.request.mode}: camera: {why}: the trial is not run")
         _see_light(p.request.mode, s.runner.sensor.newest)
     # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
     # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)

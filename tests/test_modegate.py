@@ -135,6 +135,8 @@ def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
     assert [
         x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"
     ] == ["camera is dead"]
+    gone = _ready(camera="dead", camera_why="OSError: camera unplugged", stage_max="S2")
+    assert modegate.missing(gone, "balance")[0]["why"] == "camera is dead: OSError: camera unplugged"
 
 
 def test_the_view_gives_stage_and_scale_only_when_ok(tmp_path):

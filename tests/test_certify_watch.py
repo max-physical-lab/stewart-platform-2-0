@@ -188,7 +188,6 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     live, ref = live_of(monkeypatch, frames, worker)
     worker.work = work_of(frames, ref)
     s = live.session
-    s.runner.sensor_fault = None
     s.require_on = lambda *a, **k: None
     s.host.mode = None
     p = Plan(Request("balance", 20.0, 1.0, None, "home"), "s", 1.0)
@@ -228,7 +227,6 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
     worker = FakeWorker({})
     live, _ref = live_of(monkeypatch, frames, worker)
     s = live.session
-    s.runner.sensor_fault = None
     s.require_on = lambda *a, **k: None
 
     def boom():
