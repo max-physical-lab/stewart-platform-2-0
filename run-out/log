@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.0 | enable to on 0.102 s | zeros sent, s after on: [-0.102] | cranks turned while held 2.5 s, deg: [0.0, 0.0, -0.0, 0.0, -0.0, -0.0] | by a 0.5 mm Move after, deg: [-0.27, -2.75, -0.26, 0.25, -0.25, 0.26] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:51:54.144+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P2 delay 0.7 | enable to on 0.104 s | zeros sent, s after on: [] | cranks turned while held 2.5 s, deg: [0.0, -0.0, 0.0, 0.0, 0.0, 0.0] | by a 0.5 mm Move after, deg: [-0.26, -2.74, -0.26, 0.26, -0.25, 0.26] | moved: done | trips 0 | failed None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.{"ts": "2026-12-24T20:52:10.781+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+PROBE P3 asked 2 | zeros late now: None | state off | pinned: None
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+.
+==================================== PASSES ====================================
+_____ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0] ______
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1969 ms (no request answered meanwhile)
+_____ test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7] ______
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 1948 ms (no request answered meanwhile)
+_________________ test_p3_an_idle_park_refused_for_late_zeros __________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.0]
+PASSED tests/test_cz1_probe.py::test_p2_enable_while_an_answer_is_under_way_and_new_zeros_wait[0.7]
+PASSED tests/test_cz1_probe.py::test_p3_an_idle_park_refused_for_late_zeros
+3 passed, 9 deselected in 59.15s
