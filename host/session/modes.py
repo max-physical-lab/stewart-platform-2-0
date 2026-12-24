@@ -23,15 +23,15 @@ ball on the plate (in the air, not where it can have got to: control/ballgate.py
 is kept (the camera saw it) but not read onto the plate. A still outline that may
 be a ball of another size gets the plate moved under it once (ballgate.Nudge).
 
-A plate with no ball to balance rests at the tilt its last ball showed to be level (`_learn`),
-at the base before any ball. The base itself is not level to the ball: on REAL a balancing
-plate stood 0.7 to 1.8 deg off it on average (10 tapes, 2026-12-24), and a slow tennis ball
-rolls on from about 1 deg.
+A plate with no ball to balance rests at the tilt its last ball showed to be level (the
+filter's `level`), at the base before any ball. The base itself is not level to the ball:
+on REAL a balancing plate stood 0.7 to 1.8 deg off it on average (10 tapes, 2026-12-24),
+and a slow tennis ball rolls on from about 1 deg.
 
 It ends (`end`: a trial's time is up, its page has left) with the ball at rest on such a
 plate: a plate let go under a rolling ball rolls it off (#1923). The law first takes the
-ball to the centre; the plate goes to rest at the first tick after which the ball would be
-still there, its level learnt (`_at_rest`), when no ball is seen, or END_S after `end` at the latest.
+ball to the centre; the plate is let go once the ball has lain there on a plate that stood
+still (`_at_rest`), when no ball is seen, or END_S after `end` at the latest.
 """
 
 from __future__ import annotations
@@ -43,9 +43,9 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
-from host.base.policyhooks import Coasts, Goals, StateFeedback, Targets
+from host.base.policyhooks import Goals, Rests, StateFeedback, Targets
 from control.ballgate import BallGate, BallSize, Nudge
-from control.balltests import CENTRE, REST_MM
+from control.balltests import CENTRE, REST_MM, REST_S
 from control.estimator import BallKF, KFSpec, ball_accel
 from control.loopmargin import LoopMargin, loop_margin
 from host.session import heard
@@ -58,11 +58,7 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 LOST = 0.5  # s without a sighting
 LEVEL_TOL = 0.02  # mm and deg: an ending Balance this close to its base is at rest (a policy that cannot say so itself)
-LEARN_S = 8.0  # s of the ball the plate's level is learnt from (REAL 12-24: 0.2 to 0.6 deg rms off the whole run's; 4 s: 0.3 to 0.8)
 END_S = 5.0  # s an ending Balance goes on for the ball to come to rest (from the rail it is home in 2.3 s, REAL 12-24)
-END_V = (
-    30.0  # mm/s: a tennis ball this slow stops within 4 mm on a level plate (rolling resistance 113 mm/s², REAL 12-24)
-)
 
 
 def _told(host, t: float) -> np.ndarray:
@@ -105,7 +101,6 @@ class Balance:
         self.approach = approach
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.cone = cone
-        self.kf = kf
         self.est = BallKF(k, kf)
         self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
@@ -120,8 +115,8 @@ class Balance:
         self.on_sight: Callable[[float, np.ndarray | None, np.ndarray], None] | None = None
         self.play: Play | None = None  # a ball test's program, played by the ticks
         self.end_by: float | None = None  # host s the plate goes to rest at the latest, once ending
-        self.lean = np.zeros(2)  # mm/s², the ball's acceleration on a plate at `base`, as learnt (`_learn`)
-        self.learnt = 2.0  # s behind `lean`, LEARN_S at most (the base's own level counts as the first of them: one push of a new ball does not tell the plate's)
+        self.still = 0.0  # host s since when it could have
+        self.lean = np.zeros(2)  # mm/s², the ball's acceleration on a plate at `base`: the tilt against it is where the plate rests without a ball to balance
 
     def end(self) -> None:
         """The balancing is over: the ball is put down (the module docstring), then the plate goes to rest at the law's `level` rate (then
@@ -133,23 +128,16 @@ class Balance:
             self.policy.set_target(CENTRE)
 
     def _at_rest(self, t: float, est: dict) -> bool:
-        """Whether an ending Balance may let the plate go to rest at t: no ball is seen or the wait is over, or the ball has shown the plate's level for
-        LEARN_S and would then be still at CENTRE (the law's `coast`; a policy that cannot say is not waited for)."""
+        """Whether an ending Balance may let go of the plate at t: no ball is seen or the wait is over, or the ball has lain by CENTRE for REST_S and the
+        plate stood still against its pull (a policy that cannot say is not waited for)."""
         if self.end_by is None:
-            self.end_by = t + END_S
-        if t >= self.end_by or not est["ok"] or not isinstance(self.policy, Coasts):
+            self.end_by, self.still = t + END_S, t
+        if t >= self.end_by or not est["ok"] or not isinstance(self.policy, Rests):
             return True
-        pos, vel = self.policy.coast({**est, "bias": self.lean})
-        return self.learnt >= LEARN_S and math.dist(pos, CENTRE) <= REST_MM and math.hypot(*vel) <= END_V
-
-    def _learn(self, bias: np.ndarray, dt: float) -> None:
-        """The level the ball shows: the filter's bias (what the ball does that the tilt does not explain) averaged over the last LEARN_S, in which what comes
-        of the ball's own rolling (friction, the plate's lateness) turns with it and drops out. Each reading counts for no more than the filter believes of
-        a plate at first (KFSpec.b0): a ball that is held (a hand, the rail) does not follow the tilt, which then reads as bias up to the cap. A ball that
-        all but rolls freely (golf) and was held a second before the end can still be let go on a plate too far off level for it."""
-        self.learnt = min(self.learnt + dt, LEARN_S)
-        bias = bias * min(1.0, self.kf.b0 / max(math.hypot(*bias), 1e-9))
-        self.lean = self.lean + (bias - self.lean) * min(1.0, dt / self.learnt)
+        there = est["lies"] and math.dist(est["pos"], CENTRE) <= REST_MM
+        if not (there and self.policy.rests({"ok": False, "level": est["pull"]})):
+            self.still = t
+        return t - self.still >= REST_S
 
     def loop_margin(self) -> LoopMargin | None:
         """How old the command the plate follows may be while the ball is balanced, and while it is put down (control/loopmargin.py). None: no loop is
@@ -175,8 +163,8 @@ class Balance:
             self.expected += (_told(host, t) - self.expected) * (1 - np.exp(-dt / self.lag))
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
-            self.est = BallKF(self.k, self.kf)  # forgotten
-        state = self._given(t, dt)
+            self.est.restart()
+        state = self._given(t)
         pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
         if self.cone is not None:
             pose = self.cone.place(pose)  # (the base's level is a tilt about the pivot too)
@@ -187,21 +175,21 @@ class Balance:
         self.levelled = self.levelling and self._rests(pose, state)
         return pose
 
-    def _given(self, t: float, dt: float) -> dict:
-        """What the law is given at t: the filter's estimate; without a ball, and once an ending Balance lets go of it, none, and the level learnt."""
+    def _given(self, t: float) -> dict:
+        """What the law is given at t: the filter's estimate; without a ball, and once an ending Balance lets go of the plate, none, and the plate's level:
+        for a ball that lies, what pulls it there."""
         state = self.est.state()
         if self.play is not None:
             self.play.tick(t, state)
-        if self.ending and not self.levelling:
-            self.levelling = self._at_rest(t, state)
-        if self.levelling or not state["ok"]:
-            return {"ok": False, "bias": self.lean}
-        self._learn(state["bias"], dt)
-        return state
+        if not self.levelling:
+            self.lean = state["level"]
+            if self.ending and self._at_rest(t, state):
+                self.levelling, self.lean = True, state["pull" if self.est.lies else "level"]
+        return {"ok": False, "level": self.lean} if self.levelling else state
 
     def _rests(self, pose: np.ndarray, state: dict) -> bool:
         law = self.policy
-        return law.rests(state) if isinstance(law, Coasts) else bool(np.abs(pose - self.base).max() < LEVEL_TOL)
+        return law.rests(state) if isinstance(law, Rests) else bool(np.abs(pose - self.base).max() < LEVEL_TOL)
 
     def _advance(self, t: float) -> None:
         """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
