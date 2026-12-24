@@ -1,6 +1,7 @@
-//! The tick engine's tests, split by the code they pin (brake curves, trajectory starts).
+//! The tick engine's tests, split by the code they pin (brake curves, clocks, trajectory starts).
 
 mod brake_tests;
+mod clocks;
 mod common;
 mod during_brake;
 mod starts_a;

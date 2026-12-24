@@ -157,6 +157,28 @@ mod tests {
         assert!(status_is_stale(&clock, 13.0));
     }
 
+    /// A STATUS late by more than the engine's rebase (a host that slept, a burst after a stall) is a late one, not a new clock: stale
+    /// however late, on the clock a connection begins and on the one a board restart begins.
+    #[test]
+    fn a_status_is_stale_however_late_on_the_clocks_the_daemon_begins() {
+        for late in [0.15, 1.5, 13.0] {
+            let mut begun = ClockModel::new(f64::NAN, f64::NAN);
+            begin_status_clock(&mut begun, 0.0, 10.0);
+            let mut restarted = begun;
+            sample_status_clock(&mut restarted, 0.1, 9.0); // the board's clock went backwards
+            for (name, clock, stamp, prompt) in [
+                ("begun", &mut begun, 10.01, 0.01),
+                ("restarted", &mut restarted, 9.01, 0.11),
+            ] {
+                sample_status_clock(clock, prompt + late, stamp);
+                assert!(
+                    status_is_stale(clock, prompt + late),
+                    "{name}: a STATUS {late} s late reads fresh"
+                );
+            }
+        }
+    }
+
     /// A reconnect re-anchors the status clock: a link step of +0.2 s between connections leaves the new connection's statuses fresh, and a
     /// frame 0.15 s more delayed than the prompt ones is still stale (the re-anchor must not make a delayed frame look fresh).
     #[test]
