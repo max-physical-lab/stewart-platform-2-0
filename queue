@@ -14,14 +14,6 @@ m2-unit cmd cloud/modes-round2 m2-unit uv run pytest -q tests/test_ballplay.py t
 m2-emu cmd cloud/modes-round2 m2-emu uv run pytest -q tests/test_balance_ending_emu.py tests/test_balltest_emu.py tests/test_real_modes_emu.py
 m2-lint cmd cloud/modes-round2 m2-lint npm run lint
 tb-lint cmd train-balance tb-lint npm run lint
-tb-1 shard train-balance 1 8
-tb-2 shard train-balance 2 8
-tb-3 shard train-balance 3 8
-tb-4 shard train-balance 4 8
-tb-5 shard train-balance 5 8
-tb-6 shard train-balance 6 8
-tb-7 shard train-balance 7 8
-tb-8 shard train-balance 8 8
 calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
 rezero-lint2 cmd fix-rezero-1225 rezero-lint2 npm run lint
 t1225c-lint cmd train-1225 t1225c-lint npm run lint
@@ -74,24 +66,11 @@ path-5 shard mode-path 5 6
 path-6 shard mode-path 6 6
 mut-h-1 cmd cloud/modes-h-mutants mut-h-1 uv run python tools/mutants_h.py throw-stays throw-lost throw-again throw-walked throw-retold throw-zero throw-nan jerk-double ramp-only ramp-back way-shy push-anywhere push-rolling push-unseen push-whenever push-atonce > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
 mut-h-2 cmd cloud/modes-h-mutants mut-h-2 uv run python tools/mutants_h.py push-untold push-unsaid weak-ok unmade-ok made-late back-any back-first until-end void-first no-throws tape-steps tape-pushed raw-goal meter-t0 > $OUT/out.txt 2>&1; r=$?; tail -40 $OUT/out.txt; exit $r
-modes-1 shard three-modes 1 6
-modes-2 shard three-modes 2 6
-modes-3 shard three-modes 3 6
-modes-4 shard three-modes 4 6
-modes-5 shard three-modes 5 6
-modes-6 shard three-modes 6 6
-path-lint cmd mode-path path-lint npm run lint
 path-same cmd cloud/mode-path-check path-same sh review-scripts/path/same.sh $OUT
 path-cli cmd cloud/mode-path-check path-cli sh review-scripts/path/f1cli.sh $OUT; sh review-scripts/path/red.sh $OUT
 path-mutants cmd cloud/mode-path-check path-mutants sh review-scripts/path/mutants.sh $OUT
 budget3-suite cmd fix-budget budget3-suite sh tools/rust-test.sh > $OUT/suite.txt 2>&1; echo rc=$? >> $OUT/suite.txt
-budget3-1 shard fix-budget 1 3
 budget3-reds cmd fix-budget-search2 budget3-reds sh tools/zz_reds.sh
 budget3-cone-main cmd fix-budget-search2 budget3-cone-main sh tools/zz_sweep.sh cone-main c363112f4 zz_run_cone 1 1500
 budget3-cone-fix cmd fix-budget-search2 budget3-cone-fix sh tools/zz_sweep.sh cone-fix here zz_run_cone 1 3000
 edge-light1 cmd law-edge-lab edge-light1 PYTHONPATH=.:lab uv run python lab/battery.py "" new,old 0.0,0.01 > $OUT/bat.txt 2>&1
-rand-g cmd mode-path rand-g uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
-rand-h-a cmd mode-path rand-h-a uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 0-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
-rand-h-b cmd mode-path rand-h-b uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 10-19 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
-rand-f-a cmd mode-path rand-f-a uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-9 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
-rand-f-b cmd mode-path rand-f-b uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 10-19 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
