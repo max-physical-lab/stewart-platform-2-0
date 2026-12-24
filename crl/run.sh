@@ -2,7 +2,8 @@
 # sh crl/run.sh P FILE [-k EXPR]: every test of FILE on its own, P at a time, each with its own log and rc in $OUT
 export SP2_NO_JOBDESK='cloud session: no jobdesk' OUT=${OUT:-/tmp/crl-out}
 mkdir -p "$OUT"; P=$1; shift
-uv run pytest -q -p no:cacheprovider -m 'not timing' --collect-only "$@" 2>/dev/null | grep '::' > "$OUT/ids"
+uv run pytest -q -p no:cacheprovider -m 'not timing' --collect-only "$@" > "$OUT/collect.log" 2>&1 || { echo "COLLECTION FAILED"; tail -30 "$OUT/collect.log"; exit 3; }
+grep '::' "$OUT/collect.log" > "$OUT/ids"
 wc -l < "$OUT/ids"
 tr '\n' '\0' < "$OUT/ids" | xargs -0 -P"$P" -I{} sh -c '
   n=$(printf %s "$1" | sed "s/.*:://" | tr -c "A-Za-z0-9_\n" "-")

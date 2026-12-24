@@ -16,7 +16,8 @@ from host.served import realhold, realmodes, realrecord, realsensor
 from host.served.realmodes import Plan, Request
 from host.session import automodes
 from host.session.host import Hold
-from tests.test_camera_hold import Balancing, until
+from tests.test_camera_hold import until
+from tests.test_camera_lost import Balancing
 from tests.test_camera_replaced import WHY, Hub, hub  # noqa: F401 (the fixture)
 
 LOST, TOOK = f"the camera stopped: {WHY}", "a balance trial took its place"
