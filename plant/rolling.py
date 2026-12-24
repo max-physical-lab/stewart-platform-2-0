@@ -12,7 +12,9 @@ generalized Maxwell-slip model: Lampaert, Al-Bender, Swevers, ACC 2003; IEEE TAC
   has rolled their length. So a ball that turns back is pulled back at first, by a spring that is the weaker the farther it swings.
 - The hold: K = m(1+k)·W² (a center force F moves a rolling ball at F/(m(1+k))), critically damped, µm long. It has what the give leaves of
   the kinetic resistance (all of it for a ball without give) and grows from there to N·f_s with the logarithm of the time T the ball has lain
-  since it last slipped (contact aging, as dry friction's): log10(1 + T/AGE_S)/AGE_DECADES of the way. A ball laid on the plate has it all.
+  (contact aging, as dry friction's): log10(1 + T/AGE_S)/AGE_DECADES of the way. Slipping, it loses that over WAY and not at the
+  first micrometer: T' = −T·v/WAY, 1 at rest (rate-and-state friction's state: Ruina, J. Geophys. Res. 88, 10359 (1983)). A ball laid on the
+  plate has it all.
 - The relief (hw/ball.py `relief`): the ball is not round, so its center rises and falls by h as it turns: F = −N·∇h, h a sum of waves over
   the ball's own surface at the point it stands on. It gives back what it takes.
 N = m·|g·n| (the quasi-static load: the plate's own acceleration is not in it). f = roll/r, the resistance as a slope: rolling, the ball
@@ -44,10 +46,11 @@ WAVES = 16  # in a relief
 V_LAID = 0.010  # m/s: a ball that touches the plate slower than this was laid on it, and has lain
 # s, and the powers of ten of it that make f_s: 279 rests of the REAL tennis ball (docs/simulation.md)
 AGE_S, AGE_DECADES = 0.036, 4.1
+WAY = 1e-4  # m: how far a ball rolls until it has lost the hold of its rest (docs/simulation.md)
 LAID = AGE_S * 10**AGE_DECADES  # s: the age of a ball that holds at f_s
 TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it) rests on it
 PQADR = 6  # HB slot: the plate's free joint's qpos address (plant/impact.py)
-# hits slots after plant/impact.py's: 1 on the plate, else 0; the hold's anchor (m); s since it slipped; the give's anchors (x, y each)
+# hits slots after plant/impact.py's: 1 on the plate, else 0; the hold's anchor (m); its age T (s); the give's anchors (x, y each)
 STATE, AX, AY, AGE, GIVE = 12, 13, 14, 15, 16
 NH = GIVE + 2 * len(GIVES)
 KI = 17  # B slot: plant/impact.py's k
@@ -133,12 +136,12 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
     aged = min(1.0, math.log10(1.0 + (hits[AGE] + dt) / AGE_S) / AGE_DECADES)  # (from 0 it would never begin)
     lim = kinetic + (N * B[FS] - kinetic) * aged
     ex, ey = x - hits[AX], y - hits[AY]
-    stretch = K * math.sqrt(ex * ex + ey * ey)
-    if stretch > lim:
-        lim = kinetic
-        s = lim / stretch
+    e = math.sqrt(ex * ex + ey * ey)
+    if K * e > lim:
+        s = lim / (K * e)
         ex, ey = ex * s, ey * s
-        hits[AX], hits[AY], hits[AGE] = x - ex, y - ey, 0.0
+        hits[AX], hits[AY] = x - ex, y - ey
+        hits[AGE] /= 1.0 + e * (1.0 - s) / WAY
     else:
         hits[AGE] += dt
     hx, hy = -K * ex - C * vx, -K * ey - C * vy

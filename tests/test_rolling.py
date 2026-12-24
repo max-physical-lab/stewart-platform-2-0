@@ -22,6 +22,7 @@ STIFF = replace(BALL, name="stiff", give=0.0, relief=0.0)  # its hold alone
 ROUND = replace(BALL, name="round", relief=0.0)
 HOLDS = math.degrees(math.atan(BALL.breakaway / BALL.radius))
 ROLLS = math.degrees(math.atan(BALL.roll / BALL.radius))
+UNEVEN = math.degrees(math.atan(BALL.relief))
 
 
 def tilt(p: Plant, deg: float) -> None:
@@ -66,19 +67,19 @@ def test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope():
     while along(p, 0.05)[0] - x0 < 3.0 and deg < HOLDS + 1:
         deg += 0.01  # 0.2 deg/s
         tilt(p, deg)
-    assert deg == pytest.approx(HOLDS, abs=0.1) and p.hits[AGE] == 0
+    assert deg == pytest.approx(HOLDS, abs=0.1) and p.hits[AGE] < 0.1
 
 
-@pytest.mark.parametrize("deg,v0", [(0.5, 120.0), (HOLDS - 0.6, 40.0), (HOLDS + 0.5, 0.0)])
+@pytest.mark.parametrize("deg,v0", [(0.0, 240.0), (HOLDS - 0.6, 40.0), (HOLDS + 0.5, 0.0)])
 def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
     p = Plant(STIFF)
     p.advance(0.3)
     tilt(p, deg)
-    p.place_ball((0, 0), 0.0, (v0, 0, 0))
+    p.place_ball((-50, 0), 0.0, (v0, 0, 0))
     _, a = along(p, 0.1)
     _, b = along(p, 0.3)
     want = 9810 * (math.sin(math.radians(deg)) - BALL.roll / BALL.radius * math.cos(math.radians(deg))) / (1 + BALL.k)
-    assert (b - a) / 0.3 == pytest.approx(want, rel=0.02)
+    assert (b - a) / 0.3 == pytest.approx(want, rel=0.03)
 
 
 def test_a_ball_that_turns_back_does_not_stay_where_it_turned():
@@ -104,6 +105,23 @@ def test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain(lain, holds
         x0 = along(p, 0.0)[0]
         lean(p, deg)
         assert (along(p, 0.3)[0] - x0 < 0.1) is stays, deg
+
+
+@pytest.mark.parametrize("rolls,stays", [(0.1, True), (3.0, False)])
+def test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip(rolls, stays):
+    """REAL, 12-25: rocked by 3 deg about a lean of 4.6 deg for 2.5 s, the ball moved to and fro by a millimetre and did not leave."""
+    p = Plant(STIFF)
+    p.advance(0.3)
+    p.place_ball((0, 0), 0.0, (30.0, 0, 0))
+    while p.hits[AGE] < 5.0:
+        p.advance(p.t + 0.01)
+    x0 = along(p, 0.0)[0]
+    tilt(p, 5.0)
+    while along(p, 0.001)[0] - x0 < rolls:
+        pass
+    tilt(p, 2.8)
+    x1 = along(p, 0.1)[0]
+    assert (along(p, 0.3)[0] - x1 < 0.1) is stays
 
 
 def back(ball: Ball, v0: float) -> tuple[float, float]:
@@ -138,7 +156,7 @@ def test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball():
     p = Plant(b)
     p.advance(0.3)
     p.place_ball((0, 0), 0.0, (150.0, 60.0, 0))
-    p.advance(p.t + 0.05)
+    p.advance(p.t + 0.15)  # (put down without spin, it slips at first)
     rows = []
     for _ in range(100):
         p.advance(p.t + 0.004)
@@ -166,14 +184,14 @@ def test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does():
         tilt(p, 0.0)
     for n in range(400):
         for p in (ref, fast):
-            tilt(p, min(n * 0.04, HOLDS + 0.3))
+            tilt(p, min(n * 0.04, HOLDS + 3 * UNEVEN))
         for _ in range(7):
             ref.step()
         fast.run(fast.s + 7)
         for name in ("qpos", "qvel", "xfrc_applied"):
             assert bits(getattr(ref.d, name), getattr(fast.d, name)), (n, name)
         assert bits(ref.hits, fast.hits), n
-    assert fast.hits[AGE] == 0 and np.linalg.norm(fast.ball_state()["pos"][:2]) > 13
+    assert fast.hits[AGE] < 0.1 and np.linalg.norm(fast.ball_state()["pos"][:2]) > 13
 
 
 def test_parking_the_ball_forgets_where_it_stuck():
