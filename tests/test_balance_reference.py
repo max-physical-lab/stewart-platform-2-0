@@ -90,6 +90,21 @@ def test_a_new_target_replaces_the_path_and_is_the_fixed_target_law():
         assert np.array_equal(a(i * 1e-3, est), b(i * 1e-3, est))
 
 
+def test_a_path_told_on_the_way_to_a_target_is_followed():
+    """The way is dropped: walked on, it would stand in force at its end, and the path never followed (#1921)."""
+    path, law = Path("circle", 40.0, 4.0, 4.0), _law(0.4)
+    p, v, dt = np.array([60.0, 0.0]), np.zeros(2), 1e-3
+    law.set_target((0.0, 0.0))
+    for i in range(9000):
+        if i == 200:
+            assert law.way is not None
+            law.set_reference(path, 0.2)
+        law(i * dt, {"ok": True, "pos": p.copy(), "vel": v.copy(), "bias": np.zeros(2)})
+        v = v + law.a * dt
+        p = p + v * dt
+    assert np.hypot(*(p - path.at(8999 * dt - 0.2)[0])) < 0.5
+
+
 def test_following_a_path_has_one_implementation_with_its_feedforward_and_no_switch():
     """#1341: the unfed baseline was an experiment, not a mode: set_reference, the law's state and the tracking case carry no feedforward flag."""
     assert list(inspect.signature(Balancer.set_reference).parameters) == ["self", "path", "t0"]

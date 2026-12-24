@@ -221,7 +221,7 @@ class Balancer:
         ValueError where the path asks more than the plate gives (control/reference.py check: |r̈| ≤ a_cap, |r⃛| ≤ the rate bound,
         |r⁗| ≤ dw)."""
         check(path, self.a_cap, self.w_cap, self.dw)
-        self.ref, self.ref_t0 = path, float(t0)
+        self.ref, self.ref_t0, self.way = path, float(t0), None
 
     def goal(self, t: float) -> np.ndarray:
         """Where the ball should be at host time t (mm, plate): the followed path's point, else the target."""
