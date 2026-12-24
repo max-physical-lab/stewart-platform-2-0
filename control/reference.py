@@ -1,125 +1,127 @@
-"""The Balance reference: a path r(t) the ball should follow on the plate (mm), with the feedforward the law needs (control/balancer.py
-set_reference).
+"""A path the ball is to follow on the plate: where it is to be, its speed and its acceleration at any time, which is all the law needs of it
+(control/balancer.py set_path).
 
-A path starts at rest on the plate's centre and grows to its full size over `ramp` s by the septic smoother-step S(x) (below): S and its first
-two derivatives vanish at both ends of the ramp, so r⃛ (the feedforward w) is continuous from the start to the steady path: no jump in
-speed, accel or jerk a ball at rest is asked for.
-After the ramp it is periodic with period `period` s, θ = 2π·τ/period:
-    circle:  R·(cos θ, sin θ)
-    figure8: R·(sin θ, ½·sin 2θ)            (the lemniscate of Gerono)
-`at(τ)` gives (r, ṙ, r̈, r⃛) (mm, mm/s, mm/s², mm/s³): the law's feedforward (the path's acceleration through the tilt model, its jerk for `check`). `check` holds the path to the plate's own limits: |r| within reach, |r̈| within the tilt cap a_cap
-(the plate cannot give a ball more: control/balancer.py a_cap), |r⃛| within the tilt-rate cap w_cap, and |r⁗| within the law's bound on the
-tilt's acceleration (control/balancer.py Balancer.dw), so the reference is one the plate can follow, not one the law's limits would have to cut."""
+A `Path` is a closed curve gone round once every `lap` s, a sum of turning vectors: z(t) = Σ (x, y)ₖ turned by k·2π·t/lap (a Fourier series: any smooth
+closed curve is one), so its speed and acceleration are exact. `path` makes one of the SHAPES, `size` mm at its farthest from the centre:
+
+    circle     (cos θ, sin θ)
+    figure8    (sin θ, ½·sin 2θ), the lemniscate of Gerono
+    irregular  vectors of up to TURNS turns a lap either way round, drawn from a seed
+
+It starts and ends at rest on the centre: over its first `ramp` s the curve grows from nothing by the septic smoother-step S(x) = 35x⁴ − 84x⁵ + 70x⁶ − 20x⁷,
+whose first three derivatives vanish at both ends, and over its last `ramp` s it shrinks so again. The plate's tilt and tilt rate are made of the
+path's second and third derivative, so nothing asked of the plate steps.
+
+`check` holds a path to what the plate can give, before the ball is sent along it."""
 
 from __future__ import annotations
 
+import cmath
 import math
+import random
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
-SHAPES = ("circle", "figure8")
-GRID = (
-    1e-3  # s: the step the limits are sampled at (the path is smooth: its derivatives vary over a period, not a step)
-)
+TURNS = 4
+GRID_S = 2e-3  # s between the samples `check` takes (a path's own times are tenths of a second)
 
 
 class Infeasible(ValueError):
-    """A path the plate cannot follow (`check`): the reference is refused, nothing is run."""
+    """A path the plate cannot give the ball (`check`)."""
 
 
 @dataclass(frozen=True)
 class Path:
-    shape: str  # SHAPES
-    radius: float  # mm: the full size R
-    period: float  # s: one turn of the shape
-    ramp: float  # s: the min-jerk growth from the centre to the full size
+    terms: tuple[tuple[int, float, float], ...]  # (turns a lap, x, y): the vectors, mm
+    lap: float  # s
+    ramp: float  # s it takes to grow, and to shrink
+    duration: float  # s
+    target = None  # (a way to a point has one, control/pointplan.py: a path's end is not what it is for)
+    thrown = False
 
     def __post_init__(self) -> None:
-        if self.shape not in SHAPES:
-            raise ValueError(f"shape {self.shape!r}: one of {', '.join(SHAPES)}")
-        for name in ("radius", "period", "ramp"):
-            v = getattr(self, name)
-            if not (math.isfinite(v) and v > 0):
-                raise ValueError(f"{name} {v!r}: a positive number")
-
-    def at(self, tau: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        """(r, ṙ, r̈, r⃛) at τ s from the path's start (τ ≤ 0: at rest on the centre). Arrays of two, mm, mm/s, mm/s², mm/s³."""
-        w = 2 * math.pi / self.period
-        s, s1, s2, s3 = _envelope(tau, self.ramp)
-        g0, g1, g2, g3 = _SHAPE[self.shape](w * tau)  # unit-radius derivatives in θ; p^(k) = R·ωᵏ·gₖ
-        R = self.radius
-        p0, p1, p2, p3 = R * g0, R * w * g1, R * w * w * g2, R * w**3 * g3
-        return s * p0, s1 * p0 + s * p1, s2 * p0 + 2 * s1 * p1 + s * p2, s3 * p0 + 3 * s2 * p1 + 3 * s1 * p2 + s * p3
-
-
-def _envelope(tau: float, ramp: float) -> tuple[float, float, float, float]:
-    """The growth s(τ) = S(x), x = τ/ramp, S = 35x⁴ − 84x⁵ + 70x⁶ − 20x⁷ (S(0)=0, S(1)=1; S′ = 140x³(1−x)³, S″ = 420x²(1−x)²(1−2x),
-    S‴ = 840x(1−x)(1−5x+5x²): all three zero at both ends), and its first three τ-derivatives; 0 before, 1 after the ramp. (The
-    5th-order min-jerk u = 10x³−15x⁴+6x⁵ is not enough: u‴(1) = 60, a step in r⃛ where the ramp ends.)"""
-    x = tau / ramp
-    if x <= 0.0:
-        return 0.0, 0.0, 0.0, 0.0
-    if x >= 1.0:
-        return 1.0, 0.0, 0.0, 0.0
-    x2 = x * x
-    return (
-        x2 * x2 * (35 - 84 * x + 70 * x2 - 20 * x * x2),
-        140 * x**3 * (1 - x) ** 3 / ramp,
-        420 * x2 * (1 - x) ** 2 * (1 - 2 * x) / ramp**2,
-        840 * x * (1 - x) * (1 - 5 * x + 5 * x2) / ramp**3,
-    )
-
-
-def _circle(th: float):
-    c, s = math.cos(th), math.sin(th)
-    return np.array([c, s]), np.array([-s, c]), np.array([-c, -s]), np.array([s, -c])
-
-
-def _figure8(th: float):
-    s, c, s2, c2 = math.sin(th), math.cos(th), math.sin(2 * th), math.cos(2 * th)
-    return np.array([s, 0.5 * s2]), np.array([c, c2]), np.array([-s, -2 * s2]), np.array([-c, -4 * c2])
-
-
-_SHAPE = {"circle": _circle, "figure8": _figure8}
-
-
-def sample(path: Path, horizon: float | None = None) -> dict[str, np.ndarray]:
-    """The path sampled every GRID s from its start to `horizon` s (default: the ramp and one period, which is all of its shape: periodic after
-    the ramp): t, r, ṙ, r̈, r⃛ and r⁗ (the rate of r⃛, by differences), (n, 2) and (n,) arrays."""
-    T = path.ramp + path.period if horizon is None else horizon
-    t = np.arange(0.0, T + GRID / 2, GRID)
-    out = [path.at(float(x)) for x in t]
-    r, v, a, j = (np.array([o[i] for o in out]) for i in range(4))
-    return {"t": t, "r": r, "v": v, "a": a, "j": j, "jd": np.gradient(j, GRID, axis=0)}
-
-
-def peaks(path: Path) -> dict[str, float]:
-    """The largest |r|, |ṙ|, |r̈|, |r⃛| and |r⁗| over the whole path (mm, mm/s, mm/s², mm/s³, mm/s⁴)."""
-    s = sample(path)
-    return {
-        key: _peak(s[name])
-        for key, name in (("reach", "r"), ("speed", "v"), ("accel", "a"), ("jerk", "j"), ("jerk_rate", "jd"))
-    }
-
-
-def _peak(x: np.ndarray) -> float:
-    """The largest norm of the (n, 2) rows of x (mm, mm/s, …)."""
-    return float(np.hypot(x[:, 0], x[:, 1]).max())
-
-
-def check(path: Path, a_cap: float, w_cap: float, dw: float = math.inf, reach: float | None = None) -> dict[str, float]:
-    """`peaks` held to the plate's limits: |r̈| ≤ a_cap (mm/s²), |r⃛| ≤ w_cap (mm/s³), |r⁗| ≤ dw (mm/s⁴, inf: unbound), |r| ≤ reach (mm, None:
-    unbound). Infeasible naming the first limit it breaks, with its numbers; the peaks otherwise."""
-    p = peaks(path)
-    for key, cap, unit, what in (
-        ("accel", a_cap, "mm/s²", "the tilt cap a_cap"),
-        ("jerk", w_cap, "mm/s³", "the tilt-rate cap w_cap"),
-        ("jerk_rate", dw, "mm/s⁴", "the law's tilt-acceleration bound dw"),
-        ("reach", math.inf if reach is None else reach, "mm", "the reach"),
-    ):
-        if p[key] > cap:
-            raise Infeasible(
-                f"{path.shape} R {path.radius:g} mm, period {path.period:g} s: peak {key} {p[key]:.4g} {unit} > {cap:.4g} ({what})"
+        if not (self.terms and all(map(math.isfinite, (*sum(self.terms, ()), self.lap, self.ramp, self.duration)))):
+            raise ValueError(f"path {self}: finite numbers")
+        if not (self.lap > 0 and 0 < 2 * self.ramp <= self.duration):
+            raise ValueError(
+                f"lap {self.lap:g} s, ramp {self.ramp:g} s of {self.duration:g} s: want lap > 0, 0 < ramp <= half of it all"
             )
-    return p
+
+    @cached_property
+    def _turning(self) -> tuple[NDArray[np.complex128], NDArray[np.complex128]]:
+        """(n,) i·ω of each vector, and (n, 3) the vector and its first two derivatives where it starts."""
+        k, x, y = np.array(self.terms, float).T
+        iw = 2j * math.pi * k / self.lap
+        return iw, (x + 1j * y)[:, None] * iw[:, None] ** (0, 1, 2)
+
+    def at(self, tau: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+        """(r, ṙ, r̈) at τ s from the path's start: mm, mm/s, mm/s², (…, 2) for τ of any shape; at rest on the centre before the start and after the end."""
+        t = np.minimum(np.maximum(tau, 0.0), self.duration)
+        iw, d = self._turning
+        z = np.exp(np.multiply.outer(t, iw)) @ d
+        p, v, a = z[..., 0], z[..., 1], z[..., 2]
+        left = self.duration - t
+        x = np.minimum(np.minimum(t, left) / self.ramp, 1.0)
+        x3, y = x * x * x, 1 - x
+        s = x3 * x * (35 - 84 * x + 70 * x * x - 20 * x3)
+        ds = np.copysign(140.0, left - t) * x3 * y * y * y / self.ramp
+        dds = 420 * x * x * y * y * (1 - 2 * x) / self.ramp**2
+        return _plane(s * p), _plane(ds * p + s * v), _plane(dds * p + 2 * ds * v + s * a)
+
+
+def _plane(z: NDArray[np.complex128]) -> NDArray[np.float64]:
+    """x + iy as (…, 2)."""
+    return np.asarray(z)[..., None].view(np.float64)
+
+
+def _circle(seed: int) -> dict[int, complex]:
+    return {1: 1.0}
+
+
+def _figure8(seed: int) -> dict[int, complex]:
+    return {1: -0.5j, -1: 0.5j, 2: 0.25, -2: -0.25}
+
+
+def _irregular(seed: int) -> dict[int, complex]:
+    rng = random.Random(seed)
+    turns = [k for n in range(1, TURNS + 1) for k in (n, -n)]
+    out = {k: complex(rng.gauss(0, 1), rng.gauss(0, 1)) / math.sqrt(abs(k)) for k in turns}
+    laps = np.arange(2000) / 2000
+    far = float(np.abs(sum(c * np.exp(2j * math.pi * k * laps) for k, c in out.items())).max())
+    return {k: c / far for k, c in out.items()}
+
+
+SHAPES = {"circle": _circle, "figure8": _figure8, "irregular": _irregular}
+
+
+def path(shape: str, size: float, lap: float, ramp: float, duration: float, seed: int = 0, turn: float = 0.0) -> Path:
+    """The `shape` (SHAPES; `irregular`: the one `seed` draws), `size` mm at its farthest from the centre, the whole of it turned by `turn` rad. ValueError:
+    no such shape, or times that make no path."""
+    if shape not in SHAPES:
+        raise ValueError(f"shape {shape!r}: one of {', '.join(SHAPES)}")
+    by = cmath.rect(size, turn)
+    # (to 0.1 µm: the libraries of two machines differ in the last bit, and a path is the same on both)
+    terms = tuple((k, round((by * c).real, 4), round((by * c).imag, 4)) for k, c in SHAPES[shape](seed).items())
+    return Path(terms, lap, ramp, duration)
+
+
+def check(p: Path, a_cap: float, w_cap: float, dw: float = math.inf, reach: float = math.inf) -> dict[str, float]:
+    """The most the path asks: `reach` mm from the centre, `speed` mm/s, `accel` mm/s² (the tilt), `jerk` mm/s³ (its rate), `jerk_rate` mm/s⁴. Infeasible,
+    with the numbers, where that is more than the plate gives: `reach`, `a_cap`, `w_cap` and `dw` in turn."""
+    t = np.arange(0.0, p.duration + GRID_S, GRID_S)
+    r, v, a = p.at(t)
+    j = np.gradient(a, GRID_S, axis=0)
+    asks = {"reach": r, "speed": v, "accel": a, "jerk": j, "jerk_rate": np.gradient(j, GRID_S, axis=0)}
+    most = {name: float(np.hypot(*x.T).max()) for name, x in asks.items()}
+    for name, cap, unit, what in (
+        ("reach", reach, "mm", "from the centre, past the reach"),
+        ("accel", a_cap, "mm/s²", "of acceleration, more than the tilt cap gives"),
+        ("jerk", w_cap, "mm/s³", "of jerk, more than the plate's tilt rate gives"),
+        ("jerk_rate", dw, "mm/s⁴", "of jerk rate, more than the plate's tilt acceleration gives"),
+    ):
+        if most[name] > cap:
+            raise Infeasible(f"the path asks {most[name]:.4g} {unit} {what} ({cap:.4g})")
+    return most
