@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+KILLED  a dead stream is not let go by a look that is over  <- FAILED tests/test_camera_hold.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run
+KILLED  the fault of a held camera is kept after its hold  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  a held camera has no fault  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  dead is not said  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the mode goes on when the camera is lost  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  any mode is stopped, not only one on the frames  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the mode is stopped only the first time  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the loss is not in the log  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the wait does not look at the fault  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the wait does not look at a refused open  <- FAILED tests/test_camera_hold.py::test_a_camera_that_is_gone_says_why_at_each_try[True]
+KILLED  the first error of an open camera is not kept  <- FAILED tests/test_realsensor.py::test_a_read_that_raises_is_the_fault_kept_and_not_read_again
+KILLED  a run's hold opens a new stream over its broken one  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the stream opens itself again when it breaks  <- FAILED tests/test_camera_hold.py::test_a_camd_that_goes_while_held_is_the_cameras_fault
+KILLED  the last release keeps the error  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  a start does not wait for its camera  <- FAILED tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after
+KILLED  the readiness says no reason  <- FAILED tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason
+KILLED  the refusal says no reason  <- FAILED tests/test_modegate.py::test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so
+KILLED  the report's mode is the lost balance  <- ERROR tests/test_real_camera_fault_emu.py::test_frames_arrive_on_the_tick_from_the_emulators_camera
