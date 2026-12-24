@@ -10,10 +10,17 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.conn import RtRpcRefused
 from host.rtclient.machine import RtMachine
+from host.rtclient.protocol import resume_params
 from kin.crank import CrankIK
 from kin.tilt import TiltCone
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named
+
+
+def test_the_cone_is_told_as_it_is_certified() -> None:
+    cone = TiltCone(np.array([1.0, 2.0, 32.5, 0, 0, 0]), np.array([3.0, 4.0, 94.925]), 21.2)
+    told = {"home": [1.0, 2.0, 32.5], "pivot": [3.0, 4.0, 94.925], "cap_deg": 21.2}
+    assert resume_params(cone) == {"cone": told} and resume_params(None) is None
 
 
 def test_the_daemon_takes_a_new_motion_s_cone_and_refuses_what_is_none() -> None:

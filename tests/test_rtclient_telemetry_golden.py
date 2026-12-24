@@ -96,7 +96,8 @@ def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_
 
 def test_the_golden_names_the_protocol_the_host_speaks():
     """The Rust side asserts the same name against its `PROTOCOL` (telemetry_golden.rs): a layout change that forgets the version fails one."""
-    assert PROTOCOL in GOLDEN["_"]
+    # (the last version it names: the ones before are the layout's history)
+    assert re.findall(r"sp2\.rt/\d+", GOLDEN["_"])[-1] == PROTOCOL
 
 
 def test_the_stats_of_a_machine_with_no_telemetry_are_none_and_never_zero():

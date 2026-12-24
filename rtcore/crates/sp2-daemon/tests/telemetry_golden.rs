@@ -145,5 +145,8 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
 fn the_golden_names_the_protocol_the_daemon_speaks() {
     let doc: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");
     let said = doc["_"].as_str().expect("a description");
-    assert!(said.contains(PROTOCOL), "{said:?} does not name {PROTOCOL}");
+    // the last version it names (the ones before are the layout's history)
+    let last = said.rfind("sp2.rt/").map(|i| &said[i..]);
+    let last = last.and_then(|s| s.split_whitespace().next());
+    assert_eq!(last, Some(PROTOCOL), "{said:?}");
 }

@@ -15,7 +15,8 @@ from tests.livestub import live_stub, session_stub
 from host.session.modegate import Snapshot
 from host.served.realmodes import Plan, Request
 
-CTX = SimpleNamespace(level=np.zeros(6))  # (the mode context these paths read: host/session/modectx.py)
+# (the mode context these paths read: host/session/modectx.py)
+CTX = SimpleNamespace(level=np.zeros(6), base=stream_home())
 
 
 class Call(CallFuture):

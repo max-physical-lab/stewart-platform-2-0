@@ -11,7 +11,7 @@ import pytest
 
 from host.served import realmodes
 from host.served.realsensor import RealSensor
-from tests.certify_support import TWIN_RIG, balance_live
+from tests.certify_support import CTX, TWIN_RIG, balance_live
 
 
 def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeypatch):
@@ -21,6 +21,9 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert [c[0] for c in worker.calls] == ["plan_home"], "the way home is the worker's"
     assert worker.calls[0][1][3] is TWIN_RIG, "planned and judged on the twin's rig (its args: start, home, rate, rig)"
+    assert worker.calls[0][1][1] is CTX.base, (
+        "the way home ends where the Balance works: home made level, on the certified cone"
+    )
     assert {f["kind"] for f in frames} == {"balance"} and {f["mode"] for f in frames} == {"balance"}
     assert live.planning is None and s.host.mode is not None and s.host.mode[0] == "built"
 
