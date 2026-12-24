@@ -39,9 +39,9 @@ def _status(j: jobs.Journal, job: str) -> str:
     return j.record(job)["status"]
 
 
-def _id(go: Go) -> str:
-    assert go.job is not None
-    return go.job
+def _id(of: Go | jobs.JobRefused) -> str:
+    assert of.job is not None
+    return of.job
 
 
 def _mover(monkeypatch, tmp_path, drive):
@@ -116,7 +116,7 @@ def test_an_intent_the_journal_cannot_save_refuses_the_move_before_its_install_n
     assert "job journal" in str(e.value) and str(tmp_path / "file" / "jobs.jsonl") in str(e.value)
     refusal = verbs.refusal({"type": "move"}, str(e.value), 1, "real")
     assert refusal["code"] == "journal_unsaved" and "nothing was sent" in refusal["message"]
-    record = live.jobs.record(e.value.job)
+    record = live.jobs.record(_id(e.value))
     assert record["status"] == "not_sent" and all("unsaved" in r for r in record["evidence"])
     assert not [m for m in told if m["type"] == "planned"]
 
@@ -160,7 +160,7 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
         assert time.monotonic() < deadline, "the late rows were never written"
         time.sleep(0.01)
     assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "refused"]
-    assert _status(jobs.Journal(tmp_path / "jobs.jsonl"), e.value.job) == "not_sent"  # (a restart reads it so too)
+    assert _status(jobs.Journal(tmp_path / "jobs.jsonl"), _id(e.value)) == "not_sent"  # (a restart reads it so too)
 
 
 @pytest.mark.parametrize(
@@ -179,7 +179,7 @@ def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_mov
     monkeypatch.setattr(calhist, "append_log", append)
     with pytest.raises(jobs.JobRefused, match=f"^not run: superseded by {why}$") as e:
         _move(live)
-    record = live.jobs.record(e.value.job)
+    record = live.jobs.record(_id(e.value))
     assert (record["status"], record["reason"]) == ("not_sent", f"not run: superseded by {why}")
     assert not told and live.planning is None
 
