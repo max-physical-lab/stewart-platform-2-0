@@ -456,6 +456,7 @@ class Camd:
                 else None,
                 "sha": sha,
                 "wrong_release": paths.wrong_release(),  # (read each time: a deploy moves the link under a running camd)
+                "priority": threadqos.priority(),  # the asked thread's, as every thread's of camd's own (37; 31: core/threadqos.py's warning)
             }
 
     def detections(self, since: int | None = None, wait: float = 0.0, watch: bool = True) -> dict:

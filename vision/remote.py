@@ -119,16 +119,18 @@ class RemoteSensor:
             ok = json.loads(rd.readline() or b"{}")
             if ok.get("op") != "ok":
                 raise RuntimeError(f"camd refused the subscription: {ok.get('why', ok)}")
+            info = ok["info"]
             sock.settimeout(self.dead_after)  # no line for this long: the camera is gone
         except BaseException:
             sock.close()
             raise
         with self.lock:
+            self.opening = False  # (in one section with what came of it: the next holder has it, or opens one)
             if self.stopped or self.wants == 0:  # (let go while it opened)
                 sock.close()
                 return
             self.gen += 1
-            self.sock, self.rd, self.info, self.flowing = sock, rd, ok["info"], False
+            self.sock, self.rd, self.info, self.flowing = sock, rd, info, False
             self.t_open, self.timing = t0, {"ok_s": round(time.monotonic() - t0, 3)}
             self.n["opened"] += 1
             self.thread = threading.Thread(
@@ -150,34 +152,26 @@ class RemoteSensor:
     def _open(self) -> None:
         try:
             self._connect()
-        except (OSError, RuntimeError, ValueError) as e:
+        except Exception as e:  # noqa: BLE001 the holder's to read, whatever it is: unsaid, the phase would stay "opening"
             with self.lock:
-                self.open_error = f"{type(e).__name__}: {e}"
-        finally:
-            with self.lock:
-                self.opening = False
+                self.opening, self.open_error = False, f"{type(e).__name__}: {e}"
 
     def release(self) -> None:
         """A holder lets go; the last one's unsubscribes (camd takes the camera back to the board profile). Never waits."""
         with self.lock:
             self.wants = max(0, self.wants - 1)
-            if self.wants:
-                return
-        self._drop()
+            sock = None if self.wants else self._leave()
+        _close(sock)
 
-    def _drop(self) -> None:
-        """The connection closed and what came on it forgotten (its reader, an older generation, is told nothing)."""
-        with self.lock:
-            self.gen += 1
-            sock, self.sock, self.rd, self.flowing = self.sock, None, None, False
-            self.queue.clear()
-            self.anchor, self.last_t, self.error = Anchor(), -np.inf, None
-        if sock is not None:
-            try:
-                sock.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-            sock.close()
+    def _leave(self) -> socket.socket | None:
+        """The connection given up and what came on it forgotten (its reader, an older generation, is told nothing) -> its
+        socket, to be closed once the lock is let go. Under self.lock, in the section that decided it: a holder that came in
+        between would count on a connection about to be closed."""
+        self.gen += 1
+        sock, self.sock, self.rd, self.flowing = self.sock, None, None, False
+        self.queue.clear()
+        self.anchor, self.last_t, self.error = Anchor(), -np.inf, None
+        return sock
 
     def _run(self, gen: int, sock: socket.socket, rd) -> None:
         """The reader of connection `gen`: once it is not the current one (released, stopped) it says nothing."""
@@ -270,8 +264,8 @@ class RemoteSensor:
         """The session's end: unsubscribed for good (a later acquire is refused)."""
         with self.lock:
             self.stopped = True
-            thread = self.thread
-        self._drop()
+            thread, sock = self.thread, self._leave()
+        _close(sock)
         if thread is not None and thread.is_alive() and threading.current_thread() is not thread:
             thread.join(2.0)
 
@@ -301,6 +295,16 @@ class RemoteSensor:
                 "lat_ms": {"p50": _pct(lat, 50), "p99": _pct(lat, 99), "max": _pct(lat, 100)},
                 "error": self.error,
             }
+
+
+def _close(sock: socket.socket | None) -> None:
+    if sock is None:
+        return
+    try:
+        sock.shutdown(socket.SHUT_RDWR)  # (its reader may be blocked in a read)
+    except OSError:
+        pass
+    sock.close()
 
 
 def _pct(a: np.ndarray, p: float) -> float | None:

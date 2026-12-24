@@ -49,16 +49,23 @@ def measured_plate(host: Any) -> tuple | None:
 
 
 def poll_sensor(runner: Any, sensor: Any) -> None:
-    """Poll `sensor` into `runner.host`, and stop a mode that drives on its frames once it is dead (RtRunner's tick calls it)."""
+    """Poll `sensor` into `runner.host` (RtRunner's tick calls it). A camera that has stopped: the mode that drives on its frames is stopped, the log
+    says why (for each such mode, and once with none), and the readers let go of it: a look that is over keeps no broken subscription open."""
     frames = sensor.poll()
     for f in frames:
         runner.host.frame(f)
     if runner.host.setpoint is not None:
         sensor.look(frames, lambda: measured_plate(runner.host))
-    if (why := sensor.fault) is not None and runner.host.mode is not None and runner.host.mode.frame is not None:
+    if (why := sensor.fault) is None:
+        if frames:
+            sensor.told = None
+        return
+    if drives := runner.host.mode is not None and runner.host.mode.frame is not None:
         runner.host.mode = stop_mode(runner.host)
-        if runner.log is not None:
-            runner.log.add("camera_fault", why=why)
+    if runner.log is not None and (drives or why != sensor.told):
+        runner.log.add("camera_fault", why=why)
+    sensor.told = why
+    sensor.unlinger()
 
 
 @runtime_checkable
@@ -118,6 +125,7 @@ class RealSensor:
         ] = ()  # the room's spots told to the sensor (look): a hub-side re-read leaves them out too (#1170)
         self.radius = radius_mm
         self.broke: str | None = None  # the first error of a camera that is always open
+        self.told: str | None = None  # why the camera stopped, as the tick last found it, until its next frame
         self.frames = 0
         self.lock, self.runs = (
             threading.Lock(),
@@ -205,7 +213,6 @@ class RealSensor:
     def poll(self) -> list[Frame]:
         """The frames in since the last poll (the tick's). A read that raises is the camera's fault: [] for as long as it stands."""
         if self.fault is not None:
-            self.unlinger()  # (a look that is over keeps no broken subscription open: the next one opens anew)
             return []
         try:
             frames = self.sensor.update()
