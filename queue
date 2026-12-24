@@ -1,3 +1,4 @@
+t1226d-lint cmd train-1226 t1226d-lint BASE=d0b880a6e9f50f8328cb68d7b829f4394298b95b npm run lint
 path-lint5 cmd path-ladder path-lint5 npm run lint > $OUT/lint.txt 2>&1
 path-core5 cmd path-ladder path-core5 bad=0; export SP2_NO_JOBDESK=cloud; for f in test_balance_reference test_pointplan test_balltests test_balljudge test_ballplay test_ballrun test_ball_ladder test_pathlimits test_balltest_emu test_balance_ending_emu test_verbs test_repo_rules test_balance_target; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; rc=$?; echo "$f rc $rc $(tail -3 $OUT/$f.txt | cut -c1-200)"; [ $rc = 0 ] || bad=1; done; exit $bad
 path-lmut3 cmd cloud/path-ladder-check path-lmut3 sh review-scripts/ladder/mutants.sh $OUT
