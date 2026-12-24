@@ -366,7 +366,8 @@ def can_all(
 ) -> dict[str, dict[str, object]]:
     """Every action's verdict now, for the pages (frame.power_can; host/session/hostframe.py encodes it as codes). While a turn wait holds
     (`waiting`, `back`: its heartbeat report), the wait's refusal is the verdict (wait_refusal, the predicate Session.power_rules raises):
-    the page offers nothing the hub will refuse. Release and Stop are never refused by the wait and stay offered."""
+    the page offers nothing the hub will refuse. Release and Stop are never refused by the wait and stay offered. Reboot is judged leg by
+    leg (_reboot_can): ok only with a leg in `legs`."""
     waiting = effective_waiting(v, waiting)
     out: dict[str, dict[str, object]] = {}
     for a in ("enable", "release", "clear"):
@@ -381,16 +382,26 @@ def can_all(
 def _reboot_can(
     v: View, c: Ctx, waiting: WaitingLike | None, back: tuple[int, ...] | None
 ) -> tuple[Verdict, list[int]]:
-    """(reboot's verdict now, the legs it takes): reboot_legs less each leg the wait refuses (`waiting` as effective_waiting gives it).
-    can_all's reboot entry and next_steps' reboots both come from here, so `next` never names a leg the can-list leaves out."""
-    r = verdict("reboot", v, Ctx(c.kind, leg=0))
-    legs = reboot_legs(v) if r.ok or r.code == "needs_leg" else []
-    if waiting is not None:
-        legs = [i for i in legs if wait_refusal("reboot", waiting, leg=i, back=back, reads_all=v.reads_all) is None]
-        if legs:
-            r = Verdict(True, "ok")
-        else:
-            r = wait_refusal("reboot", waiting, leg=0, back=back, reads_all=v.reads_all) or r
-    elif r.ok and not legs:
+    """(reboot's verdict now, the legs it offers): each leg a reboot would take (reboot_legs) that the hub takes (_reboot_refusal, `waiting` as
+    effective_waiting gives it). Ok iff a leg is offered; with none offered, the first such leg's refusal; with no such leg, the rules' own
+    refusal, else nothing_to_reboot (the wait is not what stands in the way). can_all's reboot entry and next_steps' reboots both come from
+    here, so `next` never names a leg the can-list leaves out."""
+    refusals = {i: _reboot_refusal(v, c, waiting, back, i) for i in reboot_legs(v)}
+    if offered := [i for i, r in refusals.items() if r is None]:
+        return Verdict(True, "ok"), offered
+    if refused := [r for r in refusals.values() if r is not None]:
+        return refused[0], []
+    r = verdict("reboot", v, Ctx(c.kind))
+    if r.code == "needs_leg":  # every rule but the leg lets it go
         r = _no("nothing_to_reboot", "reboot: no leg is disabled with an unknown crank angle")
-    return r, legs
+    return r, []
+
+
+def _reboot_refusal(
+    v: View, c: Ctx, waiting: WaitingLike | None, back: tuple[int, ...] | None, leg: int
+) -> Verdict | None:
+    """The hub's refusal of `power reboot <leg>` in Session.power_rules' order (the wait's, then the rules'); None: it goes."""
+    r = wait_refusal("reboot", waiting, leg=leg, back=back, reads_all=v.reads_all) or verdict(
+        "reboot", v, Ctx(c.kind, leg=leg)
+    )
+    return None if r.ok else r
