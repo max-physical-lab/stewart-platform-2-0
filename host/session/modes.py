@@ -62,6 +62,7 @@ END_V = (
 class Balance:
     label = "balance"  # the session mode it is (host/contract/modereg.py)
     ending = levelling = levelled = False  # `end` was called; the plate goes to rest; it is there
+    left = False  # it ends because its page left, not because its time was up (host/served/realhold.py)
 
     def __init__(
         self,
