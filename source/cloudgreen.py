@@ -15,7 +15,8 @@ and what tools/ship.sh asks:
     uv run python -m source.cloudgreen left <branch> <test files>     those with no green verdict (source/cloudverdict.py) and those that what
                                                                       changed since the tested commit reaches; of the others the tests that
                                                                       the machine skipped, as <file>::<test>
-    uv run python -m source.cloudgreen lint <branch>                  exit 0 when the push gate ran green on these commits
+    uv run python -m source.cloudgreen lint <branch> [--tree]         exit 0 when the push gate ran green on these commits (--tree: and on
+                                                                      the very tree of HEAD, so on its derived files and its format)
     uv run python -m source.cloudgreen note <branch> <test files>     keeps, in this repository only, what ship itself ran green
 
 On a cloud machine tools/cloud-runner.sh runs these, on the branch's commit:
@@ -146,7 +147,7 @@ def planned(branch: str, seen: dict[str, dict], machines: int) -> list[list[Part
     """The shares of what nothing has judged yet at HEAD; none when all of it is green."""
     dealt = shares(parts(left(branch, reached(), cloud=True), seen, machines), machines)
     found = lint_verdict(branch)
-    if found is None or is_red(found):
+    if found is None or is_red(found[1]):
         dealt = dealt or [[]]
         dealt[min(machines, len(dealt)) - 1].insert(0, lint_part(seen))  # at the start, not beside the longest part
     return dealt
@@ -258,16 +259,14 @@ def broken(branch: str, log: Path) -> int:
     return 0 if push(said, ref(branch, commit, "broken" + re.sub(r"\W", "", machine()))) else 1
 
 
-def lint(branch: str) -> int:
-    found = lint_verdict(branch)
-    if found is None or is_red(found):
-        print(
-            f"cloudgreen: the push gate {'is red' if found else 'has not run'} on these commits in the cloud",
-            file=sys.stderr,
-        )
-        return 1
-    print(f"cloudgreen: the push gate ran green on these commits in the cloud ({found['s']} s)", file=sys.stderr)
-    return 0
+def lint(branch: str, tree: bool) -> int:
+    found, on = lint_verdict(branch), "on these commits"
+    if found and tree:
+        same = not git("diff", "--name-only", found[0], "HEAD")
+        found, on = found if same else None, "on this very tree"
+    state = "has not run" if found is None else "is red" if is_red(found[1]) else "ran green"
+    print(f"cloudgreen: the push gate {state} {on} in the cloud", file=sys.stderr)
+    return 0 if state == "ran green" else 1
 
 
 def main(argv: list[str]) -> int:
@@ -285,6 +284,7 @@ def main(argv: list[str]) -> int:
         verbs[v].add_argument("tests", nargs="*")
     for v in ("work", "run"):
         verbs[v].add_argument("-j", type=int, default=CORES)
+    verbs["lint"].add_argument("--tree", action="store_true")
     verbs["work"].add_argument("--again", type=Path, required=True)
     verbs["run"].add_argument("--shard", default="1/1")
     verbs["broken"].add_argument("log", type=Path)
@@ -305,7 +305,7 @@ def main(argv: list[str]) -> int:
     return {
         "ask": lambda: ask(a.branch, a.machines),
         "status": lambda: status(a.branch),
-        "lint": lambda: lint(a.branch),
+        "lint": lambda: lint(a.branch, a.tree),
         "work": lambda: work(a.branch, clean(), a.j, a.again),
         "run": lambda: one_shot(a.branch, a.shard, a.j),
         "broken": lambda: broken(a.branch, a.log),
