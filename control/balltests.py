@@ -56,12 +56,23 @@ class Pushes:
 @dataclass(frozen=True)
 class Follow:
     """A level of F: a path of `shape` (control/reference.py SHAPES; `irregular`: the one `drawn` draws), `size` mm at its farthest from the centre, gone
-    round once every `lap` s. The run's seed turns it about the centre."""
+    round once every `lap` s. The run's seed turns it about the centre. On the way, every HANDLE_EVERY_S, the ball is handled as `do` says, each time
+    over `over` s (the shorter, the sharper):
+
+        back    it goes back the way it came
+        stop    it stops where it is for REST_ON_WAY_S
+        change  it goes over to the next of the curves `to`, round and round
+        push    it is pushed off its path at `speed` mm/s, on a bearing the seed draws
+    """
 
     shape: str
     size: float
     lap: float
     drawn: int = 0
+    do: str = ""
+    over: float = 0.0
+    to: tuple[Follow, ...] = ()
+    speed: float = 0.0
 
 
 ARRIVE_S, ARRIVE_MM = 1.5, 10.0  # G: a point is reached within this long, and kept, to this distance
@@ -71,6 +82,8 @@ PUSH_FROM_MM = 90.0  # its run-up: from a point this far before CENTRE (at 300 m
 PUSH_AT_S = 1.8  # s from the order to that point to the push
 PUSH_WAIT_S = 0.6  # s the push then waits for the ball to rest there
 RAMP_S = 3.0  # s in which F's path grows from the centre to its size, and shrinks back to it at the end
+HANDLE_EVERY_S = 4.0  # F: s from one handling of the ball to the next: four in a run
+REST_ON_WAY_S = 1.5  # F: s from the stop to the start again
 OFF_MM = (15.0, 40.0)  # F: the ball's distance from where it is to be, in the whole program: rms and largest
 
 LEVELS: dict[str, tuple[Goals | Pushes | Follow, ...]] = {
@@ -83,13 +96,31 @@ LEVELS: dict[str, tuple[Goals | Pushes | Follow, ...]] = {
         Goals((200.0, 200.0), 0.45),  # from one side of the reach to the other
     ),
     "H": tuple(Pushes(v) for v in (50.0, 100.0, 150.0, 200.0, 250.0, 300.0)),
-    "F": (  # each asks the plate for a larger tilt than the one before; the ball's fastest:
+    "F": (  # the first six each ask for more tilt than the one before; the ball's fastest:
         Follow("circle", 40.0, 6.0),  # 42 mm/s
         Follow("circle", 60.0, 4.0),  # 94
         Follow("figure8", 60.0, 4.0),  # 133
         Follow("circle", 60.0, 2.5),  # 151
         Follow("irregular", 80.0, 7.5, drawn=4),  # 184
         Follow("circle", 60.0, 1.8),  # 209
+        Follow("circle", 60.0, 1.5),  # 251, faster
+        Follow("circle", 90.0, 1.9),  # 298, farther out
+        Follow(
+            "circle",
+            80.0,
+            2.4,
+            do="change",
+            over=1.2,
+            to=(Follow("figure8", 80.0, 3.2), Follow("irregular", 80.0, 7.5, drawn=4), Follow("circle", 80.0, 2.4)),
+        ),
+        Follow("circle", 80.0, 2.5, do="stop", over=0.8),
+        Follow("circle", 80.0, 3.0, do="back", over=0.8),
+        Follow("circle", 60.0, 2.5, do="push", over=1.2, speed=150.0),
+        Follow("figure8", 100.0, 2.6),  # 342, all but the fastest the law may turn the plate (evals/pathlimits.py)
+        Follow("circle", 100.0, 1.7),  # 370, as fast as it may
+        Follow("circle", 100.0, 1.6),  # 393, a quarter faster than it may
+        Follow("circle", 100.0, 1.5),  # 419
+        Follow("circle", 100.0, 1.35),  # 465, all but the whole cone
     ),
 }
 TESTS = tuple(f"{mode}{n}" for mode, levels in LEVELS.items() for n in range(1, len(levels) + 1))
@@ -139,11 +170,40 @@ def program(test: str, seed: int) -> Program:
         targets, pushes = _pushes(rng, level.speed)
         return Program(test, seed, SECS, targets, pushes)
     if isinstance(level, Follow):
-        from control.reference import path  # lazy: numpy
-
-        turn = rng.uniform(0, 2 * math.pi)
-        return Program(test, seed, SECS, path=path(level.shape, level.size, level.lap, RAMP_S, SECS, level.drawn, turn))
+        return Program(test, seed, SECS, path=_way(rng, level))
     return Program(test, seed, SECS, _points(rng, level), arrive_s=level.arrive_s)
+
+
+def round_speed(test: str) -> float | None:
+    """mm/s of the ball at a level of F that is a circle gone round and nothing more (None: any other test)."""
+    level = LEVELS[test[0]][int(test[1:]) - 1]
+    if isinstance(level, Follow) and level.shape == "circle" and not level.do:
+        return 2 * math.pi * level.size / level.lap
+    return None
+
+
+def _way(rng: random.Random, level: Follow) -> Path:
+    from control.reference import path  # lazy: numpy
+
+    turn = rng.uniform(0, 2 * math.pi)
+
+    def curve(c: Follow) -> Path:
+        return path(c.shape, c.size, c.lap, RAMP_S, SECS, c.drawn, turn)
+
+    out = curve(level)
+    times = [RAMP_S + HANDLE_EVERY_S * (n + 0.5) for n in range(int((SECS - 2 * RAMP_S) / HANDLE_EVERY_S))]
+    for n, at in enumerate(times if level.do else ()):
+        if level.do == "back":
+            out = out.back(at, level.over)
+        elif level.do == "stop":
+            out = out.stop(at, at + REST_ON_WAY_S, level.over)
+        elif level.do == "change":
+            c = curve(level.to[n % len(level.to)])
+            out = out.change(at, level.over, c.terms, c.lap)
+        else:
+            bearing = rng.uniform(0, 2 * math.pi)
+            out = out.kick(at, level.over, *(round(level.speed * f(bearing), 1) for f in (math.cos, math.sin)))
+    return out
 
 
 def _points(rng: random.Random, level: Goals) -> Rows:
