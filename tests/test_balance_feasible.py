@@ -7,9 +7,12 @@ import pytest
 from control.balancer import Balancer, ControlSpec
 from control.ctlkernel import tilt_pose
 from control.feasible import RINGS, SPOKES, STENCIL, crank_limits
+from control.loopmargin import loop_margin
 from core.angle import DEG
 from core.units import G_MM
 from host.safety.accel import A_PLAN, guard_readings
+from host.served.rtrun import POSE_TTL_S
+from hw.ball import BALLS
 from kin.crank import CrankIK
 from plant.ballbody import pivot
 from plant.plant import Plant
@@ -74,6 +77,18 @@ def test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it(setup):
     )  # (one ring out: never above the disk that holds it)
     with pytest.raises(ValueError, match="share"):
         crank_limits(None, p.home, b.c, b.k, tm, 1.0, A_PLAN, 937.5)
+
+
+@pytest.mark.parametrize("name", sorted(BALLS))
+def test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it(name: str):
+    """In the certified cone the plate follows the newest command (rtcore sp2-core engine/tube.rs `goes_straight`), and one not renewed for POSE_TTL_S
+    has run out: with the law bound to the machine's own crank, the age that ends a balance (host/served/cmdage.py) is out of a live stream's reach."""
+    p = Plant(name)
+    assert p.tilt_cap is not None
+    law = Balancer(BALLS[name].k, pivot(p), p.tilt_cap, lag=0.015)  # (the drives' lag of the REAL laws of 2026-12-24)
+    law.bound(CrankIK(p.rig), p.home, A_PLAN, 937.5)
+    assert law.K is not None
+    assert loop_margin(law.K, law.omega, law.lag).max_command_age_s > 2 * POSE_TTL_S
 
 
 def test_half_again_the_limit_breaks_the_budget(setup):

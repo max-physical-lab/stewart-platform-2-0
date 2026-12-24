@@ -95,6 +95,8 @@ struct Bench {
     t: f64,
     seq: u16,
     q: P,
+    /// The oldest command the plate followed, s.
+    oldest: f64,
 }
 
 impl Bench {
@@ -106,6 +108,7 @@ impl Bench {
             t: 0.0,
             seq: 0,
             q,
+            oldest: 0.0,
         };
         for state in [
             BoardState::Off,
@@ -141,6 +144,7 @@ impl Bench {
         if let Some(sent) = out.send_q {
             self.q = sent;
         }
+        self.oldest = self.oldest.max(out.aim_age_s);
         out
     }
 
@@ -198,7 +202,8 @@ fn lags(path: &[(f64, P)], stream: &[(f64, P)]) -> Vec<f64> {
 }
 
 /// A balance is followed as it is commanded: on two REAL streams the plate stays within 0.1 s of the law's tilt from the first second to the last, and
-/// every pose it is sent to lies on the certified cone. (Aimed along the chain it fell behind by more every second, 0.7 s after seven.)
+/// every pose it is sent to lies on the certified cone. (Aimed along the chain it fell behind by more every second, 0.7 s after seven.) The command
+/// it follows is the newest on every tick: none is older than the stream's longest gap.
 #[test]
 fn a_real_balance_stream_is_followed_without_falling_behind() {
     let tape = Tape::load();
@@ -211,6 +216,15 @@ fn a_real_balance_stream_is_followed_without_falling_behind() {
         assert!(
             late.iter().all(|&s| s <= 0.1),
             "{name}: s behind the stream, by the second: {late:?}"
+        );
+        let gap = stream
+            .windows(2)
+            .map(|w| w[1].0 - w[0].0)
+            .fold(0.0, f64::max);
+        assert!(
+            (DT..=gap + DT + 1e-9).contains(&b.oldest),
+            "{name}: a command {} s old, the stream's longest gap is {gap} s",
+            b.oldest
         );
         assert_eq!((out.tube_exits, out.tube_overflow), (0, 0), "{name}");
         assert_eq!(
