@@ -369,3 +369,4 @@ calm-g4 shard calm-ball 4 4
 hb-d-1 cmd cloud/law-held-b-lab hb-d-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main;gov' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-d-2 cmd cloud/law-held-b-lab hb-d-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'rest;restd' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-d-3 cmd cloud/law-held-b-lab hb-d-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'rest:ec=0;rest:grow=0' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-d-4 cmd cloud/law-held-b-lab hb-d-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'dist;reset' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
