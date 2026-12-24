@@ -50,13 +50,12 @@ impl ControlEngine {
         }
     }
 
-    /// This tick's board state. Where the drives went off, by an emergency stop, a trip or on their own, the stream is over, and its region with it.
+    /// This tick's board state. While the drives are off, by an emergency stop, a trip or on their own, no stream is under way, and no region stands.
     /// (Not told by `was_on`: a read missing for a tick ends no stream.)
     pub(super) fn note_board(&mut self, board: Option<BoardState>) {
-        if self.prev_board == Some(BoardState::On) && board.is_some_and(|b| b != BoardState::On) {
+        if board.is_some_and(|b| b != BoardState::On) {
             self.stream.region = None;
         }
-        self.prev_board = board;
     }
 
     /// One tick toward `target`: the filter is aimed along the tube of what is certified, not at the latest target (`Tube::aim`). Past `expires_at` it

@@ -63,7 +63,6 @@ pub struct ControlEngine {
     sample_reseat: bool,
     /// Sequence number of the last status fed to the encoder.
     fed_seq: Option<u16>,
-    prev_board: Option<BoardState>,
     was_on: bool,
     lost_pose: bool,
     unreachable: bool,
@@ -131,7 +130,6 @@ impl ControlEngine {
             last_stalled: false,
             sample_reseat: false,
             fed_seq: None,
-            prev_board: None,
             was_on: false,
             lost_pose: false,
             unreachable: false,
@@ -309,7 +307,6 @@ impl ControlEngine {
             };
             self.halting = true;
             self.was_on = false;
-            self.prev_board = board;
             self.last_sent = None;
             self.accel.reset();
             self.switch.reset();
@@ -344,7 +341,6 @@ impl ControlEngine {
         }
         if !t.is_finite() || !link_t.is_finite() {
             self.was_on = false;
-            self.prev_board = board;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, relabeled, input.status);
         }
