@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.deploy_harness import DEPLOY, ROOT, shims
+from tests.deploy_harness import DEPLOY, MODES_HOLD, ROOT, shims
 
 SSH = """while [ "$1" = -o ]; do shift 2; done
 shift
@@ -39,7 +39,12 @@ def ship(tmp: Path, entry: Path, ssh: str = SSH, ifconfig: str = ":"):
     env = {**shims(tmp, ssh=ssh, ifconfig=ifconfig), "HOME": str(tmp / "mine"), "FAKE_FELIX": str(tmp / "felix")}
     env.pop("SP2_PRODUCT_CACHE", None)
     return subprocess.run(
-        ["sh", str(DEPLOY / "ship-set.sh"), str(entry)], env=env, capture_output=True, text=True, timeout=60, cwd=ROOT
+        [*MODES_HOLD, "sh", str(DEPLOY / "ship-set.sh"), str(entry)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=ROOT,
     )
 
 
