@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/source/cloudgreen.py", line 298, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ~~~~^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/source/cloudgreen.py", line 287, in main
+    return {
+           ~
+    ...<5 lines>...
+        "broken": lambda: broken(a.branch, a.log),
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    }[a.verb]()
+    ~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/source/cloudgreen.py", line 291, in <lambda>
+    "work": lambda: work(a.branch, clean(), a.j, a.again),
+                    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/source/cloudwork.py", line 292, in work
+    taker = Taker(branch, commit)
+  File "/home/user/stewart-platform-2-0/source/cloudwork.py", line 233, in __init__
+    self.plan = json.loads(at_gate(f"plans/{commit}.json"))
+                           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/source/cloudwork.py", line 210, in at_gate
+    return git("show", f"{FETCHED}{GATE}:{path}")
+  File "/home/user/stewart-platform-2-0/source/affected.py", line 89, in git
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['git', 'show', 'refs/remotes/origin/cloud/gate:plans/c4d25580fe349dd75a75993f5cd0a2f15eeb4cd4.json']' returned non-zero exit status 128.
+cat: /tmp/again: No such file or directory
