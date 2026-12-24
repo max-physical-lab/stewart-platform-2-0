@@ -43,7 +43,7 @@ def test_a_run_counts_the_rail_by_where_the_ball_is_on_the_plate_in_the_frames_t
     none, six = np.zeros(0), np.zeros((0, 6))
     run = RunLog(none, six, six, six, none, six, t, [None] * len(t), Health.absent())
     pose, marks = np.zeros((len(t), 6)), [(1.0, 100.0, 0.0)]
-    read = ballrun.BallTape(Path("x.tape"), run, TapeFile("x.tape"), np.arange(len(t)), t, xy, pose, marks)
+    read = ballrun.BallTape(Path("x.tape"), run, TapeFile("x.tape"), np.arange(len(t)), t, xy, pose, marks, None)
     monkeypatch.setattr(ballrun, "read_ball", lambda *_: read)
     rig = {"platform": {"center": [0.0, 0.0, 0.0], "radius": 140.0}}
     got = ballrun.analyse("x", cast(Camera, None), rig, 33.5)[0].doc["rail"]

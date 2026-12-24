@@ -31,7 +31,9 @@ def from_tape(
     read = ballrun.read_ball(name, cam, center, radius_mm)
     header = tape.run_meta(read.document.header)
     run = read.run
-    seen = np.isfinite(read.xy[:, 0])
+    end = float(run.tick_t[-1]) if read.end is None else read.end  # (the ball then taken home is no step of the trial)
+    ran, ticks = read.t <= end, np.asarray(run.tick_t, float) <= end
+    seen = np.isfinite(read.xy[ran, 0])
     ball = (header.get("ball") or {}).get("radius_mm")
     cap_deg = float((header.get("law") or {}).get("cone_deg", OLD_CAP_DEG))
     info = {
@@ -42,12 +44,12 @@ def from_tape(
         **(meta or {}),
     }
     return of(
-        read.t,
-        read.xy,
-        np.asarray(run.tick_t, float),
-        np.asarray(run.setpoint, float)[:, 3:5],
+        read.t[ran],
+        read.xy[ran],
+        np.asarray(run.tick_t, float)[ticks],
+        np.asarray(run.setpoint, float)[ticks, 3:5],
         read.marks,
-        float(run.tick_t[-1]),
+        end,
         cap_deg=cap_deg,
         edge_mm=edge_mm,
         seen_pct=float(100 * seen.mean()) if len(seen) else 0.0,
