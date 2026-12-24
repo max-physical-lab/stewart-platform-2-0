@@ -29,6 +29,13 @@ class Targets(Protocol):
 
 
 @runtime_checkable
+class Throws(Protocol):
+    """A policy that can take the ball through a point at a velocity (mm, mm/s) and let go of it there."""
+
+    def throw(self, xy, v) -> None: ...
+
+
+@runtime_checkable
 class Coasts(Protocol):
     """A policy that can say where the ball of an estimate would be, and how fast (mm, mm/s), once the plate has gone to rest from now on, and whether
     it has (`est`: no ball, and the bias to rest against)."""

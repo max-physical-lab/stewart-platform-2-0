@@ -4,6 +4,7 @@ in `reach` s and stays there."""
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 import numpy as np
@@ -63,6 +64,68 @@ def test_a_ball_that_leaves_its_point_again_was_not_kept_there():
     v = judge(p, s, p.secs)
     assert v["fail"]["at_s"] == 6.0 and v["fail"]["reach_s"] < 1.0 and v["fail"]["out_mm"] == pytest.approx(12, abs=0.2)
     assert v["checks"][-1]["value"] == "7 of 8" and "reached after" in said(v)
+
+
+def thrown(
+    p: Program, *, given: float = 1.0, out: float = 40.0, back: float = 1.0, late: float = 0.0
+) -> tuple[np.ndarray, list[tuple[float, float, float]]]:
+    """A ball that rests at each point, then goes through the centre at `given` of the speed asked, `out` mm past it and straight back to it by `back` s after,
+    and when each push was made (`late` s after its time)."""
+    t = np.arange(0.0, p.secs, 0.008)
+    xy, made = np.zeros((len(t), 2)), []
+    for (t0, x, y), (when, vx, vy) in zip(p.targets, p.pushes, strict=True):
+        v, far = given * np.array([vx, vy]), math.hypot(x, y)
+        speed, at = given * math.hypot(vx, vy), when + late
+        through = at + far / speed
+        moves = [t0, at, through + out / speed, through + back, through + back + 0.1]
+        m = (t >= t0) & (t < t0 + 6.0)
+        xy[m] = np.outer(np.interp(t[m], moves, [-far, -far, out, 20.5, 0.0]), v / speed)
+        made.append((at, vx, vy))
+    return np.column_stack([t, xy]), made
+
+
+@pytest.mark.parametrize("test", ["H2", "H3", "H4", "H5", "H6"])
+def test_a_ball_pushed_and_back_in_time_passes_with_its_speed_and_how_far_it_went(test):
+    p = program(test, 1)
+    s, made = thrown(p)
+    v = judge(p, s, p.secs, pushed=made)
+    assert v["ok"] and said(v) == f"{test} seed 1: passed" and json.loads(json.dumps(v)) == v, v
+    asked = 50 * int(test[1])
+    for one in v["pushes"]:
+        assert one["asked_mm_s"] == asked and one["mm_s"] == pytest.approx(asked, rel=0.03)
+        assert one["out_mm"] == pytest.approx(40, abs=2) and one["back_s"] == pytest.approx(1.0, abs=0.05)
+    assert v["checks"][-1]["value"] == "4 of 4" and "steps" not in v
+
+
+def test_a_ball_that_is_back_too_late_or_leaves_again_has_failed():
+    p = program("H4", 1)
+    s, made = thrown(p, back=1.7)
+    v = judge(p, s, p.secs, pushed=made)
+    assert v["fail"]["why"] == "away" and v["fail"]["back_s"] == pytest.approx(1.7, abs=0.05) and v["void"] is None
+    assert "to 200 mm/s, the ball went 39.9 mm out and was back after 1.7" in said(v), said(v)
+    s, made = thrown(p)
+    s[(s[:, 0] > 5.9) & (s[:, 0] < 5.95), 1:] = [21.0, 0.0]
+    assert judge(p, s, p.secs, pushed=made)["fail"]["back_s"] > 1.5
+
+
+@pytest.mark.parametrize("weak", [True, False], ids=["too weak", "not made"])
+def test_a_push_that_was_not_the_levels_makes_the_run_void(weak):
+    p = program("H4", 1)
+    s, made = thrown(p, given=0.7 if weak else 1.0, out=30.0)
+    v = judge(p, s, p.secs, pushed=made if weak else [made[0], *made[2:]])
+    assert not v["ok"] and "fail" not in v
+    assert ("push 1 gave the ball 140 mm/s of the 200 asked" if weak else "push 2 was not made") in v["void"], v["void"]
+    s, made = thrown(p, late=0.5)
+    assert judge(p, s, p.secs, pushed=made)["ok"], "a push that waited for the ball to rest is that push"
+
+
+def test_a_pushed_ball_at_the_rail_has_failed_whatever_the_push_gave_it():
+    p = program("H4", 1)
+    s, made = thrown(p, given=0.7, out=126.0)
+    v = judge(p, s, p.secs, pushed=made)
+    f = v["fail"]
+    assert v["void"] is None and f["why"] == "rail" and (f["push"], f["asked_mm_s"]) == (1, 200)
+    assert "after push 1, of 200 mm/s" in said(v)
 
 
 def blind(s: np.ndarray, a: float, b: float) -> np.ndarray:

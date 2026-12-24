@@ -9,7 +9,19 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
-from control.balltests import REST_MM, REST_S, Program, program
+from control.balltests import (
+    BACK_MM,
+    BACK_S,
+    CENTRE,
+    PUSH_AT_S,
+    PUSH_EVERY_S,
+    PUSH_WAIT_S,
+    REST_MM,
+    REST_S,
+    START_S,
+    Program,
+    program,
+)
 from control.estimator import ball_accel
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
@@ -72,7 +84,13 @@ class Bench:
 
 def played(b: Bench, p: Program) -> list[tuple]:
     told: list[tuple] = []
-    b.bal.play = Play(p, b.law, lambda t: told.append(("start", t)), lambda x, y: told.append((b.t, x, y)))
+    b.bal.play = Play(
+        p,
+        b.law,
+        lambda t: told.append(("start", t)),
+        lambda x, y: told.append((b.t, x, y)),
+        lambda t, v: told.append(("push", t, *v)),
+    )
     return told
 
 
@@ -95,6 +113,62 @@ def test_a_ball_that_never_comes_home_starts_nothing(rig_json):
     told = played(b, program("G1", 0))
     b.run(3.0)
     assert told == []
+
+
+def pushed(b: Bench, test: str, secs: float) -> tuple[list[tuple], np.ndarray]:
+    """What was told in the first `secs` s of the test's clock, and the ball's track (t, x, y, speed)."""
+    p = program(test, 0)
+    told = played(b, p)
+    b.run(START_S, lambda: bool(told))
+    b.run(secs)
+    return told, np.array(b.track)
+
+
+@pytest.mark.parametrize("late", [0.0, 0.04], ids=["prompt", "40 ms late"])
+@pytest.mark.parametrize("test", ["H1", "H3", "H6"])
+def test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back(rig_json, test, late):
+    b = Bench(rig_json, late=late, drag=113.0)
+    told, track = pushed(b, test, PUSH_EVERY_S - 0.1)
+    (_, t0), first, home, (_, at, vx, vy) = told
+    assert first[1:] == program(test, 0).targets[0][1:] and home[1:] == CENTRE
+    assert PUSH_AT_S - DT <= at - t0 <= PUSH_AT_S + PUSH_WAIT_S and (vx, vy) == program(test, 0).pushes[0][1:]
+    asked = math.hypot(vx, vy)
+    way = track[:, 1:3] @ [vx / asked, vy / asked]
+    k = int(np.argmax((track[:, 0] > at) & (way >= 0)))
+    assert track[k, 3] == pytest.approx(asked, rel=0.15) and way[k] < 3.0, track[k]
+    r = np.hypot(track[k:, 1], track[k:, 2])
+    assert r.max() < 90.0 and r[int(BACK_S / DT) :].max() <= BACK_MM, (r.max(), r[int(BACK_S / DT) :].max())
+
+
+def test_a_ball_that_does_not_rest_where_a_push_starts_is_not_pushed(rig_json):
+    b = Bench(rig_json, drag=113.0)
+    told = played(b, program("H3", 0))
+    b.run(START_S, lambda: bool(told))
+    while b.t < told[0][1] + PUSH_AT_S + PUSH_WAIT_S + 0.1:
+        b.step()
+        b.v = np.array([60.0, 0.0])  # (something keeps it rolling)
+    b.run(1.0)
+    assert [x[0] for x in told if x[0] == "push"] == [] and len(told) == 2
+
+
+def test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again(rig_json):
+    b = Bench(rig_json, drag=113.0)
+    told, _ = pushed(b, "H1", PUSH_AT_S + 0.4)
+    assert told[-1][0] == "push" and b.law.way is not None and b.law.way.thrown
+    b.blind = True
+    b.run(0.7)
+    assert b.law.way is None and b.law.thrown is None
+    b.blind = False
+    b.run(2.0)
+    assert float(np.hypot(*b.p)) <= REST_MM
+
+
+def test_the_end_on_a_run_up_stops_the_ball(rig_json):
+    b = Bench(rig_json, drag=113.0)
+    pushed(b, "H6", PUSH_AT_S + 0.4)
+    assert b.law.way is not None and b.law.way.thrown and b.end() <= END_S
+    b.run(1.0)
+    assert float(np.hypot(*b.p)) <= 2 * REST_MM and b.track[-1][3] == 0.0
 
 
 @pytest.mark.parametrize("late", [0.0, 0.04], ids=["prompt", "40 ms late"])

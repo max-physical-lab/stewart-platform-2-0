@@ -176,6 +176,17 @@ def test_a_ball_tests_record_has_what_was_asked_what_was_seen_and_the_verdict():
     assert cut is not None and cut["verdict"]["void"] == "the run ended after 8.0 of its 24 s: stopped"
 
 
+def test_a_push_is_kept_on_the_tests_clock_and_judged():
+    p = program("H3", 0)
+    m = Meter(Trial("balance", "S2", 1.0, 50.0, START_S, test=p).begin(52.0), np.zeros(6))
+    for t in np.arange(0.0, p.secs, 0.05):
+        m.see(52.0 + t, (0.0, 0.0))
+    m.push(52.0 + 1.85, (150.0, 0.0))
+    got = m.tested("done")
+    assert got is not None and got["pushed"] == [(1.85, 150.0, 0.0)]
+    assert got["verdict"]["void"] == "push 1 gave the ball 0 mm/s of the 150 asked"
+
+
 def test_a_ball_test_that_never_began_says_so_and_a_plain_trial_is_no_test():
     m = Meter(Trial("balance", "S2", 1.0, 50.0, START_S, test=program("G4", 0)), np.zeros(6))
     m.see(51.0, (70.0, 0.0))
