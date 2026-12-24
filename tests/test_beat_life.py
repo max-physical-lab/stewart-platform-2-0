@@ -446,3 +446,52 @@ def test_no_thread_of_the_seconds_log_outlives_its_subscriber(monkeypatch, tmp_p
 def test_the_wait_the_reopenings_have():
     print("WAIT", SUBSCRIBE_S, realsensor.READY_S, uvc.REOPENS, uvc.LOOK_S)
     assert CameraError and Target
+
+
+def test_who_comes_as_the_last_one_leaves_gets_the_ball_stream(monkeypatch, tmp_path):
+    """The leaver has found itself the last one and is about to switch the camera back when the next one subscribes."""
+    c = serve(monkeypatch, tmp_path, Device(QUIET))
+    a, b = hub(c.path), hub(c.path)
+    first = a.hold()
+    assert a.wait_ready() is None
+    real, leaving = c.d.set_profile, threading.Event()
+
+    def switch(name):
+        if name == "board" and not leaving.is_set():
+            leaving.set()
+            time.sleep(0.6)
+        return real(name)
+
+    monkeypatch.setattr(c.d, "set_profile", switch)
+    first.release()
+    assert leaving.wait(5)
+    second = b.hold()
+    assert b.wait_ready() is None
+    time.sleep(1.5)
+    assert c.d.profile == "ball" and b.sensor.info["fps"] == 120.0
+    second.release()
+    for x in (a, b):
+        x.over.set()
+        x.close()
+    ok, how = quiet(c)
+    assert ok, how
+
+
+@pytest.mark.parametrize("ask", ["/profile?name=board", "/record?name=c&mode=plate&seconds=1"])
+def test_nothing_asked_of_camd_opens_a_second_camera_or_records_a_camera_that_is_away(monkeypatch, tmp_path, ask):
+    c = serve(monkeypatch, tmp_path, Device(QUIET, [True] * (uvc.REOPENS + 1)), http=True)
+    s = hub(c.path)
+    hold = s.hold()
+    assert holds_within(lambda: c.d.profile == "ball")
+    time.sleep(0.3)
+    openings = c.dev.fast
+    code = get(c.url + ask, method="POST")[1]
+    assert code in (200, 201) and openings == 1 and c.dev.fast == uvc.REOPENS + 1  # (answered when the opening was over)
+    assert c.dev.most == 1
+    s.wait_ready()
+    hold.release()
+    s.over.set()
+    s.close()
+    get(c.url + "/stop", method="POST")
+    ok, how = quiet(c)
+    assert ok and c.dev.most == 1, how

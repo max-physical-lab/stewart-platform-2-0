@@ -13,14 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 V, C, U, S, R, RS = "vision/uvc.py", "vision/camd.py", "vision/camd_uds.py", "vision/camd_seconds.py", "vision/remote.py", "host/served/realsensor.py"
 OWN = [f"tests/test_{n}.py" for n in ("uvc", "camd_uds", "camd", "camd_wait", "remote_sensor", "realsensor", "sense_ball", "thread_qos", "cpuuse")]
 T = "tests/test_beat_life.py::test_"
-MINE = [T + x for x in (
-    "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[4-quiet-rest]", "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[3-slow-rest]",
-    "a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[1-quiet-a trial]", "a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[0.4]",
-    "a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing[1.3]", "any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[3]",
-    "what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/profile?name=calibration]", "what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after[/stop]",
-    "a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves", "no_thread_of_the_seconds_log_outlives_its_subscriber",
-    "any_order_of_trials_looks_and_reads_leaves_one_camera_at_home[0]",
-)]
+MINE = [T + x for x in ("who_comes_as_the_last_one_leaves_gets_the_ball_stream", "nothing_asked_of_camd_opens_a_second_camera_or_records_a_camera_that_is_away")]
 MUTANTS = [
     ("CONTROL", V, "", ""),
     ("the bunched stream is not closed before the next is opened", V, "        src.close()\n        reopened += 1", "        reopened += 1"),
