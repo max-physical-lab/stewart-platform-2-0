@@ -25,12 +25,6 @@ PARTS: dict[str, list[str]] = {
 }
 
 
-def readings(t: np.ndarray, q: np.ndarray) -> np.ndarray:
-    dt = np.diff(t)[:, None]
-    v = np.diff(q, axis=0) / dt
-    return np.abs(2 * np.diff(v, axis=0) / (dt[1:] + dt[:-1])).max(axis=1)
-
-
 @pytest.mark.parametrize("part", list(PARTS))
 def test_probe(part, tmp_path, monkeypatch):
     built.ball_lag_path()
@@ -39,12 +33,21 @@ def test_probe(part, tmp_path, monkeypatch):
     rnd = random.Random(int(os.environ.get("CBL_SEED", "1")))
     said: list[Any] = []
     tape = _Setpoints()
+    raw: list[Any] = []
+    ahead: list[float] = []
 
     async def go():
         async with emu_server(booted=True, camera="emu") as (c, _hub, live):
             a = await on_the_plate(c, live)
             s = live.session
             s.runner.set_recording(None, tape)
+            kept = s.machine.on_tape_cb
+
+            def both(samples: list[Any]) -> None:
+                raw.extend(samples)
+                kept(samples)
+
+            s.machine.on_tape_cb = both
             clock = s.clock
 
             async def swinging() -> None:
@@ -108,28 +111,40 @@ def test_probe(part, tmp_path, monkeypatch):
                 await until(lambda t2=t2: clock.now() > t2 + 0.5, 60)
                 print("EVENT", what, "state", s.status().state, "trips", s.runner.trips, "ticks", len(tape.t) - n, "mode", type(s.host.mode).__name__, flush=True)
             snap = s.machine.stats
-            print("STATS", {k: v for k, v in snap.items() if any(w in k for w in ("tube", "aim", "exp", "over", "trip"))})
+            print("STATS", {k: v for k, v in snap.items() if any(w in k for w in ("tube", "aim", "exp", "over", "trip", "crank", "resync", "aband"))})
             f = getattr(s.runner, "_pending_snap", None)
-            print("SNAP", {k: getattr(f, k) for k in dir(f) if any(w in k for w in ("crank_", "tube_", "violat", "trips", "overrun", "expir"))})
+            print("SNAP", {k: getattr(f, k) for k in dir(f) if any(w in k for w in ("crank_", "violat", "trips", "overrun", "engine"))})
             for ev in ("rt_tube_exit", "rt_stream_expired", "watchdog_hold", "rt_abandoned", "guard_trip"):
                 print("LOG", ev, [{k: v for k, v in e.items() if k in ("why", "dist", "dist_mm", "aim_age_ms", "cause", "total")} for e in s.machine.log.events(ev)][:6])
+            ahead.append(s.machine.host_time(raw[-1].link_s) - raw[-1].link_s)
             await off_loop(a.close)
 
     run(go(), 280)
-    t, pose, q = tape.arrays()
-    gaps = np.diff(t)
-    print("TICKS", len(t), "gap ms max", round(1e3 * gaps.max(), 2), "neg", int((gaps <= 0).sum()))
-    ok = gaps > 1e-6
-    keep = np.r_[True, ok]
-    t, pose, q = t[keep], pose[keep], q[keep]
-    r = readings(t, q)
-    # (where the tape misses a tick the reading is not the board's)
-    whole = (np.diff(t)[1:] < 0.0035) & (np.diff(t)[:-1] < 0.0035)
-    print("READ max", round(float(r[whole].max()), 0), "p99.9", round(float(np.quantile(r[whole], 0.999)), 0))
+    # what the board read: the angles sent, at the tags' own times, while it had the drives on
+    raw = [x for x in raw if np.isfinite(x.link_s)]
+    T, L, H = (np.array([getattr(x, k) for x in raw]) for k in ("t_s", "link_s", "board_state"))
+    Q = np.degrees(np.array([x.q_cmd for x in raw], float))
+    A = np.array([x.aim_age_ms for x in raw])
+    on, dt = H == 3, np.diff(T)
+    v = np.diff(Q, axis=0) / np.where(dt > 0, dt, np.nan)[:, None]
+    two = on[1:] & on[:-1]
+    r = np.abs(2 * np.diff(v, axis=0) / (dt[1:] + dt[:-1])[:, None]).max(axis=1)
+    three = two[1:] & two[:-1]
+    step = np.abs(np.diff(Q, axis=0)).max(axis=1)
+    print("TICKS", len(T), "driven", int(on.sum()), "dt ms", round(1e3 * float(dt[two].min()), 3), round(1e3 * float(dt[two].max()), 3))
+    print("READ driven max", round(float(np.nanmax(r[three])), 0), "p99.9", round(float(np.nanquantile(r[three], 0.999)), 0), "speed max", round(float(np.nanmax(np.abs(v[two]))), 1), "step max deg", round(float(step[two].max()), 3), "| at or off the edge of driven: step max deg", round(float(step[~two].max(initial=0)), 3))
+    for k in np.argsort(-np.where(three, r, 0))[:4]:
+        print("TOP", round(float(r[k]), 0), "at", round(float(L[k + 1]), 4), "dt", np.round(1e3 * dt[k : k + 2], 3).tolist(), "v", np.round(np.abs(v[k : k + 2]).max(axis=1), 2).tolist(), "age", np.round(A[k : k + 3], 1).tolist())
     for what, at, end in said:
-        w = (t >= at) & (t <= at + 1.5)
-        if w.sum() < 5:
+        at0 = at - ahead[0]
+        w = np.flatnonzero((L[1:] >= at0 - 0.02) & (L[1:] <= at0 + 0.45))
+        if len(w) < 5:
+            print("CUT", what, "no ticks")
             continue
-        v = np.abs(np.diff(q[w], axis=0) / np.diff(t[w])[:, None]).max(axis=1)
-        moving = np.flatnonzero(v > 0.5)
-        print("CUT", json.dumps({"what": what, "v0": round(float(v[:3].max()), 1), "vmax": round(float(v.max()), 1), "last_move_ms": round(1e3 * float(t[w][moving[-1]] - at), 1) if len(moving) else 0, "host_ms": round(1e3 * (end - at), 1)}))
+        sp = np.where(two[w], np.abs(v[w]).max(axis=1), 0.0)
+        gone = np.flatnonzero(~on[1:][w] & (L[1:][w] > at0))
+        fast = np.flatnonzero(sp > 0.5)
+        rr = [float(r[k]) for k in w if k < len(r) and three[k]]
+        print("CUT", json.dumps({"what": what, "v0": round(float(sp[:16].max()), 1), "vmax_driven": round(float(sp.max()), 1), "last_move_ms": round(1e3 * float(L[1:][w][fast[-1]] - at0), 1) if len(fast) else 0, "off_ms": round(1e3 * float(L[1:][w][gone[0]] - at0), 1) if len(gone) else None, "read_max": round(max(rr), 0) if rr else None, "host_ms": round(1e3 * (end - at), 1)}))
+    if out := os.environ.get("OUT"):
+        np.savez_compressed(f"{out}/raw-{part}.npz", T=T, L=L, H=H, Q=Q, A=A, cuts=np.array([[a, e] for _, a, e in said]), what=np.array([w_ for w_, _, _ in said]), ahead=ahead[0])
