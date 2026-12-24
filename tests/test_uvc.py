@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import itertools
+import logging
 import stat
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from vision import uvc
+from vision import remote, uvc
 
 FAKE = """#!/bin/sh
 # fake uvc-util: -V dev (-s name=value | -o name); state in $FAKE_STATE (name=value lines); FAKE_CLAMP_EXPOSURE caps the exposure
@@ -78,12 +81,110 @@ def test_open_source_on_macos_opens_with_none_then_sets_through_uvc(
         seen.append((exposure_ms, fps))
         return SimpleNamespace(info={})
 
-    src = uvc.open_source(opener, 4.0, None, 118.0)
-    assert seen == [(None, 118.0)]
+    src = uvc.open_source(opener, 4.0, None, 30.0)
+    assert seen == [(None, 30.0)]
     assert src.info["uvc"]["exposure_ms"] == 4.0
     assert (
         uvc.open_source(opener, None, None, 30.0).info == {}
     )  # nothing asked: the camera's own auto, nothing reported
+
+
+EVEN = [8.33]  # ms from each frame to the next, over and over: 120 frames a second
+BUNCHES = [
+    45.0,
+    0.6,
+    0.6,
+    0.6,
+    0.6,
+    8.3,
+    8.3,
+]  # an old 40 ms transfer in the round (REAL, 12-25: 64.0 ms a beat, frame after frame for 25 s)
+UNEVEN = [8.33] * 4 + [16.7]  # every fifth frame dropped
+SLOW = [11.1]  # an even stream at 90 frames a second
+LATE = [8.33] * 9 + [48.0] + [8.33] * 40  # one late frame (REAL, 12-25, in a clean stream)
+
+
+class Stream:
+    """An opened camera whose frames come `gaps` ms apart; `log` gets what is done with it."""
+
+    def __init__(self, gaps: list[float], log: list[str], first: int = 0) -> None:
+        self.gaps, self.t, self.log = itertools.islice(itertools.cycle(gaps), first, None), 0.0, log
+        self.info: dict[str, object] = {}
+
+    def read(self, want: Callable[[], bool]) -> SimpleNamespace:
+        assert not want(), "the look decodes nothing"
+        if self.log[-1] != "look":
+            self.log.append("look")
+        self.t += next(self.gaps) / 1e3
+        return SimpleNamespace(t_recv=self.t)
+
+    def close(self) -> None:
+        self.log.append("close")
+
+
+def opened(
+    monkeypatch: pytest.MonkeyPatch, *streams: list[float], fps: float = 120.0, first: int = 0
+) -> tuple[Stream, list[str]]:
+    """(the stream camd gets, what was done on the way) of a camera that gives `streams` at one opening after another."""
+    log: list[str] = []
+    monkeypatch.setattr(uvc.sys, "platform", "darwin")
+    given = iter(streams)
+
+    def apply(*_: object) -> dict[str, object]:
+        log.append("exposure")
+        return {}
+
+    def opener(_exposure_ms: float | None, _fps: float) -> Stream:
+        log.append("open")
+        return Stream(next(given), log, first)
+
+    monkeypatch.setattr(uvc, "apply", apply)
+    return uvc.open_source(opener, 4.0, 160.0, fps), log
+
+
+@pytest.mark.parametrize("first", range(len(BUNCHES)))
+def test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, first: int
+) -> None:
+    """#1999: the law then steers for the whole trial on a view up to 45 ms older than it should be."""
+    with caplog.at_level(logging.INFO, "vision.camd"):
+        src, log = opened(monkeypatch, BUNCHES, BUNCHES, EVEN, first=first)
+    assert log == ["open", "exposure", "look", "close"] * 2 + ["open", "exposure", "look"]
+    assert src.info["reopened"] == 2 and [r.levelname for r in caplog.records] == ["INFO"] * 2
+
+
+def test_two_holes_in_the_look_are_enough(monkeypatch: pytest.MonkeyPatch) -> None:
+    late = [8.33] * 4 + [48.0] + [8.33] * 6 + [48.0] + [8.33] * 40
+    assert opened(monkeypatch, late, EVEN)[0].info["reopened"] == 1
+
+
+@pytest.mark.parametrize("gaps", [EVEN, UNEVEN, SLOW, LATE])
+def test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, gaps: list[float]
+) -> None:
+    src, log = opened(monkeypatch, gaps)
+    assert log == ["open", "exposure", "look"] and src.info["reopened"] == 0 and not caplog.records
+    assert uvc.LOOK_S <= src.t < uvc.LOOK_S + 0.06
+
+
+def test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    src, log = opened(monkeypatch, *[BUNCHES] * 5)
+    assert log.count("open") == uvc.REOPENS + 1 and log[-1] == "look" and src.info["reopened"] == uvc.REOPENS
+    assert "used as it is" in caplog.text and caplog.records[-1].levelname == "WARNING"
+
+
+def test_the_board_rate_is_not_looked_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its frames are 33 ms apart, and its transfers as long as the ones it starts with."""
+    src, log = opened(monkeypatch, BUNCHES, fps=30.0)
+    assert log == ["open", "exposure"] and "reopened" not in src.info
+
+
+def test_every_reopening_fits_in_a_subscribers_wait() -> None:
+    assert (uvc.REOPENS + 1) * (
+        0.5 + uvc.LOOK_S
+    ) < remote.SUBSCRIBE_S  # (an opening took 0.4 s on felix, the exposure less than 0.1)
 
 
 def test_open_source_elsewhere_passes_exposure_to_the_opener_and_refuses_gain(monkeypatch: pytest.MonkeyPatch) -> None:
