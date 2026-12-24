@@ -1,0 +1,1 @@
+{"tests": ["F4", "F6"], "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "truths": ["rand"], "variants": {"today": {"roll_max": 0}, "learnt": {}}}
