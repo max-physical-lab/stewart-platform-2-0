@@ -8,6 +8,9 @@ import time
 from typing import Any, cast
 
 import numpy as np
+from hwc.serve.lease import Lease
+
+from host.contract.verbs import policy_for
 
 
 def live_stub(**fields: Any) -> Any:
@@ -21,11 +24,11 @@ def live_stub(**fields: Any) -> Any:
     return live
 
 
-class LeaseStub:
-    """A hwc.serve.lease Lease as the hub's code keys it: hashed by identity and weak-referenceable (host/session/leasing.py's tables), which a
-    SimpleNamespace is not. Holds the fields a test passes."""
+class LeaseStub(Lease):
+    """The hub's Lease (hwc.serve.lease), for the real machine's commands, with the fields a test passes."""
 
     def __init__(self, **fields: Any) -> None:
+        super().__init__(policy_for("real"))
         self.__dict__.update(fields)
 
 

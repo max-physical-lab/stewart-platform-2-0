@@ -12,8 +12,9 @@ from host.calrun import calreads
 from host.contract import verbs
 from host.machine.absent import AbsentMachine
 from host.served import realcmd
+from host.session import leasing
 from host.session.policy import REAL_POLICY, admit_common
-from tests.livestub import session_stub
+from tests.livestub import LeaseStub, double_live, session_stub
 
 # the page's rows the JS tests build their messages from: tests/verb_rows.json is their pinned copy (regenerate: sh tools/regen.sh)
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,19 +146,17 @@ def test_cal_reads_answer_through_one_reply_shape():
 
 def test_real_run_rechecks_the_lease_before_any_handler(monkeypatch):
     called = []
-    monkeypatch.setitem(realcmd.REAL_HANDLERS, "stopScript", lambda live, page, msg: called.append(page))
-    live = type(
-        "L", (), {"lease": type("Le", (), {"holder": 9})(), "crank": None, "policy": verbs.policy_for("real")}
-    )()
-    monkeypatch.setattr(realcmd.leasing, "leads", lambda *a, **k: False)
+    monkeypatch.setitem(realcmd.REAL_HANDLERS, "mode", lambda live, page, msg: called.append(page))
+    live = double_live(lambda msg: None, session=session_stub(), lease=LeaseStub(holder=9))
+    idle = {"type": "mode", "mode": "idle"}
     with pytest.raises(ValueError, match="no longer leads"):
-        realcmd.run(live, 1, {"type": "stopScript"})
+        realcmd.run(live, 1, dict(idle))
     assert called == []
-    monkeypatch.setattr(realcmd.leasing, "leads", lambda *a, **k: True)
-    realcmd.run(live, 1, {"type": "stopScript"})
+    leasing.stamp(live, idle, 1)
+    realcmd.run(live, 1, idle)
     assert called == [1]
     with pytest.raises(ValueError, match="not on the real machine yet"):
-        realcmd.run(live, 1, {"type": "claim"})
+        realcmd.run(live, 1, {"type": "hold"})
 
 
 def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
