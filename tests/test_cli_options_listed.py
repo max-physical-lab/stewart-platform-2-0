@@ -38,6 +38,6 @@ def test_every_option_is_in_the_rows_usage_line(words, row):
     )
 
 
-def test_the_test_sees_the_two_it_was_written_for():
-    mode = next(w for w, r in COMMANDS if w == ["mode"])
-    assert {"--disturb"} in help_options(mode) and {"--steps"} in help_options(mode)
+def test_the_test_sees_an_option_the_client_keeps_to_itself():
+    move = next(w for w, r in COMMANDS if w == ["move"])
+    assert {"--no-wait"} in help_options(move)

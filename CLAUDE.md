@@ -63,6 +63,7 @@
 | 部署 SIM | 先 `jobdesk deploy-build <sha>`（產物不在快取時；建好才有素材）→ `jobdesk deploy-prepare <sha>`（慢，排隊、備妥，取用快取的素材）→ `jobdesk deploy sim <sha>`（秒級切換，不排隊）。三步都背景跑，順序不可換。REAL 不得領先 SIM，先 SIM 後 REAL |
 | 本機模擬主機 | `npm run serve`（預設 emu）；預覽：`uv run python -m host.server 8710 --camera emu` |
 | 實機 | `jobdesk real -- sh <腳本>`；實機一律經 jobdesk 取得 bench 權杖（[compute](docs/compute.md#實機realjobdesk-real)） |
+| 球的測試（分級，越來越難，爬到失敗為止） | 模擬 `uv run python -m evals.balltests G`；實機 `jobdesk real -- uv run python -m evals.balltests G --hub real`（[workflow〈球的測試〉](docs/workflow.md#球的測試)） |
 | 腳本、客戶端、bring-up | `uv run python -m host.client [--hub dev\|sim\|real] <動詞>`；`verbs` 列出全部動詞（[bringup §1.2](docs/bringup.md)） |
 
 其餘指令與旗標：[`docs/workflow.md`](docs/workflow.md)。
