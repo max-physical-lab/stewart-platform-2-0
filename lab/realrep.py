@@ -1,9 +1,11 @@
 """How much of the REAL ball's error off a repeated path comes back every lap: python lab/realrep.py TAPE...  (recordings: on our own machines only)
 Per run: rms off the path over whole laps at full size; the part that is the same every lap and the part that is not (unbiased by the number of laps); the same
 after the lag and with each harmonic of the lap; and the best a lap memory of 2 Hz could do, tested on the lap it did not see."""
-import sys, json, math
+import sys, os, math
+sys.path.insert(0, os.getcwd())
 import numpy as np
-from bench import ballrun, inputs, tape
+from bench import ballrun, inputs
+from host.tapes import tape
 from control.balltests import Program
 from hw.ball import BALLS
 rows = {}
