@@ -1,0 +1,57 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 53 of the 855 files train-1225 reaches, 4 at a time
+ok  tests/test_agentbench_report.py 2.5 s, 0 skipped
+ok  tests/test_backup_sh.py 6.4 s, 0 skipped
+ok  tests/test_balancer.py 5.0 s, 0 skipped
+ok  tests/test_brake_emu.py 27.5 s, 0 skipped
+ok  tests/test_caljobs_stop_report.py 2.3 s, 0 skipped
+ok  tests/test_camd_age.py 2.3 s, 0 skipped
+ok  tests/test_camtrack.py 16.0 s, 0 skipped
+ok  tests/test_cli_machine_reads.py 1.9 s, 0 skipped
+ok  tests/test_client_stop_result.py 3.8 s, 0 skipped
+ok  tests/test_config_ref_reboot_emu.py 128.6 s, 0 skipped
+ok  tests/test_currentsweep.py 11.2 s, 0 skipped
+ok  tests/test_deploy_info.py 114.6 s, 0 skipped
+ok  tests/test_emu_fifo.py 19.1 s, 0 skipped
+ok  tests/test_emureset.py 126.0 s, 0 skipped
+ok  tests/test_f5_limits.py 1.8 s, 0 skipped
+ok  tests/test_follow_window.py 3.8 s, 0 skipped
+ok  tests/test_g474c_app.py 91.9 s, 0 skipped
+ok  tests/test_geomjudge.py 3.3 s, 0 skipped
+ok  tests/test_hold_takeover.py 122.5 s, 0 skipped
+ok  tests/test_host_lost.py 2.1 s, 0 skipped
+ok  tests/test_ident_from_tape.py 3.4 s, 0 skipped
+ok  tests/test_imu_level_one_writer.py 4.3 s, 0 skipped
+ok  tests/test_imurest.py 2.2 s, 0 skipped
+ok  tests/test_kernwarm.py 3.2 s, 0 skipped
+ok  tests/test_legmap_pose.py 2.4 s, 0 skipped
+ok  tests/test_machine_view.py 3.0 s, 0 skipped
+ok  tests/test_model.py 10.4 s, 0 skipped
+ok  tests/test_move_speed.py 1.9 s, 0 skipped
+ok  tests/test_park_hub.py 91.4 s, 0 skipped
+ok  tests/test_pointplan.py 17.6 s, 0 skipped
+ok  tests/test_prune_deploys.py 2.4 s, 0 skipped
+ok  tests/test_real_client.py 68.6 s, 0 skipped
+ok  tests/test_real_server.py 61.8 s, 0 skipped
+ok  tests/test_realrecord_attach.py 3.1 s, 0 skipped
+ok  tests/test_reboot_refused.py 3.9 s, 0 skipped
+ok  tests/test_relabel_origin.py 5.2 s, 0 skipped
+RED tests/test_rezero.py 23.9 s, 0 skipped
+ok  tests/test_routine_generators_signals.py 4.9 s, 0 skipped
+ok  tests/test_rtclient_health.py 2.9 s, 0 skipped
+ok  tests/test_rtrun_trip_doubt.py 3.6 s, 0 skipped
+ok  tests/test_scriptmath.py 7.9 s, 0 skipped
+ok  tests/test_setpoint_reversal.py 3.7 s, 0 skipped
+ok  tests/test_slab.py 2.4 s, 0 skipped
+ok  tests/test_space_depth.py 45.7 s, 0 skipped
+ok  tests/test_space_tracked_platform.py 2.0 s, 0 skipped
+ok  tests/test_stop_hung_camd.py 1.9 s, 0 skipped
+ok  tests/test_stream_chain.py 25.2 s, 0 skipped
+ok  tests/test_tapestat.py 2.1 s, 0 skipped
+ok  tests/test_trip_doubt_daemon_emu.py 25.8 s, 0 skipped
+ok  tests/test_vision_detect.py 10.0 s, 2 skipped
+ok  tests/test_visionzero.py 3.6 s, 0 skipped
+ok  tests/test_wire_golden_frames.py 1.8 s, 0 skipped
+ok  tests/test_zerofix.py 5.2 s, 0 skipped
+ok on its rerun tests/test_rezero.py
+cloudgreen: 53 not red, 0 red []; pushed cloud/green-train-1225-14of16 6a076f168
