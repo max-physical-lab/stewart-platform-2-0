@@ -30,6 +30,8 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 srec-fold cmd cloud/served-record-fold srec-fold sh probe.sh $OUT
 bh-g1 cmd ball-give bh-g1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; printf 'G1 0\nG1 1\nG1 2\nG1 3\nG1 4\nG1 5\nG1 6\nG1 7\nG1 8\nG1 9\n' | xargs -P4 -L1 sh -c 'uv run python -m evals.balltests $0 --truth tennis:relief_seed=$1 --seeds $1-$1 -j 1 ${2:+--kf $2} > $OUT/$0-$1${2:+-quiet}.jsonl 2>> $OUT/err.txt'
 bh-h1 cmd ball-give bh-h1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; printf 'H1 0\nH1 1\nH1 2\nH1 3\nH1 4\nH1 5\nH1 6\nH1 7\nH1 8\nH1 9\n' | xargs -P4 -L1 sh -c 'uv run python -m evals.balltests $0 --truth tennis:relief_seed=$1 --seeds $1-$1 -j 1 ${2:+--kf $2} > $OUT/$0-$1${2:+-quiet}.jsonl 2>> $OUT/err.txt'
@@ -46,8 +48,6 @@ srec-green-r0 cmd cloud/served-record-green srec-green-r0 sh probe.sh $OUT reach
 srec-green-r1 cmd cloud/served-record-green srec-green-r1 sh probe.sh $OUT reach 1 2
 calm-loss2 cmd cloud/calm-loss calm-loss2 sh review-scripts/calm/loss.sh 6 c6fc8a416 "now,last 150,aged,sent,sent-in,sent-in 0,sent0-in"
 cj1-mut cmd cloud-judge-proof cj1-mut uv run python mut6.py
-cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
-cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-mut cmd cloud-judge-proof cj2-mut uv run python mut6.py
 calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
 sh61-lint cmd served-host sh61-lint npm run lint
@@ -397,3 +397,4 @@ cz1-m1 cmd cloud/cz1-probe cz1-m1 sh tools/cz1.sh mut key-hold any-loss-raises h
 cz1-m2 cmd cloud/cz1-probe cz1-m2 sh tools/cz1.sh mut admission-not-gated recovery-forwarded go-sent-again only-idle-holds code-renamed mode-before-zeros
 cz1-m3 cmd cloud/cz1-probe cz1-m3 sh tools/cz1.sh mut resume-not-gated refusal-fatal recal-late-endless recal-not-waiting recal-unstoppable
 ilc-1 cmd cloud/ilc-lab ilc-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/laps.py lab/j1.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl -v > $OUT/table.txt 2>&1; tail -5 $OUT/err
+let1 cmd cloud/law-edge-t1 let1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in balance_held pointplan ballplay kfkernel balancer repo_rules; do sh tools/test-one.sh tests/test_$t.py > $OUT/$t.txt 2>&1; echo $t $? >> $OUT/rc.txt; done; npm run lint > $OUT/lint.txt 2>&1; echo lint $? >> $OUT/rc.txt
