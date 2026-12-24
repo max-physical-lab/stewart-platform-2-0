@@ -10,6 +10,9 @@ A hold lives while both hold: `now < expires` (the holder's process renews it; b
 one clock for every process of a boot, so a wall-clock step, an NTP correction or a sleep/wake cannot lapse a live hold or revive a dead one),
 and the record names the boot (`boot_id()`): a record of another boot is no hold, its times mean nothing here. `since` is the wall time it began
 (shown, never compared).
+
+A hold a person took the machine over from (`claim.take`) is over for good: its id is kept in TAKEN_FILE beside the record (`mark_taken`), and whatever
+names it is refused from then on (`taken_over`), so its holder can tell a takeover from a hold that ran out, which it may take again.
 """
 
 from __future__ import annotations
@@ -30,6 +33,9 @@ from host.cal.calhist import flock
 from host.contract.verbs import SCOPES, admits
 
 FILE = "hold.json"
+TAKEN_FILE = "hold-taken.json"  # {hold id: {by, at}}, oldest first: the holds a person took the machine over from
+TAKEN_KEEP = 100  # of the newest: a job lives for hours, and a person takes over a few times a day
+TAKEN_OVER = "taken_over"  # the refusal's stable code
 TTL_S = 15.0  # s a renewal carries a hold: a holder that died lets go this soon
 IDLE_S = 600.0  # s without the holder's command after which the hold ends (an analysis between two trials is often over 5 min)
 LOCK_WAIT_S = 2.0
@@ -112,14 +118,21 @@ def scope_refusal(hold: Hold, v) -> str | None:
     )
 
 
-def read(path: Path, now: float | None = None) -> Hold | None:
-    """The live hold, or None (none, it ran out, or it is of another boot). An unreadable record raises: an unknown holder is not a free bench."""
+def _record(path: Path) -> Hold | None:
+    """The record as it was written, live or not; None: there is none."""
     try:
         text = path.read_text()
     except FileNotFoundError:
         return None
-    hold = Hold(**json.loads(text))
-    return hold if hold.boot == boot_id() and hold.live(clock() if now is None else now) else None
+    return Hold(**json.loads(text))
+
+
+def read(path: Path, now: float | None = None) -> Hold | None:
+    """The live hold, or None (none, it ran out, or it is of another boot). An unreadable record raises: an unknown holder is not a free bench."""
+    hold = _record(path)
+    if hold is None or hold.boot != boot_id():
+        return None
+    return hold if hold.live(clock() if now is None else now) else None
 
 
 def _write(path: Path, hold: Hold) -> Hold:
@@ -181,6 +194,38 @@ def release(path: Path, hold_id: str | None = None) -> bool:
         return True
 
 
+def _taken(path: Path) -> dict[str, dict]:
+    try:
+        return dict(json.loads(path.with_name(TAKEN_FILE).read_text()))
+    except FileNotFoundError:
+        return {}
+
+
+def mark_taken(path: Path, by: str) -> None:
+    """A person takes the machine over: the hold on record is over for good. One that has run out too: its holder may be about to take it again."""
+    with _locked(path, "take over"):
+        if (hold := _record(path)) is None:
+            return
+        try:
+            ended = _taken(path)
+        except (OSError, ValueError, TypeError):
+            ended = {}  # (a list that cannot be read must not keep a person from the machine)
+        ended.pop(hold.id, None)
+        ended[hold.id] = {"by": by, "at": time.time()}
+        durable.replace_file(path.with_name(TAKEN_FILE), json.dumps(dict(list(ended.items())[-TAKEN_KEEP:])).encode())
+
+
+def taken_over(path: Path, hold_id: str | None) -> str | None:
+    """Why `hold_id` is over for good ("taken_over: ...": who took the machine, when, and what to do); None: no person took over from it."""
+    if not hold_id or (end := _taken(path).get(hold_id)) is None:
+        return None
+    at = time.strftime("%H:%M:%S", time.localtime(end["at"]))
+    return (
+        f"{TAKEN_OVER}: a person ({end['by']}) took the machine over at {at}: this job has lost the bench for good, and its commands are refused "
+        f"(a Stop is not). Queue a new `jobdesk real` for when they are done; a window needs a new --id, `{hold_id}` is not granted again"
+    )
+
+
 def shown() -> dict | None:
     """/api/deploy `hold`: the live hold as everybody may see it; an unreadable record says so."""
     now = clock()
@@ -198,7 +243,8 @@ def ws_url(base: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`check`: 0 when nobody holds the bench or the caller does (SP2_HOLD) with a full scope, else why and REFUSED. For what works with the hub stopped."""
+    """`check`: 0 when nobody holds the bench or the caller does (SP2_HOLD) with a full scope, else why and REFUSED (a caller whose hold a person took
+    over too, whoever has the bench now). For what works with the hub stopped."""
     ap = argparse.ArgumentParser(prog="python -m host.session.holding", description=main.__doc__)
     ap.add_argument("verb", choices=("check", "show"))
     args = ap.parse_args(argv)
@@ -207,6 +253,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.verb == "show":
         print(json.dumps(hold.public(now) if hold else None))
         return 0
+    if why := taken_over(record_path(), os.environ.get(ENV)):
+        print(why, file=sys.stderr)
+        return REFUSED
     if hold is None:
         return 0
     if hold.id == os.environ.get(ENV):

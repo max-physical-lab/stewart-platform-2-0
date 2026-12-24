@@ -11,7 +11,8 @@ A connection is "gui" only when it says so (`?role=gui`) AND its Origin header i
 Allow.own: the playground switches hubs without loading again; a browser always sends one; host.client sends none): anything else is "agent". The threat model is misuse and unconsented automation, not a forged browser.
 `who` (≤ 40 chars) is what a claim calls itself: shown, never trusted.
 Above the lease is the hold (host/session/holding.py), who has the bench for a whole window: while one is live, only connections that name it
-(`?hold=<id>`) send what the lease governs; free verbs stay everybody's and a person's `claim.take` ends it. `hold` takes it, `hold.renew`
+(`?hold=<id>`) send what the lease governs; free verbs stay everybody's and a person's `claim.take` ends it for good: connections that name it are
+refused (`taken_over`) from then on, and no other hold is taken while that person leads (`person_has_control`). `hold` takes it, `hold.renew`
 carries it on, `hold.release` or running out ends it, and the drives then hold where they stand (`watch_hold`). A hold has a scope
 (`hold` with `scope`, holding.Hold.scope): a `motion` one admits its connections the verbs of that scope only (the verb table's `scope`: the motion, observe and
 routine verbs; not power off, flash, calibration, zero, restore, inject) and refuses the rest in the verb's own refusal shape, so a trial's refused verb is a
@@ -45,6 +46,7 @@ _USED: weakref.WeakKeyDictionary = (
 _LETGO: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> the hold id its holder let go on purpose (`hold.release`)
+_TOOK: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> the page of the last `claim.take`: a person's
 _IMU_HOLDS: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> {page: the connection's hold on the ESP's IMU stream (`esp hold`, host/served/realcmd.py)}
@@ -155,12 +157,19 @@ def admit_claim(live, msg: dict, page) -> str:
         _LAST_WHO[lease] = w[:WHO_MAX]
     if msg.get("action") == "take" and lease is not None:
         with _RELEASE:  # (one step for the watchdog, as hold.release is: a takeover is no hold that ran out, #1451)
+            holding.mark_taken(holding.record_path(), who(live, page) or "from the playground")
             holding.release(
                 holding.record_path()
             )  # a person takes over: the hold is over, and the drives are the person's as they stand
             live.idle.saw_hold(None)
+        _TOOK[lease] = page
         lease.hand(page)
     return "claimed"
+
+
+def person_leads(lease: Lease) -> bool:
+    """The person who took the machine over still has it: their page leads, and its claims come."""
+    return lease.holder is not None and lease.holder == _TOOK.get(lease) and lease.clock() - lease.last <= LEASE
 
 
 def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
@@ -174,13 +183,15 @@ def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
 
 
 def held_refusal(live, msg: dict, page, policy) -> str | None:
-    """Why `page` may not send this because somebody else holds the bench, or the hold it names is narrower than the verb (its scope), or None.
-    The holder's own command is noted as its latest use."""
+    """Why `page` may not send this because somebody else holds the bench, or a person took over from the hold it names, or that hold is narrower
+    than the verb (its scope), or None. The holder's own command is noted as its latest use."""
     free = policy.key(msg) in policy.free
     if live.lease is None or (free and not _info(live.lease, page).get("hold")):
         return None
     now = holding.clock()
     try:
+        if not free and (why := holding.taken_over(holding.record_path(), _info(live.lease, page).get("hold"))):
+            return why
         hold = holding.read(holding.record_path(), now)
     except (OSError, ValueError, TypeError) as e:
         if free:
@@ -213,6 +224,8 @@ def admit_hold(live, msg: dict, page) -> str | None:
     ttl = float(msg.get("ttl_s") or holding.TTL_S)
     try:
         path, data = holding.record_path(), None
+        if why := holding.taken_over(path, hid):
+            return why
         if action == "release":
             with _RELEASE:
                 holding.release(path, hid)
@@ -220,6 +233,11 @@ def admit_hold(live, msg: dict, page) -> str | None:
         elif action == "renew":
             used = _USED.get(lease)
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
+        elif person_leads(lease):
+            return (
+                f"person_has_control: a person ({who(live, lease.holder) or 'from the playground'}) took the machine over and still leads: "
+                "the bench is free once they let it go (their page closed or hidden)"
+            )
         else:
             name = str(msg.get("who") or who(live, page) or "agent")[:WHO_MAX]
             data = holding.take(

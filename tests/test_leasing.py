@@ -215,3 +215,82 @@ def test_a_watchdog_pass_inside_a_takeover_never_reads_it_as_a_hold_that_ran_out
     assert live.idle.pinned != leasing.RAN_OUT, "a takeover read as a hold that ran out (#953 pin)"
     assert held == [], f"a takeover is no hold that ended unsaid: {held}"
     assert holding.read(holding.record_path()) is None and live.idle.hold_id is None
+
+
+JOB, PERSON, NEXT = 7, 8, 9  # pages: the job's connection (hold h1), the playground, the next job's (hold h2)
+MODE = {"type": "mode", "mode": "idle"}
+HOLD = {"type": "hold", "why": "a REAL task", "who": "agent"}
+
+
+def _bench(kind: str = "real"):
+    """A hub with a job's, a person's and the next job's connection, and `say(page, msg)`: hwc's order (the lease, the session's admit, the lease taken)
+    -> "ok", or the refusal's code (None: it has none)."""
+    live, out = _live(kind)
+    live.idle = _IdlePark()
+    live.hold = lambda why=None: None
+    for page, hold in ((JOB, "h1"), (NEXT, "h2")):
+        req = SimpleNamespace(headers={}, host="h:8710", query={"role": "agent", "hold": hold}, app=APP)
+        leasing.on_page(live.lease)(page, req)
+    leasing.on_page(live.lease)(PERSON, _req("gui"))
+
+    def say(page, msg):
+        if live.lease.refuses(page, msg):
+            return "another page leads"
+        if not realcmd.admit(live, dict(msg), page):
+            return out[-1].get("code")
+        live.lease.take(page, msg)
+        return "ok"
+
+    return live, say, out
+
+
+TAKE = {"type": "claim", "action": "take", "who": "playground"}
+
+
+@pytest.mark.parametrize("lapsed", [False, True])
+def test_a_hold_a_person_took_over_from_is_refused_for_good_and_a_restarted_hub_knows_it(monkeypatch, tmp_path, lapsed):
+    """#1870. `lapsed`: the hold had run out when the person took over, and its keeper is about to take it again."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, out = _bench()
+    assert say(JOB, HOLD) == say(JOB, MODE) == "ok"
+    if lapsed:
+        holding.renew(holding.record_path(), "h1", ttl_s=-1.0)
+    assert say(PERSON, TAKE) == "ok" and holding.read(holding.record_path()) is None
+    live.lease.leave(PERSON)  # nobody leads now
+    restarted, say_again, _ = _bench()
+    for hub in (say, say_again):
+        for msg in (MODE, {"type": "claim"}, HOLD, *({"type": "hold", "action": a} for a in ("renew", "release"))):
+            assert hub(JOB, msg) == "taken_over", msg
+        assert hub(JOB, {"type": "power", "action": "stop"}) == "ok"  # everybody's
+        assert hub(JOB, {"type": "readiness", "action": "get"}) == "ok"  # a read
+    assert "playground" in out[-1]["message"] and "h1" in out[-1]["message"]
+    assert restarted.lease.holder is None and holding.read(holding.record_path()) is None
+    assert say(NEXT, HOLD) == say(NEXT, MODE) == "ok"  # another job is not the one that lost it
+
+
+def test_no_hold_is_taken_while_the_person_who_took_over_leads(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    assert say(JOB, HOLD) == say(JOB, MODE) == say(PERSON, TAKE) == "ok"
+    for _ in range(3):  # (the playground renews; the next job's keeper asks)
+        live.lease.clock.t += LEASE - 0.5
+        assert say(NEXT, HOLD) == "person_has_control"
+        assert say(PERSON, {"type": "claim"}) == "ok"
+    live.lease.clock.t += LEASE + 0.1  # the page was hidden: its lease lapsed
+    assert say(NEXT, HOLD) == "ok"
+
+
+def test_a_person_who_only_leads_does_not_keep_a_job_from_its_hold(monkeypatch, tmp_path):
+    """A lease is not a takeover: the queue's next job takes the bench from a page that claimed an idle machine."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    _, say, _ = _bench()
+    assert say(PERSON, {"type": "claim"}) == say(JOB, HOLD) == "ok"
+
+
+def test_a_hold_that_ran_out_with_nobody_taking_over_is_taken_again(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    _, say, _ = _bench()
+    assert say(JOB, HOLD) == "ok"
+    holding.renew(holding.record_path(), "h1", ttl_s=-1.0)
+    assert say(JOB, {"type": "hold", "action": "renew"}) is None  # refused with no code: it ran out
+    assert say(JOB, HOLD) == say(JOB, {"type": "hold", "action": "renew"}) == say(JOB, MODE) == "ok"
