@@ -4,7 +4,8 @@
 # The author side of the old `jobdesk land`: rebase onto origin/main, regenerate derived
 # files and format, commit whatever that rewrites as its own commit, run the push gate
 # locally (`jobdesk lint`, the early feedback the PR-head lint run used to give — on local
-# compute, since GitHub-hosted runs are the org's budgeted resource), push the branch, open
+# compute, since GitHub-hosted runs are the org's budgeted resource; left out when a cloud
+# machine ran it green on these very commits: source/cloudgreen.py), push the branch, open
 # (or reuse) its pull request and enable auto-merge with the rebase method. The queue then
 # judges the rebased stack with the required `lint` check; a red entry is removed from the
 # queue, back here to fix and ship again. Nothing waits or polls GitHub: the merge is
@@ -74,7 +75,8 @@ fi
 
 # local push gate, before anything leaves this machine: a red lint refuses here (exit 1, nothing pushed),
 # so the queue never spends a GitHub-hosted run on a tree the local gate already rejects
-jobdesk lint; rc=$?
+# (a gate that ran green on these very commits in the cloud counts: the queue judges the rebased tree again)
+if uv run python -m source.cloudgreen lint "$branch"; then rc=0; else jobdesk lint; rc=$?; fi
 case $rc in
   0) ;;
   1) refuse "jobdesk lint failed (rc 1): the push gate is red on this tree" "fix the lint failures above, commit, then ship again (nothing was pushed)" ;;
