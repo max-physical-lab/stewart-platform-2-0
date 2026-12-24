@@ -115,6 +115,9 @@ pub struct Seen {
     pub inst: f64,
     /// deg a frame turned a crank, and the fastest any did on the filter's path (deg/s)
     pub stride: f64,
+    /// deg/s^2: what the board would read of the straight stop's next step from a state the filter was in, at the worst spacing that step can have
+    pub next: f64,
+    pub next_dt: f64,
     pub unver: u64,
     pub short: u64,
     pub cut: u64,
@@ -140,6 +143,8 @@ pub struct Bench {
     pub deep: bool,
     pub trace: bool,
     was: Option<(P, P)>,
+    gains: P,
+    pub payable: bool,
 }
 impl Bench {
     pub fn at(rig: Rig, pose: &P) -> Option<Self> {
@@ -148,7 +153,7 @@ impl Bench {
         tube.enter(&ZERO_POSE, Some(rig.region()));
         let play = Play(unsafe { play_new() });
         let eng = ControlEngine::new(rig.ik, None, 800.0, 64);
-        let mut b = Self { rig, eng, t: 100.0, t0: 0.0, seq: 0, q, guard: AccelGuard::new(), tube, play, s: Seen::default(), deep: true, trace: false, was: None };
+        let mut b = Self { rig, eng, t: 100.0, t0: 0.0, seq: 0, q, guard: AccelGuard::new(), tube, play, s: Seen::default(), deep: true, trace: false, was: None, gains: rig.region().cbm_gains(&rig.ik)?, payable: false };
         for s in [BoardState::Off, BoardState::Off, BoardState::On, BoardState::On] {
             b.tick(DT, s);
         }
@@ -200,6 +205,20 @@ impl Bench {
             let turned = sent.iter().zip(&self.q).fold(0.0f64, |m, (a, b)| m.max((a - b).abs() / DEG));
             self.s.stride = self.s.stride.max(turned);
             let _ = self.guard.push(self.t, &sent);
+            if self.payable && direct && v.iter().any(|v| *v != 0.0) {
+                let lasts = (0..6).map(|i| self.gains[i] * v[i].abs()).sum::<f64>() / sp2_core::tag_grid::A_G;
+                let now = sent.map(|q| q / DEG);
+                for h in [6.24e-4, 1.25e-3, 2.5e-3, 6e-3, 12e-3, 25e-3] {
+                    let s: f64 = f64::min(h, lasts);
+                    let to: P = std::array::from_fn(|i| x[i] + v[i] * (s - 0.5 * s * s / lasts));
+                    let Some(q) = self.rig.q(&self.tube.pose(&to)) else { continue };
+                    for leg in 0..6 {
+                        let v1 = (now[leg] - self.q[leg] / DEG) / dt;
+                        let read = ((q[leg] - now[leg]) / h - v1).abs() / (0.5 * (h + dt.min(0.025)));
+                        if read > self.s.next { (self.s.next, self.s.next_dt) = (read, h); }
+                    }
+                }
+            }
             if let Some(a) = self.guard.last_a {
                 self.s.read = a.iter().fold(self.s.read, |m, v| m.max(*v));
             }

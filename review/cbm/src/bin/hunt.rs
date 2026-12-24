@@ -21,8 +21,9 @@ fn play(goal: &str, g: &G, rig: Rig, trace: bool) -> Seen {
     let az = |u: f64| u * std::f64::consts::TAU;
     let start = rig.leaned(rig.cap * 0.98 * g[0].sqrt(), az(g[1]));
     let mut b = Bench::at(rig, &start).unwrap();
-    b.deep = !matches!(goal, "far" | "read" | "work" | "chain") || trace;
+    b.deep = !matches!(goal, "far" | "read" | "work" | "chain" | "next") || trace;
     b.trace = trace;
+    b.payable = goal == "next" || trace;
     b.say(Some(rig.region()));
     let mut targets = [(0.0, start); NT];
     let mut at = 0.0;
@@ -77,6 +78,7 @@ fn score(goal: &str, s: &Seen) -> f64 {
         "play" | "chainplay" => s.play,
         "read" => trip + s.read,
         "inst" => s.inst,
+        "next" => s.next,
         "work" => 1000.0 * (s.unver + s.short) as f64 + s.cut as f64 + s.read / A_G,
         "chain" => s.chained + s.exits as f64 * 1e-3,
         _ => panic!("{goal}?"),
