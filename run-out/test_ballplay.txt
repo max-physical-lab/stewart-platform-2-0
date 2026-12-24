@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 97%]
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.34-250-60.0-0.4] _
+
+deg = 2.34, way = 250, target = 60.0, secs = 0.4
+
+    @pytest.mark.parametrize(
+        "deg, way, target, secs", [(2.3, 210, 60.0, 0.3), (2.34, 250, 60.0, 0.4), (2.2, 300, 80.0, 0.6)]
+    )
+    def test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest(deg, way, target, secs):
+        """On the simulated machine, a trial that is over while its ball is on the way to its first target."""
+        level = (deg * math.cos(math.radians(way)), deg * math.sin(math.radians(way)))
+        p = Program("short", 0, secs, ((0.0, target, 0.0),))
+        _, log = scenarios.run({"kind": "test", "program": p, "level": level}, "tennis", seed=1)
+        r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
+>       assert r <= REST_MM and speed < 1.0, (r, speed, log["level"])
+E       AssertionError: (102.53966055337712, 13.030122087789257, 6.8927)
+E       assert (102.53966055337712 <= 20.0)
+
+tests/test_ballplay.py:514: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.34-250-60.0-0.4]
+1 failed, 73 passed in 80.90s (0:01:20)
