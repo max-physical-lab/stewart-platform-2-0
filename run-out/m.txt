@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RED  
+   the simulated balance bound to the motor's speed
+   rc=1
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[again]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[drop]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[flick]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[hurried]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[level]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[lost]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[offset]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[push]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[reach]
+     FAILED tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[retarget]
