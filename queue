@@ -530,3 +530,4 @@ tq-h cmd cloud/tilt-speed-lab tq-h uv run python lab/tilt.py 'today;step1;step1|
 tq-f cmd cloud/tilt-speed-lab tq-f uv run python lab/tilt.py 'today;step1;step1|bias_walk=350;step1|bias_walk=225' F1,F2,F3,F4,F5,F6,F8,R 0-39 rand -j 4 -o $OUT/r.jsonl
 tq-t cmd cloud/tilt-speed-lab tq-t uv run python lab/tilt.py 'step1|bias_walk=350;step1|bias_walk=225' G4,G6,H2,H4,F4 0-39 tennis -j 4 -o $OUT/r.jsonl; uv run python lab/tilt.py 'today;step1;step1|bias_walk=350;step1|bias_walk=225' F1,F3,F5 0-39 tennis -j 4 -o $OUT/r.jsonl
 pb-H1-tennis cmd cloud/push-before pb-H1-tennis export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 tennis
+pb-H1-rand cmd cloud/push-before pb-H1-rand export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/push-probe.sh H1 rand
