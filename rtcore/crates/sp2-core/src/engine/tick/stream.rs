@@ -8,21 +8,37 @@
 //! aimed along the chain from there (#1903). An emergency stop or a guard trip does not end the region; only that clock does.
 
 use super::*;
+use crate::engine::region::TiltRegion;
 
 /// How long the host's word for a stream's region holds without a target of that stream (s): as long as the host waits for the answer to it
 /// (`host/rtclient/machine.py` `resume_motion`), so a word whose stream never came, or came to an end unsaid, certifies nothing after.
 pub(super) const REGION_IDLE_S: f64 = 1.0;
+
+/// What the engine keeps of the host's stream beside the mode.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Stream {
+    /// The cone it is certified for, and the link time that holds to without a target (`REGION_IDLE_S`).
+    pub(super) region: Option<(TiltRegion, f64)>,
+    /// Link time (s) of the tick that took its latest target.
+    rx_s: f64,
+    /// Its latest target outlived its TTL.
+    pub(super) expired: bool,
+}
 
 impl ControlEngine {
     /// A target of a stream was accepted, good until `expires_at`: the filter and the tube start with the stream, and take the region it is certified
     /// for. A stream that starts while the last is still under way (no hold between) takes its region where the filter stands still at the end of the
     /// chain: there the coordinates change with no speed to convert. Until then it is aimed along the chain.
     pub(super) fn take_stream(&mut self, expires_at: f64) {
-        self.stream_region = self
-            .stream_region
+        self.stream.expired = false;
+        // the daemon observes a tick's link time before it applies that tick's commands (`observe_clock`)
+        self.stream.rx_s = self.last_t;
+        self.stream.region = self
+            .stream
+            .region
             .filter(|(_, until)| self.last_t <= *until)
             .map(|(region, _)| (region, expires_at + REGION_IDLE_S));
-        let region = self.stream_region.map(|(region, _)| region);
+        let region = self.stream.region.map(|(region, _)| region);
         let under_way = matches!(
             self.mode,
             ControlMode::PoseStream { .. } | ControlMode::PoseBrake
@@ -39,10 +55,22 @@ impl ControlEngine {
         }
     }
 
-    /// One tick toward `target`: the filter is aimed along the tube of what is certified, not at the latest target (`Tube::aim`).
-    pub(super) fn follow_stream(&mut self, target: &[f64; LEGS]) -> [f64; LEGS] {
+    /// One tick toward `target`: the filter is aimed along the tube of what is certified, not at the latest target (`Tube::aim`). Past `expires_at` it
+    /// is braked instead.
+    pub(super) fn follow_stream(
+        &mut self,
+        link_t: f64,
+        target: &[f64; LEGS],
+        expires_at: f64,
+    ) -> [f64; LEGS] {
+        if !expires_at.is_finite() || link_t > expires_at {
+            self.stream.expired = true;
+            return self.brake_pose_stream();
+        }
         let dt = self.filter_dt();
-        let aim = self.tube.aim(&self.pose_filter, dt, target);
+        let aim = self
+            .tube
+            .aim(&self.pose_filter, dt, target, self.stream.rx_s);
         let x = self
             .tube
             .with_map(&self.ik, |map| self.pose_filter.step_with(&aim, dt, map));
