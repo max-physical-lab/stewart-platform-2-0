@@ -154,6 +154,12 @@ def test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on():
     assert at is not None and why is not None
 
 
+def test_the_margin_is_that_of_the_law_that_runs():
+    mode = balance()
+    mode.policy.shape(2 * OMEGA, 1000.0)
+    assert mode.loop_margin() == loop_margin(mode.policy.K, 2 * OMEGA, LAG) != balance().loop_margin()
+
+
 def test_a_law_not_bound_to_a_crank_yet_closes_no_loop():
     mode = balance()
     mode.policy.K = None

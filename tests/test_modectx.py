@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from control.estimator import ball_accel
+from host.safety.accel import A_PLAN
 from host.session import modectx
 from host.session.modes import LOST, Balance
 from space.scene import home_pose
@@ -323,7 +324,7 @@ def test_the_balance_is_built_on_the_certified_cone(monkeypatch):
     from host.session import automodes
 
     bound: list = []
-    law = SimpleNamespace(bound=lambda ik, base, *a: bound.append(base), warm=lambda: None)
+    law = SimpleNamespace(bound=lambda ik, *a: bound.extend(a), warm=lambda: None)
     monkeypatch.setattr(automodes, "Balancer", lambda *a, **k: law)
     cone, level = _certified_ball(), np.array([0.0, 0.0, 0.0, 0.757, -1.510, 0.0])
     base = cone.place(home_pose() + level)
@@ -340,8 +341,9 @@ def test_the_balance_is_built_on_the_certified_cone(monkeypatch):
         kf=modectx.KF,
         ik=None,
         camera=None,
-        planner=SimpleNamespace(crank_speed_max=1.0),
+        planner=SimpleNamespace(crank_speed_max=937.5, balance_speed_max=74.0),
         next_tick=lambda: 0.0,
     )
     mode = automodes.build(ctx, "balance", plan=None)
     assert mode.cone is cone and np.array_equal(mode.base, base) and np.array_equal(bound[0], base)
+    assert bound[1:] == [A_PLAN, 74.0], "the crank's acceleration, and the speed the daemon lets a balance turn it at"

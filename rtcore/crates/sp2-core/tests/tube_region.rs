@@ -88,9 +88,9 @@ fn a_real_balance_stream_is_followed_without_falling_behind() {
     }
 }
 
-/// The greatest tilt rate the law asks on this rig (deg/s), through level and at the cap (`control/feasible.py`, a golf ball): 64 deg/s of crank,
-/// 1.6 deg in the longest tick, where a frame may step 2.
-const LAW_DEG_S: [f64; 2] = [68.7, 52.6];
+/// The greatest tilt rate the law asks on this rig (deg/s), through level and at the cap (`control/feasible.py`, a golf ball): `V_G` of crank, all that
+/// the filter lets a balance turn one at. `tests/test_balance_feasible.py` holds them to the law.
+const LAW_DEG_S: [f64; 2] = [72.2, 49.0];
 
 /// Wherever on the cone a balance is and whichever way the cranks turn, the board reads within the budget at every spacing: swept through level along
 /// every direction and round the cap both ways as fast as the law goes, and stopped at speed.

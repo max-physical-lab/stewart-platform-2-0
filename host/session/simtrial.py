@@ -116,7 +116,7 @@ class Trial:
         if hasattr(
             self.policy, "bound"
         ):  # a Balancer: held to the crank on this host's IK about where it balances (control/feasible.py)
-            self.policy.bound(self.host.ik, base, A_PLAN, _planner(p.rig).crank_speed_max)
+            self.policy.bound(self.host.ik, base, A_PLAN, _planner(p.rig).balance_speed_max)
         self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag, base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = sim.runner
