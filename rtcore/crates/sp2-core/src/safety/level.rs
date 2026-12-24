@@ -11,7 +11,7 @@ pub const RAMP: f64 = 0.05;
 pub const RAMP_ACC: f64 = A_TRIM * std::f64::consts::PI / 180.0;
 
 /// Move `cur` toward `want` (`None` = zero) over `dt` s at <= `RAMP` and `RAMP_ACC`.
-/// Returns `(next_trim, next_speed)`. `next_trim` becomes `None` once both target and value are zero.
+/// Returns `(next_trim, next_speed)`. `next_trim` becomes `None` once target, value and speed are zero.
 pub fn ramp(
     cur: Option<[f64; LEGS]>,
     want: Option<[f64; LEGS]>,
@@ -40,33 +40,19 @@ pub fn ramp(
     let mut v1 = [0.0; LEGS];
     for i in 0..LEGS {
         let err = w[i] - c[i];
-        let sign = if err > 0.0 {
-            1.0
-        } else if err < 0.0 {
-            -1.0
-        } else {
-            0.0
-        };
-        let stop_mag = ((2.0 * RAMP_ACC * err.abs()).sqrt() - a).clamp(0.0, RAMP);
-        let stop = sign * stop_mag;
-        let dv = (stop - v0[i]).clamp(-a, a);
-        let vi = v0[i] + dv;
-        let oi = c[i] + vi * dt;
-        let over = ((vi * dt - err) * sign >= 0.0) || (err.abs() <= a * dt && vi.abs() <= a);
-        if over {
-            out[i] = w[i];
-            v1[i] = 0.0;
-        } else {
-            out[i] = oi;
-            v1[i] = vi;
+        // the speed that ends this step on the target: taken where it is no more than `a` from the speed it has and from rest, the next step's. (A target
+        // met faster is passed and come back to: stopped dead on it, the trim alone would be read at up to 4545 deg/s^2, #1954.)
+        let land = err / dt;
+        if land.abs() <= a && (land - v0[i]).abs() <= a {
+            (out[i], v1[i]) = (w[i], land);
+            continue;
         }
+        let stop = ((2.0 * RAMP_ACC * err.abs()).sqrt() - a).clamp(0.0, RAMP);
+        v1[i] = v0[i] + (stop.copysign(err) - v0[i]).clamp(-a, a);
+        out[i] = c[i] + v1[i] * dt;
     }
-    let next_trim = if want.is_none() && out.iter().all(|&x| x == 0.0) {
-        None
-    } else {
-        Some(out)
-    };
-    (next_trim, Some(v1))
+    let rests = want.is_none() && out.iter().chain(&v1).all(|&x| x == 0.0);
+    ((!rests).then_some(out), Some(v1))
 }
 
 /// Bring a Stop-frozen trim to rest at `RAMP_ACC` (`host/rules/level.py settle`).
