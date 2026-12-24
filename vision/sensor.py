@@ -32,14 +32,14 @@ from .detect import STILL_PX, Detection, Detector, DetectorSpec
 from .source import Grab, Source
 
 NO_TRUTH = np.full(2, np.nan)  # Frame.truth: the real machine has none
-MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not tracked
+MAX_GAP = 0.06  # s: a ball that the frames since have missed for longer than this is searched for, not tracked
 SPOTS = 16  # the room's outlines kept, the newest
 CHECK_S = 1.0  # s between looks at one spot: is its outline still there
 GONE = 3  # looks without it: the spot is forgotten
 # A ball is told only once CONFIRM frames in a row had it, each where the one before said (within half its diameter, its size within a
 # third): a search's false outline is seldom there twice (#1040). One told less than HOLD ago and back where it was is the same ball.
 CONFIRM = 2
-HOLD = 0.5  # s
+HOLD = 0.5  # s: also how late a frame may be and still find the ball by its track (`_prior`)
 NEAR_PX, NEAR_D = 0.5, 4 / 3
 
 
@@ -186,9 +186,13 @@ class VisionSensor:
                 self.spots = tuple(x for x in self.spots if x != s)
 
     def _prior(self, t: float) -> tuple[float, float, float] | None:
-        if not self.hist or t - self.hist[-1][0] > MAX_GAP:
+        """Where the ball should be at t; None: search the whole picture. A ball the frame before had is followed however late this one comes (to
+        HOLD): a search costs ten times a track, so a machine slow enough to exceed MAX_GAP once would search, exceed it again, and never leave."""
+        if not self.hist:
             return None
         t1, u, v, d = self.hist[-1]
+        if t - t1 > (HOLD if t1 == self.last_t else MAX_GAP):
+            return None
         if len(self.hist) == 2 and t1 > self.hist[0][0]:
             t0, u0, v0, d0 = self.hist[0]
             k = (t - t1) / (t1 - t0)
