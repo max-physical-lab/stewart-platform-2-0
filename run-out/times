@@ -1,0 +1,1 @@
+cl1-m3 cmd cloud/cl1-probe 80cda16bb21a11fad8aa8a43631222765b524c27 rc=0 ready_s=7 run_s=403 host=vm ended=21:01:56Z cpu_s=653 cores=1.62 mem_mb=1211

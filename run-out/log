@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+MUTANT L7-miss-taken-as-told SURVIVED
+MUTANT L8-no-row killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_no_motion_reaches_the_daemon_before_it_took_the_zeros[a move-timed out]'), ('tests/test_stop_rests.py', 'FAILED tests/test_stop_rests.py::test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and_the_hub_goes_on'), ('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_a_daemon_that_is_still_for_a_second_during_a_move_does_not_end_the_hub')]
+MUTANT L9-one-count-for-both SURVIVED
+MUTANT L10-dies-at-the-third killed: [('tests/test_cal_sync.py', 'FAILED tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host - Asser...'), ('tests/test_stop_rests.py', 'FAILED tests/test_stop_rests.py::test_a_second_hold_in_a_row_the_daemon_did_not_take_ends_the_host[the same hold-timed out]'), ('tests/test_rtrun_host_died.py', 'FAILED tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives')]
+MUTANT L11-waits-3-s SURVIVED
