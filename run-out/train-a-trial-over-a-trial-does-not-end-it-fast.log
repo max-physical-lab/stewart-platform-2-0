@@ -1,0 +1,23 @@
+........................................................................ [ 43%]
+......................................................................F
+=================================== FAILURES ===================================
+_ test_a_trial_that_replaces_one_whose_camera_is_well_goes_on_with_the_same_one _
+
+hub = <test_camera_replaced.Hub object at 0x7fbb1029b4d0>
+
+    def test_a_trial_that_replaces_one_whose_camera_is_well_goes_on_with_the_same_one(hub):
+        """Not closed and opened between them: that costs camd two changes of its profile, seconds without a frame."""
+        assert hub.sees(hub.balance("one"))
+        first = hub.live.trials.camera
+        two = hub.balance("two")
+>       assert _ended(hub, "one") == ["verdict", "tape"]
+E       AssertionError: assert [] == ['verdict', 'tape']
+E         
+E         Right contains 2 more items, first extra item: 'verdict'
+E         Use -v to get more diff
+
+tests/test_camera_replaced.py:123: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_replaced.py::test_a_trial_that_replaces_one_whose_camera_is_well_goes_on_with_the_same_one
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 142 passed, 1 deselected in 16.78s
