@@ -7,7 +7,8 @@ back, what was pushed from outside, where the host stalled, and (with camd's vid
 TAPE: a tape file, a record name of this state dir, or a pattern of record names. `rail` comes first: how often the ball came to the plate's rail
 (host/base/tracking.py rail_score; each is a dropped ball). `test`: a run of a ball test (control/balltests.py) judged again from this tape's
 sightings by the one judge (host/base/balljudge.py), `hub_said` what the hub had said of it. Distances are from the target in force (the centre until the
-tape's first `target` line, and from its `put_down` on, when the ball is taken home and left). A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
+tape's first `target` line, and from its `put_down` on, when the ball is taken home and left), or from where the path a test follows had the ball be.
+A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
 when it next rests inside BALL_REST. Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
 Stalls and faults come from the link log of the hub that ran the tape. Figures: bench/ballplots.py. The video's frames are joined to the tape's
 by the one constant between camd's `mono` and the tape's `t_exp`."""
@@ -103,6 +104,15 @@ def goals_at(t: np.ndarray, marks: list[tuple[float, float, float]]) -> np.ndarr
     """The target in force at each t (mm, plate): the centre until the first of `marks` [(t, x, y)]."""
     goals = np.array([(0.0, 0.0), *((x, y) for _, x, y in marks)])
     return goals[np.searchsorted([m[0] for m in marks], t, side="right")]
+
+
+def goals_of(kept: dict[str, Any], t: np.ndarray, marks: list[tuple[float, float, float]]) -> np.ndarray:
+    """`goals_at` of a ball test's tape (its `meta.test`): along its path, where the program has one and began, until a target is told."""
+    goals, path, t0 = goals_at(t, marks), Program.from_dict(kept["program"]).path, kept["t0"]
+    if path is not None and t0 is not None:
+        led = t < min((m[0] for m in marks if m[0] > t0), default=math.inf)
+        goals[led] = path.at(t[led] - t0)[0]
+    return goals
 
 
 def between(ts: np.ndarray, cuts: list[float]) -> list[tuple[int, int]]:
@@ -302,12 +312,14 @@ def _every(docs: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
 
 
 def _tests(verdicts: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """By test: the runs, how many passed, were void, and what is said of each that failed."""
+    """By test: the runs, how many passed, were void, what is said of each that failed, and how those not void kept to the path, where it has one."""
     out = {}
     for name in sorted({v["test"] for v in verdicts}):
         of = [v for v in verdicts if v["test"] == name]
         void, ok = sum(v["void"] is not None for v in of), sum(v["ok"] for v in of)
         out[name] = {"runs": len(of), "passed": ok, "void": void, "failed": [v["said"] for v in of if "fail" in v]}
+        if off := [v["path"] for v in of if "path" in v and v["void"] is None]:
+            out[name]["path"] = tracking.path_totals(off)
     return out
 
 
@@ -370,13 +382,14 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     """One tape read back: its `Run` (with the report) and its samples."""
     read = read_ball(name, cam, np.asarray(rig["platform"]["center"], float), radius_mm)
     run, t, xy, pose, marks = read.run, read.t, read.xy, read.pose, read.marks
+    kept = tape.run_meta(read.document.header).get("test")
     moves = marks if read.end is None else [*marks, (read.end, *CENTRE)]
-    goals = goals_at(t, moves)
+    goals = goals_at(t, moves) if kept is None else goals_of(kept, t, moves)
     off = xy - goals
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
     doc: dict[str, Any] = {"tape": read.file.name}
-    if (kept := tape.run_meta(read.document.header).get("test")) is not None:
+    if kept is not None:
         doc["test"] = judged(kept, t[ok], xy[ok])
     doc["rail"] = tracking.rail_score(t[ok], xy[ok])
     doc |= summary(t, off, pose, [m[0] - t[0] for m in moves])
@@ -466,6 +479,8 @@ def write_run(run: ballplots.Run, data: Samples, out: Path, video: Path | None) 
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(run.doc, indent=1) + "\n")
     ballplots.asked(t, xy, goals, throws, out / "asked.png")
+    if "path" in run.doc.get("test", {}):
+        ballplots.followed(xy, goals, out / "path.png")
     ballplots.distance(t, np.hypot(*(xy - goals).T), _tilt(pose), run.doc, out / "distance.png")
     video = video or paths.board_dir() / camd_name(run.name)
     if (video / "video.avi").exists():

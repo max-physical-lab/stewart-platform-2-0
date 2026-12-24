@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from bench.card import __main__ as card
 from control.balltests import program
 from evals import balltests as bt
 
@@ -133,6 +134,37 @@ def test_a_part_that_is_not_one_is_refused(words, capsys):
     with pytest.raises(SystemExit) as why:
         bt.main(words.split())
     assert why.value.code == 2 and "error:" in capsys.readouterr().err
+
+
+def test_a_levels_paths_are_pooled_over_its_runs_and_said():
+    path = {"rms_mm": 3.0, "max_mm": 6.0, "at_s": 4.0, "lag_ms": 40}
+    runs = [{**verdict("F1", s, "ok"), "path": {**path, "rms_mm": 3.0 + s, "lag_ms": 40 - s}} for s in range(3)]
+    told: list[str] = []
+    row = bt.climb("F", 1, 1, 3, lambda *_: iter(runs), stop_early=False, say=told.append)["levels"][0]
+    assert row["path"]["rms_mm"] == {"median": 4.0, "max": 5.0} and row["steps"] is None
+    assert told == [
+        "F1  3/3 passed, 0 void, rms off the path 4 (worst 5) mm, at most 6 (worst 6) mm, behind 39 (worst 40) ms"
+    ]
+
+
+def test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none(tmp_path):
+    t = np.arange(0.0, 26.0, 0.01)
+    log = log_of(np.zeros_like(t), t, t < 99.0)
+    meta = {
+        "source": "sim",
+        "variant": "default",
+        "seed": 0,
+        "case": "G4",
+        "ball": {},
+        "group": "tennis",
+        "swap": False,
+    }
+    records = {test: bt.raw(program(test, 0), log, meta) for test in ("G4", "F1")}
+    assert records["G4"] is not None and records["F1"] is None
+    runs = [{**verdict(test, 0, "ok"), "trial": r} for test, r in records.items()]
+    file = tmp_path / "balltests.json"
+    file.write_text(json.dumps({"ladders": [{"levels": [{"verdicts": runs}]}]}))
+    assert len(card.load([file])) == 1
 
 
 def test_a_hubs_run_is_the_clis_command_and_a_refusal_ends_the_ladder(monkeypatch):

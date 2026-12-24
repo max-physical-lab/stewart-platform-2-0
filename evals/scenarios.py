@@ -46,7 +46,7 @@ from control.balltests import START_S, program
 from plant.ballbody import pivot
 from control.estimator import KFSpec
 from host.cal.zerogate import MotionHeld, hold_refusal
-from host.session.ballplay import Play
+from host.session.ballplay import Play, check
 from host.session.simtrial import Trial, WARMUP, lag
 from host.session.modes import END_S
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
@@ -126,6 +126,7 @@ class _Played:
     STILL_S = 1.0  # s on the level plate, where the ball is to have come to rest
 
     def __init__(self, trial: Trial, p: Plant, case: dict):
+        check(case["program"], trial.policy)
         self.trial, self.p, self.secs = trial, p, case["program"].secs
         self.due, self.began, self.level = p.t + START_S, None, None  # (s of the plant's clock)
         self.pushed: list[tuple[float, float, float]] = []  # (s of the plant's clock, the push asked)

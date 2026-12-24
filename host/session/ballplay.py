@@ -6,13 +6,27 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from control.balltests import CENTRE, PUSH_WAIT_S, REST_MM, REST_S, REST_V, Program
+from control.balltests import CENTRE, PUSH_WAIT_S, REACH_MM, REST_MM, REST_S, REST_V, Program
 from host.base.policyhooks import Targets, Throws
 
 
+def check(program: Program, policy: object) -> None:
+    """ValueError where a Balance of `policy` cannot run the program: it takes no target or no push, or the program's path leaves the reach or asks more
+    of the plate than the law may (with the numbers). Called before anything moves."""
+    if not isinstance(policy, Targets) or (program.pushes and not isinstance(policy, Throws)):
+        raise ValueError(
+            f"test {program.test}: this Balance takes no {'push' if isinstance(policy, Targets) else 'target'}"
+        )
+    if program.path is not None:
+        try:
+            policy.check_path(program.path, REACH_MM)
+        except ValueError as e:
+            raise ValueError(f"test {program.test}: {e}") from None
+
+
 class Play:
-    """`law`: the Balance's policy; `start(t)`: called once, at the tick the ball has rested at CENTRE for REST_S and the program's clock begins;
-    `told(x, y)`: each target, as it goes to the law; `pushed(t, v)`: each push, as it begins."""
+    """`law`: the Balance's policy, which `check` let the program pass; `start(t)`: called once, at the tick the ball has rested at CENTRE for REST_S and
+    the program's clock begins, with its path if it has one; `told(x, y)`: each target, as it goes to the law; `pushed(t, v)`: each push, as it begins."""
 
     def __init__(
         self,
@@ -50,6 +64,8 @@ class Play:
         if t - self.since < REST_S:
             return False
         self.t0 = t
+        if self.program.path is not None:
+            self.law.set_path(self.program.path, t)
         self.start(t)
         return True
 

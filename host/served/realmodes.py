@@ -18,7 +18,7 @@ from core import paths
 
 from control import balltests
 from control.balancer import trial_overrides
-from host.base.policyhooks import Policed, Targets, Throws
+from host.base.policyhooks import Policed, Targets
 from host.base import balljudge
 from host.base.refused import is_number
 from host.cal import zerogate
@@ -29,7 +29,7 @@ from ..safety.ladder import TOP, Evidence, Ladder, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge
 from host.session import automodes, modectx
-from host.session.ballplay import Play
+from host.session import ballplay
 from host.session.modes import Balance
 from . import realrecord, realsessionrec, seenball
 from .realtarget import check_reach
@@ -241,6 +241,8 @@ def _start(live, page, p, rec, snap, ctx, hold) -> None:
         known = seenball.load(snap.kind)
         if isinstance(mode, Balance):
             mode.size.recall(known)
+            if p.request.test is not None:
+                ballplay.check(p.request.test, mode.policy)
         if hold is not None:
             if (why := s.runner.sensor.wait_ready()) is not None:
                 raise ValueError(
@@ -438,15 +440,11 @@ def refuse_second_tap(live, rec) -> None:
         )
 
 
-def _player(live, mode: Balance, tr: Trial, meter: Meter) -> Play:
+def _player(live, mode: Balance, tr: Trial, meter: Meter) -> ballplay.Play:
     """The player of the trial's test in the running Balance: its orders are logged as `target`'s are (bench/ballrun.py reads both), a push also in the
     meter, and the trial's clock and meter begin where the program does (in the tick, so under the runner's lock)."""
     test = tr.test
-    assert test is not None
-    if not isinstance(mode.policy, Targets) or (test.pushes and not isinstance(mode.policy, Throws)):
-        raise ValueError(
-            f"mode {tr.mode}: test: this mode has no {'push' if isinstance(mode.policy, Targets) else 'target'}"
-        )
+    assert test is not None and isinstance(mode.policy, Targets)  # (`_start`: ballplay.check)
     log = live.session.log
 
     def start(t: float) -> None:
@@ -459,7 +457,7 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter) -> Play:
         live.trials.meter.push(t, v)
         log.add("push", vx=v[0], vy=v[1])
 
-    return Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y), pushed)
+    return ballplay.Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y), pushed)
 
 
 def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> None:
