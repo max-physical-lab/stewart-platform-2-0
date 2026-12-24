@@ -1,0 +1,57 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 52 of the 312 files mode-path reaches, 4 at a time
+ok  tests/test_assets_cache.py 2.8 s, 0 skipped
+ok  tests/test_balance_control.py 110.7 s, 0 skipped
+RED tests/test_balance_score_emu.py 158.5 s, 0 skipped
+ok  tests/test_ball_ladder.py 5.3 s, 0 skipped
+ok  tests/test_ballreplay.py 6.0 s, 0 skipped
+ok  tests/test_calcli_writes.py 19.5 s, 0 skipped
+ok  tests/test_camera_hold.py 7.4 s, 0 skipped
+ok  tests/test_cli_options_listed.py 8.2 s, 0 skipped
+ok  tests/test_client_hello.py 2.4 s, 0 skipped
+ok  tests/test_client_rest.py 3.6 s, 0 skipped
+ok  tests/test_cmachine_enable_emu.py 58.8 s, 0 skipped
+ok  tests/test_dailyops.py 1.9 s, 0 skipped
+ok  tests/test_deploy_scripts.py 13.0 s, 1 skipped
+ok  tests/test_emutime.py 104.0 s, 0 skipped
+ok  tests/test_envvars.py 3.1 s, 0 skipped
+ok  tests/test_felix_job.py 49.4 s, 0 skipped
+ok  tests/test_fwirq.py 3.2 s, 0 skipped
+ok  tests/test_gyro_alarm_emu.py 107.2 s, 0 skipped
+ok  tests/test_hold_scope.py 3.1 s, 0 skipped
+ok  tests/test_host_camera_seed.py 6.2 s, 0 skipped
+ok  tests/test_host_simulate.py 82.7 s, 0 skipped
+ok  tests/test_ident_from_tape.py 5.6 s, 0 skipped
+ok  tests/test_import_cycles.py 4.7 s, 0 skipped
+ok  tests/test_imurec_store.py 4.6 s, 0 skipped
+ok  tests/test_job_stop_reports.py 5.6 s, 0 skipped
+ok  tests/test_ladder.py 4.5 s, 0 skipped
+ok  tests/test_light.py 11.9 s, 0 skipped
+ok  tests/test_machsel_rig.py 5.0 s, 0 skipped
+ok  tests/test_montecarlo_camera.py 2.8 s, 0 skipped
+ok  tests/test_one_implementation.py 4.4 s, 0 skipped
+ok  tests/test_platform_enable_command_path.py 4.1 s, 0 skipped
+ok  tests/test_provenance_keys.py 4.0 s, 0 skipped
+ok  tests/test_real_companions.py 4.4 s, 0 skipped
+ok  tests/test_real_path_characterization.py 3.9 s, 0 skipped
+ok  tests/test_real_stop_epoch.py 17.1 s, 0 skipped
+ok  tests/test_realmodes_plan.py 4.1 s, 0 skipped
+ok  tests/test_recovery_coverage.py 3.8 s, 0 skipped
+ok  tests/test_relabel_origin.py 6.1 s, 0 skipped
+RED tests/test_repo_rules.py 28.6 s, 0 skipped
+ok  tests/test_routine_predict.py 124.9 s, 0 skipped
+ok  tests/test_rtclient_enable_owed.py 6.7 s, 0 skipped
+ok  tests/test_rtclient_ref_race.py 4.5 s, 0 skipped
+ok  tests/test_rtrun_trip_doubt.py 4.2 s, 0 skipped
+ok  tests/test_rust_toolchain_check.py 2.3 s, 0 skipped
+ok  tests/test_session_end_fatal.py 4.3 s, 0 skipped
+ok  tests/test_silence_hold_watchdog.py 4.6 s, 0 skipped
+ok  tests/test_stop_admission_latency.py 4.6 s, 0 skipped
+ok  tests/test_stop_trim_freeze_writes.py 5.0 s, 0 skipped
+ok  tests/test_tape_export_imu.py 3.8 s, 0 skipped
+ok  tests/test_trip_doubt_daemon_emu.py 55.1 s, 0 skipped
+ok  tests/test_waiting_report.py 20.1 s, 0 skipped
+ok  tests/test_write_path_guard_synthetic.py 2.0 s, 0 skipped
+ok on its rerun tests/test_balance_score_emu.py
+RED twice tests/test_repo_rules.py
+cloudgreen: 51 not red, 1 red ['tests/test_repo_rules.py']; pushed cloud/green-mode-path-4of6 5495c44d6
