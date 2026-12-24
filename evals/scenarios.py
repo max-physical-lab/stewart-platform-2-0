@@ -45,6 +45,7 @@ from control.reference import Path as RefPath
 from plant.ballbody import pivot
 from control.estimator import KFSpec
 from host.cal.zerogate import MotionHeld, hold_refusal
+from host.client.trials import disturbance
 from host.session.simtrial import Trial, WARMUP, lag
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
 from plant.plant import Plant
@@ -70,6 +71,10 @@ TRANSITIONS = {
     # Across the plate (175 mm), and from the centre to the reach (105 mm on the 140 mm plate: host/served/realtarget.py)
     "retarget": {"kind": "retarget", "xy": [-70, 52], "at": 1.0, "to": [70, -52], "duration": 3.0},
     "reach": {"kind": "retarget", "xy": [0, 0], "at": 1.0, "to": [-98.66, -35.9], "duration": 3.0},
+    # A target told while the ball rolls on a leaning plate (#1911): the same one again `again` s after a flick, and one after another, each about half
+    # way to the one before (40–80 mm take the ball 0.9–1.1 s)
+    "again": {"kind": "flick", "speed": 300, "angle": 30, "again": 0.3},
+    "hurried": {"kind": "steps", "at": 1.0, "every": 0.6, "to": [disturbance(i) for i in range(8)], "duration": 5.8},
 }
 
 
@@ -128,6 +133,8 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
     if kind == "flick":
         start = 0.5
         trial.runner.at(t0 + start, lambda q: q.kick(case["speed"] * u))
+        if "again" in case:
+            trial.runner.at(t0 + start + case["again"], lambda q: trial.policy.set_target((0.0, 0.0)))
     elif kind == "push":
         start = 0.5
         R, _ = p.plate_frame()

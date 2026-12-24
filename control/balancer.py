@@ -238,13 +238,11 @@ class Balancer:
         tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
     def _way(self, t: float, est: dict) -> None:
-        """A way to the rest point planned from the ball as it is now, where one is due (a new target, a ball (re)found, a new gain) and
-        `plan` asks for it; dropped once walked."""
+        """A way to the rest point planned from where the ball is now, where one is due (a new target, a ball (re)found) and `plan` asks for it;
+        dropped once walked."""
         if self.way_due and self.spec.plan > 0:
-            j = self.spec.plan_jerk * self.w_cap
-            self.way = plan(
-                est["pos"], est["vel"], self.a + est["bias"], self.r, self.spec.plan * self.a_cap, j, self.spec.plan_v
-            )
+            a_max, j_max = self.spec.plan * self.a_cap, self.spec.plan_jerk * self.w_cap
+            self.way = plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0 = t
         self.way_due = False
         if self.way is not None and t - self.way_t0 > self.way.duration:
