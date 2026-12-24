@@ -102,7 +102,7 @@ async def _planned_or_refused(ws, timeout: float = 90.0) -> dict:
 
 
 def test_a_go_pressed_at_once_after_a_stop_script_is_planned_from_where_the_hold_comes_to_rest():
-    """#1833: the hold a stop-script leaves goes on moving the setpoint for a while (on the emulator it ran 3.3-3.6 mm on), and a Go pressed at
+    """#1833: the hold a stop-script leaves goes on moving the setpoint for a while (the daemon's brake; 3.3-3.6 mm before #1873), and a Go pressed at
     once took its start from it: its install refused it as `the machine moved while it was certified` (3 of 3). The start waits for the
     hold's setpoint to stand (Session.wait_still) and runs from there."""
 
