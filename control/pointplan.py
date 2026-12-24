@@ -26,6 +26,7 @@ before it could, and the whole bounds on each axis ask √2 of them at 45°, whi
 from __future__ import annotations
 
 import math
+from typing import Protocol
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -34,6 +35,12 @@ from ruckig import ControlInterface, InputParameter, Result, Ruckig, RuckigError
 THROW_JERK = 3500.0  # mm/s³ (32 deg/s of tilt): 0.74 of the law's rate bound in SIM, 0.69 on REAL
 OUT_MM = 115.0  # mm from the plate's centre: 5 inside the rail (host/base/tracking.py RAIL_MM), for the ball's error from the way
 SPLITS_DEG = (15.0, 30.0, 45.0, 60.0, 75.0)  # θ: how `onward` shares the bounds between the axes
+
+
+class Way(Protocol):
+    """What the ball is led along: a PointPlan, or a path (control/reference.py)."""
+
+    def at(self, tau: float) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]: ...
 
 
 class PointPlan:
@@ -100,7 +107,7 @@ def throw(pos: ArrayLike, past: ArrayLike, v: ArrayLike, a_max: float) -> PointP
     return PointPlan(traj, start, u[None], start + n * u, on=max(left / speed, 0.0))
 
 
-def onward(way: PointPlan, tau: float, target: ArrayLike, a_max: float, j_max: float, v_max: float) -> PointPlan | None:
+def onward(way: Way, tau: float, target: ArrayLike, a_max: float, j_max: float, v_max: float) -> PointPlan | None:
     """The way to rest at `target` from where `way` is at `tau`, with the speed and acceleration it has there, within the bounds of `plan`: the
     quickest over SPLITS_DEG and the target's own direction. None where each would go farther out than OUT_MM, its start and its target are, or
     there is none."""

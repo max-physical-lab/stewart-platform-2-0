@@ -45,7 +45,8 @@ def test_a_path_starts_and_ends_at_rest_on_the_centre_with_no_step_in_its_jerk(s
         assert not any(x.any() for x in p.at(t))
     t = np.arange(-0.1, 9.1, 1e-3)
     jerk = np.gradient(p.at(t)[2], 1e-3, axis=0)
-    assert np.hypot(*np.diff(jerk, axis=0).T).max() < 0.02 * np.hypot(*jerk.T).max()
+    step = np.diff(jerk, axis=0)
+    assert np.hypot(step[:, 0], step[:, 1]).max() < 0.02 * np.hypot(jerk[:, 0], jerk[:, 1]).max()
 
 
 def test_the_shapes_are_what_they_are_called_and_their_size_is_the_farthest_they_go():
