@@ -1090,3 +1090,4 @@ bt-reda cmd ball-give bt-reda export SP2_NO_JOBDESK='cloud session: no jobdesk';
 pv1-ev1b cmd cloud/pv1-probe pv1-ev1b export PYTHONPATH=.:pv1; (uv run python pv1/p3.py carried,left; uv run python pv1/p4.py leantime) > $OUT/out.txt 2>&1; cat $OUT/out.txt
 legstick-1 cmd probe-legstick legstick-1 sh tools/test-one.sh tests/test_probe_legstick.py -s
 rrprobe cmd cloud/restart-recovery rrprobe sh -c "{ which google-chrome chromium chromium-browser google-chrome-stable; ls -d ~/.cache/ms-playwright/* /opt/* 2>/dev/null; nproc; free -m; node --version; curl -sI -m 10 https://cdn.playwright.dev | head -3; } > \$OUT/probe.txt 2>&1; true"
+ss-t1 cmd evidence/stream-stop ss-t1 uv run --frozen python -B lab/streamstop/emu_delay.py base $OUT/base.npz --secs 15 2>&1 | tail -60
