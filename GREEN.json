@@ -1,0 +1,301 @@
+{
+ "commit": "9b48c72f95482996ad0a837291f997a91767ce87",
+ "files": {
+  "tests/test_balance_control.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 106.8,
+   "skipped": 0
+  },
+  "tests/test_balance_evals.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 27.3,
+   "skipped": 0
+  },
+  "tests/test_balance_stamp.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 15.0,
+   "skipped": 0
+  },
+  "tests/test_ball_ladder.py": {
+   "ran": 28,
+   "rc": 0,
+   "s": 7.9,
+   "skipped": 0
+  },
+  "tests/test_ballgate.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 9.5,
+   "skipped": 0
+  },
+  "tests/test_ballrun.py": {
+   "ran": 18,
+   "rc": 0,
+   "s": 4.8,
+   "skipped": 0
+  },
+  "tests/test_calrecord_marks_emu.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 238.3,
+   "skipped": 0
+  },
+  "tests/test_camera_authority.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 5.2,
+   "skipped": 0
+  },
+  "tests/test_certify_watch.py": {
+   "ran": 17,
+   "rc": 0,
+   "s": 5.6,
+   "skipped": 0
+  },
+  "tests/test_client_digest.py": {
+   "ran": 42,
+   "rc": 0,
+   "s": 4.4,
+   "skipped": 0
+  },
+  "tests/test_client_runs.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 4.5,
+   "skipped": 0
+  },
+  "tests/test_cmachine_enable_emu.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 60.3,
+   "skipped": 0
+  },
+  "tests/test_daemon_dropped.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 5.0,
+   "skipped": 0
+  },
+  "tests/test_durable.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 6.9,
+   "skipped": 0
+  },
+  "tests/test_entrypoints.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 3.9,
+   "skipped": 0
+  },
+  "tests/test_fan.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 11.1,
+   "skipped": 0
+  },
+  "tests/test_getattr_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.6,
+   "skipped": 0
+  },
+  "tests/test_hold_finish_thread.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 5.3,
+   "skipped": 0
+  },
+  "tests/test_host.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 29.5,
+   "skipped": 0
+  },
+  "tests/test_hub_startup_heavy_imports.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 4.0,
+   "skipped": 0
+  },
+  "tests/test_ident_latency.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 60.3,
+   "skipped": 0
+  },
+  "tests/test_idlepark.py": {
+   "ran": 52,
+   "rc": 0,
+   "s": 173.2,
+   "skipped": 0
+  },
+  "tests/test_inbox_age.py": {
+   "ran": 17,
+   "rc": 0,
+   "s": 4.4,
+   "skipped": 0
+  },
+  "tests/test_keeper_winddown.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 221.9,
+   "skipped": 0
+  },
+  "tests/test_light.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 9.9,
+   "skipped": 0
+  },
+  "tests/test_mcaptape.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_montecarlo_camera.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.6,
+   "skipped": 0
+  },
+  "tests/test_move_jobs.py": {
+   "ran": 45,
+   "rc": 0,
+   "s": 6.0,
+   "skipped": 0
+  },
+  "tests/test_move_verdict.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 28.8,
+   "skipped": 0
+  },
+  "tests/test_pathlimits.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 7.5,
+   "skipped": 0
+  },
+  "tests/test_private_reach_ratchet.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.4,
+   "skipped": 0
+  },
+  "tests/test_readiness_push.py": {
+   "ran": 12,
+   "rc": 0,
+   "s": 6.7,
+   "skipped": 0
+  },
+  "tests/test_real_live.py": {
+   "ran": 6,
+   "rc": 0,
+   "s": 47.2,
+   "skipped": 0
+  },
+  "tests/test_real_scripts.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 180.9,
+   "skipped": 0
+  },
+  "tests/test_realframe_mode.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.9,
+   "skipped": 0
+  },
+  "tests/test_recalibrate.py": {
+   "ran": 27,
+   "rc": 0,
+   "s": 79.0,
+   "skipped": 0
+  },
+  "tests/test_recovery_forward.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 4.6,
+   "skipped": 0
+  },
+  "tests/test_regression_test_check.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_repo_rules.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 10.1,
+   "skipped": 0
+  },
+  "tests/test_routine_generators.py": {
+   "ran": 42,
+   "rc": 0,
+   "s": 8.5,
+   "skipped": 0
+  },
+  "tests/test_rtrun_traj_refused.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 19.8,
+   "skipped": 0
+  },
+  "tests/test_score_tapes.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_sim_help.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 13.4,
+   "skipped": 0
+  },
+  "tests/test_stop_rests.py": {
+   "ran": 17,
+   "rc": 0,
+   "s": 99.5,
+   "skipped": 0
+  },
+  "tests/test_tape_export.py": {
+   "ran": 28,
+   "rc": 0,
+   "s": 10.1,
+   "skipped": 0
+  },
+  "tests/test_trial_finish.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 4.0,
+   "skipped": 0
+  },
+  "tests/test_verbs.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 4.9,
+   "skipped": 0
+  },
+  "tests/test_wallclock_rules.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_write_path_guard_synthetic.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
