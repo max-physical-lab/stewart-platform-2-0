@@ -277,6 +277,35 @@ STEP_MIN_MM = 15.0  # a target change nearer than this is no step (the law's own
 STEP_TAIL_S = 0.5  # s: where the ball stands at the end of a step (the median of its last samples)
 
 
+RAIL_MM = 120.0  # mm from the plate's centre, 20 inside its edge: the ball is at the rail (a tennis ball rests 122–126 out against REAL's, 12-24)
+RAIL_OFF_MM = 5.0  # inside RAIL_MM: the contact is over (the camera's noise is under 1 mm)
+
+
+def rail_score(t: ArrayLike, xy: ArrayLike) -> dict[str, Any]:
+    """How often the ball came to the plate's rail after it was first inside, and for how long (s): the plate is to lose its rail, so each `contacts`
+    is a dropped ball, whatever the run's other scores say. `t`, `xy`: the seen samples, mm on the plate; one alone out there is the detector's jump.
+    A plate without a rail (the simulator's) is read by the same distance."""
+    t, r = np.asarray(t, float), np.hypot(*np.asarray(xy, float).reshape(-1, 2).T)
+    contacts, secs, at = 0, 0.0, None  # at: whether the ball is at the rail (None: not yet inside)
+    for i in range(len(t)):
+        if r[i] < RAIL_MM - RAIL_OFF_MM:
+            at = False
+        elif at is False and r[i] >= RAIL_MM and r[i - 1] >= RAIL_MM:
+            at, contacts = True, contacts + 1
+        elif at:
+            secs += float(t[i] - t[i - 1])
+    return {"contacts": contacts, "secs": round(secs, 2)}
+
+
+def rail_totals(each: list[dict[str, Any]]) -> dict[str, Any]:
+    """Several runs' rail_score as one, and the `runs` with a contact."""
+    return {
+        "runs": sum(e["contacts"] > 0 for e in each),
+        "contacts": sum(e["contacts"] for e in each),
+        "secs": round(sum(e["secs"] for e in each), 2),
+    }
+
+
 def settle_at(ts: np.ndarray, r: np.ndarray, tol_mm: float) -> float | None:
     """When the distances `r` (at times `ts`) were within `tol_mm` from then to the last sample; None: the last sample is outside it."""
     inside = r <= tol_mm
