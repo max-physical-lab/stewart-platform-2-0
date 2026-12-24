@@ -1,3 +1,20 @@
+ch-suite cmd cone-bound ch-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+ch-lint cmd cone-bound ch-lint SP2_LINT_KEEP_GOING=1 npm run lint
+ch-region cmd cone-bound ch-region SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --release -p sp2-core --no-fail-fast --test region_ends --test tube_region --test cone_ball --test trim_ramp --test command_age --test tube_follow
+ch-py cmd cone-bound ch-py SP2_NO_JOBDESK=cloud sh tools/test-one.sh tests/test_level.py tests/test_accel_bound.py tests/test_host_switch.py tests/test_modectx.py tests/test_command_age.py tests/test_command_age_emu.py
+ch-red cmd cone-bound-search ch-red sh review/judge.sh a451cae02a4c39e78c69507c7a0fd1b51bb9f2a8 tests cone_ball trim_ramp
+ch-far1 cmd cone-bound-search ch-far1 sh review/judge.sh here evo far 240 31
+ch-far2 cmd cone-bound-search ch-far2 sh review/judge.sh here evo far 240 32
+ch-farold cmd cone-bound-search ch-farold sh review/judge.sh a451cae02a4c39e78c69507c7a0fd1b51bb9f2a8 evo far 240 31
+ch-peak1 cmd cone-bound-search ch-peak1 sh review/judge.sh here evo peak 240 14
+ch-peak2 cmd cone-bound-search ch-peak2 sh review/judge.sh here evo peak 240 16
+ch-peakold cmd cone-bound-search ch-peakold sh review/judge.sh a451cae02a4c39e78c69507c7a0fd1b51bb9f2a8 evo peak 240 14
+ch-lag cmd cone-bound-search ch-lag sh review/judge.sh here evo worst; sh review/judge.sh here lag; sh review/judge.sh a451cae02a4c39e78c69507c7a0fd1b51bb9f2a8 evo worst; sh review/judge.sh a451cae02a4c39e78c69507c7a0fd1b51bb9f2a8 lag
+ch-cone cmd cone-bound-search ch-cone sh review/judge.sh here adv cone 0 6000
+ch-law cmd cone-bound-search ch-law sh review/judge.sh here adv law 0 4200
+ch-trim cmd cone-bound-search ch-trim sh review/judge.sh here adv trim 0 4400
+ch-mine1 cmd cone-bound-search ch-mine1 sh review/judge.sh here mine 1 1500
+ch-mine2 cmd cone-bound-search ch-mine2 sh review/judge.sh here mine 6001 1500
 path-rg cmd cloud/path-precise-lab path-rg PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j_g.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 rc2-mut cmd cloud/rcalm1-tools rc2-mut sh review-scripts/rcalm1/run.sh mut 0:40
 rc2-emu cmd cloud/rcalm1-tools rc2-emu sh review-scripts/rcalm1/run.sh emu
