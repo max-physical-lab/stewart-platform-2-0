@@ -16,6 +16,7 @@ from host.served import realscripts
 from host.served import tape_export
 from host.rules import robotjson
 from host.cal.calibrate import HOME
+from host.emu.board import FW_ID
 from host.tapes.runlog import RunLog
 from host.session.host import Follow, Hold
 from host.session.scriptrun import ScriptRun
@@ -228,6 +229,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 ]  # the provenance and the loop the run was made on (realrecord.py make, ServedRecording.attach/detach)
                 assert {"git", "fw", "cfg", "calibration_sha", "rate", "loop"} <= set(m)
                 assert m["fw"] is not None and m["cfg"] is not None and m["rate"] > 0
+                assert m["fw"] == FW_ID  # the id the emulated board reports (#1860)
                 assert (
                     set(m["loop"]) >= {"ticks", "overruns", "skipped", "mean_ms", "max_ms"} and m["loop"]["ticks"] > 0
                 )

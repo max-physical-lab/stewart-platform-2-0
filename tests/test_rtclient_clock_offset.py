@@ -50,6 +50,7 @@ def _snap(
         link_s=link_s,
         spacing_violations=spacing_violations,
         relabels=(0,) * 6,
+        fw=1,
     )
 
 

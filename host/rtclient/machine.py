@@ -442,12 +442,13 @@ class RtMachine:
 
     @property
     def msg(self) -> wire.StatusMsg | None:
-        """The G474's status as the daemon streams it; `cfg` is the config CRC the board reports, never the host's `expect` (#1331)."""
+        """The G474's status as the daemon streams it; `cfg` and `fw` are the config CRC and the firmware id the board reports, never the
+        host's `expect` (#1331) or a placeholder (#1860). None while the link is down."""
         s = self._snap()
         return (
             None
             if (s is None or not s.link_up)
-            else wire.StatusMsg(s.ticks & 0xFFFF, self.to_status(s), 0, s.cfg, s.ticks & 0xFFFF, 0, s.qok)
+            else wire.StatusMsg(s.ticks & 0xFFFF, self.to_status(s), s.fw, s.cfg, s.ticks & 0xFFFF, 0, s.qok)
         )
 
     @property

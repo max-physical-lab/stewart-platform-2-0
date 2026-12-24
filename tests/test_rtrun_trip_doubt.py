@@ -55,6 +55,7 @@ def _snap(tripped: bool, trips: int = 0, rotation: bool = False) -> Telemetry:
         board_off_s=float("nan"),
         link_s=float("nan"),
         relabels=(0,) * 6,
+        fw=1,
     )
 
 
