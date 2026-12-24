@@ -1,0 +1,19 @@
+==> /tmp/run/sp-b/test_balance_crank.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........                                                              [100%]
+11 passed in 134.09s (0:02:14)
+
+==> /tmp/run/sp-b/test_balance_target.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........                                                                [100%]
+9 passed in 91.93s (0:01:31)
+
+==> /tmp/run/sp-b/test_ballplay.txt <==
+........................................................................ [ 94%]
+....                                                                     [100%]
+76 passed in 88.23s (0:01:28)
+
+==> /tmp/run/sp-b/test_balltest_emu.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....                                                                     [100%]
+4 passed in 193.34s (0:03:13)
