@@ -1,3 +1,13 @@
+tb3a-1 cmd train-balance3 tb3a-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-2 cmd train-balance3 tb3a-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-3 cmd train-balance3 tb3a-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-4 cmd train-balance3 tb3a-4 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-5 cmd train-balance3 tb3a-5 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-6 cmd train-balance3 tb3a-6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-7 cmd train-balance3 tb3a-7 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-8 cmd train-balance3 tb3a-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-9 cmd train-balance3 tb3a-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
+tb3a-10 cmd train-balance3 tb3a-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 rsl-7 cmd cloud/served-lock-probe rsl-7 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run pytest -q -s -n0 -p no:cacheprovider tests/test_probe_savers.py
 cg-advold cmd cone-bound-search cg-advold sh review/judge.sh d0b880a6e adv nudge 0 2400; sh review/judge.sh d0b880a6e adv ends 0 1200; sh review/judge.sh d0b880a6e adv take 0 1200; sh review/judge.sh d0b880a6e adv trim 0 4400; sh review/judge.sh d0b880a6e adv cone 0 6000
 rsl-6 cmd cloud/served-lock-probe rsl-6 export SP2_NO_JOBDESK='cloud session: no jobdesk'; P='uv run pytest -q -s -n0 -p no:cacheprovider tests/test_probe_under_lock.py'; $P > $OUT/new.txt 2>&1; git fetch -q origin 3591f6119557387826322eb7e685d9eb31c02610; git checkout -q FETCH_HEAD -- host; $P > $OUT/old.txt 2>&1; tail -40 $OUT/new.txt; tail -40 $OUT/old.txt
