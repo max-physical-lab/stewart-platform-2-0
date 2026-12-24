@@ -90,7 +90,6 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_motor_supply_emu.py": 2,
     "test_move_end_verdict.py": 2,
     "test_platform_enable_command_path.py": 3,
-    "test_power_dispatch.py": 1,
     "test_power_verb.py": 3,
     "test_powerview.py": 5,
     "test_readhist_clock.py": 2,
