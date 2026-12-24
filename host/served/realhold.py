@@ -88,24 +88,18 @@ def _job_ended(live, s, m, moved: dict | None, stopped: bool, judged: str | None
 
 def ended_unjudged(live) -> None:
     """The watchdog's pass over the jobs whose Go left the host with no hold's verdict (a park's release, a power release, the runner's abandon,
-    a session swapped out): each one's end is read now, `judged: watchdog`, on its own session's machine (`stale` when that session is no longer
-    the live one). Under each session's runner lock."""
-    current = live.snapshot()[0]
+    a session swapped out): each one's end is read now, `judged: watchdog`. On the live session's machine, under its runner's lock; `stale` for
+    a Go of a session that is no longer the live one, which nothing runs and whose own host may name it for good."""
     for o in live.jobs.placed_open():
-        s, go = o.session, o.go
+        # after the list: read before it, a Go placed meanwhile on a new session would read as replaced
+        s = live.snapshot()[0]
+        if o.session is not s:
+            why = "the session it ran on was replaced (a demote or a relink): where the plate stopped is not known"
+            live.jobs.ended(o.go, {"outcome": "stale", "why": why}, stopped=False, judged="watchdog")
+            continue
         with s.runner.lock:
-            if s.host.mode is go or current.host.mode is go:
-                continue
-            if s is current:
-                _job_ended(live, s, go, None, False, judged="watchdog")
-            else:
-                why = "the session it ran on was replaced (a demote or a relink): where the plate stopped is not known"
-                live.jobs.ended(
-                    go,
-                    {"outcome": "stale", "why": why, "t": round(s.runner.clock.now(), 6)},
-                    stopped=False,
-                    judged="watchdog",
-                )
+            if s.host.mode is not o.go:
+                _job_ended(live, s, o.go, None, False, judged="watchdog")
 
 
 def after(live, end, why: str | None, session=None) -> None:
