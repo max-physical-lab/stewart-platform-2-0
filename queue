@@ -251,3 +251,4 @@ le1-b2 cmd cloud/law-edge-lab-1 le1-b2 PYTHONPATH=. uv run python lab/f.py p:mMO
 rc1-mut0 cmd cloud/rcalm1-tools rc1-mut0 sh review-scripts/rcalm1/run.sh mut 0:19
 rc1-mut1 cmd cloud/rcalm1-tools rc1-mut1 sh review-scripts/rcalm1/run.sh mut 19:40
 rc1-emu cmd cloud/rcalm1-tools rc1-emu sh review-scripts/rcalm1/run.sh emu
+rc1-emu-main cmd cloud/rcalm1-main rc1-emu-main sh review-scripts/rcalm1/run.sh emu
