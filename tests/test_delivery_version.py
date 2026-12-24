@@ -26,8 +26,8 @@ SELECTED_BY = (
 
 # (VERSION, what seed 1 at phase 0 read with it)
 PIN = (1, {"max": 321.67447163378773, "p999": 308.76936662540777})
-REL = 1e-8  # darwin-arm64 and linux-aarch64 read within 1e-12 of each other (2026-12-13), linux-x86_64 3.0e-9 below them (2026-12-24: its C
-# compiler has no fused multiply-add to use by default); a servo gain 1e-7 off moves it 1.1e-7, a drive tick 0.1 ns off 3e-3: re-pin
+REL = 1e-8  # darwin-arm64 and linux-aarch64 read within 1e-12 of each other (2026-12-13), linux-x86_64 up to 3.5e-9 below them on the same
+# commit and products (2026-12-24); a servo gain 1e-7 off moves it 1.1e-7, a drive tick 0.1 ns off 3e-3: re-pin
 
 
 def test_the_delivery_measurement_is_versioned_with_what_it_reads():  # (~25 s, and not marked slow: the default tier must run it)
