@@ -1,0 +1,238 @@
+"""What comes while a Move's intent is being saved (up to INTENT_WAIT_S, between its certification and its install: host/served/realmove.py `start`):
+each event runs inside the save, on the real install (RealLive.drive), and the test looks at what the host then drives and at what the journal says."""
+
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host.base.refused import SETPOINT_MOVED
+from host.cal import calhist
+from host.served import jobs, realhold, realpark
+from host.served.realmove import Go
+from host.session import leasing
+from host.session.host import Hold
+from host.session.scriptrun import ScriptRun
+from tests.test_move_jobs import flushed, mover, refused_move, status_of
+
+RELEASE = {"type": "power", "action": "release"}
+IDLE = {"type": "mode", "mode": "idle"}
+
+
+def _hub(monkeypatch, tmp_path, during=lambda live: None):
+    """(a hub at rest under a Hold, its page's messages): `during(live)` runs while a Move's intent is being written, its row not on disk yet."""
+    live, told = mover(monkeypatch, tmp_path)
+    live.session.host.mode = Hold(live.session.host.setpoint.copy(), "idle")
+    real = calhist.append_log
+
+    def append(path, row):
+        if row["event"] == "intent":
+            during(live)
+        real(path, row)
+
+    monkeypatch.setattr(calhist, "append_log", append)
+    return live, told
+
+
+def _sent(live) -> str | None:
+    """A Move of page 1's, run as the command queue runs it: why it was refused, None when it went."""
+    msg = {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5}
+    leasing.stamp(live, msg, 1)
+    return live.run_command(1, msg)
+
+
+def _raises(why: str):
+    def refuse(*a, **k):
+        raise ValueError(why)
+
+    return refuse
+
+
+def _claimed_by_another(live) -> None:
+    leasing.admit_claim(live, {"type": "claim"}, 2)
+    live.lease.hand(2)
+
+
+def _claimed_and_back(live) -> None:
+    _claimed_by_another(live)
+    leasing.admit_claim(live, {"type": "claim"}, 1)
+    live.lease.hand(1)
+
+
+def _nudged(live) -> None:
+    live.session.host.setpoint = live.session.host.setpoint + np.r_[0.01, np.zeros(5)]
+
+
+EVENTS = {
+    "a Stop is admitted": (lambda live: setattr(live.stops, "epoch", 1), "a Stop came while it was certified", None),
+    "a Stop's cancel": (lambda live: live.planning.cancel(), "a Stop came while it was certified", None),
+    "a Release is queued": (
+        lambda live: live.waiting.queued(RELEASE, live.policy, live.planning),
+        "superseded by release",
+        None,
+    ),
+    "mode idle is queued": (
+        lambda live: live.waiting.queued(IDLE, live.policy, live.planning),
+        "superseded by mode idle",
+        None,
+    ),
+    "another page claims": (_claimed_by_another, "another page took the lease", None),
+    "another page claims and the first has it back": (_claimed_and_back, "another page took the lease", None),
+    "its page leaves": (lambda live: live.lease.leave(1), "the lease moved on", None),
+    "a fault": (
+        lambda live: setattr(live.session, "require_on", _raises("the machine is faulted")),
+        "the machine is faulted",
+        None,
+    ),
+    "the setpoint moves": (_nudged, "the machine moved while it was certified", SETPOINT_MOVED),
+}
+
+
+@pytest.mark.parametrize("event", EVENTS)
+def test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_says_not_sent(
+    monkeypatch, tmp_path, event
+):
+    act, why, code = EVENTS[event]
+    live, told = _hub(monkeypatch, tmp_path, act)
+    held = live.session.host.mode
+    refused = refused_move(live, told)
+    assert live.session.host.mode is held and live.planning is None, "nothing is installed"
+    assert why in refused["message"] and refused.get("code") == code
+    record = live.jobs.record(refused["job"])
+    assert record["status"] == "not_sent" and why in record["reason"]
+    flushed(live.jobs)
+    assert status_of(jobs.Journal(live.jobs.path), refused["job"]) == "not_sent"  # (a restart reads it so too)
+
+
+def test_a_drive_gate_that_closes_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path):
+    shut: list[str] = []
+    live, told = _hub(monkeypatch, tmp_path, lambda live: shut.append("the zeros are doubted"))
+    monkeypatch.setattr("host.served.reallive.zerogate.drive_gate", lambda *a, **k: shut[0] if shut else None)
+    held = live.session.host.mode
+    refused = refused_move(live, told)
+    assert live.session.host.mode is held and "the zeros are doubted" in refused["message"]
+    assert status_of(live.jobs, refused["job"]) == "not_sent"
+
+
+def test_a_script_that_started_while_the_intent_is_saved_keeps_the_machine_though_its_setpoint_has_not_moved_yet(
+    monkeypatch, tmp_path
+):
+    script = ScriptRun.__new__(ScriptRun)
+    live, told = _hub(monkeypatch, tmp_path, lambda live: setattr(live.session.host, "mode", script))
+    refused = refused_move(live, told)
+    assert live.session.host.mode is script and refused["code"] == SETPOINT_MOVED
+    assert status_of(live.jobs, refused["job"]) == "not_sent"
+
+
+def test_the_watchdogs_passes_while_the_intent_is_saved_do_not_end_the_job(monkeypatch, tmp_path):
+    """About 20 passes fit in the longest save; the job has no session yet, which is no session that was replaced."""
+    live, _ = _hub(monkeypatch, tmp_path, realhold.ended_unjudged)
+    assert _sent(live) is None
+    go = live.session.host.mode
+    assert isinstance(go, Go) and status_of(live.jobs, go.job) == "running"
+
+
+def test_a_stops_hold_never_waits_for_the_disk_a_move_is_saved_on(monkeypatch, tmp_path):
+    """The save holds neither the runner's lock nor the session's: a Stop's hold is in while the disk still has the intent."""
+    writing, disk = threading.Event(), threading.Event()
+    live, told = _hub(monkeypatch, tmp_path, lambda live: (writing.set(), disk.wait(10.0)))
+    monkeypatch.setattr(jobs, "INTENT_WAIT_S", 10.0)
+    got: list[dict] = []
+    move = threading.Thread(target=lambda: got.append(refused_move(live, told)), daemon=True)
+    move.start()
+    assert writing.wait(5.0)
+    live.stops.epoch += 1
+    stop = threading.Thread(target=lambda: live.hold(stopped=True), daemon=True)
+    stop.start()
+    stop.join(5.0)
+    held_first = not stop.is_alive() and move.is_alive()
+    disk.set()
+    move.join(5.0)
+    assert held_first, "the Stop's hold waited for the disk"
+    assert isinstance(live.session.host.mode, Hold) and "a Stop came" in got[0]["message"]
+    assert status_of(live.jobs, got[0]["job"]) == "not_sent"
+
+
+def test_a_disk_that_refuses_the_intent_is_a_refusal_with_its_own_code_and_the_job(monkeypatch, tmp_path):
+    def full(live):
+        raise OSError(28, "No space left on device")
+
+    live, told = _hub(monkeypatch, tmp_path, full)
+    held = live.session.host.mode
+    refused = refused_move(live, told)
+    assert refused["code"] == "journal_unsaved" and "No space left" in refused["message"]
+    assert status_of(live.jobs, refused["job"]) == "not_sent" and live.session.host.mode is held
+
+
+def test_a_move_asked_while_one_runs_is_refused_with_no_job_and_the_first_ones_runs_on(monkeypatch, tmp_path):
+    live, told = _hub(monkeypatch, tmp_path)
+    assert _sent(live) is None
+    first = live.session.host.mode
+    refused = refused_move(live, told)
+    assert "still moving" in refused["message"] and "job" not in refused
+    assert live.session.host.mode is first and [r["job"] for r in live.jobs.recent(10)["jobs"]] == [first.job]
+    assert status_of(live.jobs, first.job) == "running"
+
+
+def test_an_error_after_the_install_leaves_the_job_running_with_its_go(monkeypatch, tmp_path):
+    """`_install`: the Go is the host's, so its job is not refused; the watchdog ends it when the Go leaves the host."""
+    live, _ = _hub(monkeypatch, tmp_path)
+    monkeypatch.setattr(live.session.machine, "motion_hold", _raises("unreadable"), raising=False)
+    assert "unreadable" in str(_sent(live))
+    go = live.session.host.mode
+    assert isinstance(go, Go) and status_of(live.jobs, go.job) == "running"
+
+
+def _parks(live) -> str:
+    """The refusal of the idle park's start (host/served/idlepark.py `_park`: no page, the Stop count it was decided at)."""
+    with pytest.raises(ValueError) as e:
+        realpark.start(live, None, {}, live.stops.epoch)
+    return str(e.value)
+
+
+@pytest.mark.parametrize(
+    "event, why",
+    [
+        ("a Stop is admitted", "a Stop came"),
+        ("mode idle is queued", "superseded by mode idle"),
+        ("another page claims", "has control"),
+        ("a fault", "the machine is faulted"),
+        ("the setpoint moves", "the machine moved"),
+    ],
+)
+def test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park(monkeypatch, tmp_path, event, why):
+    def then(live):
+        if event == "another page claims":  # (nobody led: the claim takes no lease from anyone, so it cancels nothing)
+            live.lease.take(2, {"type": "claim"})
+        else:
+            EVENTS[event][0](live)
+
+    live, _ = _hub(monkeypatch, tmp_path, then)
+    live.lease.leave(1)
+    held = live.session.host.mode
+    assert why in _parks(live) and live.session.host.mode is held
+    (record,) = live.jobs.recent(10)["jobs"]
+    assert (record["status"], record["by"]) == ("not_sent", {"page": None, "role": "host"}) and why in record["reason"]
+
+
+def test_a_journal_pass_that_fails_is_logged_and_the_watchdog_neither_holds_nor_stops(monkeypatch, tmp_path):
+    """The rows are evidence: the Go runs on, and the next pass that can read them ends the job."""
+    live, told = _hub(monkeypatch, tmp_path)
+    s = live.session
+    assert _sent(live) is None
+    go, rows, holds = s.host.mode, [], []
+    s.log = SimpleNamespace(add=lambda what, **k: rows.append((what, k)))
+    monkeypatch.setattr(live, "hold", lambda *a, **k: holds.append(a))
+    broken = _raises("the journal's list is unreadable")
+    with monkeypatch.context() as m:
+        m.setattr(live.jobs, "placed_open", broken)
+        realhold.watch(live)
+    assert [k["error"] for what, k in rows if what == "job_end_unrecorded"] == [
+        'ValueError("the journal\'s list is unreadable")'
+    ]
+    assert not holds and s.host.mode is go and not [m for m in told if "watchdog" in str(m.get("message"))]
+    assert status_of(live.jobs, go.job) == "running"
+    s.host.mode = Hold(s.host.setpoint.copy(), "idle")
+    realhold.watch(live)
+    assert status_of(live.jobs, go.job) == "ended"
