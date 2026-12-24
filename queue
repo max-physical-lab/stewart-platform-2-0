@@ -525,3 +525,4 @@ cz1-s-home-not-gated cmd cloud/cz1-probe cz1-s-home-not-gated sh tools/cz1.sh mu
 cz1-s-recovery-forwarded cmd cloud/cz1-probe cz1-s-recovery-forwarded sh tools/cz1.sh mut slow recovery-forwarded
 cz1-s-go-sent-again cmd cloud/cz1-probe cz1-s-go-sent-again sh tools/cz1.sh mut slow go-sent-again
 cz1-s-only-idle-holds cmd cloud/cz1-probe cz1-s-only-idle-holds sh tools/cz1.sh mut slow only-idle-holds
+lf-mut cmd land-faster-proof lf-mut uv run python mut7.py
