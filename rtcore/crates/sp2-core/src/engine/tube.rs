@@ -472,6 +472,7 @@ impl Tube {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod age_tests;
 
 #[cfg(test)]
