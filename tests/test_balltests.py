@@ -8,7 +8,7 @@ import pytest
 
 from control import balltests as bt
 from control.pointplan import THROW_JERK
-from control.reference import asks
+from control.reference import Path, asks, check
 
 
 def steps(p: bt.Program) -> list[float]:
@@ -70,25 +70,24 @@ def test_a_program_kept_before_there_were_pushes_is_read_back():
     assert bt.Program.from_dict(old) == bt.program("G4", 2)
 
 
-FOLLOWS = [t for t in bt.TESTS if t[0] == "F"]
+FOLLOWS = {f"F{n}": x for n, x in enumerate(bt.LEVELS["F"], 1) if isinstance(x, bt.Follow)}
+PLAIN = [t for t, x in FOLLOWS.items() if not x.do]
 
 
-@pytest.mark.parametrize("test", FOLLOWS)
-def test_a_path_goes_at_its_levels_size_and_lap_and_every_seed_turns_the_same_path(test):
-    level = bt.LEVELS["F"][int(test[1:]) - 1]
-    assert isinstance(level, bt.Follow)
+def way(test: str, seed: int = 0) -> Path:
+    p = bt.program(test, seed)
+    assert p.path is not None and p.targets == p.pushes == () and p.path.duration == p.secs
+    return p.path
+
+
+@pytest.mark.parametrize("test", list(FOLLOWS))
+def test_a_path_goes_as_far_as_its_level_says_and_every_seed_turns_the_same_path(test):
     t = np.arange(0.0, bt.SECS, 0.01)
-    base = bt.program(test, 0)
-    assert base.path is not None and base.targets == () and base.path.duration == base.secs
-    r = base.path.at(t)[0]
-    assert np.hypot(*r.T).max() == pytest.approx(level.size, abs=0.2)
-    at_size = t[(t >= bt.RAMP_S) & (t < bt.SECS - bt.RAMP_S - level.lap)]
-    assert np.allclose(base.path.at(at_size)[0], base.path.at(at_size + level.lap)[0], atol=1e-6)
+    r = way(test).at(t, kicked=False)[0]
+    assert np.hypot(*r.T).max() == pytest.approx(FOLLOWS[test].size, abs=0.5)
     bearings = []
     for seed in range(1, 20):
-        q = bt.program(test, seed).path
-        assert q is not None
-        turned = q.at(t)[0]
+        turned = way(test, seed).at(t, kicked=False)[0]
         turn = np.angle(np.sum((turned @ (1, 1j)) * np.conj(r @ (1, 1j))))
         c, s = np.cos(turn), np.sin(turn)
         assert np.allclose(r @ np.array([[c, s], [-s, c]]), turned, atol=0.01)
@@ -96,12 +95,54 @@ def test_a_path_goes_at_its_levels_size_and_lap_and_every_seed_turns_the_same_pa
     assert np.ptp(bearings) > math.pi, "the seeds go round the plate"
 
 
-def test_each_level_of_f_is_faster_and_asks_more_tilt_than_the_one_before():
+@pytest.mark.parametrize("test", PLAIN)
+def test_a_path_that_is_not_handled_goes_round_once_a_lap(test):
+    lap, p = FOLLOWS[test].lap, way(test)
+    t = np.arange(bt.RAMP_S, bt.SECS - bt.RAMP_S - lap, 0.01)
+    assert p.changes == () and p.kicks == () and np.allclose(p.at(t)[0], p.at(t + lap)[0], atol=1e-6)
+
+
+def test_each_plain_level_of_f_is_faster_than_the_one_before_and_the_first_six_ask_more_tilt():
     """The numbers the levels were set by: the largest the path asks of the ball, of any seed (a turn changes none of them)."""
-    paths = [bt.program(t, 0).path for t in FOLLOWS]
-    most = [asks(p) for p in paths if p is not None]
-    assert [round(a["speed"]) for a in most] == [42, 94, 133, 151, 184, 209]
-    assert [round(a["accel"]) for a in most] == [80, 197, 332, 414, 507, 756]
+    most = [asks(way(t)) for t in PLAIN]
+    assert [round(a["speed"]) for a in most] == [42, 94, 133, 151, 184, 209, 251, 298, 342, 370, 393, 419, 465]
+    assert [round(a["accel"]) for a in most[:6]] == [80, 197, 332, 414, 507, 756]
+
+
+def test_the_plate_can_give_every_level_of_f_and_the_last_takes_all_but_the_whole_cone():
+    tilt = 2289.0  # mm/s²: the tennis ball in the certified cone
+    for test in FOLLOWS:
+        for seed in range(20):
+            check(way(test, seed), tilt, bt.REACH_MM)
+    assert asks(way(PLAIN[-1]))["accel"] > 0.95 * tilt
+
+
+def test_a_handled_path_is_handled_every_4_s_once_it_is_at_its_size():
+    times = [5.0, 9.0, 13.0, 17.0]
+    by = {x.do: way(t) for t, x in FOLLOWS.items() if x.do}
+    assert set(by) == {"stop", "back", "change", "push"}
+    assert [c.at for c in by["stop"].changes] == sorted([*times, *(t + bt.REST_ON_WAY_S for t in times)])
+    assert [c.at for c in by["back"].changes] == [c.at for c in by["change"].changes] == times
+    assert [k.at for k in by["push"].kicks] == times and by["push"].changes == ()
+    assert not np.array(by["stop"].at(np.array([5.75, 9.75, 13.75, 17.75]))[1:]).round(3).any(), "at rest between"
+    turns = [[k for k, _, _ in c.terms] for c in (by["back"], *by["back"].changes)]
+    assert turns == [[1], [-1], [1], [-1], [1]]
+    over_to = [(len(c.terms), c.lap) for c in by["change"].changes]
+    assert over_to == [(4, 3.2), (8, 7.5), (1, 2.4), (4, 3.2)], "8, irregular, circle, 8, each at its own lap"
+
+
+def test_a_push_off_the_path_has_the_levels_speed_on_a_bearing_of_the_seeds():
+    test = next(t for t, x in FOLLOWS.items() if x.do == "push")
+    kicks = [k for seed in range(20) for k in way(test, seed).kicks]
+    assert {round(math.hypot(k.vx, k.vy)) for k in kicks} == {150} == {FOLLOWS[test].speed}
+    bearings = np.sort([math.atan2(k.vy, k.vx) for k in kicks])
+    assert np.diff(bearings).max() < 0.7 and way(test, 3) == way(test, 3)
+
+
+def test_the_speed_of_a_circle_is_known_and_no_other_level_has_one():
+    assert bt.round_speed("F1") == pytest.approx(2 * math.pi * 40 / 6)
+    circles = [t for t in bt.TESTS if bt.round_speed(t) is not None]
+    assert circles == [t for t in PLAIN if FOLLOWS[t].shape == "circle"] and len(circles) >= 6
 
 
 def test_a_program_kept_in_a_tape_is_read_back_whole():

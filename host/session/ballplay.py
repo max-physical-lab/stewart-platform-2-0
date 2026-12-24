@@ -54,6 +54,10 @@ class Play:
             self.n += 1
         if self.m < len(self.program.pushes) and self.program.pushes[self.m][0] <= t - self.t0:
             self._push(t, est)
+        kicks = () if self.program.path is None else self.program.path.kicks
+        if self.m < len(kicks) and kicks[self.m].at <= t - self.t0:  # (the path makes it: here it is told)
+            self.pushed(t, (kicks[self.m].vx, kicks[self.m].vy))
+            self.m += 1
 
     def _started(self, t: float, est: dict) -> bool:
         if not est["ok"] or math.dist(est["pos"], CENTRE) > REST_MM:
