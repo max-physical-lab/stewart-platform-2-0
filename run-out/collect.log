@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_camera_train.py::test_a_trial_installed_between_the_watchdogs_word_and_its_hold_is_on_the_same_broken_camera
+tests/test_camera_train.py::test_a_stream_installed_in_that_gap_is_held_and_no_camera_is_left
+tests/test_camera_train.py::test_a_stream_over_a_trial_lets_its_camera_go[False]
+tests/test_camera_train.py::test_a_stream_over_a_trial_lets_its_camera_go[True]
+tests/test_camera_train.py::test_a_start_that_fails_half_way_leaves_no_camera_held[attach]
+tests/test_camera_train.py::test_a_start_that_fails_half_way_leaves_no_camera_held[motion_hold]
+tests/test_camera_train.py::test_a_session_that_goes_lets_its_trials_camera_go[False]
+tests/test_camera_train.py::test_a_session_that_goes_lets_its_trials_camera_go[True]
+tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]
+tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[1]
+tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[2]
+tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[3]
+
+12 tests collected in 1.14s

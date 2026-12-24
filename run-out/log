@@ -1,0 +1,21 @@
+12
+rc=0 3s test_a_stream_installed_in_that_gap_is_held_and_no_camera_is_left
+rc=0 3s test_a_trial_installed_between_the_watchdogs_word_and_its_hold_is_on_the_same_broken_camera
+rc=0 3s test_a_stream_over_a_trial_lets_its_camera_go-False-
+rc=0 3s test_a_stream_over_a_trial_lets_its_camera_go-True-
+rc=0 3s test_a_start_that_fails_half_way_leaves_no_camera_held-attach-
+rc=0 3s test_a_start_that_fails_half_way_leaves_no_camera_held-motion_hold-
+rc=0 3s test_a_session_that_goes_lets_its_trials_camera_go-True-
+rc=0 3s test_a_session_that_goes_lets_its_trials_camera_go-False-
+rc=0 22s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-2-
+rc=0 23s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-1-
+rc=0 23s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-0-
+rc=0 23s test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once-3-
+== prints
+the gap, a stream: [('one', 'a stream took its place')] ['holding: the camera stopped: camd closed the socket']
+the gap, a trial: [('one', 'a balance trial took its place'), ('two', 'the camera stopped: camd closed the socket')] []
+train seed 0: 320 started, ended {'a balance trial took its place': 136, 'the camera stopped': 112, 'stopped': 30, 'a stream took its place': 42}, refused {'camera: camd closed the socket: the trial is not run': 38, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 8}, opened 206
+train seed 1: 314 started, ended {'a stream took its place': 37, 'a balance trial took its place': 127, 'stopped': 42, 'the camera stopped': 108}, refused {'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 11, 'camera: camd closed the socket: the trial is not run': 56}, opened 215
+train seed 2: 317 started, ended {'a stream took its place': 36, 'the camera stopped': 108, 'a balance trial took its place': 131, 'stopped': 42}, refused {'camera: camd closed the socket: the trial is not run': 39, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 11}, opened 214
+train seed 3: 318 started, ended {'a balance trial took its place': 134, 'the camera stopped': 113, 'stopped': 33, 'a stream took its place': 38}, refused {'camera: camd closed the socket: the trial is not run': 45, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 7}, opened 212
+== failures
