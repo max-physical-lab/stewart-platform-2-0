@@ -1,0 +1,1 @@
+{"tests": ["F10"], "variants": {"today": {"main": true}}, "truths": ["rand"], "seeds": [8, 9]}

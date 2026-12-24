@@ -1,0 +1,1 @@
+{"tests": ["F8"], "variants": {"today": {"main": true}, "right": {"times": 1}, "x0.5": {"times": 0.5}, "x2": {"times": 2}, "a-.1": {"times": 1, "dgain": -0.1}, "a+.1": {"times": 1, "dgain": 0.1}}, "truths": ["tennis"], "seeds": [0, 1, 2]}

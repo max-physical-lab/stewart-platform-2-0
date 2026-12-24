@@ -1,0 +1,1 @@
+{"tests": ["F6", "F8", "F12"], "variants": {"today": {"roll_max": 0, "answer_max": 0, "ctl": {"near": 1000000000.0, "join": 1000000000.0}}, "none": {"ctl": {"near": 1000000000.0, "join": 1000000000.0}}, "near5": {}, "near3": {"ctl": {"near": 3.0}}, "near8": {"ctl": {"near": 8.0}}}, "truths": ["tennis"], "seeds": [0, 1, 2]}
