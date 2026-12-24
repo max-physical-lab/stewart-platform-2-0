@@ -6,13 +6,14 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from hwc.serve.access import ALLOW
 
-from host.base.refused import HOST_STALLED, SETPOINT_MOVED, START_UNDER_WAY, Reason, Refused
+from host.base.refused import HOLD_ENDED, HOST_STALLED, PASSING, SETPOINT_MOVED, START_UNDER_WAY, Reason, Refused
 from host.cal import calhist, zerogate
 from host.safety import certify
 from host.served import jobs, realhold, realpark
 from host.served.realmove import Go
-from host.session import leasing
+from host.session import holding, leasing
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 from tests.test_move_jobs import flushed, mover, refused_move, status_of
@@ -104,6 +105,88 @@ def test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_s
     assert record["status"] == "not_sent" and why in record["reason"]
     flushed(live.jobs)
     assert status_of(jobs.Journal(live.jobs.path), refused["job"]) == "not_sent"  # (a restart reads it so too)
+
+
+def _named(live, page: int, hold: str) -> None:
+    """`page` is a job's connection: it names its bench hold (`?hold=<id>`)."""
+    request = SimpleNamespace(query={"hold": hold}, app={ALLOW: SimpleNamespace(own=lambda r: False)})
+    leasing.on_page(live.lease)(page, request)
+
+
+def _held(live, hold: str, expired: bool = False) -> None:
+    now = holding.clock() - 100 if expired else None
+    holding.take(holding.record_path(), hold, "a job", "a window", ttl_s=30 if expired else 1e9, idle_s=1e9, now=now)
+
+
+def _ran_out(live) -> None:
+    _held(live, "job-1", expired=True)
+
+
+def _ran_out_and_taken_by_the_next(live) -> None:
+    _ran_out(live)
+    _held(live, "job-2")
+
+
+def _let_go(live) -> None:
+    holding.release(holding.record_path(), "job-1")
+    leasing.let_go(live.lease, "job-1")
+
+
+@pytest.mark.parametrize(
+    "ends, pinned",
+    [(_ran_out, True), (_ran_out_and_taken_by_the_next, True), (_let_go, False)],
+    ids=["ran out", "ran out, the next job has it", "let go"],
+)
+def test_a_bench_hold_that_ends_while_the_intent_is_saved_refuses_the_move_sent_under_it(
+    monkeypatch, tmp_path, ends, pinned
+):
+    """#1945: the watchdog stopped what ran and nothing ran yet, so the Move was installed under nobody's hold, or the next job's. The watchdog's
+    next passes, which see the cancelled start still under way, keep the pin of a hold that ran out (#953)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+
+    def then(live):
+        ends(live)
+        for _ in range(3):
+            leasing.watch_hold(live)
+            live.idle.watch()
+
+    live, told = _hub(monkeypatch, tmp_path, then)
+    _named(live, 1, "job-1")
+    _held(live, "job-1")
+    leasing.watch_hold(live)
+    refused = refused_move(live, told)
+    assert isinstance(live.session.host.mode, Hold) and live.planning is None
+    assert refused["code"] == HOLD_ENDED and "the hold on the bench" in refused["message"]
+    assert status_of(live.jobs, refused["job"]) == "not_sent"
+    assert live.idle.pinned == (leasing.RAN_OUT if pinned else None)
+
+
+def test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it(monkeypatch, tmp_path):
+    """The watchdog looks 20 times a second: the next job may take the bench and send its Move before the pass that sees the last hold gone."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, _ = _hub(monkeypatch, tmp_path, leasing.watch_hold)
+    _named(live, 1, "job-2")
+    _held(live, "job-1")
+    leasing.watch_hold(live)
+    _let_go(live)
+    _held(live, "job-2")
+    assert _sent(live) is None and isinstance(live.session.host.mode, Go)
+
+
+def test_an_idle_park_under_a_hold_that_came_and_was_let_go_is_tried_again_not_pinned(monkeypatch, tmp_path):
+    """The let-go is the end of work: the park it catches in its certification is asked again after another wait."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+
+    def came_and_went(live):
+        _held(live, "job-1")
+        leasing.watch_hold(live)
+        _let_go(live)
+        leasing.watch_hold(live)
+
+    live, _ = _hub(monkeypatch, tmp_path, came_and_went)
+    live.lease.leave(1)
+    refused = _park_refused(live)
+    assert isinstance(refused, Refused) and refused.code in PASSING and live.idle.pinned is None
 
 
 def test_a_drive_gate_that_closes_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path):

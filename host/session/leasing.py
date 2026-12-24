@@ -33,6 +33,7 @@ from typing import Any
 from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
+from host.base.refused import HOLD_ENDED
 from host.contract import verbs
 from host.session import holding
 from host.session.basicmodes import cut
@@ -361,8 +362,17 @@ def holder(live) -> str | None:
 RAN_OUT = "a hold on the bench ran out with its holder gone or silent: `park` parks it, `power release` lets it go"  # the idle park's pin (#953)
 
 
+def _end_start(live, now: str | None, why: str) -> None:
+    """The start under way ends with the bench hold it was sent under (`why`): what it certifies is not installed (certify.Watch: a move, a script, a
+    stream or a trial alike). Not when the page that leads names the hold on the bench now (`now`): that start is the new holder's."""
+    start = live.planning
+    if start is None or start.stopped or (now is not None and names_hold(live, live.lease.holder) == now):
+        return
+    start.cancel(why, HOLD_ENDED)
+
+
 def watch_hold(live) -> None:
-    """One pass of the watchdog: a hold on the bench that ends stops the running motion, and the drives hold where they stand; none is released here. Let go on
+    """One pass of the watchdog: a hold on the bench that ends stops the running motion and the start under way, and the drives hold where they stand; none is released here. Let go on
     purpose, it is the end of work and the idle park takes it from there (host/served/idlepark.py); run out with its holder gone or silent it is a fault (#953),
     and the machine does not park by itself."""
     lease = live.lease
@@ -394,6 +404,12 @@ def watch_hold(live) -> None:
             live.idle.lift(RAN_OUT)
         if before is None or before == now:
             return
+        # (before the hold: a start installed ahead of the cancel is a running motion, which the hold ends)
+        _end_start(
+            live,
+            now,
+            f"the hold on the bench {'was let go' if let_go_on_purpose else 'ran out'} while it was certified",
+        )
         if let_go_on_purpose:
             cut(live.snapshot()[0].host, "the hold on the bench was let go")
             live.hold()

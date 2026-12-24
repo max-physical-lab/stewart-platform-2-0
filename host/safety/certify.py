@@ -70,6 +70,7 @@ class Watch:
     at: dict[str, object] = field(default_factory=dict)  # the current call's stage and percent (what the frames say)
     stopped: bool = False
     why: str = "a Stop came while it was certified"  # what `stopped` says (`cancel(why)`: a command that came after it ended the need, #1122)
+    code: str | None = None  # the refusal's, beside `why` (host/base/refused.py)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _gen: int = 0  # the current worker call (`begin`)
     _share: tuple[float, float] = (0.0, 1.0)  # the current call's place in the whole certification
@@ -118,19 +119,21 @@ class Watch:
             self._peak = top if self._peak is None else max(top, self._peak)
             self.at = {**self.at, "percent": self._peak}
 
-    def cancel(self, why: str | None = None) -> None:
-        """A Stop (or `why`: a later command that supersedes it): the certification's call is cancelled (checked by the walk between samples); what
+    def cancel(self, why: str | None = None, code: str | None = None) -> None:
+        """A Stop (or `why`, with its refusal's `code`: a later command that supersedes it, a bench hold that ended): the certification's call is cancelled (checked by the walk between samples); what
         it returns is not installed."""
         with self._lock:
-            self.stopped, self.why = True, why or self.why
+            self.stopped = True
+            if why is not None:
+                self.why, self.code = why, code
             if self.worker is not None and self.future is not None and not self.future.done():
                 self.worker.cancel(self.future)
                 restart_after_grace(self.worker, self.future)
 
-    def check(self) -> None:
-        """ValueError once it was cancelled: nothing is installed of what it was for."""
+    def check(self, what: str = "") -> None:
+        """Refused once it was cancelled: nothing is installed of what it was for. `what`: the prefix of the words."""
         if self.stopped:
-            raise ValueError(f"not run: {self.why}")
+            raise Refused(f"{what}not run: {self.why}", code=self.code)
 
     def state(self) -> dict[str, object]:
         """What is certified, and its stage: the walk's own, or until it reports one, why it has not started."""
