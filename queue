@@ -1,3 +1,9 @@
+cbg-1 cmd calm-ball cbg-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work calm-ball --again /tmp/again
+cbg-2 cmd calm-ball cbg-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work calm-ball --again /tmp/again
+cbg-3 cmd calm-ball cbg-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work calm-ball --again /tmp/again
+cbg-4 cmd calm-ball cbg-4 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work calm-ball --again /tmp/again
+cbg-5 cmd calm-ball cbg-5 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work calm-ball --again /tmp/again
+cbg-6 cmd calm-ball cbg-6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work calm-ball --again /tmp/again
 tb3b-1 cmd train-balance3 tb3b-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 tb3a-1 cmd train-balance3 tb3a-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
 tb3a-2 cmd train-balance3 tb3a-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance3 --again /tmp/again
@@ -34,6 +40,8 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+calm-loss4 cmd cloud/calm-loss4 calm-loss4 sh review-scripts/calm/loss.sh 12 e81521d18
+calm-mut5 cmd cloud/calm-loss4 calm-mut5 sh review-scripts/calm/prove.sh 3f253fd43
 path-t2 cmd cloud/path-precise-lab3 path-t2 PYTHONPATH=. uv run python review-scripts/precise/trace.py F6 rand:1 1 5 > $OUT/tab.txt 2>&1; tail -5 $OUT/tab.txt
 path-t1 cmd cloud/path-precise-lab3 path-t1 PYTHONPATH=. uv run python review-scripts/precise/trace.py F8 tennis:relief_seed=41 1 5 > $OUT/tab.txt 2>&1; tail -5 $OUT/tab.txt
 path-t0 cmd cloud/path-precise-lab3 path-t0 PYTHONPATH=. uv run python review-scripts/precise/trace.py F8 tennis:relief_seed=40 0 5 > $OUT/tab.txt 2>&1; tail -5 $OUT/tab.txt
