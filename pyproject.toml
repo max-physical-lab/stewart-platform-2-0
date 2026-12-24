@@ -178,6 +178,7 @@ strict = [
     "host/served/__init__.py",
     "host/served/cmdage.py",
     "host/served/livestate.py",
+    "host/served/loopstats.py",
     "host/served/seenball.py",
     "host/session/__init__.py",
     "host/session/heard.py",
