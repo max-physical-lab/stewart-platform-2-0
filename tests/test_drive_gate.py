@@ -17,6 +17,7 @@ from tests.manualclock import ManualClock
 
 def _live(kind: str):
     session = session_stub(host=SimpleNamespace(mode=Hold(label="idle")))
+    session.runner.host = session.host  # (as a session's runner has it)
     return live_stub(session=session, spec=SimpleNamespace(kind=kind), vision=None)
 
 
