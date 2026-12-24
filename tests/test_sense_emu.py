@@ -39,6 +39,7 @@ def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(m
 
     async def body() -> tuple:
         async with emu_server(booted=True, scale=1.0, camera="emu") as (c, _hub, live):
+            assert live.tilt is not None
             live.tilt.set(False)  # (the tilt watch takes the stream for a window of its own every few seconds)
             return await asyncio.to_thread(session, f"http://127.0.0.1:{c.port}", live.session.machine)
 
