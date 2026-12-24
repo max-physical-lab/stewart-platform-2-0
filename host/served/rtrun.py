@@ -24,6 +24,7 @@ from host.rules import zeros
 from host.session.basicmodes import Hold
 from host.session.host import HISTORY, Reading
 
+from .cmdage import CommandAge
 from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
@@ -101,6 +102,7 @@ class RtRunner:
         self._settle_ok = 0
         self._traj_id = 0
         self._recovery_expiry_sent = 0.0
+        self.command_age = CommandAge()  # judged per telemetry frame, taken by the watchdog (realhold.watch)
         self.motion_pose_tap: Callable[[Telemetry], None] | None = None
 
     def set_recording(self, sent_log: Any, tape_rec: Any = None) -> tuple[int, int, int | None, dict[str, int]]:
@@ -177,6 +179,7 @@ class RtRunner:
             self.doubt(
                 self.tripped or "sp2-daemon guard trip", rotation
             )  # (once per trip: the trip stays latched in the telemetry)
+        self.command_age.judge(self.host.mode, snap)
         if (tap := self.motion_pose_tap) is not None:
             tap(snap)
 
