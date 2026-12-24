@@ -41,6 +41,11 @@ FILES = {
 }
 
 
+def forget():
+    affected.files.cache_clear()
+    affected.reaches.cache_clear()
+
+
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     for f, text in FILES.items():
@@ -52,14 +57,24 @@ def repo(tmp_path, monkeypatch):
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
     monkeypatch.setattr(affected, "ROOT", tmp_path)
     monkeypatch.setattr(affected, "STAMP", tmp_path / ".pytest_cache" / "sp2-products.json")
-    affected.files.cache_clear()
+    forget()
     yield tmp_path
-    affected.files.cache_clear()
+    forget()
 
 
 def pick(repo, depth=affected.DEPTH, extra=()):
-    affected.files.cache_clear()
+    forget()
     return [t.removeprefix("tests/") for t in affected.select("HEAD", extra, depth)]
+
+
+def test_a_process_reads_the_tests_once_for_all_the_diffs_it_asks_about(repo, monkeypatch):
+    """12-25: what is left of a branch after a rebase took 34 s on a busy Mac, one reading for each commit that had a verdict. Mutant: the first
+    diff's answer given to the second."""
+    read, deps = [], affected.deps
+    monkeypatch.setattr(affected, "deps", lambda t, *how: read.append(t) or deps(t, *how))
+    picked = [affected.select("HEAD", [f]) for f in ("README.md", "pkg/user.py")]
+    assert picked == [["tests/test_rules.py"], ["tests/test_user.py"]]
+    assert sorted(read) == affected.test_files()
 
 
 def test_the_gate_reaches_the_importers_of_importers(repo):
@@ -86,6 +101,14 @@ def test_a_node_script_with_what_it_imports_is_one_step(repo):
 def test_a_deleted_module_selects_its_importers(repo):
     (repo / "pkg/gone.py").unlink()
     assert pick(repo) == ["test_gone.py"]
+
+
+def test_a_fixture_named_in_a_string_is_taken_and_a_docstring_reads_nothing(repo):
+    """Mutants: the parameters alone taken for fixture names; prose taken for a file name."""
+    named = "'README.md'\nimport pytest\npytestmark = pytest.mark.usefixtures('thing')\n"
+    (repo / "tests/test_named.py").write_text(named)
+    reached = affected.reaches(frozenset())["tests/test_named.py"][0]
+    assert reached == {"tests/test_named.py": 0, "pkg:pytest": 0, "pkg/c.py": 1}
 
 
 def test_a_fixture_reads_for_the_test_that_takes_it(repo):
