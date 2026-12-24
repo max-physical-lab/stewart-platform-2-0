@@ -1,30 +1,66 @@
 #!/bin/sh
 # A cloud session as a plain test runner (branch cloud/runner, not part of main).
-#   sh run.sh start shard BRANCH I K        shard I of K of the files BRANCH reaches (source.cloudgreen pushes the verdict itself)
-#   sh run.sh start cmd BRANCH NAME CMD     CMD in BRANCH's checkout with OUT=/tmp/run/out set; OUT is pushed as review/run-NAME
+#   sh run.sh start pool                    take the tasks of the branch cloud/queue one after the other, until none is left for 10 minutes
+#   sh run.sh start shard BRANCH I K        one task: shard I of K of the files BRANCH reaches (source.cloudgreen pushes the green verdict itself)
+#   sh run.sh start cmd BRANCH NAME CMD     one task: CMD in BRANCH's checkout, with OUT set to a folder for its files
 #   sh run.sh wait                          returns within 9 minutes; prints ENDED once the run is over
 #   sh run.sh report                        what to say at the end
-D=/tmp/run
+# cloud/queue holds one file, `queue`: a task a line, most urgent first: ID shard BRANCH I K  |  ID cmd BRANCH NAME CMD...
+# A task belongs to the machine whose push creates cloud/claim-ID (the server takes only the first). Every task ends with the branch
+# review/run-ID (review/run-NAME for a cmd): run-out/ holds rc, log, times and what the command wrote.
+D=${RUN_DIR:-/tmp/run}
 export SP2_NO_JOBDESK='cloud session: no jobdesk'
+now() { date +%s; }
+push() { git -c core.hooksPath=/dev/null push -q "$@"; }
+
+# task ID KIND BRANCH ...: run one task and push what came of it; returns its exit code
+task() {
+  id=$1 kind=$2 branch=$3; shift 3; t0=$(now); L=$D/$id; rm -rf "$L"; mkdir -p "$L"; export OUT="$L"; name=$id
+  if git fetch -q origin "$branch" && git checkout -q -f -B "$branch" FETCH_HEAD && git clean -fdq; then
+    npm run bootstrap > "$L/bootstrap.log" 2>&1; rc=$?
+    [ $rc -eq 0 ] || echo "bootstrap rc=$rc" > "$L/log"
+  else rc=1; echo "no branch $branch" > "$L/log"; fi
+  sha=$(git rev-parse HEAD) t1=$(now)
+  if [ $rc -ne 0 ]; then [ "$kind" = shard ] || name=$1
+  elif [ "$kind" = shard ]; then uv run python -m source.cloudgreen run "$branch" --shard "$1/$2" -j 4 > "$L/log" 2>&1; rc=$?
+  else name=$1; shift; sh -c "$*" > "$L/log" 2>&1; rc=$?; fi
+  echo $rc > "$L/rc"; echo "$id $kind $branch $sha rc=$rc ready_s=$((t1 - t0)) run_s=$(($(now) - t1)) host=$(hostname) ended=$(date -u +%H:%M:%SZ)" | tee "$L/times"
+  git checkout -q -f --detach "$sha" && rm -rf run-out && mkdir run-out && cp -R "$L"/. run-out/ && git add -f run-out \
+    && git -c core.hooksPath=/dev/null commit -q -m "Raw output of $name: rc $rc on $sha" && push -f origin "HEAD:refs/heads/review/run-$name" || echo "push of review/run-$name failed"
+  return $rc
+}
+
+# next: print the first task nobody has claimed, after claiming it
+next() {
+  git fetch -q origin +refs/heads/cloud/queue:refs/remotes/origin/cloud/queue || return 1
+  taken=$(git ls-remote origin 'refs/heads/cloud/claim-*' | sed 's#.*refs/heads/cloud/claim-##')
+  git show refs/remotes/origin/cloud/queue:queue | grep -v '^#' | grep . | while read -r id rest; do
+    printf '%s\n' "$taken" | grep -qx -- "$id" && continue
+    mark=$(git commit-tree "$(git mktree < /dev/null)" -m "$id taken by $(hostname) $$ at $(date -u +%FT%TZ)")
+    push origin "$mark:refs/heads/cloud/claim-$id" 2>/dev/null || continue
+    printf '%s %s\n' "$id" "$rest"; break
+  done
+}
+
 case $1 in
-start) shift; rm -rf $D; mkdir -p $D/out; nohup sh "$0" do "$@" > $D/log 2>&1 & echo started ;;
+start) shift; rm -rf "$D"; mkdir -p "$D"; nohup sh "$0" do "$@" > "$D/log" 2>&1 & echo started ;;
 do)
-  kind=$2 branch=$3
-  { nproc; free -g | head -2; } > $D/machine
-  git fetch -q origin "$branch" && git checkout -q -B "$branch" FETCH_HEAD || { echo 1 > $D/rc; exit 1; }
-  git log --oneline -1 > $D/tested
-  echo "== bootstrap"
-  npm run bootstrap > $D/boot.log 2>&1; rc=$?; echo "bootstrap rc=$rc"
-  [ $rc -eq 0 ] || { grep -v 'npm notice' $D/boot.log | tail -15; echo "$rc" > $D/rc; exit 1; }
-  if [ "$kind" = shard ]; then
-    uv run python -m source.cloudgreen run "$branch" --shard "$4/$5" -j 4; rc=$?
-  else
-    name=$4; export OUT=$D/out; sh -c "$5"; rc=$?
-    git checkout -q --detach && mkdir -p run-out && cp -R $D/out/. run-out/ && cp $D/tested run-out/TESTED && git add -f run-out \
-      && git -c core.hooksPath=/dev/null commit -q -m "Raw output of $name on $(cat $D/tested)" \
-      && git -c core.hooksPath=/dev/null push -q -f origin "HEAD:refs/heads/review/run-$name"; echo "push rc=$?"
-  fi
-  echo $rc > $D/rc ;;
-wait) i=0; while [ $i -lt 52 ] && [ ! -f $D/rc ]; do sleep 10; i=$((i + 1)); done; [ -f $D/rc ] && echo "ENDED rc=$(cat $D/rc)" || { echo "still running"; tail -2 $D/log | cut -c1-200; } ;;
-report) [ "$(cat $D/rc)" = 0 ] && echo DONE || echo FAILED; cat $D/tested $D/machine; grep -E 'RED|red|FAILED|Traceback|rc=' $D/log | cut -c1-300 | tail -60; echo ...; tail -25 $D/log | cut -c1-400 ;;
+  shift
+  if [ "$1" = pool ]; then
+    began=$(now) idle=$(now)
+    while [ $(($(now) - idle)) -lt "${IDLE_S:-600}" ] && [ $(($(now) - began)) -lt 6000 ]; do
+      line=$(next)
+      if [ -n "$line" ]; then
+        printf '== %s\n' "$line" | cut -c1-200
+        # shellcheck disable=SC2086 # the line is words
+        set -f; task $line; set +f; idle=$(now)
+      else sleep "${POLL_S:-60}"; fi
+    done
+    rc=0
+  elif [ "$1" = shard ]; then task "$2-$3of$4" "$@"; rc=$?
+  else kind=$1 branch=$2 name=$3; shift 3; task "$name" "$kind" "$branch" "$name" "$*"; rc=$?; fi
+  echo $rc > "$D/rc" ;;
+wait) i=0; while [ $i -lt 52 ] && [ ! -f "$D/rc" ]; do sleep 10; i=$((i + 1)); done
+  [ -f "$D/rc" ] && echo "ENDED rc=$(cat "$D/rc")" || { echo "still running"; tail -2 "$D/log" | cut -c1-200; } ;;
+report) nproc; free -g | head -2; grep -E '^==|rc=|failed' "$D/log" | cut -c1-220 | tail -60 ;;
 esac
