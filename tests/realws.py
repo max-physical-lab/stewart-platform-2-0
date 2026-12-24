@@ -246,11 +246,12 @@ async def emu_server(
     addr: list[int] | None = None,
     scale: float = SCALE,
     dark: bool = False,
+    hello_s: float = 120.0,
 ):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
     on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home.
     `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know). `dark`: the motor supply is off at
-    the start, as the bench's is (#511)."""
+    the start, as the bench's is (#511). `hello_s`: how long the first page may wait for the build."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(scale))
     real = Session.open.__func__
     extra: dict = {
@@ -266,7 +267,7 @@ async def emu_server(
     governor = realbuild.RateGovernor
     realbuild.RateGovernor = functools.partial(governor, idle_s=math.inf)
     try:
-        async with _served(app, dark) as got:
+        async with _served(app, dark, hello_s) as got:
             yield got
     finally:
         Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
@@ -319,12 +320,12 @@ def pumping(c: TestClient) -> TestClient:
 
 
 @contextlib.asynccontextmanager
-async def _served(app, dark: bool = False):
+async def _served(app, dark: bool, hello_s: float):
     async with TestClient(TestServer(app)) as c:
         pumping(c)
         hub = app[HUB]
         ws = await c.ws_connect("/ws")  # the first page waits for the build; it is the caller's `warm`
-        await next_msg(ws, "hello", 120)
+        await next_msg(ws, "hello", hello_s)
         await ws.close()
         assert isinstance(hub.live, reallive.RealLive)
         h = hub.live.session.host  # the emulated machine boots (walks to its first reads) while the page is up: a command before that is refused
