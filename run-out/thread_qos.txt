@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sssss                                                                    [100%]
+----------- declared skips and xfails: 5 premises (no issue), 0 gaps -----------
+  premise [skip] tests/test_thread_qos.py::test_after_install_threads_and_pool_workers_are_interactive_a_low_one_keeps_its_class_and_a_running_one_is_named: QoS classes are macOS's: this host is not darwin
+  premise [skip] tests/test_thread_qos.py::test_the_class_holds_in_a_process_an_application_started[real-46]: QoS classes are macOS's: this host is not darwin
+  premise [skip] tests/test_thread_qos.py::test_the_class_holds_in_a_process_an_application_started[emu-31]: QoS classes are macOS's: this host is not darwin
+  premise [skip] tests/test_thread_qos.py::test_a_role_macos_refuses_is_in_the_log: QoS classes are macOS's: this host is not darwin
+  premise [skip] tests/test_thread_qos.py::test_every_thread_of_camd_is_interactive: QoS classes are macOS's: this host is not darwin
+5 skipped in 0.78s
