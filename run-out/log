@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+even streams, frame times 1 ms rms late on arrival: share called bunched
+   120 fps 0.000
+   110 fps 0.000
+   100 fps 0.000
+    96 fps 0.000
+    90 fps 0.000
+    80 fps 0.000
+    60 fps 0.000
+    50 fps 0.000
+    45 fps 0.000
+    42 fps 0.150
+    40 fps 1.000
+    38 fps 1.000
+    30 fps 1.000
+    25 fps 1.000
+beats, phase at random: share called bunched
+  45 ms every 64 ms: 1.0000, arrivals 3 ms rms late 1.0000
+  40 ms every 64 ms: 1.0000, arrivals 3 ms rms late 1.0000
+  36 ms every 64 ms: 1.0000, arrivals 3 ms rms late 1.0000
+  30 ms every 64 ms: 1.0000, arrivals 3 ms rms late 1.0000
+  45 ms every 72 ms: 1.0000, arrivals 3 ms rms late 1.0000
+  45 ms every 80 ms: 1.0000, arrivals 3 ms rms late 1.0000
+  45 ms every 96 ms: 1.0000, arrivals 3 ms rms late 1.0000
+  45 ms every 128 ms: 0.5750, arrivals 3 ms rms late 0.6118
+a rest of 25 fps frames at the start (n gaps of 40 ms, then 120 fps): called bunched
+  0: False
+  1: False
+  2: True
+  3: True
+  4: True
+late frames at random (each hides the ones beside it: a hole of 30 to 60 ms), so many a second: share called bunched
+   0.2: 0.0008
+   0.5: 0.0025
+     1: 0.0107
+     2: 0.0380
+     4: 0.1165
+     8: 0.3108
