@@ -1,9 +1,13 @@
 #!/bin/sh
-# sh tools/products-fetch.sh (#166): the built products (web/assets, cad/out) from the newest archive on the public GitHub release
+# sh tools/products-fetch.sh [--repair] (#166): the built products (web/assets, cad/out) from the newest archive on the public GitHub release
 # `products`, which .github/workflows/products.yml publishes from felix main only when they are judged fresh for their commit. Plain HTTPS,
 # no login: gh when present (it may be unauthenticated), else curl. The release's LATEST names the archive; its sha256 must match; the
 # archive may hold only web/assets and cad/out. The copy is unpacked into a staging dir and judged there (source.assetsfresh, against this
 # checkout's inputs), and placed only when it is fresh. A local web/assets that is fresh already is left alone, with no download.
+# A copy the judge refuses may lack only the tables another machine measured for these inputs: those are taken from the branch cloud/made
+# (tools/products_made.py) into the staged copy, which is judged again. With --repair, a copy that is still stale but that the judge says a
+# repair makes fresh (`source.assetsfresh --repairable`: minutes, never a build) is placed, its tables are measured here and shared, and it stays only
+# when the judge then accepts it: else what was here comes back.
 # Exit: 0 placed and fresh, or already fresh; 1 nothing placed (the reason on stderr); 2 not run from a checkout, or a usage error.
 # --commit: print the commit the published archive was made for (the sha its name carries: products.yml judged it fresh there) and exit,
 # reading LATEST alone; nothing is judged, downloaded or placed. Exit 0 printed; 1 no LATEST, or it names no commit (on stderr). A sweep
@@ -14,11 +18,12 @@ set -u
 cd "$(dirname "$0")/.." || exit 2
 repo=max-physical-lab/stewart-platform-2-0
 base=${SP2_PRODUCTS_BASE:-https://github.com/$repo/releases/download/products}
-mode=place
+mode=place repair=
 case ${1:-} in
 --commit) mode=commit ;;
+--repair) repair=1 ;;
 "") ;;
-*) echo "usage: sh tools/products-fetch.sh [--commit]" >&2; exit 2 ;;
+*) echo "usage: sh tools/products-fetch.sh [--commit | --repair]" >&2; exit 2 ;;
 esac
 
 judge() {  # judge <dir>: 0 fresh; the judge's reasons on stderr
@@ -67,11 +72,37 @@ if grep -Ev '^(web/assets|cad/out)(/|$)' "$stage/list" | grep -q . || grep -q '\
 fi
 mkdir "$stage/unpack" && tar -xzf "$stage/$name" -C "$stage/unpack" || { echo "products-fetch: $name did not unpack: not placed" >&2; exit 1; }
 [ -d "$stage/unpack/web/assets" ] || { echo "products-fetch: $name holds no web/assets: not placed" >&2; exit 1; }
-judge "$stage/unpack/web/assets" || { echo "products-fetch: $name is not fresh for this checkout (the reasons above): not placed" >&2; exit 1; }
-
-# placed only now: the stale local web/assets goes; cad/out is replaced when the archive has one
-rm -rf web/assets && mkdir -p web cad && mv "$stage/unpack/web/assets" web/assets || { echo "products-fetch: could not place web/assets" >&2; exit 1; }
-if [ -d "$stage/unpack/cad/out" ]; then
-  rm -rf cad/out && mv "$stage/unpack/cad/out" cad/out || { echo "products-fetch: could not place cad/out" >&2; exit 1; }
+staged=$stage/unpack/web/assets
+unfinished=
+if ! judge "$staged" 2>/dev/null; then
+  uv run python -m tools.products_made take "$staged"
+  if ! judge "$staged"; then
+    if [ -z "$repair" ] || ! uv run python -m source.assetsfresh --repairable "$staged" >/dev/null 2>&1; then
+      echo "products-fetch: $name is not fresh for this checkout (the reasons above): not placed" >&2
+      exit 1
+    fi
+    unfinished=1
+  fi
 fi
+
+# back: what was here before returns (a placed copy the judge did not come to accept, a move that failed, an interrupted repair)
+back() {
+  for d in web/assets cad/out; do
+    [ ! -e "$stage/placed/$d" ] || rm -rf "$d"
+    [ ! -d "$stage/was/$d" ] || mv "$stage/was/$d" "$d"
+  done
+}
+trap 'back; rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+for d in web/assets cad/out; do  # a local cad/out stays when the archive has none
+  [ -d "$stage/unpack/$d" ] || continue
+  mkdir -p "${d%/*}" "$stage/was/${d%/*}"
+  { [ ! -e "$d" ] || mv "$d" "$stage/was/$d"; } && mkdir -p "$stage/placed/$d" && mv "$stage/unpack/$d" "$d" || { echo "products-fetch: could not place $d" >&2; exit 1; }
+done
+if [ -n "$unfinished" ]; then
+  echo "products-fetch: measuring the stale tables here (about 3 min on 4 cores); the next machine with these inputs takes them"
+  uv run python -m tools.products_made remake || true
+  judge "$PWD/web/assets" || { echo "products-fetch: still not fresh after the repair (the reasons above): not placed" >&2; exit 1; }
+fi
+trap 'rm -rf "$stage"' EXIT
 echo "products-fetch: placed $name from the published products (fresh for this checkout)"

@@ -1,6 +1,6 @@
 """tools/products-fetch.sh (#166): a fresh clone takes the newest published products over HTTPS and places them only when they are judged
 fresh for this checkout. No network: the release is a directory served as file://, and the judge is a stub (a directory holding .fresh
-is fresh)."""
+is fresh). The shared tables (tools/products_made.py, tests/test_products_made.py) are a stand-in `uv` on the PATH."""
 
 import hashlib
 import os
@@ -57,10 +57,15 @@ def release(tmp: Path, *, fresh: bool = True, extra: str | None = None, digest: 
     return out
 
 
-def fetch(repo: Path, tmp: Path, base: str, *args: str) -> subprocess.CompletedProcess[str]:
+def fetch(repo: Path, tmp: Path, base: str, *args: str, uv: str = "exit 1") -> subprocess.CompletedProcess[str]:
+    """`uv`: the body of the `uv` the script finds: it sees `run python -m <module> <args>`."""
     judge = tmp / "judge.sh"
     judge.write_text(STUB_JUDGE)
+    (tmp / "bin").mkdir(exist_ok=True)
+    (tmp / "bin" / "uv").write_text(f'#!/bin/sh\nshift 3\necho "$1 $2" >>{tmp}/uv.log\n{uv}\n')
+    (tmp / "bin" / "uv").chmod(0o755)
     env = os.environ | {"SP2_PRODUCTS_BASE": base, "SP2_PRODUCTS_JUDGE": f"sh {judge}"}
+    env["PATH"] = f"{tmp}/bin:{env['PATH']}"
     return subprocess.run(
         ["sh", "tools/products-fetch.sh", *args], cwd=repo, env=env, capture_output=True, text=True, timeout=60
     )
@@ -247,3 +252,46 @@ def test_the_products_step_tests_main_or_the_archives_commit_or_says_products_ar
     assert (repo / "web" / "assets" / ".fresh-for").is_file() is (rc == 0)
     outputs = dict(line.split("=", 1) for line in (tmp_path / "outputs").read_text().split())
     assert outputs == {"main": main} | ({"swept": {"made": made, "main": main}[tested]} if rc == 0 else {})
+
+
+TAKE = '[ "$1 $2" = "tools.products_made take" ] && touch "$3/.fresh"'
+REPAIRABLE = '[ "$1 $2" = "source.assetsfresh --repairable" ] && exit 0\n'
+
+
+def test_a_copy_stale_in_the_shared_tables_alone_is_placed_with_them(tmp_path):
+    repo = make_repo(tmp_path)
+    r = fetch(repo, tmp_path, release(tmp_path, fresh=False).as_uri(), uv=TAKE)
+    assert r.returncode == 0 and "placed" in r.stdout, (r.stdout, r.stderr)
+    assert (repo / "web" / "assets" / "rig.json").read_text() == "peer\n"
+
+
+def test_without_repair_nothing_is_measured(tmp_path):
+    repo = make_repo(tmp_path)
+    r = fetch(repo, tmp_path, release(tmp_path, fresh=False).as_uri(), uv=REPAIRABLE)
+    assert r.returncode == 1 and not (repo / "web" / "assets").exists(), (r.stdout, r.stderr)
+    assert "remake" not in (tmp_path / "uv.log").read_text()
+
+
+def test_repair_measures_the_stale_tables_in_the_placed_copy(tmp_path):
+    repo = make_repo(tmp_path)
+    stale_local(repo)
+    remake = REPAIRABLE + '[ "$1 $2" = "tools.products_made remake" ] && touch web/assets/.fresh'
+    r = fetch(repo, tmp_path, release(tmp_path, fresh=False).as_uri(), "--repair", uv=remake)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert (repo / "web" / "assets" / "rig.json").read_text() == "peer\n"
+
+
+def test_a_repair_that_fails_leaves_what_was_here(tmp_path):
+    repo = make_repo(tmp_path)
+    stale_local(repo)
+    r = fetch(repo, tmp_path, release(tmp_path, fresh=False).as_uri(), "--repair", uv=REPAIRABLE + "exit 1")
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert (repo / "web" / "assets" / "rig.json").read_text() == "old\n"
+    assert (repo / "cad" / "out" / "old.pdf").exists() and not (repo / "cad" / "out" / "moving_plate.pdf").exists()
+
+
+def test_a_copy_only_a_build_makes_fresh_is_not_placed_for_a_repair(tmp_path):
+    repo = make_repo(tmp_path)
+    r = fetch(repo, tmp_path, release(tmp_path, fresh=False).as_uri(), "--repair")
+    assert r.returncode == 1 and not (repo / "web" / "assets").exists(), (r.stdout, r.stderr)
+    assert "remake" not in (tmp_path / "uv.log").read_text()
