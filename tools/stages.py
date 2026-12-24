@@ -84,8 +84,7 @@ PIPELINES = {
     ],
     "fw-test": [
         "make -C firmware/g474 test",  # (was `npm run fw:test`)
-        "uv run pytest -q -m '' -n auto tests/test_g474c_dsp.py tests/test_g474c_scenarios.py tests/test_g474c_wire.py tests/test_g474c_app.py "
-        "tests/test_g474c_canbits.py tests/test_g474c_real.py tests/test_g474c_admit.py tests/test_g474c_provision.py tests/test_g474c_safety.py",
+        "uv run pytest -q -m '' -n auto tests/test_g474c_*.py",  # (the stage's shell expands it)
     ],
 }
 
