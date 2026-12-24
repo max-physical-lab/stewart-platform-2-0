@@ -1,0 +1,1 @@
+[{"paths":["F2","F6","C60@1.4"],"seeds":[0,1],"truths":["tennis","rand"],"laps":10,"ways":{"law":{},"batch":{"lap":{"kind":"batch"}},"cont":{"lap":{"kind":"cont","g":0.6}},"two":{"est":"two"}}}]
