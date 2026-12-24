@@ -22,16 +22,16 @@ def _dumbbell():
 
 
 def _held(pts, faces, cut) -> bool:
-    """Whether the pieces' hulls hold every point of the surface (sampled)."""
-    pieces = [Delaunay(p) for p in cut]
+    """Whether the pieces' hulls hold every point of the surface (sampled), to 1e-9 mm. By the hulls' planes: a Delaunay cell flat enough
+    loses a point 5e-15 mm outside it at any tolerance on its own coordinates."""
     rng = np.random.default_rng(0)
     u = rng.random((len(faces), 40, 2))
     u[u.sum(-1) > 1] = 1 - u[u.sum(-1) > 1]
     a, b, c = (pts[faces[:, k]][:, None] for k in range(3))
     sample = (a + u[..., :1] * (b - a) + u[..., 1:] * (c - a)).reshape(-1, 3)
     held = np.zeros(len(sample), bool)
-    for d in pieces:
-        held |= d.find_simplex(sample, tol=1e-9) >= 0
+    for plane in (ConvexHull(p).equations for p in cut):
+        held |= (sample @ plane[:, :3].T + plane[:, 3]).max(1) <= 1e-9
     return bool(held.all())
 
 
