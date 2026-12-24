@@ -94,6 +94,12 @@ timed='' plain=''
 for t in $tests; do
   if grep -qsE '^pytestmark = pytest\.mark\.timing' "$t"; then timed="$timed $t"; else plain="$plain $t"; fi
 done
+# What a cloud session ran green on this code does not run again here (source/cloudgreen.py): the Macs run what is left.
+if [ -n "$plain" ]; then
+  # shellcheck disable=SC2086 # one path per word
+  plain=$(uv run python -m source.cloudgreen left "$branch" $plain) ||
+    machinery "source.cloudgreen could not read the cloud's results" "run it by hand (uv run python -m source.cloudgreen left $branch <files>), then ship again"
+fi
 # A file that failed is run once more, alone: on a loaded node a timing test can miss its deadline once (12-22: two
 # such in one afternoon, each costing a whole gate). Twice red refuses; once red is named, for the record and a fix.
 log=$(mktemp "${TMPDIR:-/tmp}/ship-test.XXXXXX") || machinery "mktemp failed" "ship again"
