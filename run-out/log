@@ -1,0 +1,212 @@
+#### h
+== old:ends 2400+2400: ticks 3419427 tripped 172 short 1 unver 74 exits 884 exits-with-targets-in-cone 0 over A_G unsaid 0 viol 0 not held 0 reach>0.01 0 far>0.75 1955
+  TRIP 172 x engine: the host's angles jumped . deg (> . deg) from the la :: seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 :: engine: the host's angles jumped 2.0 deg (> 2.0 deg) from the last tick's angles in 20.0 ticks :: stood true PoseStream { t=0.2875 dt=0.001250
+  peak median 3220.5708
+    4303.5656 | seed 3337 gaps 2 cone 3 hold 0.063 w 1.1 slewed 0 |  | short 0 unver 0 exits 292 stop from 0 deg/s
+    4266.9387 | seed 4078 gaps 6 cone 0 hold 0.124 w 0.7 slewed 0 |  | short 0 unver 0 exits 882 stop from 0 deg/s
+    4265.8629 | seed 3272 gaps 2 cone 0 hold 0.145 w 9.8 slewed 0 |  | short 0 unver 0 exits 100 stop from 0 deg/s
+    4262.5845 | seed 3952 gaps 0 cone 0 hold 0.009 w 2.7 slewed 0 |  | short 0 unver 0 exits 157 stop from 0 deg/s
+  far median 7.9114
+    82.3450 | seed 3231 gaps 4 cone 5 hold 0.184 w 3.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    81.6973 | seed 3192 gaps 1 cone 4 hold 0.009 w 8.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    78.8945 | seed 3866 gaps 7 cone 1 hold 0.025 w 6.0 slewed 0 |  | short 0 unver 0 exits 11 stop from 0 deg/s
+    78.0936 | seed 3989 gaps 5 cone 0 hold 0.014 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+  stop ms median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 |  | short 0 unver 0 exits 125 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  faster after Stop deg/s median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 |  | short 0 unver 0 exits 125 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  reach mm median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 |  | short 0 unver 0 exits 125 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  aim age s median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 |  | short 0 unver 0 exits 125 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  short median 0.0000
+    11.0000 | seed 4059 gaps 6 cone 1 hold 0.112 w 7.8 slewed 0 |  | short 11 unver 48 exits 0 stop from 0 deg/s
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 |  | short 0 unver 0 exits 125 stop from 0 deg/s
+  unver median 0.0000
+    135.0000 | seed 2581 gaps 7 cone 2 hold 0.019 w 9.7 slewed 0 |  | short 0 unver 135 exits 151 stop from 0 deg/s
+    103.0000 | seed 3403 gaps 7 cone 1 hold 0.203 w 0.9 slewed 0 |  | short 0 unver 103 exits 0 stop from 0 deg/s
+    100.0000 | seed 2618 gaps 7 cone 3 hold 0.015 w 10.2 slewed 0 |  | short 0 unver 100 exits 93 stop from 0 deg/s
+    79.0000 | seed 4561 gaps 1 cone 2 hold 0.060 w 5.0 slewed 0 |  | short 0 unver 79 exits 0 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 |  | short 0 unver 0 exits 125 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  age at the end median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 |  | short 0 unver 0 exits 125 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+#### b
+== old:ends 2400+2400: ticks 3429533 tripped 184 short 1 unver 90 exits 862 exits-with-targets-in-cone 0 over A_G unsaid 0 viol 0 not held 0 reach>0.01 0 far>0.75 1974
+  TRIP 184 x engine: the host's angles jumped . deg (> . deg) from the la :: seed 2403 gaps 7 cone 2 hold 0.025 w 2.6 slewed 0 :: engine: the host's angles jumped 2.1 deg (> 2.0 deg) from the last tick's angles in 20.0 ticks :: stood true PoseStream { t=0.2155 dt=0.000624
+  peak median 3315.3193
+    4394.1136 | seed 4078 gaps 6 cone 0 hold 0.124 w 0.7 slewed 0 |  | short 0 unver 0 exits 880 stop from 0 deg/s
+    4389.7283 | seed 3192 gaps 1 cone 4 hold 0.009 w 8.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    4389.3528 | seed 3952 gaps 0 cone 0 hold 0.009 w 2.7 slewed 0 |  | short 0 unver 0 exits 161 stop from 0 deg/s
+    4388.7090 | seed 4463 gaps 5 cone 6 hold 0.147 w 8.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+  far median 8.1281
+    82.3511 | seed 3231 gaps 4 cone 5 hold 0.184 w 3.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    81.7054 | seed 3192 gaps 1 cone 4 hold 0.009 w 8.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    78.0822 | seed 3989 gaps 5 cone 0 hold 0.014 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    77.9831 | seed 2563 gaps 8 cone 4 hold 0.022 w 2.7 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+  stop ms median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  faster after Stop deg/s median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  reach mm median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  aim age s median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  short median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  unver median 0.0000
+    104.0000 | seed 3379 gaps 7 cone 3 hold 0.293 w 4.9 slewed 0 |  | short 0 unver 104 exits 69 stop from 0 deg/s
+    103.0000 | seed 3403 gaps 7 cone 1 hold 0.203 w 0.9 slewed 0 |  | short 0 unver 103 exits 0 stop from 0 deg/s
+    102.0000 | seed 4310 gaps 7 cone 3 hold 0.021 w 2.2 slewed 0 |  | short 0 unver 102 exits 180 stop from 0 deg/s
+    77.0000 | seed 3482 gaps 1 cone 2 hold 0.112 w 3.9 slewed 0 |  | short 0 unver 77 exits 0 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+  age at the end median 0.0000
+    0.0000 | seed 2400 gaps 6 cone 1 hold 0.130 w 5.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2401 gaps 6 cone 5 hold 0.204 w 0.8 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2402 gaps 2 cone 0 hold 0.245 w 4.4 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2404 gaps 5 cone 0 hold 0.078 w 7.6 slewed 0 |  | short 0 unver 0 exits 10 stop from 0 deg/s
+#### h
+== old:take 2000+2000: ticks 2882804 tripped 48 short 0 unver 1 exits 839 exits-with-targets-in-cone 0 over A_G unsaid 0 viol 0 not held 0 reach>0.01 0 far>0.75 2000
+  TRIP 48 x engine: the host's angles jumped . deg (> . deg) from the la :: seed 2010 gaps 7 cone 5 hold 0.023 w 2.4 slewed 0 :: engine: the host's angles jumped 2.2 deg (> 2.0 deg) from the last tick's angles in 20.0 ticks :: stood false PoseStream { t=0.1887 dt=0.025000
+  peak median 3044.6073
+    4202.1215 | seed 3846 gaps 8 cone 1 hold 0.030 w 6.7 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    4201.1585 | seed 2816 gaps 6 cone 3 hold 0.106 w 10.7 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    4192.3879 | seed 2088 gaps 1 cone 2 hold 0.123 w 9.9 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    4179.3286 | seed 2309 gaps 5 cone 1 hold 0.151 w 1.0 slewed 0 |  | short 0 unver 0 exits 118 stop from 0 deg/s
+  far median 41.0848
+    87.5409 | seed 3305 gaps 4 cone 2 hold 0.057 w 10.6 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    86.4995 | seed 3358 gaps 6 cone 2 hold 0.265 w 4.1 slewed 0 |  | short 0 unver 0 exits 12 stop from 0 deg/s
+    83.0042 | seed 3675 gaps 0 cone 1 hold 0.047 w 3.1 slewed 0 |  | short 0 unver 0 exits 51 stop from 0 deg/s
+    81.8803 | seed 2719 gaps 2 cone 0 hold 0.170 w 8.7 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+  stop ms median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+  faster after Stop deg/s median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+  reach mm median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+  aim age s median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+  short median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+  unver median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+  age at the end median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 40 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 16 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 65 stop from 0 deg/s
+#### b
+== old:take 2000+2000: ticks 2874179 tripped 50 short 0 unver 1 exits 865 exits-with-targets-in-cone 0 over A_G unsaid 0 viol 0 not held 0 reach>0.01 0 far>0.75 2000
+  TRIP 50 x engine: the host's angles jumped . deg (> . deg) from the la :: seed 2010 gaps 7 cone 5 hold 0.023 w 2.4 slewed 0 :: engine: the host's angles jumped 2.2 deg (> 2.0 deg) from the last tick's angles in 20.0 ticks :: stood false PoseStream { t=0.1887 dt=0.025000
+  peak median 3134.7405
+    4323.9481 | seed 2816 gaps 6 cone 3 hold 0.106 w 10.7 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    4319.5628 | seed 2088 gaps 1 cone 2 hold 0.123 w 9.9 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    4303.5353 | seed 2309 gaps 5 cone 1 hold 0.151 w 1.0 slewed 0 |  | short 0 unver 0 exits 114 stop from 0 deg/s
+    4299.6034 | seed 2802 gaps 5 cone 1 hold 0.243 w 5.9 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+  far median 40.9304
+    87.6276 | seed 3305 gaps 4 cone 2 hold 0.057 w 10.6 slewed 0 |  | short 0 unver 0 exits 11 stop from 0 deg/s
+    86.4921 | seed 3358 gaps 6 cone 2 hold 0.265 w 4.1 slewed 0 |  | short 0 unver 0 exits 11 stop from 0 deg/s
+    83.0232 | seed 3675 gaps 0 cone 1 hold 0.047 w 3.1 slewed 0 |  | short 0 unver 0 exits 48 stop from 0 deg/s
+    81.8497 | seed 3231 gaps 4 cone 5 hold 0.184 w 3.8 slewed 0 |  | short 0 unver 0 exits 20 stop from 0 deg/s
+  stop ms median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s
+  faster after Stop deg/s median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s
+  reach mm median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s
+  aim age s median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s
+  short median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s
+  unver median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s
+  exits while in cone median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s
+  age at the end median 0.0000
+    0.0000 | seed 2000 gaps 2 cone 2 hold 0.046 w 2.2 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2001 gaps 8 cone 1 hold 0.018 w 1.6 slewed 0 |  | short 0 unver 0 exits 38 stop from 0 deg/s
+    0.0000 | seed 2002 gaps 7 cone 2 hold 0.033 w 0.5 slewed 0 |  | short 0 unver 0 exits 0 stop from 0 deg/s
+    0.0000 | seed 2003 gaps 7 cone 3 hold 0.021 w 9.5 slewed 0 |  | short 0 unver 0 exits 30 stop from 0 deg/s

@@ -1,0 +1,31 @@
+    Updating crates.io index
+     Locking 12 packages to highest Rust 1.100.1 compatible versions
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.4
+   Compiling adv v0.1.0 (/home/user/stewart-platform-2-0/review/budget-math)
+   Compiling itoa v1.0.19
+warning: unused import: `V_G`
+ --> src/bin/../common.rs:8:31
+  |
+8 | use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
+  |                               ^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `adv` (bin "trans") generated 1 warning (run `cargo fix --bin "trans" -p adv` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 4.94s
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling adv v0.1.0 (/home/user/stewart-platform-2-0/review/budget-math)
+warning: unused import: `V_G`
+ --> src/bin/../common.rs:8:31
+  |
+8 | use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
+  |                               ^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `adv` (bin "trans") generated 1 warning (run `cargo fix --bin "trans" -p adv` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 2.96s
