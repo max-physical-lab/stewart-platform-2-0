@@ -1,0 +1,12 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+KILLED  a look that is over keeps a broken stream  <- FAILED tests/test_camera_hold.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run
+KILLED  a row only for a mode that drives  <- FAILED tests/test_camera_hold.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]
+KILLED  what was told is never forgotten  <- FAILED tests/test_camera_hold.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]
+KILLED  what was told is not kept  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  the mode goes on when the camera is lost  <- FAILED tests/test_camera_hold.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one
+KILLED  a look does not say the camera's reason  <- FAILED tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why
+KILLED  a failed open is told in two steps  <- FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1]
+KILLED  the answer is read once the connection is in  <- FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first2]
+KILLED  a trial whose time was up is told as done  <- FAILED tests/test_camera_hold.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True]
+KILLED  a trial without a camera breaks the watchdog  <- FAILED tests/test_camera_hold.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but3-False]
+KILLED  the watchdog is before the tick  <- FAILED tests/test_camera_hold.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but5-False]
