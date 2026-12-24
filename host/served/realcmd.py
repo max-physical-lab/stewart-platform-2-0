@@ -6,7 +6,7 @@ then does); a `claim` takes or renews it (a client driving the machine sends one
 control and the way out.
 
 `admit` is host/session/policy.py's admit_common with the device check (an absent G474). `run` executes on a command thread (the machine answers
-a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first, then the verb's handler from
+a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first (leasing.run_refusal), then the verb's handler from
 REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are host/served/realsession.Session's own, nothing new."""
 
 from __future__ import annotations
@@ -406,14 +406,16 @@ REAL_HANDLERS = {
 
 def run(live, page, msg: dict) -> None:
     """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
-    the page that sent it may have left, or been taken over, while it waited behind a slow one."""
+    the page that sent it may have left, or been taken over, while it waited behind a slow one. That refusal is in the session's log too:
+    a page that left hears no answer."""
     kind = msg["type"]
-    if not leasing.leads(live, msg, page, live.policy):
-        raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
-    handler = verbs.handler_for(REAL_HANDLERS, msg)
-    if handler is None:
-        raise ValueError(f"{kind}: not on the real machine yet")
     try:
+        if why := leasing.run_refusal(live, msg, page, live.policy):
+            live.session.log.add("command_not_run", re=kind, action=msg.get("action"), page=page, why=why)
+            raise ValueError(why)
+        handler = verbs.handler_for(REAL_HANDLERS, msg)
+        if handler is None:
+            raise ValueError(f"{kind}: not on the real machine yet")
         if live.policy.key(msg) in CAMERA_VERBS:
             realball.free_camera(live.session)
         handler(live, page, msg)
