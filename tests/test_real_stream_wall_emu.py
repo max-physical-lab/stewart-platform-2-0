@@ -4,11 +4,39 @@ followed only to where the walk stopped (the frame's `limit` says why), never in
 
 import json
 
+import aiohttp
 import numpy as np
 
 from host.cal.calibrate import HOME
 
 from tests.realws import claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
+from tests.waiting import patient
+
+
+async def start_stream(ws, target) -> None:
+    """A stream started toward `target`, once the frames say the host follows it. A start is certified from where the host rests and refused if
+    the plate moved meanwhile (host/served/reallive.py drive), as it does while `mode stream`'s hold settles: sent again then, as a page's
+    next target is. Any other refusal fails here in the hub's words."""
+
+    async def taken() -> bool:
+        while True:
+            f = await ws.receive()
+            assert f.type == aiohttp.WSMsgType.TEXT, f"the socket closed (code {f.data}) before the stream started"
+            m = json.loads(f.data)
+            if m.get("type") == "refused" and m.get("re") == "stream":
+                assert "the machine moved while it was certified" in m["message"], m["message"]
+                return False
+            if (
+                m.get("type") == "frame"
+                and (st := m["host"]["stream"]) is not None
+                and np.allclose(st["target"], target)
+            ):
+                return True
+
+    while True:
+        await ws.send_str(json.dumps({"type": "stream", "target": target}))
+        if await patient(taken(), 60):
+            return
 
 
 def test_ranges_answer_and_a_stream_stops_at_the_wall():
@@ -25,7 +53,7 @@ def test_ranges_answer_and_a_stream_stops_at_the_wall():
             await a.send_str(json.dumps({"type": "mode", "mode": "stream"}))
             await until(lambda: live.session.mode == "stream", 30)
             up = [home[0], home[1], home[2] + 5.0, 0, 0, 0]
-            await a.send_str(json.dumps({"type": "stream", "target": up}))
+            await start_stream(a, up)
             await until(lambda: abs(live.session.host.setpoint[2] - up[2]) < 0.05, 60)
             far = [home[0] + 500.0, home[1], home[2] + 5.0, 0, 0, 0]  # far past the wall in x
             await a.send_str(json.dumps({"type": "stream", "target": far}))
