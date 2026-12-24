@@ -44,12 +44,13 @@ The first 8 of the runs that touched (51 moves, 13 contacts), run again (`rerun.
 "Strays": farther than 10 mm from the segment between the way's start and the target.
 
 - **The first wrong moment is the way planned at the return (1.2 s) in 20 of the 28**: its own path peaks 127 to 413 mm out, and the ball touches 0.4 to
-  0.9 s later. It is wrong in 9 of the 13 above (5, 18, 23, 24, 52, 57, 60, 73, 78): refusing it saves all nine.
+  1.0 s later. It is wrong in 9 of the 13 above (5, 18, 23, 24, 52, 57, 60, 73, 78): refusing it saves all nine.
 - In the other eight the way stays on the plate. Seven are on the way out to 100 mm (39, 63, 71, 115, 139, 147, 191), one just after the return (67):
   the first wrong moment is the push itself. In 63, 71, 139 and 147 it comes at 0.3 to 0.5 s with 90 to 110 mm to spare, and the bias turns it into a
   loss (finding 2).
-- 39, 115 and 191 cannot be held by any law at this tilt rate: the push ends with the ball 72 to 99 mm out, rolling out at 243 to 294 mm/s. It needs 52 to
-  69 mm to stop, and has 27 to 53 (`brakeroom.py`). Only a target farther in or a faster tilt helps there.
+- In 39, 115 and 191 there is next to no room: the push ends with the ball 72 to 99 mm out, rolling out at 243 to 294 mm/s. From a level plate it would need
+  52 to 69 mm to stop at the law's tilt rate, and it has 27 to 53 (`brakeroom.py`). The best of the parts above stops 39 at 124 mm. Without a rail,
+  100 mm is too far out for a target while anybody may push the ball.
 
 ## High
 
@@ -79,8 +80,7 @@ and the ball is thrown the other way at up to 290 mm/s.
   at 1.15 s.
 - One part changed: the law reads no bias. The 13 contacts become 2, no new one. On 63, 67, 71, 139 and 147, each in a run of its own (`single.py`): as it is 4 of 5
   touch, no bias **0 of 5** (102 mm at most), bias cut at 300 mm/s² 2 of 5. Telling the filter the true position and speed: 4 of 5; tilt cap × 1.3: 4 of 5.
-- No bias is not the fix: it is what takes the level error out (without it the ball rests about 8 mm beside the target on the light plant). How fast it may follow is
-  the question. `bias_walk` 100 instead of 500: (running)
+- No bias is not the fix: without it the ball rests 10 to 12 mm beside the target (12 of 12). How fast it may follow is the question. `bias_walk` 100 instead of 500: (running)
 
 ### 3. The daemon follows the law 35–40 ms late; the simulator has no daemon, and the law is not told
 
@@ -120,19 +120,19 @@ asks for more tilt. Held 1 s, 40 to 100 mm out, and let go: 4 of 4 off the plate
 
 With a rail in the bench (a spring at 125 mm). Yes, the law brings the ball back, and it is mostly the way that keeps it there, not the bias.
 
-| 12 each | at the edge, median (range) | within 20 mm for good after |
+| 12 each | at the edge (123 mm or more), median (range) | within 20 mm for good after |
 |---|---|---|
 | found at rest 124 mm out | 0.21 s (0.19–0.23) | 0.68–1.35 s |
-| flick of 300 mm/s, target set again 0.05 s later | 1.0 s (0.12–1.57) | 1.86–2.83 s |
+| flick of 300 mm/s, target set again 0.05 s later | 0.94 s (0.12–1.57) | 1.86–2.83 s |
 | the same, the way dropped at the edge | 0.43 s (0.08–0.54) | 1.53–1.81 s |
-| the same, the bias read as 0 at the edge | 0.87 s (0.10–1.15) | 1.85–2.51 s |
+| the same, the bias read as 0 at the edge | 0.86 s (0.10–1.15) | 1.85–2.51 s |
 
 `control/balancer.py:283` drops a way only when the ball is lost, so a way that leads past the edge goes on pressing the ball against it.
 Without a rail every one of these is a dropped ball. A hard hit with no new target: (running)
 
 ## Low
 
-- `control/balancer.py:283`: a ball unseen for 0.6 s from 0.35 s after the move's start comes back to a level plate and a way planned from its speed 0:
+- `control/balancer.py:283`: a ball unseen for 0.6 s from 0.35 s after the move's start is planned for again when it is found:
   3 contacts of 48 (light); no way 0, straight way 0. Levelling twice as fast makes it worse (6 of 48).
 - `control/balancer.py:215` `set_reference` leaves a way being walked in place, and `_want` prefers the way: the path is never followed (10 s later the
   law still stands at the way's end, `directcalls.py`). No caller in the host does this today.
@@ -151,8 +151,9 @@ None could. Each half exists, never both together, and none counts the edge:
 
 - `evals/scenarios.py:59-72`: `flick` and `push` without a new target; `retarget` and `reach` from 1 s of rest, without a push.
 - `evals/steps.py` and `evals/randomballs.py` hold every point 3 and 4 s, so each move starts from rest; their score has no largest radius.
-- `tests/test_pointplan.py:23-45` has a start that moves and accelerates, and checks the way's bounds and its end, not where it goes. Its jerk is 9000 mm/s³ where
-  the law uses 1880: at 9000 the way hardly leaves the segment.
+- `tests/test_pointplan.py:23-45` has a start that moves and accelerates, and checks the way's bounds and its end, not where it goes. Its own start already
+  strays 28 mm from the segment (76 mm at the 1880 mm/s³ the law uses; the test has 9000). With 300 mm/s² across the way instead, the way strays 174 mm even with the test's
+  numbers, and the test would pass.
 - `tests/test_balance_target.py:61` sends the target out once, from rest, one seed; `tests/test_balance_control.py:82` flicks without a new target.
 - The REAL pattern is `host/client/trials.py:145` `disturb_loop` (out, back after 1.2 s); the simulator has no such loop.
 
