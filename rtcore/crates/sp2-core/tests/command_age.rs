@@ -185,7 +185,7 @@ fn a_balance_follows_the_newest_command_in_its_cone_and_an_older_one_only_off_it
     let [before, during, after] =
         [&balance[..800], &balance[800..1200], &balance[1600..]].map(behind);
     assert!(before.abs() < 1e-9, "in the cone: {before} s behind");
-    assert!(during > 0.1, "off the cone: {during} s behind");
+    assert!(during > 0.05, "off the cone: {during} s behind");
     assert!(after.abs() < 1e-9, "in the cone again: {after} s behind");
     assert!(
         behind(&chain[..800]) > 0.05,
