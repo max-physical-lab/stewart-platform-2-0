@@ -1,3 +1,6 @@
+rc2-mut cmd cloud/rcalm1-tools rc2-mut sh review-scripts/rcalm1/run.sh mut 0:40
+rc2-emu cmd cloud/rcalm1-tools rc2-emu sh review-scripts/rcalm1/run.sh emu
+rc2-emu-main cmd cloud/rcalm1-main rc2-emu-main sh review-scripts/rcalm1/run.sh emu
 le4-ladG cmd cloud/law-edge-lab-4 le4-ladG export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,fast tennis,rand G1,G2,G3,G4,G5,G6 0-39 > $OUT/gl.txt 2>&1
 le4-ladH cmd cloud/law-edge-lab-4 le4-ladH export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,fast tennis,rand H1,H2,H3,H4,H5,H6 0-39 > $OUT/gl.txt 2>&1
 le4-ladF cmd cloud/law-edge-lab-4 le4-ladF export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,fast tennis,rand F1,F2,F3,F4,F5,F6 0-39 > $OUT/gl.txt 2>&1
