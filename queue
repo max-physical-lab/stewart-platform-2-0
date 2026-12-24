@@ -1,3 +1,7 @@
+tb2-lint4 cmd train-balance2 tb2-lint4 npm run lint
+tb2-t3 cmd train-balance2 tb2-t3 uv run python -m source.cloudgreen run train-balance2 --shard 3/5 --base 3591f6119557387826322eb7e685d9eb31c02610
+tb2-t4 cmd train-balance2 tb2-t4 uv run python -m source.cloudgreen run train-balance2 --shard 4/5 --base 3591f6119557387826322eb7e685d9eb31c02610
+tb2-t0 cmd train-balance2 tb2-t0 git fetch -q origin 055e0dc680ea876d599a2285cae12419911ba8f6; uv run python -m source.cloudgreen run train-balance2 --base 055e0dc680ea876d599a2285cae12419911ba8f6
 t1228c-lint cmd train-1228 t1228c-lint B=$(git log --format=%H --grep='^Saying how long the idle park waits' -1)~1; B=$(git rev-parse $B); BASE=$B npm run lint
 sh55-mutc cmd cloud/served-mutants3 sh55-mutc export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python tools/mutants_served.py way-always way-no-why-judged runs-only-trial close-idle trial-no-cut trial-second-tap > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
 cord-quick cmd cloud/calm-order-check cord-quick uv run python run-order/run.py quick
