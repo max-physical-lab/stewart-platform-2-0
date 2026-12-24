@@ -10,13 +10,14 @@ Both take the calibration the host would be given (`cal`: Host.cal, the zero err
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
 import numpy as np
 
 from control.balancer import Balancer, ControlSpec
 
+from plant.apart import Apart
 from plant.ballbody import pivot
 from host.session.simtrial import Trial, WARMUP, lag
 from plant.plant import Plant
@@ -44,6 +45,7 @@ class World:
     cam: np.ndarray | None = (
         None  # the marker camera's hidden offset from the rig's (host/cal/extrinsics.py `moved`: mm, deg, f scale)
     )
+    contacts: bool = False  # the machine's parts may meet (a blow: `tap`); else that ends the run (plant/apart.py)
 
 
 def plant_of(w: World) -> Plant:
@@ -53,7 +55,8 @@ def plant_of(w: World) -> Plant:
 
 
 def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=None) -> Trial:
-    return Trial(
+    looks = [] if w.contacts else [Apart(p).tick]
+    trial = Trial(
         p,
         policy,
         camera=w.camera,
@@ -65,6 +68,8 @@ def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=Non
         cam_off=w.cam,
         host_cal=cal,
     )
+    trial.runner.on_tick.extend(looks)
+    return trial
 
 
 def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
@@ -112,6 +117,7 @@ def run_stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), ke
     from host.tapes.runlog import Recorder  # lazy: defers cv2/numba
 
     p = plant_of(w)
+    looks = [] if w.contacts else [Apart(p).tick]
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     sim = assemble(  # booted before the runner is made: the stream's clock starts after the boot's plant seconds (#556)
         np.random.default_rng(0),
@@ -124,6 +130,7 @@ def run_stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), ke
         keep=keep,
         eager=True,
     )
+    sim.runner.on_tick.extend(looks)
     t0 = p.t  # the stream's clock: its first tick is t0 (Follow's origin), taps are s from it
     for t, fn in taps:
         sim.runner.at(t0 + t, fn)
@@ -211,7 +218,13 @@ def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds:
     def off(p):
         p.wrench[:] = 0
 
-    return stream(w, lambda t: HOME * smoothstep(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
+    return stream(
+        replace(w, contacts=True),
+        lambda t: HOME * smoothstep(t / LEAD),
+        seconds,
+        cal,
+        [(TAP_AT, hit), (TAP_AT + width, off)],
+    )
 
 
 def tap_trace(
@@ -245,7 +258,7 @@ def tap_trace(
     taps = [(hit_at, hit), (hit_at + width, off)] + [
         (hit_at - 0.15 + k * dt, sample) for k in range(int((0.15 + post) / dt))
     ]
-    stream(w, lambda t: HOME * smoothstep(t / lead), hit_at + post + 0.01, cal, taps)
+    stream(replace(w, contacts=True), lambda t: HOME * smoothstep(t / lead), hit_at + post + 0.01, cal, taps)
     t = np.array([r[0] for r in rows])
     q = np.array([r[1] for r in rows])
     t0 = t[0] + 0.15  # the plant's clock at the tap
