@@ -43,7 +43,7 @@ M: dict[str, tuple[str, str, str, str]] = {
     "ttl_half_second": ("host/served/rtrun.py", "8192, 200.0, 0.05", "8192, 200.0, 0.5", ""),
     "hold_not_told": ("host/served/rtrun.py", "        elif send_hold:\n            self._tell_hold(client)", "        elif send_hold:\n            pass", ""),
     "hold_at_once_at_end": ("host/served/realhold.py", "    if not isinstance(m, Balance) or not (m.ending", "    if True or not isinstance(m, Balance) or not (m.ending", ""),
-    "camera_dead_goes_on": ("host/served/realsensor.py", "            runner.host.mode = stop_mode(runner.host)", "            pass", ""),
+    "camera_dead_goes_on": ("host/served/realsensor.py", "        runner.host.mode = stop_mode(runner.host)\n", "        pass\n", ""),
     "r_too_fast_off": ("rtcore/crates/sp2-core/src/engine/crank_check.rs", ".any(|&t| t > self.limits.speed * FILTER_DT_MAX_S)", ".any(|&t| t > 1e9)", RUST),
     "r_too_fast_net": ("rtcore/crates/sp2-core/src/engine/crank_check.rs", "*sum += (a - b).abs();", "*sum += a - b;", RUST),
     "r_v_without_ramps": ("rtcore/crates/sp2-core/src/tag_grid.rs", "(JUMP_PER_TICK_RAD / FILTER_DT_MAX_S - 2.0 * RAMP)", "(JUMP_PER_TICK_RAD / FILTER_DT_MAX_S + 0.0 * RAMP)", RUST),
