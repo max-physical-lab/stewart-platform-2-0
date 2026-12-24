@@ -378,3 +378,4 @@ hb-e-6 cmd cloud/law-held-b-lab hb-e-6 export SP2_NO_JOBDESK='cloud session: no 
 cord4-left cmd cloud/calm-order-join3 cord4-left uv run python run-order/run.py fast tape-no-lock drain-no-reclock tape-under-tick-lock ball-no-lock brake-first-and-last brake-one-tick lost-time-for-good drain-keeps approach-shared told-shared heard-unbounded frame-input-telemetry ball-no-pose-crash brake-reach-unread
 srec-red-emu cmd cloud/served-record-red srec-red-emu sh probe.sh $OUT emu
 srec-green-lint cmd cloud/served-record srec-green-lint export SP2_NO_JOBDESK=cloud; npm run lint >$OUT/lint.txt 2>&1; echo rc=$? >>$OUT/lint.txt
+hb-full-1 cmd cloud/law-held-b-lab hb-full-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; printf 'H1 0\nH1 6\nH1 2\nG6 0\nG6 2\nG1 0\nG1 2\nH6 0\n' | xargs -P4 -L1 sh -c 'PYTHONPATH=. uv run python lab/full.py $0 $1 tennis:relief_seed=$1 $OUT/$0-$1.npz >> $OUT/table.txt 2>> $OUT/err.txt'
