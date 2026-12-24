@@ -1,0 +1,326 @@
+{
+ "commit": "9f94b885122fb4d9c338ea41ac2ff0ab5ac98f02",
+ "files": {
+  "tests/test_agentbench_audit.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 1.7,
+   "skipped": 0
+  },
+  "tests/test_assets_pull.py": {
+   "ran": 27,
+   "rc": 0,
+   "s": 10.8,
+   "skipped": 5
+  },
+  "tests/test_balance_score_emu.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 185.3,
+   "skipped": 0
+  },
+  "tests/test_bearings.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 8.2,
+   "skipped": 0
+  },
+  "tests/test_calib.py": {
+   "ran": 29,
+   "rc": 0,
+   "s": 4.5,
+   "skipped": 0
+  },
+  "tests/test_caltrim_snapshot.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.7,
+   "skipped": 0
+  },
+  "tests/test_camera_hold.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 4.7,
+   "skipped": 0
+  },
+  "tests/test_child_guard.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 27.3,
+   "skipped": 0
+  },
+  "tests/test_client_power_wait.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 103.6,
+   "skipped": 0
+  },
+  "tests/test_code_fingerprint.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  },
+  "tests/test_crank_trim_freeze.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_delivery_cache.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_dynamics_servo_path.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.1,
+   "skipped": 0
+  },
+  "tests/test_emu_usb_ring.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_espota.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 7.9,
+   "skipped": 0
+  },
+  "tests/test_fk_ik_pins.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 16.0,
+   "skipped": 0
+  },
+  "tests/test_fwirq.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 2.7,
+   "skipped": 0
+  },
+  "tests/test_gate.py": {
+   "ran": 10,
+   "rc": 0,
+   "s": 38.2,
+   "skipped": 0
+  },
+  "tests/test_hello_rows.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_host_disturb.py": {
+   "ran": 13,
+   "rc": 0,
+   "s": 43.3,
+   "skipped": 0
+  },
+  "tests/test_hwc_mount.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 3.1,
+   "skipped": 0
+  },
+  "tests/test_idlepark.py": {
+   "ran": 52,
+   "rc": 0,
+   "s": 122.1,
+   "skipped": 0
+  },
+  "tests/test_imurec_hops.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 2.2,
+   "skipped": 0
+  },
+  "tests/test_judge_lazy.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 6.3,
+   "skipped": 0
+  },
+  "tests/test_lash_config.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_loads.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 4.6,
+   "skipped": 0
+  },
+  "tests/test_mjcf.py": {
+   "ran": 14,
+   "rc": 0,
+   "s": 34.7,
+   "skipped": 0
+  },
+  "tests/test_move_job_emu.py": {
+   "ran": 8,
+   "rc": 1,
+   "s": 203.9,
+   "skipped": 0,
+   "tail": "....E...                                                                 [100%]\n==================================== ERRORS ====================================\n_ ERROR at setup of test_4_an_unwritable_journal_refuses_the_move_before_install_and_stop_still_works _\nundeclared skip (Skipped: root writes through mode 0o444): declare it: @allowed(premise=\"\u2026\") if this host cannot test it, or @allowed(gap=<issue>, why=\"\u2026\") if it should run and cannot yet\n=========================== short test summary info ============================\nERROR tests/test_move_job_emu.py::test_4_an_unwritable_journal_refuses_the_move_before_install_and_stop_still_works\n7 passed, 1 error in 201.82s (0:03:21)\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n"
+  },
+  "tests/test_owner.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  },
+  "tests/test_platform_stop_lock.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 5.4,
+   "skipped": 0
+  },
+  "tests/test_project.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 12.0,
+   "skipped": 0
+  },
+  "tests/test_readiness_push_faults.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 4.1,
+   "skipped": 0
+  },
+  "tests/test_real_path_characterization.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_realframe_mode.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.3,
+   "skipped": 0
+  },
+  "tests/test_realws_next_msg.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 6.6,
+   "skipped": 0
+  },
+  "tests/test_refusal_fixture.py": {
+   "ran": 46,
+   "rc": 0,
+   "s": 3.0,
+   "skipped": 0
+  },
+  "tests/test_reprobe.py": {
+   "ran": 20,
+   "rc": 0,
+   "s": 3.7,
+   "skipped": 0
+  },
+  "tests/test_routine_compiled.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_rtclient_e2e.py": {
+   "ran": 32,
+   "rc": 0,
+   "s": 18.9,
+   "skipped": 0
+  },
+  "tests/test_rtrun_host_died.py": {
+   "ran": 9,
+   "rc": 0,
+   "s": 91.6,
+   "skipped": 0
+  },
+  "tests/test_score_tapes.py": {
+   "ran": 7,
+   "rc": 0,
+   "s": 2.3,
+   "skipped": 0
+  },
+  "tests/test_session_snapshot.py": {
+   "ran": 5,
+   "rc": 0,
+   "s": 3.2,
+   "skipped": 0
+  },
+  "tests/test_simcam_store.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.5,
+   "skipped": 0
+  },
+  "tests/test_space_budget.py": {
+   "ran": 1,
+   "rc": 0,
+   "s": 1.7,
+   "skipped": 0
+  },
+  "tests/test_space_search.py": {
+   "ran": 3,
+   "rc": 0,
+   "s": 254.5,
+   "skipped": 0
+  },
+  "tests/test_stop_admission_commit.py": {
+   "ran": 8,
+   "rc": 0,
+   "s": 4.0,
+   "skipped": 0
+  },
+  "tests/test_stopthread.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 1.9,
+   "skipped": 0
+  },
+  "tests/test_tape_export.py": {
+   "ran": 28,
+   "rc": 0,
+   "s": 8.0,
+   "skipped": 0
+  },
+  "tests/test_trial_finish.py": {
+   "ran": 4,
+   "rc": 0,
+   "s": 3.7,
+   "skipped": 0
+  },
+  "tests/test_verbs.py": {
+   "ran": 23,
+   "rc": 0,
+   "s": 3.4,
+   "skipped": 0
+  },
+  "tests/test_visionstream.py": {
+   "ran": 16,
+   "rc": 0,
+   "s": 2.5,
+   "skipped": 0
+  },
+  "tests/test_whatif.py": {
+   "ran": 2,
+   "rc": 0,
+   "s": 3.1,
+   "skipped": 0
+  },
+  "tests/test_zero_writes_end_the_state.py": {
+   "ran": 11,
+   "rc": 0,
+   "s": 4.4,
+   "skipped": 0
+  }
+ },
+ "machine": "linux-x86_64",
+ "schema": "sp2.cloudgreen/1"
+}
