@@ -80,13 +80,14 @@ def test_the_pushes_a_test_made_are_read_from_its_tape():
     p = program("H2", 3)
     t = np.arange(0.0, p.secs, 0.01)
     xy = np.zeros((len(t), 2))
-    for when, vx, vy in p.pushes:  # (through the centre 0.6 s after the push, and back there 0.5 s later)
-        s = t - when - 0.6
+    made = [(when + 0.9, vx, vy) for when, vx, vy in p.pushes]
+    for when, vx, vy in made:  # (through the centre as it is let go of, and back there 0.5 s later)
+        s = t - when
         xy += np.outer(
             np.interp(s, [-0.9, 0.0, 0.25, 0.5], [-0.9, 0.0, 0.25, 0.0]) * ((s > -0.9) & (s < 0.5)), [vx, vy]
         )
     sightings = np.column_stack([t, xy])
-    meta = {**kept(p, sightings), "pushed": [list(x) for x in p.pushes]}
+    meta = {**kept(p, sightings), "pushed": [list(x) for x in made]}
     got = judged(meta, t + 100.0, xy, 100.0)
     assert got["ok"] and [round(x["mm_s"], -1) for x in got["pushes"]] == [100] * 4, got
     del meta["pushed"]

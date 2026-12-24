@@ -252,6 +252,7 @@ def log_of(x: np.ndarray, t: np.ndarray, seen: np.ndarray) -> dict[str, Any]:
         "t0": 100.0,
         "began": 1.0,
         "level": 30.0,
+        "told": [],
         "pushed": [],
         "cone": 12.0,
         "frames": frames,
@@ -274,12 +275,13 @@ def test_a_ball_that_left_the_plate_unseen_has_failed_where_the_plant_knows_it()
     )
 
 
-def test_the_scorecards_record_of_a_push_run_has_the_centre_as_the_target_from_each_push_on():
+def test_the_scorecards_record_of_a_push_run_has_the_targets_the_law_was_told():
     t = np.arange(0.0, 26.0, 0.01)
     p = program("H3", 0)
-    log = {**log_of(np.zeros_like(t), t, t >= 0), "pushed": [(1.0 + p.pushes[0][0] + 0.1, *p.pushes[0][1:])]}
+    (when, x, y), (at, *_) = p.targets[0], p.pushes[0]
+    log = {**log_of(np.zeros_like(t), t, t >= 0), "told": [(1.0 + when, x, y), (1.0 + at + 0.1, 0.0, 0.0)]}
     kept = bt.raw(p, log, {})
-    assert kept is not None and len(kept["marks"]) == len(p.targets) + 1
+    assert kept is not None and len(kept["marks"]) == 2
     assert kept["marks"][0] == pytest.approx(p.targets[0]) and kept["marks"][1] == pytest.approx([1.9, 0.0, 0.0])
 
 

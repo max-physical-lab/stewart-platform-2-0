@@ -101,7 +101,7 @@ class Meter:
         self.at.append((when, round(float(x), 2), round(float(y), 2)))
 
     def push(self, t: float, v: tuple[float, float]) -> None:
-        """At link time t the ball's run-up to a push of `v` (mm/s) began."""
+        """At link time t the ball was let go of, pushed to `v` (mm/s)."""
         self.pushed.append((round(t - self.trial.t0, 3), *v))
 
     def close(self, t: float) -> None:

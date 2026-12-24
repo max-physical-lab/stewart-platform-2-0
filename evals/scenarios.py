@@ -132,12 +132,14 @@ class _Played:
         check(case["program"], trial.policy)
         self.trial, self.p, self.secs = trial, p, case["program"].secs
         self.due, self.began, self.level = p.t + START_S, None, None  # (s of the plant's clock)
-        self.pushed: list[tuple[float, float, float]] = []  # (s of the plant's clock, the push asked)
+        # (s of the plant's clock, then the target told, the push made)
+        self.told: list[tuple[float, float, float]] = []
+        self.pushed: list[tuple[float, float, float]] = []
         trial.mode.play = Play(
             case["program"],
             trial.policy,  # pyright: ignore[reportArgumentType] - a Balancer
             self.start,
-            lambda x, y: None,
+            lambda x, y: self.told.append((p.t, x, y)),
             lambda t, v: self.pushed.append((t, *v)),
         )
 
@@ -158,13 +160,13 @@ class _Played:
 
 def _flown(trial: Trial, p: Plant, case: dict, t0: float, duration: float) -> dict:
     """The log of the staged case; a test's also has when its program `began` and when its plate was `level` after it (s from t0; None: never), and
-    the pushes made in it (`pushed`: s from t0, mm/s)."""
+    the targets `told` and the pushes made in it (`pushed`: s from t0, mm and mm/s)."""
     if case["kind"] != "test":
         return trial.run(case.get("duration", duration))
     played = _Played(trial, p, case)
     log = trial.run(played.longest, until=played)
     log["began"], log["level"] = (None if at is None else at - t0 for at in (played.began, played.level))
-    log["pushed"] = [(t - t0, vx, vy) for t, vx, vy in played.pushed]
+    log["told"], log["pushed"] = ([(t - t0, x, y) for t, x, y in rows] for rows in (played.told, played.pushed))
     return log
 
 
