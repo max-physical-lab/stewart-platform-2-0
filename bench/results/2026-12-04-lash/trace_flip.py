@@ -25,8 +25,8 @@ def traced_run(store: list):
     """Trial.run, wrapped so each call's log (from its first row) is kept in `store` before the caller sees it."""
     orig = simtrial.Trial.run
 
-    def run(self, duration, log_every=0.005):
-        log = orig(self, duration, log_every)
+    def run(self, *args, **kwargs):
+        log = orig(self, *args, **kwargs)
         store.append(log)
         return log
 

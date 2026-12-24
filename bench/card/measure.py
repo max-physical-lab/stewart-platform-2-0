@@ -3,7 +3,7 @@ trial, is the unit: a trial of six steps is six draws), plus the pushes it took 
 
 Per step: `final_mm` (median distance over the step's last STEP_TAIL_S), `hold_mm` (median distance while holding: from HOLD_FROM_S after the
 move), and for a step of at least STEP_MIN_MM, `settle_s` (inf: never within the tolerance), `overshoot_mm`, `exits`, `reach_s`: those four come
-from host/base/tracking.py step_score, the one step score (REAL tapes and randomballs use it), so they are the same numbers. `slips` (the ball
+from host/base/tracking.py step_score, the one step score (the ball tests and the tape report use it), so they are the same numbers. `slips` (the ball
 starts to roll again after resting: speed from under SLIP_LO to over SLIP_HI mm/s, over ±SLIP_HALF s of sightings; the hunting of #985) and
 `jitter_dps` (rms of the commanded tilt's rate) are of the hold, `peak_tilt_deg` and `near_cap_pct` (time within NEAR_CAP_DEG of the cap) of the
 whole step, `far_mm` the farthest the ball went from the plate's centre, `dropout_gap_s` the longest time between two sightings. Every distance is from the target in force.

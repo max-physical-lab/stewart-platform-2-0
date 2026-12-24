@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from control.balltests import SECS
 from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
 from host.contract.modereg import RUNS
@@ -17,6 +18,7 @@ from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and it
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
+TEST_ENUM = "enum(control.balltests:TESTS)"
 BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
 EMU_LATE_PCT = 0.2  # %: the emulator's (EMU_LATE_MAX x 100: the same test pins it)
@@ -168,18 +170,12 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         power="on",
         only_ends=("mode", RUNS),  # the host holds, under that name (host/served/realcmd.py mode); a trial starts
-        args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str at?:xy ctl?:str"),
-        client_opts=(
-            ClientOpt(
-                "disturb", "num", "timed balance trial: every S s push the ball off with `target`, then bring it back"
-            ),
-            ClientOpt(
-                "steps", "num", "timed balance trial: every S s send the ball to the next point and hold it there"
-            ),
+        args=args(
+            f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str at?:xy ctl?:str test?:{TEST_ENUM} seed?:int"
         ),
         widget="bar.modes",
-        value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
-        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] [--disturb S] [--steps S]",
+        value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S, "test"),),
+        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] [--test G1..G6] [--seed N]",
         summary=(  # (lines: `mode --help` keeps them; the first is the listing's)
             "switch the mode: only `balance` and `idle` need this verb.\n"
             "`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n"
@@ -191,6 +187,9 @@ _ROWS: tuple[Verb, ...] = (
             "- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n"
             f"- --secs under {BALANCE_MIN_S:g} runs but never passes. --record NAME is used up even by a failed trial.\n"
             "- when its time is up the plate goes level, then holds there (mode idle); the stream target is dropped.\n"
+            "- --test G4 --seed N runs a ball test instead of --secs: once the ball rests at 0,0 the hub plays the level's points for "
+            f"{SECS:g} s; a contact with the rail fails it, a run the camera did not see is void (`trial.test`). "
+            "`uv run python -m evals.balltests G` climbs the levels.\n"
             "- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n"
             f"- check `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
             "idle is taken at any power state."

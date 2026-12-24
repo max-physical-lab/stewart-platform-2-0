@@ -13,7 +13,8 @@ with no ball, then the ball and the disturbance. Disturbances (mm, s; directions
   the ball's center from 0.5 s for `hold` s, sized to roll it at `accel`
   mm/s² on a level plate, F = m(1+k)·accel;
 - drop: from `height` above the plate at `xy`, moving at `v` (mm/s);
-- level: centered, nothing else (the level error alone).
+- level: centered, nothing else (the level error alone);
+- test: a ball test's `program` (control/balltests.py) as the hub runs it: the start, the program, the plate level (_Played).
 
 Metrics, from the disturbance on: `settle` s until the ball stays on the
 plate (gap < LANDED_MM) and within SETTLE_MM of the target to the end, at
@@ -41,11 +42,12 @@ from host.safety.accel import A_PLAN, guard_readings
 from hw.ball import BALLS, Ball
 from hw.camera import Camera
 from control.balancer import Balancer, ControlSpec
+from control.balltests import START_S, program
 from control.reference import Path as RefPath
 from plant.ballbody import pivot
 from control.estimator import KFSpec
 from host.cal.zerogate import MotionHeld, hold_refusal
-from host.client.trials import disturbance
+from host.session.ballplay import Play
 from host.session.simtrial import Trial, WARMUP, lag
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
 from plant.plant import Plant
@@ -71,10 +73,10 @@ TRANSITIONS = {
     # Across the plate (175 mm), and from the centre to the reach (105 mm on the 140 mm plate: host/served/realtarget.py)
     "retarget": {"kind": "retarget", "xy": [-70, 52], "at": 1.0, "to": [70, -52], "duration": 3.0},
     "reach": {"kind": "retarget", "xy": [0, 0], "at": 1.0, "to": [-98.66, -35.9], "duration": 3.0},
-    # A target told while the ball rolls on a leaning plate (#1911): the same one again `again` s after a flick, and one after another, each about half
-    # way to the one before (40–80 mm take the ball 0.9–1.1 s)
+    # A target told while the ball rolls on a leaning plate (#1911): the same one again `again` s after a flick, and one after another before the ball
+    # is at the one before
     "again": {"kind": "flick", "speed": 300, "angle": 30, "again": 0.3},
-    "hurried": {"kind": "steps", "at": 1.0, "every": 0.6, "to": [disturbance(i) for i in range(8)], "duration": 5.8},
+    "hurried": {"kind": "test", "program": program("G5", 0)},
 }
 
 
@@ -118,10 +120,6 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
     elif kind == "track":
         p.place_ball((0, 0))
         trial.policy.set_reference(RefPath(case["shape"], case["radius"], case["period"], case["ramp"]), t0)
-    elif kind == "steps":  # (the step test, evals/steps.py: the ball told point after point, each held `every` s)
-        p.place_ball((0, 0))
-        for i, (x, y) in enumerate(case["to"]):
-            trial.runner.at(t0 + case["at"] + i * case["every"], lambda q, x=x, y=y: trial.policy.set_target((x, y)))
     elif kind == "retarget":
         trial.policy.set_target(case["xy"])
         p.place_ball(case["xy"])
@@ -144,6 +142,42 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
         trial.runner.at(t0 + start, lambda q: q.push.__setitem__(slice(None), force))
         trial.runner.at(t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))
     return start
+
+
+class _Played:
+    """Runs a test's program on a warmed-up trial, as the hub's watchdog does (host/served/realhold.py): the player from now on, `end` when the program (or
+    the start's time) is up, over STILL_S after the plate is level. Called after each step (Trial.run `until`)."""
+
+    STILL_S = 1.0  # s on the level plate
+
+    def __init__(self, trial: Trial, p: Plant, case: dict):
+        self.trial, self.p, self.secs = trial, p, case["program"].secs
+        self.due, self.began, self.level = p.t + START_S, None, None  # (s of the plant's clock)
+        trial.mode.play = Play(case["program"], trial.policy, self.start, lambda x, y: None)  # pyright: ignore[reportArgumentType] - a Balancer
+
+    @property
+    def longest(self) -> float:
+        return START_S + self.secs + 3.0 + self.STILL_S
+
+    def start(self, t: float) -> None:
+        self.began, self.due = t, t + self.secs
+
+    def __call__(self) -> bool:
+        if not self.trial.mode.ending and self.p.t >= self.due:
+            self.trial.mode.end()
+        if self.trial.mode.levelled and self.level is None:
+            self.level = self.p.t
+        return self.level is not None and self.p.t >= self.level + self.STILL_S
+
+
+def _flown(trial: Trial, p: Plant, case: dict, t0: float, duration: float) -> dict:
+    """The log of the staged case; a test's also has when its program `began` and when its plate was `level` after it (s from t0; None: never)."""
+    if case["kind"] != "test":
+        return trial.run(case.get("duration", duration))
+    played = _Played(trial, p, case)
+    log = trial.run(played.longest, until=played)
+    log["began"], log["level"] = (None if at is None else at - t0 for at in (played.began, played.level))
+    return log
 
 
 def _motion_held(trial: Trial) -> None:
@@ -205,7 +239,7 @@ def run(
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
     t0 = p.t
     start = _stage(trial, p, truth, case, t0)
-    log = trial.run(case.get("duration", duration))
+    log = _flown(trial, p, case, t0, duration)
     log["t"], log["crank_t"], log["t0"], log["cone"] = log["t"] - t0, log["crank_t"] - t0, t0, cone
     target = case["to"] if case["kind"] == "retarget" else control.target
     m = metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=target)

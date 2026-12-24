@@ -84,7 +84,7 @@ class Arg:
 
 @dataclass(frozen=True)
 class ClientOpt:
-    """An option of a verb's CLI that the client itself acts on and never sends (a timed trial's disturbances, not waiting for the plan): the row names it
+    """An option of a verb's CLI that the client itself acts on and never sends (not waiting for the plan): the row names it
     so `verbs`, `--help` and the table say it (host/client/cli.py adds it to the verb's parser, tests/test_cli_options_listed.py holds the two together)."""
 
     name: str
@@ -145,7 +145,8 @@ class Verb:
     cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)
     cli_why: str = ""
     gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row)
-    value_defaults: tuple = ()  # (enum arg, its value, arg, default): a pre-fill that holds for one value of an enum arg (mode balance: secs)
+    # (enum arg, its value, arg, default, unless): a pre-fill that holds for one value of an enum arg (mode balance: secs), where the message has no `unless`
+    value_defaults: tuple = ()
     open_args: bool = False  # the message's fields beyond its declared args are the world's (a sim kind's fields, host/world/kinds.py): the page passes them as given
     scope: str = "motion"  # the narrowest hold scope that admits it (SCOPES): `bench` for what powers down, flashes, calibrates, zeroes, restores or injects (verbtable.BENCH_ONLY)
     summary: str = ""
@@ -389,15 +390,15 @@ def with_value_defaults(v: Verb | None, msg: dict) -> dict:
     """msg with the row's value defaults filled where it leaves the arg out (the page does the same: web/control/verbmsg.js). One source
     for both: the CLI's `mode balance` gets the trial seconds the page's Balance press gets."""
     out = dict(msg)
-    for enum, value, arg, dflt in v.value_defaults if v else ():
-        if out.get(enum) == value and arg not in out:
+    for enum, value, arg, dflt, unless in v.value_defaults if v else ():
+        if out.get(enum) == value and arg not in out and unless not in out:
             out[arg] = dflt
     return out
 
 
 def _value_defaults(v: Verb) -> dict:
-    """hello.verbs valueDefaults: {enum arg: {its value: {arg: default}}} (a row's value_defaults, grouped)."""
+    """hello.verbs valueDefaults: {enum arg: {its value: {arg: default}}} (a row's value_defaults, grouped; the page sends no `unless`)."""
     out: dict = {}
-    for enum, value, arg, dflt in v.value_defaults:
+    for enum, value, arg, dflt, _unless in v.value_defaults:
         out.setdefault(enum, {}).setdefault(value, {})[arg] = dflt
     return out
