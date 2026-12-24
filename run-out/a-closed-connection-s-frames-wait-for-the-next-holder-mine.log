@@ -1,0 +1,25 @@
+.F
+=================================== FAILURES ===================================
+_ test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame _
+
+    def test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame():
+        camd = Camd(_first_then(frames, silent_after(0)))
+        rs = _sensor(camd)
+        hold = rs.hold()
+        assert rs.sensor.wait(3)
+        rs.still = object()
+        camd.drop()
+        assert until(lambda: rs.fault is not None)
+        hold.release()
+>       assert rs.sensor.update() == [], "frames nobody had taken"
+E       AssertionError: frames nobody had taken
+E       assert [Frame(t=7217..._tap': None})] == []
+E         
+E         Left contains 3 more items, first extra item: Frame(t=7217.6330920089995, ready=7217.633205276, px=None, truth=array([nan, nan]), xy=None, d_px=20.0, conf=0.9, det={'mode': 'track', 'lum': 100.0, 'det_ms': None, 'drop_q': None, 'drop_drv': None, 'drop_tap': None})
+E         Use -v to get more diff
+
+tests/test_camera_edges.py:48: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_edges.py::test_a_broken_connection_leaves_the_next_one_no_frame_no_spot_and_no_first_frame
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed, 5 deselected in 0.97s

@@ -1,0 +1,38 @@
+........................................................................ [ 57%]
+.....F
+=================================== FAILURES ===================================
+______________ test_every_code_a_document_carries_is_in_the_table ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-121/test_every_code_a_document_car0')
+
+    def test_every_code_a_document_carries_is_in_the_table(tmp_path):
+        """Each code a readiness document can carry is a key of CODES: the sweep takes each kind, and the states whose rules refuse."""
+        seen = set()
+        for kind in ("real", "emu", None, "bogus"):
+            doc = _rep(_live(kind))
+            assert doc["rig"] == "platform"
+            for m in doc["modes"].values():
+                seen |= {x["code"] for x in m["missing"]}
+        snaps = [
+            _ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
+            _ready(camera="live", stage_max=None),
+            _ready(camera="live", stage_max="S1"),
+            _ready(camera="live", stage_max="S2", ladder=Ladder(tmp_path / "l.json", "real")),
+            _ready(delivery="delivery.json is stale"),
+        ]
+        for snap in snaps:
+            for mode in MODES:
+                seen |= set(_codes(snap, mode))
+        assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
+>       assert {"kind", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "delivery"} <= seen, seen
+E       AssertionError: {'busy', 'delivery', 'kind', 'planner', 'pose', 'power', ...}
+E       assert {'busy', 'cam..., 'pose', ...} <= {'busy', 'del... 'power', ...}
+E         
+E         Extra items in the left set:
+E         'camera'
+
+tests/test_modegate.py:53: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_modegate.py::test_every_code_a_document_carries_is_in_the_table
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 77 passed, 1 deselected in 13.52s
