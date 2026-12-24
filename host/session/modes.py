@@ -129,11 +129,12 @@ class Balance:
 
     def _learn(self, bias: np.ndarray, dt: float) -> None:
         """The level the ball shows: the filter's bias (what the ball does that the tilt does not explain) averaged over the last LEARN_S, in which what comes
-        of the ball's own rolling (friction, the plate's lateness) turns with it and drops out; no more than the filter believes of a plate at first
-        (KFSpec.b0)."""
+        of the ball's own rolling (friction, the plate's lateness) turns with it and drops out. Each reading counts for no more than the filter believes of
+        a plate at first (KFSpec.b0): a ball that is held (a hand, the rail) does not follow the tilt, which then reads as bias up to the cap. A ball that
+        all but rolls freely (golf) and was held a second before the end can still be let go on a plate too far off level for it."""
         self.learnt = min(self.learnt + dt, LEARN_S)
+        bias = bias * min(1.0, self.kf.b0 / max(math.hypot(*bias), 1e-9))
         self.lean = self.lean + (bias - self.lean) * min(1.0, dt / self.learnt)
-        self.lean = self.lean * min(1.0, self.kf.b0 / max(math.hypot(*self.lean), 1e-9))
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced

@@ -1,5 +1,5 @@
 """host/session/ballplay.py and the end of a Balance (host/session/modes.py `end`): a test's orders on the host's own clock, and a ball put down at rest on
-a level plate whatever it was doing (#1923). The ball rolls on the pose the Balance asks for (a point ball, no plant)."""
+a level plate whatever it was doing (#1923). The ball rolls on the pose the Balance asks for (a point ball, no plant) unless the test says so."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from control.balltests import (
     program,
 )
 from control.estimator import ball_accel
+from evals import scenarios
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
 from host.session.ballplay import Play
@@ -272,7 +273,25 @@ def test_what_is_learnt_of_the_level_is_bounded_by_what_the_filter_believes(rig_
     b.run(12.0)
     assert np.hypot(*b.law.a) > 700.0 and np.hypot(*b.p) < REST_MM, "the ball is held there"
     x, y = b.bal.lean
-    assert math.hypot(x, y) == pytest.approx(b.bal.kf.b0) and x > y > 0
+    assert 0.8 * b.bal.kf.b0 < math.hypot(x, y) <= b.bal.kf.b0 and x > y > 0
+
+
+@pytest.mark.parametrize("held_s", [1.0, 1.5, 3.0])
+def test_a_ball_held_for_a_moment_does_not_teach_the_plate_a_level_it_has_not(rig_json, held_s):
+    """A hand holds the ball 30 mm out: the law tilts the plate to its cap against it, and the filter reads all of that tilt as a base that leans."""
+    b = Bench(rig_json, drag=113.0)
+    b.run(3.0)
+    until = b.t + held_s
+    while b.t < until:
+        b.p, b.v = np.array([30.0, 0.0]), np.zeros(2)
+        b.step()
+    n = len(b.track)
+    b.run(1.0)
+    assert max(math.hypot(x, y) for _, x, y, _ in b.track[n:]) < 140.0, "the law has it back before the end"
+    b.end()
+    b.run(4.0)
+    r, speed = float(np.hypot(*b.p)), b.track[-1][3]
+    assert r <= 2 * REST_MM and speed == 0.0, (r, speed, b.bal.lean)
 
 
 @pytest.mark.parametrize("seen_s", [0.4, 0.8])
@@ -284,3 +303,15 @@ def test_a_ball_seen_only_for_a_moment_is_not_left_on_the_level_of_the_base(rig_
     b.run(5.0)
     r, speed = float(np.hypot(*b.p)), b.track[-1][3]
     assert took <= END_S + 1.5 and r <= 2 * REST_MM and speed == 0.0, (took, r, speed, b.bal.lean)
+
+
+@pytest.mark.parametrize(
+    "deg, way, target, secs", [(2.3, 210, 60.0, 0.3), (2.34, 250, 60.0, 0.4), (2.2, 300, 80.0, 0.6)]
+)
+def test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest(deg, way, target, secs):
+    """On the simulated machine, a trial that is over while its ball is on the way to its first target."""
+    level = (deg * math.cos(math.radians(way)), deg * math.sin(math.radians(way)))
+    p = Program("short", 0, secs, ((0.0, target, 0.0),))
+    _, log = scenarios.run({"kind": "test", "program": p, "level": level}, "tennis", seed=1)
+    r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
+    assert r <= REST_MM and speed < 1.0, (r, speed, log["level"])
