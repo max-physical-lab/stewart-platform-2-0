@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.cal import zerogate
 from host.served import realhold, realmodes, realrecord, realsensor
 from host.served.realmodes import Plan, Request
 from host.session import automodes
@@ -115,7 +116,11 @@ def test_a_stream_over_a_trial_lets_its_camera_go(hub, broken):  # noqa: F811
 def test_a_start_that_fails_half_way_leaves_no_camera_held(hub, monkeypatch, fails):  # noqa: F811
     assert hub.sees(hub.balance("one"))
 
+    real = hub.live.session.machine.motion_hold
+
     def broke(*a, **k):
+        if threading.current_thread() is not threading.main_thread():
+            return real()  # (the watchdog reads it too: its own failure is not what is asked here)
         raise RuntimeError("probe: half way")
 
     with monkeypatch.context() as m:
@@ -173,6 +178,7 @@ def test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_tria
             except ValueError as e:
                 refused[str(e).split(": ", 1)[-1]] += 1
         elif what < 0.85:
+            zerogate.drive_gate(live)  # (a stream's command asks it first; the install's own look leans on that answer)
             live.drive(1, _stream())
         else:
             live.hold(stopped=True)
