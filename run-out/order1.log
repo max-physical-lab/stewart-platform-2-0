@@ -1,0 +1,169 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:28:19.095+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-24T21:29:03.712+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+old session's last tick 21.902391806795936, new session's 6.84573292611686
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+stop: was Balance, now Brake, ticks 0.0011977709835768735 s apart, T 0.0032 s, 0.1923 from the setpoint
+stop: was Brake, now Brake, ticks 0.0011977709835768735 s apart, T 0.0032 s, 0.1923 from the setpoint
+stop: was Go, now Brake, ticks 0.001246148549606474 s apart, T 0.0037 s, 0.2918 from the setpoint
+stop: was Balance, now Brake, ticks 0.0012617341662437553 s apart, T 0.0041 s, 0.3364 from the setpoint
+stop: was Balance, now Brake, ticks 0.0012572735750033814 s apart, T 0.0006 s, 0.0187 from the setpoint
+stop: was Brake, now Brake, ticks 0.0013134772527330085 s apart, T 0.0006 s, 0.0109 from the setpoint
+stop: was Brake, now Brake, ticks 0.0013134772527330085 s apart, T 0.0006 s, 0.0109 from the setpoint
+stop: was Hold, now Hold, ticks 0.001300000000000523 s apart, T 0.0000 s, 0.0789 from the setpoint
+first session: 10277 looks, modes ['Balance', 'Brake', 'Go', 'Hold'], newest tick p50 2.1 p99 12.3 max 30.5 ms old, unposed 5, bad 0: []
+first session: past, 5349 poses worked out over 16..125 ms: tilt off p50 0.022 p99 0.055 max 0.066 deg, place max 0.139 mm; the last tick as it was: max 4.94 deg
+first session: hole, 7132 poses worked out over 101..126 ms: tilt off p50 0.007 p99 0.036 max 0.055 deg, place max 0.105 mm; the last tick as it was: max 0.00 deg
+first session: 9049 of 10277 looks with something asked, bad 1019: [(10.81272663800001, 'Balance', 'order'), (10.813526638000011, 'Balance', 'order'), (10.813526638000011, 'Balance', 'order'), (10.815026638000012, 'Balance', 'order'), (10.81677083552621, 'Balance', 'order')]
+F
+=================================== FAILURES ===================================
+_ test_a_machine_handed_from_run_to_run_and_to_a_new_session_keeps_its_own_ticks_in_order _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1dde91c050>
+
+    def test_a_machine_handed_from_run_to_run_and_to_a_new_session_keeps_its_own_ticks_in_order(monkeypatch):
+        stops = []
+    
+        def stop(host, label=None):
+            was, ticks = type(host.mode).__name__, list(host.ticks)[-2:]
+            m = stop_mode(host, label)
+            stops.append((was, type(m).__name__, ticks[1][0] - ticks[0][0] if len(ticks) == 2 else None, m.T if isinstance(m, Brake) else 0.0, float(np.abs(m.target - host.setpoint).max())))
+            return m
+    
+        monkeypatch.setattr(realhold, "stop_mode", stop)
+        monkeypatch.setattr(realsession, "stop_mode", stop)
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, _hub, live):
+                a = await on_the_plate(c, live)
+                one = live.session
+                looks = Looks(one)
+                home = [float(x) for x in one.ready()[0].home]
+                try:
+                    async def balance():
+                        await off_loop(a.command, {"type": "mode", "mode": "balance", "secs": 60.0})
+                        await until(lambda: isinstance(one.host.mode, Balance) and one.host.mode.est.x is not None, 120)
+                        for x in (60.0, -60.0):
+                            await off_loop(a.command, {"type": "target", "x": x, "y": 0.0})
+                            t = one.clock.now()
+                            await until(lambda t=t: one.clock.now() > t + 0.8, 60)
+    
+                    # Balance -> Move, by the page's own switch; the Move stopped half way
+                    await balance()
+                    await off_loop(a.command, {"type": "mode", "mode": "idle"})
+                    await until(lambda: isinstance(one.host.mode, Hold) and live.trials.trial is None, 60)
+                    up = [*home[:2], home[2] + 8.0, *home[3:]]
+                    await off_loop(a.command, {"type": "move", "target": up, "speed": 0.2})
+                    await until(lambda: not isinstance(one.host.mode, Hold), 60)
+                    t = one.clock.now()
+                    await until(lambda: one.clock.now() > t + 0.2, 60)
+                    await off_loop(a.command, {"type": "stopScript"})
+                    await until(lambda: isinstance(one.host.mode, Hold), 60)
+                    # a Balance from there, ended by the drives' Stop while the ball rolls; Enable; a Balance again, ended by a release
+                    await balance()
+                    await off_loop(a.power, "stop")
+                    await until(lambda: isinstance(one.host.mode, Hold) and one.status().state != "on", 60)
+                    await enable_when_allowed(a)
+                    await balance()
+                    await off_loop(a.power, "release")
+                    await until(lambda: isinstance(one.host.mode, Hold) and one.status().state != "on", 60)
+                    await enable_when_allowed(a)
+                    await balance()
+                    # a new emulator, daemon and session under the running Balance
+                    await off_loop(a.command, {"type": "sim", "action": "reset"})
+                    await until(lambda: live.session is not one and not live.absent, 180)
+                    two = live.session
+                    assert two.host is not one.host and two.runner is not one.runner
+                    after = Looks(two)
+                    old = one.host.ticks[-1][0] if one.host.ticks else None
+                    time.sleep(0)
+                    await enable_when_allowed(a)
+                    t = two.clock.now()
+                    await until(lambda: two.clock.now() > t + 0.5, 60)
+                    with two.runner.lock:
+                        assert two.host.ticks and two.host.ticks[-1][0] <= two.clock.now() + 1e-3
+                    print(f"old session's last tick {old}, new session's {two.host.ticks[-1][0]}")
+                    return looks, after
+                finally:
+                    await off_loop(a.close)
+    
+        looks, after = run(go(), 900)
+        for s in stops:
+            print("stop: was {}, now {}, ticks {} s apart, T {:.4f} s, {:.4f} from the setpoint".format(*s))
+>       looks.judge("first session")
+
+tests/test_order_emu.py:195: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_order_emu.py:89: in judge
+    self._asked(name)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_order_emu.Looks object at 0x7f1dc5682cf0>, name = 'first session'
+
+    def _asked(self, name: str) -> None:
+        """What was asked is in order and of the stream now on; and with ticks hidden, the pose worked out from it against the daemon's own."""
+        since, was, bad, off = {}, None, [], {"past": [], "hole": []}
+        for k, ((now, mode, power, asked), (_, kind, ticks)) in enumerate(zip(self.asks, self.looks, strict=True)):
+            if mode is not was:
+                since[id(mode)], was = now, mode
+            t = [t for t, _ in asked]
+            if any(b <= a for a, b in zip(t, t[1:])) or (t and t[-1] > now + 1e-3):
+                bad.append((now, kind, "order"))
+            if t and (isinstance(mode, Hold) or power != "on") and now - since[id(mode)] > 0.1:
+                bad.append((now, kind, power, "asked in a hold", len(t)))
+            if t and isinstance(mode, Balance) and now - since[id(mode)] > 0.1 and t[0] < since[id(mode)] - 0.02:
+                bad.append((now, kind, "asked of the stream before", since[id(mode)] - t[0]))
+            if k % 5 or kind != "Balance" or len(ticks) < 100 or len(asked) < 5 or now - since[id(mode)] < 0.05:
+                continue
+            whole = deque(ticks)
+            for i in (-13, -40, -80):  # (the last tick known; the newest is what is asked for)
+                got = heard.at(deque(ticks[:i]), deque(asked), ticks[-1][0], P)
+                off["past"].append((ticks[-1][0] - ticks[i - 1][0], *self._off(got, ticks[-1][1]), np.abs(ticks[i - 1][1] - ticks[-1][1])[3:].max()))
+            hole = deque([*ticks[:-90], *ticks[-10:]])
+            for i in (-70, -50, -30, -15):
+                off["hole"].append((ticks[-10][0] - ticks[-91][0], *self._off(heard.at(hole, deque(asked), ticks[i][0], P), ticks[i][1]), 0.0))
+            assert heard.at(whole, deque(asked), ticks[-1][0], P)[1] == 0.0
+        for what, rows in off.items():
+            if rows:
+                r = np.array(rows)
+                print(f"{name}: {what}, {len(r)} poses worked out over {r[:, 0].min() * 1e3:.0f}..{r[:, 0].max() * 1e3:.0f} ms: tilt off p50 {np.median(r[:, 1]):.3f} p99 {np.percentile(r[:, 1], 99):.3f} max {r[:, 1].max():.3f} deg, place max {r[:, 2].max():.3f} mm; the last tick as it was: max {r[:, 3].max():.2f} deg")
+        print(f"{name}: {sum(bool(a) for *_, a in self.asks)} of {len(self.asks)} looks with something asked, bad {len(bad)}: {bad[:5]}")
+>       assert not bad
+E       AssertionError: assert not [(10.81272663800001, 'Balance', 'order'), (10.813526638000011, 'Balance', 'order'), (10.813526638000011, 'Balance', 'o...638000012, 'Balance', 'order'), (10.81677083552621, 'Balance', 'order'), (10.818217973166025, 'Balance', 'order'), ...]
+
+tests/test_order_emu.py:119: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_order_emu.py::test_a_machine_handed_from_run_to_run_and_to_a_new_session_keeps_its_own_ticks_in_order
+1 failed in 65.96s (0:01:05)
+nanobind: leaked 1 instances!
+ - leaked instance 0x7f1daff530c8 of type "ruckig.Trajectory"
+nanobind: leaked 5 types!
+ - leaked type "ruckig.Trajectory"
+ - leaked type "ruckig.InputParameter"
+ - leaked type "ControlInterface"
+ - leaked type "ruckig.Ruckig"
+ - leaked type "Result"
+nanobind: leaked 84 functions!
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - leaked function "get_first_time_at_position"
+ - leaked function ""
+ - leaked function ""
+ - leaked function ""
+ - ... skipped remainder
+nanobind: this is likely caused by a reference counting issue in the binding code.
+See https://nanobind.readthedocs.io/en/latest/refleaks.html

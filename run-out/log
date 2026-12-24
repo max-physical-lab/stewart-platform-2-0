@@ -1,0 +1,12 @@
+rc=1 first session: 10277 looks, modes ['Balance', 'Brake', 'Go', 'Hold'], newest tick p50 2.1 p99 12.3 max 30.5 ms old, unposed 5, bad 0: []
+first session: past, 5349 poses worked out over 16..125 ms: tilt off p50 0.022 p99 0.055 max 0.066 deg, place max 0.139 mm; the last tick as it was: max 4.94 deg
+first session: hole, 7132 poses worked out over 101..126 ms: tilt off p50 0.007 p99 0.036 max 0.055 deg, place max 0.105 mm; the last tick as it was: max 0.00 deg
+first session: 9049 of 10277 looks with something asked, bad 1019: [(10.81272663800001, 'Balance', 'order'), (10.813526638000011, 'Balance', 'order'), (10.813526638000011, 'Balance', 'order'), (10.815026638000012, 'Balance', 'order'), (10.81677083552621, 'Balance', 'order')]
+E       AssertionError: assert not [(10.81272663800001, 'Balance', 'order'), (10.813526638000011, 'Balance', 'order'), (10.813526638000011, 'Balance', 'o...638000012, 'Balance', 'order'), (10.81677083552621, 'Balance', 'order'), (10.818217973166025, 'Balance', 'order'), ...]
+1 failed in 65.96s (0:01:05)
+rc=1 first session: 10158 looks, modes ['Balance', 'Brake', 'Go', 'Hold'], newest tick p50 2.1 p99 11.0 max 61.5 ms old, unposed 2, bad 0: []
+first session: past, 5256 poses worked out over 16..125 ms: tilt off p50 0.018 p99 0.054 max 0.067 deg, place max 0.199 mm; the last tick as it was: max 4.93 deg
+first session: hole, 7008 poses worked out over 101..126 ms: tilt off p50 0.008 p99 0.036 max 0.058 deg, place max 0.311 mm; the last tick as it was: max 0.00 deg
+first session: 8902 of 10158 looks with something asked, bad 924: [(10.171661052000067, 'Balance', 'order'), (10.17196105200007, 'Balance', 'order'), (10.174461052000067, 'Balance', 'order'), (10.176513710972475, 'Balance', 'order'), (10.17803129201897, 'Balance', 'order')]
+E       AssertionError: assert not [(10.171661052000067, 'Balance', 'order'), (10.17196105200007, 'Balance', 'order'), (10.174461052000067, 'Balance', 'o...710972475, 'Balance', 'order'), (10.17803129201897, 'Balance', 'order'), (10.178561052000068, 'Balance', 'order'), ...]
+1 failed in 64.08s (0:01:04)
