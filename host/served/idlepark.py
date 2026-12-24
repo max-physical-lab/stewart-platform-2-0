@@ -40,6 +40,7 @@ FILE = "idlepark"  # the record of {pinned, hold}: its stem in the hub's state d
 # logged (no CAN read for either, no sensor on the G474). `park --after` says another wait.
 PARK_AFTER = 600.0
 STOPPED = "held after a Stop: `park` parks it, `power enable` takes it again"
+LEFT_PAUSED = "a script stood paused with nobody at it: the idle park winds it down"
 
 
 def _passes(e: Exception) -> bool:
@@ -182,7 +183,7 @@ class IdlePark:
 
     def _pass(self) -> None:
         live = self.live
-        s = live.snapshot()[0]
+        s, sp = live.snapshot()
         with s.runner.lock:
             power, fault = s.host.power, s.machine.status().fault
             if (
@@ -197,7 +198,9 @@ class IdlePark:
             self.unfit = None
             working = self._in_use(s.host)
             act = self._working(s.host) if working else self._due(s)
-            paused = _paused(s.host.mode)
+            paused = act and _paused(s.host.mode)
+            # (ended under the lock it was judged under: a resume let in after it would be accepted, then cut)
+            end = live.hold_locked(LEFT_PAUSED, False, session=s, spec=sp) if paused else None
             epoch = self._stops  # what `_due` decided at: a Stop since voids the park, even one before its thread runs
         if not act:
             return
@@ -205,7 +208,7 @@ class IdlePark:
             live.hold(f"the idle park gives way: {self.waits_for}")
             return
         if paused:
-            live.hold("a script stood paused with nobody at it: the idle park winds it down")
+            live.hold_after(end, LEFT_PAUSED, session=s)
         self.worker = threading.Thread(
             target=live.end.guarded(partial(self._park, epoch), "idle-park"), name="idle-park", daemon=True
         )
