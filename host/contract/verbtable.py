@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from control.balltests import SECS
+from control.balltests import LEVELS, SECS
 from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
 from host.contract.modereg import RUNS
@@ -19,6 +19,7 @@ from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and it
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
 TEST_ENUM = "enum(control.balltests:TESTS)"
+TEST_NAMES = "|".join(f"{mode}1..{mode}{len(levels)}" for mode, levels in LEVELS.items())
 BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
 EMU_LATE_PCT = 0.2  # %: the emulator's (EMU_LATE_MAX x 100: the same test pins it)
@@ -175,7 +176,8 @@ _ROWS: tuple[Verb, ...] = (
         ),
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S, "test"),),
-        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] [--test G1..G6|H1..H6|F1..F6] [--seed N]",
+        cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,…] "
+        f"[--test {TEST_NAMES}] [--seed N]",
         summary=(  # (lines: `mode --help` keeps them; the first is the listing's)
             "switch the mode: only `balance` and `idle` need this verb.\n"
             "`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n"
