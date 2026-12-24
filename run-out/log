@@ -1,0 +1,27 @@
+== asis: rc 0, 295 pass
+-    ((roll * DEG).cos() * (pitch * DEG).cos())
++    ((roll * DEG).cos() / (pitch * DEG).cos())
+== lean: rc 101, 293 pass
+test engine::region::tests::a_tilt_past_the_cap_is_measured_with_the_way_it_moves_the_plate ... FAILED
+test engine::region::tests::the_lean_is_the_normals_angle_whichever_way_it_tilts ... FAILED
+test result: FAILED. 121 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+== aim09: rc 101, 292 pass
+test eight_edge_patterns_stay_in_the_ball ... FAILED
+test targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball ... FAILED
+test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball ... FAILED
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.78s
+== aim15: rc 101, 288 pass
+test eight_edge_patterns_stay_in_the_ball ... FAILED
+test targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball ... FAILED
+test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball ... FAILED
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.11s
+test a_region_ended_in_motion_leaves_the_chain ... FAILED
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+test corner_streams_stay_inside_the_ball ... FAILED
+test a_reversal_of_all_axes_stays_on_the_certified_line_without_a_stall ... FAILED
+test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.76s
+test a_balance_enters_and_leaves_its_region_without_a_jump ... FAILED
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
+== curve2: rc 101, 294 pass
+test engine::region::tests::a_straight_stop_stays_within_the_budget_all_the_way ... FAILED
+test result: FAILED. 122 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s

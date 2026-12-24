@@ -1,0 +1,1 @@
+cbm-tip cmd cloud/cbm-probe 6f1ee959387d2616c132fe7cd1684deb8e5e7512 rc=0 ready_s=5 run_s=200 host=vm ended=23:20:01Z cpu_s=401 cores=2.01 mem_mb=246
