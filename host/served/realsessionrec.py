@@ -80,9 +80,10 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
     s = live.session
     if live.absent:
         raise ValueError("rec start: no device is plugged in: there is nothing to record")
-    name = name or realrecord.stamp_name(str(live.spec), "session")
+    name = name or _free_name(live, "session")
     label = label or f"{live.spec} machine: session"
-    rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec), **(owner or {})})
+    meta = {"kind": "session", "machine": str(live.spec), **(owner or {})}
+    rec = realrecord.ServedRecording(name, label, meta, taken=live.recs.names())
     rec.await_kind = "rec_start"  # the tape begins at the marker logged after the attach (#557)
     # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
     with handover(live, s) as given, live.swap, s.runner.lock:
@@ -226,7 +227,7 @@ def powered(live) -> bool:
 def roll_auto(live, last) -> None:
     """The next automatic stretch: started, or rolled on from `last` (ended under the same lock, so no tick falls between them)."""
     s = live.session
-    name = _free_name(live)
+    name = _free_name(live, AUTO)
     rec = realrecord.ServedRecording(
         name, f"{live.spec} machine: powered", {"kind": "session", "machine": str(live.spec), AUTO: True}
     )
@@ -241,10 +242,10 @@ def roll_auto(live, last) -> None:
     s.log.add("rec_start", name=name, auto=True)
 
 
-def _free_name(live) -> str:
+def _free_name(live, what: str) -> str:
     """A stamped name no recording has (the stamp is to the second: a segment that follows a short explicit one can fall in the same second)."""
-    base = realrecord.stamp_name(str(live.spec), AUTO)
-    taken = live.recs.saving | {r.name for r in (live.recs.session_rec, live.recs.recording) if r is not None}
+    base = realrecord.stamp_name(str(live.spec), what)
+    taken = live.recs.names()
     name, k = base, 1
     while name in taken or realrecord.doc_path(name).exists():
         k += 1

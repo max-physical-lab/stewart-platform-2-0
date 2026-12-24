@@ -95,6 +95,12 @@ def way_home(s, p, since: np.ndarray, watch):
     return ask(walks, "plan_home", since, home, s.runner.rate, p.rig, watch=watch, share=(0.8, 1.0))
 
 
+def refuse_running(live) -> None:
+    """ValueError while a routine runs: no other start takes its place, a Stop comes first."""
+    if isinstance(live.session.host.mode, ScriptRun):
+        raise ValueError("a script is running: Stop it first")
+
+
 def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the routine's
     verdict on this machine a pass (never slowed: routinerun.refuse), the way home certified when the plate is not there. Then it is
@@ -102,9 +108,8 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     while a session recording is on, whose tape holds the run) taps the host. From home, with a verdict that stands, nothing here waits for a worker;
     else the frames say `certifying` meanwhile and a Stop cancels it.
     `loaded` is read once by the command (routinerun.resolve)."""
+    refuse_running(live)
     s = live.session
-    if isinstance(s.host.mode, ScriptRun):
-        raise ValueError("a script is running: Stop it first")
     script = loaded.script()
     watch = certify.Watch({"kind": "script", "name": script.label, "mode": "script"})
     with certify.certifying(live, watch):
