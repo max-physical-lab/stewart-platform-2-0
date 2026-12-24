@@ -72,7 +72,7 @@ def test_what_takes_a_trials_place_ends_it_and_its_tape_says_so():
                 await _trial(cl, live, "three")
                 await _ended(cl, "two", "a balance trial took its place")
                 await off_loop(cl.command, {"type": "park"})
-                await _ended(cl, "three", "a move took its place")
+                await _ended(cl, "three", "a park took its place")
                 assert live.trials.trial is None and live.recs.recording is None
             finally:
                 await off_loop(cl.close)
