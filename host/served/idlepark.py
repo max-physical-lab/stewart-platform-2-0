@@ -3,7 +3,7 @@ the certified way to PARK_POSE, every leg's theta 79.8 deg, then the drives rele
 none of them releases. This is the one owner of that end; a measurement or a current change that needs the drives off releases for itself.
 
 The wait is PARK_AFTER s, or what `park --after S` said (for the wait under way, or the next one when said while something runs). It is counted while the drives are
-on, the host holds with nothing under way and nobody has the machine (no hold on the bench, no live lease: host/session/leasing.py holder); any motion or holder
+on, the host holds with nothing under way and nobody has the machine (no hold on the bench, none whose end is still to be judged, no live lease: host/session/leasing.py holder, watch_hold); any motion or holder
 starts it anew, and the idle park's own move stops where it is when someone takes the machine (`park --after` takes no
 lease: the verb table's `unled`). A script paused and at rest counts as such a hold, for its end does
 not come by itself: any page may resume it until the wait is over, then it is held and parked.
@@ -42,6 +42,7 @@ FILE = "idlepark"  # the record of {pinned, hold}: its stem in the hub's state d
 PARK_AFTER = 600.0
 STOPPED = "held after a Stop: `park` parks it, `power enable` takes it again"
 LEFT_PAUSED = "a script stood paused with nobody at it: the idle park winds it down"
+ENDING = "a hold on the bench has just ended"
 
 
 def _passes(e: Exception) -> bool:
@@ -237,7 +238,8 @@ class IdlePark:
         if self._stops != self.live.stops.epoch:  # (nothing moves on its own after a Stop)
             self._stops = self.live.stops.epoch
             self.pinned, self.after = STOPPED, None
-        self.waits_for = leasing.holder(self.live)
+        # (watch_hold, later in this pass or in the next, says whether that end is a fault, and cancels the start it finds under way)
+        self.waits_for = leasing.holder(self.live) or (ENDING if self.hold_id is not None else None)
         if self.waits_for is not None:
             self.since = None
             return False
