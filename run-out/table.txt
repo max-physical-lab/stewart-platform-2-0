@@ -1,0 +1,111 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ERR F2 rand 0 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 1 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 2 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 3 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 4 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 5 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 6 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 tennis 0 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 0 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 1 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 2 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 3 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 4 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 5 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 6 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 tennis 0 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 7 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 8 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 9 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 10 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 rand 11 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 12 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+ERR F2 tennis 1 lap.3 tewart-platform-2-0/lab/laps.py", line 194, in _cont
+    c = self.c.new - g * dt / self.T * e * np.exp(-1j * self.c.w * ph + 1j * self.L)
+        ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (17,) (7,) 
+
+ERR F2 rand 7 lap.3                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 17 is different from 7)
+
+# {'took': 279, 'runs': 192}
+# not run, no time left: 43
+
+== F2 rand trap then C60@1.8  (14 seeds)  rms mm of lap [5]: median (worst)
+law              3.1 (14.8) | max  5.8/43.1 | rail 8/14 (0 in the start) | tilt 12.0 rate 59 use 1.0 at limit 0.00/0.02
+               second start:   3.7 (14.2)   2.0 ( 5.6)   2.7 ( 4.9)   3.2 ( 5.0)   3.1 ( 4.8)
+gain             2.8 (17.9) | max  5.2/42.5 | rail 7/14 (0 in the start) | tilt 17.1 rate 60 use 1.0 at limit 0.00/0.14 | gain 0 % [-105, 63] better 7/14
+               second start:   6.2 (20.3)   2.9 ( 7.5)   2.3 ( 6.7)   1.7 ( 6.0)   1.6 ( 5.8)
+two6             2.4 (10.4) | max  3.9/30.0 | rail 7/14 (0 in the start) | tilt 13.7 rate 60 use 1.0 at limit 0.00/0.01 | gain 27 % [-21, 67] better 11/14 | c 5/12 mm drops 0
+               second start:   5.8 (25.9)   3.5 ( 9.2)   2.3 ( 7.3)   2.0 ( 6.8)   1.9 ( 4.6)
+gain+two6        2.3 ( 7.8) | max  4.3/29.2 | rail 6/14 (0 in the start) | tilt 16.3 rate 60 use 1.0 at limit 0.01/0.12 | gain -1 % [-108, 70] better 6/13 | c 4/13 mm drops 0
+               second start:   4.6 (14.6)   2.3 ( 9.8)   1.9 ( 6.5)   1.9 ( 4.3)   1.7 ( 3.0)
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/lapstab.py", line 23, in <module>
+    rails = sum(r["rail"] is not None for r in g); begun = sum(r["rail"] is not None and r["rail"] < 3 and not r.get("on") for r in g)
+                                                           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/lab/lapstab.py", line 23, in <genexpr>
+    rails = sum(r["rail"] is not None for r in g); begun = sum(r["rail"] is not None and r["rail"] < 3 and not r.get("on") for r in g)
+                                                                                         ^^^^^^^^^^^^^
+TypeError: '<' not supported between instances of 'str' and 'int'
