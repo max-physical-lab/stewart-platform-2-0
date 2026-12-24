@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the count of subscribers has no lock while the camera opens
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 23.24s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it[1-quiet-a trial]'] ["E           AssertionError: assert 'ConnectionRefusedError: [Errno 111] Connection refused' is None", "E            +  where 'ConnectionRefusedError: [Errno 111] Connection refused' = wait_ready()"]
+the status waits for the opening
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 23.79s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_camd_answers_the_hub_while_it_opens_again_and_again'] ['E       assert (4.385684900000342 < 0.9)']
