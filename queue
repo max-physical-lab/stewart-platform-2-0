@@ -312,3 +312,4 @@ srec-green-lint cmd cloud/served-record srec-green-lint export SP2_NO_JOBDESK=cl
 le3-G cmd cloud/law-edge-lab-3 le3-G export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,p:mAPART=0,fast tennis,rand G1,G2,G3,G4,G5,G6 0-39 > $OUT/gl.txt 2>&1
 le3-H cmd cloud/law-edge-lab-3 le3-H export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,p:mAPART=0,fast tennis,rand H1,H2,H3,H4,H5,H6 0-39 > $OUT/gl.txt 2>&1
 le3-F cmd cloud/law-edge-lab-3 le3-F export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py p,p:mAPART=0,fast tennis,rand F1,F2,F3,F4,F5,F6 0-39 > $OUT/gl.txt 2>&1
+le3-f cmd cloud/law-edge-lab-3 le3-f export PYTHONPATH=$PWD; uv run python lab/f.py p,p:mAPART=0,fast tennis,rand 40 .012 0 1 > $OUT/f.txt 2>&1; uv run python lab/b.py p,p:mAPART=0,fast tennis,rand 24 .012 0 1 > $OUT/b.txt 2>&1
