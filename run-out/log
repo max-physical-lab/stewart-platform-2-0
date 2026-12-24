@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the count of reopenings is not said
+    own: KILLED ['FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]'] ["E       KeyError: 'reopened'"]
+    mine: -
+a sensor is not stopped at its subscriber's end
+    own: KILLED ['FAILED tests/test_camd_uds.py::test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave'] ["E       AssertionError: ([{'frames': 26, 'gap_ms': 16.6, 'det_ms': 9.0, 'det_max_ms': 14.6, ...}, {'frames': 61, 'gap_ms': 11.8, 'det_ms': 8.0, 'det_max_ms': 11.0, ...}, {'frames': 19, 'gap_ms': 28.0,", 'E       assert 106 <= (46 + 20)']
+    mine: -
+an opening that fails does not end camd
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmp6fg7v8r5', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
+CONTROL
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmp1g48_u_r', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: ok 13 passed, 1 warning in 116.39s (0:01:56)
