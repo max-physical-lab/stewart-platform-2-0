@@ -172,8 +172,12 @@ def left(branch: str, tests: list[str], cloud: bool = False) -> list[str]:
                 runs[file].append((tested, r))
     out = []
     for file, of in runs.items():
-        holds = [some for tested, some in green(file, of).items() if file not in reached_since(tested)]
-        out += min([[] if cloud else some for some in holds], key=len, default=[file])
+        best = None
+        for tested, some in reversed(green(file, of).items()):  # the newest first: often HEAD's own tree
+            fewer = best is None or (not cloud and len(some) < len(best))
+            if fewer and file not in reached_since(tested):  # (seconds, for a commit whose tree is another)
+                best = some
+        out += [file] if best is None else [] if cloud else best
     return out
 
 
@@ -193,9 +197,9 @@ def changes(base: str, tip: str) -> list[tuple[bytes, bytes | None]]:
     return [(body, patch.get(commit.strip())) for commit, body in zip(words[::2], words[1::2], strict=False)]
 
 
-def lint_verdict(branch: str) -> dict | None:
-    """The newest record of the push gate on the commits HEAD has beside origin/main, all of them, as the last ones it judged; what it
-    judged below them has landed. None when there is none."""
+def lint_verdict(branch: str) -> tuple[str, dict] | None:
+    """(the tested commit, the newest record) of the push gate on the commits HEAD has beside origin/main, all of them, as the last ones it
+    judged; what it judged below them has landed. None when there is none."""
     base = git("merge-base", "HEAD", "origin/main").strip()
     mine = changes(base, "HEAD")
     for tested, v in reversed(verdicts(branch)):
@@ -203,7 +207,7 @@ def lint_verdict(branch: str) -> dict | None:
             if r["file"] == LINT and (judged := changes(v["base"], tested))[-len(mine) :] == mine:
                 landed = changes(v["base"], base)
                 if all(c in landed for c in judged[: len(judged) - len(mine)]):
-                    return r
+                    return tested, r
     return None
 
 

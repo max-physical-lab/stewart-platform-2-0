@@ -46,10 +46,11 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     # uv: ruff format rewrites nothing; source.affected reaches one test, or those bin/reaches names. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
     # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given, or answers with bin/left; `note` logs what ship keeps;
-    # `lint` is green when bin/cloud_lint is there.
+    # `lint` is green when bin/cloud_lint is there, `lint --tree` when bin/cloud_tree is.
     (bin_dir / "uv").write_text(
         '#!/bin/sh\ncase "$*" in\n*source.affected*) cat "$(dirname "$0")/reaches" 2>/dev/null || echo tests/test_x.py ;;\n'
         '*"source.cloudgreen note"*) shift 4; echo "$*" >> "$(dirname "$0")/note.log" ;;\n'
+        '*"source.cloudgreen lint"*--tree) [ -f "$(dirname "$0")/cloud_tree" ]; exit ;;\n'
         '*"source.cloudgreen lint"*) [ -f "$(dirname "$0")/cloud_lint" ]; exit ;;\n'
         '*source.cloudgreen*) cat "$(dirname "$0")/left" 2>/dev/null && exit; shift 6; for t in "$@"; do grep -qsx "$t" "$(dirname "$0")/cloud_green" || echo "$t"; done ;;\n'
         "esac\nexit 0\n"
@@ -80,7 +81,9 @@ def _ship_scenario(
     reaches: str = "",
     left: str = "",
     page: str = "",
+    regen: str = "",
     cloud_lint: bool = False,
+    cloud_tree: bool = False,
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
@@ -96,6 +99,8 @@ def _ship_scenario(
         (tmp_path / "bin/left").write_text(left)
     if cloud_lint:
         (tmp_path / "bin/cloud_lint").touch()
+    if cloud_tree:
+        (tmp_path / "bin/cloud_tree").touch()
     env = _env(tmp_path)
     origin, repo = tmp_path / "origin.git", tmp_path / "repo"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
@@ -118,10 +123,10 @@ def _ship_scenario(
         git("commit", "-qm", msg)
         return git("rev-parse", "HEAD").stdout.strip()
 
-    # ship.sh and a no-op regen stub must be committed: ship refuses a dirty tree, untracked included.
+    # ship.sh and a regen stub (no-op by default) must be committed: ship refuses a dirty tree, untracked included.
     (repo / "tools").mkdir(exist_ok=True)
     shutil.copy(ROOT / "tools/ship.sh", repo / "tools/ship.sh")
-    (repo / "tools/regen.sh").write_text("#!/bin/sh\nexit 0\n")
+    (repo / "tools/regen.sh").write_text(f"#!/bin/sh\n{regen}exit 0\n")
     commit("file.txt", BASE, "base")
     if reached:
         commit("tests/test_x.py", reached, "the reached test")
@@ -275,6 +280,26 @@ def test_ship_runs_the_push_gate_here_unless_the_cloud_ran_it_green(tmp_path: Pa
     r, _, _ = _ship_scenario(tmp_path, feature_text=changed, main_text=main, cloud_lint=cloud_lint)
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "bin/lint.log").exists() is not cloud_lint
+
+
+@pytest.mark.parametrize("cloud_tree", [True, False])
+def test_ship_makes_the_derived_files_unless_the_push_gate_judged_this_very_tree(tmp_path: Path, cloud_tree: bool):
+    """The gate checks them and the format; a gate green on these commits on an older main (cloud_lint) says nothing of the files both sides feed.
+    Mutants: made again on a judged tree (49 s of the first ship of 12-25); left out for the older verdict."""
+    r, _, repo = _ship_scenario(
+        tmp_path,
+        feature_text=BASE.replace("5", "five"),
+        main_text=BASE.replace("one", "ONE"),
+        regen="echo 1 >made.json\n",
+        cloud_lint=True,
+        cloud_tree=cloud_tree,
+    )
+    assert r.returncode == 0, r.stderr
+    log = subprocess.run(
+        ["git", "log", "-1", "--format=%s"], cwd=repo, env=_env(tmp_path), capture_output=True, text=True
+    )
+    assert log.stdout.strip() == ("feature" if cloud_tree else "regen: derived files before merge queue")
+    assert not (tmp_path / "bin/lint.log").exists()
 
 
 TWO_TASKS = "task 1: 1 cpu 1 GB, predicted 9s\ntask 2: 1 cpu 1 GB, predicted 9s\nFAILED tests/test_x.py::test_1\ntask 1 rc=1 on felix: ran 9s\n"

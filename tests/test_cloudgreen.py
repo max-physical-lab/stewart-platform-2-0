@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from source import cloudverdict
 from source.cloudplan import digest
 from source.cloudverdict import rest
 from tests.cloud_box import FILES, MINE, SKIPPED, Repo, slow_file
@@ -168,6 +169,29 @@ def test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reache
     assert repo.git("ls-remote", "origin", "refs/ship-green/*") == "", "the gate's own verdict stays on this machine"
 
 
+def test_a_test_the_cloud_skips_does_not_run_here_again_once_ship_ran_it(repo: Repo):
+    """Mutants: the newest verdict looked at alone; ship's older one counted although a change since reaches the file."""
+    repo.tool("note", "feature", "tests/test_part.py")
+    repo.write("c.py", "C = 1\n")
+    repo.commit("something else")
+    repo.tool("run", "feature")
+    assert repo.left() == ["tests/test_red.py"]
+    repo.write("a.py", "A = 2  # more\n")
+    repo.commit("more")
+    repo.tool("run", "feature")
+    assert repo.left() == [SKIPPED, "tests/test_red.py"]
+
+
+def test_an_older_verdict_is_looked_up_only_when_it_can_leave_less(monkeypatch):
+    """What changed since a commit takes seconds to look up on a Mac; since HEAD's own tree, none. Mutant: every judged commit looked up."""
+    looked: list[str] = []
+    monkeypatch.setattr(
+        cloudverdict, "verdicts", lambda branch: [("older", {"files": ["t"]}), ("newer", {"files": ["t"]})]
+    )
+    monkeypatch.setattr(cloudverdict, "reached_since", lambda tested: looked.append(tested) or frozenset())
+    assert cloudverdict.left("feature", ["t"]) == [] and looked == ["newer"]
+
+
 def test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped(repo: Repo):
     repo.git("branch", "old")
     repo.tool("note", "old", "tests/test_a.py")
@@ -324,6 +348,27 @@ def test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only(
     repo.write("tools/lint.sh", "exit 5\n")
     repo.commit("no test to run (pytest's 5) is a green test file, never a green gate")
     assert repo.tool("run", "feature", "--shard", "lint").returncode == 1
+
+
+def test_the_push_gate_speaks_for_the_derived_files_of_the_tree_it_ran_on_only(repo: Repo):
+    """Mutants: a tree that main moved on taken for the judged one; a red gate taken for a green one."""
+    lint = lambda: repo.tool("lint", "feature", "--tree").returncode
+    assert lint() == 1, "nothing judged it"
+    repo.tool("run", "feature", "--shard", "lint")
+    repo.git("fetch", "-q", "origin")
+    assert lint() == 0
+    repo.git("switch", "-q", "main")
+    repo.write("c.py", "C = 1\n")
+    repo.commit("main moves")
+    repo.git("push", "-q", "origin", "main")
+    repo.git("switch", "-q", "feature")
+    repo.git("rebase", "-q", "main")
+    assert lint() == 1, "nobody has checked what is derived from the two together"
+    repo.write("ugly.py", "")
+    repo.commit("ugly")
+    repo.tool("run", "feature", "--shard", "lint")
+    repo.git("fetch", "-q", "origin")
+    assert lint() == 1, "red"
 
 
 def test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch(repo: Repo):

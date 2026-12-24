@@ -66,18 +66,21 @@ if ! out=$(git rebase origin/main 2>&1); then
   refuse "rebasing $branch onto origin/main conflicted" "resolve it by hand (git rebase origin/main, fix each conflict, git rebase --continue), commit, then ship again"
 fi
 
-# regen + format, the derived-file rewrite land used to do after its rebase (here, before the queue)
-if ! out=$(sh tools/regen.sh 2>&1); then printf '%s\n' "$out" >&2; refuse "tools/regen.sh failed" "fix the generator, then ship again"; fi
-if ! out=$(uv run ruff format -q . 2>&1); then printf '%s\n' "$out" >&2; machinery "ruff format failed" "check uv (uv run ruff --version), then ship again"; fi
-if [ -n "$(git status --porcelain)" ]; then
-  git add -A || machinery "git add failed"
-  out=$(git commit -q -m "regen: derived files before merge queue" 2>&1) || { printf '%s\n' "$out" >&2; machinery "could not commit the regen+format output" "fix the commit error above, then ship again"; }
-fi
-
+# regen + format, the derived-file rewrite land used to do after its rebase (here, before the queue); then the
 # local push gate, before anything leaves this machine: a red lint refuses here (exit 1, nothing pushed),
 # so the queue never spends a GitHub-hosted run on a tree the local gate already rejects
-# (a gate that ran green on these very commits in the cloud counts: the queue judges the rebased tree again)
-if uv run python -m source.cloudgreen lint "$branch"; then rc=0; else jobdesk lint; rc=$?; fi
+# (a gate that ran green on these very commits in the cloud counts: the queue judges the rebased tree again).
+# Green on this very tree, it has checked the derived files and the format too, and neither is made again here:
+# in a new worktree that took 49 s of a ship (12-25), macOS checks each library of a new .venv when it is first loaded.
+if uv run python -m source.cloudgreen lint "$branch" --tree; then rc=0; else
+  if ! out=$(sh tools/regen.sh 2>&1); then printf '%s\n' "$out" >&2; refuse "tools/regen.sh failed" "fix the generator, then ship again"; fi
+  if ! out=$(uv run ruff format -q . 2>&1); then printf '%s\n' "$out" >&2; machinery "ruff format failed" "check uv (uv run ruff --version), then ship again"; fi
+  if [ -n "$(git status --porcelain)" ]; then
+    git add -A || machinery "git add failed"
+    out=$(git commit -q -m "regen: derived files before merge queue" 2>&1) || { printf '%s\n' "$out" >&2; machinery "could not commit the regen+format output" "fix the commit error above, then ship again"; }
+  fi
+  if uv run python -m source.cloudgreen lint "$branch"; then rc=0; else jobdesk lint; rc=$?; fi
+fi
 case $rc in
   0) ;;
   1) refuse "jobdesk lint failed (rc 1): the push gate is red on this tree" "fix the lint failures above, commit, then ship again (nothing was pushed)" ;;
