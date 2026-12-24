@@ -107,6 +107,24 @@ def test_the_log_is_read_with_every_calibration_rev_it_names_however_late(tmp_pa
     assert replay.calibration_of([], str(path))[1:] == ([], {"file": str(path)})
 
 
+def test_a_later_calibration_is_switched_to_on_the_raw_records_clock(tmp_path, monkeypatch):
+    """The daemon's raw records are on its own link time, which starts after the hub's: a switch at the event's own `t` came that much late."""
+    CalStore(write_cal_file(tmp_path, monkeypatch)).update("host:save", "later", lambda d: d.update(zero=[0.1] * 6))
+    log = tmp_path / "link-1.jsonl"
+    clock = {"kind": "clock", "wall": 1.7e9, "mono": 1.0, "scale": 1.0}
+    lines = [
+        {"t": 0.1, "kind": "calibration", "rev": 1},
+        {**clock, "t": 2.2, "link_t": 0.0, "segment": 0},
+        *({"t": 3.0, "kind": "health"},) * replay.LOG_HEAD,
+        {**clock, "t": 402.0, "link_t": 399.5, "segment": 1},
+        {"t": 409.5, "kind": "calibration", "rev": 2},
+        {**clock, "t": 802.0, "link_t": 799.0, "segment": 2},
+    ]
+    log.write_text("".join(json.dumps(e) + "\n" for e in lines))
+    _, later, _ = replay.calibration_of(replay.events_of(f"{log}.raw"), None)
+    assert [t for t, _ in later] == [pytest.approx(407.0)]
+
+
 def test_the_log_is_read_with_the_rig_it_names_and_one_this_machine_lacks_is_refused(tmp_path, monkeypatch):
     served = b'{"legs": []}'
     sha = calhist.digest(served)
