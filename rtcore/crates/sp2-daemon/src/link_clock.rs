@@ -5,6 +5,9 @@
 //! once when a value is known and returns the last value read if the lock is held (a writer's few-microsecond section must not
 //! stall the status path). The first read waits `FIRST_WAIT` once; while no value is known, a read that finds the lock held
 //! fails at once (a zero is never a value).
+//!
+//! Values the lock kept from being read again are judged no later than their reader has watched them (`LOOK`): a thread that looks
+//! once in ten seconds must not take its own absence for the emulator's silence.
 
 use std::fs::File;
 use std::io;
@@ -30,6 +33,9 @@ const PAIR_BYTES: usize = 8 * 8;
 const LOCK_POLL: Duration = Duration::from_micros(100);
 /// Wall time a first read waits for the lock (`host/base/clockfile.py` `RECORD_FIRST_WAIT`).
 const FIRST_WAIT: Duration = Duration::from_secs(1);
+/// Seconds between two looks that count as watching the file; the rest of a longer gap is the reader's own absence. The threads that
+/// time the link look every few ms, so 1 s covers one the scheduler kept waiting, and it is well under `EMU_HANG`.
+const LOOK: f64 = 1.0;
 
 /// The host's `time.monotonic()` reading, on this platform's clock. CPython reads `mach_absolute_time` on macOS, which is
 /// `CLOCK_UPTIME_RAW` (not `CLOCK_MONOTONIC`, which is offset from it), and `CLOCK_MONOTONIC` on Linux.
@@ -93,6 +99,9 @@ pub struct LinkClock {
     /// The first read's wait for the lock, spent by that read: a first read that fails does not wait again.
     first_wait: Option<Duration>,
     last: Option<(Segment, Option<Progress>)>,
+    /// The latest instant this reader looked at the file, and the seconds since `last` was read in which it did not watch.
+    looked: f64,
+    absent: f64,
     floor: Floor,
 }
 
@@ -124,6 +133,8 @@ impl LinkClock {
             file,
             first_wait: Some(first_wait),
             last: None,
+            looked: f64::NEG_INFINITY,
+            absent: 0.0,
             floor: floor.clone(),
         })
     }
@@ -131,8 +142,14 @@ impl LinkClock {
     /// Link time at monotonic reading `m` (the host's base): the segment's line held at the emulator's world, never backwards.
     /// NaN when `m` is NaN (the caller then treats the status as stale).
     pub fn now_at(&mut self, m: f64) -> io::Result<f64> {
-        let (segment, progress) = self.read_pair()?;
-        let t = link_time(segment, progress, m);
+        let (segment, progress, fresh) = self.read_pair()?;
+        self.absent = if fresh {
+            0.0
+        } else {
+            self.absent + (m - self.looked - LOOK).max(0.0)
+        };
+        self.looked = self.looked.max(m);
+        let t = link_time(segment, progress, m - self.absent);
         if t.is_nan() {
             return Ok(t);
         }
@@ -149,7 +166,8 @@ impl LinkClock {
         self.last.as_ref().map(|(segment, _)| segment.scale)
     }
 
-    fn read_pair(&mut self) -> io::Result<(Segment, Option<Progress>)> {
+    /// The segment and the progress, and whether they were read now: with the lock held they are the last ones read.
+    fn read_pair(&mut self) -> io::Result<(Segment, Option<Progress>, bool)> {
         let fd = self.file.as_raw_fd();
         let wait = self.first_wait.take().unwrap_or(Duration::ZERO);
         if lock(fd, wait)? {
@@ -157,16 +175,17 @@ impl LinkClock {
             let read = self.file.read_exact_at(&mut buf, 0);
             unlock(fd);
             read?;
-            let values = decode(&buf);
-            self.last = Some(values);
-            return Ok(values);
+            let (segment, progress) = decode(&buf);
+            self.last = Some((segment, progress));
+            return Ok((segment, progress, true));
         }
-        self.last.ok_or_else(|| {
+        let (segment, progress) = self.last.ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::TimedOut,
                 "link clock file locked for the first read and never read: its writer is stopped holding it",
             )
-        })
+        })?;
+        Ok((segment, progress, false))
     }
 }
 
@@ -331,6 +350,61 @@ mod tests {
         drop(holder);
         std::fs::remove_file(&path)?;
         assert_eq!(t?, 2.0);
+        Ok(())
+    }
+
+    /// The IPC thread reads the clock when a target comes, seconds apart. Its old pair says the world last advanced then: that is this reader's
+    /// absence, not the emulator's silence, and a hold released on it puts every thread on the floor seconds ahead (12-24: a false
+    /// "STATUS silence > 400 ms" 5 ms after a SetTarget, with the board answering).
+    #[test]
+    fn a_rare_reader_that_finds_the_lock_held_does_not_release_the_hold() -> io::Result<()> {
+        let path = write_file("rare", &file_bytes(SEG, [1.0, 1.0, 101.0, 101.0]))?;
+        let floor = Floor::default();
+        let mut rare = LinkClock::open_sharing(&path, &floor)?;
+        let mut often = LinkClock::open_sharing(&path, &floor)?;
+        rare.now_at(101.0)?;
+        // 10 s later: the emulator ran at half speed and the host's segment with it
+        std::fs::write(
+            &path,
+            file_bytes([2.0, 1.0, 101.0, 0.5], [2.0, 6.0, 111.0, 111.0]),
+        )?;
+        let before = often.now_at(111.0);
+        let holder = File::open(&path)?;
+        assert!(lock(holder.as_raw_fd(), Duration::ZERO)?);
+        let refused = rare.now_at(111.0);
+        let refused_again = rare.now_at(121.0);
+        unlock(holder.as_raw_fd());
+        drop(holder);
+        let after = often.now_at(111.0);
+        std::fs::remove_file(&path)?;
+        assert_eq!(before?, 6.0);
+        assert_eq!(refused?, 6.0, "the refused read moved link time");
+        assert_eq!(refused_again?, 6.0, "two refusals 10 s apart are no watch");
+        assert_eq!(after?, 6.0, "and every other reader's with it");
+        Ok(())
+    }
+
+    /// A process stopped while it holds the lock: a reader that looks all along sees `EMU_HANG` pass and lets link time run on.
+    #[test]
+    fn a_lock_held_for_good_releases_the_hold_to_a_reader_that_kept_looking() -> io::Result<()> {
+        let path = write_file("stopped", &file_bytes(SEG, [1.0, 1.0, 101.0, 101.0]))?;
+        let mut clock = LinkClock::open(&path)?;
+        clock.now_at(101.0)?;
+        let holder = File::open(&path)?;
+        assert!(lock(holder.as_raw_fd(), Duration::ZERO)?);
+        let looks: Vec<f64> = (0..=17)
+            .map(|k| clock.now_at(101.0 + 0.5 * f64::from(k)))
+            .collect::<io::Result<_>>()?;
+        unlock(holder.as_raw_fd());
+        drop(holder);
+        std::fs::remove_file(&path)?;
+        assert!(
+            looks[1..=16]
+                .iter()
+                .all(|t| *t == 1.0 + sp2_core::linkclock::AHEAD),
+            "held: {looks:?}"
+        );
+        assert_eq!(looks[17], 9.5, "8.5 s without the world: released");
         Ok(())
     }
 
