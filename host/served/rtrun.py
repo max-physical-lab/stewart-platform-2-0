@@ -396,9 +396,13 @@ class RtRunner:
         """Whether the daemon is to be told to hold: once for each Hold the host is put in, whatever it replaces and whatever its label.
         Where the machine stops is the daemon's alone: it brakes from its own command's velocity (#1684, `brake_or_hold`), and holds the end
         of a trajectory that has run its length. `mode.target` is only the host's estimate of that place, from telemetry: sent as a pose, it
-        would pull the plate off where it stopped (#1873)."""
+        would pull the plate off where it stopped (#1873). A move that something ended is logged with what did (`hold`), ahead of what the daemon says of
+        its stop: a recovery move held ends in a power stop of the daemon's (cause `recovery_held`), whose row has no reason of the host's."""
         if mode is self._held:
             return False
+        ended = self._traj
+        if self.log is not None and isinstance(ended, Ends) and (why := ended.dropped or ended.cut) is not None:
+            self.log.add("hold", why=why)
         self._held, self._held_at, self._traj = mode, None, None
         return True
 
