@@ -18,6 +18,7 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+path-fd cmd cloud/path-precise-lab4 path-fd PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/f_d.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 cbl-mx0 cmd cloud/cbl-probe cbl-mx0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 0 2
 cbl-mx1 cmd cloud/cbl-probe cbl-mx1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run --no-project python review/mutants_trans.py 1 2
 cbl-e1 cmd cloud/cbl-probe cbl-e1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for k in stop mode; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|CUT|passed|failed" $OUT/stop.txt $OUT/mode.txt
