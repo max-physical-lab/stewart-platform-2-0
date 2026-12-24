@@ -1,3 +1,4 @@
+h-0-4 cmd three-modes h-0-4 true x
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
 t1225a-lint cmd train-1225 lint-train-1225 npm run lint > $OUT/lint.txt 2>&1; r=$?; grep "^lint:" $OUT/lint.txt; exit $r
 t1225a-15 shard train-1225 15 16
