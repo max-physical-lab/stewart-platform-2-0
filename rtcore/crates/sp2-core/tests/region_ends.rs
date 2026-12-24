@@ -20,7 +20,7 @@ fn a_region_does_not_outlive_its_stream() {
     let stream: Vec<_> = tape.stream("a").into_iter().filter(|s| s.0 < 3.0).collect();
     let level = stream[0].1;
     // what ends the balance before, and how many ticks pass until the next stream
-    let ends: [End; 9] = [
+    let ends: [End; 12] = [
         ("a hold", |b| assert!(b.eng.apply_cmd(EngineCmd::Hold))),
         ("a Stop", |b| assert!(b.eng.apply_cmd(EngineCmd::Stop))),
         // (what the daemon's intake asks of the engine: rt_loop.rs)
@@ -43,12 +43,32 @@ fn a_region_does_not_outlive_its_stream() {
             b.tick_with(DT, BoardState::On, |i| i.emergency_stop = true);
             b.off_and_on();
         }),
+        (
+            "an emergency stop on the tick that reads the board off",
+            |b| {
+                b.tick_with(DT, BoardState::Off, |i| i.emergency_stop = true);
+                b.off_and_on();
+            },
+        ),
+        ("the drives off after a tick with no status", |b| {
+            b.tick_with(DT, BoardState::On, |i| i.status = None);
+            b.off_and_on();
+        }),
         ("a guard trip", |b| {
             let out = b.tick_with(DT, BoardState::On, |i| i.t = f64::NAN);
             assert!(out.tripped.is_some());
             b.off_and_on();
         }),
         ("the drives off", Bench::off_and_on),
+        ("a fault of the board", |b| {
+            for _ in 0..160 {
+                b.tick_with(DT, BoardState::Fault, |_| ());
+            }
+            for _ in 0..4 {
+                b.tick_with(DT, BoardState::On, |_| ());
+            }
+            b.tick(BoardState::On);
+        }),
         ("the next stream's word", |b| b.say(None)),
     ];
     for (what, end) in ends {
@@ -79,7 +99,7 @@ fn a_balance_goes_on_in_its_cone_after_a_pause() {
     let tape = Tape::load();
     let (before, after): (Vec<_>, Vec<_>) = tape.stream("a").into_iter().partition(|s| s.0 < 3.0);
     let after: Vec<_> = after.into_iter().map(|(t, p)| (t - 3.0, p)).collect();
-    let pauses: [End; 3] = [
+    let pauses: [End; 4] = [
         ("5 s without a target", |b| {
             for _ in 0..4000 {
                 b.tick(BoardState::On);
@@ -92,6 +112,13 @@ fn a_balance_goes_on_in_its_cone_after_a_pause() {
             b.tick_with(DT, BoardState::On, |i| {
                 i.status.as_mut().unwrap().qok = 0;
             });
+            b.tick(BoardState::On);
+        }),
+        ("a tick of a pause with no status", |b| {
+            for _ in 0..800 {
+                b.tick(BoardState::On);
+            }
+            b.tick_with(DT, BoardState::On, |i| i.status = None);
             b.tick(BoardState::On);
         }),
         ("a word 5 s ahead of its stream", |b| {
