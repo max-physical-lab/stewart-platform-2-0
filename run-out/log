@@ -1,0 +1,292 @@
+NOT BUILT | share 0.87 | rc 101 | 
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | room 1.1 AIM_MM | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | the step's stop is the one at the target | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | the fallback stays in a region | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | the stop ends 10 % short | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | only where it stands counts | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | free wherever the cone is in force | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | enters without its stop inside | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | asked again on every tick | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | lands at any speed | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | lands at 1.1 a | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | none while it still moves | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | trim: four periods at most | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+warning: unused import: `crate::tag_grid::FILTER_DT_MAX_S`
+ --> crates/sp2-core/src/engine/trim.rs:7:5
+  |
+7 | use crate::tag_grid::FILTER_DT_MAX_S;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sp2-core` (lib) generated 1 warning (run `cargo fix --lib -p sp2-core` to apply 1 suggestion)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+warning: `sp2-core` (lib test) generated 1 warning (1 duplicate)
+
+NOT BUILT | switch: four periods at most | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+warning: unused import: `crate::tag_grid::FILTER_DT_MAX_S`
+ --> crates/sp2-core/src/safety/switch.rs:7:5
+  |
+7 | use crate::tag_grid::FILTER_DT_MAX_S;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sp2-core` (lib) generated 1 warning (run `cargo fix --lib -p sp2-core` to apply 1 suggestion)
+warning: `sp2-core` (lib test) generated 1 warning (1 duplicate)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
+NOT BUILT | off the region, 1.1 times | rc 101 | 
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:49:36
+   |
+49 |                 let (was, dt) = (b.q, spacing(k));
+   |                                    ^ private field
+
+error[E0616]: field `q` of struct `Bench` is private
+  --> crates/sp2-core/tests/zz_cone.rs:52:26
+   |
+52 |                 fast = b.q.iter().zip(&was).map(|(a, b)| (a - b).abs().to_degrees()).fold(fast, f64::max);
+   |                          ^ private field
+
+For more information about this error, try `rustc --explain E0616`.
+error: could not compile `sp2-core` (test "zz_cone") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+
