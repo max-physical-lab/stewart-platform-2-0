@@ -1,0 +1,29 @@
+UNCHANGED rc 0 6 s tests/test_uvc.py -- 22 passed in 5.31s
+UNCHANGED rc 0 6 s tests/test_uvc.py -- 22 passed in 5.47s
+UNCHANGED rc 0 6 s tests/test_uvc.py -- 22 passed in 4.76s
+UNCHANGED rc 1 2 s tests/test_balljudge.py tests/test_trialmeter.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 1.59s
+UNCHANGED rc 0 6 s tests/test_uvc.py -- 22 passed in 5.43s
+UNCHANGED rc 1 2 s tests/test_balljudge.py tests/test_trialmeter.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 1.66s
+UNCHANGED rc 1 2 s tests/test_balljudge.py tests/test_trialmeter.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 1.67s
+UNCHANGED rc 1 2 s tests/test_balljudge.py tests/test_trialmeter.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 1.54s
+UNCHANGED rc 1 7 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 5.14s
+UNCHANGED rc 1 9 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 6.42s
+UNCHANGED rc 1 9 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 6.71s
+UNCHANGED rc 1 10 s tests/test_balljudge.py tests/test_trialmeter.py tests/test_ballrun.py tests/test_trial_finish.py tests/test_ball_score.py tests/test_ballplay.py -- E           assert ((None is not None) is True) | FAILED tests/test_balljudge.py::test_a_ball_not_back_from_a_push_is_the_cameras_only_from_that_push_to_the_next_order | 1 failed, 118 passed in 7.53s
+killed look-hole-1 -- E       StopIteration | FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps1] | 1 failed, 14 passed in 0.77s
+killed look-hole-6 -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.74s
+SURVIVED look-hole-5 -- 22 passed in 0.78s
+killed look-hole-2 -- E       StopIteration | FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps1] | 1 failed, 14 passed in 0.76s
+killed open-not-closed -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.75s
+quick 7/8: 2 of 8 killed; survived []; not judged ['thin-half-the-gap', 'thin-the-end-only', 'stretch-rail-half', 'loop-last-mark', 'meter-no-camera', 'tape-no-camera']
+part 3 rc 1
+SURVIVED look-only-above-120 -- 22 passed in 0.73s
+quick 6/8: 0 of 8 killed; survived ['look-hole-5', 'look-only-above-120']; not judged ['thin-always', 'thin-not-at-the-end', 'stretch-rail-3s', 'loop-first-mark-only', 'meter-blind-is-unread', 'tape-frames-with-a-ball']
+killed look-no-rate -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.77s
+quick 5/8: 2 of 8 killed; survived []; not judged ['thin-never', 'thin-window-past-since', 'thin-before-the-rail', 'stretch-no-kicks', 'meter-only-taken', 'mode-always-read']
+part 2 rc 1
+part 1 rc 1
+killed look-every-rate -- E       AttributeError: 'types.SimpleNamespace' object has no attribute 'read' | FAILED tests/test_uvc.py::test_open_source_on_macos_opens_with_none_then_sets_through_uvc | 1 failed, 4 passed in 0.76s
+killed open-looks-before-exposure -- E         Use -v to get more diff | FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0] | 1 failed, 5 passed in 0.73s
+quick 4/8: 3 of 8 killed; survived []; not judged ['thin-quarter-window', 'thin-not-for-the-marks', 'stretch-kick-at', 'meter-only-with-a-ball', 'mode-unposed-is-a-ball']
+part 0 rc 1
