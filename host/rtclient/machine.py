@@ -34,9 +34,9 @@ from host.machine.silence import HostSilence, current as silence_current, of as 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
 from .protocol import ENGINE_COUNTS, GYRO_STATES, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry, resume_params
+from .rises import Rises
 
 _DEFAULT_TTL_S = 0.05
-SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations is said in a row at most this often
 # the daemon's telemetry leaves every TELEM_STRIDE ticks of its loop (rtcore sp2-daemon rt_loop.rs TELEM_STRIDE; tests/test_rtclient_open_deadline.py
 # holds the two equal). The loop paces on link time and waits for nothing else: not the serial link, telemetry flows with the link down.
 TELEM_STRIDE = 16
@@ -211,10 +211,6 @@ class RtMachine:
     _untimed: int = 0
     # the tape samples the daemon dropped since this client connected (its `tape_dropped` event's running total)
     tape_dropped: int = 0
-    _spacing: tuple[int, float] = (
-        0,
-        -math.inf,
-    )  # (spacing_violations at the last row said, its host time: `_say_spacing`)
     _proc: RtDaemonProcess | None = None
     _client: RtClient | None = None
 
@@ -240,6 +236,7 @@ class RtMachine:
         self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
         self.lock_wait = 0.0
         self.silent_reboots = 0
+        self._rises = Rises()
         # guards the turns-proven state's count and flag: an end and a proof's set are serialized (host/rules/zeros.py prove_turns_unless_ended)
         self.turns_lock = threading.Lock()
         self.rx = 0.0
@@ -295,10 +292,7 @@ class RtMachine:
         with self._health_lock:
             self._health_rx.clear()
         self._link_off, self._link_unknown, self._untimed = None, False, 0
-        self._spacing = (
-            0,
-            -math.inf,
-        )  # (the pose filter's spacing violations at the last row said, and the host time of that row)
+        self._rises.clear()
         try:
             self._proc = RtDaemonProcess(
                 self.binary.path,
@@ -467,7 +461,8 @@ class RtMachine:
         daemon's serial thread's, and the logs' health is this log's, so
         `host.link` reads the same on both runners (#1325); the engine's counts are the daemon's pose filter's crank checks (#1515) and the motions
         its engine abandoned (`abandons`); `gyro_resid_deg` and `gyro_state` are its moving-gyro alarm's (#1617: the residual None while the alarm is not
-        watching, and the state says why when it is blind). `telem_dropped` and `tube_overflow` are sp2-daemon's own drop counts (#1675), as
+        watching, and the state says why when it is blind); `aim_age_ms` is the age of the command the plate is following (None: no pose stream is
+        followed) and `stream_expired` that no newer one came within its TTL (#1876). `telem_dropped` and `tube_overflow` are sp2-daemon's own drop counts (#1675), as
         its last HEALTH told them (0 until one has: a drop before the first HEALTH is told, and logged, by that frame). The daemon's counts are
         None until its first telemetry, and while none is held: not measured, never 0."""
         unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed, **self.log.health()}
@@ -483,6 +478,8 @@ class RtMachine:
                     *ENGINE_COUNTS,
                     "gyro_resid_deg",
                     "gyro_state",
+                    "aim_age_ms",
+                    "stream_expired",
                 )
             )
             return {
@@ -504,6 +501,8 @@ class RtMachine:
             "spacing_violations": s.spacing_violations,
             "gyro_resid_deg": s.gyro_resid_deg,
             "gyro_state": s.gyro_state,
+            "aim_age_ms": s.aim_age_ms,
+            "stream_expired": s.stream_expired,
             "jitter_p50_ms": s.jitter_p50_ms,
             "jitter_p99_ms": s.jitter_p99_ms,
             "jitter_max_ms": s.jitter_max_ms,
@@ -914,7 +913,7 @@ class RtMachine:
         ):  # the daemon's clock file is unreadable: θ keeps its last offset, and the gap is said once
             self._link_unknown = True
             self.log.add("rt_link_time_unknown", ticks=snap.ticks, link_off=self._link_off)
-        self._say_spacing(snap, now)
+        self._rises.watch(self.log, snap, now)
         if snap.link_up:
             # the loss reason belongs to link_state alone: a frame sampled before the loss can land after its report
             self.rx = now
@@ -922,23 +921,6 @@ class RtMachine:
         self._log_relabels(snap)
         if self.telemetry_cb is not None:
             self.telemetry_cb(snap)
-
-    def _say_spacing(self, snap: Telemetry, now: float) -> None:
-        """The daemon's pose filter stepped on tag spacings outside the window its stops are proved for (`spacing_violations`, #1495): a stop
-        planned for the window is no longer carried out for every spacing, so the rise is said, in a row of the log at most once a second
-        (the steps since the last row, the total, the daemon's tick). A counter that went back is a daemon that restarted: taken as the new
-        base, not a rise."""
-        seen, at = self._spacing
-        if snap.spacing_violations < seen:
-            self._spacing = (snap.spacing_violations, at)
-        elif snap.spacing_violations > seen and now - at >= SPACING_LOG_EVERY_S:
-            self.log.add(
-                "rt_spacing_violations",
-                total=snap.spacing_violations,
-                new=snap.spacing_violations - seen,
-                ticks=snap.ticks,
-            )
-            self._spacing = (snap.spacing_violations, now)
 
     def _log_relabels(self, snap: Telemetry) -> None:
         """A leg whose relabel count moved since the last frame is logged `turn_jump`: its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, the read the last frame carried)."""
