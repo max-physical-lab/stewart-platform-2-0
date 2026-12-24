@@ -36,9 +36,12 @@ rests0 = Balancer.rests
 
 def rests(self, est):
     got = rests0(self, est)
-    if not ARM["done"] and ARM["ms"] > 0 and np.linalg.norm(self.a - self._rest(est)) <= 9806.65 / (1 + self.k) * np.radians(0.1):  # 0.1 deg from rest: once
+    if not ARM["done"] and ARM["ms"] > 0 and np.linalg.norm(self.a - self._rest(est)) <= 9806.65 / (1 + self.k) * np.radians(0.05):  # 0.05 deg from rest: once
         ARM["done"] = True
-        time.sleep(ARM["ms"] * 1e-3)
+        t0, w0 = ARM["now"](), time.monotonic()  # (link time: the emulator runs slower than the wall)
+        while ARM["now"]() - t0 < ARM["ms"] * 1e-3 and time.monotonic() - w0 < 5.0:
+            time.sleep(0.0005)
+        ARM["held"] = (ARM["now"]() - t0) * 1e3
     return got
 
 
@@ -76,15 +79,16 @@ def main() -> None:
                 log0 = {x: len(b.s.machine.log.events(x)) for x in ("watchdog_hold", "rt_stream_expired", "put_down")}
                 mode = b.start(secs=1.0)
                 b.at_base(mode)
-                ARM.update(ms=stall, done=stall <= 0)
+                ARM.update(ms=stall, done=stall <= 0, now=b.s.clock.now, held=0.0)
                 over = b.balance_over(60)
                 t_hold = b.now()
+                e0 = np.abs(np.asarray(b.s.host.setpoint, float) - np.asarray(mode.base, float))
                 b.rest_link(1.0)
                 e = np.abs(np.asarray(b.s.host.setpoint, float) - np.asarray(mode.base, float))
                 ages = [x[4] for x in list(b.taps.tape) if x[4] is not None and x[0] > t_hold - 0.5]
                 gaps = np.diff([t for t, _ in b.taps.sent if t > t_hold - 0.5])
                 row = {
-                    "k": k, "over": over, "off": round(float(e.max()), 4), "axis": int(e.argmax()), "tilt_off": round(float(e[3:].max()), 4),
+                    "k": k, "over": over, "held_ms": round(ARM["held"], 1), "off": round(float(e.max()), 4), "axis": int(e.argmax()), "off_at_hold": round(float(e0.max()), 4), "tilt_off": round(float(e[3:].max()), 4),
                     "base": [round(float(x), 2) for x in mode.base],
                     "omega": round(mode.policy.omega, 2), "levelled": mode.levelled, "level_a": round(float(np.linalg.norm(mode.policy.a - mode.policy._rest({"ok": False, "bias": mode.lean}))), 3),
                     "age_max_ms": round(max(ages), 1) if ages else None, "sent_gap_ms": round(float(gaps.max() * 1e3), 1) if len(gaps) else None,
