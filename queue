@@ -1,3 +1,13 @@
+tbg-1 cmd train-balance2 tbg-1 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-2 cmd train-balance2 tbg-2 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-3 cmd train-balance2 tbg-3 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-4 cmd train-balance2 tbg-4 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-5 cmd train-balance2 tbg-5 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-6 cmd train-balance2 tbg-6 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-7 cmd train-balance2 tbg-7 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-8 cmd train-balance2 tbg-8 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-9 cmd train-balance2 tbg-9 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
+tbg-10 cmd train-balance2 tbg-10 uv run python -m source.cloudgreen work train-balance2 --again /tmp/again; cat /tmp/again
 rsl-4 cmd cloud/served-lock rsl-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; P='uv run pytest -q -p no:cacheprovider'; git log --oneline -1; git fetch -q --depth 1 origin served-host; red() { git show FETCH_HEAD:$1 > $1; echo "== $1 of served-host"; $P -n0 tests/test_run_replaced.py 2>&1 | tail -15; git checkout -q HEAD -- $1; }; { red host/served/realhold.py; red host/served/realsessionrec.py; } > $OUT/red.txt 2>&1; git status --short >> $OUT/red.txt; $P tests/test_run_replaced.py tests/test_recvideo.py tests/test_session_rec.py tests/test_real_stop_epoch.py tests/test_run_replaced_emu.py tests/test_stop_rests.py > $OUT/green.txt 2>&1; G=$?; npm run lint > $OUT/lint.txt 2>&1; L=$?; git fetch -q --depth 1 origin cloud/served-lock-probe; git checkout -q FETCH_HEAD -- tests/test_probe_lock_lines.py; $P -s -n0 tests/test_probe_lock_lines.py > $OUT/lines.txt 2>&1; echo green=$G lint=$L; tail -15 $OUT/green.txt; tail -15 $OUT/lint.txt; tail -60 $OUT/red.txt; [ $G = 0 ] && [ $L = 0 ]
 rsl-3 cmd cloud/served-lock-probe rsl-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run pytest -q -s -n0 -p no:cacheprovider tests/test_probe_stale_hold.py tests/test_probe_lock_lines.py > $OUT/lines.txt 2>&1; R=$?; tail -80 $OUT/lines.txt; exit $R
 le2-a1 cmd cloud/law-edge-lab-2 le2-a1 PYTHONPATH=. uv run python lab/f.py fast,p,p:mSET_OFF_S=0.75,p:mCAPPED=0 tennis,rand 40 .012 0 1 > $OUT/f.txt 2>&1; PYTHONPATH=. uv run python lab/b.py fast,p,p:mSET_OFF_S=0.75,p:mCAPPED=0 tennis,rand 24 .012 0 1 > $OUT/b.txt 2>&1
