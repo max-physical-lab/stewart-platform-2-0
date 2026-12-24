@@ -208,6 +208,7 @@ calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0
 calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
 calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
 calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
+path-ga cmd cloud/path-precise-lab5 path-ga PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/g_a.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-fd cmd cloud/path-precise-lab4 path-fd PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/f_d.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-fc cmd cloud/path-precise-lab4 path-fc PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/f_c.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
 path-ed cmd cloud/path-precise-lab3 path-ed PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/e_d.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; tail -3 $OUT/err; cat $OUT/tab.txt
