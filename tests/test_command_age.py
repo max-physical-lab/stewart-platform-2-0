@@ -103,10 +103,10 @@ def test_the_span_past_the_margin_is_half_a_turn_and_one_frame_inside_the_margin
         Hold(),
         Follow(np.zeros(6)),
         balance(approach=(SimpleNamespace(T=1.0), 0.0)),  # on its way to base
-        balance(ending=True),  # going level at its end
+        balance(ending=True, levelling=True),  # let go at its end
         Balance(lambda t, est: np.zeros(6), 0.5, 20.0, camera=None, log=False),  # pyright: ignore[reportArgumentType] — a policy that is no feedback law
     ],
-    ids=["hold", "follow", "approach", "ending", "no-law"],
+    ids=["hold", "follow", "approach", "let-go", "no-law"],
 )
 def test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command(mode: object):
     """A hand's stream, a move, a script: the age says how far behind the plate is in the same path, and is no fault."""
@@ -142,6 +142,16 @@ def test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_sa
     half = SWING * margin.period_s
     assert ended_after_the_way(0.9 * half) is None
     assert ended_after_the_way(math.inf) == pytest.approx(half, abs=2 / HZ)
+
+
+def test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on():
+    """At its end the law still takes the ball to the centre (host/session/modes.py `end`): late, it would throw it off as it would before."""
+    mode = balance()
+    margin = mode.loop_margin()
+    mode.end()
+    assert margin is not None and mode.loop_margin() == margin
+    at, why = ended(mode, [500.0] * 60)
+    assert at is not None and why is not None
 
 
 def test_a_law_not_bound_to_a_crank_yet_closes_no_loop():
