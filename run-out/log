@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CREEP_SAYS.double 50.29463839530945
+CREEP_SAYS.half 103.07050561904907
+CREEP_V.double 159.88158655166626
+CREEP_V.half 213.32434058189392
+DRAG_MAX.double 271.5447771549225
+DRAG_MAX.half 327.6063234806061
