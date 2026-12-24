@@ -6,6 +6,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "host"
+SELECTED_BY = ("host/*.py",)
 
 
 def _modes() -> list[tuple[str, ast.ClassDef]]:

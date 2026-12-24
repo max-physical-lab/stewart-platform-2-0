@@ -10,6 +10,8 @@ from host.served import realcmd
 from tests.livestub import real_live, session_stub
 from tests.livestub import LeaseStub
 
+SELECTED_BY = ("host/*.py",)
+
 REPORT = caljobs.stop_report(
     "cal-13", "lens fit", 0.42, True, 7, 8, "calibration job cal-13 stopped at lens fit 42%: rev 7 -> 8"
 )

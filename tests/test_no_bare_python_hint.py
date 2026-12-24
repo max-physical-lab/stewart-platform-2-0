@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("host/*.py", "tools/*.sh", "deploy/*.sh", "tools/hooks/*")
 BARE = re.compile(r"(?<!uv run )(?<![\w./-])python3? (-m |[\w./-]+\.py)")
 
 

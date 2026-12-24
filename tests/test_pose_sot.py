@@ -22,9 +22,10 @@ from host.base import rigdata
 from space.scene import home_pose
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py", "*.mjs", "*.js", "*.ts", "*.html")
 SELF = "tests/test_pose_sot.py"
 SKIP_DIRS = {".git", ".venv", ".claude", "node_modules", "__pycache__", "assets", "out", "results", "docs"}
-SUFFIXES = (".py", ".mjs", ".js", ".ts", ".html")
+SUFFIXES = tuple(g.removeprefix("*") for g in SELECTED_BY)
 OWNERS = {"host/base/rigdata.py": {"PARK_POSE"}}  # name -> the one file that writes it
 
 NUM = r"-?\d+(?:\.\d+)?"

@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py", "*.sh", "*.toml", "*.json", "*.ts", "*.mjs", "*.js", "*.yml", "*.yaml")
 
 RETIRED_MODULES = frozenset(
     {

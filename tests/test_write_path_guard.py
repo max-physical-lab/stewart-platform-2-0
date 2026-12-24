@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SELECTED_BY = ("host/*.py",)
 SCANNED = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "host").rglob("*.py"))
 # calls that write the calibration file or change machine state (a store's write methods count when the receiver is a store)
 PRIMITIVES = {

@@ -16,6 +16,7 @@ from source import assetsfresh
 from tests import built
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("tests/test_*.py",)
 BUILD = "reallive.build("
 GUARD = "built.fresh_delivery()"
 STALE = "delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`"

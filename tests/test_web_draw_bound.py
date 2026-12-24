@@ -6,6 +6,8 @@ import re
 
 from tests.test_repo_rules import ROOT
 
+SELECTED_BY = ("web/*.js",)
+
 DEFINED = re.compile(r"const DISPLAY_MODEL = 'model_display\.glb';")
 PASSED = re.compile(r"\bdisplay: true\b")
 SIMPLIFY_OPTION = re.compile(r"\bsimplify\b|\bSIMPLIFY\b")

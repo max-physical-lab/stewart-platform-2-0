@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+SELECTED_BY = ("tests/test_g474c_*.py",)
+
 spec = importlib.util.spec_from_file_location("stages", Path(__file__).resolve().parent.parent / "tools" / "stages.py")
 assert spec is not None and spec.loader is not None
 stages = importlib.util.module_from_spec(spec)

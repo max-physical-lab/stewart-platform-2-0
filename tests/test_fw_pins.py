@@ -18,6 +18,8 @@ from host.safety import accel
 from hw import can, drive
 from source.provenance import strip_c
 
+SELECTED_BY = ("firmware/g474/*.[ch]",)
+
 # a C numeric literal (decimal with exponent and suffixes, or hex), as it is spelled in source
 _C_NUMBER = re.compile(r"\b(?:0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[fFuUlL]*)\b")
 

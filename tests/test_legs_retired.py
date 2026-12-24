@@ -9,6 +9,7 @@ from pathlib import Path
 from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.sh")
 LEGSD_CONTROL = {"arrive", "roundtrip", "EASE", "RUN_PEAK", "TH"}  # the daemon's own names (the retired daemon's files)
 CODE_DIRS = ("host", "ident", "vision", "bench", "tools", "web", "tests")
 

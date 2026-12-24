@@ -5,6 +5,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+SELECTED_BY = ("host/*.py",)
 DEFINED = re.compile(r"^\s*(A_LIM|A_LIM_NOTE|A_CLEAN_OBS|A_SLIP_OBS|A_MOTOR_BOUND)\s*(:[^=\n]+)?=", re.M)
 LITERAL = re.compile(r"\b5[_,]?000(\.0)?\b")
 

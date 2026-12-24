@@ -42,7 +42,7 @@ def test_a_nested_strict_check_leaves_the_outer_config_alone(monkeypatch):
     sg.check(["a.py"], ["a.py"], _cfg())
     assert [strict for _, strict in seen] == [["a.py"], ["b.py"]]
     assert seen[0][0] != seen[1][0]
-    assert not list(Path(sg.ROOT).glob("pyrightconfig.strict.*.tmp.json"))  # removed on every path
+    assert not any(config.exists() for config, _ in seen)  # removed on every path
 
 
 def test_a_failing_strict_check_still_removes_its_config(monkeypatch):
@@ -73,7 +73,7 @@ def test_a_nested_js_candidate_check_leaves_the_outer_config_alone(monkeypatch):
     sgj.check_candidates(["web/a.js"], ["web/x.js"])
     assert [files for _, files in seen] == [["web/a.js", "web/x.js"], ["web/b.js", "web/x.js"]]
     assert seen[0][0] != seen[1][0]
-    assert not list(Path(sgj.ROOT).glob("tsconfig.strict.*.tmp.json"))
+    assert not any(config.exists() for config, _ in seen)
 
 
 @pytest.mark.parametrize(

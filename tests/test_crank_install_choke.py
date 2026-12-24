@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SELECTED_BY = ("host/*.py",)
 HOST = ROOT / "host"
 
 PLATFORM_DRIVE_CALLERS = {
