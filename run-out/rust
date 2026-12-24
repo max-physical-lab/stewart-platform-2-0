@@ -1,0 +1,36 @@
+RED  
+   the step not read
+   rc=101
+     test a_tick_whose_work_runs_out_takes_the_plans_step_and_stays_under_the_guard ... FAILED
+     test a_stream_into_a_steep_pose_stays_under_the_guard_where_fixed_gains_trip ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --test pose_filter_cranks`
+     error: 1 target failed:
+GREEN
+   the step not read
+   rc=0
+                                          [100%]
+5 passed in 3.27s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+RED  
+   the stop after a step not read
+   rc=101
+     test a_step_whose_stop_was_not_verified_leaves_no_plan_to_keep ... FAILED
+     test a_stream_into_a_steep_pose_stays_under_the_guard_where_fixed_gains_trip ... FAILED
+     test a_tick_whose_work_runs_out_takes_the_plans_step_and_stays_under_the_guard ... FAILED
+     test an_approach_to_the_edge_of_the_reach_never_loses_its_stop_plan ... FAILED
+     test the_filter_stops_short_of_the_edge_by_less_than_the_certified_margin ... FAILED
+     test an_approach_to_the_certified_margin_at_changing_spacings_never_trips ... FAILED
+     test a_brake_from_any_tick_of_the_edge_approach_stops_under_the_guard ... FAILED
+     test a_rest_farther_from_the_edge_than_a_step_does_not_trip_the_guard_toward_a_target_across_it ... FAILED
+     test an_unreachable_target_winds_nothing_up ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --test pose_filter_cranks`
+     error: test failed, to rerun pass `-p sp2-core --test pose_filter_edges`
+     error: 2 targets failed:
+GREEN
+   the stop after a step not read
+   rc=0
+                                          [100%]
+5 passed in 3.22s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
