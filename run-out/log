@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the last one is closed and handed over
+    own: KILLED ['FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so'] ["E       AssertionError: assert (4 == (3 + 1) and 'close' == 'look'", "E        +  where 4 = <built-in method count of list object at 0x7fa8c0c98540>('open')"]
+    mine: -
+the status waits for the opening
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmp3umvi_l1', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
+the first of two leaving takes the camera away
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmptk5xznof', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
+the hub waits for ever for the answer
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmpd3gyk_tj', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
