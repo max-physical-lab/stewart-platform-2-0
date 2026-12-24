@@ -64,6 +64,9 @@ _PERSON_AT: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> when a person's page last claimed or commanded: `last` is an agent's too
 _TAKEN_OVER: weakref.WeakSet = weakref.WeakSet()  # the Leases a person took over on, until the next hold is taken: the record says so too, but not one a full disk refused
+_UNREAD: weakref.WeakSet = (
+    weakref.WeakSet()
+)  # the Leases whose hold record the watchdog's last pass could not read: an unknown holder has the bench
 CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
 
 
@@ -199,6 +202,7 @@ def _take_over(live, page) -> None:
         except (OSError, ValueError) as e:
             live._out({"type": "error", "to": page, "message": f"Take control: not all of it is on record: {e}"})
         live.idle.saw_hold(None)
+        _UNREAD.discard(live.lease)
         _TAKEN_OVER.add(live.lease)
 
 
@@ -354,7 +358,16 @@ def watch_hold(live) -> None:
         return  # a release is under way: the next pass sees it whole (#1451)
     try:
         try:
-            hold = holding.read(holding.record_path())
+            try:
+                hold = holding.read(holding.record_path())
+            except (OSError, ValueError, TypeError) as e:
+                if lease not in _UNREAD:
+                    _UNREAD.add(lease)
+                    live._out(
+                        {"type": "error", "message": f"who holds the bench is unknown, so everybody is refused: {e}"}
+                    )
+                return
+            _UNREAD.discard(lease)
             now = hold.id if hold else None
             before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
             let_go_on_purpose = before is not None and before != now and _LETGO.pop(lease, None) == before
@@ -395,8 +408,8 @@ def driver(live):
 
 def lease_frame(live) -> dict:
     """frame.lease: {holder, who, ttl, held} (ttl: s until it lapses; None values with no holder; held: the watchdog's last pass saw a hold on the
-    bench, so whoever leads, a connection that does not name it is refused (`held_refusal`) and only `claim.take` ends it)."""
-    lease, held = live.lease, live.idle.hold_id is not None
+    bench, or a record of one it could not read, so whoever leads, a connection that does not name it is refused (`held_refusal`) and only `claim.take` ends it)."""
+    lease, held = live.lease, live.idle.hold_id is not None or live.lease in _UNREAD
     if lease is None or lease.holder is None:
         return {"holder": None, "who": None, "ttl": None, "held": held}
     return {
