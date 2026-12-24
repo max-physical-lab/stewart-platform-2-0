@@ -252,7 +252,7 @@ def _waiting_on_reads(monkeypatch, unread: tuple[int, ...], state: str, drives: 
     the wait holds (the camera's not-yet-confirmed or disagreeing turn)."""
     view = View(state, drives, unread=unread, motor="on")
     monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
-    return session_stub(waiting=Waiting(LEGS, why, FINISH), machine=resting_machine())
+    return session_stub(waiting=Waiting(LEGS, why, FINISH), machine=resting_machine(), host=host_stub())
 
 
 UNCONFIRMED = "the camera has not confirmed leg 2's whole turn"

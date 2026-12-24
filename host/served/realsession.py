@@ -412,9 +412,11 @@ class Session:
         waiting = powerrules.effective_waiting(view, self.waiting)
         realreprobe.refuse_while_waiting(waiting, action, leg, back, reads_all=view.reads_all)
         nothing = powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
-        # (the zeros the daemon has yet to take would turn the cranks of drives that are on: an Enable waits for them)
-        if action == "enable" and (late := self.runner.cal_late) is not None:
-            raise refused_for("enable", late)
+        if action == "enable":
+            with self.runner.lock:
+                late = self.runner.enable_late
+            if late is not None:
+                raise refused_for("enable", late)
         return nothing
 
     def send_power(self, action: str, leg: int | None = None) -> None:
