@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F4 tennis 0.03 today ERR the ball never came to rest at the centre: the path did not begin
+F4 tennis 0.03 learnt ERR the ball never came to rest at the centre: the path did not begin
+F4 tennis 0.03 x0.5 ERR the ball never came to rest at the centre: the path did not begin
+F4 tennis 0.03 x1.5 ERR the ball never came to rest at the centre: the path did not begin
+F4 tennis 0.03 x2 ERR the ball never came to rest at the centre: the path did not begin
+F6 tennis 0.03 today ERR the ball never came to rest at the centre: the path did not begin
+F6 tennis 0.03 learnt ERR the ball never came to rest at the centre: the path did not begin
+F6 tennis 0.03 x0.5 ERR the ball never came to rest at the centre: the path did not begin
+F6 tennis 0.03 x1.5 ERR the ball never came to rest at the centre: the path did not begin
+F6 tennis 0.03 x2 ERR the ball never came to rest at the centre: the path did not begin
