@@ -42,14 +42,15 @@ due() {
 }
 
 # asked: the first line of the gate's list (BRANCH COMMIT TIME) this machine has something to do for, the oldest ask first: branches land in the
-# order they were asked. judged/TIME-COMMIT holds what `due` said of it, and is empty once this machine has nothing more to do there.
+# order they were asked. judged/TIME-COMMIT holds what `due` said of it, and is empty once this machine has nothing more to do there. After
+# GIVE_UP_S (two hours) no machine starts on what an ask left open: its asker has gone on, or asks again.
 asked() {
   sha=$(git ls-remote origin refs/heads/cloud/gate | cut -f1)
   [ -n "$sha" ] || return 1
   [ "$sha" = "$(git rev-parse -q --verify $GATE)" ] || fetch cloud/gate || return 1
   git show $GATE:list | sort -n -k 3,3 | while read -r b c t; do
     at=$(cat "$D/judged/$t-$c" 2>/dev/null) || at=0
-    [ -n "$at" ] && [ "$(now)" -ge "$at" ] || continue
+    [ -n "$at" ] && [ "$(now)" -ge "$at" ] && [ $(($(now) - t)) -lt "${GIVE_UP_S:-7200}" ] || continue
     at=$(due "$b" "$c" "$t") || break
     echo "$at" >"$D/judged/$t-$c"
     if [ -n "$at" ] && [ "$(now)" -ge "$at" ]; then echo "$b $c $t"; break; fi

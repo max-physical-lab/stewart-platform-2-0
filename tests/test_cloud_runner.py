@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from source.cloudgreen import GIVE_UP_S
 from tests.cloud_box import ROOT, SKIPPED, Repo
 
 SELECTED_BY = ("tools/cloud-runner.sh", "tools/test-one.sh", "tests/part.py")
@@ -116,6 +117,18 @@ def test_the_oldest_ask_is_judged_first_and_a_branch_that_is_gone_never(session:
     assert [s.split()[2] for s in said] == ["feature", "second"], said
     session("judge", rc=1)
     assert not [v for v in repo.verdicts() if "landed" in v]
+
+
+def test_an_ask_that_was_left_is_no_work_until_it_is_asked_again(session: CloudSession):
+    """12-25: the first machine that looked at the gate between two jobs found a proof branch of three hours before, 33 of its 38 shares open.
+    Mutants: an ask that never ends; a commit that was asked before, not asked again."""
+    long_ago = f"import sys, time\nnow = time.time\ntime.time = lambda: now() - {GIVE_UP_S + 1}\n"
+    ask = f"{long_ago}from source import cloudgreen\nsys.exit(cloudgreen.main(['ask']))\n"
+    subprocess.run([sys.executable, "-c", ask], cwd=session.repo.dir, env=session.repo.env, check=True)
+    session("judge", rc=1)
+    assert not session.boots.exists()
+    assert "asked for" in session.repo.tool("ask").stdout
+    assert "1 red ['tests/test_red.py']" in session("judge")
 
 
 def test_a_machine_that_cannot_get_ready_says_so_where_the_asker_looks(session: CloudSession):
