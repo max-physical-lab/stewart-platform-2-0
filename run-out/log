@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 17 of the 53 files fix-budget reaches, 4 at a time
+ok  tests/test_assets_pull_cache.py 5.5 s, 0 skipped
+ok  tests/test_build_version.py 2.0 s, 0 skipped
+ok  tests/test_dailyops.py 2.0 s, 0 skipped
+RED tests/test_delivery_version.py 10.9 s, 0 skipped
+ok  tests/test_envelope_contract.py 120.1 s, 0 skipped
+ok  tests/test_felix_job.py 46.3 s, 0 skipped
+ok  tests/test_g474c_admit.py 27.4 s, 0 skipped
+ok  tests/test_hub_startup_heavy_imports.py 3.2 s, 0 skipped
+ok  tests/test_jitcache_guard.py 3.3 s, 0 skipped
+ok  tests/test_lazy_imports.py 3.1 s, 0 skipped
+ok  tests/test_nightly.py 2.5 s, 0 skipped
+ok  tests/test_real_no_sim_imports.py 4.9 s, 0 skipped
+ok  tests/test_rtcore_contract.py 13.3 s, 2 skipped
+ok  tests/test_ship.py 4.2 s, 0 skipped
+ok  tests/test_skip_rules.py 6.3 s, 0 skipped
+ok  tests/test_strict_cache.py 1.5 s, 0 skipped
+ok  tests/test_wallclock_rules.py 3.3 s, 0 skipped
+RED twice tests/test_delivery_version.py
+cloudgreen: 16 not red, 1 red ['tests/test_delivery_version.py']; pushed cloud/green-fix-budget-3of3 b3ba11c58
