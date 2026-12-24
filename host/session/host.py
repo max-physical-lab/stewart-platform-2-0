@@ -8,11 +8,9 @@ for the machine (host/machine/machine.py). Geometric safety is not checked per
 tick (a mesh query is 36 ms): a pose is certified before it is commanded,
 a stream's targets on the wall (host/safety/wallgate.py), a Go, a Script's way
 home and a way out (host/safety/guard.py, host/safety/certify.py), and Balance keeps
-its tilt under the cap certified at home (control/balancer.py). It keeps the last HISTORY s of its setpoints, so a late
-camera frame (and an external view) can be read against the plate pose of its exposure (`belief`):
-- "lagged" (the default): the setpoint in force LAG (4 ms) earlier, which is where the platform is (the drives follow
-  their setpoint that far behind; an encoder zero error is invisible);
-- "command": the setpoint in force then (the ablation: 4 ms ahead of the plate, 0.9 deg and 1 mm off while it strokes).
+its tilt under the cap certified at home (control/balancer.py). It keeps its last setpoints (`ticks`, host/session/heard.py), so a late camera frame (and an
+external view) can be read against the plate pose of its exposure (`belief`): the setpoint in force LAG (4 ms) earlier, which is where the platform is (the
+drives follow their setpoint that far behind; an encoder zero error is invisible).
 The machine reports positions only; each drive's rate is the host's,
 from that drive's last two reads and their own timestamps (`Reading`).
 
@@ -36,7 +34,6 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, forward_unique, pose_rotation
 from kin.lash import crank_ik
 
@@ -44,6 +41,7 @@ from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.base.fwcfg import const
 from host.rules.level import ramp, settle
+from host.session import heard
 from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-exported, its importers name it here)
 from host.session.switch import SourceSwitch, tick as switch_tick
 from host.base.linkvocab import Status
@@ -145,7 +143,8 @@ class Host:
         self.mode: Mode = Hold()
         self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
-        self.ticks: deque = deque()  # (t, setpoint) per tick
+        self.ticks: deque[heard.Tick] = deque()  # the setpoints and the ticks they came into force on
+        self.unposed = 0  # camera frames with a ball in them that `belief` had no pose for: not read
         self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
@@ -304,8 +303,7 @@ class Host:
 
     def _keep(self, t: float) -> np.ndarray:
         self.ticks.append((t, self.setpoint))
-        while len(self.ticks) > 1 and self.ticks[1][0] < t - HISTORY:
-            self.ticks.popleft()
+        heard.forget(self.ticks, t)
         if self.trim is None:
             return self.q
         sent = self.q - self.trim
@@ -540,14 +538,15 @@ class Host:
                 )  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
             frame(f, self)
 
-    def pose_at(self, t: float) -> np.ndarray:
+    def pose_at(self, t: float) -> np.ndarray | None:
         """The pose the host believes the plate had at time t (mm, deg): the platform follows its setpoint LAG late, so that
-        setpoint is where it was."""
-        return _last(self.ticks, t - LAG - 1e-12, ZERO)
+        setpoint is where it was. None: the setpoint of that time is not known (host/session/heard.py `at`)."""
+        return heard.at(self.ticks, t - LAG - 1e-12, 1 / self.rate)
 
-    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
-        """(R, plate origin mm) at time t: pose_at as the camera needs it."""
-        pose = self.pose_at(t)
+    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray] | None:
+        """(R, plate origin mm) at time t: pose_at as the camera needs it. None: not known."""
+        if (pose := self.pose_at(t)) is None:
+            return None
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
     def reads(self, t: float, base) -> tuple[np.ndarray, np.ndarray] | None:
@@ -582,13 +581,3 @@ class Host:
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""
         return self.fk(None if self.enc is None else self.enc.at(self.sync.local(self.t)))
-
-
-def _last(hist: deque, t: float, empty):
-    """The value of the last entry at or before t (empty if none)."""
-    out = empty
-    for ti, v in hist:
-        if ti > t:
-            break
-        out = v
-    return out
