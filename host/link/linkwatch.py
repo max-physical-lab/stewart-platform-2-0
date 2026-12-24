@@ -64,10 +64,11 @@ def row(t: float, m: wire.HealthMsg) -> dict:
 
 
 # What a register's bytes say, big-endian as the drive sends them: (unit, one count in it, signed). 0x35 is the board's own `origin`; 0x90's layout is
-# not documented (docs/hardware/servo42d), so only its bytes are kept.
+# not documented (docs/hardware/servo42d), so only its bytes are kept. 0x39 and 0x32 count in the drive's own direction, which on a leg mounted
+# mirrored is the opposite of the row's other angles: the unit says so.
 DIAG_UNITS = {
-    0x39: ("crank deg", 360 / 51200 / RATIO, True),  # the position error: 51200 a motor turn
-    0x32: ("motor rpm", 1, True),
+    0x39: ("crank deg, drive direction", 360 / 51200 / RATIO, True),  # the position error: 51200 a motor turn
+    0x32: ("motor rpm, drive direction", 1, True),
     0x3E: ("stall status", 1, False),
     0x34: ("io bits", 1, False),
 }
@@ -83,7 +84,9 @@ def _name(names: tuple[str, ...], code: int) -> str:
 
 def _diag_status(m: FollowDiag, r: DiagRead) -> str:
     """answered; never_sent; timed_out: asked, and no answer in all the time the firmware gives a diagnosis (FW_DIAG_CAP: asked_ms against done_ms
-    says how much of it this register had); cut_short: asked, and the diagnosis ended first for another reason (the row's `end`)."""
+    says how much of it this register had); cut_short: asked, and the diagnosis ended first for another reason (the row's `end`).
+    never_sent is also a request the full or bus-off transmitter refused every time (HEALTH `tx_refused`), and timed_out also an answer that came
+    damaged and was dropped (HEALTH `bad_crc`)."""
     if math.isfinite(r.answered):
         return "answered"
     if not math.isfinite(r.asked):

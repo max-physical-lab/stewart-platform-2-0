@@ -180,7 +180,7 @@ def test_a_follow_diagnosis_is_a_row_with_every_register_its_status_and_its_time
             "answered_ms": 46.875,
             "raw": "ffffec00",
             "value": -2.25,
-            "unit": "crank deg",
+            "unit": "crank deg, drive direction",
         },
         {
             "reg": "0x35",
@@ -191,7 +191,14 @@ def test_a_follow_diagnosis_is_a_row_with_every_register_its_status_and_its_time
             "value": 10.125,
             "unit": "crank deg",
         },
-        {"reg": "0x32", "status": "timed_out", "asked_ms": 93.75, **none, "value": None, "unit": "motor rpm"},
+        {
+            "reg": "0x32",
+            "status": "timed_out",
+            "asked_ms": 93.75,
+            **none,
+            "value": None,
+            "unit": "motor rpm, drive direction",
+        },
         {"reg": "0x90", "status": "never_sent", "asked_ms": None, **none},
     ]
 
