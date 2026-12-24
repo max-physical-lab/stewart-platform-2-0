@@ -148,3 +148,48 @@ def test_issues_are_netted_per_label_over_the_last_day(labels):
     )
     assert "severity:high 1/1/+0 (open 1)" in ops.render_labels(got)[0]
     assert "none opened" in ops.render_labels({})[0]
+
+
+def _ci(at, rc=0, why="ci-mac", where="felix", token="t1"):
+    return {"at": at, "rc": rc, "why": why, "where": where, "token": token, "run_s": 60.0}
+
+
+def test_the_mac_only_tests_newest_run_of_either_ledger_and_a_missed_night_is_a_finding(monkeypatch):
+    """#1852, both pool states: in the pool, the nightly's run on felix is the verdict (passed, or failed: not missing); out of it, the
+    submission is refused and no row is written, so a last verdict over MAC_DUE_H old (or none) is missing coverage, put first; felix
+    unread with no run on oscar is not measured, never a finding or a pass."""
+    cover = _ci(NOW - 50 * 3600, why="ci-mac — Mac coverage at 3071d8a7c", where="oscar", token="o1")
+    monkeypatch.setattr(ops, "felix_ci_mac", lambda: [_ci(NOW - 4 * 3600)])
+    d = ops.mac_only(NOW, [cover, _row(NOW, 1.0)])
+    assert (d["last"]["ledger"], d["age_h"]) == ("felix", 4.0) and ops.mac_finding(d) == []
+    assert ops.render_mac(d) == [
+        "  Mac-only tests (jobdesk ci-mac, nightly on felix): last judged 4 h ago on felix, passed"
+    ]
+    monkeypatch.setattr(ops, "felix_ci_mac", lambda: [_ci(NOW - 4 * 3600, rc=1, token="abc")])
+    d = ops.mac_only(NOW, [])
+    assert ops.mac_finding(d) == [] and "rc 1: tests failed (jobdesk output abc on felix)" in ops.render_mac(d)[0]
+    monkeypatch.setattr(ops, "felix_ci_mac", lambda: [])
+    d = ops.mac_only(NOW, [cover])
+    (finding,) = ops.mac_finding(d)
+    assert finding.startswith("!! FINDING: the Mac-only tests (jobdesk ci-mac) have no verdict for 50 h (last ")
+    assert "on oscar, rc 0): missing coverage, not a failed test" in finding and "`jobdesk ci-mac`" in finding
+    assert "no verdict for over 30 h: missing coverage" in ops.render_mac(d)[0]
+    assert "no verdict in either jobdesk ledger" in ops.mac_finding(ops.mac_only(NOW, []))[0]
+    monkeypatch.setattr(ops, "felix_ci_mac", lambda: None)
+    d = ops.mac_only(NOW, [])
+    assert ops.mac_finding(d) == [] and "not measured: felix's jobdesk ledger was not read" in ops.render_mac(d)[0]
+
+
+def test_felix_ci_mac_reads_the_task_rows_over_ssh_and_none_when_it_cannot(monkeypatch):
+    class Done:
+        returncode = 0
+        stdout = json.dumps(_ci(NOW)) + "\ntorn {\n"
+
+    seen = []
+    monkeypatch.setattr(ops.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or Done())
+    assert ops.felix_ci_mac() == [_ci(NOW)] and "ledger.jsonl" in seen[0][-1]
+    Done.returncode = 1  # grep found no row
+    Done.stdout = ""
+    assert ops.felix_ci_mac() == []
+    Done.returncode = 255  # ssh failed
+    assert ops.felix_ci_mac() is None
