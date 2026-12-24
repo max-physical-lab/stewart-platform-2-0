@@ -125,7 +125,7 @@ def test_a_push_off_the_path_that_gave_too_little_makes_the_run_void():
 
 
 def test_a_ball_at_the_rail_on_a_path_is_told_with_what_the_path_asked_last():
-    for test, words in ((KICKED, "after push 1, of 150 mm/s"), (HANDLED["stop"], "after its path began to change for the 1. time")):
+    for test, words in ((KICKED, "after push 1, of 150 mm/s"), (HANDLED["stop"], "after change 1 of its path began")):
         p = program(test, 0)
         assert p.path is not None
         first = (p.path.kicks or p.path.changes)[0].at

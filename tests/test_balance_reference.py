@@ -340,7 +340,8 @@ def test_a_paths_check_by_the_law_is_against_its_own_limits():
         with pytest.raises(Infeasible, match=match):
             law.check_path(bad, reach=100.0)
     law.shape(15.0, 100.0)
-    law.check_path(of(), reach=100.0)  # (more than it may turn the plate: it keeps to its rate, and the ball falls behind)
+    # past its rate, not refused: the plate keeps to it, and the ball falls behind
+    law.check_path(of(), reach=100.0)
 
 
 def test_the_law_is_led_by_one_way_and_following_has_no_switch():

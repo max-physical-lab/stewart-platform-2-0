@@ -213,7 +213,7 @@ def asks(p: Path) -> dict[str, float]:
     t = np.arange(0.0, p.duration + GRID_S, GRID_S)
     r, v, a = p.at(t)
     of = {"reach": r, "speed": v, "accel": a, "jerk": np.gradient(a, GRID_S, axis=0)}
-    return {name: float(np.hypot(*x.T).max()) for name, x in of.items()}
+    return {name: float(np.hypot(x[:, 0], x[:, 1]).max()) for name, x in of.items()}
 
 
 def check(p: Path, a_cap: float, reach: float) -> None:

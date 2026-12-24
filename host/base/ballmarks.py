@@ -187,7 +187,9 @@ def last_order(p: Program, at: float) -> dict[str, Any]:
     if path is not None and path.changes:
         due = [(c.at - c.over / 2, {"change": n}) for n, c in enumerate(path.changes, 1)]
     elif p.pushes or kicks:
-        due = [(t, {"push": n, "asked_mm_s": round(math.hypot(x, y))}) for n, (t, x, y) in enumerate(p.pushes or kicks, 1)]
+        due = [
+            (t, {"push": n, "asked_mm_s": round(math.hypot(x, y))}) for n, (t, x, y) in enumerate(p.pushes or kicks, 1)
+        ]
     else:
         points = [CENTRE, *((x, y) for _, x, y in p.targets)]
         due = [
@@ -203,7 +205,7 @@ def ordered(f: dict[str, Any]) -> str:
     if "push" in f:
         return f"{f['told_s']:g} s after push {f['push']}, of {f['asked_mm_s']} mm/s"
     if "change" in f:
-        return f"{f['told_s']:g} s after its path began to change for the {f['change']}. time"
+        return f"{f['told_s']:g} s after change {f['change']} of its path began"
     return f"{f['told_s']:g} s after point {f['point']} was told, {f['step_mm']:g} mm from the one before"
 
 
