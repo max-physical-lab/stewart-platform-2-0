@@ -320,8 +320,6 @@ rc8-sense cmd cloud/calm-view rc8-sense export SP2_NO_JOBDESK="cloud session: no
 rc6-odd0 cmd cloud/rcalm1-tools4 rc6-odd0 sh review-scripts/rcalm1/run.sh odd 1 3
 rc6-odd1 cmd cloud/rcalm1-tools4 rc6-odd1 sh review-scripts/rcalm1/run.sh odd 4 6
 rc6-odd2 cmd cloud/rcalm1-tools4 rc6-odd2 sh review-scripts/rcalm1/run.sh odd 7 9
-tc-lint-1 cmd train-camera tc-lint-1 npm run lint
-tc-types-1 cmd train-camera tc-types-1 uv run ruff format --diff . ; uv run basedpyright 2>&1 | tail -40
 crp2-quick0 cmd cloud/cr-prio2 crp2-quick0 sh review-scripts/crp/run.sh quick 0/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp2-quick1 cmd cloud/cr-prio2 crp2-quick1 sh review-scripts/crp/run.sh quick 1/2 > $OUT/out.txt 2>&1; r=$?; tail -90 $OUT/out.txt; exit $r
 crp2-timers cmd cloud/cr-prio2 crp2-timers sh review-scripts/crp/run.sh timers > $OUT/out.txt 2>&1; r=$?; tail -60 $OUT/out.txt; exit $r
