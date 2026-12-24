@@ -1,0 +1,61 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+lint: ruff-format ok (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (10 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: regression ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 298B  cpu 24s  writing  (idle 0s)
+[lint] 1/1 sh tools/lint.sh  60s  out 298B  cpu 24s  silent, idle  (idle 30s)
+[lint] 1/1 sh tools/lint.sh  90s  out 298B  cpu 48s  silent, busy  (idle 0s)
+lint: basedpyright ok (22 s)
+lint: vulture ok (8 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......F................................................................ [ 21%]
+........................................................................ [ 42%]
+........................................................................ [ 63%]
+........................................................................ [ 84%]
+......................................................                   [100%]
+=================================== FAILURES ===================================
+________________________ test_module_sizes_only_shrink _________________________
+
+    def test_module_sizes_only_shrink() -> None:
+        """Rule 2's ratchet: no module is newly over its limit (400 AST statements for .py, 500 code lines otherwise),
+        none grows past its baseline count, and a baselined counting that lowered (or a module that dropped under the
+        limit, or vanished) fails until its baseline entry follows the code down. Success prints nothing."""
+        suffixes = (".py", ".js", ".mjs", ".c", ".h", ".rs", ".sh")
+        files = tracked(*suffixes)
+        assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), (
+            "git ls-files found no file of some kind"
+        )
+        over = {f: size for f in files if (size := _module_size(f))[0] > size[1]}
+        baseline = json.loads(SIZE_BASELINE.read_text())
+        grew, shrank, stale = _size_ratchet(over, baseline)
+>       assert not grew, "large modules (split by responsibility, rule 2; never a class into mixins to fit): " + "; ".join(
+            grew
+        )
+E       AssertionError: large modules (split by responsibility, rule 2; never a class into mixins to fit): tests/test_idlepark.py (416>400, baseline none): split by responsibility (rule 2)
+E       assert not ['tests/test_idlepark.py (416>400, baseline none): split by responsibility (rule 2)']
+
+tests/test_repo_rules.py:99: AssertionError
+============================ missing build products ============================
+/tmp/tmp.UXivfuuVmj/no-assets lacks rig.json, stewart.xml, motion_space.json, servo.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_module_sizes_only_shrink - AssertionErr...
+1 failed, 341 passed in 60.26s (0:01:00)
+lint: rules FAILED (62 s)
+lint: write-guard ok (7 s)
+lint: hub-imports ok (2 s)
+lint: real-imports ok (3 s)
+lint: failed: rules (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 94s  (01-sh-tools-lint-sh.log)
