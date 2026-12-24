@@ -1,7 +1,7 @@
 """The camera of a trial that takes another's place (#1955, #1970): the served machine's own start and the end of the run before it
 (host/served/realmodes.py `start`, host/served/realhold.py `make_way`, `watch`) over a real lazy subscription to a fake camd, with the hub's tick
-(host/served/realsensor.py `poll_sensor`) and its watchdog running meanwhile. The subscription alone: tests/test_camera_hold.py; what ends when a
-run is replaced: tests/test_run_replaced.py."""
+(host/served/realsensor.py `poll_sensor`) and its watchdog running meanwhile. The subscription alone: tests/test_camera_hold.py; one that breaks:
+tests/test_camera_lost.py; what ends when a run is replaced: tests/test_run_replaced.py."""
 
 from __future__ import annotations
 
@@ -18,7 +18,8 @@ from host.served.realsensor import RealSensor
 from host.session import automodes, modegate
 from host.session.host import Hold, Host
 from host.session.modegate import Snapshot
-from tests.test_camera_hold import Balancing, Camd, lazy, until
+from tests.test_camera_hold import Camd, lazy, until
+from tests.test_camera_lost import Balancing
 from tests.test_run_replaced import Served
 
 WHY = "camd closed the socket"
