@@ -1,3 +1,6 @@
+tb-lint6 cmd train-balance tb-lint6 npm run lint
+tb-r1 cmd train-balance tb-r1 uv run python -m source.cloudgreen run train-balance --shard 1/2 --base 42d4e56c4
+tb-r2 cmd train-balance tb-r2 uv run python -m source.cloudgreen run train-balance --shard 2/2 --base 42d4e56c4
 path-cliF cmd cloud/mode-path-check path-cliF TESTS=F1 sh review-scripts/path/f1cli.sh $OUT
 path-cliL cmd cloud/path-ladder-check path-cliL TESTS="F18 F1 F10 F12" sh review-scripts/ladder/f1cli.sh $OUT
 path-cli cmd cloud/mode-path-check path-cli sh review-scripts/path/f1cli.sh $OUT; sh review-scripts/path/red.sh $OUT
