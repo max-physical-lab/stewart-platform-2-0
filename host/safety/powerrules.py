@@ -58,7 +58,9 @@ class View:
     qok: int = QOK_ALL
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
-    crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
+    crank_speed: float | None = (
+        None  # rad/s, the fastest crank of the reads (powerview.fastest_crank; inf: a leg read once, its speed not known yet); None: no reads
+    )
     unread: tuple[
         int, ...
     ] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)

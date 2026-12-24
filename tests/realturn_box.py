@@ -17,6 +17,7 @@ from host.served import realreprobe
 from host.served.realpowerup import FAST_PERIOD, PERIOD
 from host.served.realreprobe import Waiting
 from host.served.realturn import Turns
+from host.session.host import Reading
 from kin.crank import ZERO, CrankIK
 from space.scene import home_pose
 from space.trajectory import place
@@ -105,7 +106,7 @@ class Rig:
             clock=PlantClock(m),
             machine=m,
             host=SimpleNamespace(
-                enc=SimpleNamespace(qd=np.zeros(6)),
+                enc=Reading(*np.zeros((3, 6))),
                 t=0.0,
                 camera=camera,
                 ik=SimpleNamespace(

@@ -7,10 +7,11 @@ import dataclasses
 import numpy as np
 import pytest
 
-from host.session import machsel
+from host.session import machsel, ready
+from host.session.host import Reading
 from tests.emufix import SCALE, cold_fixture, powered
 from host.served import realsession
-from host.base.linkvocab import LinkError
+from host.base.linkvocab import LinkError, Status
 from host.served.realsession import Session
 
 
@@ -80,6 +81,18 @@ def test_a_first_status_that_is_not_ready_makes_open_wait(gated):
         assert _valid(s.status())
     finally:
         s.close()
+
+
+def test_a_platform_read_once_is_not_ready_until_its_second_read_says_it_stands():
+    """#1924: the rate of a first read was filled in as zero, so the start check found a moving platform at rest."""
+    q, t = np.zeros(6), np.ones(6)
+    st = Status(t, q, state="stopped")
+    once = Reading.first(t, q)
+    (why,) = ready.missing(st, once, None)
+    assert "at rest" in why and "read twice" in why
+    assert ready.missing(st, once.update(Status(t + 0.01, q)), None) == []
+    (why,) = ready.missing(st, once.update(Status(t + 0.01, q + 0.001)), None)
+    assert "it is moving" in why
 
 
 def test_open_names_the_legs_that_never_read(gated):
