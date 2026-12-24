@@ -244,6 +244,15 @@ def test_a_trial_that_fails_to_install_lets_the_camera_go(monkeypatch):
     assert cam.events.count("release") == 1 and live.trials.camera is None
 
 
+def test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera(monkeypatch):
+    """The command is refused and the trial it installed balances on: without its camera it would do so blind, with no loss to end it."""
+    live, cam = _with_camera(monkeypatch)
+    live.session.log.add = _refuse("the disk is full")
+    with pytest.raises(ValueError, match="the disk is full"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.session.host.mode is not None and live.trials.camera is not None and "release" not in cam.events
+
+
 def test_a_session_without_a_camera_holds_none(monkeypatch):
     live, worker = balance_live(monkeypatch, [])
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
