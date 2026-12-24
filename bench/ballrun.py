@@ -166,6 +166,12 @@ def targets(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [e for e in events if e.get("type") == "log" and e.get("what") == "target"]
 
 
+def pushed(events: list[dict[str, Any]]) -> list[tuple[float, float]]:
+    """The pushes a ball test made [(host s, the speed asked, mm/s)] (host/served/realmodes.py)."""
+    rows = [e for e in events if e.get("type") == "log" and e.get("what") == "push"]
+    return [(float(e["t"]), math.hypot(e["fields"]["vx"], e["fields"]["vy"])) for e in rows]
+
+
 def ended_at(events: list[dict[str, Any]]) -> float | None:
     """When the ending Balance took the ball home to leave it there (host/served/realhold.py `put_down`; None: it was not, or an older tape)."""
     return next((float(e["t"]) for e in events if e.get("type") == "log" and e.get("what") == "put_down"), None)
@@ -183,6 +189,7 @@ def judged(kept: dict[str, Any], t: np.ndarray, xy: np.ndarray) -> dict[str, Any
         hub["secs"],
         started=began,
         ended=kept["ended"],
+        pushed=kept.get("pushed", ()),  # (a tape from before mode H has none)
         plate=kept["plate"],
         cap_deg=kept["cap_deg"],
     )
@@ -384,13 +391,15 @@ def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> B
 
 
 class Samples(NamedTuple):
-    """A run's ball frames as its figures and video take them: times (host s), the ball and where it was to be (mm, plate), poses, pixels."""
+    """A run's ball frames as its figures and video take them: times (host s), the ball and where it was to be (mm, plate), poses, pixels, and the pushes
+    the machine made itself [(host s, mm/s)]."""
 
     t: np.ndarray
     xy: np.ndarray
     goals: np.ndarray
     pose: np.ndarray
     pixels: list
+    pushed: list[tuple[float, float]]
 
 
 def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tuple[ballplots.Run, Samples]:
@@ -413,13 +422,15 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     doc["outside_s"] = episodes(kicks)
     for p in doc["pushes"]:
         p["outside"] = bool(((kicks > p["t_s"] - 0.5) & (kicks < p["t_s"] + 0.3)).any())
-    if marks:
+    throws = pushed(read.document.events)
+    # (a point the ball is thrown through is none it is to stop at: the test's own marks read those)
+    if marks and not throws:
         ran = t < (math.inf if read.end is None else read.end)
         doc["steps"] = goal_steps(t[ran], xy[ran], marks, kicks)
     add_stalls(doc, read.document.events, t)
     pixels = [run.frame_px[i] for i in read.keep]
     return ballplots.Run(read.file.name.split(".")[0], float(t[0]), ts, r, doc, line), Samples(
-        t, xy, goals, pose, pixels
+        t, xy, goals, pose, pixels, throws
     )
 
 
@@ -490,10 +501,10 @@ def main(argv: list[str] | None = None) -> None:
 def write_run(run: ballplots.Run, data: Samples, out: Path, video: Path | None) -> None:
     """One run's summary.json, its figures (what was asked and what the ball did; the distance between them) and, when camd's video of it is there, the
     annotated video."""
-    t, xy, goals, pose, pixels = data
+    t, xy, goals, pose, pixels, throws = data
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(run.doc, indent=1) + "\n")
-    ballplots.asked(t, xy, goals, out / "asked.png")
+    ballplots.asked(t, xy, goals, throws, out / "asked.png")
     ballplots.distance(t, np.hypot(*(xy - goals).T), _tilt(pose), run.doc, out / "distance.png", run.lag)
     video = video or paths.board_dir() / camd_name(run.name)
     if (video / "video.avi").exists():

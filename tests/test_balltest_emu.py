@@ -1,4 +1,4 @@
-"""A ball test through the real host on the emulator (`mode balance --test`): the host plays the program, judges it, and the tape read back says the same;
+"""A ball test through the real host on the emulator (`mode balance --test`): the host plays the program, points and pushes, judges it, and the tape read back says the same;
 and a Balance whose page leaves in the middle puts the ball down before it lets go of the plate (#1923)."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from tests import built
 from tests.realws import emu_server, run, until
 from tests.test_real_client import client_url, enable_when_allowed, off_loop
 
-SHORT_S = 8.0  # s: two points of G1 (a run at the emulator's quarter speed, not a level's verdict)
+SHORT_S = 8.0  # s: two points of G1, one push of H (a run at the emulator's quarter speed, not a level's verdict)
 
 
 @pytest.fixture(autouse=True)
@@ -77,6 +77,31 @@ def test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same():
     read = ballrun.analyse(str(file), cam, rig, BALLS["tennis"].radius * 1000)[0].doc
     assert read["test"]["ok"] and read["test"]["hub_said"] == "G1 seed 4: passed", read["test"]
     assert read["steps"]["n"] == len(p.targets) == 2, "going home at the end is no step"
+
+
+def test_the_host_pushes_the_ball_itself_and_the_tape_has_the_push():
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            cl = await on_the_plate(c, live)
+            try:
+                out: dict[str, Any] = await off_loop(
+                    run_trial, cl, {"type": "mode", "mode": "balance", "test": "H2", "seed": 1, "record": "push"}, 60.0
+                )
+                r, speed = await left(live)
+                assert r <= 2 * REST_MM and speed < 1.0
+            finally:
+                await off_loop(cl.close)
+        got = out["trial"]["test"]
+        assert out["trial"]["ended"] == "done" and got["said"] == "H2 seed 1: passed", out["trial"]
+
+    run(go(), 500)
+    file, rig, cam = inputs.of("push")
+    ((when, vx, vy),) = program("H2", 1).pushes
+    read, data = ballrun.analyse(str(file), cam, rig, BALLS["tennis"].radius * 1000)
+    (one,) = read.doc["test"]["pushes"]
+    assert read.doc["test"]["ok"] and one["at_s"] == pytest.approx(when, abs=0.6) and 75 <= one["mm_s"] <= 150, one
+    ((_, speed),) = data.pushed
+    assert speed == pytest.approx(math.hypot(vx, vy)) and "steps" not in read.doc
 
 
 def test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest():

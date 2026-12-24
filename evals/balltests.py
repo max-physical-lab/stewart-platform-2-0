@@ -120,7 +120,8 @@ def raw(p: balltests.Program, log: dict[str, Any], meta: dict[str, Any]) -> dict
         return None
     w = (log["t"] >= t0) & (log["t"] <= t0 + p.secs)
     cut = {k: log[k][w] for k in ("t", "pos", "cmd")}
-    marks = [(t0 + t, x, y) for t, x, y in p.targets]
+    # (from a push on the ball is to be at CENTRE; one not made left the target where it was)
+    marks = sorted([(t0 + t, x, y) for t, x, y in p.targets] + [(t, *balltests.CENTRE) for t, _, _ in log["pushed"]])
     edge = float(rig_of()["platform"]["radius"])
     return from_log(cut, marks, goal0=balltests.CENTRE, cap_deg=log["cone"], edge_mm=edge, meta=meta).to_dict()
 
@@ -135,7 +136,13 @@ def verdict(p: balltests.Program, log: dict[str, Any]) -> Verdict:
     played = (t >= 0) & (t <= p.secs)
     asked, home = cmd[played, 3:5], cmd[0, 3:5]
     plate = np.column_stack([t[played], np.hypot(*(asked - home).T), np.hypot(*(asked - pose[played, 3:5]).T)])
-    how: dict[str, Any] = {"started": t0 is not None, "plate": plate, "cap_deg": round(log["cone"], 1)}
+    pushed = [(at - base, vx, vy) for at, vx, vy in log["pushed"]]
+    how: dict[str, Any] = {
+        "started": t0 is not None,
+        "pushed": pushed,
+        "plate": plate,
+        "cap_deg": round(log["cone"], 1),
+    }
     secs = p.secs if t0 is not None else balltests.START_S
     v = judge(p, seen, secs, **how)
     true = np.column_stack([t[played], log["pos"][played]])

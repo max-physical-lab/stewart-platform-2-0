@@ -154,7 +154,14 @@ class _Played:
     def __init__(self, trial: Trial, p: Plant, case: dict):
         self.trial, self.p, self.secs = trial, p, case["program"].secs
         self.due, self.began, self.level = p.t + START_S, None, None  # (s of the plant's clock)
-        trial.mode.play = Play(case["program"], trial.policy, self.start, lambda x, y: None)  # pyright: ignore[reportArgumentType] - a Balancer
+        self.pushed: list[tuple[float, float, float]] = []  # (s of the plant's clock, the push asked)
+        trial.mode.play = Play(
+            case["program"],
+            trial.policy,  # pyright: ignore[reportArgumentType] - a Balancer
+            self.start,
+            lambda x, y: None,
+            lambda t, v: self.pushed.append((t, *v)),
+        )
 
     @property
     def longest(self) -> float:
@@ -172,12 +179,14 @@ class _Played:
 
 
 def _flown(trial: Trial, p: Plant, case: dict, t0: float, duration: float) -> dict:
-    """The log of the staged case; a test's also has when its program `began` and when its plate was `level` after it (s from t0; None: never)."""
+    """The log of the staged case; a test's also has when its program `began` and when its plate was `level` after it (s from t0; None: never), and
+    the pushes made in it (`pushed`: s from t0, mm/s)."""
     if case["kind"] != "test":
         return trial.run(case.get("duration", duration))
     played = _Played(trial, p, case)
     log = trial.run(played.longest, until=played)
     log["began"], log["level"] = (None if at is None else at - t0 for at in (played.began, played.level))
+    log["pushed"] = [(t - t0, vx, vy) for t, vx, vy in played.pushed]
     return log
 
 
