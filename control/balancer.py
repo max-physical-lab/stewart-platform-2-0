@@ -37,7 +37,9 @@ where a ball put on it stays, at up to `level` deg/s.
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
 (set_path, control/reference.py). Each says where the ball is to be, r(τ), with its speed ṙ and acceleration r̈: e = p − r(τ), and the velocity is relative
 to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
-s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
+s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. The ball's resistance to rolling (`roll`, as the
+filter learnt it) turns with its motion, so on the way it is not taken as it is now, in b, but as it will be, off r̈ at each of those times. At its end the
+ball rests on the target, a path's own end point.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -56,6 +58,7 @@ from numpy.typing import ArrayLike, NDArray
 from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
+from control.estimator import resistance
 from control.feasible import crank_limits
 from control.pointplan import PointPlan, onward, plan, throw
 from control.reference import Path, check
@@ -115,18 +118,19 @@ KF_TUNABLE = (
     "accel",
     "bias_walk",
     "bias_max",
+    "roll_max",
     "adapt_scale",
 )  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
 
 def trial_overrides(text: str) -> dict[str, float]:
     """A trial's `ctl` ('k=v,…') as overrides of ControlSpec (TUNABLE) and KFSpec (KF_TUNABLE). ValueError: not one of those,
-    or not a positive number (rest and rest_lean may be 0: off; share is below 1)."""
+    or not a positive number (rest, rest_lean, plan and roll_max may be 0: off; share is below 1)."""
     out = overrides(text)
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
-        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan")))):
+        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan", "roll_max")))):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
         if k == "share" and not v < 1:
             raise ValueError(f"ctl share={v!r}: a fraction of the crank's budget, below 1")
@@ -314,9 +318,11 @@ class Balancer:
         b, r, rd, f0, f1, f2 = est["bias"], self.r, 0.0, 0.0, 0.0, 0.0
         self._way(t, est)
         if (way := self.way) is not None:
-            tau = t - self.way_t0
+            tau, roll = t - self.way_t0, est.get("roll", 0.0)
             r, rd = way.at(tau)[:2]
-            f0, f1, f2 = (way.at(tau + self.lag + n / self.omega)[2] for n in range(3))
+            ahead = (way.at(tau + self.lag + n / self.omega) for n in range(3))
+            f0, f1, f2 = (at[2] - resistance(at[1], roll) for at in ahead)
+            b = b - resistance(est["vel"], roll)
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
