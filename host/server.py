@@ -13,7 +13,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
 - /ws: the machine's session (host/served/reallive.py: the emulated machine's or the real one's), JSON both ways, speaking hwc/1
   (host/served/realframe.py). This process owns its link, never parks; every page sees the same machine, watches, and commands only
   after `claim` (host/served/realcmd.py; the lease: host/session/leasing.py); scripts are clients of it too;
-- /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/tools/inspect.py: the collision report, a joint turned alone, the heat field),
+- /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/tools/inspect.py: the collision report, a joint turned alone),
   answered by space/; the joints at a pose (host/rules/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/session/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/served/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index JSON; core/paths.py; a run is one bundle with its tape and manifest under the tapes dir: host/served/runbundle.py).

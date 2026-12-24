@@ -15,7 +15,7 @@ center)}; a near miss {kind, a, b, d mm, at (the gap's midpoint), pa, pb};
 contacts [{a, b, segs: flat xyz pairs}]. place: the world transform
 {R (row-major 9), t} of every part a finding names, by catalog id; a finding
 with a bearing carries its zone {leg, joint, center, dir, radial, axial} at
-the pose (the heat map leaves contact inside it uncolored). JSON has
+the pose (contact inside it is by design). JSON has
 no infinity: minClearance is null when nothing is within the margin.
 """
 
