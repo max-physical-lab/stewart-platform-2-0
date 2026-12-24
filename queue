@@ -1,3 +1,4 @@
+path-core6 cmd path-ladder path-core6 bad=0; export SP2_NO_JOBDESK=cloud; for f in test_balance_reference test_balltests test_balljudge test_ballplay test_ballrun test_ball_ladder test_pathlimits test_pointplan test_balltest_emu test_balance_ending_emu test_verbs test_balance_target test_repo_rules; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; rc=$?; echo "$f rc $rc $(tail -3 $OUT/$f.txt | tr "\n" " " | cut -c1-200)"; [ $rc = 0 ] || bad=1; done; exit $bad
 holdend-emu cmd proof/1228-holdend-emu holdend-emu git fetch -q origin train-1228-holdend:refs/remotes/origin/train-1228-holdend; sh review-scripts/holdend/emu.sh
 holdend-proof cmd proof/1228-holdend holdend-proof sh review-scripts/holdend/all.sh
 holdend-lint cmd train-1228-holdend holdend-lint git fetch -q origin 0970614214c671b0c6054216b55ed2bcd8111229; BASE=0970614214c671b0c6054216b55ed2bcd8111229 npm run lint
