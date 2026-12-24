@@ -1,3 +1,42 @@
+# Second look: `cloud/move-job` at 4aa5252a1 (the fixes for the findings below)
+
+## Verdict: ship, once the merge conflict with `main` is resolved
+
+`tests/test_rtrun_traj_refused.py` conflicts with `main` at 3cee10b0c. By the fix session's report both sides added a test at the same place: keep both, then rerun the affected tests on the merged code.
+
+| Finding below | State | Checked |
+|---|---|---|
+| 1. Swapped session leaves a job `running` | fixed | emulator: `ended`/`stale` with the reason, after `sim reset` and after `demote` |
+| 2. Release or `mode idle` during the intent's save | fixed | emulator: nothing sent in 8 of 8 trials, job `not_sent` |
+| 3. `not_found` hides an unread file | fixed | stub: the answer says the earlier rows were not read, and why |
+| 4. Two guard tests red | fixed | both pass |
+| 5. No reason in the outcome | fixed | emulator: stall trip, mute leg, reboot, motor power off, park. Read only: trajectory refused by the daemon |
+| 7. Outcomes lost | fixed | hub process ended by TERM mid-Move; stub: a row refused once by a full disk is saved with the next one, in order |
+| 9. One bad byte hides all history | fixed | stub |
+| 10. Smaller gaps | client `job`, docs and the `LIST_N` comment fixed; the rest is as it was | read; stub |
+| 6 and 8. Growth, shared state directory | left alone on purpose (fix session's report) | - |
+
+A Stop during a slow journal write still held in 6 ms, with nothing sent, in 4 of 4 trials.
+
+**New, both low:**
+- `host/served/jobs.py` `_save`: rows are written strictly in order, so a row that can never be written (not valid JSON) would refuse every later Move until the hub restarts. Ran (stub), forced; I found no real way to produce such a row. Leaving that one row out and logging it would close this.
+- `host/cal/calhist.py` `read_log`: a damaged line is now skipped without a word, so a lookup of the job it held says plain `not_found` (ran, stub). The count of skipped lines belongs in the answer.
+
+**Tests:**
+- Lint gate: every step passed.
+- Affected files without the emulator (485): 6063 passed, 8 failed. I found no failure caused by the fixes.
+  - Six also fail without this branch: `test_agentbench_coverage`, `test_client_runs`, `test_delivery_version`, `test_deploy_scripts`, `test_g474c_app` (2).
+  - `test_park_hub` is unstable: 3 of 6 runs failed on the `main` this branch is based on (cffc29e08).
+  - `test_move_verdict` failed 2 of 30 runs here and 0 of 28 there, at the first Enable ("the platform is moving"), before any Move exists and on a path the fixes do not touch. Probably chance; not proven.
+- Acceptance tests and the branch's own emulator tests, without root's file override: 13 passed, 1 failed. `test_move_jobs_emu.py` sends its second Move while the plate still settles, a race the mutants review describes (its finding 9).
+- 54 other affected emulator files: not rerun here. The fix session reports that it ran all its affected files.
+
+**Still worth doing:** the mutants review asks for tests of Stop, Release and the watchdog with a slow or failing journal, and of a park's intent. Judging by the names of the added tests, most of these are still missing.
+
+**Not checked:** real hardware, macOS disks, a real USB unplug.
+
+---
+
 # Review of `move-job` (6d9c5f8e1, 972961dc0), base 3071d8a7c
 
 Independent, hostile read of the Move-job journal and the `job` verb. Nothing on the branch was changed. Line numbers are at 972961dc0.
