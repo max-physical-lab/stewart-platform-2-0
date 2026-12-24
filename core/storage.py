@@ -7,7 +7,7 @@ backup.retain) moves a file from the state dir to the offload disk and keeps its
     storage.resolve(rel) -> a readable Path (the local file, else the offload copy), or FileNotFoundError saying why not
 
 `where` is derived from the disks, never stored (a stored column drifts the day a file moves): local | both | offload | offline (the ledger says it
-was moved, the drive is not mounted) | missing. The hash comes from the ledger (RETAINED.sha256, the old links/ARCHIVED.sha256) or, for a file
+was moved, the drive is not mounted) | missing. A copy answers up to the time in its COMPLETE_TO (`complete_to`, `not_held`). The hash comes from the ledger (RETAINED.sha256, the old links/ARCHIVED.sha256) or, for a file
 still here, MANIFEST.sha256. Analyses read through `resolve`, so a move never breaks one. stdlib only; reads, never writes or hashes a big file."""
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import os
 import subprocess
 import threading
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from fnmatch import fnmatch
 from functools import lru_cache
 from pathlib import Path
@@ -57,10 +58,39 @@ def offload_of(state: Path) -> Path | None:
     dest, table = offload_root(), paths.endpoints()
     if dest is None:
         return None
-    root = state.parent if state.name in {s.get("state_subdir") for s in table["services"].values()} else state
+    root = _whole(state)
     if not os.environ.get("SP2_BACKUP_DEST") and root.resolve() != Path(table["state_dir"]).expanduser().resolve():
         return None
     return dest / state.relative_to(root)
+
+
+def _whole(folder: Path) -> Path:
+    """The state root, or the copy of one, that `folder` is a service's own part of; `folder` itself when it is none's."""
+    parts = {s.get("state_subdir") for s in paths.endpoints()["services"].values()}
+    return folder.parent if folder.name in parts else folder
+
+
+UTC_FORM = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def complete_to(copy: Path) -> datetime | None:
+    """Up to when `copy` lacks nothing: the time hwc's backup ends a whole copy with. A file closed before it is there (but run/ and *.part, which
+    no copy holds); of a later one the copy cannot know. None: it does not say."""
+    try:
+        text = (_whole(copy) / "COMPLETE_TO").read_text(encoding="utf-8")
+        return datetime.strptime(text.strip(), UTC_FORM).replace(tzinfo=UTC)
+    except (OSError, ValueError):
+        return None
+
+
+def not_held(copy: Path, since: float | None = None) -> str:
+    """What it says of a record that `copy` does not hold. `since`: the record ended no earlier (epoch s), when that is known."""
+    to = complete_to(copy)
+    if to is None:
+        return f"the copy {copy} does not say up to when it is complete"
+    if since is not None and since >= to.timestamp():
+        return f"the copy {copy} does not know: it is complete to {to:{UTC_FORM}}"
+    return f"not in the copy {copy}: it is complete to {to:{UTC_FORM}}, unknown after"
 
 
 def _hashes(state: Path, offload: Path | None) -> dict[str, str]:
@@ -128,6 +158,8 @@ def _offload_copy(there: Path) -> tuple[Path, Literal["gzip"] | None] | None:
 
 def resolve(rel: str, state: Path | None = None, offload: Path | None = None) -> Path:
     """A path to open for `rel`: the local file, else the offload copy. FileNotFoundError names what is wrong and what to do."""
+    state = state or paths.state_dir()
+    offload = offload if offload is not None else offload_of(state)
     loc = locate(rel, state, offload)
     if loc.path is not None:
         return loc.path
@@ -139,8 +171,15 @@ def resolve(rel: str, state: Path | None = None, offload: Path | None = None) ->
         raise FileNotFoundError(
             f"{rel} is a record the ledger knows (sha256 {loc.sha256}), but neither the state dir nor the offload disk holds it: fetch it from the backup mirror"
         )
+    # (a state dir with the mark came back from a copy)
+    copies = ([state] if complete_to(state) else []) + ([offload] if offload is not None and offload.is_dir() else [])
     raise FileNotFoundError(
-        f"{rel} is not under the state dir or on the offload disk, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')"
+        "; ".join(
+            [
+                f"{rel} is not under the state dir or on the offload disk, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')",
+                *map(not_held, copies),
+            ]
+        )
     )
 
 
