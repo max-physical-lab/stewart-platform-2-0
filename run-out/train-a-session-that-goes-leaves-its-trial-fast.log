@@ -1,0 +1,22 @@
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+.............F
+=================================== FAILURES ===================================
+___________________ test_a_session_that_goes_ends_its_trial ____________________
+
+served = <test_run_replaced.Served object at 0x7f15d814b920>
+
+    def test_a_session_that_goes_ends_its_trial(served):
+        served.trial("one")
+        realhold.close(served.live)
+>       assert served.ends == [("one", "verdict", "closed"), ("one", "tape", "closed")]
+E       AssertionError: assert [] == [('one', 'ver...e', 'closed')]
+E         
+E         Right contains 2 more items, first extra item: ('one', 'verdict', 'closed')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:260: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_session_that_goes_ends_its_trial - ...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 157 passed, 1 deselected in 14.49s
