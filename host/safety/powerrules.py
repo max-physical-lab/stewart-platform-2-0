@@ -126,7 +126,7 @@ WORDS = {  # code -> the few plain words the pages show for a refusal drawn from
 HELD_HINTS = {
     "turn_doubt": "fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera. `cal recalibrate` does both and goes home.",
     "rotation_alarm": "`cal dismiss` if the machine itself was turned or bumped (nothing moves, no zero is written); otherwise a crank slipped: `cal recalibrate`.",
-    "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
+    "cal_pending": "restart the server: its open reconciles the journal (host/calrun/reconcile.py; still held: the log says why it could not)",
 }
 
 

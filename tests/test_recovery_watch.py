@@ -8,7 +8,7 @@ from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
 def test_watchdog_holds_recovery_when_camera_coverage_is_lost():
-    machine = resting_machine(admits_turns_proven=True, turns_proven=True, turns_epoch=2)
+    machine = resting_machine(turns_proven=True, turns_epoch=2)
 
     def end_proof():
         machine.turns_proven = False

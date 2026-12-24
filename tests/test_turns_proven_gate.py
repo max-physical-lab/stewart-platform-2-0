@@ -1,11 +1,10 @@
-"""The turns-proven state (host/rules/zeros.py, #1030) on the rtcore machine: a camera still at rest that puts every leg under SAFE_DEG proves the
-whole turns, not the fraction. While the zeros stay doubted it admits Enable and a move home at the speed cap, and nothing else. It ends on a
+"""The turns-proven state (host/rules/zeros.py, #1030) on the rtcore machine: a camera still at rest away from home sets every leg's whole turn,
+not its fraction. While the zeros stay doubted it admits Enable and a move home at the speed cap, and nothing else. It ends on a
 trip, a relabel under drive, an observed power or link loss, a zero commit, a motion outside the allow-list at rest with no recovery move
 installed (zerogate.check_blocker: while one runs the motion is still refused, but the proof is not ended, or the running move's epoch would
 be voided mid-move), every power command but Enable (RtMachine.power, RtMachine.motor_power), a new origin or calibration
-(RtMachine.origin, RtMachine.set_calib), and every zero check that runs (zerocheck.run, under the same blocker). The Python machine never
-takes it (test_the_python_machine_never_takes_the_state); no other test here
-depends on it. Each test names the line its mutant breaks."""
+(RtMachine.origin, RtMachine.set_calib), and every zero check that runs (zerocheck.run, under the same blocker). Each test names the line its
+mutant breaks."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ from host.safety.lastpose import Keeper
 from host.session import scriptverb, streamverb
 from tests.doubtrecorder import DoubtRecorder
 from tests.livestub import host_stub, live_stub, session_stub
-from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
 from tests.rtstub import rt_machine
 
@@ -148,19 +146,15 @@ def test_the_rt_machine_ends_the_state_on_power_commands_but_not_on_enable_or_a_
         m.power("enable")
 
 
-def test_the_python_machine_never_takes_the_state():
-    """The Python machine (frozen; the cut deletes it) carries neither turns-proven field, so the state is never read on it, whatever its zeros
-    say; a machine that carries the state but does not admit Enable under it is no different. Mutant: proven() without the capability (the
-    Python machine takes the state)."""
-    m = MachineStub()
-    m.zeros_unverified = DOUBT
-    m.zeros_injected = None
-    assert zeros.trust_of(m) is zeros.ZeroTrust.UNCONFIRMED
+def test_doubted_zeros_are_whole_turns_only_on_a_machine_that_carries_a_camera_proof():
+    """A machine with no turns-proven field (the simulated one, host/emu/cmachine.py) and an rtcore machine with no proof are both unconfirmed.
+    Mutants: trust_of without the TurnsProvenHolder check (AttributeError); without reading turns_proven."""
+    bare = cast(Any, SimpleNamespace(zeros_unverified=DOUBT, zeros_injected=None))
+    assert zeros.trust_of(bare) is zeros.ZeroTrust.UNCONFIRMED
     rt = _doubted()
-    rt.admits_turns_proven = False
-    assert zeros.trust_of(rt) is zeros.ZeroTrust.UNCONFIRMED
-    rt.admits_turns_proven = True
     assert zeros.trust_of(rt) is zeros.ZeroTrust.WHOLE_TURNS
+    rt.turns_proven = False
+    assert zeros.trust_of(rt) is zeros.ZeroTrust.UNCONFIRMED
 
 
 def test_a_motion_outside_the_allow_list_ends_the_state_and_a_move_home_is_held_to_the_cap():

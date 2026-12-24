@@ -140,8 +140,8 @@ class Keeper:
         self._power: tuple[str, int] | None = (
             None  # (state, qok) at the last pass: an observed power loss ends the turns-proven state
         )
-        # Only a machine that carries the turns-proven state has its power watched. The Python machine and the emulator keep one STATUS a
-        # pass exactly as before the state: a watch there would be a second emulator STATUS per pass (its qok is a STATUS of its own).
+        # Only a machine that carries the turns-proven state has its power watched: the simulated one (host/emu/cmachine.py) carries none, and a
+        # watch there would be a second STATUS per pass (its qok is a STATUS of its own).
         self._carries_state: bool = isinstance(machine, TurnsProvenHolder)
         self.doubted: tuple[
             int, ...
