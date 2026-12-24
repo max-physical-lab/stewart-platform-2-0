@@ -1,0 +1,26 @@
+diff --git a/host/served/realsessionrec.py b/host/served/realsessionrec.py
+index 97f2c9640..1901c2500 100644
+--- a/host/served/realsessionrec.py
++++ b/host/served/realsessionrec.py
+@@ -80,7 +80,7 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None)
+     s = live.session
+     if live.absent:
+         raise ValueError("rec start: no device is plugged in: there is nothing to record")
+-    name = name or _free_name(live, "session")
++    name = name or realrecord.stamp_name(str(live.spec), "session")
+     label = label or f"{live.spec} machine: session"
+     meta = {"kind": "session", "machine": str(live.spec), **(owner or {})}
+     rec = realrecord.ServedRecording(name, label, meta, taken=live.recs.names())
+diff --git a/host/served/routinerun.py b/host/served/routinerun.py
+index 605af53bc..15bcb1071 100644
+--- a/host/served/routinerun.py
++++ b/host/served/routinerun.py
+@@ -94,7 +94,7 @@ def run_name(routine: str, now: float | None = None, taken: Collection[str] = fr
+     base = f"{routine}-{time.strftime('%m%d%H%M%S', time.localtime(now))}"
+     n = 1
+     name = base
+-    while name in taken or runbundle.tape_file(name).exists() or realrecord.doc_path(name).exists():
++    while runbundle.tape_file(name).exists() or realrecord.doc_path(name).exists():
+         n += 1
+         name = f"{base}-{n}"
+     return name
