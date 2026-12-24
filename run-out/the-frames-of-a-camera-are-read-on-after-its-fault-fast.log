@@ -1,0 +1,22 @@
+.................................................................F
+=================================== FAILURES ===================================
+_________ test_a_read_that_raises_is_the_fault_kept_and_not_read_again _________
+
+    def test_a_read_that_raises_is_the_fault_kept_and_not_read_again():
+        f = Fake(raises=OSError("camera unplugged"))
+        s = RealSensor(f, NO_CAM, ManualClock())
+        assert s.poll() == [] and s.state == "dead"
+        assert s.fault == "OSError: camera unplugged"
+        f.raises = None
+        f.frames = ["late"]
+>       assert s.poll() == [] and f.calls == 1 and s.fault == "OSError: camera unplugged"
+E       AssertionError: assert (['late'] == []
+E         
+E         Left contains one more item: 'late'
+E         Use -v to get more diff)
+
+tests/test_realsensor.py:68: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_realsensor.py::test_a_read_that_raises_is_the_fault_kept_and_not_read_again
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 65 passed, 1 deselected in 7.97s

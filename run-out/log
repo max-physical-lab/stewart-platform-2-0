@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+  CONTROL | fast: survived | emu: survived | mine: KILLED by 'ests/test_camera_train.py'
+  the same loss is said at each tick | fast: KILLED by 'tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one'
+  the frames of a camera are read on after its fault | fast: KILLED by 'tests/test_realsensor.py::test_a_read_that_raises_is_the_fault_kept_and_not_read_again'
+  a new connection is live before its first frame (both) | fast: KILLED by 'tests/test_camera_lost.py::test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot'
+  the verdict does not say why the camera stopped | fast: KILLED by 'tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]'
+  the readiness takes a dead camera for one that can be opened | fast: KILLED by 'tests/test_modegate.py::test_every_code_a_document_carries_is_in_the_table'
