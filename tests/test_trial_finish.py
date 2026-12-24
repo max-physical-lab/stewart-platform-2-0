@@ -15,6 +15,7 @@ import pytest
 from control.balltests import START_S, program
 from host.safety.trialmeter import Meter, Trial
 from host.served import realmodes, reallive, seenball
+from host.session.modes import Balance
 from tests.livestub import real_live, session_stub
 from tests.livestub import LeaseStub
 
@@ -105,6 +106,19 @@ def test_the_ball_size_seen_is_there_for_the_next_trial(monkeypatch, tmp_path):
 def _no_real_store(monkeypatch):
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
     monkeypatch.setattr(realmodes, "finish", lambda *a, **k: SimpleNamespace(ok=True, checks=[]))
+
+
+def test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate():
+    """Without it a failure on too few of the camera's frames would count against the law (#2000)."""
+    law: Any = SimpleNamespace(r=None, set_target=print, check_path=print, set_path=print)
+    live, mode = _live([]), Balance(law, 0.55, 33.5, camera=None, log=False)  # pyright: ignore[reportArgumentType] — no frame here
+    live.session.host.mode = mode
+    live.session.ready = lambda: [SimpleNamespace(home=np.zeros(6), rig={"camera": {"fps": 90}})]
+    req = realmodes.Request("balance", 10.0, 1.0, None, "home", test=program("G4", 2))
+    realmodes.install_trial(live, "page", realmodes.Plan(req, "S2", 1.0), None, "sig")
+    assert mode.play is not None
+    mode.play.start(12.5)
+    assert live.trials.meter.fps == 90.0 and mode.on_sight == live.trials.meter.see
 
 
 def test_a_ball_tests_verdict_is_the_trials_and_the_tilts_ladder_gets_no_evidence_of_it(monkeypatch):

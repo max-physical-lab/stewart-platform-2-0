@@ -62,9 +62,10 @@ class Trial:
 class Meter:
     """Accumulates one trial's samples. `home` (mm, deg) is what the pose checks measure against."""
 
-    def __init__(self, trial: Trial, home: ArrayLike, cap_deg: float | None = None):
-        """`cap_deg`: the law's tilt cap (a test's verdict says how near the tilt was to it)."""
-        self.trial, self.home, self.cap_deg = trial, np.asarray(home, float), cap_deg
+    def __init__(self, trial: Trial, home: ArrayLike, cap_deg: float | None = None, fps: float | None = None):
+        """`cap_deg`: the law's tilt cap (a test's verdict says how near the tilt was to it); `fps`: the frames a second the camera is to give (a test
+        that failed on fewer is void; None: they are not counted)."""
+        self.trial, self.home, self.cap_deg, self.fps = trial, np.asarray(home, float), cap_deg, fps
         self.n = 0
         self.dev = 0.0  # max |xyz − home| (mm) over the second half
         self.roll = self.pitch = 0.0  # max |roll|, |pitch| (deg) over the second half
@@ -75,6 +76,7 @@ class Meter:
             tuple[float, float, float]
         ] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
         self.unread: list[float] = []  # (s from t0) of every frame that saw a ball the gate did not take
+        self.frames: list[float] = []  # (s from t0) of every frame, with a ball or without
         self.at: list[tuple[float, float, float]] = []  # (s from t0, x, y mm on the plate) of the same frames as `off`
         self.plate: list[
             tuple[float, float, float]
@@ -83,10 +85,13 @@ class Meter:
         self.end = trial.t0 + trial.secs  # link s the ball is scored up to (`close`: earlier when it was stopped)
         self._ball: dict[str, Any] | None = None
 
-    def see(self, t: float, xy: ArrayLike | None, goal: ArrayLike = (0.0, 0.0)) -> None:
+    def see(self, t: float, xy: ArrayLike | None, goal: ArrayLike = (0.0, 0.0), ball: bool = True) -> None:
         """A camera frame exposed at link time t had the ball at `xy` (mm on the plate), which was to rest at `goal`; None: it saw
-        a ball, and the gate did not take the sighting (in the air, sunk, far)."""
+        a ball, and the gate did not take the sighting (in the air, sunk, far), or (`ball` False) none was read in it."""
         when = round(t - self.trial.t0, 4)
+        self.frames.append(when)
+        if not ball:
+            return
         if xy is None:
             self.unread.append(when)
             return
@@ -132,6 +137,7 @@ class Meter:
             pushed=self.pushed,
             plate=self.plate,
             cap_deg=self.cap_deg,
+            camera=None if self.fps is None else (self.frames, self.fps),
         )
         return {
             "program": tr.test.to_dict(),
