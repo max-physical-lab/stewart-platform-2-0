@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+MUTANT O8-an-unread-leg-still-moves killed: [('tests/test_supply_restore_dark_emu.py', 'TIMEOUT 120 s'), ('tests/test_realpowerup_emu.py', '3 deselected in 0.62s'), ('tests/test_powerview.py', 'FAILED tests/test_powerview.py::test_a_leg_that_falls_silent_while_it_turns_does_not_read_as_moving_for_ever')]
+MUTANT P1-late-zeros-do-not-pass killed: [('tests/test_idlepark.py', 'FAILED tests/test_idlepark.py::test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_wait[zeros late]')]
