@@ -51,11 +51,15 @@ def test_a_platform_script_pauses_on_its_clock_and_is_still_on_its_home_first():
         run.pose(t, still)
     before = run.elapsed(t)
     assert before > 0.25
+    assert not run.standing
     run.progress.want = False  # a pause (script.pause)
+    run.pose(t + 0.001, still)
+    assert not run.standing  # (it still slows down)
     for _ in range(3000):
         t += 0.001
         run.pose(t, still)
     held = run.elapsed(t)
+    assert run.standing
     assert (
         held - before <= EASE / 2 + 0.01 and held < SCENARIOS["heave"].duration
     )  # the ease's own travel (EASE/2 from full speed to rest)
@@ -64,6 +68,7 @@ def test_a_platform_script_pauses_on_its_clock_and_is_still_on_its_home_first():
         t += 0.001
         run.pose(t, still)
     assert run.elapsed(t) > held + 0.5  # the script goes on
+    assert not run.standing
 
 
 def test_a_pause_on_the_way_home_holds_there_and_a_run_starts_where_it_is_installed():

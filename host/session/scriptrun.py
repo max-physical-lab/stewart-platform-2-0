@@ -111,6 +111,11 @@ class ScriptRun:
     def over(self, t: float) -> bool:
         return self.progress.prog >= self.progress.duration
 
+    @property
+    def standing(self) -> bool:
+        """Paused and at rest: its end does not come until somebody resumes it."""
+        return not self.progress.want and self.progress.rate == 0.0
+
     def outcome(self) -> str:
         """How a run that reached its end is recorded: `done`, or that the machine left the path it was given, by how much and when."""
         f = self.followed
