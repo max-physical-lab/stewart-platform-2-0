@@ -725,7 +725,7 @@
               }
             },
             "waiting": {
-              "description": "a session whose drives give no read: legs (the ones that give none), why, turns (each unresolved leg's state and reason: ambiguous, unconfirmed, refused, silent, back) and next (the commands that lead out, also in power.next); null: it waits for nothing (host/served/realturn.py waiting_view).",
+              "description": "a session whose drives give no read: legs (the ones that give none), why, turns (each unresolved leg's state and reason: ambiguous, unconfirmed, refused, boot failed, silent, back) and next (the commands that lead out, also in power.next); null: it waits for nothing (host/served/realturn.py waiting_view).",
               "type": [
                 "object",
                 "null"
