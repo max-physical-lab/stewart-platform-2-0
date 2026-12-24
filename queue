@@ -1,3 +1,6 @@
+path-lint5 cmd path-ladder path-lint5 npm run lint > $OUT/lint.txt 2>&1
+path-core5 cmd path-ladder path-core5 bad=0; export SP2_NO_JOBDESK=cloud; for f in test_balance_reference test_pointplan test_balltests test_balljudge test_ballplay test_ballrun test_ball_ladder test_pathlimits test_balltest_emu test_balance_ending_emu test_verbs test_repo_rules test_balance_target; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; rc=$?; echo "$f rc $rc $(tail -3 $OUT/$f.txt | cut -c1-200)"; [ $rc = 0 ] || bad=1; done; exit $bad
+path-lmut3 cmd cloud/path-ladder-check path-lmut3 sh review-scripts/ladder/mutants.sh $OUT
 t1228a-lint cmd train-1228 t1228a-lint BASE=83f28cecba6b9be96ea584d0bfc413b583638199 npm run lint
 calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
 calm-after cmd cloud/calm-new calm-after sh review-scripts/calm/after.sh 20
