@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the exposure is set on the first opening alone
+    own: KILLED ['FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]'] ["E       AssertionError: assert ['open', 'exp..., 'look', ...] == ['open', 'exp...xposure', ...]", 'E         ']
+    mine: -
+ok is said before the opening
+    own: KILLED ['FAILED tests/test_camd_uds.py::test_subscribe_streams_frames_with_monotonic_stamps'] ["E           AssertionError: assert {'clock', 'info', 'op'} >= {'conf', 'd_p...rop_tap', ...}", 'E             ']
+    mine: -
+a run waits less for its frame than for the answer
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmp3kfis5ys', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
+the new stream is not put in the old one's place
+    own: KILLED ['FAILED tests/test_camd_uds.py::test_subscribe_streams_frames_with_monotonic_stamps'] ['E       assert (0 >= 20)', 'E        +  where 0 = len([])']
+    mine: -
