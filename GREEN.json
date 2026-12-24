@@ -1,0 +1,1927 @@
+{
+ "by": "vm-3f42b5",
+ "commit": "5f5c7ab0785346259d7420cff5d63e13b853128d",
+ "ended": 1798136964,
+ "parts": [
+  {
+   "all": "9dc7189882c3ab1e",
+   "file": "tests/test_cloud_runner.py",
+   "peak": 240,
+   "rc": 0,
+   "red": [],
+   "s": 33.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.4
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloud_runner.py::test_a_machine_that_cannot_get_ready_says_so_where_the_asker_looks": [
+     9.32,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloud_runner.py::test_a_serving_machine_judges_each_commit_asked_and_ends_when_nothing_comes": [
+     12.5,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloud_runner.py::test_one_share_or_one_command_without_an_ask": [
+     3.63,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "29550d0c83558649",
+   "file": "tests/test_rtcore_contract.py",
+   "peak": 376,
+   "rc": 0,
+   "red": [],
+   "s": 33.8,
+   "shared": {},
+   "skipped": [
+    "tests/test_rtcore_contract.py::test_ship_stamps_the_binary_it_sends_so_felix_s_env_source_judges_it_current",
+    "tests/test_rtcore_contract.py::test_ship_sends_a_binary_whose_cache_stamp_was_wrong_only_after_writing_it_again"
+   ],
+   "tests": {
+    "tests/test_rtcore_contract.py::test_a_cache_write_stamps_the_cached_binary_beside_it": [
+     0.42
+    ],
+    "tests/test_rtcore_contract.py::test_a_cached_binary_with_no_stamp_is_built_again_and_stamped": [
+     0.41
+    ],
+    "tests/test_rtcore_contract.py::test_a_cached_daemon_for_the_key_is_used_and_not_marked": [
+     0.16
+    ],
+    "tests/test_rtcore_contract.py::test_a_cached_daemon_with_no_stamp_is_stale_and_still_runs": [
+     0.8
+    ],
+    "tests/test_rtcore_contract.py::test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key[firmware/g474/core/fw_cfg.h]": [
+     0.38
+    ],
+    "tests/test_rtcore_contract.py::test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key[rust-toolchain.toml]": [
+     0.35
+    ],
+    "tests/test_rtcore_contract.py::test_a_failed_lookup_is_asked_again_and_not_kept": [
+     0.24
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_stamped_for_another_key_is_stale_with_the_fix_and_is_not_refused": [
+     1.26
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_stamped_with_head_is_current": [
+     1.03
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_the_cache_lacks_names_the_miss": [
+     0.94
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_with_no_stamp_is_stale_and_its_key_is_unknown": [
+     0.51
+    ],
+    "tests/test_rtcore_contract.py::test_a_lookup_that_runs_and_fails_names_its_cause": [
+     0.02
+    ],
+    "tests/test_rtcore_contract.py::test_a_missing_daemon_has_no_digest_and_a_checkout_outside_git_has_no_sha": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_a_real_start_asks_the_daemon_afresh_while_the_status_keeps_the_hubs_start_record": [
+     0.46
+    ],
+    "tests/test_rtcore_contract.py::test_a_refusal_names_a_failed_lookup": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_a_refusal_with_no_local_build_names_the_cache_miss": [
+     0.4
+    ],
+    "tests/test_rtcore_contract.py::test_a_session_launch_in_a_test_run_builds_a_missing_daemon": [
+     1.39
+    ],
+    "tests/test_rtcore_contract.py::test_a_session_launch_in_a_test_run_takes_a_current_daemon_as_resolved": [
+     0.82
+    ],
+    "tests/test_rtcore_contract.py::test_a_stamp_names_its_bytes_so_a_binary_replaced_after_its_build_has_no_key": [
+     0.55
+    ],
+    "tests/test_rtcore_contract.py::test_an_absent_hubs_status_reads_the_record_resolved_at_start_and_spawns_nothing": [
+     0.52
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_named_for_head_with_no_stamp_is_stale_by_rule_one": [
+     0.42
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_stamped_for_another_key_is_stale_and_names_both_keys": [
+     0.4
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_stamped_with_head_is_current_whatever_its_name": [
+     0.32
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_that_is_a_cache_write_is_current_by_its_stamp": [
+     0.42
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_with_no_head_key_is_stale_and_names_why": [
+     0.01
+    ],
+    "tests/test_rtcore_contract.py::test_an_uncommitted_change_to_an_input_file_is_refused_like_one_in_rtcore": [
+     0.3
+    ],
+    "tests/test_rtcore_contract.py::test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it": [
+     0.39
+    ],
+    "tests/test_rtcore_contract.py::test_daemon_bin_falls_back_to_the_local_build_and_names_the_cache_miss": [
+     1.19
+    ],
+    "tests/test_rtcore_contract.py::test_daemon_bin_falls_through_when_the_lookup_has_no_script": [
+     0.01
+    ],
+    "tests/test_rtcore_contract.py::test_each_hub_carries_the_runner_it_reports": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_the_build_script_reads_only_listed_files": [
+     0.08
+    ],
+    "tests/test_rtcore_contract.py::test_explicit_daemon_bin_wins_over_the_cache": [
+     0.23
+    ],
+    "tests/test_rtcore_contract.py::test_no_cached_daemon_leaves_no_daemon_for_the_refusal": [
+     0.13
+    ],
+    "tests/test_rtcore_contract.py::test_runner_names_the_cached_daemon_key": [
+     0.15
+    ],
+    "tests/test_rtcore_contract.py::test_runner_says_missing_when_the_named_daemon_is_not_there": [
+     0.07
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head": [
+     0.63
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_is_rebuilt_when_the_stamp_names_another_key": [
+     1.58
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_named_by_env_must_be_current_too": [
+     0.5
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_of_a_dirty_rtcore_tree_is_refused_not_guessed": [
+     0.78
+    ],
+    "tests/test_rtcore_contract.py::test_the_launch_record_carries_the_sha_the_key_and_the_bytes_digest": [
+     0.72
+    ],
+    "tests/test_rtcore_contract.py::test_the_rtcore_workflow_runs_the_one_rust_gate_script": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_the_status_reports_the_daemon_a_machine_launched_with": [
+     0.8
+    ],
+    "tests/test_rtcore_contract.py::test_the_status_reports_the_sha_and_key_a_machine_launched_for_after_head_moves": [
+     0.81
+    ]
+   }
+  },
+  {
+   "all": "9e39215ebba9aa6c",
+   "file": "tests/test_cloudplan.py",
+   "peak": 211,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudplan.py::test_a_file_that_gains_nothing_stays_whole[an expensive shared fixture]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_file_that_gains_nothing_stays_whole[never seen]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_file_that_gains_nothing_stays_whole[no tests known]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_file_that_gains_nothing_stays_whole[one test]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_file_that_gains_nothing_stays_whole[short]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_long_file_is_cut_so_that_each_test_has_one_part_and_a_new_test_too": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_long_file_that_was_red_is_still_divided_the_next_time": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_part_survives_the_gates_json": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_a_small_branch_asks_for_few_shares": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_equal_shares_keep_their_numbers_when_one_is_empty": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_parts_are_the_file_only_together": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_tests_that_share_a_fixture_go_to_the_same_part": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_the_seconds_of_a_divided_file_are_learned_from_its_parts": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudplan.py::test_the_shares_hold_every_part_once_and_get_smaller": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "5be4b94991bd8eb1",
+   "file": "tests/test_cite_guard_docs.py",
+   "peak": 263,
+   "rc": 0,
+   "red": [],
+   "s": 5.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.37
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cite_guard_docs.py::test_a_backticked_doc_path_that_is_gone_is_flagged": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_a_doc_path_resolves_from_the_root_the_citing_dir_or_the_hwc_package": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_a_member_its_class_lost_is_flagged": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_docs_name_members_the_classes_have": [
+     3.57,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cite_guard_docs.py::test_only_one_word_backticked_paths_are_cites": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d70e083c86ab5027",
+   "file": "tests/test_one_implementation.py",
+   "peak": 237,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.48
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_one_implementation.py::test_camd_control_is_posted_only_by_camdctl": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ACTIONS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ASSETS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ASSUMED_D]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[AT_HOME_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[AT_ZERO]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[BOARD_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[BUILTINS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CALIB_VERSION]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CAN_BIT_RATE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CERTIFY_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CLOCK_CHUNK_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[COUNT_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[CRANK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[DEFAULT_MOVE_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[DRIVE_TICK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[EASE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ENABLE_TIMEOUT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FINE_STEP]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FIRST_SCALE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FW_G474]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[FW_TICK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[G_MM]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[G_M]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOLD_ERR]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOME]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOME_TIMEOUT_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[HOME_TOL]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[J_B_DOC]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[J_COIN_DOC]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[MIN_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[MM]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[MOVE_PEAK_MAX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[NONE_TEXT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[PLATFORM]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[QOK_ALL]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RAMP_ERR]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RATE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RATE_INT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[READ_HZ]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RECORD_NAME]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REPLAY_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REPLY_LATE]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REPLY_TIMEOUT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REST]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[REST_HOLD_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[RUN_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[SAMPLE_HZ]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[SOLVER_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TH_MAX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TH_MIN]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TICK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_DT]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_MIN_N]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_START_TOL]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRAJ_TH_MAX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TRIM_PEAK]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TURN]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[TURN_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[WAY_OUT_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_constant_has_one_definition[ZERO]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_one_power_handler": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_pose_control_enters_only_by_stream_balance_move_and_script": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[evals/scenarios.py-DROP]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[evals/scenarios.py-DROP_V]": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-MIN_IDS]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-STILL_DEG]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-STILL_PX]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[host/calrun/boardcal.py-STILL_S]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_reexport_is_gone[twin/proxies.py-pieces_fatness]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[calib-writer]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[crankik]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[drive-ceiling]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[is-number]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[min-jerk]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[move-planner]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[one-engine]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[page-ranges]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[pose-rotation]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[refused]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[rig-map]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[rodrigues]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[rpy-convention]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[run-format]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[script-runner]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[serial-opener]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[smoothstep]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[stream-filter]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[tape-format]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_role_has_one_owner[wrap]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_the_angle_wrap_is_inline_only_in_the_allow_listed_kernels": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_the_recorded_run_classes_name_what_they_hold": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_one_implementation.py::test_the_supported_control_modules_remain": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "c9c7f13acfb5c6e6",
+   "file": "tests/test_durable.py",
+   "peak": 245,
+   "rc": 0,
+   "red": [],
+   "s": 5.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_durable.py::test_core_durable_is_hwcs_writer": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_one_atomic_replace_implementation": [
+     4.26,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[from os import *\\nreplace(a, b)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[from os import replace as r\\nr(a, b)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[from shutil import move\\nmove(a, b)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[getattr(os, 'replace')(a, b)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[import os as o\\no.replace(a, b)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[import shutil as sh\\nsh.move(a, b)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[p.rename(q)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[p.replace(q)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_catches_every_spelling_of_a_rename[p.replace(target=q)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_leaves_string_and_dataclass_replace_alone[dataclasses.replace(obj, x=1)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_leaves_string_and_dataclass_replace_alone[os.path.join(a, b)]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_durable.py::test_the_guard_leaves_string_and_dataclass_replace_alone[s.replace('a', 'b')]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "1eb45538b2293431",
+   "file": "tests/test_import_cycles.py",
+   "peak": 198,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_import_cycles.py::test_dynamic_imports_are_listed": [
+     0.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_import_cycles.py::test_no_import_cycle_beyond_the_measured_ones": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "e7958a8f99dc5a8f",
+   "file": "tests/test_jitcache_guard.py",
+   "peak": 208,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_jitcache_guard.py::test_every_cached_kernel_module_calls_fresh_before_its_first_kernel": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jitcache_guard.py::test_no_kernel_closure_reads_files_or_the_environment_at_import": [
+     0.36,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jitcache_guard.py::test_trees_closure_reaches_what_they_inline": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "0c6677015189dde0",
+   "file": "tests/test_lint_node.py",
+   "peak": 233,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.37
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_lint_node.py::test_a_checkout_without_node_modules_gets_a_clone_that_changes_nothing_shared": [
+     0.34,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lint_node.py::test_a_node_modules_directory_that_lacks_a_tool_is_not_replaced": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "16d921eecba1384d",
+   "file": "tests/test_private_reach_ratchet.py",
+   "peak": 199,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_private_reach_ratchet.py::test_private_reaches_only_go_down": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "ba9c240dae7eae01",
+   "file": "tests/test_estimate.py",
+   "peak": 486,
+   "rc": 0,
+   "red": [],
+   "s": 5.1,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.77
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_estimate.py::test_a_backslash_newline_continues_the_line": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_broken_record_costs_the_line_not_the_command": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_checkout_outside_home_is_never_pulled_in_the_background": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_checkout_under_tmp_keeps_its_paths_relative": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_compound_is_its_own_kind_not_its_first_commands": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_felix_job_argv_with_shell_characters_keys_as_its_argv": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_felix_job_recorded_without_its_inner_quotes_keys_the_same": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_felix_job_wrapper_keys_like_the_same_command_run_here": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_felix_shell_script_job_keys_as_the_script_run_here": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_peer_with_no_checkout_at_this_path_is_misconfigured": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_pull_in_progress_holds_the_mirror_and_a_dead_claim_gives_way": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_pull_that_cannot_reach_the_peer_says_so_and_backs_off": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_pull_that_does_not_unpack_is_failed_not_pulled": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_pull_unpacks_the_peers_runs_into_the_mirror": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_pull_with_no_ssh_address_is_misconfigured": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_quoted_angle_bracket_is_data_not_a_redirection": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_redirection_is_not_part_of_the_command": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_script_run_with_interpreter_options_is_its_own_kind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_shell_script_keys_as_the_command_text_it_runs": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_stamp_from_the_future_does_not_hold_the_mirror": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_a_test_s_own_runs_are_not_history": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_an_xdist_run_is_one_record_not_one_per_process": [
+     2.73,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_backfill_counts_only_new_records": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_backtest_reports_measured_accuracy": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_deploy_time_from_the_deploy_log": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_every_spelling_of_a_pytest_run_is_one_command": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_exact_same_machine_beats_other_machine_when_it_has_enough": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_falls_back_to_the_other_mac_then_says_so": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_family_fallback_for_an_unseen_pytest_file_is_marked_as_kind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_family_groups_pytest_files_and_suites_apart": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_few_runs_are_rough_and_say_so": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_fmt_rounds_before_it_picks_the_unit": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_fmt_rounds_halves_up": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_line_format_matches_the_contract": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_load_reads_the_mirror_of_the_other_mac": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_no_history_is_said_not_guessed": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_only_an_unquoted_ascii_number_written_against_a_redirection_is_its_fd": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_only_successful_runs_count_and_the_last_thirty_do": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_p90_is_nearest_rank": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_pipeline_total_is_the_sum_of_known_stages": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_progress_against_the_estimate": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_record_stage_is_idempotent_and_skips_unfinished_stages": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_signature_drops_wrappers_worker_counts_and_noise": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_signature_makes_repo_paths_relative_and_temp_paths_one_word": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_the_repo_pytest_runner_keys_without_its_worker_count": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_timed_records_the_run_and_its_failure": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_estimate.py::test_timeout_and_lockf_heads_key_as_the_command_they_run": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "file": "lint",
+   "peak": 2054,
+   "rc": 0,
+   "s": 85.4
+  },
+  {
+   "all": "14227c6f68698261",
+   "file": "tests/test_single_source.py",
+   "peak": 236,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_single_source.py::test_check_catches_new_and_fixed": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_single_source.py::test_every_rule_finds_its_owner": [
+     0.58,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_single_source.py::test_known_only_shrinks": [
+     0.56,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_single_source.py::test_one_definition_each": [
+     0.81,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "9d365f1154458809",
+   "file": "tests/test_dailyreport.py",
+   "peak": 235,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.39
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_dailyreport.py::test_a_ball_group_scored_by_two_card_files_is_listed_once_per_file": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_a_card_dir_with_no_real_group_is_not_measured_and_never_an_empty_scorecard": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_a_corrupt_or_unmeasured_earlier_file_does_not_stop_the_change_column": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_a_crash_is_not_swallowed_as_a_not_measured_line": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_a_day_with_its_inputs_is_measured_not_marked_as_unmeasured": [
+     0.07,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_a_report_is_saved_with_when_it_ran_the_span_and_its_trigger": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_card_files_retention_moved_are_read_from_the_offload_twin": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_card_summarises_the_real_front_per_ball_and_surfaces_a_broken_file_as_an_error_row": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_land_reads_asked_landed_wait_and_redone_pushes": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_last_graded_run_is_the_newest_grading_row_of_any_task_and_machine": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_lint_splits_failures_by_tier_and_compares_with_before_the_tiered_lint": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_lint_tiers_come_from_lint_sh_itself": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_lint_with_no_run_in_24_h_is_not_measured_not_zero": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_measure_turns_a_failure_or_an_empty_source_into_a_reason_never_a_zero": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_metric_8_reads_the_link_reader_and_only_a_watched_quiet_span_is_zero": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_nearest_rank_percentile[xs0-0.9-5.0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_nearest_rank_percentile[xs1-0.9-7.0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_nearest_rank_percentile[xs2-0.5-1.0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_phase0_counts_consecutive_automatic_days_with_all_eight_numbers": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_real_trials_per_day_count_graded_agent_runs_on_the_real_machine_by_local_day": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_the_report_is_saved_every_day_with_every_metric_a_number_or_not_measured": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_the_report_names_a_zone_over_its_budget_first": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_the_report_names_what_is_not_measured_and_shows_the_change": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_the_report_shows_the_cost_of_change_block_after_the_skips": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_the_report_shows_the_runner_per_hub_and_the_skips_and_flags_a_python_hub": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyreport.py::test_waits_reads_the_total_and_the_three_biggest_causes": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "82c4fb4ec9a07b2c",
+   "file": "tests/test_cloudgreen.py",
+   "peak": 366,
+   "rc": 0,
+   "red": [],
+   "s": 53.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.41
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_nothing_green[firmware/g474/core/fw_reads.c]": [
+     1.93,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_nothing_green[rtcore/crates/sp2-core/src/lib.rs]": [
+     1.88,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again": [
+     4.42,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit": [
+     3.91,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept": [
+     2.14,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped": [
+     0.88,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_newer_commit_ends_the_run_of_the_older_one": [
+     1.73,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_part_that_broke_off_is_red_never_green[killed]": [
+     1.92,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_part_that_broke_off_is_red_never_green[out of memory]": [
+     2.71,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_share_whose_machine_died_is_taken_over_when_it_is_overdue": [
+     2.75,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_verdict_of_an_older_version_is_not_counted_and_said": [
+     0.27,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_a_verdict_that_names_another_commit_is_refused": [
+     2.21,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_after_a_rebase_only_what_main_changed_runs_again": [
+     1.89,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_ask_work_status_left": [
+     3.97,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_only_what_the_session_vouches_for_is_taken_off_the_gate": [
+     2.2,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost": [
+     2.51,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only": [
+     4.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_the_server_gives_a_share_to_one_of_two_machines_that_saw_it_free": [
+     1.91,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_two_machines_run_each_share_once": [
+     4.64,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_two_shards_cover_the_selection_together": [
+     2.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_uncommitted_changes_get_no_verdict": [
+     0.34,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudgreen.py::test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it": [
+     0.69,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "2d65f1c06c9d26c2",
+   "file": "tests/test_space_search.py",
+   "part": true,
+   "peak": 236,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_space_search.py::test_search_is_decided_with_the_code_it_versions": [
+     0.38
+    ]
+   }
+  },
+  {
+   "all": "1cfc8f99dc92823a",
+   "file": "tests/test_jobdesk_rules.py",
+   "peak": 234,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[make -C firmware/g474 test]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[npm run lint]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[npm run serve]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[npm run test]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[sh tools/lint.sh]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[sh tools/pio.sh --version]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[sh tools/test-one.sh tests/test_delivery.py]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[uv run python -m host.server]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[uv run python -m space reach]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[uv run python -m space space --workers 8 /tmp/ms.json]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[uv run python -m space space /tmp/ms.json]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_only_reads_is_placed_freely[uv run python -m space.cores]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m host.session.balllag]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m host.session.delivery]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m mech.servo_fit]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m source.publish]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m space clearance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m space limits]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m twin.build]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[-m twin.display]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[cd firmware/g474 && ~/.platformio/penv/bin/pio run]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run assets]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run build]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run clearance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run delivery]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run display]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run fw:build]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run lag]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run limits]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run servo]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run space]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[npm run vendor:three]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[pio run -d firmware/g474 -e drg_st10]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[platformio run -d firmware/esp32c3-link]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[sh tools/fw-build.sh]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[sh tools/pio.sh run -d firmware/g474]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[uv run python -m control.envelope]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[uv run python -m space space]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_command_that_writes_products_stays_on_the_machine_that_sends_it[uv run python -m space.constrain]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_deploy_step_runs_the_script_of_the_commit_it_names[deploy-build]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_deploy_step_runs_the_script_of_the_commit_it_names[deploy-prepare]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_deploy_step_runs_the_script_of_the_commit_it_names[deploy]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_product_build_is_never_sized_by_one_core_of_history[npm run assets-size0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_product_build_is_never_sized_by_one_core_of_history[npm run lint-size2]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_product_build_is_never_sized_by_one_core_of_history[uv run python tools/stages.py run space-size1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_search_that_writes_into_the_checkout_stays[uv run python -m space space --workers 8]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_search_that_writes_into_the_checkout_stays[uv run python -m space space out/ms.json]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_test_of_what_only_a_mac_does_runs_on_a_mac[tests/test_deploy_scripts.py]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_test_of_what_only_a_mac_does_runs_on_a_mac[tests/test_lane_place.py]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_a_test_of_what_only_a_mac_does_runs_on_a_mac[tests/test_thread_qos.py]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[cargo clippy `sh tools/test-one.sh tests/test_delivery.py`-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[make -s -C firmware/g474 test-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[npm run lint-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[npm run lint:all-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/build-assets.sh --full 3183fba7f648c7a8b3b632bb59043eeaae1bd670-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/build-assets.sh --staged --ship $(sh tools/test-one.sh tests/test_delivery.py)-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/build-assets.sh --staged --ship 3183fba7f648c7a8b3b632bb59043eeaae1bd670-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/build-assets.sh --staged --ship `sh tools/test-one.sh tests/test_delivery.py`-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/deploy-felix.sh --prepare-only 3183fba7f648 && sh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/deploy-felix.sh --prepare-only 3183fba7f648 | sh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/deploy-felix.sh --prepare-only 3183fba7f648; sh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/deploy-felix.sh --prepare-only 3183fba7f648\\nsh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/deploy-felix.sh --prepare-only 3183fba7f648c7a8b3b632bb59043eeaae1bd670-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh deploy/deploy-felix.sh sim 3183fba7f648c7a8b3b632bb59043eeaae1bd670-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/lint.sh && sh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/lint.sh --all && sh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/lint.sh --all-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/lint.sh-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/rust-test.sh $(sh tools/test-one.sh tests/test_delivery.py)-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/rust-test.sh && sh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/rust-test.sh-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/rust-test.sh\\nsh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/rust_gate.sh-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/test-one.sh tests/test_delivery.py && sh deploy/build-assets.sh --staged --ship 3183fba7f648-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_command_that_reads_no_built_product_says_so[sh tools/test-one.sh tests/test_delivery.py-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench[npm run lint-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench[sh deploy/deploy-felix.sh --prepare-only abc123 --assets-from /x-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench[sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench[sh deploy/deploy-felix.sh sim abc123-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_rtf_around_the_timing_tests_needs_no_bench_machine_but_a_measured_number_does": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_the_mac_step_tells_missing_coverage_from_a_failed_test[0-exit 0-1-True]": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_the_mac_step_tells_missing_coverage_from_a_failed_test[1-echo \"jobdesk: this Mac is out of the executor pool (bench work): submit from another Mac\" >&2; exit 1-1-True]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_the_mac_step_tells_missing_coverage_from_a_failed_test[1-mkdir -p test-results && echo '<testsuite/>' > test-results/junit.xml; exit 0-0-False]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_the_mac_step_tells_missing_coverage_from_a_failed_test[1-mkdir -p test-results && echo '<testsuite/>' > test-results/junit.xml; exit 1-1-False]": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_the_tasks_that_judge_this_checkouts_products_run_here[assets-fresh]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_the_tasks_that_judge_this_checkouts_products_run_here[tested]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[npm run lint-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[python -m host.cal.stickerfit --write /Users/test/sp2-state/board/survey-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[python -m host.cal.stickerfit --write /Users/test/sp2-state/sim/board/survey-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[python -m host.cal.stickerfit /Users/test/sp2-state/board/survey-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[sh deploy/deploy-felix.sh --build-assets abc123-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[sh deploy/deploy-felix.sh --prepare-only abc123-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[sh deploy/deploy-felix.sh real abc123-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[sh tools/fw-flash.sh firmware/g474/build/fw.bin-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[sh tools/test-one.sh tests/test_fw_flash.py-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[uv run --frozen python -m host.client.keeper -- sh bench/x.sh-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[uv run python -m bench.ballrun x -o /tmp/y-False]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_jobdesk_rules.py::test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_an_analysis_does_not[uv run python ident/camlatency.py --hub real-True]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "9ea77d96b3edf710",
+   "file": "tests/test_rust_gate.py",
+   "peak": 199,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_rust_gate.py::test_a_failing_fmt_stops_the_gate_before_clippy": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_cargo_only_in_cargo_home_is_found_and_its_directory_is_put_first_on_the_path": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_lint_runs_the_gate_script_for_its_rust_stage_and_carries_no_copy_of_its_commands": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_the_gate_runs_the_two_cargo_commands_in_order_with_the_cargo_it_found": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_the_rust_lint_task_is_the_gate_script": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_rust_gate.py::test_without_cargo_the_gate_fails_before_any_cargo_command_and_names_the_fix": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "a12235319202051e",
+   "file": "tests/test_dailyops.py",
+   "peak": 69,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.45
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_dailyops.py::test_cloud_dollars_are_the_hourly_price_times_the_part_of_a_node_life_inside_the_span": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_felix_ci_mac_reads_the_task_rows_over_ssh_and_none_when_it_cannot": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_felix_load_reads_the_bench_samples_of_the_span_over_ssh_and_none_when_it_cannot": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_issues_are_netted_per_label_over_the_last_day[labels0]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_short_waits_count_only_tasks_of_three_minutes_or_less_inside_the_span": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_suite_cpu_is_cores_times_seconds_of_the_stewart_test_tasks_of_the_last_day": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_the_felix_block_says_what_was_kept_on_one_mac_and_what_the_rented_nodes_ran": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_the_mac_only_tests_newest_run_of_either_ledger_and_a_missed_night_is_a_finding": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_dailyops.py::test_the_pool_exit_change_splits_the_day_before_from_the_time_since": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "2d65f1c06c9d26c2",
+   "file": "tests/test_space_search.py",
+   "part": true,
+   "peak": 548,
+   "rc": 0,
+   "red": [],
+   "s": 135.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_space_search.py::test_a_changed_certification_step_moves_the_pin": [
+     133.72
+    ]
+   }
+  },
+  {
+   "all": "6e5f4c5d471d74dd",
+   "file": "tests/test_lane_place.py",
+   "peak": 235,
+   "rc": 1,
+   "red": [
+    "tests/test_lane_place.py::test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing"
+   ],
+   "s": 11.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.35
+   },
+   "skipped": [],
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\n............F........                                                    [100%]\n=================================== FAILURES ===================================\n________ test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing ________\n\ntmp_path = PosixPath('/tmp/pytest-of-root/pytest-160/test_felix_run_goes_to_the_mac0')\n\n    def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):\n        b = Box(tmp_path)\n        r = felix_run(b, \"-i\", \"design/out/nope.json\", \"2\", \"HEAD\", \"true\")\n        assert (\n            r.returncode == 2 and \"no such file\" in r.stderr and sshes(b) == []\n        )  # before anything is started on the other Mac\n        r = felix_run(b, \"-i\", \"../x\", \"2\", \"HEAD\", \"true\")\n        assert r.returncode == 2 and sshes(b) == []\n        marker = tmp_path / \"started\"\n        r = felix_run(b, \"2\", \"HEAD\", \"true\", SP2_RUN_STARTED=str(marker))\n        assert r.returncode == 69 and not marker.exists()  # failed before the job: tools/run.sh runs it here\n        calls = sshes(b)\n        assert (\n            calls\n            and all(FELIX in c for c in calls)\n            and any(\"origin +refs/heads/main:refs/remotes/origin/main\" in c for c in calls)\n            and not any(\"FETCH_HEAD\" in c for c in calls)\n        )  # felix: its main is fast-forwarded from origin by name, never FETCH_HEAD\n        (tmp_path / \"ssh-calls\").unlink()\n        r = felix_run(b, \"2\", \"HEAD\", \"true\", SP2_REMOTE=\"oscar\", SP2_RUN_STARTED=str(marker))\n        calls = sshes(b)\n>       assert r.returncode == 69 and calls and all(OSCAR in c for c in calls), calls\nE       AssertionError: ['-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o ControlMaster=auto -o Co...22f86590410-17489' 'fe623b1441e653eae3326f97213d422f86590410-17489' 'project/max-physical-lab/stewart-platform-2-0'\nE         \"]\nE       assert (69 == 69 and ['-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o ControlMaster=auto -o Co...22f86590410-17489' 'fe623b1441e653eae3326f97213d422f86590410-17489' 'project/max-physical-lab/stewart-platform-2-0'\\n\"] and False)\nE        +  where 69 = CompletedProcess(args=['sh', '/tmp/claude-0/-home-user-stewart-platform-2-0/31cc774d-aa62-5843-a701-9d7ac9530caf/scrat... stdout='', stderr='felix-run: fe623b1 could not be fetched on oscar (not on the other repo or origin?)\\nTerminated\\n').returncode\nE        +  and   False = all(<generator object test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing.<locals>.<genexpr> at 0x7fc911ae9e50>)\n\ntests/test_lane_place.py:201: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_lane_place.py::test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing\n1 failed, 20 passed in 10.43s\n",
+   "tests": {
+    "tests/test_lane_place.py::test_a_command_declared_to_read_no_built_product_has_none_pulled_for_it": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_dirty_tree_is_shipped_as_a_snapshot_commit_and_the_ref_is_removed": [
+     0.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_failure_before_the_job_started_there_runs_it_here_but_a_forced_place_refuses": [
+     0.44,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_forced_place_skips_the_asking": [
+     0.63,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_job_the_other_mac_started_is_never_run_again_here": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_jobdesk_that_fails_is_named_when_its_job_runs_here": [
+     0.41,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_node_gets_products_the_checkout_did_not_have": [
+     0.92,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_node_of_the_table_is_a_place_like_felix": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_a_node_takes_the_job_when_no_fresh_products_exist_anywhere": [
+     0.55,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_from_felix_a_job_goes_to_oscar_when_jobdesk_says_so": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_it_ships_only_what_the_other_mac_can_have": [
+     0.98,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_pinned_jobs_never_leave": [
+     0.62,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_stale_assets_here_and_a_fresh_copy_on_felix_are_pulled_and_the_job_goes_to_felix": [
+     0.74,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_stale_assets_here_and_felix_not_answering_the_job_runs_here_and_says_why": [
+     0.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_stale_assets_here_and_no_fresh_copy_on_felix_the_job_runs_here_and_says_why": [
+     0.57,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_the_machine_jobdesk_names_gets_the_job_with_its_reason": [
+     0.5,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_the_whole_jobs_gb_is_what_jobdesk_is_asked": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_timing_and_serving_from_oscar_go_to_felix_and_the_env_var_no_longer_pins_oscar": [
+     0.86,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_where_jobdesk_says_here_the_job_runs_here_and_asks_nothing_else": [
+     0.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_lane_place.py::test_without_jobdesk_the_job_runs_here": [
+     0.21,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
