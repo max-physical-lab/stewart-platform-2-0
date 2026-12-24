@@ -3,6 +3,8 @@ host/rtclient/machine.py over a pty). Link time runs at SCALE of wall time; ever
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
 import dataclasses
+from collections.abc import Sequence
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -10,8 +12,12 @@ import pytest
 from host.session import machsel
 from tests.emufix import SCALE, cold_fixture, powered
 from host.served import realsession
-from host.base.linkvocab import LinkError
+from host.base.linkvocab import LinkError, Status
+from host.rules.opening import Opening
 from host.served.realsession import Session
+from host.session.host import Reading
+from host.session.ready import NotReady, await_ready
+from tests.livestub import host_stub, resting_machine, session_stub
 
 
 class Late:
@@ -86,6 +92,95 @@ def test_open_names_the_legs_that_never_read(gated):
     gated(never=(2,))
     with pytest.raises(LinkError, match=r"not ready after 1 s: missing legs \[2\]"):
         Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}), ready_timeout=1.0)
+
+
+TIMEOUT = 15.0  # link s
+
+
+def _opening(*, supply, enc_at: float = 0.0, lost: str | None = None, dead: Sequence[int] = range(6)):
+    """`await_ready` on a session at rest whose legs `dead` give no read, in link time that passes only as it waits -> how long it waited and what it
+    said (None: ready). `supply(t)`: what the G474 has said of the motor supply's switch by then; `enc_at`: when the host has its clock map."""
+    now = [0.0]
+    q = np.zeros(6)
+    q[list(dead)] = np.nan
+    enc = Reading(np.zeros(6), np.zeros(6), np.zeros(6))
+
+    def sleep(dt: float) -> None:
+        now[0] += dt
+        assert now[0] < 2 * TIMEOUT, "the wait has no end"
+        host.enc = enc if now[0] >= enc_at else None
+
+    host = host_stub(enc=enc if enc_at == 0.0 else None)
+    machine = resting_machine(status=lambda: Status(q, q, state="off"), motor_supply=lambda: supply(now[0]), lost=lost)
+    s = session_stub(host=host, machine=machine, clock=SimpleNamespace(now=lambda: now[0], sleep=sleep))
+    try:
+        await_ready(s, TIMEOUT)
+    except NotReady as e:
+        assert e.legs == list(dead) and e.link == lost
+        return now[0], str(e)
+    return now[0], None
+
+
+def test_a_supply_known_to_be_off_ends_the_wait_at_once():
+    waited, said = _opening(supply=lambda t: "off")
+    assert (
+        waited == 0.0 and said is not None and "the motor supply is off" in said and "legs [0, 1, 2, 3, 4, 5]" in said
+    )
+
+
+@pytest.mark.parametrize("known", [None, "on"])
+def test_a_supply_that_is_not_known_or_on_keeps_the_whole_wait(known):
+    waited, said = _opening(supply=lambda t: known)
+    assert (
+        waited >= TIMEOUT
+        and said is not None
+        and said.startswith("not ready after 15 s: missing legs [0, 1, 2, 3, 4, 5]")
+    )
+
+
+def test_the_wait_ends_when_the_board_says_that_the_supply_is_off():
+    waited, said = _opening(supply=lambda t: "off" if t >= 1.0 else None)
+    assert 1.0 <= waited < 1.1 and said is not None
+
+
+def test_a_dark_machine_is_still_waited_for_until_the_host_has_its_clock_map():
+    waited, said = _opening(supply=lambda t: "off", enc_at=2.0)
+    assert 2.0 <= waited < 2.1 and said is not None and "clock map" not in said
+
+
+def test_a_link_that_is_down_is_waited_for_whatever_the_board_said_of_its_supply():
+    waited, said = _opening(supply=lambda t: "off", lost="no STATUS for 2 s")
+    assert waited >= TIMEOUT and said is not None and "the link (no STATUS for 2 s)" in said
+
+
+def test_a_drive_that_still_reads_is_not_a_dark_machine():
+    """The supply's capacitors, or a drive fed past the switch: which legs are missing is not known yet."""
+    waited, said = _opening(supply=lambda t: "off", dead=(2,))
+    assert waited >= TIMEOUT and said is not None and "missing legs [2]" in said
+
+
+def test_legs_that_read_are_ready_whatever_feeds_them():
+    assert _opening(supply=lambda t: "off", dead=()) == (0.0, None)
+
+
+def test_a_hub_on_a_dark_machine_is_up_without_waiting_for_reads_that_cannot_come(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    waits: list[float] = []
+
+    def timed(s, timeout: float) -> None:
+        began = s.clock.now()
+        try:
+            await_ready(s, timeout)
+        finally:
+            waits.append(s.clock.now() - began)
+
+    monkeypatch.setattr(realsession, "await_ready", timed)
+    s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+    try:
+        assert s.waiting is not None and s.waiting.legs == list(range(6)) and "the motor supply is off" in s.waiting.why
+        assert waits[0] < 5.0, f"the open waited {waits[0]:.1f} link s"
+    finally:
+        s.close()
 
 
 class Refusing:
