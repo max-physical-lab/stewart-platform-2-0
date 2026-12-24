@@ -30,7 +30,7 @@ from host.cal import calhist, calib
 from host.clock.model import ClockModel
 from host.link.calmodel import validate
 from host.base.fwcfg import const
-from host.base.eventlog import read_raw, segments
+from host.base.eventlog import raw_time, read_raw, segments
 from host.shadow import events as ev
 from host.shadow.metrics import card, card_text
 from host.tapes import pins
@@ -133,7 +133,8 @@ def raw_base(given: str) -> str:
 
 
 def events_of(base: str) -> list[dict]:
-    """The event log beside the raw base (`<log>.raw` -> `<log>`, on either disk): its head (the session line) and every `calibration` line."""
+    """The event log beside the raw base (`<log>.raw` -> `<log>`, on either disk): its head (the session line) and every `calibration`
+    and `clock` line."""
     log = Path(base.removesuffix(".raw"))
     for at in (log, *(f / log.name for f in storage.twins(log.parent))):
         try:
@@ -141,7 +142,8 @@ def events_of(base: str) -> list[dict]:
                 return [
                     d
                     for n, line in enumerate(f)
-                    if (n < LOG_HEAD or '"kind": "calibration"' in line) and isinstance(d := _json(line), dict)
+                    if (n < LOG_HEAD or '"kind": "calibration"' in line or '"kind": "clock"' in line)
+                    and isinstance(d := _json(line), dict)
                 ]
         except OSError:
             continue
@@ -157,7 +159,8 @@ def _json(line: str) -> object:
 
 def calibration_of(events: list[dict], given: str | None) -> tuple[np.ndarray, list[tuple[float, np.ndarray]], dict]:
     """(the zero error, the later ones [(link time, zero error)], how they were chosen): the file given, else the revs the log's
-    `calibration` events name, from the history: the first is the one the session opened with, each later one the host took at its time."""
+    `calibration` events name, from the history: the first is the one the session opened with, each later one the host took at its time,
+    on the raw records' clock (host/base/eventlog.py raw_time)."""
     if given is not None:
         return np.asarray(calib.load(given).zero_error, float), [], {"file": given}
     took = [e for e in events if e.get("kind") == "calibration" and e.get("rev") is not None]
@@ -179,7 +182,7 @@ def calibration_of(events: list[dict], given: str | None) -> tuple[np.ndarray, l
     first, later = int(took[0]["rev"]), took[1:]
     return (
         zero_of(first),
-        [(float(e["t"]), zero_of(int(e["rev"]))) for e in later],
+        [(raw_time(events, float(e["t"])), zero_of(int(e["rev"]))) for e in later],
         {"rev": first, "switched": [int(e["rev"]) for e in later]},
     )
 

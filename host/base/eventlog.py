@@ -345,6 +345,16 @@ def wall_time(events: list[dict], t: float, raw: bool = False) -> float | None:
     return wall + (t - at) / scale
 
 
+def raw_time(events: list[dict], t: float) -> float:
+    """A row's `t` on the clock of the raw records (`read_raw`), from the event log's last `clock` line with a `link_t` at or before `t` (else its
+    first). `t` itself where no line has one: the log's own writer kept the raw log, or the log does not say the two clocks apart (#1892)."""
+    anchors = [e for e in events if e.get("kind") == "clock" and "link_t" in e]
+    if not anchors:
+        return t
+    at = next((a for a in reversed(anchors) if a["t"] <= t), anchors[0])
+    return at["link_t"] + (t - at["t"])
+
+
 class EventLog:
     """The ring keeps every event; the file is written by one thread from a bounded queue, so `add` (called from the link's tick and reader, under
     no lock of the caller's) never waits on the disk: a stalled volume costs the writer thread, not a TARGET or a STATUS (#1127). A line the queue
