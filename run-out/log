@@ -1,0 +1,45 @@
+    2.4664 | seed 5110 gaps 5 kind 1 trims true [3 42ms 2] [1 51ms 2] [3 17ms 0] | PoseStream t 0.3202 dt 0.00464 | short 0 unver 0 exits 4 stop from 45 deg/s
+MUTANT a dropped trim leaves the chain | into | seeds that differ 0 of 120 | trips h 6 m 6
+    0.0075 | seed 5006 gaps 4 kind 0 trims true axis 5 by 1.03 at 0.19 for 0.06 jump true | PoseStream t 2.8654 dt 0.00125 | short 0 unver 0 exits 0 stop from 7 deg/s
+MUTANT a dropped trim leaves the chain | leave | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0075 | seed 5001 gaps 1 kind 0 trims false [0 x14 keep true]k [0 x24 keep false] [1 x8 keep false] | PoseStream t 1.5190 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+MUTANT a dropped trim leaves the chain | drop | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0075 | seed 5010 gaps 1 kind 0 trims false late 0.113 lose 0.13 | PoseStream t 1.6605 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+MUTANT a dropped trim leaves the chain | frames | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0000 | seed 5003 gaps 2 cone 4 hold 0.034 w 9.5 slewed 0 |  | short 0 unver 0 exits 58 stop from 0 deg/s
+MUTANT a dropped trim leaves the chain | old:ends | seeds that differ 0 of 120 | trips h 9 m 9
+    2.4664 | seed 5110 gaps 5 kind 1 trims true [3 42ms 2] [1 51ms 2] [3 17ms 0] | PoseStream t 0.3202 dt 0.00464 | short 0 unver 0 exits 4 stop from 45 deg/s
+MUTANT a dropped trim leaves the plan | into | seeds that differ 0 of 120 | trips h 6 m 6
+    0.0075 | seed 5006 gaps 4 kind 0 trims true axis 5 by 1.03 at 0.19 for 0.06 jump true | PoseStream t 2.8654 dt 0.00125 | short 0 unver 0 exits 0 stop from 7 deg/s
+MUTANT a dropped trim leaves the plan | leave | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0075 | seed 5001 gaps 1 kind 0 trims false [0 x14 keep true]k [0 x24 keep false] [1 x8 keep false] | PoseStream t 1.5190 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+MUTANT a dropped trim leaves the plan | drop | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0075 | seed 5010 gaps 1 kind 0 trims false late 0.113 lose 0.13 | PoseStream t 1.6605 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+MUTANT a dropped trim leaves the plan | frames | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0000 | seed 5003 gaps 2 cone 4 hold 0.034 w 9.5 slewed 0 |  | short 0 unver 0 exits 58 stop from 0 deg/s
+MUTANT a dropped trim leaves the plan | old:ends | seeds that differ 0 of 120 | trips h 9 m 9
+    2.4664 | seed 5110 gaps 5 kind 1 trims true [3 42ms 2] [1 51ms 2] [3 17ms 0] | PoseStream t 0.3202 dt 0.00464 | short 0 unver 0 exits 4 stop from 45 deg/s
+MUTANT a start keeps the last stream's cranks | into | seeds that differ 0 of 120 | trips h 6 m 6
+    0.0075 | seed 5006 gaps 4 kind 0 trims true axis 5 by 1.03 at 0.19 for 0.06 jump true | PoseStream t 2.8654 dt 0.00125 | short 0 unver 0 exits 0 stop from 7 deg/s
+MUTANT a start keeps the last stream's cranks | leave | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0075 | seed 5001 gaps 1 kind 0 trims false [0 x14 keep true]k [0 x24 keep false] [1 x8 keep false] | PoseStream t 1.5215 dt 0.00125 | short 3 unver 0 exits 0 stop from 0 deg/s
+MUTANT a start keeps the last stream's cranks | drop | seeds that differ 100 of 120 | trips h 0 m 0
+< 5000 trip 0 short 0 unver 0 exits 0 clean 0 peak 2775 far 0.000 stop 0.0 up 0.0 reach 0.0000 age 0.0088 v 71 | seed 5000 gaps 0 kind 0 trims true [1 x8 keep false] [3 x17 keep false] [0 x6 keep true]k |  | 
+< 5001 trip 0 short 0 unver 0 exits 0 clean 0 peak 2565 far 0.000 stop 0.0 up 0.0 reach 0.0000 age 0.0449 v 76 | seed 5001 gaps 1 kind 0 trims false [0 x14 keep true]k [0 x24 keep false] [1 x8 keep false] |  | 
+< 5002 trip 0 short 0 unver 0 exits 0 clean 0 peak 2747 far 0.000 stop 0.0 up 0.0 reach 0.0000 age 0.0161 v 74 | seed 5002 gaps 5 kind 0 trims false [7 x31 keep false] [3 x32 keep true]k [1 x27 keep true]k |  | 
+< 5003 trip 0 short 0 unver 0 exits 0 clean 0 peak 2597 far 0.000 stop 0.0 up 0.0 reach 0.0000 age 0.1425 v 74 | seed 5003 gaps 2 kind 0 trims true [1 x17 keep true]k [4 x37 keep false] [0 x40 keep false] |  | 
+< 5004 trip 0 short 0 unver 0 exits 0 clean 0 peak 2534 far 0.000 stop 48.7 up 0.0 reach 0.0000 age 0.3388 v 75 | seed 5004 gaps 0 kind 0 trims false [6 x40 keep true]k [1 x7 keep false] [6 x40 keep true]k |  | 
+    0.0075 | seed 5010 gaps 1 kind 0 trims false late 0.113 lose 0.13 | PoseStream t 1.6605 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+MUTANT a start keeps the last stream's cranks | frames | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0000 | seed 5003 gaps 2 cone 4 hold 0.034 w 9.5 slewed 0 |  | short 0 unver 0 exits 58 stop from 0 deg/s
+MUTANT a start keeps the last stream's cranks | old:ends | seeds that differ 0 of 120 | trips h 9 m 9
+    2.4664 | seed 5110 gaps 5 kind 1 trims true [3 42ms 2] [1 51ms 2] [3 17ms 0] | PoseStream t 0.3202 dt 0.00464 | short 0 unver 0 exits 4 stop from 45 deg/s
+MUTANT a source switch keeps the ramp's speed | into | seeds that differ 0 of 120 | trips h 6 m 6
+    0.0075 | seed 5006 gaps 4 kind 0 trims true axis 5 by 1.03 at 0.19 for 0.06 jump true | PoseStream t 2.8654 dt 0.00125 | short 0 unver 0 exits 0 stop from 7 deg/s
+MUTANT a source switch keeps the ramp's speed | leave | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0075 | seed 5001 gaps 1 kind 0 trims false [0 x14 keep true]k [0 x24 keep false] [1 x8 keep false] | PoseStream t 1.5190 dt 0.00125 | short 0 unver 0 exits 0 stop from 0 deg/s
+MUTANT a source switch keeps the ramp's speed | drop | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0075 | seed 5010 gaps 1 kind 0 trims false late 0.113 lose 0.13 | PoseStream t 1.6605 dt 0.00062 | short 0 unver 0 exits 0 stop from 0 deg/s
+MUTANT a source switch keeps the ramp's speed | frames | seeds that differ 0 of 120 | trips h 0 m 0
+    0.0000 | seed 5003 gaps 2 cone 4 hold 0.034 w 9.5 slewed 0 |  | short 0 unver 0 exits 58 stop from 0 deg/s
+MUTANT a source switch keeps the ramp's speed | old:ends | seeds that differ 0 of 120 | trips h 9 m 9
