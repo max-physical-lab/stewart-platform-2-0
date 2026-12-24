@@ -1,0 +1,42 @@
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+...F
+=================================== FAILURES ===================================
+_ test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[motion_hold] _
+
+served = <test_run_replaced.Served object at 0x7f9ce7b36030>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f9cfd7623c0>
+fails = 'motion_hold'
+
+    @pytest.mark.parametrize("fails", ["attach", "motion_hold"])
+    def test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on(served, monkeypatch, fails):
+        """Before its recording is on the tap (`attach`), or after (`motion_hold`): the plate holds, no tap is left, and the next recorded trial starts."""
+    
+        def broken(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        served.trial("one")
+        with monkeypatch.context() as m:
+            m.setattr(
+                *(
+                    (realrecord.ServedRecording, "attach")
+                    if fails == "attach"
+                    else (served.live.session.machine, "motion_hold")
+                ),
+                broken,
+            )
+            with pytest.raises(RuntimeError, match="half way"):
+                served.trial("two")
+        why = "its start failed: probe: half way"
+        own = [] if fails == "attach" else [("two", "verdict", why), ("two", "tape", why)]
+>       assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL), *own] and not served.under_lock
+E       AssertionError: assert ([('two', 'ver...k its place')] == [('one', 'ver...e: half way')]
+E         
+E         At index 0 diff: ('two', 'verdict', 'stopped') != ('one', 'verdict', 'a balance trial took its place')
+E         Use -v to get more diff)
+
+tests/test_run_replaced.py:176: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_trial_whose_start_fails_after_the_first_made_way_leaves_nothing_on[motion_hold]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 147 passed, 1 deselected in 16.77s
