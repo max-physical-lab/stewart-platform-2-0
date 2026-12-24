@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the count of subscribers has no lock while the camera opens
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 19.92s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_who_comes_as_the_last_one_leaves_gets_the_ball_stream'] ["E       AssertionError: assert ('board' == 'ball'", 'E         ']
+the profile is switched with no lock
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 19.89s
+    mine: KILLED ['FAILED tests/test_beat_life.py::test_nothing_asked_of_camd_opens_a_second_camera_or_records_a_camera_that_is_away[/profile?name=board]'] ['E       AssertionError: assert (200 in (200, 201) and 1 == 1 and 2 == (2 + 1))', 'E        +  where 2 = <test_beat_life.Device object at 0x7fbeb37ad950>.fast']
+CONTROL
+    own: ok 91 passed, 7 skipped, 3 deselected, 1 warning in 19.50s
+    mine: ok 3 passed, 3 warnings in 16.55s
