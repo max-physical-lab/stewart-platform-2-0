@@ -154,7 +154,7 @@ def _save(live, rec, ended: str, failed: list[str]) -> None:
 def handover(live, s):
     """Around the tick's lock (of the session `s`) of an install: what it ends inside the lock (`yield_auto`: the automatic recording; realhold.make_way:
     the run under way) comes off the tap there and leaves its save in `given`, made here once the lock is let go (also when the install then failed:
-    the rows it holds are kept)."""
+    the rows it holds are kept). A save that fails is said, not raised: what was installed stands and drives, and the next save is made."""
     given: list[Callable[[], None]] = []
     try:
         with recimu.pinned(
@@ -163,7 +163,10 @@ def handover(live, s):
             yield given
     finally:
         for save in given:
-            save()
+            try:
+                save()
+            except Exception as e:  # noqa: BLE001 (said, not raised: the docstring)
+                live._out({"type": "error", "message": f"what ran before was not saved whole: {type(e).__name__}: {e}"})
 
 
 def yield_auto(live, rec, given: list) -> None:

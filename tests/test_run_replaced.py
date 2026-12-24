@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from host.served import realhold, realmodes, realrecord, runfiles
+from host.served import realhold, realmodes, realrecord, realsessionrec, runfiles
 from host.served.realmodes import Plan, Request
 from host.served.realmove import Go
 from host.session.host import Hold
@@ -120,6 +120,30 @@ def test_a_second_trial_takes_the_tap_from_the_first(served):
     served.trial("two")
     assert served.ends == [("one", "verdict", TRIAL), ("one", "tape", TRIAL)]
     assert served.tapped() == "two" and served.live.trials.trial.record == "two" and not served.under_lock
+
+
+def test_a_verdict_that_fails_costs_neither_the_tape_nor_the_start_that_took_the_trials_place(served, monkeypatch):
+    """The second trial is installed and drives by then: a start refused would say otherwise."""
+
+    def broken(live, job):
+        raise RuntimeError("probe: no thread for the verdict")
+
+    served.trial("one")
+    monkeypatch.setattr(realmodes, "start_finisher", broken)
+    served.trial("two")
+    assert served.ends == [("one", "tape", TRIAL)]
+    assert served.tapped() == "two" and served.live.trials.trial.record == "two"
+    assert [m["message"] for m in served.said if m.get("type") == "error"] == [
+        "what ran before was not saved whole: RuntimeError: probe: no thread for the verdict"
+    ]
+
+
+def test_a_save_that_fails_after_a_start_leaves_the_next_one_made(served):
+    """A start can take off two recordings: the run's own and the automatic one."""
+    made: list[str] = []
+    with realsessionrec.handover(served.live, served.live.session) as given:
+        given += [lambda: 1 / 0, lambda: made.append("the automatic recording")]
+    assert made == ["the automatic recording"] and "ZeroDivisionError" in served.said[-1]["message"]
 
 
 @pytest.mark.parametrize("fails", ["attach", "motion_hold"])
