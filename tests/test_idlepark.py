@@ -21,6 +21,7 @@ from host.base.refused import (
     Refused,
     refused_for,
 )
+from host.safety import certify
 from host.served import idlepark, realmove, realpark
 from host.served.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
@@ -274,7 +275,7 @@ def test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_p
 
     def stopped_then_refused(live, page, msg, epoch=None):
         live.stops.epoch += 1
-        live.planning = object()  # (the start's Watch)
+        live.planning = certify.Watch({"kind": "move"})
         if taken:
             holding.take(holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9)
         f.idle.watch()
