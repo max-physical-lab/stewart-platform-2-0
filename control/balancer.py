@@ -55,10 +55,13 @@ from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
 from control.feasible import crank_limits
-from control.pointplan import plan
+from control.pointplan import onward, plan
 from control.reference import check
 from core.angle import DEG
 from core.units import G_MM
+
+
+ON_WAY_MM = 25.0  # mm: a ball this near the way's point follows it (a push takes it farther: the next way then starts from the ball)
 
 
 @dataclass(frozen=True)
@@ -238,12 +241,18 @@ class Balancer:
         tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
     def _way(self, t: float, est: dict) -> None:
-        """A way to the rest point planned from where the ball is now, where one is due (a new target, a ball (re)found) and `plan` asks for it;
-        dropped once walked."""
+        """A way to the rest point, where one is due (a new target, a ball (re)found) and `plan` asks for it: on from the way being walked, or from
+        where the ball is now when there is none or the ball is off it; dropped once walked."""
         if self.way_due and self.spec.plan > 0:
             a_max, j_max = self.spec.plan * self.a_cap, self.spec.plan_jerk * self.w_cap
-            self.way = plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
-            self.way_t0 = t
+            tau, on = t - self.way_t0, self.way
+            if on is not None and math.dist(est["pos"], on.at(tau)[0]) > ON_WAY_MM:
+                on = None
+            # (the same target told again: the way to it goes on)
+            if on is None or not np.array_equal(on.target, self.r):
+                on = on and onward(on, tau, self.r, a_max, j_max, self.spec.plan_v)
+                self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
+                self.way_t0 = t
         self.way_due = False
         if self.way is not None and t - self.way_t0 > self.way.duration:
             self.way = None
