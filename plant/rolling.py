@@ -11,8 +11,8 @@ generalized Maxwell-slip model: Lampaert, Al-Bender, Swevers, ACC 2003; IEEE TAC
 - The give (hw/ball.py `give`): GIVES, elements that have most of the kinetic resistance N·f_k and reach their share of it only after the ball
   has rolled their length. So a ball that turns back is pulled back at first, by a spring that is the weaker the farther it swings.
 - The hold: K = m(1+k)·W² (a center force F moves a rolling ball at F/(m(1+k))), critically damped, µm long. It has what the give leaves of
-  the kinetic resistance (all of it for a ball without give), and rises from there to N·f_s with the time T the ball has lain: the share
-  hw/ball.py `prompt` of the way within ONCE_S, the other by the logarithm of T (contact aging, as dry friction's), log10(1 + T/AGE_S)/AGE_DECADES
+  the kinetic resistance (all of it for a ball without give), and up to N·(f_s − f_k) more with the time T the ball has lain: the share
+  hw/ball.py `prompt` of that within ONCE_S, the other by the logarithm of T (contact aging, as dry friction's), log10(1 + T/AGE_S)/AGE_DECADES
   of it. Slipping, it loses that over WAY and not at the first micrometer: T' = −T·v/WAY, 1 at rest (rate-and-state friction's state: Ruina,
   J. Geophys. Res. 88, 10359 (1983)). A ball laid on the plate has it all.
 - The relief (hw/ball.py `relief`): the ball is not round, so its center rises and falls by h as it turns: F = −N·∇h, h a sum of waves over
@@ -46,7 +46,7 @@ WAVES = 16  # in a relief
 V_LAID = 0.010  # m/s: a ball that touches the plate slower than this was laid on it, and has lain
 # s, and the powers of ten of it that make f_s, of a hold that grows (docs/simulation.md)
 AGE_S, AGE_DECADES = 0.036, 4.1
-ONCE_S = 1e-3  # s: a rest this long is one
+ONCE_S = 0.1  # s: a rest this long is one; where a swing turns the ball is not held (docs/simulation.md)
 WAY = 3e-4  # m: how far a ball rolls until it has lost the hold of its rest (docs/simulation.md)
 LAID = AGE_S * 10**AGE_DECADES  # s: the age of a ball that holds at f_s
 TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it) rests on it
@@ -134,9 +134,10 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
             hits[i], hits[i + 1] = x - ex, y - ey
         fx, fy = fx - N * f / length * ex, fy - N * f / length * ey
     kinetic = N * (B[FK] - given)
-    aged = min(1.0, math.log10(1.0 + (hits[AGE] + dt) / AGE_S) / AGE_DECADES)  # (from 0 it would never begin)
-    aged += B[ONCE] * (min(1.0, hits[AGE] / ONCE_S) - aged)
-    lim = kinetic + (N * B[FS] - kinetic) * aged
+    lain = hits[AGE] + dt  # (from 0 it would never begin)
+    aged = min(1.0, math.log10(1.0 + lain / AGE_S) / AGE_DECADES)
+    aged += B[ONCE] * (min(1.0, lain / ONCE_S) - aged)
+    lim = kinetic + N * (B[FS] - B[FK]) * aged
     ex, ey = x - hits[AX], y - hits[AY]
     e = math.sqrt(ex * ex + ey * ey)
     if K * e > lim:
