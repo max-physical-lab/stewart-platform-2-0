@@ -37,6 +37,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike
 
+from control.reference import Path
+
 MOVE_TOL_MM, MOVE_TOL_DEG = (
     1.0,
     0.5,
@@ -385,6 +387,41 @@ def step_score(
         ):
             each.append({"t_s": round(float(when - t[0]), 2), **one})
     return {"tol_mm": tol_mm, "n": len(each), "each": each, **step_totals(each)}
+
+
+LAG_S = 0.4  # s: the longest lag `path_score` looks for, under a quarter of the ball tests' shortest turn
+
+
+def path_score(t: ArrayLike, xy: ArrayLike, path: Path) -> dict[str, Any]:
+    """How the ball kept to a `path` begun at t = 0, from its sightings: `rms_mm` and `max_mm` (at `at_s`) from where it was to be at each, and `lag_ms`, the
+    shift of time that brings the two closest (positive: the ball comes later; null: none within LAG_S, or fewer than two sightings)."""
+    t, p = np.asarray(t, float), np.asarray(xy, float).reshape(-1, 2)
+    if len(t) < 2:
+        return {"rms_mm": None, "max_mm": None, "at_s": None, "lag_ms": None}
+    off = np.hypot(*(p - path.at(t)[0]).T)
+    lag: float = 0.0
+    for _ in range(8):  # (Gauss-Newton: under 0.1 ms off after 4 at any lag within LAG_S)
+        r, v, _ = path.at(t - lag)
+        moved = float((v * v).sum())
+        lag -= float(((p - r) * v).sum()) / moved if moved > 0 else math.inf
+        if abs(lag) > LAG_S:
+            break
+    return {
+        "rms_mm": round(float(np.sqrt(np.mean(off**2))), 1),
+        "max_mm": round(float(off.max()), 1),
+        "at_s": round(float(t[off.argmax()]), 2),
+        "lag_ms": round(1e3 * lag) if abs(lag) <= LAG_S else None,
+    }
+
+
+def path_totals(each: list[dict[str, Any]]) -> dict[str, Any]:
+    """Several runs' path_score as one: the median and the worst of each number (null: no run has it)."""
+
+    def spread(key: str) -> dict[str, float] | None:
+        v = [e[key] for e in each if e[key] is not None]
+        return {"median": round(float(np.median(v)), 1), "max": max(v)} if v else None
+
+    return {key: spread(key) for key in ("rms_mm", "max_mm", "lag_ms")}
 
 
 BALL_SHORT = (  # (plain `mode --help`; 20 is ladder.S2_BALL_MM, which tests/test_ball_score.py holds it to)

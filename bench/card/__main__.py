@@ -28,14 +28,14 @@ from bench.card.trial import Trial
 
 
 def load(files: list[Path]) -> list[dict]:
-    """The records of the files: a `.jsonl` of `measure`'s lines, or `evals.balltests`'s json (each run's raw `trial`, scored now; a void run is none)."""
+    """The records of the files: a `.jsonl` of `measure`'s lines, or `evals.balltests`'s json (each run's raw `trial`, scored now; a void run is none, nor
+    is one that follows a path: the scorecard is of points to rest at)."""
     out: list[dict] = []
     for f in files:
         if f.suffix == ".json":
             levels = [level for ladder in json.loads(f.read_text())["ladders"] for level in ladder["levels"]]
-            out += [
-                measure(Trial.from_dict(v["trial"])) for level in levels for v in level["verdicts"] if v["void"] is None
-            ]
+            runs = [v for level in levels for v in level["verdicts"] if v["void"] is None and v["trial"] is not None]
+            out += [measure(Trial.from_dict(v["trial"])) for v in runs]
         else:
             out += [json.loads(line) for line in f.read_text().splitlines() if line.strip()]
     return out
