@@ -243,7 +243,7 @@ impl ControlEngine {
                     return false;
                 }
                 self.trim.frozen = false;
-                self.take_stream(expires_at);
+                self.take_stream();
                 self.mode = ControlMode::PoseStream {
                     target: pose,
                     expires_at,
@@ -251,7 +251,7 @@ impl ControlEngine {
                 true
             }
             EngineCmd::StreamRegion(region) => {
-                self.stream.region = region.map(|r| (r, self.last_t + stream::REGION_IDLE_S));
+                self.stream.region = region;
                 true
             }
             EngineCmd::SetCalZero(cal) => {
@@ -360,7 +360,7 @@ impl ControlEngine {
 
         let is_on = input.link_up && board == Some(BoardState::On) && qok == QOK_ALL;
         let was_on = self.was_on;
-        self.prev_board = board;
+        self.note_board(board);
 
         // A relabel with the drives on stops them on this tick, a new trip or not: the output carries the power stop.
         if relabeled {

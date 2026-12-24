@@ -125,21 +125,45 @@ impl Bench {
     }
 
     pub fn tick_after(&mut self, dt: f64, state: BoardState) -> TickOutput {
+        let out = self.tick_with(dt, state, |_| ());
+        assert!(out.tripped.is_none(), "tripped: {:?}", out.tripped);
+        out
+    }
+
+    /// One tick whose input `change` alters before the engine sees it.
+    pub fn tick_with(
+        &mut self,
+        dt: f64,
+        state: BoardState,
+        change: fn(&mut TickInput),
+    ) -> TickOutput {
         self.t += dt;
-        let out = self.eng.step(TickInput {
+        let mut input = TickInput {
             t: self.t,
             link_t: self.t,
             link_up: true,
             status: Some(make_status(self.seq, state, self.t, self.q)),
             emergency_stop: false,
-        });
+        };
+        change(&mut input);
+        let out = self.eng.step(input);
         self.seq = self.seq.wrapping_add(1);
-        assert!(out.tripped.is_none(), "tripped: {:?}", out.tripped);
         if let Some(sent) = out.send_q {
             self.q = sent;
         }
         self.oldest = self.oldest.max(out.aim_age_s);
         out
+    }
+
+    /// The drives are off for 0.2 s, then on again.
+    pub fn off_and_on(&mut self) {
+        for _ in 0..160 {
+            self.tick_with(DT, BoardState::Off, |_| ());
+        }
+        for _ in 0..4 {
+            self.tick_with(DT, BoardState::On, |_| ());
+        }
+        self.tick(BoardState::On);
     }
 
     /// Drives `stream` from now on, each target at its own time, and gives the pose commanded on every tick and the last tick's output.

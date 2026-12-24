@@ -2,23 +2,19 @@
 //! (`Tube::coords`), the engine's `setpoint` and the stream's targets are poses: the two meet here and in the brake.
 //!
 //! What ends a region. The host names the cone once per motion (`EngineCmd::StreamRegion`, from `resume_motion`), and a balance keeps the ball, the
-//! level and the home it was started with, so another ball or level is another motion, whose own word replaces this one. A Stop, a Hold, a planned move,
-//! a lost link or a host stall ends it with its stream. A host that died says nothing: its last target expires, the filter brakes, and the word is
-//! void `REGION_IDLE_S` after that target's expiry, whoever streams next: a balance that itself goes on after such a gap has lost its region too, and is
-//! aimed along the chain from there (#1903). An emergency stop or a guard trip does not end the region; only that clock does.
+//! level and the home it was started with, so another ball or level is another motion, whose own word replaces this one (a stream certified for no
+//! cone says so). A Stop, a Hold, a planned move, a lost link, a host stall or the drives going off (so also an emergency stop and a guard trip) ends it
+//! with its stream. Time does not: a balance whose targets pause brakes, holds, and is followed in its cone again at the next of them, since the host has no
+//! new motion to name it for (#1903).
 
 use super::*;
 use crate::engine::region::TiltRegion;
 
-/// How long the host's word for a stream's region holds without a target of that stream (s): as long as the host waits for the answer to it
-/// (`host/rtclient/machine.py` `resume_motion`), so a word whose stream never came, or came to an end unsaid, certifies nothing after.
-pub(super) const REGION_IDLE_S: f64 = 1.0;
-
 /// What the engine keeps of the host's stream beside the mode.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Stream {
-    /// The cone it is certified for, and the link time that holds to without a target (`REGION_IDLE_S`).
-    pub(super) region: Option<(TiltRegion, f64)>,
+    /// The cone it is certified for.
+    pub(super) region: Option<TiltRegion>,
     /// Link time (s) of the tick that took its latest target.
     rx_s: f64,
     /// Its latest target outlived its TTL, and how many streams' did since the engine was made (#1876).
@@ -27,19 +23,14 @@ pub(super) struct Stream {
 }
 
 impl ControlEngine {
-    /// A target of a stream was accepted, good until `expires_at`: the filter and the tube start with the stream, and take the region it is certified
+    /// A target of a stream was accepted: the filter and the tube start with the stream, and take the region it is certified
     /// for. A stream that starts while the last is still under way (no hold between) takes its region where the filter stands still at the end of the
     /// chain: there the coordinates change with no speed to convert. Until then it is aimed along the chain.
-    pub(super) fn take_stream(&mut self, expires_at: f64) {
+    pub(super) fn take_stream(&mut self) {
         self.stream.expired = false;
         // the daemon observes a tick's link time before it applies that tick's commands (`observe_clock`)
         self.stream.rx_s = self.last_t;
-        self.stream.region = self
-            .stream
-            .region
-            .filter(|(_, until)| self.last_t <= *until)
-            .map(|(region, _)| (region, expires_at + REGION_IDLE_S));
-        let region = self.stream.region.map(|(region, _)| region);
+        let region = self.stream.region;
         let under_way = matches!(
             self.mode,
             ControlMode::PoseStream { .. } | ControlMode::PoseBrake
@@ -54,6 +45,15 @@ impl ControlEngine {
         } else {
             self.tube.certify(region);
         }
+    }
+
+    /// This tick's board state. Where the drives went off, by an emergency stop, a trip or on their own, the stream is over, and its region with it.
+    /// (Not told by `was_on`: a read missing for a tick ends no stream.)
+    pub(super) fn note_board(&mut self, board: Option<BoardState>) {
+        if self.prev_board == Some(BoardState::On) && board.is_some_and(|b| b != BoardState::On) {
+            self.stream.region = None;
+        }
+        self.prev_board = board;
     }
 
     /// One tick toward `target`: the filter is aimed along the tube of what is certified, not at the latest target (`Tube::aim`). Past `expires_at` it
