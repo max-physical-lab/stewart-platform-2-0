@@ -1,0 +1,17 @@
+law-end killed
+law-goal-t0 killed
+law-expiry-thrown SURVIVED
+law-lost-path killed
+law-rest-band SURVIVED
+law-check-tilt killed
+ref-shrink killed
+ref-dds killed
+ref-size killed
+ref-check-off killed
+lvl-secs killed
+play-targets killed
+score-sign killed
+score-mean SURVIVED
+judge-said killed
+report-path killed
+13 of 16 killed; left: ['law-expiry-thrown', 'law-rest-band', 'score-mean']

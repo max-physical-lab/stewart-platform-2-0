@@ -1,0 +1,17 @@
+law-due killed
+law-goal killed
+law-expiry-walked killed
+law-throw-path killed
+law-noplan killed
+law-speed killed
+law-check-reach killed
+ref-ds killed
+ref-turn killed
+ref-times killed
+lvl-drawn killed
+play-reach killed
+play-t0 killed
+score-none killed
+judge-first SURVIVED
+report-told killed
+15 of 16 killed; left: ['judge-first']

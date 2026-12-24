@@ -1,0 +1,18 @@
+law-t0 killed
+law-path-any killed
+law-expiry-early killed
+law-thrown-target SURVIVED
+law-lost-ended killed
+law-lead-stage killed
+law-check-dw killed
+ref-ds-sign killed
+ref-clamp killed
+ref-one-way killed
+lvl-turn killed
+play-check killed
+play-set killed
+score-long SURVIVED
+judge-limit killed
+judge-behind SURVIVED
+hub-check killed
+14 of 17 killed; left: ['law-thrown-target', 'score-long', 'judge-behind']
