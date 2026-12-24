@@ -18,6 +18,8 @@ from host.client import keeper as keeper_mod
 from host.served import realmove
 from host.session import holding, powerverb
 
+from hwc.serve.lease import LEASE
+
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
 JOB = "w1870"
@@ -182,6 +184,7 @@ def test_a_takeover_ends_the_job_for_good_and_the_person_keeps_control(tmp_path,
                 await say(late, **msg)
                 assert (await next_msg(late, "refused", re=msg["type"]))["code"] == "taken_over", msg
             assert live.session.status().state == "on"
+            await until(lambda: hub.lease.clock() - hub.lease.last > LEASE)  # (their page did not come back)
             await say(queued, type="hold", why="the next job", who="other")
             assert (await next_msg(queued, "hold"))["ok"]
             await say(late, type="power", action="stop")  # (a Stop is everybody's)

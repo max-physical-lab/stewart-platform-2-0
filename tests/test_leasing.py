@@ -265,6 +265,7 @@ def test_a_hold_a_person_took_over_from_is_refused_for_good_and_a_restarted_hub_
         assert hub(JOB, {"type": "readiness", "action": "get"}) == "ok"  # a read
     assert "playground" in out[-1]["message"] and "h1" in out[-1]["message"]
     assert restarted.lease.holder is None and holding.read(holding.record_path()) is None
+    live.lease.clock.t += LEASE + 0.1  # (a page that only reconnects would be back by now)
     assert say(NEXT, HOLD) == say(NEXT, MODE) == "ok"  # another job is not the one that lost it
 
 
@@ -294,3 +295,111 @@ def test_a_hold_that_ran_out_with_nobody_taking_over_is_taken_again(monkeypatch,
     holding.renew(holding.record_path(), "h1", ttl_s=-1.0)
     assert say(JOB, {"type": "hold", "action": "renew"}) is None  # refused with no code: it ran out
     assert say(JOB, HOLD) == say(JOB, {"type": "hold", "action": "renew"}) == say(JOB, MODE) == "ok"
+
+
+LAPSED = LEASE + 0.1  # s: what a lease does not outlive
+
+
+def _join(live, page: int, role: str = "gui", hold: str | None = None) -> None:
+    query = {"role": role} | ({"hold": hold} if hold else {})
+    leasing.on_page(live.lease)(
+        page, SimpleNamespace(headers={"Origin": "http://h:8710"}, host="h:8710", query=query, app=APP)
+    )
+
+
+def _run_out(live) -> None:
+    """The job's computer slept: its hold ran out and its lease lapsed, both still on record."""
+    holding.renew(holding.record_path(), "h1", ttl_s=-1.0)
+    live.lease.clock.t += LAPSED
+
+
+@pytest.mark.parametrize("first", [{"type": "claim", "who": "playground"}, MODE], ids=["claim", "first command"])
+def test_a_person_who_leads_after_a_hold_ran_out_ends_it_for_good(monkeypatch, tmp_path, first):
+    """The playground's "Take control" on a lapsed lease is a plain `claim`, and with nobody leading its first command takes the lease."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    assert say(JOB, HOLD) == say(JOB, MODE) == "ok"
+    _run_out(live)
+    if first is MODE:
+        live.lease.leave(JOB)
+    assert say(PERSON, first) == "ok" and live.lease.holder == PERSON
+    for msg in ({"type": "hold", "action": "renew"}, HOLD):
+        assert say(JOB, msg) == "taken_over", msg
+    assert say(NEXT, HOLD) == "person_has_control"
+
+
+def test_what_is_no_takeover_leaves_a_hold_that_ran_out_to_its_job(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    _join(live, 20, "agent")
+    assert say(PERSON, {"type": "claim"}) == say(JOB, HOLD) == "ok"  # a page led already, and the job sends nothing yet
+    _run_out(live)
+    assert say(PERSON, {"type": "claim"}) == "ok"  # the page renews by itself
+    assert say(JOB, HOLD) == "ok"
+    _run_out(live)
+    live.lease.leave(PERSON)
+    assert say(PERSON, {"type": "power", "action": "stop"}) == "ok"  # everybody's: it takes no lease
+    assert say(JOB, HOLD) == "ok"
+    _run_out(live)
+    assert say(20, {"type": "claim"}) == "ok"  # an agent, not a person
+    assert say(JOB, HOLD) == "ok"
+
+
+def test_a_person_who_reconnects_keeps_the_bench_from_the_next_job(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    assert say(JOB, HOLD) == say(JOB, MODE) == say(PERSON, TAKE) == "ok"
+    live.lease.leave(PERSON)  # the connection dropped
+    leasing.on_page(live.lease)(PERSON, None)
+    live.lease.clock.t += 2.0
+    assert say(NEXT, HOLD) == "person_has_control"
+    _join(live, 10)
+    assert say(10, MODE) == "ok"
+    live.lease.clock.t += LEASE - 0.5
+    assert say(NEXT, HOLD) == "person_has_control"
+    live.lease.clock.t += 1.0  # gone for good
+    assert say(NEXT, HOLD) == say(NEXT, {"type": "hold", "action": "release"}) == "ok"
+    _join(live, 21, "agent", hold="h3")
+    assert (
+        say(10, {"type": "claim"}) == say(21, HOLD) == "ok"
+    )  # the takeover ended with the next job's hold: this page only leads
+
+
+def test_an_agent_that_leads_after_the_person_left_keeps_no_job_from_its_hold(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    _join(live, 20, "agent")
+    assert say(JOB, HOLD) == say(PERSON, TAKE) == "ok"
+    live.lease.clock.t += LAPSED
+    assert say(20, {"type": "claim"}) == say(NEXT, HOLD) == "ok"
+
+
+@pytest.mark.parametrize("lapsed", [False, True])
+def test_a_list_that_cannot_be_written_does_not_keep_a_person_from_the_machine(monkeypatch, tmp_path, lapsed):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, out = _bench()
+    assert say(JOB, HOLD) == say(JOB, MODE) == "ok"
+    if lapsed:
+        _run_out(live)
+    real = holding.durable.replace_file
+
+    def full(path, data, **kw):
+        if path.name == holding.TAKEN_FILE:
+            raise OSError(28, "No space left on device")
+        return real(path, data, **kw)
+
+    monkeypatch.setattr(holding.durable, "replace_file", full)
+    assert say(PERSON, {"type": "claim"} if lapsed else TAKE) == "ok" and live.lease.holder == PERSON
+    assert holding.read(holding.record_path()) is None
+    told = [m["message"] for m in out if m["type"] == "error"]
+    assert len(told) == 1 and "No space left on device" in told[0] and str(tmp_path) in told[0], told
+    assert say(JOB, MODE) != "ok" and say(JOB, HOLD) == "person_has_control"
+
+
+def test_a_spoilt_list_refuses_a_job_with_the_file_and_what_to_do(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    _, say, out = _bench()
+    (tmp_path / holding.TAKEN_FILE).write_text('{"h9": {}}')
+    for msg in (HOLD, MODE):
+        assert say(JOB, msg) is None
+        assert str(tmp_path / holding.TAKEN_FILE) in out[-1]["message"] and "move the file away" in out[-1]["message"]

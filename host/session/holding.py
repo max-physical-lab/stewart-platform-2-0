@@ -11,7 +11,7 @@ one clock for every process of a boot, so a wall-clock step, an NTP correction o
 and the record names the boot (`boot_id()`): a record of another boot is no hold, its times mean nothing here. `since` is the wall time it began
 (shown, never compared).
 
-A hold a person took the machine over from (`claim.take`) is over for good: its id is kept in TAKEN_FILE beside the record (`mark_taken`), and whatever
+A hold a person took the machine over from (`claim.take`, or their page leading after it ran out) is over for good: its id is kept in TAKEN_FILE beside the record (`mark_taken`), and whatever
 names it is refused from then on (`taken_over`), so its holder can tell a takeover from a hold that ran out, which it may take again.
 """
 
@@ -195,24 +195,37 @@ def release(path: Path, hold_id: str | None = None) -> bool:
 
 
 def _taken(path: Path) -> dict[str, dict]:
+    """The holds taken over; ValueError when the file is not that list: who lost the bench is then unknown, and the text says what to do."""
+    file = path.with_name(TAKEN_FILE)
     try:
-        return dict(json.loads(path.with_name(TAKEN_FILE).read_text()))
+        ended = json.loads(file.read_text())
+        if all(isinstance(e["by"], str) and isinstance(e["at"], (int, float)) for e in ended.values()):
+            return ended
+        why = "an entry without its `by` and `at`"
     except FileNotFoundError:
         return {}
+    except (ValueError, TypeError, KeyError, AttributeError) as e:
+        why = f"{type(e).__name__}: {e}"
+    raise ValueError(
+        f"{file} is not the list of the holds a person took over ({why}): stop the job that lost the bench, if one still runs, then move the file away"
+    )
 
 
-def mark_taken(path: Path, by: str) -> None:
-    """A person takes the machine over: the hold on record is over for good. One that has run out too: its holder may be about to take it again."""
+def mark_taken(path: Path, by: str) -> bool:
+    """A person takes the machine over: the hold on record is over for good. One that has run out too: its holder may be about to take it again.
+    False: there is none, or it was over already."""
     with _locked(path, "take over"):
         if (hold := _record(path)) is None:
-            return
+            return False
         try:
             ended = _taken(path)
         except (OSError, ValueError, TypeError):
             ended = {}  # (a list that cannot be read must not keep a person from the machine)
-        ended.pop(hold.id, None)
+        if hold.id in ended:
+            return False
         ended[hold.id] = {"by": by, "at": time.time()}
         durable.replace_file(path.with_name(TAKEN_FILE), json.dumps(dict(list(ended.items())[-TAKEN_KEEP:])).encode())
+        return True
 
 
 def taken_over(path: Path, hold_id: str | None) -> str | None:

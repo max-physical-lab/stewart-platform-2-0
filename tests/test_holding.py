@@ -142,3 +142,21 @@ def test_the_holds_taken_over_are_kept_newest_and_a_spoilt_list_does_not_stop_a_
     holding.take(path, "x", "a", "w")
     holding.mark_taken(path, "playground")
     assert holding.taken_over(path, "x")
+
+
+@pytest.mark.parametrize("text", ["", "{", "[1]", '{"h1": 5}', '{"h1": {}}', '{"h1": {"by": "a", "at": "noon"}}'])
+def test_a_list_of_takeovers_that_is_none_names_the_file_and_what_to_do(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.with_name(holding.TAKEN_FILE).write_text(text)
+    with pytest.raises(ValueError, match="move the file away") as e:
+        holding.taken_over(path, "h1")
+    assert str(path.with_name(holding.TAKEN_FILE)) in str(e.value)
+
+
+def test_a_hold_is_marked_taken_over_once(path):
+    holding.take(path, "a", "a", "w")
+    assert holding.mark_taken(path, "first") is True
+    assert holding.mark_taken(path, "second") is False
+    assert "(first)" in holding.taken_over(path, "a")
+    holding.release(path)
+    assert holding.mark_taken(path, "third") is False  # no record
