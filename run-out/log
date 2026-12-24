@@ -1,0 +1,43 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+cloudgreen: 40 of the 40 files train-balance2 reaches, 4 at a time
+ok  tests/test_balance_start.py 6.1 s, 0 skipped
+ok  tests/test_camd_uds.py 4.1 s, 0 skipped
+ok  tests/test_camera_hold.py 5.4 s, 0 skipped
+ok  tests/test_camera_owner.py 1.8 s, 0 skipped
+ok  tests/test_camtape.py 23.0 s, 0 skipped
+ok  tests/test_cite_guard_docs.py 6.3 s, 0 skipped
+ok  tests/test_durable.py 4.4 s, 0 skipped
+ok  tests/test_entrypoints.py 3.1 s, 0 skipped
+ok  tests/test_envelope_contract.py 97.8 s, 0 skipped
+ok  tests/test_envvars.py 2.5 s, 0 skipped
+ok  tests/test_fake_names.py 5.6 s, 0 skipped
+ok  tests/test_getattr_ratchet.py 3.4 s, 0 skipped
+ok  tests/test_heldout_gate.py 1.5 s, 0 skipped
+ok  tests/test_hub_startup_heavy_imports.py 2.7 s, 0 skipped
+ok  tests/test_import_cycles.py 3.8 s, 0 skipped
+ok  tests/test_imports.py 12.0 s, 0 skipped
+ok  tests/test_jitcache_guard.py 3.0 s, 0 skipped
+ok  tests/test_lazy_imports.py 3.0 s, 0 skipped
+ok  tests/test_one_implementation.py 6.8 s, 0 skipped
+ok  tests/test_owner.py 1.2 s, 0 skipped
+ok  tests/test_private_reach_ratchet.py 4.1 s, 0 skipped
+ok  tests/test_real_no_sim_imports.py 4.1 s, 0 skipped
+ok  tests/test_realsensor.py 2.5 s, 0 skipped
+ok  tests/test_regression_test_check.py 1.6 s, 0 skipped
+ok  tests/test_remote_sensor.py 1.7 s, 0 skipped
+ok  tests/test_removed_keys.py 6.2 s, 0 skipped
+ok  tests/test_repo_rules.py 23.1 s, 0 skipped
+ok  tests/test_routine_emu.py 133.2 s, 0 skipped
+ok  tests/test_rtclient_e2e.py 16.4 s, 0 skipped
+ok  tests/test_script_pause.py 2.3 s, 0 skipped
+ok  tests/test_sense_ball.py 7.0 s, 0 skipped
+ok  tests/test_single_source.py 2.9 s, 0 skipped
+ok  tests/test_thread_qos.py 1.5 s, 2 skipped
+ok  tests/test_verbs_parity.py 2.8 s, 0 skipped
+ok  tests/test_vision_detect.py 9.3 s, 2 skipped
+ok  tests/test_vision_latency.py 20.4 s, 0 skipped
+ok  tests/test_vision_sensor.py 7.4 s, 0 skipped
+ok  tests/test_vision_still.py 2.3 s, 0 skipped
+ok  tests/test_vision_usb.py 2.3 s, 0 skipped
+ok  tests/test_wallclock_rules.py 12.5 s, 0 skipped
+cloudgreen: 40 not red, 0 red []; pushed cloud/green-train-balance2-1of1 adae78292
