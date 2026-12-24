@@ -151,6 +151,70 @@ def test_a_push_off_the_path_is_told_as_the_ball_leaves_it_and_the_law_brings_it
         assert np.hypot(*off[now + round(BACK_S / DT) : now + round(2.0 / DT)].T).max() < BACK_MM
 
 
+def test_a_push_off_the_path_is_told_once_at_its_time_whether_a_tick_comes_late_or_the_ball_is_lost():
+    test = next(f"F{n}" for n, x in enumerate(LEVELS["F"], 1) if isinstance(x, Follow) and x.do == "push")
+    p = program(test, 0)
+    assert p.path is not None
+    kicks = p.path.kicks
+    law: Any = SimpleNamespace(set_path=lambda path, t: None)
+    told: list[tuple] = []
+    play = Play(p, law, lambda t: None, lambda x, y: None, lambda t, v: told.append((t, *v)))
+    at_home = {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2)}
+    play.tick(0.0, at_home)
+    play.tick(REST_S, at_home)
+    first, second, third = (REST_S + k.at for k in kicks[:3])
+    play.tick(first - 0.001, at_home)
+    assert told == []
+    play.tick(first + 0.08, at_home)  # (the tick before it was 81 ms ago)
+    play.tick(first + 0.081, at_home)
+    for t in (second - 0.001, second + 0.001, second + 0.002):
+        play.tick(t, {"ok": False})
+    play.tick(third + 0.001, at_home)
+    assert told == [
+        (t, k.vx, k.vy) for t, k in zip((first + 0.08, second + 0.001, third + 0.001), kicks[:3], strict=True)
+    ]
+
+
+@pytest.mark.parametrize("cut", ["not", "a target", "the end", "the ball lost", "the ball on the far side"])
+@pytest.mark.parametrize("do", ["back", "stop", "change", "push", "the fastest"])
+def test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut(rig_json, do, cut):
+    """Cut in the middle of the first handling, where the path asks the most; `the fastest` asks for more than the law's rate all the way."""
+    follows = {f"F{n}": x for n, x in enumerate(LEVELS["F"], 1) if isinstance(x, Follow)}
+    test = list(follows)[-1] if do == "the fastest" else next(t for t, x in follows.items() if x.do == do)
+    b = Bench(rig_json, drag=113.0)
+    b.law.cone, b.law.a_cap = 21.0, b.law.a_cap * math.sin(math.radians(21.0)) / math.sin(math.radians(12.0))
+    asked: list[np.ndarray] = []
+
+    def run(secs: float) -> None:
+        for _ in range(round(secs / DT)):
+            b.step()
+            asked.append(b.law.a.copy())
+            if (r := float(np.hypot(*b.p))) > 130.0:  # (the rail holds it)
+                b.p, b.v = b.p * 130.0 / r, np.zeros(2)
+
+    told = played(b, program(test, 0))
+    b.run(START_S, lambda: bool(told))
+    asked.append(b.law.a.copy())
+    run(5.0)
+    if cut == "a target":
+        b.law.set_target((-60.0, 30.0))
+    elif cut == "the end":
+        b.bal.end()
+    elif cut == "the ball lost":
+        b.blind = True
+        run(0.8)
+        b.blind = False
+    elif cut == "the ball on the far side":
+        b.p, b.v = -b.law.goal(b.t), np.zeros(2)
+    run(1.5)
+    a = np.array(asked)
+    rate = np.diff(a, axis=0) / DT
+    change = np.diff(rate, axis=0) / DT
+    assert np.hypot(*a.T).max() <= b.law.a_cap * (1 + 1e-9)
+    assert np.hypot(*rate.T).max() <= b.law.w_cap * (1 + 1e-9)
+    assert np.hypot(*change.T).max() <= b.law.dw * (1 + 1e-9)
+
+
 def test_a_program_the_law_may_not_run_is_refused_with_the_numbers(rig_json):
     law, p = Bench(rig_json).law, program("F6", 0)
     check(program("G4", 0), law)
