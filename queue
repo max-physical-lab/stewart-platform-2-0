@@ -1,3 +1,4 @@
+tb2-rust cmd train-balance2 tb2-rust sh tools/rust-test.sh --release
 tb2-lint cmd train-balance2 tb2-lint npm run lint
 tb2-r cmd train-balance2 tb2-r uv run python -m source.cloudgreen run train-balance2 --base 8dedca522
 tb2-emu cmd train-balance2 tb2-emu uv run pytest -q tests/test_command_age_emu.py tests/test_real_modes_emu.py tests/test_balance_score_emu.py tests/test_emucam.py tests/test_real_camera_fault_emu.py tests/test_real_emu.py tests/test_balance_ending_emu.py tests/test_balltest_emu.py
