@@ -1,5 +1,6 @@
 """The sandbox of the cloud verdicts' tests (tests/test_cloudgreen.py, test_cloudwork.py, test_cloud_runner.py): a temp repo with its own bare
-origin; source/, tests/part.py, tools/test-one.sh and git are the real ones, `uv` runs this interpreter, and a machine is a clone of that origin."""
+origin; source/, tools/test-one.sh with what it runs, node and git are the real ones, `uv` runs this interpreter, and a machine is a clone of
+that origin."""
 
 import json
 import os
@@ -22,7 +23,9 @@ FILES = {
     "uv.lock": "version = 1\n",
     "tools/lint.sh": "echo judged from $BASE; test ! -e ugly.py\n",
 }
+REAL = ("tools/test-one.sh", "tools/node-test.sh", "tests/part.py", "tests/part.mjs")
 MINE = ["tests/test_a.py", "tests/test_b.py", "tests/test_part.py", "tests/test_red.py"]
+SKIPPED = "tests/test_part.py::test_mac"  # what is left of that file once a machine ran it
 
 
 class Repo:
@@ -31,7 +34,8 @@ class Repo:
         bin_ = tmp / "bin"
         bin_.mkdir()
         (bin_ / "uv").write_text(
-            f'#!/bin/sh\nshift\nif [ "$1" = python ]; then shift; else set -- -m "$@"; fi\nexec "{sys.executable}" "$@"\n'
+            f'#!/bin/sh\nshift\n[ "$1" != hwc ] || {{ shift; exec "{Path(sys.executable).parent}/hwc" "$@"; }}\n'
+            f'if [ "$1" = python ]; then shift; else set -- -m "$@"; fi\nexec "{sys.executable}" "$@"\n'
         )
         (bin_ / "uv").chmod(0o755)
         self.env |= {
@@ -46,10 +50,7 @@ class Repo:
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.dir)], check=True, env=self.env)
         shutil.copytree(ROOT / "source", self.dir / "source", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(ROOT / "core", self.dir / "core", ignore=shutil.ignore_patterns("__pycache__"))
-        for name, text in {
-            **FILES,
-            **{f: (ROOT / f).read_text() for f in ("tools/test-one.sh", "tests/part.py")},
-        }.items():
+        for name, text in {**FILES, **{f: (ROOT / f).read_text() for f in REAL}}.items():
             self.write(name, text)
         self.commit("base")
         self.git("remote", "add", "origin", str(tmp / "origin"))

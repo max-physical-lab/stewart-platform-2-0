@@ -2,7 +2,7 @@
 
 import pytest
 
-from source.cloudplan import CORES, PIECE, Part, complete, cut, deal, digest, learn, parts, predict, shares
+from source.cloudplan import CORES, PIECE, Part, cut, deal, digest, learn, parts, predict, ran, shares
 
 
 def timed(
@@ -83,6 +83,12 @@ def test_equal_shares_keep_their_numbers_when_one_is_empty():
     assert deal([Part("a", 5.0)], [2.0, 2.0, 2.0]) == [[Part("a", 5.0)], [], []]
 
 
+def test_a_page_test_file_is_never_divided():
+    """node runs it whole. Mutant: cut like a pytest file (every part would run all of it)."""
+    seen = timed({f"t{i}": 40.0 for i in range(6)})
+    assert len(cut("tests/test_x.py", seen, PIECE)) > 1 and len(cut("tests/x.test.mjs", seen, PIECE)) == 1
+
+
 def run(every: list[str], ran: list[str], rc: int = 0) -> dict:
     return {
         "rc": rc,
@@ -97,13 +103,20 @@ def run(every: list[str], ran: list[str], rc: int = 0) -> dict:
 
 def test_parts_are_the_file_only_together():
     every = ["a", "b", "c"]
-    assert complete([run(every, ["a", "b"]), run(every, ["b", "c"])]), "two plans that overlap"
-    assert not complete([run(every, ["a", "b"])]), "a part is missing"
-    assert not complete([run(every, ["a", "b"]), run(["a", "b"], ["a", "b"])]), "one machine did not see the third test"
-    assert not complete([run(every, every), {"rc": 137, "tests": {}}]), (
+    assert ran([run(every, ["a", "b"]), run(every, ["b", "c"])]) == ({"a", "b", "c"}, set()), "two plans that overlap"
+    assert ran([run(every, ["a", "b"])]) is None, "a part is missing"
+    assert ran([run(every, ["a", "b"]), run(["a", "b"], ["a", "b"])]) is None, "one machine did not see the third test"
+    assert ran([run(every, every), {"rc": 137, "tests": {}}]) is None, (
         "a run that broke off says nothing about the file"
     )
-    assert not complete([]) and not complete([run([], [])]), "no test ran"
+    assert ran([]) is None and ran([run([], [])]) is None, "no test ran"
+
+
+def test_a_test_that_one_run_skipped_and_another_passed_has_passed():
+    every = ["a", "b", "c"]
+    skips = run(every, ["a"]) | {"skipped": ["b", "c"]}
+    assert ran([skips]) == ({"a"}, {"b", "c"})
+    assert ran([skips, run(every, ["b"])]) == ({"a", "b"}, {"c"})
 
 
 def test_the_seconds_of_a_divided_file_are_learned_from_its_parts():

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.cloud_box import ROOT, Repo
+from tests.cloud_box import ROOT, SKIPPED, Repo
 
 SELECTED_BY = ("tools/cloud-runner.sh", "tools/test-one.sh", "tests/part.py")
 
@@ -134,7 +134,7 @@ def test_one_share_or_one_command_without_an_ask(session: CloudSession):
     repo = session.repo
     session("start", "shard", "feature", "1/1")
     assert "ENDED rc=1" in session("wait"), "test_red"
-    assert repo.left() == ["tests/test_part.py", "tests/test_red.py"]
+    assert repo.left() == [SKIPPED, "tests/test_red.py"]
     session("start", "shard", "feature", "lint")
     assert "ENDED rc=0" in session("wait")
     session("start", "cmd", "feature", "hello", 'cat a.py; echo more > "$OUT/more.txt"; exit 3')
