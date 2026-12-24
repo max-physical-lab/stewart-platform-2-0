@@ -105,3 +105,29 @@ def test_a_fault_standing_as_the_hub_connects_is_counted_under_the_board_image(t
     scan = followfault.Scan()
     followfault.scan_log(path, scan)
     assert [(f.leg, f.fw) for f in scan.faults] == [(2, f"0x{BOARD_FW:08X}")]
+
+
+def test_a_lost_link_has_no_firmware_id_and_the_board_that_comes_back_is_named_by_its_own():
+    board = FakeG474Pty(np.zeros(6), IDENTITY.config().crc, fw=BOARD_FW)
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3)
+        machine.open()
+        try:
+            assert wait_until(lambda: machine.msg is not None, 3.0)
+            for back in (BOARD_FW, OTHER_FW):  # the same image, then a board reset into another
+                frames: list[tuple[bool, int]] = []
+                machine.telemetry_cb = lambda s, seen=frames: seen.append((s.link_up, s.fw))
+                board.muted = True
+                assert wait_until(lambda seen=frames: (False, 0) in seen, 3.0), "the link never went down"
+                assert machine.msg is None and _pinned_fw(machine) is None
+                board.fw = back
+                board.muted = False
+                assert wait_until(lambda: machine.msg is not None, 5.0)
+                assert _pinned_fw(machine) == back
+                after = frames[frames.index((False, 0)) :]
+                assert set(after) == {(False, 0), (True, back)}, "a frame of the new connection named another image"
+        finally:
+            machine.close()
+    finally:
+        board.close()
+    assert [(e["fw"], e["was"]) for e in machine.log.events("firmware")] == [(BOARD_FW, None), (OTHER_FW, BOARD_FW)]
