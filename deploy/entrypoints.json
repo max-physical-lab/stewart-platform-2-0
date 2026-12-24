@@ -94,6 +94,7 @@
     "space/climbaudit.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "space/cores.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "tools/ci_products.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "tools/products_made.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/complexity_gate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/regen.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/dailyreport.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
