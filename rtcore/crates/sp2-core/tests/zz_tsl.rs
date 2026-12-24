@@ -249,7 +249,7 @@ fn play(run: &Run, space: &str, trim: bool, ik: &CrankIK) -> serde_json::Value {
 
 #[test]
 fn play_the_streams() {
-    let dir = std::env::var("TSL_IN").unwrap();
+    let Ok(dir) = std::env::var("TSL_IN") else { return };
     let spaces: Vec<String> = std::env::var("TSL_SPACES").unwrap_or("grid".into()).split(',').map(String::from).collect();
     let trims: Vec<bool> = std::env::var("TSL_TRIM").unwrap_or("0".into()).split(',').map(|x| x == "1").collect();
     let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
