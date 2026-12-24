@@ -160,7 +160,7 @@ def test_a_frame_ahead_of_the_filter_takes_it_on_by_the_setpoint_of_the_frames_t
     mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     seen: list = []
     mode.est.predict = lambda t, u: seen.append((t, np.asarray(u, float)))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
-    host = SimpleNamespace(setpoint=since, ticks=deque([(0.995, then), (1.005, since)]), asked=deque(), rate=100.0)
+    host = host_stub(setpoint=since, ticks=deque([(0.995, then), (1.005, since)]), rate=100.0)
     mode.frame(SimpleNamespace(t=1.0, px=None), host)
     ((t, accel),) = seen
     assert t == 1.0 and np.array_equal(accel, ball_accel(then, 0.55))
