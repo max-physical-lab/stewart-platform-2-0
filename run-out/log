@@ -1,0 +1,150 @@
+                s = live.session
+                late = Late(s.machine.client)
+                with tapped(s.runner) as rows:
+                    await a.send_str(json.dumps({**routine_cmd("wave", params), "record": "p1"}))
+                    await until(lambda: isinstance(s.host.mode, ScriptRun) and s.host.mode.elapsed(0) > 2.5, 120)
+                    mode = s.host.mode
+                    at, before = time.monotonic(), mode.elapsed(0)
+                    if case != "none":
+                        late.take((1.0, True) if case == "lost" else (0.9, False))
+                        nudge(s)
+                        await until(late.inflight.is_set, 5)
+                    rec = await next_msg(a, "recorded", timeout=120)
+                path = np.array([mode.home.end + mode.script.trajectory(t) for t in np.linspace(0, 8, 8001)])
+                off = [dist(p, path) for t, p, _, _ in rows if t > at]
+                print(
+                    "PROBE P1", case, "| script s at the loss", round(before, 2), "| ended:", rec["ended"], "| failed:", s.runner.failed,
+                    "| farthest of the commanded pose from the whole path, mm:", round(max(off), 2),
+                    "| rows", [r["why"][:60] for r in s.log.events("cal_sync_late")],
+                    "| expiries", s.machine.stats.get("stream_expired"), "| trips", s.runner.trips, "| tube_overflow", s.machine.stats.get("tube_overflow"),
+                    flush=True,
+                )  # fmt: skip
+                await a.close()
+    
+>       run(body(), 280)
+
+tests/test_cz1_probe.py:111: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_cz1_probe.py:92: in body
+    await until(lambda: isinstance(s.host.mode, ScriptRun) and s.host.mode.elapsed(0) > 2.5, 120)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_p1_script_over_a_lost_answer.<locals>.body.<locals>.<lambda> at 0x7ff7fbb8a660>
+timeout = 120
+
+    async def until(pred, timeout=10.0):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:151: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+___________________ test_p1_script_over_a_lost_answer[lost] ____________________
+
+case = 'lost'
+
+    @pytest.mark.parametrize("case", ["none", "late 0.9 s, heard", "lost"])
+    def test_p1_script_over_a_lost_answer(case):
+        params = {"amp": [15, 15, 10, 4, 4, 4], "hz": 0.5, "secs": 8, "ramp": 1}
+    
+        async def body():
+            async with emu_server(booted=True) as (c, hub, live):
+                a, _ = await claimed_ws(c, hub)
+                await enable_on(a, live, 30)
+                await home_on(a, live)
+                s = live.session
+                late = Late(s.machine.client)
+                with tapped(s.runner) as rows:
+                    await a.send_str(json.dumps({**routine_cmd("wave", params), "record": "p1"}))
+                    await until(lambda: isinstance(s.host.mode, ScriptRun) and s.host.mode.elapsed(0) > 2.5, 120)
+                    mode = s.host.mode
+                    at, before = time.monotonic(), mode.elapsed(0)
+                    if case != "none":
+                        late.take((1.0, True) if case == "lost" else (0.9, False))
+                        nudge(s)
+                        await until(late.inflight.is_set, 5)
+                    rec = await next_msg(a, "recorded", timeout=120)
+                path = np.array([mode.home.end + mode.script.trajectory(t) for t in np.linspace(0, 8, 8001)])
+                off = [dist(p, path) for t, p, _, _ in rows if t > at]
+                print(
+                    "PROBE P1", case, "| script s at the loss", round(before, 2), "| ended:", rec["ended"], "| failed:", s.runner.failed,
+                    "| farthest of the commanded pose from the whole path, mm:", round(max(off), 2),
+                    "| rows", [r["why"][:60] for r in s.log.events("cal_sync_late")],
+                    "| expiries", s.machine.stats.get("stream_expired"), "| trips", s.runner.trips, "| tube_overflow", s.machine.stats.get("tube_overflow"),
+                    flush=True,
+                )  # fmt: skip
+                await a.close()
+    
+>       run(body(), 280)
+
+tests/test_cz1_probe.py:111: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_cz1_probe.py:92: in body
+    await until(lambda: isinstance(s.host.mode, ScriptRun) and s.host.mode.elapsed(0) > 2.5, 120)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_p1_script_over_a_lost_answer.<locals>.body.<locals>.<lambda> at 0x7ff7fbb89b20>
+timeout = 120
+
+    async def until(pred, timeout=10.0):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:151: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 514 ms (no request answered meanwhile)
+==================================== PASSES ====================================
+___________________ test_p1_script_over_a_lost_answer[none] ____________________
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+WARNING  host.tools.deployinfo:jsonlog.py:44 the event loop was held 13304 ms (no request answered meanwhile)
+=========================== short test summary info ============================
+PASSED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[none]
+FAILED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[late 0.9 s, heard]
+FAILED tests/test_cz1_probe.py::test_p1_script_over_a_lost_answer[lost] - Ass...
+2 failed, 1 passed, 9 deselected in 297.41s (0:04:57)
