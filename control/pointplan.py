@@ -29,22 +29,28 @@ import math
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
-from ruckig import InputParameter, Result, Ruckig, RuckigError, Trajectory
+from ruckig import ControlInterface, InputParameter, Result, Ruckig, RuckigError, Trajectory
 
+THROW_JERK = 3500.0  # mm/s³ (32 deg/s of tilt): 0.74 of the law's rate bound in SIM, 0.69 on REAL
 OUT_MM = 115.0  # mm from the plate's centre: 5 inside the rail (host/base/tracking.py RAIL_MM), for the ball's error from the way
 SPLITS_DEG = (15.0, 30.0, 45.0, 60.0, 75.0)  # θ: how `onward` shares the bounds between the axes
 
 
 class PointPlan:
     """A planned way to the rest point: `at(τ)` gives (r, ṙ, r̈) at τ s from the plan's start (mm, mm/s, mm/s²); past `duration` it is
-    at rest on the target."""
+    at rest on the target (`thrown`: past the target at speed, and of no use after)."""
 
     def __init__(
-        self, traj: Trajectory, start: NDArray[np.float64], axes: NDArray[np.float64], target: NDArray[np.float64]
+        self,
+        traj: Trajectory,
+        start: NDArray[np.float64],
+        axes: NDArray[np.float64],
+        target: NDArray[np.float64],
+        on: float | None = None,
     ):
-        """`axes`: the plate direction of each of `traj`'s dimensions (n, 2), from `start`."""
-        self._traj, self._start, self._axes, self.target = traj, start, axes, target
-        self.duration = float(traj.duration)
+        """`axes`: the plate direction of each of `traj`'s dimensions (n, 2), from `start`; `on`: a throw, which goes on that many s at `traj`'s last speed."""
+        self._traj, self._start, self._axes, self.target, self.thrown = traj, start, axes, target, on is not None
+        self.duration = float(traj.duration) + (on or 0.0)
 
     def at(self, tau: float) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
         s, v, a = self._traj.at_time(min(max(tau, 0.0), self.duration))
@@ -76,6 +82,22 @@ def plan(
     inp.max_velocity, inp.max_acceleration, inp.max_jerk = [v_max], [a_max], [j_max]
     traj = _solved(inp)
     return None if traj is None else PointPlan(traj, start, u[None], to)
+
+
+def throw(pos: ArrayLike, past: ArrayLike, v: ArrayLike, a_max: float) -> PointPlan | None:
+    """The way that takes a ball at rest at `pos` past `past` at the velocity `v`: along v, up to its speed at once (within THROW_JERK and a_max) and on
+    at it. It never backs up: a run-up too short for the speed ends past `past`. None where there is none."""
+    start, to, vel = np.asarray(pos, float), np.asarray(past, float), np.asarray(v, float)
+    speed = math.hypot(vel[0], vel[1])
+    u = vel / speed
+    n = float(u @ (to - start))
+    inp = InputParameter(1)
+    inp.control_interface = ControlInterface.Velocity
+    inp.target_velocity, inp.max_acceleration, inp.max_jerk = [speed], [a_max], [THROW_JERK]
+    if (traj := _solved(inp)) is None:
+        return None
+    left = n - traj.at_time(traj.duration)[0][0]
+    return PointPlan(traj, start, u[None], start + n * u, on=max(left / speed, 0.0))
 
 
 def onward(way: PointPlan, tau: float, target: ArrayLike, a_max: float, j_max: float, v_max: float) -> PointPlan | None:
