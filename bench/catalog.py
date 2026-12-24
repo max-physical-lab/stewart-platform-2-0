@@ -9,7 +9,8 @@ covers, #1004; `segments` raw segments of it found on either disk, `gaps` number
 drive); without it the state dir is read, then its offload copy when the drive is mounted (`--no-offload` leaves the drive asleep). The first root is
 the state dir and the rest are copies of it: every row says where its record is (`where`: local | offload | both), its `rel` (the id for
 core.storage.resolve, which finds it wherever retention moved it) and its `sha256` where a ledger holds one. A link row's `rel` is what
-`python -m host.shadow.replay` takes: the log replayed through the simulator against what the real machine read, with its own calibration and rig."""
+`python -m host.shadow.replay` takes: the log replayed through the simulator against what the real machine read, with its own calibration and rig.
+A search that finds nothing says so on stderr, with up to when each copy it read is complete (core.storage.not_held)."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import calendar
 import itertools
 import json
 import re
+import sys
 import time
 from collections.abc import Iterator
 from datetime import datetime
@@ -230,8 +232,14 @@ def main(argv: list[str] | None = None) -> None:
         paths.state_dir(),
         *([offload] if offload is not None and offload.is_dir() else []),
     ]
-    for r in select(rows(roots), a):
+    found = select(rows(roots), a)
+    for r in found:
         print(json.dumps(r) if a.json else line(r))
+    if not found:
+        # (the state dir is a copy only when it came back from one: then it has the mark)
+        copies = [root for root in roots if root != paths.state_dir() or storage.complete_to(root)]
+        since = None if a.since is None else _epoch(a.since)
+        print("; ".join(["no record found", *(storage.not_held(root, since) for root in copies)]), file=sys.stderr)
 
 
 if __name__ == "__main__":
