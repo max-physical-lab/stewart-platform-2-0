@@ -195,10 +195,12 @@ def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
         assert holds_within(lambda: remote.phase == "idle")
         assert sensor.fault is None
         assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 2
-        run = sensor.hold()  # (a run's hold: the same loss is now the camera's fault, as ever)
+        run = sensor.hold()  # (a run's hold: the same loss is now the camera's fault, for as long as the run holds it)
         fake.drop()
         assert holds_within(lambda: sensor.fault is not None)
+        assert realball.ball(_session(sensor)) == {"why": sensor.fault} and remote.n["opened"] == 2
         run.release()
+        assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 3 and sensor.fault is None
 
 
 def test_camd_control_goes_through_the_hub_and_refuses_under_a_recording_or_reader(monkeypatch):
