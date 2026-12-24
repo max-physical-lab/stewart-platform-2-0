@@ -42,6 +42,11 @@ def law_of(which, ball, base, cap, ik, spec=ControlSpec(plan=0.0), lag=0.015):
         law.bound(ik, base, A_PLAN, V_BALANCE)
     elif which == "ag":  # the new law on the budget the daemon's filter plans under (tag_grid.rs A_G)
         law.bound(ik, base, 4398.2, V_BALANCE)
+    elif which == "wild":  # no limit worth the name: what stands between a law gone wrong and the cranks is the engine alone
+        law.bound(ik, base, A_PLAN, V_BALANCE)
+        w = 6 * float(law.limits.rate[0])
+        law.shape(250.0, w)
+        law.limits = None
     else:
         lim = feasible_old.crank_limits(ik, base, law.c, law.k, cap, 0.04, A_PLAN, 937.5)
         law.shape(lim.omega, lim.w_cap)
