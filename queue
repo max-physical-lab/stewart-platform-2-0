@@ -229,6 +229,8 @@ calm-g-new-a cmd cloud/calm-loss5 calm-g-new-a sh review-scripts/calm/goals.sh 0
 calm-g-main-a cmd cloud/calm-main5 calm-g-main-a sh review-scripts/calm/goals.sh 0-4 main
 calm-g-new-b cmd cloud/calm-loss5 calm-g-new-b sh review-scripts/calm/goals.sh 5-9 new
 calm-g-main-b cmd cloud/calm-main5 calm-g-main-b sh review-scripts/calm/goals.sh 5-9 main
+calm-gab-a cmd cloud/calm-loss5 calm-gab-a sh review-scripts/calm/goalsab.sh 5 9 cloud/calm-main5
+calm-gab-b cmd cloud/calm-loss5 calm-gab-b sh review-scripts/calm/goalsab.sh 10 14 cloud/calm-main5
 cbl-s1 cmd cloud/cbl-probe cbl-s1 sh review/cbl3.sh 120 'a reset leaves it free' 'the check is free only in force' 'a brake forgets the target' 'out of reach: the chain stays'
 cbl-s2 cmd cloud/cbl-probe cbl-s2 sh review/cbl3.sh 120 'a dropped trim leaves the chain' 'a dropped trim leaves the plan' "a start keeps the last stream's cranks" "a source switch keeps the ramp's speed"
 cbl-e3 cmd cloud/cbl-probe cbl-e3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for p in "stop mode" "power move"; do for k in $p; do sh tools/test-one.sh tests/test_zz_cbl_emu.py -s -k $k > $OUT/$k.txt 2>&1 & done; wait; done; grep -hE "EVENT|NOT SWING|STATS|SNAP|LOG|TICKS|READ|TOP|CUT|passed|failed|Error" $OUT/stop.txt $OUT/mode.txt $OUT/power.txt $OUT/move.txt
