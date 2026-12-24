@@ -1,3 +1,10 @@
+lad-g-10-19b cmd cloud/base-1225 lad-g-10-19b uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth tennis --seeds 10-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+ub-g-0-4 cmd cloud/base-1225 ub-g-0-4 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-4 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+ub-g-5-9 cmd cloud/base-1225 ub-g-5-9 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 5-9 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
+ub-h-0-4 cmd cloud/base-1225 ub-h-0-4 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 0-4 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+ub-h-5-9 cmd cloud/base-1225 ub-h-5-9 uv run python -m evals.balltests H1 H2 H3 H4 H5 H6 --truth rand --seeds 5-9 -j 4 > $OUT/h.jsonl 2> $OUT/h.err
+ub-f-0-4 cmd cloud/base-1225 ub-f-0-4 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 0-4 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
+ub-f-5-9 cmd cloud/base-1225 ub-f-5-9 uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 --truth rand --seeds 5-9 -j 4 > $OUT/f.jsonl 2> $OUT/f.err
 calm-mid cmd cloud/calm-new calm-mid sh review-scripts/calm/after.sh 20 30/300,30/150,60/300,60/500,120/500
 t1226d-lint cmd train-1226 t1226d-lint BASE=d0b880a6e9f50f8328cb68d7b829f4394298b95b npm run lint
 t1227b-lint cmd train-1227 t1227b-lint BASE=3d132915ff40dfb479f18b4c65f1ff635a949b09 npm run lint
