@@ -1,0 +1,40 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:38:45.507+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== both late by 0-60 ms | seed 2 | est off rms 2.32 max 7.5 mm, none 0%; ball farthest 67 mm, gone None; tilt max 8.6 rms 3.03, off goal in the last 0.7 s rms 2.8 mm; told off rms 0.015 max 0.06 deg (as it was: 0.262, 0.89), age median 17.3 max 24 ms, n 3403; read on off rms 0.002 max 0.05 deg (as it was: 0.002, 0.05), age median 0.0 max 0 ms, n 904; unposed 5; ended done ok True not ok: {}; holds True trips 0
+.{"ts": "2026-12-24T21:39:38.748+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut | seed 2 | est off rms 2.43 max 8.4 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.5 rms 3.03, off goal in the last 0.7 s rms 2.8 mm; told off rms 0.023 max 0.12 deg (as it was: 0.221, 1.11), age median 13.1 max 33 ms, n 3940; read on off rms 0.009 max 0.07 deg (as it was: 0.009, 0.07), age median 0.0 max 14 ms, n 1800; unposed 1470; ended done ok False not ok: {'overrun': 2.5676}; holds True trips 0
+.{"ts": "2026-12-24T21:40:38.499+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 819 bytes held from before the open: in the raw log, not decoded
+-- read | tape cut, telemetry 10% lost | seed 2 | off 2.34 deg, said [0.09, 2.77], from the tick at -1.5 ms; longest gap of the daemon's ticks within 200 ms 2.5 ms
+     daemon: [(0.3, [0.09, 2.76]), (2.3, [0.09, 2.71]), (3.9, [0.09, 2.68]), (4.8, [0.09, 2.65])]
+     passes: [2.3, 5.2, 8.1, 11.2, 14.0, 16.2, 18.6, 22.4, 24.9, 27.7, 29.9, 32.1, 34.3, 35.3, 37.0, 39.6, 41.8, 44.8, 47.4, 49.2, 51.8, 55.3, 58.3]
+     read at 25.8 host ticks: [(-49.3, [0.05, 3.63]), (-48.1, [0.05, 3.61]), (-46.8, [0.06, 3.6]), (-45.6, [0.06, 3.58]), (-44.3, [0.06, 3.57]), (-42.4, [0.06, 3.54]), (-41.1, [0.06, 3.53]), (-39.9, [0.07, 3.51]), (-38.0, [0.07, 3.48]), (-37.4, [0.07, 3.47]), (-36.1, [0.07, 3.46]), (-34.7, [0.07, 3.43]), (-33.1, [0.08, 3.41]), (-32.4, [0.08, 3.4]), (-31.1, [0.08, 3.38]), (-29.9, [0.08, 3.36]), (-28.6, [0.08, 3.34]), (-26.9, [0.09, 3.31]), (-26.1, [0.09, 3.3]), (-24.9, [0.09, 3.28]), (-23.6, [0.09, 3.25]), (-22.4, [0.09, 3.23]), (-20.6, [0.09, 3.2]), (-19.9, [0.09, 3.19]), (-18.3, [0.09, 3.16]), (-16.3, [0.1, 3.12]), (-14.7, [0.1, 3.09]), (-13.8, [0.1, 3.07]), (-12.1, [0.1, 3.04]), (-11.0, [0.1, 3.02]), (-9.1, [0.1, 2.97]), (-7.8, [0.1, 2.95]), (-6.3, [0.1, 2.91]), (-5.3, [0.1, 2.89]), (-4.0, [0.1, 2.86]), (-2.7, [0.1, 2.83]), (-1.5, [0.09, 2.81]), (19.3, [0.07, 2.25])] asked: [(-118.1, [-0.03, 3.86]), (-115.3, [-0.03, 3.86]), (-113.2, [-0.02, 3.86]), (-111.1, [-0.02, 3.86]), (-109.6, [-0.02, 3.86]), (-106.8, [-0.01, 3.86]), (-104.3, [-0.01, 3.86]), (-102.0, [-0.01, 3.86]), (-99.2, [-0.0, 3.86]), (-96.0, [0.01, 3.85]), (-94.1, [0.01, 3.84]), (-91.9, [0.01, 3.83]), (-89.5, [0.01, 3.83]), (-87.1, [0.02, 3.81]), (-84.9, [0.02, 3.8]), (-82.8, [0.02, 3.79]), (-80.7, [0.03, 3.78]), (-78.3, [0.03, 3.77]), (-76.2, [0.03, 3.75]), (-74.0, [0.03, 3.73]), (-72.0, [0.04, 3.72]), (-69.9, [0.04, 3.7]), (-68.1, [0.04, 3.68]), (-64.7, [0.05, 3.66]), (-62.4, [0.05, 3.62]), (-60.1, [0.06, 3.59]), (-57.4, [0.06, 3.56]), (-55.4, [0.07, 3.53]), (-53.4, [0.07, 3.5]), (-51.3, [0.07, 3.47]), (-47.6, [0.08, 3.43]), (-45.4, [0.08, 3.39]), (-43.3, [0.08, 3.35]), (-40.5, [0.09, 3.3]), (-38.7, [0.09, 3.27]), (-35.8, [0.09, 3.23]), (-33.7, [0.1, 3.18]), (-32.2, [0.1, 3.15]), (-29.7, [0.1, 3.1]), (-27.6, [0.1, 3.06]), (-24.8, [0.1, 3.01]), (-22.4, [0.1, 2.95]), (-20.0, [0.1, 2.9]), (-18.3, [0.1, 2.86]), (-16.3, [0.1, 2.82]), (-13.8, [0.1, 2.76]), (-11.2, [0.09, 2.7]), (-9.7, [0.09, 2.66]), (-6.9, [0.09, 2.6]), (-4.9, [0.08, 2.54]), (-2.6, [0.08, 2.49]), (-0.6, [0.08, 2.42]), (2.9, [0.07, 2.34]), (5.7, [0.07, 2.25]), (8.3, [0.06, 2.16]), (12.1, [0.06, 2.06]), (14.2, [0.05, 1.96]), (16.4, [0.05, 1.88]), (18.8, [0.05, 1.79]), (22.6, [0.04, 1.65]), (25.4, [0.04, 1.56])]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 10% lost | seed 2 | est off rms 2.15 max 7.8 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.8 rms 3.03, off goal in the last 0.7 s rms 2.8 mm; told off rms 0.012 max 0.18 deg (as it was: 0.252, 2.17), age median 12.1 max 62 ms, n 3649; read on off rms 0.056 max 2.34 deg (as it was: 0.056, 2.34), age median 0.0 max 34 ms, n 1789; unposed 1458; ended done ok False not ok: {'overrun': 1.4148}; holds True trips 0
+.{"ts": "2026-12-24T21:41:35.533+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 30% lost | seed 2 | est off rms 2.11 max 7.4 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.6 rms 2.90, off goal in the last 0.7 s rms 2.8 mm; told off rms 0.015 max 0.08 deg (as it was: 0.580, 4.35), age median 15.9 max 137 ms, n 3198; read on off rms 0.009 max 0.08 deg (as it was: 0.009, 0.08), age median 0.0 max 111 ms, n 1771; unposed 1437; ended done ok False not ok: {'overrun': 2.2479}; holds True trips 0
+.{"ts": "2026-12-24T21:42:27.579+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+-- told | tape cut, telemetry 70% lost | seed 2 | off 1.97 deg, said [0.1, 2.4], from the tick at -1.0 ms; longest gap of the daemon's ticks within 200 ms 1.3 ms
+     daemon: [(0.2, [0.1, 2.36]), (1.5, [0.1, 2.33]), (2.7, [0.09, 2.29]), (4.0, [0.09, 2.25])]
+     passes: [-0.0, 2.1, 4.7, 7.2, 9.5, 11.7, 14.1, 16.6, 18.9, 21.2, 23.7, 26.0, 28.2, 30.5, 33.1, 35.5, 37.9, 40.5, 42.7, 45.1, 47.3, 49.9, 52.1, 54.4, 56.9, 59.1]
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+== tape cut, telemetry 70% lost | seed 2 | est off rms 2.25 max 8.2 mm, none 0%; ball farthest 65 mm, gone None; tilt max 8.4 rms 3.04, off goal in the last 0.7 s rms 2.8 mm; told off rms 0.040 max 1.97 deg (as it was: 0.932, 4.18), age median 36.2 max 242 ms, n 3204; read on off rms 0.012 max 0.08 deg (as it was: 0.012, 0.08), age median 0.0 max 213 ms, n 1752; unposed 1427; ended done ok False not ok: {'overrun': 1.6864}; holds True trips 0
+.
+5 passed, 3 deselected in 277.22s (0:04:37)
