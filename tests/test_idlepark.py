@@ -7,6 +7,7 @@ import json
 import threading
 from types import SimpleNamespace as NS
 
+import numpy as np
 import pytest
 from hwc.serve.lease import LEASE, Lease
 
@@ -16,8 +17,10 @@ from host.served.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
 from host.session import holding, leasing
 from host.session.host import Hold
+from host.session.scriptrun import AtHome, ScriptRun
 
-from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
+from tests.helpers import routine_cmd
+from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, pumping, run, until
 
 
 @pytest.fixture(autouse=True)
@@ -256,6 +259,37 @@ def test_a_park_refused_for_what_a_person_must_change_is_pinned_and_says_why(mon
     assert f.after(idlepark.PARK_AFTER * 2) == [] and str(refusal) in f.said()["why_not"]
 
 
+def paused_script(rate: float = 0.0) -> ScriptRun:
+    """A script a page paused, its progress at `rate` of full speed."""
+    script = ScriptRun("sway", AtHome(np.zeros(6)), 0.0)
+    script.progress.want, script.progress.rate = False, rate
+    return script
+
+
+def test_a_paused_script_nobody_leads_waits_like_a_hold_and_is_held_then_parked(monkeypatch):
+    """#1914: its end never comes by itself, so the machine stayed powered for good."""
+    f = Fake(monkeypatch)
+    f.s.host.mode, f.live.recs.recording = paused_script(), object()  # (a routine is recorded: the tape is the run's)
+    f.idle.watch()
+    assert f.said() == {"in_s": idlepark.PARK_AFTER, "after_s": idlepark.PARK_AFTER}
+    assert f.after(idlepark.PARK_AFTER - 1) == [] and f.held_still == []
+    assert len(f.after(1)) == 1 and "paused" in f.held_still[0]
+
+
+def test_a_script_that_plays_is_led_or_is_resumed_is_not_parked(monkeypatch):
+    f = Fake(monkeypatch)
+    f.s.host.mode = script = paused_script(rate=0.1)  # (still slowing down)
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.said() == {}
+    script.progress.rate = 0.0
+    f.live.lease.hand(3)  # its page is there
+    f.idle.watch()
+    assert "page #3" in f.said()["waits_for"]
+    f.t += LEASE + 1
+    assert f.after(idlepark.PARK_AFTER - 1) == []
+    script.progress.want = True  # another page resumed it in time
+    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.held_still == []
+
+
 def test_the_idle_parks_own_move_gives_way_to_whoever_takes_the_machine(monkeypatch):
     f = Fake(monkeypatch)
     f.s.host.mode = go = realmove.Go.__new__(realmove.Go)
@@ -394,6 +428,30 @@ def test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds(tmp_path, m
             await asyncio.sleep(8.0)
             assert live.session.status().fault and live.session.status().state != "off"
             await a.close()
+
+    run(go(), 240)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released(tmp_path, monkeypatch):
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            pumping(c)
+            a, _ = await claimed_ws(c, hub)
+            await enable_on(a, live, 30)
+            await home_on(a, live)
+            await a.send_str(json.dumps(routine_cmd(params={"secs": 6.0, "taper": 1.0})))
+            await next_msg(a, "frame", timeout=90, mode="script")
+            script = live.session.host.mode
+            assert isinstance(script, ScriptRun)
+            await a.send_str(json.dumps({"type": "script", "action": "pause"}))
+            await a.send_str(json.dumps({"type": "park", "after": 3}))
+            await until(lambda: script.progress.rate == 0.0 and live.idle.after == 3, 60)
+            await a.close()
+            await until(lambda: live.session.status().state == "off", 60)
+            assert realpark.at_park(live.session.host.measured())
 
     run(go(), 240)
 
