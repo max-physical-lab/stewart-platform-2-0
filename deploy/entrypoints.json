@@ -79,6 +79,7 @@
     "ident/lampcurve.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "ident/validate.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "source/affected.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "source/cloudgreen.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/publish.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/assetsfresh.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "source/jitdir.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},

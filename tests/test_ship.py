@@ -43,7 +43,12 @@ def _stubs(tmp_path: Path, test_rc: int = 0) -> None:
     )
     # uv: ruff format rewrites nothing; source.affected reaches one test. jobdesk: lint passes; `test` logs its
     # arguments and ends with test_rc.
-    (bin_dir / "uv").write_text('#!/bin/sh\ncase "$*" in *source.affected*) echo tests/test_x.py ;; esac\nexit 0\n')
+    # source.cloudgreen takes the files named in bin/cloud_green off the ones it is given.
+    (bin_dir / "uv").write_text(
+        '#!/bin/sh\ncase "$*" in\n*source.affected*) echo tests/test_x.py ;;\n'
+        '*source.cloudgreen*) shift 6; for t in "$@"; do grep -qsx "$t" "$(dirname "$0")/cloud_green" || echo "$t"; done ;;\n'
+        "esac\nexit 0\n"
+    )
     # test_rc -1: the first `test` fails naming the one reached file, the rerun passes (a load-sensitive test);
     # -5: the first `test` runs nothing in that file (5), the timing task then passes
     first_rc, then_rc = {-1: (1, 0), -5: (5, 0)}.get(test_rc, (test_rc, test_rc))
@@ -66,6 +71,7 @@ def _ship_scenario(
     test_rc: int = 0,
     reached: str = "",
     first_run: str = "",
+    cloud: str = "",
 ) -> tuple[subprocess.CompletedProcess, dict, Path]:
     """A work repo whose `feature` branch and origin/main both moved off one base, each changing
     one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
@@ -73,6 +79,8 @@ def _ship_scenario(
     _stubs(tmp_path, test_rc)
     if first_run:
         (tmp_path / "bin/first_run").write_text(first_run)
+    if cloud:
+        (tmp_path / "bin/cloud_green").write_text(cloud)
     env = _env(tmp_path)
     origin, repo = tmp_path / "origin.git", tmp_path / "repo"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
@@ -213,6 +221,17 @@ def test_ship_runs_the_reached_tests_before_pushing(tmp_path: Path):
     r, _, _ = _ship_scenario(tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n")
     assert r.returncode == 0, r.stderr
     assert "tests/test_x.py" in (tmp_path / "bin/test.log").read_text()
+
+
+def test_ship_leaves_out_what_the_cloud_ran_green(tmp_path: Path):
+    r, _, _ = _ship_scenario(
+        tmp_path,
+        feature_text=BASE.replace("5", "five"),
+        main_text=BASE.replace("one", "ONE"),
+        cloud="tests/test_x.py\n",
+    )
+    assert r.returncode == 0, r.stderr
+    assert "tests/test_x.py" not in (tmp_path / "bin/test.log").read_text()
 
 
 def test_ship_refuses_a_red_reached_test_with_nothing_pushed(tmp_path: Path):
