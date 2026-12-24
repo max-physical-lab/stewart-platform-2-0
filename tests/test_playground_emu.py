@@ -6,10 +6,12 @@ import json
 import time
 from pathlib import Path
 
+import numpy as np
+
 from host.session.host import Hold
 from host.cal.calibrate import HOME
 
-from tests.realws import emu_server, frame_where, fresh, next_msg, rested, run, until
+from tests.realws import RESTED_S, emu_server, frame_where, fresh, next_msg, rested, run, until
 
 STEPS = json.loads((Path(__file__).parent / "fixtures" / "playground_msgs.json").read_text())["steps"]
 
@@ -28,6 +30,20 @@ def _target(step) -> list:
     )
 
 
+def _setpoint_stands(s):
+    """Whether the setpoint has stood for RESTED_S, for `until`: a move can end in a brake of a few ms, and a move certified from a setpoint
+    that still goes on is refused ("the machine moved while it was certified")."""
+    since, at = s.clock.now(), s.host.setpoint
+
+    def stands() -> bool:
+        nonlocal since, at
+        if not np.array_equal(s.host.setpoint, at):
+            since, at = s.clock.now(), s.host.setpoint
+        return s.clock.now() - since >= RESTED_S
+
+    return stands
+
+
 async def _then(ws, live, hub, me, step, can):
     then, s = step["then"], live.session
     if then == "claimed":
@@ -40,6 +56,7 @@ async def _then(ws, live, hub, me, step, can):
         assert (await next_msg(ws, "planned", timeout=90))["dry"] is False
         await until(lambda: isinstance(s.host.mode, Hold) and live.started_by is None, 120)
         assert abs(s.host.setpoint[2] - _target(step)[2]) < 0.05
+        await until(_setpoint_stands(s), 30)
     elif then.startswith("refused:"):
         assert then[8:] in (await next_msg(ws, "refused", re=step["msg"]["type"]))["message"]
     elif then == "stopped":
