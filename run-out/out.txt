@@ -1,0 +1,57 @@
+UNCHANGED rc 0 28 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 26.06s
+UNCHANGED rc 0 29 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py tests/test_command_age.py -- 140 passed in 26.73s
+UNCHANGED rc 0 2 s tests/test_threadqos_role.py -- 9 passed in 0.69s
+UNCHANGED rc 0 29 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py tests/test_command_age.py -- 140 passed in 26.70s
+UNCHANGED rc 0 29 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py tests/test_command_age.py -- 140 passed in 26.40s
+killed lost-never -- E           ValueError: camera is dead: camd closed the socket | FAILED tests/test_camera_replaced.py::test_a_trial_that_replaces_one_whose_camera_broke_gets_a_camera_the_old_ones_end_leaves_open | 1 failed, 67 passed in 14.54s
+UNCHANGED rc 0 18 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 15.82s
+UNCHANGED rc 0 18 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 16.04s
+UNCHANGED rc 0 18 s tests/test_camera_hold.py tests/test_realsensor.py tests/test_sense_ball.py tests/test_balance_start.py tests/test_remote_sensor.py tests/test_camera_replaced.py tests/test_run_replaced.py tests/test_camera_lost.py -- 119 passed in 16.01s
+UNCHANGED rc 0 2 s tests/test_threadqos_role.py -- 9 passed in 0.77s
+UNCHANGED rc 0 4 s tests/test_modegate.py tests/test_modegate_reads.py -- 29 passed in 2.14s
+UNCHANGED rc 0 5 s tests/test_modegate.py tests/test_modegate_reads.py -- 29 passed in 2.26s
+UNCHANGED rc 0 2 s tests/test_threadqos_role.py -- 9 passed in 0.75s
+UNCHANGED rc 0 2 s tests/test_threadqos_role.py -- 9 passed in 0.83s
+killed sync-five-hz -- E        +  where 0.5 = remote.DEAD_AFTER_S | FAILED tests/test_camera_lost.py::test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate | 1 failed, 105 passed in 17.48s
+killed cut-short-circuit -- E       AssertionError: assert (not [] and not ['late']) | FAILED tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped] | 1 failed, 116 passed in 16.95s
+killed cut-camera-first -- E         Use -v to get more diff) | FAILED tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped] | 1 failed, 116 passed in 17.55s
+killed cut-no-late -- E         Use -v to get more diff) | FAILED tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped1-late1-late] | 1 failed, 117 passed in 17.62s
+killed dead-after-5s -- E        +  and   5.0 = remote.DEAD_AFTER_S | FAILED tests/test_camera_hold.py::test_the_ready_wait_covers_camds_answer_and_a_first_frame | 1 failed, 18 passed in 7.81s
+killed tick-logs-each-loss-once -- E        +  and   1 = len([('camera_fault', {'why': 'camd closed the socket'})]) | FAILED tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one | 1 failed, 93 passed in 16.54s
+killed stale-after-5s -- E         + live) | FAILED tests/test_realsensor.py::test_report_is_the_sensors_with_the_state_and_fault | 1 failed, 23 passed in 7.88s
+killed tick-stops-any-mode -- E        +  and   51042 = len([('camera_fault', {'why': 'camd closed the socket'}), ('camera_fault', {'why': 'camd closed the socket'}), ('camera_fa...cket'}), ('camera_fault', {'why': 'camd closed the socket'}), ('camer | FAILED tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one | 1 failed, 93 passed in 16.50s
+killed tick-told-cleared-without-frames -- E                 Use -v to get more diff | FAILED tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why | 1 failed, 36 passed in 12.39s
+killed tick-told-never-cleared -- E            +  where False = until(<function test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once.<locals>.<lambda> at 0x7f6c8347c680>) | FAILED tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True] | 1 failed, 98 passed in 21.11s
+killed fault-kept-for-held -- E         + RuntimeError: gone) | FAILED tests/test_camera_lost.py::test_a_held_camera_that_breaks_during_the_ticks_read_is_whole_for_the_next_run | 1 failed, 114 passed in 16.36s
+killed tick-told-not-kept -- E                 Use -v to get more diff | FAILED tests/test_sense_ball.py::test_a_look_whose_camera_stops_before_its_frame_says_why | 1 failed, 36 passed in 12.04s
+killed open-failure-keeps-flag -- E        +  and   False = served(<vision.remote.RemoteSensor object at 0x7fb96a9c3360>) | FAILED tests/test_camera_hold.py::test_a_holder_that_comes_as_an_open_gives_up_gets_a_camera[first1] | 1 failed, 8 passed in 10.56s
+killed error-outlives-connection -- E            +  where 'camd closed the socket' = <host.served.realsensor.RealSensor object at 0x7fd6aa71e1a0>.fault | FAILED tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable | 1 failed, 35 passed in 11.41s
+killed state-phase-first -- E         + opening) | FAILED tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening | 1 failed, 97 passed in 15.73s
+killed leave-same-generation -- E           RuntimeError: camera stopped: camd closed the socket | FAILED tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again | 1 failed, 1 passed in 3.60s
+killed gate-no-reason -- E         + camera is dead | FAILED tests/test_modegate.py::test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so | 1 failed, 12 passed in 2.04s
+killed wait-ignores-fault -- E             Use -v to get more diff) | FAILED tests/test_sense_ball.py::test_camd_lost_while_only_readers_look_leaves_the_camera_usable | 1 failed, 35 passed in 17.96s
+killed role-foreground -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.89s
+killed class-of-main-dropped -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.88s
+killed warn-below-default-only -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.82s
+quick 6/8: 9 of 9 killed; survived []; not judged []
+part 2 rc 0
+killed start-waits-for-no-camera -- E         Use -v to get more diff | FAILED tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after | 1 failed, 53 passed in 15.07s
+killed role-throttled -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.74s
+killed leave-keeps-frames -- E         Use -v to get more diff | FAILED tests/test_camera_lost.py::test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot | 1 failed, 96 passed in 17.00s
+killed class-interactive -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.75s
+killed warn-raises -- E           OSError: this process's threads run at priority 31, not 37: under other programs' load on this Mac its camera frames and its answers come late. Start it again; if this line comes again, macOS refuses it (task | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[4-31-0-words0] | 1 failed, 4 passed in 0.76s
+quick 4/8: 9 of 9 killed; survived []; not judged []
+part 0 rc 0
+killed close-no-shutdown -- E        +  where False = until(<function test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line.<locals>.<lambda> at 0x7fad6000e660>) | FAILED tests/test_camera_hold.py::test_camd_sees_a_subscriber_leave_at_once_with_nothing_on_the_line | 1 failed, 2 passed in 8.80s
+killed gate-reason-not-read -- E         + camera is dead | FAILED tests/test_modegate_reads.py::test_a_dead_camera_refuses_balance_with_its_reason | 1 failed, 28 passed in 1.86s
+killed role-other-policy -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.94s
+killed class-of-threads-dropped -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_the_hook_raises_a_thread_once_as_it_begins | 1 failed, 8 passed in 0.83s
+killed warn-unread-is-fine -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[0-37-5-words2] | 1 failed, 6 passed in 0.77s
+quick 7/8: 9 of 9 killed; survived []; not judged []
+part 3 rc 0
+killed start-holds-late -- E         Use -v to get more diff | FAILED tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after | 1 failed, 53 passed in 13.76s
+killed role-background -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.71s
+killed class-default -- E         Use -v to get more diff | FAILED tests/test_threadqos_role.py::test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing | 1 failed in 0.68s
+killed warn-on-refusal-only -- E        +  where 0 = len([]) | FAILED tests/test_threadqos_role.py::test_a_priority_that_is_too_low_or_unread_is_one_warning_whatever_macos_answered[0-31-0-words1] | 1 failed, 5 passed in 0.69s
+quick 5/8: 9 of 9 killed; survived []; not judged []
+part 1 rc 0
