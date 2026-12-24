@@ -23,6 +23,8 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+lf-mut2 cmd land-faster-proof lf-mut2 uv run python mut7.py
+lf-eq2 cmd land-faster-proof lf-eq2 uv run python eq7.py
 rc5-emu cmd cloud/rcalm1-tools3 rc5-emu sh review-scripts/rcalm1/run.sh emu
 rc5-mut0 cmd cloud/rcalm1-tools3 rc5-mut0 sh review-scripts/rcalm1/run.sh mut 0:18
 rc5-mut1 cmd cloud/rcalm1-tools3 rc5-mut1 sh review-scripts/rcalm1/run.sh mut 18:36
