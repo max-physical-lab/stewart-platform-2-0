@@ -8,11 +8,14 @@ import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
+from evals.perturb import Perturb
 from evals.scenarios import TRANSITIONS, run
 from host.base.tracking import RAIL_MM
 from host.contract import verbs
 from host.served import realcmd, realtarget
 from host.served.realtarget import plate_radius_mm
+from host.session.simtrial import lag
+from plant.ballbody import pivot
 from plant.plant import Plant
 from tests.livestub import live_stub, session_stub
 
@@ -79,5 +82,20 @@ def test_beyond_the_reach_the_approach_breaks_s2(plant):
 def test_a_target_told_while_the_ball_rolls_on_a_leaning_plate_never_sends_it_to_the_rail(plant, name):
     """The way planned there with an axis's share of the plate threw the ball off it, up to 4 m out (#1911)."""
     _, log = run(TRANSITIONS[name], "tennis", seed=0)
+    out = float(np.hypot(*log["pos"].T).max())
+    assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out
+
+
+def test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too(plant):
+    """Across the whole reach and back every 0.5 s, with REAL's cone and the camera's stamps 10 ms off: a way begun anew from the ball at each
+    target takes it over the edge at the third."""
+    far = TRANSITIONS["reach"]["to"]
+    back = [-x for x in far]
+    case = {"kind": "steps", "at": 0.3, "every": 0.5, "to": [back, far, back, far], "duration": 2.3}
+
+    def bench(nominal, p, control, cone):
+        return Balancer(nominal.k, pivot(p), 19.511, control, lag=lag("tennis"))
+
+    _, log = run(case, "tennis", seed=0, perturb=Perturb(stamp_ms=10.0), policy=bench)
     out = float(np.hypot(*log["pos"].T).max())
     assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out

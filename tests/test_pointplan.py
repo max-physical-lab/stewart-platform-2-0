@@ -1,5 +1,6 @@
 """control/pointplan.py: the way to a new rest point stays within the acceleration, jerk and speed it was given, starts where the ball is, ends at
-rest on the target and never leaves the segment between them, whatever the ball and the plate do as it starts. control/balancer.py follows it: the score's goal stays the target, and the
+rest on the target and never leaves the segment between them, whatever the ball and the plate do as it starts. A target told while a way is walked
+goes on from that way instead, and never sends the point off the plate. control/balancer.py follows it: the score's goal stays the target, and the
 command stays within its bounds whatever the estimate does with a way being planned."""
 
 import math
@@ -8,8 +9,9 @@ import numpy as np
 import pytest
 from ruckig import Ruckig, RuckigError
 
-from control.balancer import Balancer, ControlSpec
-from control.pointplan import plan
+from control.balancer import ON_WAY_MM, Balancer, ControlSpec
+from control.pointplan import OUT_MM, onward, plan
+from host.base.tracking import RAIL_MM
 from tests.test_balancer import K_BALL, PIVOT, RATE, adversarial
 
 A_MAX, J_MAX, V_MAX = 800.0, 9000.0, 1000.0
@@ -44,10 +46,15 @@ def test_the_way_keeps_its_bounds_and_ends_at_rest_on_the_target(pos, vel, targe
     assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 <= J_MAX * (1 + 1e-3)
 
 
-def _planned(pos, vel, a, bias, target):
-    """The way the bench's law plans when it is told `target` with the ball at `pos` and `vel` and the plate giving `a` (mm, mm/s, mm/s²)."""
+def _bench_law() -> Balancer:
     law = Balancer(0.55, PIVOT, 19.511, ControlSpec())
     law.shape(18.47, 5078.0)
+    return law
+
+
+def _planned(pos, vel, a, bias, target):
+    """The way the bench's law plans when it is told `target` with the ball at `pos` and `vel` and the plate giving `a` (mm, mm/s, mm/s²)."""
+    law = _bench_law()
     law.set_target(target)
     law.a = np.asarray(a, float)
     law(
@@ -98,6 +105,132 @@ def test_whatever_the_ball_and_the_plate_do_the_way_never_leaves_its_segment() -
         pos, target = disk(140.0), disk(105.0)
         if math.dist(pos, target) > 1e-6:
             _on_its_segment(_planned(pos, disk(1.2 * ControlSpec.plan_v), disk(cap), disk(cap), target), pos, target)
+
+
+def _tell(law: Balancer, t: float, target, pos, vel=(0.0, 0.0)):
+    """`law` told `target`, then its tick at `t` with the ball at `pos` and `vel`: the way it walks from there."""
+    law.set_target(target)
+    law(t, {"ok": True, "pos": np.asarray(pos, float), "vel": np.asarray(vel, float), "bias": np.zeros(2)})
+    return law.way
+
+
+def _halfway(target=(80.0, 0.0), t: float = 0.35):
+    """The law on its way from the centre to `target`, `t` s in, and that way."""
+    law = _bench_law()
+    way = _tell(law, 0.0, target, (0.0, 0.0))
+    assert 0 < t < way.duration
+    return law, way
+
+
+@pytest.mark.parametrize("target", [(-40, 60), (80, 5), (0, 0)], ids=["across", "beside the one before", "back"])
+def test_a_target_told_on_the_way_goes_on_from_the_ways_own_state(target) -> None:
+    law, way = _halfway()
+    here = way.at(0.35)
+    assert min(np.linalg.norm(x) for x in here[1:]) > 100  # (rolling and leaning: something to go on from)
+    on = _tell(law, 0.35, target, here[0] + (6, -8), here[1] + (40, 40))
+    assert np.allclose(np.concatenate(on.at(0.0)), np.concatenate(here), atol=1e-6)
+    _, p, v, a = _walk(on)
+    a_max, j_max = law.spec.plan * law.a_cap, law.spec.plan_jerk * law.w_cap
+    assert np.linalg.norm(a, axis=1).max() <= a_max * (1 + 1e-6)
+    assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 <= j_max * (1 + 1e-3)
+    assert np.allclose(p[-1], target, atol=1e-6) and np.allclose([v[-1], a[-1]], 0, atol=1e-6)
+
+
+def test_a_target_nudged_on_the_way_does_not_send_it_past() -> None:
+    """The way before may have been along one axis with all of the bounds: within half of each, the next could not stop where that one could."""
+    for t in np.linspace(0.05, 0.85, 17):
+        law, way = _halfway((84.0, 0.0), t)
+        _, p, _, _ = _walk(_tell(law, t, (84.5, 0.0), way.at(t)[0]))
+        assert p[:, 0].max() < 84.6, (t, p[:, 0].max())
+
+
+def test_targets_told_on_the_way_never_send_it_out_past_the_limit() -> None:
+    """Targets on the rim of the reach, each told at any time on the way to the one before, the ball a little off the way. One that would go too far
+    out is not walked: that way starts at the ball, on its segment."""
+    rng = np.random.default_rng(1)
+    law, t = _bench_law(), 0.0
+    way, went_on, anew = _tell(law, t, (105.0, 0.0), (0.0, 0.0)), 0, 0
+    for _ in range(3000):
+        tau, angle = min(rng.uniform(0.02, 1.3), way.duration), rng.uniform(0, 2 * math.pi)
+        t, target = law.way_t0 + tau, 105.0 * np.array([math.cos(angle), math.sin(angle)])
+        here = way.at(t - law.way_t0)[0]
+        ball = here + rng.uniform(-3, 3, 2)
+        way = _tell(law, t, target, ball)
+        start = way.at(0.0)[0]
+        if np.allclose(start, ball):
+            anew += 1
+            _on_its_segment(way, ball, target)
+        else:
+            went_on += 1
+            assert np.allclose(start, here)
+            out = max(math.hypot(*way.at(x)[0]) for x in np.linspace(0, way.duration, 200))
+            assert out <= max(OUT_MM, math.hypot(*here)) + 0.1, (here, target)
+    assert went_on > 2000 and anew > 0  # (both were met)
+
+
+def test_at_every_angle_a_way_onward_has_the_whole_bounds_and_no_more() -> None:
+    """From rest it is as quick as the straight way with all of the bounds (a way with an even split of them takes 1.12 times as long along an axis),
+    and the vector stays within them (with all of them on each axis it is √2 past them at 45°)."""
+    at_rest = plan((0, 0), (0, 0), (1, 0), A_MAX, J_MAX, V_MAX)
+    assert at_rest is not None
+    for deg in range(0, 360, 5):
+        target = 90.0 * np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg))])
+        way, straight = (
+            onward(at_rest, 0.0, target, A_MAX, J_MAX, V_MAX),
+            plan((0, 0), (0, 0), target, A_MAX, J_MAX, V_MAX),
+        )
+        assert way is not None and straight is not None
+        assert way.duration <= 1.002 * straight.duration, deg
+        _, _, _, a = _walk(way)
+        assert np.linalg.norm(a, axis=1).max() <= A_MAX * (1 + 1e-6), deg
+        assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 <= J_MAX * (1 + 1e-3), deg
+
+
+@pytest.mark.parametrize("late", [0.005, 0.040])
+@pytest.mark.parametrize("target", [(105.0, 0.0), (74.2, 74.2)], ids=["along an axis", "at 45°"])
+@pytest.mark.parametrize("every", [0.5, 0.6])
+def test_told_to_and_fro_across_the_reach_the_ball_stays_off_the_rail(target, every: float, late: float) -> None:
+    """A point ball the law sees exactly, on a plate that follows the command `late` s behind (REAL's daemon: 35–40 ms). An even split of the bounds
+    loses it along an axis, all of them on each axis at 45° with the plate late, and a way begun anew from the ball everywhere."""
+    law, h = _bench_law(), 1 / 400
+    p, v, out = np.zeros(2), np.zeros(2), 0.0
+    streamed = [np.zeros(2)] * (round(late / h) + 1)
+    for k in range(round((8 * every + 0.5) / h)):
+        told, tick = divmod(k, round(every / h))
+        if tick == 0 and told < 8:
+            law.set_target(np.multiply(target, (-1) ** told))
+        law(k * h, {"ok": True, "pos": p.copy(), "vel": v.copy(), "bias": np.zeros(2)})
+        streamed.append(law.a.copy())
+        v = v + h * streamed.pop(0)
+        p = p + h * v
+        out = max(out, math.hypot(*p))
+    assert out < RAIL_MM - 5, out
+
+
+@pytest.mark.parametrize(("off", "goes_on"), [(ON_WAY_MM - 0.5, True), (ON_WAY_MM + 0.5, False)])
+def test_a_ball_off_the_way_is_planned_for_from_where_it_is(off: float, goes_on: bool) -> None:
+    for target in ((-40.0, 60.0), (80.0, 0.0)):  # (another target, and the same one again)
+        law, way = _halfway()
+        here = way.at(0.35)[0]
+        ball = here + (0.0, off)
+        on = _tell(law, 0.35, target, ball)
+        assert np.allclose(on.at(0.35 - law.way_t0)[0], here if goes_on else ball), target
+
+
+def test_the_same_target_told_again_changes_nothing() -> None:
+    law, way = _halfway()
+    for t in (0.35, 0.40, 0.45):
+        assert _tell(law, t, (80.0, 0.0), way.at(t)[0] + (5, 5), (30, 0)) is way and law.way_t0 == 0.0
+
+
+def test_a_ball_lost_on_the_way_is_planned_for_from_where_it_is_found() -> None:
+    law, way = _halfway()
+    law(0.35, {"ok": False})
+    ball = way.at(0.36)[0] + (5, 5)  # (near where the way would have it)
+    for target in ((80.0, 0.0), (-40.0, 60.0)):
+        anew = _tell(law, 0.36, target, ball)
+        assert np.allclose(anew.at(0.0)[0], ball) and np.allclose(anew.at(0.0)[2], 0)
+        law(0.36, {"ok": False})
 
 
 def test_the_balancer_walks_the_way_and_the_score_still_reads_the_target() -> None:
