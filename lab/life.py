@@ -20,6 +20,7 @@ os.environ.setdefault("SP2_NO_JOBDESK", "cloud session: no jobdesk")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from control.balancer import Balancer  # noqa: E402
+from host.rtclient.protocol import BOARD_STATES  # noqa: E402
 from host.safety.accel import guard_readings  # noqa: E402
 from host.served.rtrun import RtRunner  # noqa: E402
 from host.session import automodes  # noqa: E402
@@ -45,8 +46,15 @@ class Swing:
     def arm(self, az: float, phase: str, at_fire=None) -> None:
         self.az, self.phase, self.at_fire = az, phase, at_fire
         self.t0, self.fire, self.lost, self.stall_ms, self.last = None, None, False, 0.0, 0.0
+        self.side, self.turned, self.n = 1.0, 0.0, 0
         self.event.clear()
         self.on = self.armed = True
+
+    def _hit(self, t: float) -> None:
+        self.armed, self.fire = False, t
+        if self.at_fire is not None:
+            self.at_fire()
+        self.event.set()
 
     def given(self, mode: Balance, t: float) -> dict:
         if self.lost:
@@ -55,16 +63,30 @@ class Swing:
             self.t0 = t
         law = mode.policy
         u = np.array([math.cos(self.az), math.sin(self.az)])
+        if self.phase == "spin":  # the ball far out, going round: the plate leans to its edge and turns there
+            a = self.az + 2 * math.pi * 1.5 * (t - self.t0)
+            if self.armed and t - self.t0 > 1.5:
+                self._hit(t)
+            u = np.array([math.cos(a), math.sin(a)])
+            return {"ok": True, "pos": FAR * u, "vel": FAST * u, "bias": np.zeros(2), "sigma": 1.0, "seen": t}
+        if self.phase == "flip":  # turned back each time it goes through level at full rate: the most the shaper asks of the crank
+            now = float(law.a @ u)
+            if (now > 0) != (self.last > 0) and t - self.turned > 0.05:
+                self.side, self.turned, self.n = -self.side, t, self.n + 1
+                if self.armed and self.n > 12:
+                    self._hit(t)
+            elif t - self.turned > 1.0:
+                self.side, self.turned = -self.side, t
+            self.last = now
+            s = self.side
+            return {"ok": True, "pos": s * FAR * u, "vel": s * FAST * u, "bias": np.zeros(2), "sigma": 1.0, "seen": t}
         half = int((t - self.t0) / (self.period / 2))
         s = 1.0 if half % 2 == 0 else -1.0
         now = float(law.a @ u) * -s  # (the law pulls the ball back: a goes to -s u)
         cap = law.a_cap
         hit = (self.last < 0.0 <= now) if self.phase == "cross" else (self.last < 0.75 * cap <= now)
         if self.armed and t - self.t0 > 1.2 and hit:
-            self.armed, self.fire = False, t
-            if self.at_fire is not None:
-                self.at_fire()
-            self.event.set()
+            self._hit(t)
         self.last = now
         return {"ok": True, "pos": s * FAR * u, "vel": s * FAST * u, "bias": np.zeros(2), "sigma": 1.0, "seen": t}
 
@@ -204,6 +226,14 @@ def measure(taps: Taps, t_ev: float, t_from: float, home: np.ndarray, cap: float
     ta = t[-len(acc) :]
     tilt = np.array([lean([0, 0, 0, *(p[3:5] - home[3:5]), 0]) for p in pose])
     tm = t[1:]
+    # (with the board not on, q_cmd is the engine's angle before the trim: a step there is no command)
+    on = np.array([BOARD_STATES.get(x[5]) == "on" for x in rows])
+    vv = np.where(on[1:] & on[:-1], vv, 0.0)
+    acc = np.where((on[2:] & on[1:-1] & on[:-2])[-len(acc) :], acc[-(len(t) - 2) :], 0.0)
+    ta = t[-len(acc) :]
+    ks = np.degrees(qr)
+    w = 12  # ticks: 15 ms, more than a STATUS apart
+    vr = np.abs(ks[w:] - ks[:-w]).max(axis=1) / np.maximum(t[w:] - t[:-w], 1e-6)
     at = min(int(np.searchsorted(tm, t_ev)), len(vv) - 1)
 
     def most(x, where):
@@ -221,6 +251,13 @@ def measure(taps: Taps, t_ev: float, t_from: float, home: np.ndarray, cap: float
         "age_max_ms": None if np.isnan(age).all() else round(float(np.nanmax(age)), 1),
         "gap_max_ms": round(float(np.diff(t).max() * 1e3), 2),
     }
+    after = np.flatnonzero((t[w:] >= t_ev) & (vr > 3.0))
+    if len(after):
+        out["read_rest_ms"] = round((t[w:][after[-1]] - t_ev) * 1e3, 1)
+        i0 = int(np.searchsorted(t, t_ev))
+        out["read_far_deg"] = round(float(np.abs(ks[i0:] - ks[i0]).max()), 2)
+        out["read_end_deg"] = round(float(np.abs(ks[-1] - ks[i0]).max()), 2)
+    out["read_v_max"] = round(float(np.nanmax(vr)), 1)
     run, rest = 0, None
     for i in range(at, len(vv)):  # at rest: the first tick after the event from which 60 ticks stand still
         run = run + 1 if vv[i] < 0.3 else 0
@@ -314,12 +351,23 @@ def freeze(pid: int, ms: float) -> None:
         os.kill(pid, signal.SIGCONT)
 
 
+ROWS = """rt_tube_exit rt_tube_overflow rt_stream_expired watchdog_hold hold rt_trip motion_refused motion_unanswered hold_unanswered camera_fault put_down
+host_died stop_failed cal_sync_late rt_motion_abandoned motion_abandoned lost gyro_trip""".split()
+
+
+def rows_now(b: Bench) -> dict:
+    return {k: len(b.s.log.events(k)) for k in ROWS}
+
+
 def common(b: Bench) -> dict:
     tel = list(b.taps.tel)
+    now = rows_now(b)
+    rows = {k: now[k] - b.rows0.get(k, 0) for k in now if now[k] != b.rows0.get(k, 0)}
     w = [math.hypot(x[5], x[6]) for x in list(LAW)]
     st = b.s.status()
     return {
         "told": told(b.taps),
+        "rows": rows,
         "state": st.state,
         "fault": str(getattr(st, "fault", None) or "")[:200],
         "trips": tel[-1][1] - tel[0][1],
@@ -372,6 +420,7 @@ def swing_case(b: Bench, event: str, az_deg: float, phase: str) -> dict:
 
     b.ready()
     b.taps.clear()
+    b.rows0 = rows_now(b)
     mode = b.start(secs=6.0 if event == "secs" else 60.0)
     b.at_base(mode)
     t_from = b.now()
@@ -519,6 +568,7 @@ def natural_case(b: Bench, name: str, seed: int) -> dict:
     else:
         sim(b, "place", xy=ring(rng, 60, 60))
     b.taps.clear()
+    b.rows0 = rows_now(b)
     t_from = b.now()
     test = name.split("-")[1] if name.startswith("test-") else None
     mode = b.start(**({"secs": 60.0} if test is None else {"test": test, "seed": seed}))
