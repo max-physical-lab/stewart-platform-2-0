@@ -1,4 +1,4 @@
-"""Probes of the zeros lens on c4650bda7 (review, not for main). Each prints what it measured (PROBE lines)."""
+"""Probes of the zeros lens on 97fe445d8 and 6ea2b2650 (review, not for main). Each prints what it measured (PROBE lines)."""
 
 import contextlib
 import json

@@ -5,6 +5,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+REF = "host/base/refused.py"
 RUN, GATE, SES, REC = "host/served/rtrun.py", "host/cal/zerogate.py", "host/served/realsession.py", "host/served/recalibrate.py"
 FAST = [
     ["tests/test_cal_sync.py", "-k", "not still_for_a_second"],
@@ -26,12 +27,14 @@ M = [
     ("recovery-forwarded", RUN, FWD, "if (self.stop_pending() or self.cal_late is not None and not zeros.recovering(mode)) and not isinstance(mode, Hold):"),
     ("go-sent-again", RUN, FWD + "\n                return", FWD + "\n                self._traj = None\n                return"),
     ("only-idle-holds", RUN, FWD, 'if (self.stop_pending() or self.cal_late is not None) and not (isinstance(mode, Hold) and mode.label == "idle"):'),
-    ("code-renamed", SES, 'code="cal_late"', 'code="late"'),
+    ("enable-no-code", SES, 'raise refused_for("enable", late)', 'raise Refused(f"enable: {late}")'),
+    ("reason-plain", RUN, '        return Reason(\n            f"the realtime daemon', '        return (lambda words, _code: words)(\n            f"the realtime daemon'),
+    ("not-passing", REF, "HOLD_ENDED, CAL_LATE})", "HOLD_ENDED})"),
     ("mode-before-zeros", RUN, "            self._sync_cal_if_changed()\n            self.forward_mode()\n", "            self.forward_mode()\n            self._sync_cal_if_changed()\n"),
     ("resume-not-gated", SES, 'if action == "enable" and (late :=', 'if action == "enable" and self.host.power != "stopped" and (late :='),
     ("refusal-fatal", RUN, "            if cmd in self._unheard:\n                raise", "            if cmd in self._unheard or isinstance(e, RtRpcRefused):\n                raise"),
-    ("recal-late-endless", REC, 'if e.code not in ("moving", "cal_late") or time.monotonic() > end:', 'if e.code != "cal_late" and (e.code != "moving" or time.monotonic() > end):'),
-    ("recal-not-waiting", REC, '("moving", "cal_late")', '("moving",)'),
+    ("recal-late-endless", REC, 'if e.code not in ("moving", CAL_LATE) or time.monotonic() > end:', 'if e.code != CAL_LATE and (e.code != "moving" or time.monotonic() > end):'),
+    ("recal-not-waiting", REC, '("moving", CAL_LATE)', '("moving",)'),
     ("recal-unstoppable", REC, "        while True:\n            self._check()\n            try:\n                powerverb.energize", "        self._check()\n        while True:\n            try:\n                powerverb.energize"),
 ]
 
