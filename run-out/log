@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+killed | it stays free out of the cone | rc 101 | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it
+killed | the chain out leaves the last target in the cone out | rc 101 | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it engine::tube::region_tests::the_chain_out_of_the_region_starts_on_the_cone
+killed | free in a cone not in force | rc 101 | engine::tube::age_tests::the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_in_it engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | targets 0.75 mm off count as in it | rc 101 | engine::tube::region_tests::the_filter_goes_straight_only_inside_the_region
+killed | a new cone is taken in motion | rc 101 | a_region_ended_in_motion_leaves_the_chain a_stream_that_starts_during_the_brake_goes_on_from_its_speed
+killed | the drives off leave the cone | rc 101 | a_region_does_not_outlive_its_stream
+killed | a Hold leaves the cone | rc 101 | a_region_does_not_outlive_its_stream
+killed | a plan of another spacing is followed | rc 101 | a_step_whose_stop_was_not_verified_leaves_no_plan_to_keep an_approach_to_the_certified_margin_at_changing_spacings_never_trips
+SURVIVED | out of reach: the chain stays | rc 0 | 
+SURVIVED | a dropped trim leaves the plan | rc 0 | 
+killed | the next stream keeps the cone's gains | rc 101 | the_stream_that_once_left_the_ball_stays_in_it targets_that_jump_at_spacings_drawn_at_random_stay_in_the_ball eight_edge_patterns_stay_in_the_ball targets_that_jump_anywhere_in_the_cone_stay_in_the_ball
+SURVIVED | a start keeps the last stream's cranks | rc 0 | 
