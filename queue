@@ -23,6 +23,13 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+crl-base-emu cmd cloud/cr-life-base crl-base-emu sh crl/run.sh 4 tests/test_camera_life_emu.py -k "put_down or over_a_balance or certified"
+crl-emu2 cmd cloud/cr-life crl-emu2 sh crl/run.sh 4 tests/test_camera_life_emu.py -k "put_down or over_a_balance or new_connection"
+crl-base-stub cmd cloud/cr-life-base crl-base-stub sh crl/run.sh 4 tests/test_camera_life.py -k "taken or replaces or silence or before or slow or nothing"
+crl-mut1 cmd cloud/cr-life crl-mut1 uv run python crl/mutants.py 1/4
+crl-mut2 cmd cloud/cr-life crl-mut2 uv run python crl/mutants.py 2/4
+crl-mut3 cmd cloud/cr-life crl-mut3 uv run python crl/mutants.py 3/4
+crl-mut4 cmd cloud/cr-life crl-mut4 uv run python crl/mutants.py 4/4
 lf-mut2 cmd land-faster-proof lf-mut2 uv run python mut7.py
 lf-eq2 cmd land-faster-proof lf-eq2 uv run python eq7.py
 rc5-emu cmd cloud/rcalm1-tools3 rc5-emu sh review-scripts/rcalm1/run.sh emu
