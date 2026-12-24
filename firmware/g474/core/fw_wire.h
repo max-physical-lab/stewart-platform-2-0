@@ -4,7 +4,8 @@
  * A frame is COBS(type u8, payload, crc16 u16) 0x00, little-endian, crc16 = CRC-16/CCITT-FALSE over type +
  * payload. A frame that is too long, mis-coded, mis-sized or fails its CRC is dropped and counted (`bad`),
  * never half-parsed. Down (PC -> G474): TARGET (host tag, six crank angles), POWER, CONFIG, ORIGIN, AUX (a line for the ESP32-C3), FAN (the cooling fan's level), MPWR (the motor supply).
- * Up: STATUS (one per F5 timer tick), REPLY (to a POWER, CONFIG, ORIGIN or AUX; a refused FAN), HEALTH, AUXLINE (a line from the ESP32-C3), FANST (the answer to a FAN), MPWRST (the answer to an MPWR). */
+ * Up: STATUS (one per F5 timer tick), REPLY (to a POWER, CONFIG, ORIGIN or AUX; a refused FAN), HEALTH, AUXLINE (a line from the ESP32-C3), FANST (the answer to a FAN), MPWRST (the answer to an MPWR),
+ * FDIAG (a follow fault's diagnosis). */
 #ifndef FW_WIRE_H
 #define FW_WIRE_H
 #include "fw_core.h"
@@ -23,7 +24,7 @@
 #define FW_ST_PINGS 0x02
 #define FW_ST_BACK_SHIFT 2
 
-enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_ORIGIN = 0x04, WT_AUX = 0x05, WT_FAN = 0x06, WT_MPWR = 0x07, WT_LIGHT = 0x08, WT_MOTION = 0x09, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83, WT_AUXLINE = 0x84, WT_FANST = 0x85, WT_MPWRST = 0x86, WT_LIGHTST = 0x87 };
+enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_ORIGIN = 0x04, WT_AUX = 0x05, WT_FAN = 0x06, WT_MPWR = 0x07, WT_LIGHT = 0x08, WT_MOTION = 0x09, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83, WT_AUXLINE = 0x84, WT_FANST = 0x85, WT_MPWRST = 0x86, WT_LIGHTST = 0x87, WT_FDIAG = 0x88 };
 
 uint16_t fw_crc16(const uint8_t *p, size_t n);
 size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out); /* out: at most n + n/254 + 1 */
@@ -102,4 +103,6 @@ size_t fw_wire_mpwrst(uint8_t *out, uint16_t seq, const fw_mpwr_state *s);
 #define FW_LIGHT_QUERY 0xFFFFU /* a LIGHT level that only asks */
 /* the answer to a LIGHT (seq: the LIGHT's): the lamp's duty per mille now */
 size_t fw_wire_lightst(uint8_t *out, uint16_t seq, uint16_t level);
+/* a follow fault's diagnosis, once it is over: every register with its times and the drive's bytes (#1866) */
+size_t fw_wire_fdiag(uint8_t *out, const fw_diagrec *d);
 #endif

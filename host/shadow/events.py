@@ -1,6 +1,6 @@
 """The link's records as typed events: what the shadow's engine replays, from a raw log (host/base/eventlog.py read_raw). One wire.Decoder a direction, as
 linklog.replay: a frame cut across two records is decoded once, whole. Not events here: HEALTH (a diagnostic sample), the ESP tunnel's frames
-(AUX, AUXLINE: the ESP's lines, not the machine's) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE: the simulated machine has neither, and they move no drive or
+(AUX, AUXLINE: the ESP's lines, not the machine's), FDIAG (a report of what a drive answered) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE: the simulated machine has neither, and they move no drive or
 crank) and a MOTION (it ends a host-silence hold, SC3 #1199: the shadow's tape host sends every tick, so its firmware never holds for one). The motor supply (MPWR, MPWRSTATE) is an event: its OFF unpowers the drives. Times are the link clock's (the record's stamp: when the
 bytes were written or read)."""
 
@@ -86,7 +86,7 @@ Event = Target | Power | Reply | Origin | Config | Supply | SupplyState | Status
 
 
 def event(t: float, msg) -> Event | None:
-    """One decoded frame as an event; None for what the shadow does not use (HEALTH; AUX and AUXLINE: the ESP's lines, not the machine's; FAN, FANSTATE, LIGHT, LIGHTSTATE; MOTION)."""
+    """One decoded frame as an event; None for what the shadow does not use (HEALTH; FDIAG; AUX and AUXLINE: the ESP's lines, not the machine's; FAN, FANSTATE, LIGHT, LIGHTSTATE; MOTION)."""
     if isinstance(msg, wire.Target):
         return Target(t, float(msg.tag), np.asarray(msg.q, float))
     if isinstance(msg, wire.StatusMsg):

@@ -83,6 +83,13 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                did when each earlier tail came: host and firmware are shipped together.
   0x86 MPWRST  seq u16 (of the MPWR), on u8, ms u32 (since it last changed), dwell_ms u16 (the off-dwell left). HEALTH carries the same fields as a tail after the
                fan's (on, ms, dwell_ms; no seq); a firmware without the motor supply sends neither (mpwr: None). Wire rev 3: then host/link/wireamb.py.
+  0x88 FDIAG   n u16 (diagnoses since boot), leg u8, end u8 (DIAG_ENDS), hold u8 (DIAG_HOLDS), t i64 µs (the fault) and done i64 µs (the diagnosis' end),
+               command f32, read f32, origin f32 (crank deg: the command and the last position read at the fault, 0x35 as a crank angle, NaN none),
+               count u8, then per register: code u8, asked i64 µs, answered i64 µs (NONE_US: never sent; no answer), len u8, data 6 x u8 (the first
+               `len` are the drive's, between the reply's code and CRC). What the G474 read of the drive that stopped following F5 (#1866, fw_boot.c):
+               the fault text has room for some of it only. Sent when the diagnosis is over, then each second while its fault stands (the same n and t):
+               nothing answers it. A host from before it counts each as one `bad` frame and reads every other frame as before; a board from
+               before it sends none.
 STATUS is a FIXED 800 Hz in every state (controller-g474.md §5; the CAN side has no rate tiers): the host reads
 50 ms (40 reports) of STATUS silence as a lost link.
 The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> host_quiet: the drives hold where they stand, for good (#953).
@@ -97,8 +104,8 @@ import struct
 
 import numpy as np
 
-from . import wirefan, wirehealth, wirelight, wiremotion, wirempwr
-from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
+from . import wirediag, wirefan, wirehealth, wirelight, wiremotion, wirempwr
+from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame, from_us, to_us  # noqa: F401 — the codec's framing, re-exported
 
 from host.base.currents import (  # noqa: F401 — kept so wire.CURRENT_* still resolve (host/base/currents.py owns them)
     CURRENT_DEFAULT,
@@ -127,6 +134,7 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     T_AUXLINE,
     T_FAN,
     T_FANST,
+    T_FDIAG,
     T_LIGHT,
     T_LIGHTST,
     T_MOTION,
@@ -140,12 +148,14 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     AuxCmd,
     AuxLine,
     ConfigCmd,
+    DiagRead,
     FAN_LEVEL_MAX,
     FAN_QUERY,
     LIGHT_LEVEL_MAX,
     LIGHT_QUERY,
     FanCmd,
     FanState,
+    FollowDiag,
     LightCmd,
     LightState,
     MPWR_OFF,
@@ -180,14 +190,6 @@ _STATUS_HEAD = struct.Struct("<HBBIIqq")  # seq, state, flags, fw, cfg, now, off
 _STATUS_BODY = struct.Struct("<6q6f6BHHB")  # t, q, drives, tgt, ack, qok
 _REPLY = struct.Struct("<HB")  # seq, ok
 _AUX = struct.Struct("<HB")  # AUX / AUXLINE: seq, the body's length
-
-
-def _us(t: float) -> int:
-    return NONE_US if not math.isfinite(t) else round(t * 1e6)
-
-
-def _s(us: int) -> float:
-    return math.nan if us == NONE_US else us * 1e-6
 
 
 def _text(s: str | None) -> bytes:
@@ -236,6 +238,8 @@ def _encode(msg) -> bytes:
         return wiremotion.encode(msg)
     if isinstance(msg, MpwrCmd | MpwrState):
         return wirempwr.encode(msg)
+    if isinstance(msg, FollowDiag):
+        return wirediag.encode(msg)
     raise WireError(f"cannot encode {type(msg).__name__}")
 
 
@@ -249,7 +253,7 @@ def _encode_target(msg: Target) -> bytes:
         raise WireError(
             f"target: six finite crank angles, not {q.tolist()}"
         )  # (a NaN or inf never goes down to a drive)
-    return frame(T_TARGET, _TARGET.pack(_us(msg.tag), *q))
+    return frame(T_TARGET, _TARGET.pack(to_us(msg.tag), *q))
 
 
 def _encode_power(msg: PowerCmd) -> bytes:
@@ -294,8 +298,8 @@ def _encode_status(msg: StatusMsg) -> bytes:
     if st.state not in STATES or len(st.drives) not in (0, N) or any(d not in DRIVES for d in st.drives):
         raise WireError(f"status: state {st.state!r} / drives {st.drives!r} not on the wire")
     drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * N
-    head = _STATUS_HEAD.pack(msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, _us(st.now), _us(st.off))
-    body = _STATUS_BODY.pack(*(_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack, msg.qok)
+    head = _STATUS_HEAD.pack(msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, to_us(st.now), to_us(st.off))
+    body = _STATUS_BODY.pack(*(to_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack, msg.qok)
     return frame(T_STATUS, head + body + _text(st.fault))
 
 
@@ -327,7 +331,7 @@ def _decode(kind: int, p: bytes):
 
 def _decode_target(p: bytes) -> Target:
     tag, *q = _TARGET.unpack(p)
-    return Target(_s(tag), np.array(q, float))
+    return Target(from_us(tag), np.array(q, float))
 
 
 def _decode_power(p: bytes) -> PowerCmd:
@@ -373,14 +377,14 @@ def _decode_status(p: bytes) -> StatusMsg:
         raise WireError("status fields out of range")
 
     st = Status(
-        np.array([_s(t) for t in vals[:6]]),
+        np.array([from_us(t) for t in vals[:6]]),
         np.array(vals[6:12], float),
         STATES[state],
         tuple(DRIVES[d] for d in vals[12:18]),
         text or None,
         bool(flags & 1),
-        _s(now),
-        _s(off),
+        from_us(now),
+        from_us(off),
         tuple(i for i in range(N) if flags >> (ST_BACK_SHIFT + i) & 1) if flags & ST_PINGS else None,
     )
     return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
@@ -430,6 +434,7 @@ _DECODERS = {
     T_MOTION: wiremotion.decode_cmd,
     T_MPWR: wirempwr.decode_cmd,
     T_MPWRST: wirempwr.decode_state,
+    T_FDIAG: wirediag.decode,
 }
 
 

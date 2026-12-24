@@ -47,6 +47,7 @@ pub const T_AUXLINE: u8 = crate::fw_cfg::T_AUXLINE;
 pub const T_FANST: u8 = crate::fw_cfg::T_FANST;
 pub const T_MPWRST: u8 = crate::fw_cfg::T_MPWRST;
 pub const T_LIGHTST: u8 = crate::fw_cfg::T_LIGHTST;
+pub const T_FDIAG: u8 = crate::fw_cfg::T_FDIAG;
 
 pub const RESET_COUNT: u8 = crate::fw_cfg::RESET_COUNT;
 
@@ -381,6 +382,32 @@ pub struct HealthMsg {
     pub tgt: Option<[u32; 3]>,
 }
 
+/// One register of a `FollowDiag`: `asked` NaN = never sent, only `answered` NaN = no answer by the diagnosis' end; `data` is what the drive
+/// sent between the reply's code and its CRC.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DiagRead {
+    pub code: u8,
+    pub asked: f64,
+    pub answered: f64,
+    pub data: Vec<u8>,
+}
+
+/// FDIAG (#1866): what the G474 read of the drive that stopped following F5 (`host/base/linkvocab.py` FollowDiag has the fields). `end` and
+/// `hold` stay codes: the host names them, and a code only a newer board has is still carried.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FollowDiag {
+    pub n: u16,
+    pub leg: u8,
+    pub end: u8,
+    pub hold: u8,
+    pub t: f64,
+    pub done: f64,
+    pub command: f64,
+    pub read: f64,
+    pub origin: f64,
+    pub reads: Vec<DiagRead>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum WireMsg {
     Target(Target),
@@ -399,6 +426,7 @@ pub enum WireMsg {
     FanState(FanState),
     LightState(LightState),
     MpwrState(MpwrState),
+    FollowDiag(Box<FollowDiag>),
 }
 
 #[cfg(test)]

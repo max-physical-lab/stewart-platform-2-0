@@ -99,6 +99,29 @@ def _health(f: dict):
     )
 
 
+def _secs(us: int | None) -> float:
+    return math.nan if us is None else us * 1e-6
+
+
+def _followdiag(f: dict):
+    reads = tuple(
+        wire.DiagRead(r["code"], _secs(r["asked_us"]), _secs(r["answered_us"]), bytes.fromhex(r["data"]))
+        for r in f["reads"]
+    )
+    return wire.FollowDiag(
+        n=f["n"],
+        leg=f["leg"],
+        end=f["end"],
+        hold=f["hold"],
+        t=_secs(f["t_us"]),
+        done=_secs(f["done_us"]),
+        command=_nan(f["command"]),
+        read=_nan(f["read"]),
+        origin=_nan(f["origin"]),
+        reads=reads,
+    )
+
+
 def _msg(f: dict):
     kind = f["type"]
     if kind in _PLAIN:
@@ -116,6 +139,8 @@ def _msg(f: dict):
         )
     if kind == "health":
         return _health(f)
+    if kind == "followdiag":
+        return _followdiag(f)
     st = Status(
         np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]),
         np.array([_nan(x) for x in f["q"]]),
@@ -160,6 +185,7 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
         "motion",
         "mpwr",
         "mpwrstate",
+        "followdiag",
     }
 
 

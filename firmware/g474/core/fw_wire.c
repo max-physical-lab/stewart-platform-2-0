@@ -243,6 +243,30 @@ size_t fw_wire_mpwrst(uint8_t *out, uint16_t seq, const fw_mpwr_state *m) {
     return frame(body, (size_t)(p - body), out);
 }
 
+size_t fw_wire_fdiag(uint8_t *out, const fw_diagrec *d) {
+    uint8_t body[FW_MAX_FRAME], *p = body;
+    p = u8(p, WT_FDIAG);
+    p = u16(p, d->n);
+    p = u8(p, d->leg);
+    p = u8(p, d->end);
+    p = u8(p, d->hold);
+    p = i64(p, us(d->t));
+    p = i64(p, us(d->done));
+    p = f32(p, d->cmd);
+    p = f32(p, d->read);
+    p = f32(p, d->origin);
+    p = u8(p, DG_END - 1);
+    for (int k = 0; k < DG_END - 1; k++) {
+        const fw_dread *x = &d->rd[k];
+        p = u8(p, x->code);
+        p = i64(p, us(x->asked));
+        p = i64(p, us(x->answered));
+        p = u8(p, x->n);
+        p = put(p, x->data, sizeof x->data);
+    }
+    return frame(body, (size_t)(p - body), out);
+}
+
 /* ---- down ---- */
 void fw_deframer_init(fw_deframer *d) { memset(d, 0, sizeof *d); }
 

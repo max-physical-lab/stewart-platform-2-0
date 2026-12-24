@@ -42,6 +42,20 @@ static void fan_sync(fw_app *a, double now) {
     if (a->io.fan_pwm) a->io.fan_pwm(a->io.ctx, pm);
 }
 
+/* the last follow fault's diagnosis (#1866), looked at every HEALTH: a new one goes up as soon as it is over and the port takes it, whatever the state is by then.
+ * The same one goes again while its fault stands (a Stop included): nothing says the PC got it, and a host that connects late has no other source */
+static void diag_up(fw_app *a, uint8_t *out) {
+    const fw_diagrec *d = &a->core.dg;
+    bool faulted = a->core.state == FW_FAULT || a->core.state == FW_STOPPED;
+    if (!faulted) a->diag_stands = false;
+    if (d->end == DE_NONE) return;
+    if (d->n == a->diag_sent && !(a->diag_stands && a->hseq % FW_DIAG_AGAIN == 0)) return;
+    size_t n = fw_wire_fdiag(out, d);
+    if (!a->io.usb_write(a->io.ctx, out, n, false)) return;
+    a->diag_sent = d->n;
+    a->diag_stands = faulted;
+}
+
 void fw_app_report(fw_app *a) {
     fan_sync(a, a->core.now);
     uint8_t out[FW_WIRE_OUT];
@@ -79,6 +93,7 @@ void fw_app_report(fw_app *a) {
         h.tgt_late = a->core.usb_late; h.tgt_rejected = a->core.usb_rejected; h.tgt_slewed = a->core.usb_slewed; /* (#1158) */
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
+        diag_up(a, out);
     }
     if (a->io.aux_write && ++a->aux_div >= FW_AUX_TICKS) {
         a->aux_div = 0;

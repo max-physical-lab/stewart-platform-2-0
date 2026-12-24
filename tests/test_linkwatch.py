@@ -1,8 +1,9 @@
 """host/link/linkwatch.py and linklog: what the link keeps so that a fault can be explained afterwards. The unit rules against a hand-fed
-LinkWatch (health lines on change and on the baseline, the boot event, the snapshot's tail and trend, its rate limit), and the whole path against the scripted G474 (a host that goes silent: fault, snapshot, the bytes)."""
+LinkWatch (health lines on change and on the baseline, the boot event, the snapshot's tail and trend, its rate limit, a follow fault's diagnosis), and the whole path against the scripted G474 (a host that goes silent: fault, snapshot, the bytes)."""
 
+import json
 from dataclasses import replace
-
+from pathlib import Path
 
 from host.link import wire
 from host.base.clock import Clock
@@ -147,3 +148,94 @@ def test_the_downlink_drops_by_cause_are_in_the_row_and_a_drop_is_logged_once_a_
     n = len(log.events("health"))
     feed(clk, w, rows, 1.5, health(2, down=(0, 1, 0, 0)))  # a bad CRC on the downlink: a change, past MIN_GAP
     assert len(log.events("health")) == n + 1 and log.events("health")[-1]["down"] == [0, 1, 0, 0]
+
+
+# sp2-daemon's event, the same file rtcore/crates/sp2-daemon/src/protocol/events.rs is held to: leg 4, ended at the cap
+DIAG = json.loads((Path(__file__).parent / "fixtures" / "ipc_follow_diag_event.json").read_text())
+
+
+def test_a_follow_diagnosis_is_a_row_with_every_register_its_status_and_its_times():
+    _, log, _, w = watch()
+    w.on_diag(DIAG)
+    (e,) = log.events("follow_diag")
+    said = ("n", "leg", "end", "hold", "fault_s", "done_ms", "command_deg", "read_deg")
+    assert {k: e[k] for k in said} == {
+        "n": 2,
+        "leg": 4,
+        "end": "cap",
+        "hold": "held",
+        "fault_s": 12.5,
+        "done_ms": 125.0,
+        "command_deg": 12.5,
+        "read_deg": 10.25,
+    }
+    none = {"answered_ms": None, "raw": None}
+    assert e["reads"] == [
+        # -5120 counts of 51200 a motor turn, 16 motor turns a crank turn
+        {
+            "reg": "0x39",
+            "status": "answered",
+            "asked_ms": 31.25,
+            "answered_ms": 46.875,
+            "raw": "ffffec00",
+            "value": -2.25,
+            "unit": "crank deg",
+        },
+        {
+            "reg": "0x35",
+            "status": "answered",
+            "asked_ms": 62.5,
+            "answered_ms": 78.125,
+            "raw": "000000001234",
+            "value": 10.125,
+            "unit": "crank deg",
+        },
+        {"reg": "0x32", "status": "timed_out", "asked_ms": 93.75, **none, "value": None, "unit": "motor rpm"},
+        {"reg": "0x90", "status": "never_sent", "asked_ms": None, **none},
+    ]
+
+
+def _diag(**kw) -> dict:
+    _, log, _, w = watch()
+    w.on_diag({**DIAG, **kw})
+    return log.events("follow_diag")[0]
+
+
+def test_a_register_still_out_when_something_else_ended_the_diagnosis_did_not_time_out():
+    for code, end in ((3, "second_fault"), (4, "power_command"), (5, "supply_off")):
+        e = _diag(end=code, hold=0)
+        assert (e["end"], e["hold"], e["reads"][2]["status"]) == (end, "not_held", "cut_short")
+
+
+def test_a_code_from_a_newer_board_is_kept_as_its_number():
+    e = _diag(end=9, hold=7)
+    assert (e["end"], e["hold"], e["reads"][0]["value"]) == ("code 9", "code 7", -2.25)
+
+
+def test_a_speed_is_signed_and_a_status_byte_is_not():
+    reads = [
+        {"code": code, "asked": 12.5, "answered": 12.5, "data": data} for code, data in ((0x32, "fff9"), (0x34, "ff"))
+    ]
+    assert [r["value"] for r in _diag(reads=reads)["reads"]] == [-7, 255]
+
+
+def test_the_same_diagnosis_sent_again_is_one_row_and_the_next_one_is_another():
+    _, log, _, w = watch()
+    for ev in (
+        DIAG,
+        DIAG,
+        {**DIAG, "n": 3},
+        DIAG | {"n": 3},
+        {**DIAG, "n": 3, "t": 99.0},
+    ):  # the last: the board restarted and counts anew
+        w.on_diag(ev)
+    assert [(e["n"], e["fault_s"]) for e in log.events("follow_diag")] == [(2, 12.5), (3, 12.5), (3, 99.0)]
+
+
+def test_a_diagnosis_that_cannot_be_read_is_an_error_row_not_an_exception():
+    _, log, _, w = watch()
+    w.on_diag({k: v for k, v in DIAG.items() if k != "reads"})
+    (e,) = log.events("linkwatch_error")
+    assert e["where"] == "on_diag" and "reads" in e["error"] and log.events("follow_diag") == []
+    w.on_diag(DIAG)
+    assert len(log.events("follow_diag")) == 1  # (the failed one is not remembered as logged)

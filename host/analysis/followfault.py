@@ -8,7 +8,8 @@
 
 What the link records, and what it does not: the raw log is the USB wire between the host and the G474 (host/link/wire.py), not the CAN buses.
 Down it holds every TARGET (six crank angles, 800 Hz) and POWER; up, every STATUS (each leg's last 0x31 as a crank angle with its G474 stamp, the
-drive states, the fault text) and HEALTH (10 Hz counters). It holds no F5 frame, no drive reply and no register read: the F5s are made on the G474
+drive states, the fault text), HEALTH (10 Hz counters) and FDIAG (what the drive's registers read at the fault, #1866; the event log's `follow_diag`
+row, host/link/linkwatch.py; no firmware from before it sends one). It holds no F5 frame and no other drive reply: the F5s are made on the G474
 from the TARGETs, and the drives are told `8C 00 00` at boot, so they send no reply to an F5 at all (firmware/g474/core/fw_boot.c; the status byte
 the manual lists never exists in this system). The only per-F5 evidence is the position the drive reached.
 

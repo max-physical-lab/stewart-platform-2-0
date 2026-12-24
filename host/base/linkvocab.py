@@ -57,6 +57,9 @@ MPWR_OFF, MPWR_ON, MPWR_QUERY = (
     1,
     0xFF,
 )  # an MPWR's level (fw_mpwr.h FW_MPWR_*; tests/test_fw_pins.py pins them to the header)
+T_FDIAG = _WT["fdiag"]  # a follow fault's diagnosis up (FollowDiag, #1866)
+DIAG_ENDS = tuple(n for n, _ in enum("fw_core.h", "DE_NONE", "DE_"))  # FollowDiag.end: the code is the index
+DIAG_HOLDS = tuple(n for n, _ in enum("fw_core.h", "DH_NOT_HELD", "DH_"))  # FollowDiag.hold: the code is the index
 NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = tuple(
     n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_")
@@ -290,6 +293,34 @@ class HealthMsg:
     # acceleration limit, each a fault — slewed cut to FW_SLEW): the tail after the silences'; None: a layout before it. With tgt (STATUS) the
     # host splits "the firmware dropped old frames" from "the USB went deaf" (bad_crc/down say the second).
     tgt: tuple | None = None
+
+
+@dataclass(frozen=True)
+class DiagRead:
+    """One register of a FollowDiag: when it was asked and answered (G474 s; `asked` NaN: never sent; only `answered` NaN: no answer by the
+    diagnosis' end), and the bytes the drive sent between the reply's code and its CRC."""
+
+    code: int
+    asked: float
+    answered: float
+    data: bytes = b""
+
+
+@dataclass(frozen=True)
+class FollowDiag:
+    """What the G474 read of a leg's drive when it stopped following F5 (FDIAG, firmware/g474/core/fw_boot.c, #1866). `n` counts them since the
+    board's boot; `t` and `done` are the fault's and the diagnosis' end, G474 s. A code of `end` or `hold` past the host's names is a newer board's."""
+
+    n: int
+    leg: int
+    end: int  # DIAG_ENDS
+    hold: int  # DIAG_HOLDS: what the end did with the leg
+    t: float
+    done: float
+    command: float  # crank deg, as it stood at the fault before any hold
+    read: float  # crank deg: the leg's last position read then
+    origin: float  # crank deg: 0x35, in the whole turn the leg's angle is in; NaN: not answered
+    reads: tuple[DiagRead, ...]  # in the order the board asks
 
 
 @dataclass(frozen=True)

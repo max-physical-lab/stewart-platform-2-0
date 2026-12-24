@@ -125,6 +125,23 @@ def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
         assert dec.feed(wire.frame(wire.T_CONFIG, head + tail)) == [] and dec.bad == 1
 
 
+def test_a_follow_diagnosis_with_a_leg_a_length_or_a_count_that_cannot_be_is_dropped():
+    reads = (wire.DiagRead(0x39, 1.0, 1.5, b"\x01\x02\x03\x04"), wire.DiagRead(0x34, math.nan, math.nan))
+    good = wire.encode(wire.FollowDiag(1, 5, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, reads))
+    payload = wire.cobs_decode(good[:-1])[1:-2]
+    head, dec = 34, wire.Decoder()
+    assert len(payload) == head + 2 * 24
+    # a seventh leg; a register fewer and one more than its length holds; a register of 7 data bytes
+    for at, byte in ((2, 6), (head - 1, 1), (head - 1, 3), (head + 17, 7)):
+        broken = payload[:at] + bytes([byte]) + payload[at + 1 :]
+        assert dec.feed(wire.frame(wire.T_FDIAG, broken)) == []
+    assert dec.bad == 4 and dec.feed(good)[0].leg == 5
+    with pytest.raises(wire.WireError):
+        wire.encode(
+            wire.FollowDiag(1, 0, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, (wire.DiagRead(0x39, 1.0, 1.5, b"1234567"),))
+        )
+
+
 def test_what_cannot_be_on_the_wire_is_refused_not_truncated():
     with pytest.raises(wire.WireError):
         wire.encode(wire.PowerCmd(1, "explode"))
