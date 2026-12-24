@@ -31,7 +31,7 @@ import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from './modebar.js';
 import { createGate, gateFacts } from './gate/gate.js';
-import { ON, machineOn, stateOf, stateValue } from './gate/powerstate.js';
+import { ON, UNKNOWN, machineOn, stateOf, stateValue } from './gate/powerstate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
@@ -239,6 +239,7 @@ export function build(app, link, first) {
     fan.forget();
     clearStatus();
     store.setLease(null);
+    store.setPower(UNKNOWN);
   }; // (a recording is one hub's: it ends with the line)
 
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
