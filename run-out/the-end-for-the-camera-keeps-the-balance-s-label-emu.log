@@ -1,0 +1,90 @@
+.F
+=================================== FAILURES ===================================
+_______ test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so _______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-30/test_a_trial_that_loses_its_ca0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7faec8560290>
+
+    def test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so(tmp_path, monkeypatch):
+        """#1970: it stood in its hold, with the camera it had lost, until its own time was up."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        secs = 60
+    
+        async def go():
+            async with emu_server(booted=True, camera="emu") as (c, hub, live):
+                live.stage_max = "S2"
+                a = await _enabled(c, hub, live)
+                await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+                await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": secs}))
+                await until(lambda: live.trials.trial is not None, 120)
+                s, trial = live.session, live.trials.trial
+                await until(lambda: s.host.t > trial.t0 + 1.0, 60)
+                s.runner.sensor.sensor.update = _unplugged
+                t = await next_msg(a, "trial", timeout=60)
+                assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
+                assert s.host.t < trial.t0 + secs / 2 and live.trials.trial is None and s.report()["mode"] == "idle"
+                assert isinstance(s.host.mode, Hold) and s.runner.tripped is None and s.status().state == "on"
+                refused = [m["why"] for m in modegate.missing(modegate.snapshot(cast(Any, live)), "balance")]
+                assert "camera is dead: OSError: camera unplugged" in refused, refused
+                await a.close()
+    
+>       run(go(), 400)
+
+tests/test_real_modes_emu.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:144: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:142: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def go():
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
+            live.stage_max = "S2"
+            a = await _enabled(c, hub, live)
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": secs}))
+            await until(lambda: live.trials.trial is not None, 120)
+            s, trial = live.session, live.trials.trial
+            await until(lambda: s.host.t > trial.t0 + 1.0, 60)
+            s.runner.sensor.sensor.update = _unplugged
+            t = await next_msg(a, "trial", timeout=60)
+            assert t["ended"] == "the camera stopped: OSError: camera unplugged" and not t["ok"], t
+>           assert s.host.t < trial.t0 + secs / 2 and live.trials.trial is None and s.report()["mode"] == "idle"
+E           AssertionError: assert (13.068943664202658 < (12.055146874000192 + (60 / 2)) and None is None and 'balance' == 'idle'
+E            +  where 13.068943664202658 = <host.session.host.Host object at 0x7fae9a230b90>.t
+E            +    where <host.session.host.Host object at 0x7fae9a230b90> = <host.served.realsession.Session object at 0x7fae9a230a50>.host
+E            +  and   12.055146874000192 = Trial(mode='balance', stage='S2', scale=1.0, t0=12.055146874000192, secs=60.0, record=None, ctl='', test=None, start_s=None, asked=None).t0
+E            +  and   None = TrialState(trial=None, meter=None, sig='9318536c7a8f9758', mark=(136, 3, None, {'lock': 0, 'work': 0, 'wake': 0}), cam..., stopped daemon 140386609641152)>], finish_lock=<unlocked _thread.lock object at 0x7faedd7e6210>, finish_closed=False).trial
+E            +    where TrialState(trial=None, meter=None, sig='9318536c7a8f9758', mark=(136, 3, None, {'lock': 0, 'work': 0, 'wake': 0}), cam..., stopped daemon 140386609641152)>], finish_lock=<unlocked _thread.lock object at 0x7faedd7e6210>, finish_closed=False) = <host.served.reallive.RealLive object at 0x7fae99a20b90>.trials
+E             
+E             - idle
+E             + balance)
+
+tests/test_real_modes_emu.py:152: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-24T22:14:54.713+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed, 7 deselected in 65.46s (0:01:05)
