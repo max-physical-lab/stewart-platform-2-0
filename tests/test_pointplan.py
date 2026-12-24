@@ -231,6 +231,33 @@ def test_the_same_target_told_again_changes_nothing() -> None:
     law, way = _halfway()
     for t in (0.35, 0.40, 0.45):
         assert _tell(law, t, (80.0, 0.0), way.at(t)[0] + (5, 5), (30, 0)) is way and law.way_t0 == 0.0
+    on = _tell(law, 0.50, (-40.0, 60.0), way.at(0.50)[0])
+    for tau in (0.05, 0.10):  # (nor on a way that went on)
+        assert _tell(law, 0.50 + tau, (-40.0, 60.0), on.at(tau)[0]) is on and law.way_t0 == 0.50
+
+
+def test_a_way_onward_keeps_the_laws_three_limits() -> None:
+    """Shares small enough that each limit binds within the reach."""
+    law = Balancer(0.55, PIVOT, 19.511, ControlSpec(plan=0.1, plan_jerk=0.4, plan_v=60.0))
+    law.shape(18.47, 5078.0)
+    way = _tell(law, 0.0, (60.0, 0.0), (0.0, 0.0))
+    here = way.at(0.8)
+    on = _tell(law, 0.8, (-60.0, 60.0), here[0])
+    assert np.allclose(on.at(0.0), here)
+    _, _, v, a = _walk(on)
+    for most, x in ((60.0, v), (0.1 * law.a_cap, a), (0.4 * law.w_cap, np.diff(a, axis=0) / 1e-3)):
+        assert 0.8 * most < np.linalg.norm(x, axis=1).max() <= most * (1 + 1e-3)
+
+
+@pytest.mark.parametrize(
+    ("start", "target"), [((130.0, 0.0), (0.0, 60.0)), ((0.0, 0.0), (120.0, 0.0))], ids=["it started", "it is told"]
+)
+def test_a_way_goes_on_as_far_out_as_its_own_start_or_target_is(start, target) -> None:
+    """Past OUT_MM, from the ball's own place at the rail or to a target there, there is nothing nearer to keep to."""
+    law = _bench_law()
+    way = _tell(law, 0.0, (0.0, 0.0) if start[0] else (60.0, 0.0), start)
+    here = way.at(0.2)[0]
+    assert np.allclose(_tell(law, 0.2, target, here + (0, 3)).at(0.0)[0], here)
 
 
 def test_a_ball_lost_on_the_way_is_planned_for_from_where_it_is_found() -> None:
