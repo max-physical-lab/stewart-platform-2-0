@@ -10,6 +10,7 @@ import pytest
 from bench.ballrun import (
     ball_frames,
     camera_tau,
+    ended_at,
     goal_steps,
     goals_at,
     outside_force,
@@ -70,6 +71,12 @@ def test_a_test_that_never_began_is_void_on_its_tape_too():
     away = np.full((len(t), 2), 50.0)
     got = judged(kept(p, np.column_stack([t, away]), None, "stopped"), t + 90.0, away)
     assert got["void"] == "the run ended before its start: stopped" and not got["ok"]
+
+
+def test_the_ball_taken_home_at_the_end_is_known_from_the_put_down():
+    line = {"type": "log", "what": "target", "t": 3.0, "fields": {"x": 0.0, "y": 0.0}}
+    assert ended_at([line]) is None
+    assert ended_at([line, {"type": "log", "what": "put_down", "t": 27.5, "fields": {}}]) == 27.5
 
 
 def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_tests():

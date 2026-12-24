@@ -43,7 +43,7 @@ def test_a_run_counts_the_rail_by_where_the_ball_is_on_the_plate_in_the_frames_t
     run = cast(RunLog, SimpleNamespace(frame_px=[None] * len(t)))
     pose, marks = np.zeros((len(t), 6)), [(1.0, 100.0, 0.0)]
     read = ballrun.BallTape(
-        Path("x.tape"), run, SimpleNamespace(events=[], header={}), np.arange(len(t)), t, xy, pose, marks
+        Path("x.tape"), run, SimpleNamespace(events=[], header={}), np.arange(len(t)), t, xy, pose, marks, None
     )
     monkeypatch.setattr(ballrun, "read_ball", lambda *_: read)
     rig = {"platform": {"center": [0.0, 0.0, 0.0], "radius": 140.0}}

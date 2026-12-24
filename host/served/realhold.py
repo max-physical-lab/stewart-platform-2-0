@@ -131,15 +131,16 @@ def mode_state(live, h) -> tuple:
 
 
 def _level_first(s, meter, lost: bool, running: bool, trial_over: bool) -> tuple[bool, bool]:
-    """(lease lost, trial over) as the watchdog is to act on them. A Balance that is to end (its trial's time is up, or its page
-    left) first brings the plate level (#947: held where it was, the ball rolled off) and is neither until it is there: the
-    watchdog comes back to it. Not with the pose lost (no tick asks a mode for a pose then); a Stop, a guard trip and a machine
-    that left `on` do not wait. The trial's `meter` scores nothing of it. Under the runner's lock."""
+    """(lease lost, trial over) as the watchdog is to act on them. A Balance that is to end (its trial's time is up, or its page left) first puts the
+    ball down on a level plate (host/session/modes.py `end`: within END_S and the time the tilt takes back; #947, #1923: held where it was, or level at
+    once, the ball rolled off) and is neither until it is there: the watchdog comes back to it. Not with the pose lost (no tick asks a mode for a pose
+    then); a Stop, a guard trip and a machine that left `on` do not wait. The trial's `meter` scores nothing of it. Under the runner's lock."""
     h, m = s.host, s.host.mode
     if not ((trial_over or (lost and not running)) and isinstance(m, Balance) and h.lost is None):
         return lost, trial_over
     if not m.ending:
         m.end()
+        s.log.add("put_down")  # (in the tape: bench/ballrun.py measures from the centre from here on)
         if meter is not None:
             meter.close(h.t)
     return (lost, trial_over) if m.levelled else (False, False)

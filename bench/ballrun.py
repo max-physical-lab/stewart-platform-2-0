@@ -7,7 +7,7 @@ back, what was pushed from outside, where the host stalled, and (with camd's vid
 TAPE: a tape file, a record name of this state dir, or a pattern of record names. `rail` comes first: how often the ball came to the plate's rail
 (host/base/tracking.py rail_score; each is a dropped ball). `test`: a run of a ball test (control/balltests.py) judged again from this tape's
 sightings by the one judge (host/base/balljudge.py), `hub_said` what the hub had said of it. Distances are from the target in force (the centre until the
-tape's first `target` line). A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
+tape's first `target` line, and from its `put_down` on, when the ball is taken home and left). A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
 when it next rests inside BALL_REST. Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
 Stalls and faults come from the link log of the hub that ran the tape. Figures: bench/ballplots.py. The video's frames are joined to the tape's
 by the one constant between camd's `mono` and the tape's `t_exp`."""
@@ -24,7 +24,7 @@ import numpy as np
 
 from bench import ballplots, ballvideo, inputs
 from bench.balllink import add_stalls
-from control.balltests import Program
+from control.balltests import CENTRE, Program
 from core import paths
 from core.units import G_M
 from host.base import tracking
@@ -163,6 +163,11 @@ def episodes(times: np.ndarray, gap: float = 0.3) -> list[float]:
 def targets(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The tape's log lines that moved the target (host/served/realtarget.py)."""
     return [e for e in events if e.get("type") == "log" and e.get("what") == "target"]
+
+
+def ended_at(events: list[dict[str, Any]]) -> float | None:
+    """When the ending Balance took the ball home to leave it there (host/served/realhold.py `put_down`; None: it was not, or an older tape)."""
+    return next((float(e["t"]) for e in events if e.get("type") == "log" and e.get("what") == "put_down"), None)
 
 
 def judged(kept: dict[str, Any], t: np.ndarray, xy: np.ndarray) -> dict[str, Any]:
@@ -319,7 +324,7 @@ def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
 
 class BallTape(NamedTuple):
     """One tape's ball: its file, `RunLog` and document, the ball head's frame indices, their times, the ball's centre on the plate (mm, NaN: unseen),
-    the pose setpoint at each, and the target moves (t, x, y)."""
+    the pose setpoint at each, the target moves (t, x, y), and when the ball was taken home to be left there (None: it was not)."""
 
     file: Path
     run: RunLog
@@ -329,6 +334,7 @@ class BallTape(NamedTuple):
     xy: np.ndarray
     pose: np.ndarray
     marks: list[tuple[float, float, float]]
+    end: float | None
 
 
 def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> BallTape:
@@ -338,7 +344,7 @@ def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> B
     keep = ball_frames(run, camera_tau(document.header))
     t, xy, pose = ball_path(run, cam, center, radius_mm, keep)
     marks = [(e["t"], e["fields"]["x"], e["fields"]["y"]) for e in targets(document.events)]
-    return BallTape(file, run, document, keep, t, xy, pose, marks)
+    return BallTape(file, run, document, keep, t, xy, pose, marks, ended_at(document.events))
 
 
 class Samples(NamedTuple):
@@ -355,7 +361,8 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     """One tape read back: its `Run` (with the report) and its samples."""
     read = read_ball(name, cam, np.asarray(rig["platform"]["center"], float), radius_mm)
     run, t, xy, pose, marks = read.run, read.t, read.xy, read.pose, read.marks
-    goals = goals_at(t, marks)
+    moves = marks if read.end is None else [*marks, (read.end, *CENTRE)]
+    goals = goals_at(t, moves)
     off = xy - goals
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
@@ -363,14 +370,15 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     if (kept := tape.run_meta(read.document.header).get("test")) is not None:
         doc["test"] = judged(kept, t[ok], xy[ok])
     doc["rail"] = tracking.rail_score(t[ok], xy[ok])
-    doc |= summary(t, off, pose, [m[0] - t[0] for m in marks])
+    doc |= summary(t, off, pose, [m[0] - t[0] for m in moves])
     kicks = outside_force(t, xy, pose, rig["platform"]["radius"] - radius_mm) - t[0]
     kicks = kicks[kicks >= 0.5]  # (at the start the ball may be rolling in and the plate leaving home)
     doc["outside_s"] = episodes(kicks)
     for p in doc["pushes"]:
         p["outside"] = bool(((kicks > p["t_s"] - 0.5) & (kicks < p["t_s"] + 0.3)).any())
     if marks:
-        doc["steps"] = goal_steps(t, xy, marks, kicks)
+        ran = t < (math.inf if read.end is None else read.end)
+        doc["steps"] = goal_steps(t[ran], xy[ran], marks, kicks)
     add_stalls(doc, read.document.events, t)
     pixels = [run.frame_px[i] for i in read.keep]
     return ballplots.Run(read.file.name.split(".")[0], float(t[0]), ts, r, doc), Samples(t, xy, goals, pose, pixels)

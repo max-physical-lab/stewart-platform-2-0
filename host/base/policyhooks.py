@@ -28,6 +28,16 @@ class Targets(Protocol):
 
 
 @runtime_checkable
+class Coasts(Protocol):
+    """A policy that can say where the ball of an estimate would be, and how fast (mm, mm/s), once the plate has gone to rest from now on, and whether
+    it has (`est`: no ball, and the bias to rest against)."""
+
+    def coast(self, est: dict) -> tuple[np.ndarray, np.ndarray]: ...
+
+    def rests(self, est: dict) -> bool: ...
+
+
+@runtime_checkable
 class Coned(Protocol):
     """A host mode whose every pose near its base lies in one certified tilt cone (kin/tilt.py TiltCone); None: nothing certified but its chords."""
 

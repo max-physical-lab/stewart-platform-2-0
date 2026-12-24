@@ -155,7 +155,7 @@ def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float)
 def start(live, page, msg: dict) -> None:
     """{type: mode, mode: balance, secs, scale?, record?}, or a ball test ({…, test, seed}): the real machine's trial. Refused (ValueError, nothing
     changed) unless the readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter,
-    and the recording, if asked for. A trial whose time is up goes level and then holds (realhold.watch); its evidence is kept when
+    and the recording, if asked for. A trial whose time is up puts the ball down, goes level and then holds (realhold.watch); its evidence is kept when
     it ended done (a test's is its own verdict, not the ladder's)."""
     snap = modegate.snapshot(live)
     p = plan(snap, msg)

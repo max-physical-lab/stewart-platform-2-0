@@ -14,7 +14,7 @@ with no ball, then the ball and the disturbance. Disturbances (mm, s; directions
   mm/s² on a level plate, F = m(1+k)·accel;
 - drop: from `height` above the plate at `xy`, moving at `v` (mm/s);
 - level: centered, nothing else (the level error alone);
-- test: a ball test's `program` (control/balltests.py) as the hub runs it: the start, the program, the plate level (_Played).
+- test: a ball test's `program` (control/balltests.py) as the hub runs it: the start, the program, the ball put down, the plate level (_Played).
 
 Metrics, from the disturbance on: `settle` s until the ball stays on the
 plate (gap < LANDED_MM) and within SETTLE_MM of the target to the end, at
@@ -49,6 +49,7 @@ from control.estimator import KFSpec
 from host.cal.zerogate import MotionHeld, hold_refusal
 from host.session.ballplay import Play
 from host.session.simtrial import Trial, WARMUP, lag
+from host.session.modes import END_S
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
 from plant.plant import Plant
 from hw.camera import CameraSpec
@@ -148,7 +149,7 @@ class _Played:
     """Runs a test's program on a warmed-up trial, as the hub's watchdog does (host/served/realhold.py): the player from now on, `end` when the program (or
     the start's time) is up, over STILL_S after the plate is level. Called after each step (Trial.run `until`)."""
 
-    STILL_S = 1.0  # s on the level plate
+    STILL_S = 1.0  # s on the level plate, where the ball is to have come to rest
 
     def __init__(self, trial: Trial, p: Plant, case: dict):
         self.trial, self.p, self.secs = trial, p, case["program"].secs
@@ -157,7 +158,7 @@ class _Played:
 
     @property
     def longest(self) -> float:
-        return START_S + self.secs + 3.0 + self.STILL_S
+        return START_S + self.secs + END_S + 2.0 + self.STILL_S
 
     def start(self, t: float) -> None:
         self.began, self.due = t, t + self.secs
