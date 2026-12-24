@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -193,7 +194,7 @@ def test_a_ball_that_does_not_rest_where_a_push_starts_is_not_pushed(rig_json):
     ids=["not seen", "rolling", "elsewhere"],
 )
 def test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts(off):
-    law = SimpleNamespace(r=np.zeros(2), set_target=lambda xy: None, throw=lambda xy, v: pushes.append(v))
+    law: Any = SimpleNamespace(r=np.zeros(2), set_target=lambda xy: None, throw=lambda xy, v: pushes.append(v))
     pushes: list[tuple] = []
     program = Program("wait", 0, 10.0, ((0.0, -60.0, 0.0),), ((1.0, 100.0, 0.0),))
     play = Play(program, law, lambda t: None, lambda x, y: None, lambda t, v: pushes.append((t, v)))
@@ -224,7 +225,7 @@ def test_a_push_called_off_before_the_law_begins_it_is_not_made(rig_json, then):
 def test_a_target_told_after_a_push_is_gone_to_from_the_ball_not_from_the_push(rig_json):
     b = Bench(rig_json, drag=113.0)
     pushed(b, "H6", PUSH_EVERY_S - 0.1)
-    assert float(np.hypot(*b.p)) < REST_MM and b.law.way is None and b.law.walked is None
+    assert float(np.hypot(*b.p)) < REST_MM and (b.law.way, b.law.walked) == (None, None)
     b.law.set_target((40.0, 0.0))
     b.step()
     assert b.law.way is not None
