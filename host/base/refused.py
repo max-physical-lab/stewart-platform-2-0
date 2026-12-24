@@ -4,12 +4,31 @@ command's type, as a client reads a server's refusal: host/client/api.py; a comm
 host/served/reallive.py run_command), `job` (the refused Move's id in the job journal), `detail` (what the raiser has and the message leaves out, for a
 log). A ValueError: a command dispatch's refusal (host/served/realcmd.py run)."""
 
+from __future__ import annotations
+
 import math
 from typing import Any, TypeGuard
 
 # a start refused because the setpoint it is certified from did not stand (host/served/realsession.py wait_still, and the two installs that look at it
 # again): for the moment, not for the move itself, so a recorder asks again (host/analysis/recdrive.py)
 SETPOINT_MOVED = "setpoint_moved"
+LOOK_STALE = "look_stale"  # no watch has agreed lately that the encoders are right; the refusal asks for a look (host/calrun/consistency.py)
+HOST_STALLED = "host_stalled"  # the host stalled a moment ago (host/cal/zerogate.py stalled)
+START_UNDER_WAY = "start_under_way"  # another start is being certified (host/safety/certify.py certifying)
+JOURNAL_LATE = "journal_late"  # the job journal's disk did not take the intent in time (host/served/jobs.py intent)
+# the refusals that pass by themselves: the same request may go a while later with nobody doing anything (host/served/idlepark.py asks again)
+PASSING = frozenset({SETPOINT_MOVED, LOOK_STALE, HOST_STALLED, START_UNDER_WAY, JOURNAL_LATE})
+
+
+class Reason(str):
+    """Why something is refused, in words, for a check that answers with them (None: not refused); `code`: what the refusal raised on it carries."""
+
+    code: str
+
+    def __new__(cls, words: str, code: str) -> Reason:
+        reason = super().__new__(cls, words)
+        reason.code = code
+        return reason
 
 
 class Refused(ValueError):
@@ -28,6 +47,11 @@ class Refused(ValueError):
         self.re = re
         self.job = job
         self.detail = detail
+
+
+def refused_for(what: str, why: str) -> Refused:
+    """The refusal of `what` for a check's answer `why`, with its code when it has one (Reason)."""
+    return Refused(f"{what}: {why}", code=why.code if isinstance(why, Reason) else None)
 
 
 def is_number(x: object) -> TypeGuard[int | float]:

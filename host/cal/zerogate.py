@@ -17,6 +17,7 @@ import weakref
 import numpy as np
 
 from host.base.fwcfg import const
+from host.base.refused import HOST_STALLED, Reason
 from host.machine.machine import zeros_refusal
 from host.rules.planning import NULL_MOVE
 from host.rules.zeros import (
@@ -218,11 +219,12 @@ def _stall(live) -> tuple[float, float, str] | None:
     return live.session.runner.stalls.over(HOST_QUIET_S, STALL_HOLD_S)
 
 
-def _stall_why(ms: float, ago: float, who: str) -> str:
+def _stall_why(ms: float, ago: float, who: str) -> Reason:
     at = time.strftime("%H:%M:%S", time.localtime(time.time() - ago))
-    return (
+    return Reason(
         f"the host stalled {ms:.0f} ms ({who}) at {at}, {ago:.0f} s ago: the G474 holds past {HOST_QUIET_S * 1e3:.0f} ms of host silence, "
-        f"so nothing is started until {STALL_HOLD_S - ago:.0f} s from now (computer load: `jobdesk board`)"
+        f"so nothing is started until {STALL_HOLD_S - ago:.0f} s from now (computer load: `jobdesk board`)",
+        HOST_STALLED,
     )
 
 

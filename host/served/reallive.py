@@ -33,7 +33,7 @@ from hwc.serve.inbox import Inbox
 
 from host import jsonlog
 from host.base.linkvocab import LinkError
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import SETPOINT_MOVED, Refused, refused_for
 from host.cal import zerogate
 from host.calrun.consistency import Consistency
 from host.contract import verbs
@@ -593,7 +593,7 @@ class RealLive:
             h = s.host
             self.check_install(s, page, since, epoch, self.planning)
             if (why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
-                raise ValueError(f"not run: {why}")
+                raise refused_for("not run", why)
             zerogate.arm_home_recovery(self, s, mode, action)
             realmodes.refuse_second_tap(self, recording)
             if isinstance(mode, ScriptRun):
