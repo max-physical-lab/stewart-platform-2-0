@@ -3,7 +3,7 @@
 Branch: `cloud/slow-tests`, cut from `origin/train-1225` (it already holds a change that lets the emulated machine run at full speed; work on top of it). Report: `review/slow-tests`. Rules: `common.md`.
 
 ## Goal
-A push should be judged in a few minutes on many machines, so the total test time and the longest single test are what counts. `slowest.txt` on this branch lists the slowest files (seconds of one core in a cloud machine, on `train-1224`): 67 files hold 65 % of 18,400 s. The first is `tests/test_ident_servo.py`: 649 s for 10 tests.
+A push should be judged in a few minutes on many machines, so the total test time and the longest single test are what counts. `slowest.txt` on this branch lists the slowest files (seconds of one core in a cloud machine, on `train-1224`): 67 files hold 65 % of 18,400 s. The first two: `tests/test_fault_matrix_emu.py`, 1177 s; `tests/test_ident_servo.py`, 649 s for 10 tests.
 
 ## Wanted
 - Measure first: the slowest files again on this branch, per test, with a profile of where the time goes (`--durations=0`, py-spy or cProfile): compute, waiting on a real clock, starting processes, building the same fixture again.

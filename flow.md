@@ -5,7 +5,7 @@ Branch: `cloud/flow`, cut from `origin/main`. Report: `review/flow`. Rules: `com
 ## Goal
 A merge should only move `main` to a tree that is already judged. The judging happens before the queue, on many small machines at once (each a Claude cloud session: 4 CPUs, 15 GB, up to about 100 may be started per hour). Today `source/cloudgreen.py` splits the files a branch reaches by count, one shard a machine, and `tools/ship.sh` skips what is green. Two things keep that slow:
 
-1. **The split is by file count, and a file is never divided.** Measured on `train-1224` (765 files, six machines): 18,400 s of one core in all; one file takes 649 s, 67 files over 60 s hold 65 % of the time. `seconds.json` and `slowest.txt` on this branch hold the seconds of every file. The slowest file is the floor of any split.
+1. **The split is by file count, and a file is never divided.** Measured on `train-1224` (765 files, six machines): 18,400 s of one core in all; one file takes 1177 s (`tests/test_fault_matrix_emu.py`), 67 files over 60 s hold 65 % of the time. `seconds.json` and `slowest.txt` on this branch hold the seconds of every file. The slowest file is the floor of any split.
 2. **The lint verdict only comes from the user's Macs** (3.9 GB asked, it queues there). In a cloud machine `npm run lint` took 296 s cold.
 
 ## Wanted
