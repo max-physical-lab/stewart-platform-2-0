@@ -1,0 +1,57 @@
+.....FE
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_a_start_that_fails_half_way_leaves_no_camera_held[motion_hold] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6e53e017c0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-148/test_a_start_that_fails_half_w1')
+
+    @pytest.fixture
+    def hub(monkeypatch, tmp_path):
+        h = Hub(monkeypatch, tmp_path)
+        yield h
+>       h.close()
+
+tests/test_camera_replaced.py:93: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.test_camera_replaced.Hub object at 0x7f6e540bd7f0>
+
+    def close(self) -> None:
+        self.done.set()
+        self.thread.join()
+        self.rs.close()
+>       assert not [m for m in self.said if "watchdog" in str(m.get("message"))]
+E       AssertionError: assert not [{'type': 'error', 'message': 'watchdog: RuntimeError: probe: half way'}, {'type': 'error', 'hold': False, 'message': 'holding: the watchdog failed (RuntimeError): holding'}]
+
+tests/test_camera_replaced.py:59: AssertionError
+=================================== FAILURES ===================================
+_____ test_a_start_that_fails_half_way_leaves_no_camera_held[motion_hold] ______
+
+hub = <tests.test_camera_replaced.Hub object at 0x7f6e540bd7f0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6e53e017c0>
+fails = 'motion_hold'
+
+    @pytest.mark.parametrize("fails", ["attach", "motion_hold"])
+    def test_a_start_that_fails_half_way_leaves_no_camera_held(hub, monkeypatch, fails):  # noqa: F811
+        assert hub.sees(hub.balance("one"))
+    
+        def broke(*a, **k):
+            raise RuntimeError("probe: half way")
+    
+        with monkeypatch.context() as m:
+            m.setattr(*((realrecord.ServedRecording, "attach") if fails == "attach" else (hub.live.session.machine, "motion_hold")), broke)
+            with pytest.raises(RuntimeError, match="half way"):
+                hub.balance("two")
+        own = [] if fails == "attach" else [("two", "its start failed: probe: half way")]
+>       assert _ends(hub) == [("one", TOOK), *own] and isinstance(hub.live.session.host.mode, Hold)
+E       AssertionError: assert ([('one', 'the...e: half way')] == [('one', 'a b...e: half way')]
+E         
+E         At index 0 diff: ('one', 'the watchdog failed (RuntimeError): holding') != ('one', 'a balance trial took its place')
+E         Use -v to get more diff)
+
+tests/test_camera_train.py:126: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_train.py::test_a_start_that_fails_half_way_leaves_no_camera_held[motion_hold]
+ERROR tests/test_camera_train.py::test_a_start_that_fails_half_way_leaves_no_camera_held[motion_hold]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 2 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 5 passed, 8 deselected, 1 error in 1.77s

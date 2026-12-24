@@ -1,0 +1,20 @@
+..................F
+=================================== FAILURES ===================================
+___________ test_a_closed_session_keeps_no_look_and_no_subscription ____________
+
+    def test_a_closed_session_keeps_no_look_and_no_subscription():
+        camd = Camd()
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        rs.linger(rs.hold(run=False))
+        assert rs.sensor.wait(1)
+        timer = rs.lingering[0]
+        rs.close()
+>       assert rs.lingering is None and timer.finished.is_set() and rs.sensor.wants == 0
+E       assert ((<Timer(Thread-44, started daemon 139759242442432)>, <host.served.realsensor.Hold object at 0x7f1c967633f0>) is None)
+E        +  where (<Timer(Thread-44, started daemon 139759242442432)>, <host.served.realsensor.Hold object at 0x7f1c967633f0>) = <host.served.realsensor.RealSensor object at 0x7f1ca9e46450>.lingering
+
+tests/test_camera_hold.py:419: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_a_closed_session_keeps_no_look_and_no_subscription
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 18 passed, 1 deselected in 6.07s
