@@ -281,7 +281,7 @@ fn play(run: &Run, space: &str, trim: bool, ik: &CrankIK) -> serde_json::Value {
     let o = |x: f64| (x * 1000.0).round() / 1000.0;
     serde_json::json!({
         "file": run.name, "name": d["name"], "law": d["law"], "ball": d["ball"], "ticks": d["ticks"], "space": space, "trim": trim, "omega": o(d["omega"].as_f64().unwrap()),
-        "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "secs": o(end), "trip": trip,
+        "law_v": o(d["law_v"].as_f64().unwrap()), "law_a": o(d["law_a"].as_f64().unwrap()), "gyro": d["gyro"], "secs": o(end), "trip": trip,
         "a": o(a_peak), "a2": o(a2_peak), "over3": o(f64::from(over3) / f64::from(n.max(1))), "over4": o(f64::from(over4) / f64::from(n.max(1))), "stride": o(stride), "stride2": o(stride2), "v": o(v_peak),
         "limited": f.crank_limited(), "tail": f.crank_tail(), "short": f.crank_shortfalls(), "unver": f.crank_unverified(), "budget_out": f.crank_budget_out(), "work": f.crank_work_max(), "ticksn": k, "exits": eng.lab_exits(),
         "behind_ideal": o(far_ideal), "behind_q": o(far_q), "clip_s": o(clip_s), "lag": l.0, "lag_ideal": li.0, "rms": o(l.1), "rms_ideal": o(li.1),

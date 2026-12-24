@@ -58,7 +58,11 @@ def main():
             v = np.diff(q, axis=0) / dt
             acc = np.abs(np.diff(v, axis=0)) / ((dt[1:] + dt[:-1]) / 2)
             z, cap = RIGS[ball]
-            doc = {"name": name, "law": which, "ball": ball, "ticks": pattern, "omega": law.omega, "pivot": [0, 0, z], "cap": cap, "home": DOC["home"], "law_v": float(np.abs(v).max()), "law_a": float(acc.max()),
+            g = np.arange(0.52, t[-1], 0.002)  # the gyro 8.5 ms behind the encoders: what the alarm's 0.5 s window sums (engine/gyro.rs, 5 deg)
+            at = lambda x: np.degrees(np.stack([np.interp(x, t, poses[:, c]) for c in (3, 4)], 1))
+            miss = (at(g) - at(g - 0.0085)) - (at(g - 0.5) - at(g - 0.5085))
+            gyro = float(np.hypot(*miss.T).max()) if len(g) else 0.0
+            doc = {"name": name, "law": which, "ball": ball, "ticks": pattern, "omega": law.omega, "pivot": [0, 0, z], "cap": cap, "home": DOC["home"], "law_v": float(np.abs(v).max()), "law_a": float(acc.max()), "gyro": gyro,
                    "t": np.round(t, 6).tolist(), "roll": np.round(poses[:, 3], 6).tolist(), "pitch": np.round(poses[:, 4], 6).tolist()}
             (out / f"{what.replace(':', '-')}-{n:03d}-{which}.json").write_text(json.dumps(doc))
 
