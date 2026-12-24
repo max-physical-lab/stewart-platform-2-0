@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-7c78cb5a182b
+              settle_s    rms_mm    max_mm  tilt_deg  sway_deg   sway_hz     exits      over  late_pct
+a0        ok     0.008     13.65     14.09       6.1      0.15      3.89         0         0     0.164  done
+c0        ok     2.404     4.452      18.5      10.9      3.05      0.14         0         0      0.05  done
+e0        ok     0.004     0.684     1.016         1      0.17      3.69         0         0     0.033  done
+a med   1/1     0.008     13.65     14.09       6.1      0.15      3.89         0         0     0.164
+c med   1/1     2.404     4.452      18.5      10.9      3.05      0.14         0         0      0.05
+e med   1/1     0.004     0.684     1.016         1      0.17      3.69         0         0     0.033
+{"truth": "tennis:relief=0.0314", "ctl": null, "rows": [{"case": "a", "seed": 0, "start": [-13.42, -2.51], "ended": "done", "ok": true, "settle_s": 0.008, "rms_mm": 13.653, "max_mm": 14.093, "tilt_deg": 6.1, "sway_deg": 0.15, "sway_hz": 3.89, "exits": 0, "over": 0, "late_pct": 0.164, "late": false}, {"case": "c", "seed": 0, "start": [-59.74, -108.37], "ended": "done", "ok": true, "settle_s": 2.404, "rms_mm": 4.452, "max_mm": 18.498, "tilt_deg": 10.9, "sway_deg": 3.05, "sway_hz": 0.14, "exits": 0, "over": 0, "late_pct": 0.05, "late": false}, {"case": "e", "seed": 0, "start": [-0.22, -0.61], "ended": "done", "ok": true, "settle_s": 0.004, "rms_mm": 0.684, "max_mm": 1.016, "tilt_deg": 1.0, "sway_deg": 0.17, "sway_hz": 3.69, "exits": 0, "over": 0, "late_pct": 0.033, "late": false}]}
