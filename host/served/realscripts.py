@@ -105,20 +105,21 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     s = live.session
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
-    s.require_on(settle=True)
-    if (
-        why := zerogate.drive_gate(live)
-    ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
-        raise ValueError(f"script: {why}")
-    p, script = s.ready()[0], loaded.script()
     epoch = (
         live.admitted_epoch()
     )  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
-    with s.runner.lock:
-        since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
+    script = loaded.script()
     watch = certify.Watch({"kind": "script", "name": script.label, "mode": "script"})
     live.planning = watch
     try:
+        s.require_on(settle=True, still=watch)
+        if (
+            why := zerogate.drive_gate(live)
+        ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
+            raise ValueError(f"script: {why}")
+        p = s.ready()[0]
+        with s.runner.lock:
+            since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
         loaded = judged(s, p, loaded, watch)
         routinerun.refuse(loaded)
         way = way_home(s, p, since, watch)
@@ -141,7 +142,7 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
 
 def stop(live) -> None:
     """stopScript (every page's): what drives the host is held where it is, whichever mode it is (a script, a Go, a Stream, a Balance trial):
-    a Hold at the setpoint, the trial ended as stopped. A certification under way (a start's or a Go's, its Watch set until its drive
+    a Hold at the setpoint, the trial ended as stopped. A certification under way (a start's or a Go's, its Watch set from its first wait until its drive
     returns) is cancelled: its worker call stops at its next sample and what it returns is not installed (`ask` refuses the command), and
     the start is voided by its Stop epoch (`drive`) before the install, and a Stop that lands after the drive's check holds the mode the drive
     installed (its hold runs under the runner's lock, after the install). Nothing driving and nothing

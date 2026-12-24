@@ -28,9 +28,9 @@ class Fake:
     """What IdlePark reads of a RealLive, all of it idle and on."""
 
     def __init__(self, monkeypatch, kind: str = "real"):
-        self.t, self.parked, self.held_still = 100.0, [], []
+        self.t, self.parked, self.epochs, self.held_still = 100.0, [], [], []
         monkeypatch.setattr(idlepark.time, "monotonic", lambda: self.t)
-        monkeypatch.setattr(realpark, "start", lambda live, page, msg: self.parked.append((page, msg)))
+        monkeypatch.setattr(realpark, "start", self._started)
         self.fault: str | None = None
         self.s = NS(
             runner=NS(lock=threading.Lock(), tripped=None),
@@ -51,6 +51,10 @@ class Fake:
             snapshot=lambda: (self.s, None),
         )
         self.restart()
+
+    def _started(self, live, page, msg, epoch) -> None:
+        self.parked.append((page, msg))
+        self.epochs.append(epoch)
 
     def restart(self) -> None:
         """A new hub process on the same state directory: the Stop count is its own again."""
@@ -183,7 +187,7 @@ def test_nothing_parks_while_a_page_leads_and_the_wait_starts_when_it_stops(monk
 def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
     f = Fake(monkeypatch)
 
-    def refused(live, page, msg):
+    def refused(live, page, msg, epoch):
         holding.take(holding.record_path(), "h1", "me", "just now")
         raise ValueError("not run")
 
@@ -222,6 +226,23 @@ def test_what_pins_a_hold_outlives_the_hub(monkeypatch, pin):
     f.restart()
     f.s.host.power = "on"
     assert len(f.after(idlepark.PARK_AFTER)) == 1
+
+
+def test_a_stop_after_the_pass_that_decided_the_park_voids_its_start(monkeypatch):
+    """Nothing moves on its own after a Stop: the start is given the Stop count of the pass (host/served/realmove.py refuses on a later one),
+    not the count its own thread would read once it runs."""
+    f = Fake(monkeypatch)
+    f.live.stops.epoch = 1
+    f.idle.watch()
+    f.idle.taken(1)  # (that Stop is lifted, as by `power enable`: the wait counts again)
+
+    def guarded(fn, name):
+        f.live.stops.epoch = 2
+        return fn
+
+    f.live.end.guarded = guarded
+    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert f.epochs == [1]
 
 
 def test_a_holder_gone_while_the_hub_was_down_is_still_a_fault(monkeypatch):

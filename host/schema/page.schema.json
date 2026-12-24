@@ -1091,12 +1091,13 @@
           ],
           "properties": {
             "kind": {
-              "description": "what is certified: a Go (move), a script, a recorded script (record), or Balance's way home (balance).",
+              "description": "what is certified: a Go (move), a script, a recorded script (record), or Balance's way home (balance); a stream certifies nothing here and is shown while its start waits for the hold to come to rest.",
               "enum": [
                 "move",
                 "script",
                 "record",
-                "balance"
+                "balance",
+                "stream"
               ]
             },
             "name": {

@@ -33,7 +33,7 @@ from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
 from ..link.calmodel import IDENTITY, Calib
 from ..cal.calstore import CalStore
-from host.session.host import Host
+from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..safety.lampwant import LampWant
 from ..safety.supplywant import SupplyWant
@@ -60,15 +60,14 @@ from host import jsonlog
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
+    from ..safety.certify import Watch
 
 _log = logging.getLogger(__name__)
 RELEASE_PATIENCE_S = (
     1.0  # link s: how long a release is asked again while a moment lifts its refusal (Session.drive_power)
 )
 RELEASE_ASK_S = 0.2  # link s between two asks
-ON_SETTLE_S = (
-    2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving)
-)
+ON_SETTLE_S = 2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving), and a start for a hold's setpoint to stand (Session.wait_still)
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
 
 
@@ -491,10 +490,28 @@ class Session:
         ):  # (host.power turns on at the head of that tick, its Hold is written under this lock: the tick is done)
             return True
 
-    def require_on(self, planning: bool = False, settle: bool = False) -> None:
+    def wait_still(self, watch: Watch, timeout: float = ON_SETTLE_S) -> bool:
+        """The setpoint a start is certified from at rest (False: not seen so within `timeout` link s): the host holds, and the setpoint has stood
+        under that hold (RtRunner.stands). It goes on moving after a hold is installed: the daemon's pose filter closes on a streamed run's end, a
+        brake runs out, the runner's tail leads it to the hold's target; a start certified from it meanwhile is refused at its install as a
+        machine that moved (#1833). `watch`: the start's own, published as `live.planning` before this wait, so that what cancels a
+        certification (a Stop, a Release, `mode idle`) ends the wait too (ValueError with its reason). A mode that drives is not waited for: a start
+        from it goes on as without this wait. Never call it holding the runner's lock: the loop that mirrors the setpoint takes it."""
+        end = self.clock.now() + timeout
+        while not watch.stopped:
+            with self.runner.lock:
+                if not isinstance(self.host.mode, Hold) or self.runner.stands():
+                    return True
+            if self.clock.now() >= end:
+                return False
+            self.clock.sleep(0.01)
+        raise ValueError(f"not run: {watch.why}")
+
+    def require_on(self, planning: bool = False, settle: bool = False, still: Watch | None = None) -> None:
         """What anything that drives needs (ValueError: not): the machine on, the host's tick past it, and the pose known. `settle`: wait for that
         tick (wait_driving; outside the runner's lock); else refuse at once, the form under the lock, where that tick cannot run. `planning`: a
-        plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start)."""
+        plan that drives nothing (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start). `still`: the Watch
+        of a start certified from the setpoint, which also waits for a hold's setpoint to stand (wait_still; outside the runner's lock)."""
         realreprobe.refuse_while_waiting(self.waiting, "drive")
         if self.machine.status().state != "on":
             raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
@@ -504,6 +521,10 @@ class Session:
             )
         if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):
             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
+        if still is not None and not self.wait_still(still):
+            raise ValueError(
+                f"not run: the setpoint was not seen at rest within {ON_SETTLE_S:g} s (a start is certified from where it rests): send it again"
+            )
 
     def plan_start(self) -> np.ndarray:
         """The pose a plan starts from (the caller holds the runner's lock): the setpoint, except a lost host with a fresh camera pose, which

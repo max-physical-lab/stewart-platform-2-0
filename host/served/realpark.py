@@ -13,10 +13,10 @@ SETTLE = (
 )  # s after the move's time for the encoders to say it is there (realmove.py: the one wait, a park's and a move's)
 
 
-def start(live, page, msg: dict) -> None:
-    """A park's start: the Go to PARK_POSE at `speed` (WAY_SPEED), refused as any move is."""
+def start(live, page, msg: dict, epoch: int | None = None) -> None:
+    """A park's start: the Go to PARK_POSE at `speed` (WAY_SPEED), refused as any move is. `epoch`: realmove.start's."""
     go = {"target": list(PARK_POSE), "speed": msg.get("speed", WAY_SPEED), "dry": msg.get("dry") is True}
-    realmove.start(live, page, go, park=True)
+    realmove.start(live, page, go, park=True, epoch=epoch)
 
 
 def settle(live, session, go: realmove.Go) -> None:

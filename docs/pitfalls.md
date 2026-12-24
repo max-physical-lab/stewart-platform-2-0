@@ -175,6 +175,9 @@
 
 ## 實機主機（tick、卡死的回收）
 
+<a id="hold-setpoint-settles"></a>
+- **Hold 裝上之後 setpoint 還會再動一陣子，這時按下的起動會在安裝時被當成「機器在認證時動了」而拒絕**（#1833）。量到三種：routine 結束後 daemon 的姿態濾波器每個遙測幀還走約 1e-4 mm；`mode move` 後 runner 把 setpoint 帶到 Hold 的 target（剛開機約 0.075 mm，Go 看到的幀全部早於這個 Hold）；stop-script 後在模擬器上再走 3.3–3.6 mm（另一個根因，#1873）。規則：從 setpoint 認證的起動（Go、routine、Balance、stream）以 `Session.require_on(settle=True, still=watch)` 等 `RtRunner.stands()`，安裝時的檢查不放寬。等待有三個陷阱：(1) 只數 daemon 收到這個 Hold 之後的幀，否則 Hold 之前的靜止會被當成已站穩（Brake 會被原地改標籤，所以標籤也算）；(2) 等之前就要發布 `live.planning` 的 Watch，否則 Release 與 `mode idle` 排在這個起動後面、stopScript 回「no script is running」；(3) Stop 計數要在等之前讀，閒置降落的執行緒不是命令執行緒，等完才讀會把等待中的 Stop 當成已知而照樣開走（模擬器 3／3 次降落 108.5 mm）。守門：`tests/test_start_still.py`、`tests/test_real_stop_epoch.py`、`tests/test_idlepark.py`、`tests/test_real_move.py`。
+
 <a id="worker-cancel-watermark"></a>
 - **worker／planner 的 cancel 是 id 高水位，不是只取消那一筆**（`host/base/worker.py` `cancel()`、`host/safety/planner.py` `Planner.cancel`＝`max(cancel_mark, f.id)`，`_serve` 拒絕所有 id ≤ 水位且尚未開始的呼叫）：取消一個呼叫會連帶殺掉排在它前面、還沒開始的呼叫，包括另一個 script 的 certify（錄製檔的存檔 `RunFiles.make` 與 `reindex` 例外，見 `host/served/runfiles.py` `RunFiles.uncancellable`）；水位升高後，id 較小、仍在跑的呼叫在下個取樣點 `cancelled()` 回 True，`admission.script` 回的是 `bad` 而非例外（假拒絕）。所以 Routine 的 compile（`host/served/realroutines.py`）與 start 共用同一個 worker 卻**永不取消**，compile 傳入永遠 False 的 `cancelled`，被水位拒絕的回 `interrupted`（頁面重送一次）。現行 Stop 取消 Watch 有同樣性質，未改。
 

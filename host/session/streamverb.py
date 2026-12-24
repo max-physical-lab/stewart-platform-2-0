@@ -10,6 +10,7 @@ from __future__ import annotations
 from host.cal import zerogate
 from host.base.poseio import as_pose
 from host.rules import streamband
+from host.safety import certify
 from host.session.streammode import Stream
 
 
@@ -46,18 +47,26 @@ def stream(live, page, msg: dict) -> None:
             ):  # (after the walk took the target: a refused one changes nothing; the tick reads it under this lock)
                 s.host.mode.filter.omega = omega
             return
-    s.require_on(settle=True)
-    s.ready()
-    with s.runner.lock:
-        since = s.host.setpoint.copy()
-    filt = _filter(s, since)
-    if omega is not None:
-        filt.omega = omega
-    mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
-    wall.anchor(since)
-    live.drive(
-        page, mode, None, since, epoch
-    )  # (the mode's own label: the frames say Stream, and a Hold after it keeps it)
+    # certifies nothing in the worker, yet it waits (for the hold's setpoint, and the filter's first build): under a Watch as every start is, so
+    # a Stop is never "nothing runs" meanwhile and a Release or `mode idle` ends it
+    watch = live.planning = certify.Watch({"kind": "stream", "name": "stream", "mode": "stream"})
+    try:
+        s.require_on(settle=True, still=watch)
+        s.ready()
+        with s.runner.lock:
+            since = s.host.setpoint.copy()
+        filt = _filter(s, since)
+        if watch.stopped:
+            raise ValueError(f"stream: not run: {watch.why}")
+        if omega is not None:
+            filt.omega = omega
+        mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
+        wall.anchor(since)
+        live.drive(
+            page, mode, None, since, epoch
+        )  # (the mode's own label: the frames say Stream, and a Hold after it keeps it)
+    finally:
+        live.planning = None
     wall.feed(mode, target)
 
 

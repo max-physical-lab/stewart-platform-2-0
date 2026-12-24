@@ -75,7 +75,7 @@ def test_a_release_refused_otherwise_raises_and_the_late_read_gives_up(monkeypat
     assert c.calls == recdrive.RELEASE_TRIES
 
 
-class _Mover:
+class Mover:
     def __init__(self, outcome: str, refusals: tuple = ()):
         self.outcome, self.refusals, self.moves = outcome, list(refusals), 0
 
@@ -91,20 +91,20 @@ class _Mover:
 
 def test_a_move_refused_for_the_moment_is_asked_again_and_ends_at_the_pose(monkeypatch):
     monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
-    c = _Mover("done", ("move: the setpoint moved while it was certified",))
+    c = Mover("done", ("move: the setpoint moved while it was certified",))
     recdrive.go(c, [0.0] * 6)
     assert c.moves == 2
 
 
 def test_a_move_that_ends_short_stops_the_recorder():
     with pytest.raises(RuntimeError, match="leg 3 stalled"):
-        recdrive.go(_Mover("short"), [1.0] * 6)
+        recdrive.go(Mover("short"), [1.0] * 6)
 
 
 def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
     monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
     said: list[str] = []
-    recdrive.go(_Mover("done", ("move: the setpoint moved while it was certified",) * 2), [0.0] * 6, log=said.append)
+    recdrive.go(Mover("done", ("move: the setpoint moved while it was certified",) * 2), [0.0] * 6, log=said.append)
     assert [json.loads(line)["try"] for line in said] == [1, 2]
     assert all("while it was certified" in line for line in said)
     said.clear()
@@ -119,7 +119,7 @@ def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
 
 def test_a_retry_surfaces_on_stderr_when_no_log_is_given(monkeypatch, capsys):
     monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
-    recdrive.go(_Mover("done", ("move: the setpoint moved while it was certified",)), [0.0] * 6)
+    recdrive.go(Mover("done", ("move: the setpoint moved while it was certified",)), [0.0] * 6)
     assert "while it was certified" in capsys.readouterr().err
 
 

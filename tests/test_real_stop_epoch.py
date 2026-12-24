@@ -19,9 +19,10 @@ from core.rig import rig_of
 from host.contract import verbs
 from host.rules import streambudget
 from host.rules.excite import home as stream_home
-from host.served import reallive, realmodes, realmove, realscripts
+from host.served import reallive, realmodes, realmove, realpark, realscripts
 from host.served.realmodes import Plan, Request
 from host.session import streamverb
+from host.session.basicmodes import Hold
 from host.session.modegate import Snapshot
 from host.session.scriptrun import AtHome
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
@@ -135,6 +136,13 @@ def admit_and_serve(live, msg, page):
     t.join(2)
 
 
+def wait_for(done, bound: float = 10.0) -> None:
+    deadline = time.monotonic() + bound
+    while not done():
+        assert time.monotonic() < deadline, "it did not come"
+        time.sleep(0.005)
+
+
 def _stop_from_build(live):
     """A Stop admitted from inside the build step: its own thread, as the hub's (a Stop runs on the stop thread, and the start waits for it)."""
     th = threading.Thread(target=live.command, args=(STOP, 2))
@@ -170,6 +178,124 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
     refusals = [m for m in said if m.get("to") == 1]
     assert refusals and "a Stop came" in refusals[0]["why"], refusals
     assert live.session.host.mode is None, "a start a Stop voided installs nothing"
+
+
+START = {
+    "script": lambda: routine_cmd(),
+    "move": lambda: GO,
+    "stream": lambda: {"type": "stream", "target": [0.0] * 6},
+    "balance": lambda: {"type": "mode", "mode": "balance", "secs": 1.0},
+}
+
+
+def start_fakes(monkeypatch, live, which):
+    if which == "balance":
+        balance_fakes(monkeypatch, live)
+    elif which == "stream":
+        monkeypatch.setattr(
+            streambudget,
+            "stream_filter",
+            lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)),
+        )
+
+
+@pytest.mark.parametrize("which", START)
+def test_a_start_waits_for_the_setpoint_to_stand_under_the_watch_that_a_stop_cancels(monkeypatch, which):
+    """#1833: each start asks require_on for the wait (`still`), with the Watch it has already published as the session's planning, and a
+    refusal there leaves no Watch behind (a Stop would take it for a start under way, and the idle park for work)."""
+    live, said = make_live(monkeypatch, lambda live_: None)
+    start_fakes(monkeypatch, live, which)
+    asked = []
+
+    def require_on(planning=False, settle=False, still=None):
+        asked.append((planning, settle, still is not None and still is live.planning))
+        raise ValueError("the end of this test")
+
+    live.session.require_on = require_on
+    admit_and_serve(live, START[which](), 1)
+    assert asked == [(False, True, True)]
+    assert [m["why"] for m in said if m.get("to") == 1] == ["the end of this test"]
+    assert live.planning is None
+
+
+def test_a_dry_move_does_not_wait(monkeypatch):
+    """It drives nothing, and it may be asked for while the setpoint moves (how long would it take)."""
+    live, _ = make_live(monkeypatch, lambda live_: None)
+    asked = []
+    live.session.require_on = lambda planning=False, settle=False, still=None: asked.append((planning, still))
+    admit_and_serve(live, {**GO, "dry": True}, 1)
+    assert asked == [(True, None)]
+
+
+@pytest.mark.parametrize("end", ["stopScript", "mode idle", "release"])
+@pytest.mark.parametrize("which", START)
+def test_what_ends_a_start_ends_it_during_its_wait(monkeypatch, which, end):
+    """The start waits on the command thread, where a Release and `mode idle` queue behind it: each ends the wait at once, the start installs
+    nothing, and a stopScript then is a Stop that stopped something, not `no script is running`."""
+    live, said = make_live(monkeypatch, lambda live_: None)
+    start_fakes(monkeypatch, live, which)
+    s = live.session
+    s.host.mode = Hold(HOME)
+    s.runner.stands = lambda: False
+    s.require_on = lambda planning=False, settle=False, still=None: still is None or s.wait_still(still, 30.0)
+    monkeypatch.setattr(reallive.realcmd.powerverb, "power", lambda live_, msg: None)
+    msg, why = {
+        "stopScript": (STOP, "a Stop came"),
+        "mode idle": ({"type": "mode", "mode": "idle"}, "superseded by mode idle"),
+        "release": ({"type": "power", "action": "release"}, "superseded by release"),
+    }[end]
+    t = threading.Thread(target=live.commands_body, daemon=True)
+    t.start()
+    try:
+        assert live.command(START[which](), 1) is True
+        wait_for(lambda: live.planning is not None)
+        at = time.monotonic()
+        assert live.command(msg, 2) is True
+        wait_for(lambda: any(m.get("to") == 1 for m in said))
+        assert time.monotonic() - at < 2.0
+        wait_for(lambda: not live.stops.pending() and live.inbox.empty())
+    finally:
+        live.stop_loops()
+        t.join(5)
+    assert [m["why"] for m in said if m.get("to") == 1] == [
+        f"not run: {why}" + " while it was certified" * (end == "stopScript")
+    ]
+    assert not any("no script is running" in str(m) for m in said)
+    assert isinstance(s.host.mode, Hold), "the start installed nothing"
+    assert live.planning is None
+
+
+def test_a_release_while_a_streams_filter_is_built_voids_the_stream(monkeypatch):
+    """No worker call would notice it, as a certification's does: the first filter loads the dynamics model, seconds with a Release queued behind."""
+    live, said = make_live(monkeypatch, lambda live_: None)
+    monkeypatch.setattr(reallive.realcmd.powerverb, "power", lambda live_, msg: None)
+
+    def built(rig, rate, since):
+        assert live.command({"type": "power", "action": "release"}, 2) is True
+        return SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0))
+
+    monkeypatch.setattr(streambudget, "stream_filter", built)
+    admit_and_serve(live, START["stream"](), 1)
+    assert [m["why"] for m in said if m.get("to") == 1] == ["stream: not run: superseded by release"]
+    assert live.session.host.mode is None and live.planning is None
+
+
+def test_a_start_on_no_commands_thread_is_voided_by_a_stop_during_its_wait(monkeypatch):
+    """The idle park's Go: on its thread the Stop count is the current one whenever it is read, so it is read before the wait."""
+    live, _ = make_live(monkeypatch, lambda live_: None)
+    live.session.require_on = lambda *a, **k: _stop_from_build(live)
+    with pytest.raises(ValueError, match="a Stop came"):
+        realmove.start(live, None, GO)
+    assert live.session.host.mode is None
+
+
+def test_a_park_is_voided_by_a_stop_since_the_count_it_was_decided_under(monkeypatch):
+    live, _ = make_live(monkeypatch, lambda live_: None)
+    epoch = live.stops.epoch
+    _stop_from_build(live)
+    with pytest.raises(ValueError, match="a Stop came"):
+        realpark.start(live, None, {}, epoch=epoch)
+    assert live.session.host.mode is None
 
 
 def balance_fakes(monkeypatch, live):

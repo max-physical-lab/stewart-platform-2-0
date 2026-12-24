@@ -24,10 +24,11 @@ MOVE_TRIES = 3  # a move the hub refused for what happened while it was certifie
 
 def _retryable(e: Exception) -> bool:
     """A refusal for the moment, not the move (host/served/reallive.py drive: the setpoint moved, or a Stop came, while it was certified:
-    12-01, a record stopped at still 13 when a link loss on the loaded felix resynced the hold)."""
+    12-01, a record stopped at still 13 when a link loss on the loaded felix resynced the hold; host/served/realsession.py require_on: the
+    setpoint had not come to rest yet)."""
     from host.client.api import Refused  # lazy: defers aiohttp
 
-    return isinstance(e, Refused) and "while it was certified" in str(e)
+    return isinstance(e, Refused) and any(why in str(e) for why in ("while it was certified", "was not seen at rest"))
 
 
 def _stderr(line: str) -> None:

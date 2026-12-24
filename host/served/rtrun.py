@@ -6,7 +6,7 @@ import math
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -18,7 +18,7 @@ from host.base.policyhooks import Coned
 from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
 from host.rtclient.conn import RtError, RtRpcRefused
-from host.rtclient.machine import RtMachine
+from host.rtclient.machine import TELEM_STRIDE, RtMachine
 from host.rtclient.protocol import CMD_FREEZE_TRIM, TapeSample, Telemetry
 from host.rules import zeros
 from host.session.basicmodes import Hold
@@ -28,6 +28,19 @@ from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
 _USB_QUIET_MS = const("USB_QUIET") * 1e3
+# telemetry intervals a hold's setpoint must stand before a start is certified from it: more than one. The first frame mirrored after the daemon was
+# told of the hold may have been on its way before, so one interval may still show the rest before the hold; half of one is the stamps' room.
+STILL_INTERVALS = 1.5
+
+
+@dataclass(slots=True)
+class _Standing:
+    """Where the setpoint stands, since when and until which frame (host time of its link stamp), and the hold that was in all along."""
+
+    hold: tuple[Hold, str]
+    pose: np.ndarray
+    since: float
+    until: float
 
 
 class _RtLoopStats:
@@ -71,6 +84,9 @@ class RtRunner:
     _stream: Any = None  # the pose-stream mode the board was last asked to move for (SC3, #1199: one resume_motion per mode, never per tick)
     _last_cal: tuple[float, ...] | None = None
     _pending_snap: Telemetry | None = None
+    _standing: _Standing | None = None
+    # the hold the loop's last pass gave the daemon, with its label then: a Brake is relabelled in place, and the label starts the tail (`_step_hold`)
+    _told: tuple[Hold, str] | None = None
 
     def __init__(
         self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None
@@ -232,6 +248,7 @@ class RtRunner:
                 self.host.ticks.append((ts, self.host.setpoint.copy()))
                 while len(self.host.ticks) > 1 and self.host.ticks[1][0] < ts - HISTORY:
                     self.host.ticks.popleft()
+            self._note_standing(ts)
             z, trim = self._z_geom(), self.host.trim_target()
             self.host.trim = None if trim is None else np.asarray(trim, float).copy()
             self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
@@ -243,6 +260,32 @@ class RtRunner:
                     else self.host.enc.update(replace(st, q=q_a))
                 )  # (each drive's own G474 read time, #1327)
                 self.host.sync.theta = self.machine.theta(snap)
+
+    def _note_standing(self, ts: float) -> None:
+        """A telemetry frame at host time `ts` (NaN: none) mirrored into the host: the setpoint still stands where it stood, or it begins to here.
+        It is held against the pose it began at, never against the frame before, so a creep adds up; by the comparison a start's install makes
+        (np.allclose: reallive.drive, realmodes). A frame is the hold's the daemon was last told of, never a newer one's. Under the lock."""
+        at, told, pose = self._standing, self._told, self.host.setpoint
+        if not math.isfinite(ts) or told is None:
+            self._standing = None
+        elif at is None or at.hold is not told or ts < at.until or not np.allclose(pose, at.pose):
+            self._standing = _Standing(told, pose.copy(), ts, ts)
+        else:
+            at.until = ts
+
+    def stands(self) -> bool:
+        """The setpoint has stood for STILL_INTERVALS under the hold that is in now: frames from before that hold do not count (#1833)."""
+        with self.lock:
+            at = self._standing
+            return (
+                at is not None
+                and self._holds(at.hold)
+                and at.until - at.since >= STILL_INTERVALS * TELEM_STRIDE / self.rate
+            )
+
+    def _holds(self, hold: tuple[Hold, str]) -> bool:
+        """`hold` is the one in now, its label unchanged. Under the lock."""
+        return self.host.mode is hold[0] and self.host.mode.label == hold[1]
 
     def _loop(self) -> None:
         while not self._stop.is_set():
@@ -432,6 +475,9 @@ class RtRunner:
             stream = None
             if not isinstance(mode, Hold):
                 self._freeze_latch = False  # a motion is installed: it thaws the daemon's trim itself
+                self._told = None
+            elif self._told is None or not self._holds(self._told):
+                self._told = (mode, mode.label)  # (told by the time this thread mirrors its next frame)
             if isinstance(mode, Hold):
                 send_hold, pose_vec = self._step_hold(mode)
             elif self.host.power != "on":

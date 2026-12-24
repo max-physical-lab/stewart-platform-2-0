@@ -1,11 +1,12 @@
 """host/served/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
 drives nothing, then a move that runs to a Hold at its target, also when its page leaves mid-way (the Z-move page is retired with the
-legs daemon), and park (host/served/realpark.py)."""
+legs daemon), a Go pressed while a hold still settles, and park (host/served/realpark.py)."""
 
 import asyncio
 import json
 from typing import Any
 
+import aiohttp
 import numpy as np
 
 from host.base.rigdata import PARK_POSE
@@ -13,7 +14,7 @@ from host.served import realpark
 from host.session.host import Hold
 from host.cal.calibrate import HOME
 
-from tests.realws import claimed_ws, emu_server, enable_on, frame_where, next_msg, run, until
+from tests.realws import claimed_ws, emu_server, enable_on, frame_where, loaded, next_msg, run, until
 from tests.livestub import live_stub
 
 
@@ -80,6 +81,47 @@ def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 60)
             assert abs(live.session.host.setpoint[2] - (z0 + 6)) < 0.05 and not live.fatal
             assert live.session.status().state == "on"  # no Stop: the guard saw nothing
+
+    run(go(), 300)
+
+
+async def _planned_or_refused(ws, timeout: float = 90.0) -> dict:
+    """The next `planned`, or the next refusal of a `move`, on the socket (a refused Go answers with nothing else)."""
+
+    async def read() -> dict:
+        while True:
+            f = await ws.receive()
+            assert f.type == aiohttp.WSMsgType.TEXT, f"the socket closed (code {f.data}) before the Go was answered"
+            m = json.loads(f.data)
+            if m.get("type") == "planned" or (m.get("type") == "refused" and m.get("re") == "move"):
+                return m
+
+    return await asyncio.wait_for(read(), loaded(timeout))
+
+
+def test_a_go_pressed_at_once_after_a_hold_is_planned_from_where_the_hold_comes_to_rest():
+    """#1833: a hold goes on moving the setpoint for a while, and a Go pressed at once took its start from it: its install refused it as `the
+    machine moved while it was certified`. Two holds that do: `mode move` on a machine just up (the runner leads the setpoint to the hold's
+    target: every frame the Go saw was older than the hold), and the one a stop-script leaves mid-Go (it ran 3.3-3.6 mm on)."""
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await claimed_ws(c, hub)
+            z0 = float(HOME[2])
+            await enable_on(a, live, 30)
+            await a.send_str(json.dumps({"type": "mode", "mode": "move"}))
+            await a.send_str(json.dumps(_move(z0 + 6, speed=0.3)))
+            got = await _planned_or_refused(a)
+            assert got["type"] == "planned", f"after `mode move`: {got}"
+            await until(lambda: live.session.host.setpoint[2] > z0 + 2, 60)
+            await a.send_str(json.dumps({"type": "stopScript"}))
+            await until(lambda: isinstance(live.session.host.mode, Hold) and not live.stops.pending(), 10)
+            await a.send_str(json.dumps(_move(z0)))
+            got = await _planned_or_refused(a)
+            assert got["type"] == "planned", f"after a stop-script: {got}"
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
+            assert abs(live.session.host.setpoint[2] - z0) < 0.05 and not live.fatal
+            await a.close()
 
     run(go(), 300)
 
