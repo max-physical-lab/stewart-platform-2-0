@@ -11,7 +11,6 @@ tb3a-10 cmd train-balance3 tb3a-10 git fetch -q origin +refs/heads/cloud/gate:re
 cj1-1 cmd cloud-judge cj1-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj1-2 cmd cloud-judge cj1-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj1-3 cmd cloud-judge cj1-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
-cj1-mut cmd cloud-judge-proof cj1-mut uv run python mut6.py
 tbh-1 cmd train-balance2 tbh-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-2 cmd train-balance2 tbh-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
 tbh-3 cmd train-balance2 tbh-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-balance2 --again /tmp/again
@@ -32,6 +31,7 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+cj1-mut cmd cloud-judge-proof cj1-mut uv run python mut6.py
 calm-loss cmd cloud/calm-loss calm-loss sh review-scripts/calm/loss.sh 6 c6fc8a416
 sh61-lint cmd served-host sh61-lint npm run lint
 ch-suite cmd cone-bound ch-suite SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
@@ -370,3 +370,4 @@ hb-d-1 cmd cloud/law-held-b-lab hb-d-1 export SP2_NO_JOBDESK='cloud session: no 
 hb-d-2 cmd cloud/law-held-b-lab hb-d-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'rest;restd' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-d-3 cmd cloud/law-held-b-lab hb-d-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'rest:ec=0;rest:grow=0' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-d-4 cmd cloud/law-held-b-lab hb-d-4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'dist;reset' G1,G2,G4,G6,H2,H3,H6,F1,F3,F5 0-7 tennis,hold,rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-e-1 cmd cloud/law-held-b-lab hb-e-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main;gov;conf;conf:ell=3;conf:ell=3,near=8' G1,G2,G4,H2,H6,F1,F3 0-7 tennis,hold -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
