@@ -1,3 +1,4 @@
+path-ladcore cmd cloud/path-ladder-check path-ladcore sh review-scripts/ladder/files.sh $OUT test_balance_reference test_pointplan test_balltests test_balljudge test_ballplay test_ballrun test_ball_ladder test_pathlimits test_balltest_emu test_balance_ending_emu test_verbs test_repo_rules test_balance_target
 tb-lint6 cmd train-balance tb-lint6 npm run lint
 tb-r1 cmd train-balance tb-r1 uv run python -m source.cloudgreen run train-balance --shard 1/2 --base 42d4e56c4
 tb-r2 cmd train-balance tb-r2 uv run python -m source.cloudgreen run train-balance --shard 2/2 --base 42d4e56c4
