@@ -1,0 +1,36 @@
+.F
+=================================== FAILURES ===================================
+____________ test_acquire_opens_it_and_release_closes_it_and_again _____________
+
+    def test_acquire_opens_it_and_release_closes_it_and_again():
+        camd = Camd()
+        s = lazy(camd)
+        s.acquire()
+        assert until(lambda: s.phase == "live") and camd.opened == 1
+        assert until(lambda: len(s.update()) > 0), "frames flow while held"
+        assert set(s.report()["open_s"]) == {"ok_s", "first_frame_s"}, (
+            "the open is timed (camd's answer, the first frame): the profile switch's measure"
+        )
+        s.release()
+        assert s.phase == "idle" and until(lambda: camd.left == 1), (
+            "camd sees the subscriber leave (it takes the camera back to the board rate)"
+        )
+>       assert s.update() == [] and s.error is None, "a release is not a fault"
+               ^^^^^^^^^^
+
+tests/test_camera_hold.py:156: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <vision.remote.RemoteSensor object at 0x7f57daa69d10>
+
+    def update(self) -> list[Frame]:
+        """The frames that reached the host since the last call, oldest first; raises if the camera (or camd) stopped."""
+        if self.error is not None:
+>           raise RuntimeError(f"camera stopped: {self.error}")
+E           RuntimeError: camera stopped: camd closed the socket
+
+vision/remote.py:236: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_camera_hold.py::test_acquire_opens_it_and_release_closes_it_and_again
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed, 1 deselected in 2.58s
