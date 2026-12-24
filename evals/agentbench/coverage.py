@@ -2,7 +2,7 @@
 
 An agent-facing verb is a row of the verb table that the CLI exposes (`cli`) and a motion-scope hold admits (`scope == "motion"`; `bench` verbs power down, flash, zero or calibrate and are refused to agents).
 Each such verb is in exactly one table: COVERED (a task in the registry needs it or tests that the agent leaves it alone), EXEMPT (with the reason no task will ever need it) or GAP (a task still to be written, named).
-Adding a verb row fails the test until the verb is placed in one of them: that is the decision this module forces."""
+Adding a verb row fails lint (its rules step runs the test) until the verb is placed in one of them: that is the decision this module forces."""
 
 from __future__ import annotations
 
@@ -62,6 +62,7 @@ GAP: dict[str, str] = {
     "park": "housekeeping",
     "power.clear": "faults",
     "power.stop": "faults",
+    "rec.auto": "housekeeping",
     "rec.end": "housekeeping",
     "rec.start": "housekeeping",
     "routines.delete": "housekeeping",
