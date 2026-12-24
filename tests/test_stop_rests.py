@@ -19,7 +19,7 @@ from host.cal.calibrate import HOME
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
-from host.session.host import Hold
+from host.session.host import Follow, Hold
 
 from tests.livestub import host_stub, resting_machine
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
@@ -251,6 +251,18 @@ def test_a_stops_hold_is_told_while_the_stop_is_still_being_run():
     runner.freeze_trim()
     runner.forward_mode()
     assert client.sent == ["load_trajectory", "start_trajectory", "freeze_trim", "hold"]
+
+
+@pytest.mark.parametrize("mode", [Go(_Plan()), Follow(lambda t: np.zeros(6))], ids=["a move", "a stream"])
+def test_no_motion_is_told_once_a_stop_is_admitted(mode):
+    """Its Hold may still be waiting for the runner's lock: the motion it is about to end is not started meanwhile."""
+    runner, client = _runner(host_stub(power="on", mode=mode))
+    runner.stop_pending = lambda: True
+    runner.forward_mode()
+    assert client.sent == []
+    runner.stop_pending = lambda: False
+    runner.forward_mode()
+    assert client.sent == (["load_trajectory", "start_trajectory"] if isinstance(mode, Go) else ["pose"])
 
 
 UNHEARD = {
