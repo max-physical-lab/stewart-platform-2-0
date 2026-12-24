@@ -1,19 +1,15 @@
 """host/base/stallwatch.py: a call that blocks the hub's event loop with the interpreter let go is reported with where it was held
 (LoopWatch, #807). StallWatch, the Python runner's hub process/thread stall watch, is retired (#1729): the daemon reports its own
 process gaps and link/TARGET silences (rtcore link_watch.rs tests; tests/test_rtclient_health.py for the host-side logging), and the
-drive gate's stall hold reads the daemon's jitter (tests/test_drive_gate.py). Also kept here: the stallctx Snapshot/core_wait tests for
-the picture and counters those daemon stall reports use (host/rtclient/machine.py)."""
+drive gate's stall hold reads the daemon's jitter (tests/test_drive_gate.py). Also kept here: the stallctx Snapshot test for
+the picture those daemon stall reports ask for (host/rtclient/machine.py)."""
 
 import asyncio
-import sys
 import time
 
-import pytest
 
-from host.base import stallctx
 from host.base.stallctx import Snapshot
 from host.base.stallwatch import LoopWatch
-from tests.allowance import allowed
 
 
 def _until(pred, secs: float = 20.0) -> None:
@@ -60,16 +56,3 @@ def test_a_snapshot_says_our_threads_the_busiest_processes_and_the_pager_once_in
     time.sleep(0.2)
     assert len(got) == 1 and got[0]["context"] == "target", got
     assert all(len(got[0][k]) > 1 for k in ("threads", "processes", "vm")), got
-
-
-@pytest.mark.timing
-@pytest.mark.skipif(sys.platform != "darwin", reason="the kernel's runnable time is read from macOS's proc_pid_rusage")
-@allowed(gap=1284, why="the runnable time is read from macOS's proc_pid_rusage: it runs on darwin only")
-def test_a_spinning_thread_alone_has_not_waited_for_a_core():
-    """`core_wait_ms` is the wait, not the runnable time the kernel counts, which includes running: a layout or unit slip shows as the
-    spin's own time (or as garbage)."""
-    wait = stallctx.core_wait()
-    a, end = wait(), time.perf_counter() + 0.2
-    while time.perf_counter() < end:
-        pass
-    assert -0.01 <= wait() - a < 0.15, wait() - a
