@@ -268,6 +268,7 @@ def test_a_hold_a_person_took_over_from_is_refused_for_good_and_a_restarted_hub_
         assert hub(JOB, {"type": "readiness", "action": "get"}) == "ok"  # a read
     assert "playground" in out[-1]["message"] and "h1" in out[-1]["message"]
     assert restarted.lease.holder is None and holding.read(holding.record_path()) is None
+    live.lease.clock.t += LEASE + 0.1  # (a page that only reconnects would be back by now)
     assert say(NEXT, HOLD) == say(NEXT, MODE) == "ok"  # another job is not the one that lost it
 
 
@@ -362,12 +363,25 @@ def test_a_person_who_took_over_and_reconnects_still_keeps_the_next_job_out(monk
     assert say(NEXT, HOLD) == "person_has_control" and say(20, MODE) == "ok"
 
 
+def test_the_next_job_does_not_get_the_bench_in_the_gap_of_a_persons_connection(monkeypatch, tmp_path):
+    """Between the drop and the page's next claim nobody leads, and the queue's next job asks as soon as the last one ended."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, say, _ = _bench()
+    assert say(JOB, HOLD) == say(PERSON, TAKE) == "ok"
+    live.lease.leave(PERSON)
+    live.lease.clock.t += LEASE - 0.5
+    assert say(NEXT, HOLD) == "person_has_control"
+    live.lease.clock.t += 1.0  # gone for good
+    assert say(NEXT, HOLD) == "ok"
+
+
 def test_the_next_jobs_hold_ends_what_the_person_took_over(monkeypatch, tmp_path):
     """A page that took over once, let a job have the bench since and now claims an idle machine only leads."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     live, say, _ = _bench()
     assert say(JOB, HOLD) == say(PERSON, TAKE) == "ok"
     live.lease.leave(PERSON)
+    live.lease.clock.t += LEASE + 0.1
     assert say(NEXT, HOLD) == say(NEXT, {"type": "hold", "action": "release"}) == say(PERSON, CLAIM) == "ok"
     req = SimpleNamespace(headers={}, host="h:8710", query={"role": "agent", "hold": "h3"}, app=APP)
     leasing.on_page(live.lease)(21, req)
@@ -417,6 +431,7 @@ def test_a_spoilt_file_is_named_with_the_way_out_and_a_takeover_starts_it_anew(m
     assert told["to"] == PERSON and str(spoilt) in told["message"], told
     assert say(PERSON, MODE) == "ok" and say(NEXT, HOLD) == "person_has_control"
     live.lease.leave(PERSON)
+    live.lease.clock.t += LEASE + 0.1
     assert say(NEXT, HOLD) == "ok"
 
 

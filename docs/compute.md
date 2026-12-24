@@ -69,7 +69,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 - 行程要在 oscar 跑的（冷代理要用 oscar 的 claude 登入）：在 oscar 的任務裡 `eval "$(jobdesk real --prio -5 --id NAME --for 15)"`，取得持有才回來，並 export `SP2_HOLD` 與 `JOBDESK_TASK`；接著在 oscar 執行的命令都是持有者（hub 認的是連線帶的 `SP2_HOLD`，不管哪台）；做完 `jobdesk kill "$JOBDESK_TASK"` 立刻放手，不要等閒置 10 分。
 - 放手後機器停在原地保持；**任務結束時（正常、rc≠0、TERM）keeper 立刻請 hub 收尾**（`park --after 0`），hub 的 idle park（`host/served/idlepark.py`）走到 park 姿態並釋放；持有逾時消失（kill -9、當機、TTL）不是收尾而是故障（#953）：hub 原地保持上電，`park.why_not` 說明，直到有人 `park` 或 `power release`。收尾只有 hub 的 idle park 一個擁有者：故障、Stop 後驅動器仍開、park 被拒時不釋放，原地保持上電，原因在 `park.why_not`（hub 的 frame 與 keeper 的結束輸出都看得到）。其餘情況閒置 `PARK_AFTER` 後 hub 自己 park。
 - **人接管使那次持有永久結束**：頁面的 Take control（`claim.take`），或持有逾時之後人在頁面上取得控制權或下指令。hub 記下該 id（`holding.TAKEN_FILE`，hub 重啟仍有效），之後帶它的連線凡是需要控制權的命令一律被拒（`taken_over`）；每頁都能用的動詞（讀取、Stop、錄影等，動詞表 `lease="free"`）照舊。keeper 在下一次續期（≤ 5 s）說明原因、結束命令與它底下同一個 session 的行程（先 TERM，`END_S` 後 KILL）、以 3 結束，不放手也不收尾。自成 session 的行程不動：已開始的燒錄會寫完，還沒開始的由 `tools/fw-flash.sh` 自己的 `holding check` 擋下。同一個 `--id` 不再核發，新視窗換名字。沒有人接管的逾時照舊由 keeper 重新取回；取不回（別人已取得）同樣結束命令、以 3 結束。
-- **接管的人還在，任務就進不來**：人的頁面有控制權且看得見時，下一個任務取不到持有（`person_has_control`），在 `--wait`（預設 10 分）內等，等不到以 3 結束。**這沒有時間上限，是刻意的**：頁面一直開著，佇列就一直等，用完要關閉或隱藏頁面（隱藏後控制權 5 s 失效）。重新載入、斷線或 hub 重啟後，人重新取得控制權就照樣擋；斷線的空檔不擋。下一個任務取得持有，這次接管就過去了：之後人只是取得閒置機器的控制權，不再擋任務。
+- **接管的人還在，任務就進不來**：人的頁面有控制權且看得見時，下一個任務取不到持有（`person_has_control`），在 `--wait`（預設 10 分）內等，等不到以 3 結束。**這沒有時間上限，是刻意的**：頁面一直開著，佇列就一直等，用完要關閉或隱藏頁面（5 s 後放行）。重新載入、斷線的空檔（5 s 內）照樣擋；hub 重啟後要等人重新取得控制權才再擋。下一個任務取得持有，這次接管就過去了：之後人只是取得閒置機器的控制權，不再擋任務。
 - 大小：1 核、0.6 GB（12-13／14 的 60 次實測：0.23 核、0.36 GB，最大 0.84 核、0.55 GB）；hub 與 camd 是常駐服務，不算在任務裡。實機使用中，felix 為它保留核心與記憶體，別的工作退到背景 QoS（jobdesk README）。
 
 ## 雲端
