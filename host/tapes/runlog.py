@@ -119,6 +119,8 @@ class RunLog:
     frame_det: np.ndarray = field(
         default_factory=lambda: np.zeros((0, len(DET)))
     )  # per frame, what the detector said (columns.DET), NaN: not
+    # (n,) ms per tick since the daemon received the command the plate was following (NaN: no pose stream followed); None: not kept
+    aim_age_ms: np.ndarray | None = None
 
     def host_reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """`reads` in the host's frame (read_q + trim: what the hub drives, judges and shows; host/session/host.py tick). The trim is the run's
@@ -138,6 +140,8 @@ class RunLog:
             leg={n: a[h] for n, a in self.health.leg.items()},
         )
         ticks = {n: getattr(self, n)[k] for n in ("tick_t", "sent", "setpoint", "stamp", "theta", "read_q")}
+        if self.aim_age_ms is not None:
+            ticks["aim_age_ms"] = self.aim_age_ms[k]
         per_frame = {n: getattr(self, n)[f] for n in ("frame_t", "frame_truth_t", "frame_det") if len(getattr(self, n))}
         per_frame |= {n: [getattr(self, n)[i] for i in f] for n in ("frame_px", "frame_pose") if len(getattr(self, n))}
         return dataclasses.replace(self, health=health, **ticks, **per_frame)
@@ -173,6 +177,7 @@ class RunLog:
                 frame_truth_t=self.frame_truth_t,
                 frame_det=self.frame_det,
                 meta=json.dumps(self.meta),
+                **({} if self.aim_age_ms is None else {"aim_age_ms": self.aim_age_ms}),
                 h_present=self.health.present,
                 h_t=self.health.t,
                 **{f"h_{f}": v for f, v in self.health.core.items()},
@@ -214,6 +219,7 @@ class RunLog:
             json.loads(str(d["meta"])),
             exact,
             frame_det=det_columns(d["frame_det"] if "frame_det" in d.files else np.zeros((0, len(DET)))),
+            aim_age_ms=d["aim_age_ms"] if "aim_age_ms" in d.files else None,
         )
 
     def wire(self) -> RunLog:
@@ -258,6 +264,7 @@ class RunLog:
             exact=True,
             sent_log=sent or None,
             trim=_trim(rec.end),
+            aim_age_ms=cols.aim_age_ms(),
             **_frame_fields([e for e in rec.events if e.get("type") == "frame"]),
         )
         return run, rec
@@ -366,7 +373,7 @@ class SentLog:
 
 class Recorder:
     def __init__(self) -> None:
-        self._t, self._theta = Floats(), Floats()  # per tick: host s, the clock fit's theta
+        self._t, self._theta, self._aim_age = Floats(), Floats(), Floats()  # per tick (record_tick)
         self._cols = {k: Floats() for k in ("sent", "setpoint", "stamp", "read_q")}  # per tick, six each (see run)
         self.frames = Frames()  # per camera frame: arrival, exposure, pixels, plate pose (host/tapes/columns.py)
         self.ball_head = False  # the host's own frames carried a ball (not the board's corners) in this run: the ball head is on (host/served/realrecord.py cam_tap)
@@ -379,9 +386,12 @@ class Recorder:
         tick intervals) is taken from. Fewer, or all at one time: no period, so no document."""
         return bool(np.any(np.diff(self._t.arr()) > 0))
 
-    def record_tick(self, t: float, theta: float, q, setpoint, stamp, read_q) -> None:
+    def record_tick(self, t: float, theta: float, q, setpoint, stamp, read_q, aim_age_ms: float) -> None:
+        """One tick: host s, the clock fit's theta, the crank angles sent, the setpoint, each drive's read time and angle, and the age of the command
+        the plate was following (ms; NaN: no pose stream followed)."""
         self._t.add(t)
         self._theta.add(theta)
+        self._aim_age.add(aim_age_ms)
         for k, v in zip(("sent", "setpoint", "stamp", "read_q"), (q, setpoint, stamp, read_q), strict=True):
             self._cols[k].add(v)
 
@@ -391,7 +401,8 @@ class Recorder:
 
         def tick_(t, status):
             q = tick(t, status)
-            self.record_tick(t, host.sync.theta, q, host.setpoint, status.t, status.q)
+            # (a Host ticked here sends its setpoint the tick it takes it: no pose stream is followed)
+            self.record_tick(t, host.sync.theta, q, host.setpoint, status.t, status.q, float("nan"))
             return q
 
         def frame_(f):
@@ -437,6 +448,7 @@ class Recorder:
             meta=meta,
             frame_pose=pose if self.frames.has_pose() else [],
             frame_det=self.frames.det.arr(len(DET)),
+            aim_age_ms=self._aim_age.arr(),
         )
 
 
@@ -449,10 +461,13 @@ class _Columns:
     def __init__(self) -> None:
         self.t, self.theta = array("d"), array("d")
         self.vec = {k: array("d") for k in self.WIDE}
+        self.age, self.aged = array("d"), False  # (`aged`: a tick line had the field)
 
     def add(self, x: dict) -> None:
         self.t.append(_num(x["t"]))
         self.theta.append(_num(x["theta"]))
+        self.aged = self.aged or "aim_age_ms" in x
+        self.age.append(_num(x.get("aim_age_ms")))
         for k, a in self.vec.items():
             a.extend(_num(c) for c in x[k])
 
@@ -461,6 +476,10 @@ class _Columns:
 
     def wide(self, key: str) -> np.ndarray:
         return np.array(self.vec[key], float).reshape(-1, 6)
+
+    def aim_age_ms(self) -> np.ndarray | None:
+        """RunLog.aim_age_ms; None: a tape from before the field."""
+        return np.array(self.age, float) if self.aged else None
 
 
 def _frame_fields(frame_events: list[dict]) -> dict:
