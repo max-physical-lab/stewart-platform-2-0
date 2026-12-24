@@ -153,16 +153,6 @@ calm-t2 cmd cloud/calm-new calm-t2 sh review-scripts/calm/tests.sh tests/test_ba
 give-267-new cmd proof/ball-267 give-267-new export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 2 --truth tennis -o $OUT > $OUT/tennis.txt 2>&1
 give-267-old cmd proof/ball-267 give-267-old export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis:give=0,relief=0 -o $OUT > $OUT/old.txt 2>&1; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis:give=0,relief=0,roll=1e-4,roll_s=2e-4 > $OUT/smooth.txt 2>&1
 give-calm cmd proof/ball-calm give-calm export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis -o $OUT > $OUT/tennis.txt 2>&1; uv run python -m evals.servedbalance --secs 30 -j 1 --cases c,d,e --seeds 1 --truth tennis:give=0,relief=0,roll=1e-4,roll_s=2e-4 > $OUT/smooth.txt 2>&1
-edge-reach-new cmd law-edge-lab-new edge-reach-new PYTHONPATH=. uv run python lab/full.py reach $OUT/a.json 0:10 tennis > $OUT/a.txt && PYTHONPATH=. uv run python lab/full.py reach $OUT/b.json 0:40 rand > $OUT/b.txt
-edge-reach-og cmd law-edge-lab-old edge-reach-old PYTHONPATH=. uv run python lab/full.py reach,G3,G4,G5,G6 $OUT/a.json 0:10 tennis > $OUT/a.txt
-edge-reach-give cmd law-edge-lab-give edge-reach-give PYTHONPATH=. uv run python lab/full.py reach $OUT/a.json 0:10 tennis > $OUT/a.txt && PYTHONPATH=. uv run python lab/full.py reach $OUT/b.json 0:40 rand > $OUT/b.txt
-edge-steps-t cmd law-edge-lab-new edge-steps-t PYTHONPATH=. uv run python lab/full.py steps $OUT/a.json 0:100 tennis > $OUT/a.txt
-edge-steps-r cmd law-edge-lab-new edge-steps-r PYTHONPATH=. uv run python lab/full.py steps $OUT/a.json 0:100 rand > $OUT/a.txt
-edge-steps-g cmd law-edge-lab-give edge-steps-g PYTHONPATH=. uv run python lab/full.py steps $OUT/a.json 0:40 tennis,rand > $OUT/a.txt
-edge-g-t cmd law-edge-lab-new edge-g-t PYTHONPATH=. uv run python lab/full.py G3,G4,G5,G6 $OUT/a.json 0:10 tennis > $OUT/a.txt
-edge-g5-r cmd law-edge-lab-new edge-g5-r PYTHONPATH=. uv run python lab/full.py G5 $OUT/a.json 0:40 rand > $OUT/a.txt
-edge-g6-r cmd law-edge-lab-new edge-g6-r PYTHONPATH=. uv run python lab/full.py G6 $OUT/a.json 0:40 rand > $OUT/a.txt
-edge-g-give cmd law-edge-lab-give edge-g-give PYTHONPATH=. uv run python lab/full.py G3,G4,G5,G6 $OUT/a.json 0:10 tennis > $OUT/a.txt
 calm-tab cmd cloud/calm-new calm-tab sh review-scripts/calm/run.sh felt 30/500,60/150,120/150,120/30 rtbridge
 calm-hard cmd cloud/calm-new calm-hard sh review-scripts/calm/run.sh sampled hard 30/500 32
 calm-soft cmd cloud/calm-new calm-soft sh review-scripts/calm/run.sh sampled soft 30/500 32
