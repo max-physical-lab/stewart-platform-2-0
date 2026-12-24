@@ -161,11 +161,11 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
     assert_eq!(eng.mode.kind(), ModeKind::Hold);
 }
 
-/// Rests the stream filter `short` mm short of the edge of the reach (it stops a standoff short of its target, 0.2 um at the linear axes: `PoseFilter::need`),
-/// then steps a far target across the edge: the crossing is the unreachable reset, with no trip, and the filter recovers inward. (On main a rest
-/// farther from the edge than one step, 8.8 um or more, had the first step land in the edge's steep band and the guard trip, #1504; the crank check
-/// reads that step first and the plan after it, and takes none that trips.)
-fn edge_crossing(short: f64, crosses: bool) {
+/// Rests the stream filter `short` mm short of the edge of the reach, then streams it a target across the edge: it goes no further than the edge,
+/// holds still inside the margin the certified space keeps from it, with no trip and nothing sent that is out of reach, and leaves inward the moment
+/// the target comes back: nothing is wound up. (On main a rest farther from the edge than one step had the first step land in the edge's steep band
+/// and the guard trip, #1504; the crank check reads that step first and the plan after it, and takes none that trips or leaves the reach.)
+fn target_across_the_edge(short: f64) {
     let ik = symmetric_ik();
     let (mut lo, mut hi) = (0.0f64, 300.0f64);
     for _ in 0..40 {
@@ -210,24 +210,12 @@ fn edge_crossing(short: f64, crosses: bool) {
         q_sim = out.send_q.unwrap();
     }
 
-    // On main the filter rested within 3 um of its target and a step from rest (a dt^2 = 7 um at the linear axes' 4500 mm/s^2) left the reach
-    // outright (rest 2.8, 4.8, 6.8 um: clean; 8.8 um and farther: the step lands 1-2 um inside the edge, where a crank's gain is 10^5 deg/s^2
-    // per mm, and the guard trips: 254300 deg/s^2). The filter's standoff (0.2 um) leaves the same rests.
     let rest_gap = lo - eng.setpoint[0];
-    if crosses {
-        assert!(
-            (0.0..0.008).contains(&rest_gap),
-            "the approach rests {rest_gap:.6} mm inside the edge"
-        );
-    } else {
-        assert!(
-            rest_gap > 0.009,
-            "the approach rests {rest_gap:.6} mm inside the edge: not far enough to show the steep band"
-        );
-    }
+    assert!(
+        (0.0..short + 0.006).contains(&rest_gap),
+        "the approach rests {rest_gap:.6} mm inside the edge"
+    );
 
-    // Step from rest across the boundary: hits unreachable cleanly and resets filter.
-    let mut saw_unreachable = false;
     for k in 0..200u16 {
         t += dt;
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
@@ -243,49 +231,18 @@ fn edge_crossing(short: f64, crosses: bool) {
         });
         assert!(
             out.tripped.is_none(),
-            "boundary step tripped at {k}: {:?}",
+            "tripped at the edge at {k}: {:?}",
             out.tripped
         );
-        saw_unreachable |= out.unreachable;
+        assert!(!out.unreachable, "the filter crossed the edge at {k}");
         q_sim = out.send_q.unwrap();
-        if saw_unreachable {
-            break;
-        }
     }
-    if !crosses {
-        // The engine's filter (the runtime spacing window: its plan is read under the cap of the widest ratio any spacing can raise a reading to)
-        // does not cross: it holds still, at rest, short of the edge's steep band, and reports nothing unreachable, with no trip (on main the
-        // first step landed in the band and the guard tripped, #1504). How short is bounded by E = 1.5 mm, the margin the certified space keeps
-        // from the edge, so a filter held there never holds a certified pose out of reach; measured with this rig and the same window, a filter
-        // started 3 mm from the edge goes on to 0.994 mm from it and stops, one started 1 mm or less from it hardly moves
-        // (`pose_filter_cranks::the_filter_stops_short_of_the_edge_by_less_than_the_certified_margin`).
-        let held_short = lo - eng.setpoint[0];
-        assert!(
-            (0.0..=CERTIFIED_MARGIN).contains(&held_short),
-            "the filter holds {held_short:.6} mm from the edge, further than the {CERTIFIED_MARGIN} mm the certified space keeps from it"
-        );
-        return;
-    }
-    assert!(saw_unreachable, "expected workspace boundary to be reached");
-    // Hold unreachable command for 40 ticks: anti-windup keeps filter anchored at boundary.
     let x_at_boundary = eng.setpoint[0];
-    for k in 0..40u16 {
-        t += dt;
-        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
-            pose: [hi + 50.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            expires_at: t + 0.1,
-        }));
-        let out = eng.step(TickInput {
-            t,
-            link_t: t,
-            link_up: true,
-            status: Some(make_status(3000 + k, BoardState::On, t, q_sim)),
-            emergency_stop: false,
-        });
-        assert!(out.tripped.is_none());
-        assert!(out.unreachable);
-        q_sim = out.send_q.unwrap();
-    }
+    let held_short = lo - x_at_boundary;
+    assert!(
+        (0.0..=CERTIFIED_MARGIN).contains(&held_short),
+        "the filter holds {held_short:.6} mm from the edge, further than the {CERTIFIED_MARGIN} mm the certified space keeps from it"
+    );
 
     // Return target cleanly inside workspace: filter must track back immediately (no windup).
     let mut moved_back = false;
@@ -426,12 +383,12 @@ fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
 }
 
 #[test]
-fn unreachable_pose_resets_filter_for_immediate_recovery() {
-    edge_crossing(0.002, true);
+fn an_unreachable_target_winds_nothing_up() {
+    target_across_the_edge(0.002);
 }
 
 /// The old premise's neighbour: a rest farther from the edge than one step (on main the guard tripped there, #1504), the next target across it.
 #[test]
 fn a_rest_farther_from_the_edge_than_a_step_does_not_trip_the_guard_toward_a_target_across_it() {
-    edge_crossing(0.010, false);
+    target_across_the_edge(0.010);
 }

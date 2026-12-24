@@ -203,9 +203,8 @@ fn brake_velocity_from_a_jumped_reading_is_clamped() {
 }
 
 /// The brake is planned at the spacing-ratio cap `a_cap_at(rho_max)`, not at `A_G`: at the
-/// declared window's ratio (about 40 at 800 Hz) the board reads a planned acceleration at
-/// `a * 2rho/(1+rho)`, so planning at `A_G` would read past the guard. All-uniform-spacing
-/// brake tests cannot tell the two apart (`rho = 1` makes them equal).
+/// declared window's ratio (about 40 at 800 Hz) the board reads a velocity stepped by `a * dt` at
+/// `a * 2rho/(1+rho)`. All-uniform-spacing brake tests cannot tell the two apart (`rho = 1` makes them equal).
 #[test]
 fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
     use crate::tag_grid::{a_cap_at, filter_spacing_window};
