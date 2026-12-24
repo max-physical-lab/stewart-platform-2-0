@@ -200,6 +200,21 @@ def test_uncommitted_changes_get_no_verdict(repo: Repo):
     assert repo.verdicts() == []
 
 
+@pytest.mark.parametrize("how", ["changes a file", "commits"])
+def test_a_checkout_that_changed_while_it_ran_gets_no_verdict(repo: Repo, how: str):
+    """Mutant: the checkout looked at before the run only (the verdict is about a commit that nobody ran whole)."""
+    act = (
+        "open('b.py', 'a').write('# more')"
+        if how == "changes a file"
+        else "os.system('git commit -q --allow-empty -m more')"
+    )
+    repo.write("tests/test_a.py", f"import os\n\nimport a\n\n\ndef test_a():\n    assert a.A\n    {act}\n")
+    repo.commit("a run that does more than run")
+    p = repo.tool("run", "feature")
+    assert p.returncode != 0 and "the checkout changed while" in p.stderr, p.stdout + p.stderr
+    assert repo.verdicts() == []
+
+
 def test_ask_pushes_rewritten_commits_but_not_over_someone_elses(repo: Repo):
     """Mutant: the push bound to origin's tip as just fetched, which every tip is."""
     assert repo.tool("ask").returncode == 0
@@ -272,6 +287,29 @@ def test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit(repo:
     repo.tool("run", "feature", "--shard", "1/2")
     repo.git("fetch", "-q", "origin")
     assert not left()
+
+
+def test_a_red_run_voids_the_green_ones_before_it_on_any_commit(repo: Repo):
+    """What reddens a test need not be something the graph shows, so the last run decides. Mutants: the red run looked at on its own commit only (the
+    green one of the commit before still counts); the kept verdict of ship taken as the newest whenever it was given."""
+    repo.write(
+        "tests/test_b.py", "import glob\n\nimport b\n\n\ndef test_b():\n    assert b.B and not glob.glob('bad*')\n"
+    )
+    repo.commit("a test that looks at what the folder holds")
+    repo.tool("run", "feature")
+    repo.tool("note", "feature", "tests/test_b.py")
+    assert "tests/test_b.py" not in repo.left()
+    repo.write("bad.txt", "")
+    repo.commit("the graph sees no test that reads it")
+    assert "tests/test_b.py" not in repo.left()
+    time.sleep(1)  # git's dates are whole seconds
+    assert "RED tests/test_b.py" in repo.tool("run", "feature").stdout
+    assert "tests/test_b.py" in repo.left()
+    repo.git("rm", "-q", "bad.txt")
+    repo.commit("gone again")
+    assert "tests/test_b.py" in repo.left(), "nothing ran it since"
+    repo.tool("run", "feature")
+    assert "tests/test_b.py" not in repo.left()
 
 
 def test_ask_work_status_left(repo: Repo):
@@ -371,6 +409,7 @@ def test_a_share_whose_machine_died_is_taken_over_when_it_is_overdue(repo: Repo)
         assert p.returncode == 0 and p.stdout.split()[-1] == "None", p.stdout + p.stderr
 
     die()
+    assert repo.left() == MINE and repo.tool("lint", "feature").returncode == 1, "a claim says nothing about the code"
     p, again = repo.work("m1")
     assert "took" not in p.stdout and int(again) > time.time() + 60, p.stdout + p.stderr
     assert "dead has it" not in repo.tool("status").stdout and repo.tool("status").returncode == 3
@@ -462,6 +501,30 @@ def test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only(
     assert repo.tool("run", "feature", "--shard", "lint").returncode == 1
     repo.git("fetch", "-q", "origin")
     assert lint() == 1 and "is red" in repo.tool("lint", "feature").stderr
+    repo.write("tools/lint.sh", "exit 5\n")
+    repo.commit("no test to run (pytest's 5) is a green test file, never a green gate")
+    assert repo.tool("run", "feature", "--shard", "lint").returncode == 1
+
+
+def test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch(repo: Repo):
+    """The gate looks at what the commits after BASE change and at what each one says of itself. Mutants: the base it was given not compared (a
+    run on the last commit alone counts for the branch); the messages and the patches compared as two lists."""
+    lint = lambda: repo.tool("lint", "feature").returncode
+    main = repo.git("rev-parse", "origin/main")
+    repo.git("commit", "-q", "--allow-empty", "-m", "only words")
+    repo.git("update-ref", "refs/remotes/origin/main", "HEAD~1")
+    assert repo.tool("run", "feature", "--shard", "lint").returncode == 0
+    assert lint() == 0, "judged from that base, asked with it"
+    repo.git("update-ref", "refs/remotes/origin/main", main)
+    repo.git("fetch", "-q", "origin")
+    assert lint() == 1, "the branch has a commit that it did not see"
+    assert repo.tool("run", "feature", "--shard", "lint").returncode == 0
+    repo.git("fetch", "-q", "origin")
+    assert lint() == 0
+    tree = repo.git("rev-parse", "HEAD^{tree}")
+    first = repo.git("commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "feature")
+    repo.git("reset", "-q", "--hard", repo.git("commit-tree", tree, "-p", first, "-m", "only words"))
+    assert lint() == 1, "the same words and the same patch, but the patch is the other commit's"
 
 
 def test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept(repo: Repo):

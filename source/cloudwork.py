@@ -184,12 +184,15 @@ class Bench:
             )
 
 
-def give(branch: str, commit: str, share: Share) -> None:
-    """Pushes what came of a share."""
+def give(branch: str, commit: str, base: str, share: Share) -> None:
+    """Pushes what came of a share, if `commit` is what ran: nobody committed or changed a file of it meanwhile."""
     name = ref(branch, commit, share.name)
+    if git("rev-parse", "HEAD").strip() != commit or git("status", "--porcelain", "--untracked-files=no").strip():
+        sys.exit(f"cloudgreen: the checkout changed while {name} ran: its share has no verdict")
     red, ended = sorted({r["file"] for r in share.records if is_red(r)}), time.time()
     since = float(os.environ.get("T0", ended))  # when tools/cloud-runner.sh began on this commit
-    body = verdict(commit, f"green: {branch} {share.name}", parts=share.records, by=machine(), ended=int(ended))
+    title = f"green: {branch} {share.name}"
+    body = verdict(commit, title, base=base, parts=share.records, by=machine(), ended=int(ended))
     for wait in WAITS:
         time.sleep(wait)
         if push(body, name):
@@ -287,7 +290,8 @@ def work(branch: str, commit: str, jobs: int, again: Path) -> int:
     """Runs shares of the plan the gate holds for `commit`, the one checked out, until none is free. `again` gets the time at which a share
     that another machine still runs may be taken over; it is left empty when every share has its verdict."""
     taker = Taker(branch, commit)
-    done = Bench(jobs, taker.plan["base"], taker.take, lambda s: give(branch, commit, s)).work(taker.outdated)
+    base = taker.plan["base"]
+    done = Bench(jobs, base, taker.take, lambda s: give(branch, commit, base, s)).work(taker.outdated)
     if done:
         taker.late(taker.seen())
     else:
@@ -300,5 +304,5 @@ def run(branch: str, commit: str, share: Share, base: str, jobs: int) -> int:
     """Runs one share on `commit`, the one checked out, and pushes its verdict: 1 when a part of it is red."""
     todo = [share]
     if share.parts:
-        Bench(jobs, base, lambda: todo.pop() if todo else None, lambda s: give(branch, commit, s)).work()
+        Bench(jobs, base, lambda: todo.pop() if todo else None, lambda s: give(branch, commit, base, s)).work()
     return int(any(is_red(r) for r in share.records))
