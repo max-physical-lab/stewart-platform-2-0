@@ -1,0 +1,25 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T21:45:07.215+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+EVENT release state on trips 0 ticks 1024 mode Brake
+EVENT silence state on trips 0 ticks 524 mode Balance
+EVENT release state on trips 0 ticks 1094 mode Brake
+EVENT silence state on trips 0 ticks 448 mode Balance
+STATS {'tube_exits': 0, 'stream_expiries': 2, 'overruns': 42, 'trips': 0, 'aim_age_ms': 0.0, 'stream_expired': False, 'tube_overflow': 0}
+SNAP {'overruns': 42, 'spacing_violations': 0, 'stream_expired': False, 'trips': 0}
+LOG rt_tube_exit []
+LOG rt_stream_expired [{'total': 1, 'aim_age_ms': 51.25419814183019}, {'total': 2, 'aim_age_ms': 51.25941544267576}]
+LOG watchdog_hold []
+LOG rt_abandoned []
+LOG guard_trip []
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+TICKS 9434 gap ms max 2.7 neg 0
+READ max 5039898.0 p99.9 33574.0
+CUT {"what": "release", "v0": 16.7, "vmax": 6259.7, "last_move_ms": 1498.5, "host_ms": 764.8}
+CUT {"what": "silence", "v0": 18.6, "vmax": 73.2, "last_move_ms": 1497.6, "host_ms": 150.7}
+CUT {"what": "release", "v0": 17.8, "vmax": 6301.8, "last_move_ms": 870.5, "host_ms": 818.5}
+CUT {"what": "silence", "v0": 15.5, "vmax": 51.0, "last_move_ms": 616.5, "host_ms": 61.2}
+.
+1 passed, 3 deselected in 60.20s (0:01:00)
