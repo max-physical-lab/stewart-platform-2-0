@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import random
 import threading
 import time
@@ -148,7 +149,35 @@ def test_a_session_that_goes_lets_its_trials_camera_go(hub, broken):  # noqa: F8
     _free(hub)
 
 
-@pytest.mark.parametrize("seed", range(4))
+def _late_end(hub, before) -> None:
+    """`before` runs on the hub's own watchdog thread, after it has taken a run under the lock, before that run's verdict or tape is written."""
+    end = hub.end
+
+    def late(*a):
+        if threading.current_thread() is hub.thread:
+            before()
+        end(*a)
+
+    hub.end = late
+
+
+def test_a_stop_that_finds_the_trial_taken_returns_before_its_verdict_which_still_comes_once(hub):  # noqa: F811
+    """What the storm read too early (crl-v-r1): the watchdog has the trial, the hold after it finds none, the verdict is on its way."""
+    assert hub.sees(hub.balance("one"))
+    taken, go = threading.Event(), threading.Event()
+    _late_end(hub, lambda: (taken.set(), go.wait(10.0)))
+    hub.camd.drop()
+    assert taken.wait(5.0)
+    hub.live.hold(stopped=True)
+    assert hub.live.trials.trial is None and hub.ends == [], "the red: a run started, none told"
+    go.set()
+    assert until(lambda: len(hub.ends) == 2)
+    time.sleep(0.3)
+    assert hub.ends == [("one", "verdict", LOST), ("one", "tape", LOST)]
+    _free(hub)
+
+
+@pytest.mark.parametrize("seed", range(int(os.environ.get("CRL_SEEDS", "4"))))
 def test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once(hub, seed):  # noqa: F811
     r, live, watching = random.Random(seed), hub.live, threading.Event()
 
@@ -162,6 +191,8 @@ def test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_tria
             time.sleep(rng.uniform(0, 0.15))
             hub.camd.drop()
 
+    if late := float(os.environ.get("CRL_LATE_MS", "0")):
+        _late_end(hub, lambda: time.sleep(late / 1e3))
     others = [threading.Thread(target=f, daemon=True) for f in (watch, breaks)]
     for t in others:
         t.start()
@@ -188,7 +219,11 @@ def test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_tria
     for t in others:
         t.join(5.0)
     live.hold(stopped=True)
+    if os.environ.get("CRL_READ") != "once":  # (the hub's own watchdog may have the last one: its verdict comes after the lock)
+        until(lambda: len(hub.ends) >= 2 * len(started))
+        time.sleep(0.3)  # (and none comes twice)
     ends = _ends(hub)
+    print(f"train seed {seed}: untold {sorted(set(started) - {n for n, _ in ends})}, the last started {started[-1]}")
     print(f"train seed {seed}: {len(started)} started, ended {dict(Counter(w.split(':')[0] for _, w in ends))}, refused {dict(refused)}, opened {hub.camd.opened}")
     assert Counter(n for n, _ in ends) == Counter(started)
     assert Counter(n for n, what, _ in hub.ends if what == "tape") == Counter(started)
