@@ -42,7 +42,7 @@ class Brake(Hold):
 
 
 def stop_mode(host, label: str | None = None) -> Hold:
-    """The mode a host is left in when what drives it stops: a Brake from the last two ticks' command (its velocity), a Hold when it is
+    """The mode a host is left in when what drives it stops: a Brake from its last two ticks (the command's velocity between them), a Hold when it is
     still, and the hold already in when it is one, a brake under way included (a second stop does not move its end). A host in Hold has no
     command velocity: its last two ticks may be the step from the command to the hold (the runner's Hold at the measured pose,
     host/served/rtrun.py `_abandon`), and braking along that step left the move's path by tens of mm (#1479). `label`: the session mode the
@@ -59,12 +59,10 @@ def stop_mode(host, label: str | None = None) -> Hold:
     dt = t1 - t0
     if not dt > 0:
         return Hold(host.setpoint, label)
-    q0, ok = host.ik.reach(np.asarray(x0, float), host.q)
-    if not ok.all():
+    (q0, ok0), (q1, ok1) = (host.ik.reach(np.asarray(x, float), host.q) for x in (x0, x1))
+    if not (ok0.all() and ok1.all()):
         return Hold(host.setpoint, label)
-    speed = float(
-        np.abs(np.degrees(np.asarray(host.q, float) - q0)).max() / dt
-    )  # deg/s, the fastest crank of the last tick
+    speed = float(np.abs(np.degrees(q1 - q0)).max() / dt)  # deg/s, the fastest crank between the two
     if not speed > STILL:  # (and a NaN: held)
         return Hold(host.setpoint, label)
     return Brake(x1, (np.asarray(x1, float) - np.asarray(x0, float)) / dt, speed / (BRAKE_SHARE * A_LIM), t1, label)

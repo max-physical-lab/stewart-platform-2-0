@@ -1,5 +1,6 @@
 """control/ballgate.py: which sightings are the ball on the plate (size, reach, two that agree), and how big that ball is."""
 
+from collections import deque
 from types import SimpleNamespace
 
 import numpy as np
@@ -122,7 +123,7 @@ def test_a_balance_set_for_tennis_follows_a_rolling_ping_pong_ball(rig_json):
     cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
     R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
     bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
-    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))
+    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), ticks=deque(), belief=lambda t: (R, x))
     bal.pose(0.0, host)
     for i in range(1, 101):
         p = x + np.array([20.0 + 0.8 * i, -10.0, cam.plate_top + r])  # 100 mm/s
@@ -145,7 +146,7 @@ def test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_
     cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
     R, home = np.eye(3), np.array([0.0, 0, 30, 0, 0, 0])
     bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=home)
-    host = SimpleNamespace(setpoint=home.copy())
+    host = SimpleNamespace(setpoint=home.copy(), ticks=deque())
     host.belief = lambda t: (R, cam.center + host.setpoint[:3])
     there = cam.center + home[:3] + np.array([40.0, -10.0, cam.plate_top + r])
     moved = 0.0
@@ -165,7 +166,7 @@ def test_a_ball_an_earlier_trial_saw_is_tracked_from_its_second_frame_and_the_co
     """The size learned in one trial (BallSize.other) is recalled by the next one's Balance: no STILL_S, nudge and HOLD_S over again."""
     cam, tennis = Camera(rig_json), BALLS["tennis"]
     R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
-    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))
+    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), ticks=deque(), belief=lambda t: (R, x))
     for name, seen_mm in (("pingpong", BALLS["pingpong"].radius_mm), ("tennis", BALLS["pingpong"].radius_mm)):
         r = BALLS[name].radius_mm
         bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=host.setpoint.copy())

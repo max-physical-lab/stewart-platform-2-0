@@ -5,12 +5,14 @@ from __future__ import annotations
 import math
 import threading
 import time
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import Any
 
 import numpy as np
 
+from control.estimator import HISTORY
 from host.base.clock import Clock
 from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
@@ -20,9 +22,11 @@ from host.base.threadguard import guarded
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import CMD_FREEZE_TRIM, TapeSample, Telemetry
+from host.rtclient.rises import Rises
 from host.rules import zeros
 from host.session.basicmodes import Ends, Hold
-from host.session.host import HISTORY, Reading
+from host.session import heard
+from host.session.host import Reading
 
 from .cmdage import CommandAge
 from .realsensor import poll_sensor
@@ -101,6 +105,10 @@ class RtRunner:
         self._applied_ticks = -1
         self._traj_id = 0
         self._recovery_expiry_sent = 0.0
+        # the ticks heard of and not in the host's history yet (host time s, setpoint), under _rec_lock: more than the history keeps is of no use
+        self._heard: deque[tuple[float, Sequence[float]]] = deque(maxlen=math.ceil(HISTORY * self.rate))
+        self._timed = True  # the last telemetry mirrored had a host time
+        self._rises = Rises()
         self.command_age = CommandAge()  # judged per telemetry frame, taken by the watchdog (realhold.watch)
         self.motion_pose_tap: Callable[[Telemetry], None] | None = None
 
@@ -188,6 +196,7 @@ class RtRunner:
         )  # (each tick at its host time on the link clock; one with none is counted, not kept: #1327)
         with self._rec_lock:
             self.tape_ticks += len(samples)  # (each tick the tape brought, kept or not: what mark counts, #1528)
+            self._heard.extend((t, s.pose) for t, s in timed)
             if (sink := self.sent_log) is not None:
                 for t, s in timed:
                     sink.append((t, np.asarray(s.q_cmd, dtype=float)))
@@ -210,9 +219,12 @@ class RtRunner:
         )
 
     def mirror_host(self) -> None:
-        """Mirror the latest telemetry into the host (the runner loop's step; once per telemetry tick)."""
-        if (snap := self._pending_snap) is None or snap.ticks == self._applied_ticks:
-            return
+        """Mirror what the daemon has said since into the host (the runner loop's step): the latest telemetry, once, and the ticks the tape brought."""
+        if (snap := self._pending_snap) is not None and snap.ticks != self._applied_ticks:
+            self._mirror_snap(snap)
+        self._mirror_tape()
+
+    def _mirror_snap(self, snap: Telemetry) -> None:
         self._applied_ticks, st, now = snap.ticks, self.machine.to_status(snap), self.clock.now()
         ts = self.machine.host_time(snap.link_s)  # (NaN: no link time; the setpoint history keeps only timed ticks)
         with self.lock:
@@ -226,14 +238,13 @@ class RtRunner:
                 snap.trim_frozen
             )  # the daemon's TrimState is the freeze's one owner; the host only reads it back (#1678)
             self.host.setpoint = np.asarray(snap.pose, dtype=float)
-            if not math.isfinite(ts):
+            self._timed = math.isfinite(ts)
+            if not self._timed:
                 # no host time for this tick, while the daemon may still move the setpoint: a history left standing would be read as now
                 # (stop_mode's brake from its last two ticks, a jump back to them). None is kept, so a stop holds the setpoint (#1327)
                 self.host.ticks.clear()
-            elif not self.host.ticks or ts >= self.host.ticks[-1][0]:
-                self.host.ticks.append((ts, self.host.setpoint.copy()))
-                while len(self.host.ticks) > 1 and self.host.ticks[1][0] < ts - HISTORY:
-                    self.host.ticks.popleft()
+            else:
+                heard.hear(self.host.ticks, [(ts, snap.pose)], 1 / self.rate)
             z, trim = self._z_geom(), self.host.trim_target()
             self.host.trim = None if trim is None else np.asarray(trim, float).copy()
             self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
@@ -245,6 +256,14 @@ class RtRunner:
                     else self.host.enc.update(replace(st, q=q_a))
                 )  # (each drive's own G474 read time, #1327)
                 self.host.sync.theta = self.machine.theta(snap)
+
+    def _mirror_tape(self) -> None:
+        with self._rec_lock:
+            new = list(self._heard)
+            self._heard.clear()
+        if new and self._timed:  # (while the link time is unknown, what still comes is from before it was lost)
+            with self.lock:
+                heard.hear(self.host.ticks, new, 1 / self.rate)
 
     def _loop(self) -> None:
         while not self._stop.is_set():
@@ -258,6 +277,8 @@ class RtRunner:
             if (sensor := self.sensor) is not None:
                 with self.lock:
                     poll_sensor(self, sensor)
+                if self.log is not None:
+                    self._rises.say(self.log, "frames_unposed", self.host.unposed, self.clock.now())
             self._sync_cal_if_changed()
             self.forward_mode()
             self._stop.wait(1.0 / SYNC_HZ)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import deque
 from types import SimpleNamespace
 
 import numpy as np
@@ -109,7 +110,7 @@ def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json)
     cam, golf = Camera(rig_json), BALLS["golf"]
     bal = Balance(lambda t, est: np.zeros(6), golf.k, golf.radius_mm, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
     R, x = np.eye(3), cam.center + np.array([0.0, 0.0, 30.0])
-    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))
+    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), ticks=deque(), belief=lambda t: (R, x))
     told: list = []
     bal.on_sight = lambda t, xy, goal: told.append((round(t, 3), xy is not None))
     bal.pose(0.0, host)

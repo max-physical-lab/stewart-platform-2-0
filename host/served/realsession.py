@@ -25,6 +25,7 @@ from host.link import calgeom, wire
 from host.emu import geomsim
 from host.calrun import reconcile, zerocheck, zerostate
 from host.session import machsel
+from control.estimator import HISTORY
 from core import paths
 from ..safety import certify, powerrules, powerview
 from host.rules import zeros
@@ -33,7 +34,7 @@ from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
 from ..link.calmodel import IDENTITY, Calib
 from ..cal.calstore import CalStore
-from host.session.host import HISTORY, Hold, Host
+from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..safety.lampwant import LampWant
 from ..safety.supplywant import SupplyWant
@@ -70,10 +71,10 @@ RELEASE_ASK_S = 0.2  # link s between two asks
 ON_SETTLE_S = (
     2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving)
 )
-# The daemon's telemetry frames (TELEM_STRIDE ticks apart: 20 ms at 800 Hz, host/rtclient/machine.py) a hold's setpoint must stand in before a
-# start takes it (Session.wait_still). On the emulator the setpoint differed in every frame while the daemon moved it (3 stopped moves, 2
-# routine ends), so one unchanged interval already says it stopped; the second is margin (chosen).
-STILL_FRAMES = 3
+# s: how long a hold's setpoint must have stood before a start takes it (Session.wait_still), two of the daemon's telemetry frames apart (TELEM_STRIDE
+# ticks: 20 ms). On the emulator the setpoint differed in every such frame while the daemon moved it (3 stopped moves, 2 routine ends), so one
+# unchanged interval already says it stopped; the second is margin (chosen).
+STOOD_S = 0.04
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
 
 
@@ -501,8 +502,8 @@ class Session:
             return True
 
     def wait_still(self, watch: certify.Watch, timeout: float = ON_SETTLE_S) -> bool:
-        """The setpoint a start is certified from at rest (False after `timeout` link s): the host holds and its setpoint stood through STILL_FRAMES
-        telemetry frames of that hold (stood), by the comparison a start's install makes (np.allclose: reallive.drive, realmodes). A hold's setpoint
+        """The setpoint a start is certified from at rest (False after `timeout` link s): the host holds and its setpoint stood for STOOD_S
+        of that hold (stood), by the comparison a start's install makes (np.allclose: reallive.drive, realmodes). A hold's setpoint
         goes on moving after the hold is installed: the daemon brakes what drove (sp2-core brake.rs), and its pose filter closes on a streamed
         run's end (1e-4 mm a frame after a routine); a start certified from it meanwhile is refused at its install as a machine that moved
         (#1833). A mode that drives is not waited for: the start's own checks refuse it. `watch`: the start's; cancelled (a
@@ -603,15 +604,16 @@ class Session:
 
 
 def stood(host, since: float | None, now: float) -> bool:
-    """The host's setpoint the same in the last STILL_FRAMES timed frames (host.ticks, mirrored per telemetry frame: host/served/rtrun.py mirror_host)
-    of the hold it is in, all stamped after the daemon took that hold (`since`, link s: RtRunner.held_since): the frames before it say nothing of where
-    it comes to rest. The history is the last HISTORY s before `now`, whether frames still come or not: a setpoint seen last before telemetry stopped is
-    not known to stand. Fewer frames than that (also: a history cleared for frames with no link time) are not enough. Under the runner's lock."""
+    """The host's setpoint the same in every tick known of the last STOOD_S (host.ticks) of the hold it is in, all stamped after the daemon took that hold
+    (`since`, link s: RtRunner.held_since): the ticks before it say nothing of where it comes to rest. The history is the last HISTORY s before `now`,
+    whether ticks still come or not: a setpoint seen last before they stopped is not known to stand. Ticks of a shorter time than that (also: a history
+    cleared for ticks with no link time) are not enough. Under the runner's lock."""
     if since is None:
         return False
-    oldest = max(since, now - HISTORY)
-    last = [p for t, p in host.ticks if t > oldest][-STILL_FRAMES:]
-    return len(last) == STILL_FRAMES and all(np.allclose(p, host.setpoint) for p in last)
+    known = [(t, p) for t, p in host.ticks if t > max(since, now - HISTORY)]
+    if not known or known[-1][0] - known[0][0] < STOOD_S - 1e-9:
+        return False
+    return np.allclose([p for t, p in known if t >= known[-1][0] - STOOD_S - 1e-9], host.setpoint)
 
 
 def _quietly(undo, *args) -> None:

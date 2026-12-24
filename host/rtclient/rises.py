@@ -1,5 +1,5 @@
-"""What the daemon's telemetry only carries and the link log gets a row of when it moves, for without the row nothing says when: the counts that
-rose, and the board's firmware id."""
+"""What is only counted, or carried by the daemon's telemetry, and the link log gets a row of when it moves, for without the row nothing says when: the
+counts that rose, and the board's firmware id."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ SAY_EVERY_S = 1.0
 
 
 class Rises:
-    """What one link has said of its daemon's counts and of its board's firmware."""
+    """What has been said so far of some counts, and of the board's firmware."""
 
     def __init__(self) -> None:
         # each count's total at the last row said, and that row's host time
@@ -37,13 +37,13 @@ class Rises:
         if snap.fw and snap.fw != self._fw:
             log.add("firmware", fw=snap.fw, was=self._fw)
             self._fw = snap.fw
-        self._say(log, "rt_spacing_violations", snap.spacing_violations, now, ticks=snap.ticks)
+        self.say(log, "rt_spacing_violations", snap.spacing_violations, now, ticks=snap.ticks)
         if snap.engine is not None:
             row = {"ticks": snap.ticks, "aim_age_ms": snap.aim_age_ms, "link_s": snap.link_s}
-            self._say(log, "rt_stream_expired", snap.engine["stream_expiries"], now, **row)
+            self.say(log, "rt_stream_expired", snap.engine["stream_expiries"], now, **row)
 
-    def _say(self, log: EventLog, what: str, total: int, now: float, **row: float | None) -> None:
-        """A count that went back is a daemon that restarted: taken as the new base, not a rise."""
+    def say(self, log: EventLog, what: str, total: int, now: float, **row: float | None) -> None:
+        """A row if the count `what` rose, at most once a second. One that went back is a daemon that restarted: taken as the new base, not a rise."""
         seen, at = self._said.get(what, (0, -math.inf))
         if total < seen:
             self._said[what] = (total, at)

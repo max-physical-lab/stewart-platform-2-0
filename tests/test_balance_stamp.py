@@ -1,6 +1,7 @@
 """The stamps of camera frames against the host's ticks: a frame stamped later than it arrived (a clock offset) is clamped to
 its arrival (host/session/host.py Host.frame); one exposed after its tick took the time leaves Balance's filter ahead, not broken."""
 
+from collections import deque
 from types import SimpleNamespace
 
 import numpy as np
@@ -41,7 +42,7 @@ def test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it(rig_
     p = x + np.array([40.0, 10.0, cam.plate_top + r])
     home = home_pose()
     bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=home)
-    host = SimpleNamespace(setpoint=home.copy(), belief=lambda t: (R, x), reads=lambda t, base: None)
+    host = SimpleNamespace(setpoint=home.copy(), ticks=deque(), belief=lambda t: (R, x), reads=lambda t, base: None)
     bal.pose(0.000, host)
     for t in (
         0.004,
