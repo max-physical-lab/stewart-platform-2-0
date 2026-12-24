@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RED  
+   the cone's gains halved
+   rc=101
+     test eight_edge_patterns_stay_in_the_ball ... FAILED
+     test the_whole_cone_is_swept_and_stopped_within_the_budget_at_every_spacing ... FAILED
+     test targets_that_jump_anywhere_in_the_cone_stay_in_the_ball ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --test tube_region`
+     error: 1 target failed:
+GREEN
+   the cone's gains halved
+   rc=0
+                                          [100%]
+5 passed in 2.72s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
