@@ -1,3 +1,4 @@
+path-p1 cmd cloud/path-precise-lab path-p1 PYTHONPATH=. uv run python review-scripts/precise/first.py > $OUT/first.txt 2>&1; PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j1.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/first.txt $OUT/tab.txt
 lad-g-10-19b cmd cloud/base-1225 lad-g-10-19b uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth tennis --seeds 10-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 ub-g-0-4 cmd cloud/base-1225 ub-g-0-4 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-4 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 ub-g-5-9 cmd cloud/base-1225 ub-g-5-9 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 5-9 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
