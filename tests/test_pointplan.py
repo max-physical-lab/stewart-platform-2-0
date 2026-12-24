@@ -196,6 +196,20 @@ def test_at_every_angle_a_way_onward_has_the_whole_bounds_and_no_more() -> None:
         assert np.linalg.norm(np.diff(a, axis=0), axis=1).max() / 1e-3 <= J_MAX * (1 + 1e-3), deg
 
 
+@pytest.mark.parametrize("deg", [45, 60, 75])
+def test_a_way_onward_that_turns_is_the_quickest_split_of_the_bounds(deg: int) -> None:
+    """The target's own direction is the wrong split for a point that rolls on: there is no way with it here, or one 1.5 times as long. From rest at
+    the same place the way is the shorter by the turn alone."""
+    law, way = _halfway(t=0.6)
+    here, target = way.at(0.6), 80.0 * np.array([math.cos(math.radians(deg)), math.sin(math.radians(deg))])
+    on = _tell(law, 0.6, target, here[0])
+    assert np.allclose(np.concatenate(on.at(0.0)), np.concatenate(here), atol=1e-6)
+    a_max, j_max = law.spec.plan * law.a_cap, law.spec.plan_jerk * law.w_cap
+    from_rest = plan(here[0], (0, 0), target, a_max, j_max, law.spec.plan_v)
+    assert from_rest is not None
+    assert on.duration < 1.3 * from_rest.duration
+
+
 @pytest.mark.parametrize("late", [0.005, 0.040])
 @pytest.mark.parametrize("target", [(105.0, 0.0), (74.2, 74.2)], ids=["along an axis", "at 45°"])
 @pytest.mark.parametrize("every", [0.5, 0.6])
