@@ -9,7 +9,7 @@ import time
 from host.camera import camproxy
 from host.client.api import Client
 from host.machine import espaux
-from tests.realws import emu_server, run
+from tests.realws import emu_server, rested, run
 
 TILT = [0.0, 0.0, 36.0, 5.0, -3.0, 0.0]  # x y z mm, roll pitch yaw deg
 
@@ -22,6 +22,7 @@ def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(m
     def session(url: str, machine) -> tuple:
         with Client(url, who="driver") as a, Client(url, who="watcher") as b:
             a.claim()
+            assert a.wait_for(rested(), 60.0)
             a.power("enable")
             plan = a.move(TILT, 1.0, False, 30.0)
             a.finish_move(plan, TILT, 30.0, a.frame()["t"])
