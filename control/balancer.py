@@ -221,7 +221,7 @@ class Balancer:
         ValueError where the path asks more than the plate gives (control/reference.py check: |r̈| ≤ a_cap, |r⃛| ≤ the rate bound,
         |r⁗| ≤ dw)."""
         check(path, self.a_cap, self.w_cap, self.dw)
-        self.ref, self.ref_t0, self.way = path, float(t0), None
+        self.ref, self.ref_t0, self.way, self.walked = path, float(t0), None, None
 
     def goal(self, t: float) -> np.ndarray:
         """Where the ball should be at host time t (mm, plate): the followed path's point, else the target."""
@@ -235,27 +235,29 @@ class Balancer:
         self.t = t
         self.h_prev = 0.0  # s, the step before (0: none, the first step does not move)
         self.way, self.way_t0, self.way_due = None, 0.0, True  # the planned way to the rest point (_way)
+        self.walked = None  # the way that ended last, until the next one, a path, a ball lost or a reset
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
         tilt_pose(0.0, 0.0, float(self.k), self.cone, self.c, np.empty(6))
 
     def _way(self, t: float, est: dict) -> None:
-        """A way to the rest point, where one is due (a new target, a ball (re)found) and `plan` asks for it: on from the way being walked, or from
-        where the ball is now when there is none or the ball is off it; dropped once walked."""
+        """A way to the rest point, where one is due (a new target, a ball (re)found) and `plan` asks for it: on from the way being walked or the end
+        of the one walked last (the plate may still lean to stop the ball there), or from where the ball is now when there is none, the ball is more
+        than ON_WAY_MM off it, or `onward` finds none that stays on the plate."""
         if self.way_due and self.spec.plan > 0:
             a_max, j_max = self.spec.plan * self.a_cap, self.spec.plan_jerk * self.w_cap
-            tau, on = t - self.way_t0, self.way
+            tau, on = t - self.way_t0, self.way or self.walked
             if on is not None and math.dist(est["pos"], on.at(tau)[0]) > ON_WAY_MM:
                 on = None
             # (the same target told again: the way to it goes on)
             if on is None or not np.array_equal(on.target, self.r):
                 on = on and onward(on, tau, self.r, a_max, j_max, self.spec.plan_v)
                 self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
-                self.way_t0 = t
+                self.way_t0, self.walked = t, None
         self.way_due = False
         if self.way is not None and t - self.way_t0 > self.way.duration:
-            self.way = None
+            self.way, self.walked = None, self.way
 
     def _want(self, t: float, est: dict) -> np.ndarray:
         """u, the tilt the law wants from an estimate (inside the cap's disk)."""
@@ -287,7 +289,7 @@ class Balancer:
         h = min(dt, 1 / self.omega)
         r = self.rate_at(math.hypot(self.a[0], self.a[1]), h)
         if not est["ok"]:
-            self.way, self.way_due = None, True  # (a ball found again is planned for from where it is found)
+            self.way, self.walked, self.way_due = None, None, True  # (a ball found again: from where it is found)
         u, rate = (self._want(t, est), r) if est["ok"] else (np.zeros(2), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(

@@ -11,6 +11,7 @@ from ruckig import Ruckig, RuckigError
 
 from control.balancer import ON_WAY_MM, Balancer, ControlSpec
 from control.pointplan import OUT_MM, onward, plan
+from control.reference import Path
 from host.base.tracking import RAIL_MM
 from tests.test_balancer import K_BALL, PIVOT, RATE, adversarial
 
@@ -232,6 +233,46 @@ def test_a_ball_lost_on_the_way_is_planned_for_from_where_it_is_found() -> None:
         anew = _tell(law, 0.36, target, ball)
         assert np.allclose(anew.at(0.0)[0], ball) and np.allclose(anew.at(0.0)[2], 0)
         law(0.36, {"ok": False})
+
+
+def _walked(target=(80.0, 0.0)) -> tuple[Balancer, float]:
+    """The law one tick past its way from the centre to `target`, and the time."""
+    law, way = _halfway(target)
+    t = way.duration + 0.001
+    law(t, {"ok": True, "pos": np.array(target), "vel": np.zeros(2), "bias": np.zeros(2)})
+    assert law.way is None
+    return law, t
+
+
+def test_a_target_told_once_a_way_is_walked_goes_on_from_its_end() -> None:
+    """The ball is still up to where the way's own error leaves it, and the plate leans to stop it there: that error stays the feedback's."""
+    for later in (0.01, 0.2):
+        law, t = _walked()
+        on = _tell(law, t + later, (-40.0, 60.0), (70.0, 5.0), (60.0, -20.0))
+        assert np.allclose(np.concatenate(on.at(0.0)), (80.0, 0.0, 0.0, 0.0, 0.0, 0.0), atol=1e-6)
+        assert on.at(on.duration)[0] == pytest.approx((-40.0, 60.0))
+
+
+@pytest.mark.parametrize("ends", ["a push", "the ball lost", "a path", "a reset", "a new way"])
+def test_what_ends_a_walked_way(ends: str) -> None:
+    """After each, a target is planned for from where the ball is."""
+    law, t = _walked()
+    ball = np.array([70.0, 5.0])
+    if ends == "a push":
+        ball = np.array([80.0, ON_WAY_MM + 0.5])
+    elif ends == "the ball lost":
+        law(t + 0.01, {"ok": False})
+    elif ends == "a path":
+        law.set_reference(Path("circle", 40.0, 4.0, 4.0), t)
+    elif ends == "a reset":
+        law.reset(t)
+    else:  # (one is due and none found, the ball on its target; then the ball where the walked way began, were its clock begun again)
+        law.set_target((-60.0, 0.0))
+        law(t + 0.01, {"ok": True, "pos": np.array([-60.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)})
+        assert law.way is None
+        ball = np.array([5.0, 5.0])
+    on = _tell(law, t + 0.02, (-40.0, 60.0), ball)
+    assert np.allclose(on.at(0.0)[0], ball)
 
 
 def test_the_balancer_walks_the_way_and_the_score_still_reads_the_target() -> None:
