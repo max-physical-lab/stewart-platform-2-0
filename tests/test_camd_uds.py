@@ -3,6 +3,7 @@ profile going to ball on a subscription and back to board on the last one leavin
 
 from itertools import pairwise
 import json
+import logging
 import os
 import socket
 import tempfile
@@ -11,9 +12,10 @@ import time
 
 import pytest
 
+from core.cpuuse import Cpu
 from tests.test_camd import FakeSrc, frame
 from tests.waiting import holds_within
-from vision import camd, camd_uds
+from vision import camd, camd_seconds, camd_uds
 from vision.sensor import VisionSensor
 from vision.target import Target
 
@@ -80,6 +82,58 @@ def test_subscribe_streams_frames_with_monotonic_stamps(sock):
         ts.append(msg["t"])
     assert len(ts) >= 20 and all(b >= a for a, b in pairwise(ts))
     assert d.profile == "ball"
+    rd.close()
+    s.close()
+
+
+def seconds(caplog) -> list[dict]:
+    return [r.jl_fields for r in caplog.records if getattr(r, "jl_event", None) == "ball_second"]
+
+
+def test_while_the_ball_head_is_read_the_log_says_how_the_frames_came_and_what_the_machine_gave(
+    sock, monkeypatch, caplog
+):
+    """#1971. The machine's part: readings of 0.5 s on a core, 0.4 of it on a fast one at 2.5 GHz and 0.1 at 1.5, 0.1 waiting, 2 G instructions apart."""
+    readings = iter(range(1000))
+
+    def read() -> Cpu:
+        k = next(readings)
+        return Cpu(0.5 * k, 0.4 * k, 0.1 * k, 1.15e9 * k, 1e9 * k, 2e9 * k)
+
+    monkeypatch.setattr(camd_seconds.cpuuse, "counters", lambda: read)
+    monkeypatch.setattr(camd_seconds.cpuuse, "thermal", lambda: lambda: 2)
+    monkeypatch.setattr(camd_seconds, "EVERY_S", 0.3)
+    caplog.set_level(logging.INFO, "vision.camd")
+    _, path = sock
+    s, rd = subscribe(path)
+    told, rows = 0, []
+    while len(rows) < 3:
+        told += "k" in json.loads(rd.readline())
+        rows = [r for r in seconds(caplog) if r["frames"] > 1]
+    assert sum(r["frames"] for r in rows) <= told + 20, (rows, told)
+    for r in rows:
+        assert r["fast_share"] == 0.8 and r["fast_ghz"] == 2.5 and r["slow_ghz"] == 1.5 and r["heat"] == 2, r
+        assert r["cores"] <= round(0.5 / 0.3, 2) and r["ginstr"] == pytest.approx(4 * r["cores"], abs=0.1), r
+        assert r["wait"] == pytest.approx(r["cores"] / 5, abs=0.011), r
+        assert r["gap_ms"] >= 5 and 0 < r["det_cpu_ms"] <= r["det_ms"] + 0.1 <= r["det_max_ms"] + 0.1, r
+    rd.close()
+    s.close()
+    assert holds_within(lambda: not any(t.name == "ball-seconds" for t in threading.enumerate()), 5.0)
+
+
+def test_a_second_without_a_frame_says_so_and_the_hole_shows_when_it_ends(sock, monkeypatch, caplog):
+    d, path = sock
+    monkeypatch.setattr(camd_seconds, "EVERY_S", 0.2)
+    caplog.set_level(logging.INFO, "vision.camd")
+    s, rd = subscribe(path)
+    assert holds_within(lambda: any(r["frames"] for r in seconds(caplog)))
+    go, read = threading.Event(), d.src.read
+    monkeypatch.setattr(d.src, "read", lambda *a, **k: go.wait(10) and read(*a, **k))
+    assert holds_within(lambda: seconds(caplog)[-1]["frames"] == 0)
+    assert not {"gap_ms", "det_ms"} & set(seconds(caplog)[-1])
+    go.set()
+    assert holds_within(lambda: seconds(caplog)[-1]["frames"] > 0)
+    assert max(r.get("gap_ms", 0) for r in seconds(caplog)) >= 190
     rd.close()
     s.close()
 
