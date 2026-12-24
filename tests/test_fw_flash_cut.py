@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.allowance import allowed
+
 ROOT = Path(__file__).resolve().parents[1]
 FW_ID = "0x9902286B"
 
@@ -436,6 +438,8 @@ def test_an_image_older_than_its_build_inputs_is_refused_before_anything_moves(t
     assert _calls(log) == [], _calls(log)
 
 
+@pytest.mark.needs_host("macos", "tools/fw-flash.sh reads the hub's plist with plutil")
+@allowed(premise="plutil is macOS's: this host is not darwin")
 def test_the_pin_takes_the_state_dir_from_the_hub_plist_when_the_caller_exports_none(tmp_path):
     """(#1566) without SP2_STATE_DIR the pin wrote into <deploy>/design/out; the hub's plist names the state dir it reads."""
     env, log, _ = _rig(tmp_path, 'echo "flash $*" >> LOG\n')
