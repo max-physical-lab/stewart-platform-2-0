@@ -67,6 +67,7 @@ class KFSpec:
     )
     #   level error and a steady load go there; control/balancer.py)
     bias_still: float = 0.0  # LAB: mm/s² per √s, the walk of a ball at rest (0: bias_walk always)
+    wander: float = 0.0  # LAB: mm/s² per √mm: walk² = bias_still² + wander²·|v|, no cap (0: the capped form)
     still_v: float = 60.0  # LAB: mm/s, the speed from which the walk is bias_walk whole (its variance grows with the way rolled)
     bias_max: float = 600.0  # mm/s², the most the bias may hold (the module docstring)
     roll_max: float = 400.0  # mm/s², the most resistance that is learnt (the worst ball's, hw/ballsample.py; 0: none)
@@ -156,6 +157,8 @@ class BallKF:
         s = self.spec
         if s.bias_still <= 0:
             return s.bias_walk**2
+        if s.wander > 0:
+            return s.bias_still**2 + s.wander**2 * math.hypot(x[0, 1], x[1, 1])
         part = min(1.0, math.hypot(x[0, 1], x[1, 1]) / s.still_v)
         return s.bias_still**2 + (s.bias_walk**2 - s.bias_still**2) * part
 
