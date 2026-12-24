@@ -49,7 +49,6 @@ class Request:
     )
     ctl: str = ""  # balance only: this trial's settings of the law, 'k=v,…' (control/balancer.py trial_overrides); "": the deploy's
     test: balltests.Program | None = None  # balance only: the ball test this trial plays (`secs` is then its program's)
-    asked: str | None = None  # the id its command gave: its verdict carries it (`_told`)
 
 
 @dataclass(frozen=True)
@@ -125,7 +124,6 @@ def parse(msg: dict) -> Request:
         at_of(msg.get("at"), mode),
         ctl_of(msg.get("ctl", ""), mode),
         test,
-        mid if isinstance(mid := msg.get("id"), str) else None,
     )
 
 
@@ -183,7 +181,6 @@ def start(live, page, msg: dict) -> None:
             video_s=min(
                 p.request.secs + balltests.START_S + 30.0, 600.0
             ),  # a trial is filmed: a test's start, the trial and a margin (camd ends a video at 600 s at most)
-            taken=live.recs.names(),
         )
         if p.request.record is not None
         else None
@@ -390,23 +387,18 @@ def finish_trial(
                 "message": f"trial {tr.record or tr.mode}: its evidence was not saved ({type(e).__name__}: {e})",
             }
         )
+    checks = [] if ev is None else ev.checks
     score = None if mt is None else mt.ball()["score"]
-    live._out({**_told(tr, ended, bool(ev and ev.ok), [] if ev is None else ev.checks), "score": score})
-
-
-def _told(tr, ended: str, ok: bool, checks: list) -> dict:
-    """The `trial` message, to every page (`id`: the one that the command which started the trial gave, so its sender knows it from another's)."""
     out = {
         "type": "trial",
-        "id": tr.asked,
         "stage": tr.stage,
         "mode": tr.mode,
         "ended": ended,
-        "ok": ok,
+        "ok": bool(ev and ev.ok),
         "run": tr.record,
         "checks": checks,
     }
-    return {**out, **({"ctl": tr.ctl} if tr.ctl else {})}
+    live._out({**out, **({"ctl": tr.ctl} if tr.ctl else {}), "score": score})
 
 
 def _test_told(live, tr, ended: str, test: dict) -> None:
@@ -414,8 +406,18 @@ def _test_told(live, tr, ended: str, test: dict) -> None:
     verdict = dict(test["verdict"])
     if "steps" in verdict:
         verdict["steps"] = {k: v for k, v in verdict["steps"].items() if k != "each"}
-    out = _told(tr, ended, verdict["ok"], verdict.pop("checks"))
-    live._out({**out, "test": {**verdict, "start_s": test["start_s"], "said": balljudge.said(verdict)}})
+    checks = verdict.pop("checks")
+    out = {
+        "type": "trial",
+        "stage": tr.stage,
+        "mode": tr.mode,
+        "ended": ended,
+        "ok": verdict["ok"],
+        "run": tr.record,
+        "checks": checks,
+    }
+    said = {"test": {**verdict, "start_s": test["start_s"], "said": balljudge.said(verdict)}}
+    live._out({**out, **({"ctl": tr.ctl} if tr.ctl else {}), **said})
 
 
 def refuse_second_tap(live, rec) -> None:
@@ -457,7 +459,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         live.stops.check(epoch)
         h = s.host
         secs = req.secs if req.test is None else balltests.START_S
-        tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+        tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test)
         plant = s.ready()[0]
         meter = Meter(tr, plant.home, automodes.limits(h.mode).get("cone_deg"))
         if isinstance(h.mode, Balance):

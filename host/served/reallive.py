@@ -597,8 +597,7 @@ class RealLive:
                     # playback's frames say how far into it they are
                     recording.meta["script_t0"] = mode.t0 + mode.home.T
                     recording.meta["script_T"] = mode.script.duration
-            what = "park" if isinstance(mode, realmove.Go) and mode.park else mode.label
-            why = f"a {what} took its place"
+            why = f"a {mode.label} took its place"
             self.make_way(s, why, given)
             if recording is not None:
                 realsessionrec.yield_auto(self, recording, given)

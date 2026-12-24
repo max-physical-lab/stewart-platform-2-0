@@ -15,7 +15,7 @@ import math
 import os
 import threading
 import time
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 from pathlib import Path
 from uuid import uuid4
@@ -137,18 +137,10 @@ def _legs_meta(host) -> dict:
 class ServedRecording:
     """The tap on the served machine's host while a script, a trial or a session recording runs (attach and detach under the tick's lock: host/served/rtrun.py)."""
 
-    def __init__(
-        self, name: str, label: str, meta: dict, video_s: float | None = None, taken: Collection[str] = frozenset()
-    ):
-        """`taken`: the names under way (RecordingState.names), read by the caller before the files are looked for here: a recording leaves the
-        one for the other as it is written."""
+    def __init__(self, name: str, label: str, meta: dict, video_s: float | None = None):
         if not paths.RECORD_NAME.match(name) or name in RESERVED:
             raise ValueError(
                 f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}"
-            )
-        if name in taken:
-            raise ValueError(
-                f"record name {name!r}: a recording of that name is being taken or written: choose another"
             )
         if runbundle.tape_file(name).exists() or doc_path(name).exists():
             raise ValueError(f"record name {name!r}: a recording of that name is there: choose another")

@@ -106,7 +106,3 @@ class RecordingState:
     session_rec: Any = None
     auto: Any = None  # the automatic recording's on or off (host/served/autorecord.py Switch)
     auto_retry_t: float = 0.0  # time.monotonic() before which the automatic recording is not tried again (host/served/realsessionrec.py watch)
-
-    def names(self) -> set[str]:
-        """The names of the recordings being taken or written: taken, though no file says so yet."""
-        return self.saving | {r.name for r in (self.session_rec, self.recording) if r is not None}

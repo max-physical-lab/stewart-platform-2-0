@@ -9,7 +9,8 @@ if [ "$2" = lint ]; then
 elif [ "$2" = reach ]; then
   awk -v i="$3" -v k="$4" 'NR%k==i' reach.txt | tr '\n' '\0' | xargs -0 -P4 -n1 sh probe.sh "$out" one
 elif [ "$2" = unit ]; then
-  for f in tests/test_client_runs.py tests/test_recalibrate.py tests/test_recvideo.py tests/test_run_replaced.py; do one "$out" "$f"; done
+  for f in tests/test_client_runs.py tests/test_recalibrate.py tests/test_recvideo.py tests/test_run_replaced.py tests/test_trial_finish.py; do one "$out" "$f"; done
+  git apply lockonly.patch && mkdir -p "$out/lockonly" && one "$out/lockonly" tests/test_recvideo.py; cat "$out/lockonly/summary.txt" >>"$out/summary.txt"
 else
   { uv run pytest -q --collect-only -p no:cacheprovider -m 'not timing' tests/test_probe_record_emu.py tests/test_run_replaced_emu.py | grep '::'; } | tr '\n' '\0' | xargs -0 -P4 -n1 sh probe.sh "$out" one
 fi
