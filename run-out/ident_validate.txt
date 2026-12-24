@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..x                                                                      [100%]
+----------- declared skips and xfails: 0 premises (no issue), 1 gaps -----------
+  gap #1837 [xfail] tests/test_ident_validate.py::test_the_command_passes_on_a_machine_with_a_hidden_drive: the drive fit's td jumps by 1.1 % near the solution, so the inference cannot meet its tolerance
+2 passed, 1 xfailed in 155.80s (0:02:35)

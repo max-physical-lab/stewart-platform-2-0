@@ -1,0 +1,28 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F......                                                                  [100%]
+=================================== FAILURES ===================================
+_____________________ test_no_test_skips_on_a_missing_tool _____________________
+
+    def test_no_test_skips_on_a_missing_tool() -> None:
+        """pytest.skip hides a missing tool exactly as importorskip hides a package: the test passes with nothing checked. Every test that can skip
+        or xfail carries the allowed mark (a premise or a gap), and a mark on a test that no longer skips is stale. The two sets are equal."""
+        files = [f for f in tracked(".py") if f.startswith("tests/")]
+        facts = scan(__file__, files, _facts)
+        sites = {(f, n) for f, fact in facts.items() for n in fact["sites"]}
+        declared = {(f, n) for f, fact in facts.items() for n in fact["declared"]}
+>       assert sites == declared, (
+            f"skips or xfails without allowed(premise=…) or allowed(gap=…, why=…): {sorted(sites - declared)}; "
+            f"allowed marks on tests that do not skip (stale): {sorted(declared - sites)}"
+        )
+E       AssertionError: skips or xfails without allowed(premise=…) or allowed(gap=…, why=…): [('tests/test_cpuuse.py', 'test_a_spinning_thread_was_on_a_core_for_as_long_as_it_ran_and_did_not_wait'), ('tests/test_cpuuse.py', 'test_the_heat_level_is_a_small_number')]; allowed marks on tests that do not skip (stale): []
+E       assert {('tests/test..._reads'), ...} == {('tests/test...raised'), ...}
+E         
+E         Extra items in the left set:
+E         ('tests/test_cpuuse.py', 'test_a_spinning_thread_was_on_a_core_for_as_long_as_it_ran_and_did_not_wait')
+E         ('tests/test_cpuuse.py', 'test_the_heat_level_is_a_small_number')
+E         Use -v to get more diff
+
+tests/test_skip_rules.py:121: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_skip_rules.py::test_no_test_skips_on_a_missing_tool - Asser...
+1 failed, 6 passed in 1.26s
