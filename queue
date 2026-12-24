@@ -18,6 +18,9 @@ t28g-7 cmd train-1228 t28g-7 git fetch -q origin +refs/heads/cloud/gate:refs/rem
 t28g-8 cmd train-1228 t28g-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-9 cmd train-1228 t28g-9 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
 t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work train-1228 --again /tmp/again
+cb2-lint cmd camera-beat cb2-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; SP2_LINT_KEEP_GOING=1 npm run lint > $OUT/lint.txt 2>&1; echo lint rc $?; grep -E '^(lint:|FAILED|ERROR)' $OUT/lint.txt
+cb2-mut2 cmd camera-beat-x cb2-mut2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; uv run python tools/cammut.py 0 1 vision/sensor.py vision/camd_seconds.py > $OUT/mutants.txt 2>&1; echo mut rc $?; cat $OUT/mutants.txt
+cb2-t4 cmd camera-beat cb2-t4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run bootstrap > $OUT/boot.txt 2>&1; for i in 1 2 3 4 5 6 7 8; do echo camd_uds $i; done > $OUT/list; for t in cpuuse skip_rules vision_sensor sense_ball detect_cost camd camd_wait linkstall; do echo $t 1; done >> $OUT/list; xargs -P4 -L1 sh -c '[ -f tests/test_$0.py ] || exit 0; sh tools/test-one.sh tests/test_$0.py > $OUT/$0-$1.txt 2>&1; echo rc $? $0 $1 >> $OUT/rcs.txt' < $OUT/list; sort $OUT/rcs.txt
 cbr-look cmd cloud/cbr-rule cbr-look sh -c 'PYTHONPATH=. uv run python review-scripts/cbr/probe.py look'
 cbr-judge cmd cloud/cbr-rule cbr-judge sh -c 'PYTHONPATH=. uv run python review-scripts/cbr/probe.py judge'
 cbr-mut0 cmd cloud/cbr-rule cbr-mut0 sh review-scripts/cbr/run.sh quick 0/2
