@@ -196,7 +196,8 @@ class VisionSensor:
 
     def _prior(self, t: float) -> tuple[float, float, float] | None:
         """Where the ball should be at t; None: search the whole picture. A ball the frame before had is looked for on its track however late this
-        one comes: a search costs ten times a track, so a machine slow enough to exceed a limit once would search, exceed it again, and never leave."""
+        one comes: a search costs ten times a track, so a machine slow enough to exceed a limit once would search, exceed it again, and never leave.
+        Its size is not carried on past what the next sighting may have (NEAR_D): over a long gap it has no bound, nor has the detector's work."""
         if not self.hist:
             return None
         t1, u, v, d = self.hist[-1]
@@ -205,7 +206,7 @@ class VisionSensor:
         if len(self.hist) == 2 and t1 > self.hist[0][0]:
             t0, u0, v0, d0 = self.hist[0]
             k = (t - t1) / (t1 - t0)
-            return u + k * (u - u0), v + k * (v - v0), max(d + k * (d - d0), 1.0)
+            return u + k * (u - u0), v + k * (v - v0), min(max(d + k * (d - d0), d / NEAR_D), d * NEAR_D)
         return u, v, d
 
     def _anchor(self) -> None:
