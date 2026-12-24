@@ -75,18 +75,22 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | `bench/` | 台架量測的腳本與結果（`bench/results/<日期>-<研究>/`） | [`bringup.md`](docs/bringup.md)、[`geometric-identification.md`](docs/geometric-identification.md)、[`entrypoints.md`](docs/entrypoints.md)（bench/） |
 | `firmware/` | G474 控制板韌體：C 核心（`firmware/g474/core`，模擬器與主機單元測試共用）、PlatformIO 建置、燒錄 | [`docs/hardware/controller-g474.md`](docs/hardware/controller-g474.md)、[`simulation.md`](docs/simulation.md) |
 | `deploy/` | felix 部署與常駐服務：`deploy-felix.sh`、`sp2-host.sh`、`install.sh`、launchd 模板（`launchd/`） | [`entrypoints.md`](docs/entrypoints.md) |
-| `tools/` | 建置與排程腳本：`run.sh`（重運算送 felix）、`lane.sh`、`lint.sh`（推送閘）、`test-changed.sh`、`node-test.sh` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
+| `tools/` | 建置與排程腳本：`run.sh`（重運算的送件；放哪台由 `jobdesk place` 決定）、`lane.sh`、`lint.sh`（推送閘）、`test-changed.sh`、`node-test.sh` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `tests/` | pytest（Python）與 node test（JS）；守衛與規則測試也在這裡 | [`workflow.md`](docs/workflow.md)（測試與推送閘） |
 | `typings/` | 原生模組的型別 stub（mujoco 為生成物、coal 手寫），給 basedpyright 讀；內容約數萬行，不手改 | `typings/README.md` |
 | `docs/` | 文檔：架構、機構、力學、模擬、實機、坑、硬體、過程紀錄 | 本頁〈文檔〉 |
 | `.dependency-cruiser.cjs` | 代理頁（`agent.html`）的 import 規則：不得觸及 hwc 的 ui kit 與 `web/control/ui.js`（CLAUDE.md 鐵律 6） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、`CLAUDE.md` |
 | `.dependency-cruiser.control.cjs` | 控制頁的模組圖：`web/control` 無循環、視窗資料夾互不 import（`tools/lint.sh` 的 depcruise 步驟） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、[`workflow.md`](docs/workflow.md)（推送閘） |
-| `.github/` | CI 設定：`tests.yml`（每晚 schedule：台北 02:00 在 GitHub hosted Linux 跑全套、03:30 在 felix 跑 Mac 限定的檔；另可手動 workflow_dispatch）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
+| `.github/` | CI 設定：`workflows/`（每個 workflow 的觸發與排程寫在它自己的 `on:`）、`dependabot.yml`、`codemap.toml`（地圖的 zone） | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `.gitignore` | 不進版控的生成物與本地目錄（`cad/out/`、`web/assets/`、`.venv/`、`node_modules/`、`.pio/`） | [`workflow.md`](docs/workflow.md)（生成物） |
-| `.python-version` | uv 使用的 Python 版本（3.13） | README〈快速開始〉（`uv sync`） |
+| `.gitattributes` | 生成檔的合併規則（`merge=regen`）；列出的檔與 `tools/regen.py` 的表一致（`tests/test_regen.py`） | [`workflow.md`](docs/workflow.md)（推送閘） |
+| `.git-blame-ignore-revs` | `git blame` 略過的整 repo 格式化 commit（啟用方式在檔頭） | 本身 |
+| `.jobdesk.toml` | 本 repo 對 jobdesk 的宣告：任務（`jobdesk tasks` 列出）與放置規則 | [`compute.md`](docs/compute.md) |
+| `conftest.py` | pytest 只在 jobdesk 任務內跑的閘（CLAUDE.md 規則 3） | `CLAUDE.md` |
+| `.python-version` | uv 使用的 Python 版本 | README〈快速開始〉（`uv sync`） |
 | `rust-toolchain.toml` | Rust 硬即時核心鎖定的工具鏈版本與元件（`rustfmt`、`clippy`） | `rtcore/Cargo.toml` |
-| `.basedpyright/` | basedpyright 的 baseline（`baseline.json`，目前沒有任何債） | [`workflow.md`](docs/workflow.md)（推送閘） |
-| `.claude/` | 專案層 Claude Code 設定（`launch.json`：`twin` 預覽埠 8710） | [`workflow.md`](docs/workflow.md)（伺服器、預覽） |
+| `.basedpyright/` | basedpyright 的 baseline（`baseline.json`，只准縮） | [`workflow.md`](docs/workflow.md)（推送閘） |
+| `.claude/` | 專案層 Claude Code 設定（`launch.json`：`twin` 預覽伺服器） | [`workflow.md`](docs/workflow.md)（伺服器、預覽） |
 | `knip.json` | knip 的入口清單：未使用 export 檢查的 entry 點 | [`architecture.md`](docs/architecture.md)（守衛表）、[`workflow.md`](docs/workflow.md)（推送閘） |
 | `tsconfig.json` | 前端 JS 的型別檢查設定（`checkJs`、`noEmit`） | [`workflow.md`](docs/workflow.md) |
 | `tsconfig.strict.json` | web/ 的 strict 型別閘：列出的模組必須 strict 乾淨（`tools/strict_gate_js.py`，#160） | [`workflow.md`](docs/workflow.md)（推送閘） |
