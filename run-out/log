@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+the board stream is looked at too
+    own: KILLED ['FAILED tests/test_uvc.py::test_open_source_on_macos_opens_with_none_then_sets_through_uvc'] ["E       AttributeError: 'types.SimpleNamespace' object has no attribute 'read'"]
+    mine: -
+the count of subscribers has no lock while the camera opens
+    own: KILLED ['FAILED tests/test_camd.py::test_status_names_the_commit_it_runs - subprocess....'] ["E               subprocess.CalledProcessError: Command '['git', '-C', '/tmp/tmp_dw5_y4i', 'rev-parse', '--short=12', 'HEAD']' returned non-zero exit status 128."]
+    mine: -
+the new stream has no reader
+    own: KILLED ['FAILED tests/test_camd_uds.py::test_subscribe_streams_frames_with_monotonic_stamps'] ['E       assert (0 >= 20)', 'E        +  where 0 = len([])']
+    mine: -
