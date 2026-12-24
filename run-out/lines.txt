@@ -1,0 +1,532 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+== raise rec trial: 176 lines, 78 with a broken rule
+_start:224 | Planted: planted | the lock is held
+locked:44 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:45 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:47 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:48 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:49 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:51 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:52 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:50 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:54 | Planted: planted | one's verdict: made 0 times, still on: False
+locked:55 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:56 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:323 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:324 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:325 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:326 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:327 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:328 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:329 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:331 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:332 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:333 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:334 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:337 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:338 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:339 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:58 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:59 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:61 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:62 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_start:263 | Planted: planted | the lock is held
+install_trial:471 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+install_trial:458 | Planted: planted | the lock is held
+_start:248 | Planted: planted | the lock is held
+handover:160 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its trial drives; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its trial drives; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+handover:167 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:166 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:167 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:168 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:169 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:170 | None | one's verdict: made 0 times, still on: False
+_finish:171 | None | one's verdict: made 0 times, still on: False
+_finish:172 | None | one's verdict: made 0 times, still on: False
+_finish:173 | None | one's verdict: made 0 times, still on: False
+_finish:174 | None | one's verdict: made 0 times, still on: False
+_finish:175 | None | one's verdict: made 0 times, still on: False
+_finish:176 | None | one's verdict: made 0 times, still on: False
+_keep_ball:194 | None | one's verdict: made 0 times, still on: False
+_keep_ball:195 | None | one's verdict: made 0 times, still on: False
+_keep_ball:196 | None | one's verdict: made 0 times, still on: False
+_finish:179 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:181 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:183 | None | one's verdict: made 0 times, still on: False
+_finish:184 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:188 | None | one's tape: made 0 times, still on: False
+_finish:189 | None | one's tape: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:276 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:277 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:278 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:279 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:280 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:281 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:282 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:283 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:284 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:285 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:287 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+.
+== raise auto trial: 191 lines, 73 with a broken rule
+_start:224 | Planted: planted | the lock is held
+locked:44 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:45 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:47 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:48 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:49 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:51 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:52 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:50 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:54 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:55 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:58 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:59 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:61 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:62 | Planted: planted | None's verdict: made 0 times, still on: False
+_start:263 | Planted: planted | the lock is held
+_take:125 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:127 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:129 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:129 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | Planted: planted | auto's tape: made 0 times, still on: False
+_take:133 | Planted: planted | auto's tape: made 0 times, still on: False
+yield_auto:176 | Planted: planted | auto's tape: made 0 times, still on: False
+install_trial:471 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+install_trial:458 | Planted: planted | the lock is held
+_start:248 | Planted: planted | the lock is held
+handover:160 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its trial drives; None's verdict: made 0 times, still on: False; auto's tape: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its trial drives; None's verdict: made 0 times, still on: False; auto's tape: made 0 times, still on: False
+handover:167 | None | None's verdict: made 0 times, still on: False
+_finish:166 | None | None's verdict: made 0 times, still on: False
+_finish:167 | None | None's verdict: made 0 times, still on: False
+_finish:168 | None | None's verdict: made 0 times, still on: False
+_finish:169 | None | None's verdict: made 0 times, still on: False
+_finish:170 | None | None's verdict: made 0 times, still on: False
+_finish:171 | None | None's verdict: made 0 times, still on: False
+_finish:172 | None | None's verdict: made 0 times, still on: False
+_finish:173 | None | None's verdict: made 0 times, still on: False
+_finish:174 | None | None's verdict: made 0 times, still on: False
+_finish:175 | None | None's verdict: made 0 times, still on: False
+_finish:179 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+_finish:181 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:183 | None | None's verdict: made 0 times, still on: False
+_finish:184 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its trial drives; auto's tape: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its trial drives; auto's tape: made 0 times, still on: False
+handover:167 | None | auto's tape: made 0 times, still on: False
+_save:137 | None | auto's tape: made 0 times, still on: False
+_save:139 | None | auto's tape: made 0 times, still on: False
+_save:149 | None | auto's tape: made 0 times, still on: False
+_save:150 | None | auto's tape: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:276 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:277 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:278 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:279 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:280 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:281 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:282 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:283 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:284 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:285 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:275 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+_start:287 | Planted: planted | the start was refused (Planted: planted) and its trial drives
+.
+== raise rec stream: 98 lines, 62 with a broken rule
+locked:44 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:45 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:47 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:48 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:49 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:51 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:52 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:50 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:54 | Planted: planted | one's verdict: made 0 times, still on: False
+locked:55 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:56 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:323 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:324 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:325 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:326 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:327 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:328 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:329 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:331 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:332 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:333 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:334 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:337 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:338 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:339 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:58 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:59 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:61 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:62 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+RealLive.drive:611 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+RealLive.drive:614 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+RealLive.drive:613 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+RealLive.drive:584 | Planted: planted | the lock is held
+handover:160 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its stream drives; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its stream drives; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+handover:167 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:166 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:167 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:168 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:169 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:170 | None | one's verdict: made 0 times, still on: False
+_finish:171 | None | one's verdict: made 0 times, still on: False
+_finish:172 | None | one's verdict: made 0 times, still on: False
+_finish:173 | None | one's verdict: made 0 times, still on: False
+_finish:174 | None | one's verdict: made 0 times, still on: False
+_finish:175 | None | one's verdict: made 0 times, still on: False
+_finish:176 | None | one's verdict: made 0 times, still on: False
+_keep_ball:194 | None | one's verdict: made 0 times, still on: False
+_keep_ball:195 | None | one's verdict: made 0 times, still on: False
+_keep_ball:196 | None | one's verdict: made 0 times, still on: False
+_finish:179 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:181 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:183 | None | one's verdict: made 0 times, still on: False
+_finish:184 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:188 | None | one's tape: made 0 times, still on: False
+_finish:189 | None | one's tape: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+.
+== raise auto stream: 78 lines, 41 with a broken rule
+locked:44 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:45 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:47 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:48 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:49 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:51 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:52 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:50 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:54 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:55 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:58 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:59 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:61 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:62 | Planted: planted | None's verdict: made 0 times, still on: False
+RealLive.drive:611 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+RealLive.drive:614 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+RealLive.drive:613 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+RealLive.drive:584 | Planted: planted | the lock is held
+handover:160 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its stream drives; None's verdict: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its stream drives; None's verdict: made 0 times, still on: False
+handover:167 | None | None's verdict: made 0 times, still on: False
+_finish:166 | None | None's verdict: made 0 times, still on: False
+_finish:167 | None | None's verdict: made 0 times, still on: False
+_finish:168 | None | None's verdict: made 0 times, still on: False
+_finish:169 | None | None's verdict: made 0 times, still on: False
+_finish:170 | None | None's verdict: made 0 times, still on: False
+_finish:171 | None | None's verdict: made 0 times, still on: False
+_finish:172 | None | None's verdict: made 0 times, still on: False
+_finish:173 | None | None's verdict: made 0 times, still on: False
+_finish:174 | None | None's verdict: made 0 times, still on: False
+_finish:175 | None | None's verdict: made 0 times, still on: False
+_finish:179 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+_finish:181 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:183 | None | None's verdict: made 0 times, still on: False
+_finish:184 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its stream drives
+.
+== raise rec script: 126 lines, 67 with a broken rule
+locked:44 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:45 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:47 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:48 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:49 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:51 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:52 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:50 | Planted: planted | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:54 | Planted: planted | one's verdict: made 0 times, still on: False
+locked:55 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:56 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:323 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:324 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:325 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:326 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:327 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:328 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:329 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:331 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:332 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:333 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:334 | Planted: planted | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:337 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:338 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:339 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:58 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:59 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:61 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:62 | Planted: planted | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+RealLive.drive:605 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:607 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:608 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:609 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:606 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:611 | Planted: planted | the start was refused (Planted: planted) and its script drives
+RealLive.drive:614 | Planted: planted | the start was refused (Planted: planted) and its script drives
+RealLive.drive:613 | Planted: planted | the start was refused (Planted: planted) and its script drives
+RealLive.drive:584 | Planted: planted | the lock is held
+handover:160 | Planted: planted | the start was refused (Planted: planted) and its script drives
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its script drives; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its script drives; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+handover:167 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:166 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:167 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:168 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:169 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:170 | None | one's verdict: made 0 times, still on: False
+_finish:171 | None | one's verdict: made 0 times, still on: False
+_finish:172 | None | one's verdict: made 0 times, still on: False
+_finish:173 | None | one's verdict: made 0 times, still on: False
+_finish:174 | None | one's verdict: made 0 times, still on: False
+_finish:175 | None | one's verdict: made 0 times, still on: False
+_finish:176 | None | one's verdict: made 0 times, still on: False
+_keep_ball:194 | None | one's verdict: made 0 times, still on: False
+_keep_ball:195 | None | one's verdict: made 0 times, still on: False
+_keep_ball:196 | None | one's verdict: made 0 times, still on: False
+_finish:179 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:181 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:183 | None | one's verdict: made 0 times, still on: False
+_finish:184 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:188 | None | one's tape: made 0 times, still on: False
+_finish:189 | None | one's tape: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its script drives
+.
+== raise auto script: 141 lines, 62 with a broken rule
+locked:44 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:45 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:47 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:48 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:49 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:51 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:52 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:50 | Planted: planted | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:54 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:55 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:58 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:59 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:61 | Planted: planted | None's verdict: made 0 times, still on: False
+locked:62 | Planted: planted | None's verdict: made 0 times, still on: False
+_take:125 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:127 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:129 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:129 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | Planted: planted | auto's tape: made 0 times, still on: False
+_take:133 | Planted: planted | auto's tape: made 0 times, still on: False
+yield_auto:176 | Planted: planted | auto's tape: made 0 times, still on: False
+RealLive.drive:605 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:607 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:608 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:609 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:606 | Planted: planted | the tap: sent_log on, owners []; the host's tick is still wrapped
+RealLive.drive:611 | Planted: planted | the start was refused (Planted: planted) and its script drives
+RealLive.drive:614 | Planted: planted | the start was refused (Planted: planted) and its script drives
+RealLive.drive:613 | Planted: planted | the start was refused (Planted: planted) and its script drives
+RealLive.drive:584 | Planted: planted | the lock is held
+handover:160 | Planted: planted | the start was refused (Planted: planted) and its script drives
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its script drives; None's verdict: made 0 times, still on: False; auto's tape: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its script drives; None's verdict: made 0 times, still on: False; auto's tape: made 0 times, still on: False
+handover:167 | None | None's verdict: made 0 times, still on: False
+_finish:166 | None | None's verdict: made 0 times, still on: False
+_finish:167 | None | None's verdict: made 0 times, still on: False
+_finish:168 | None | None's verdict: made 0 times, still on: False
+_finish:169 | None | None's verdict: made 0 times, still on: False
+_finish:170 | None | None's verdict: made 0 times, still on: False
+_finish:171 | None | None's verdict: made 0 times, still on: False
+_finish:172 | None | None's verdict: made 0 times, still on: False
+_finish:173 | None | None's verdict: made 0 times, still on: False
+_finish:174 | None | None's verdict: made 0 times, still on: False
+_finish:175 | None | None's verdict: made 0 times, still on: False
+_finish:179 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+_finish:181 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:183 | None | None's verdict: made 0 times, still on: False
+_finish:184 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its script drives; auto's tape: made 0 times, still on: False
+handover:166 | Planted: planted | the start was refused (Planted: planted) and its script drives; auto's tape: made 0 times, still on: False
+handover:167 | None | auto's tape: made 0 times, still on: False
+_save:137 | None | auto's tape: made 0 times, still on: False
+_save:139 | None | auto's tape: made 0 times, still on: False
+_save:149 | None | auto's tape: made 0 times, still on: False
+_save:150 | None | auto's tape: made 0 times, still on: False
+handover:165 | Planted: planted | the start was refused (Planted: planted) and its script drives
+.
+== raise rec close: 82 lines, 56 with a broken rule
+locked:44 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:45 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:47 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:48 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:49 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:51 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:52 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:50 | None | a Balance drives without its trial; one's verdict: made 0 times, still on: False
+locked:54 | None | one's verdict: made 0 times, still on: False
+locked:55 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:56 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:323 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:324 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:325 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:326 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:327 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:328 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:329 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:331 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:332 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:333 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:334 | None | the tap: sent_log on, owners []; one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:337 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:338 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+ServedRecording.detach:339 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:58 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:59 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:61 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+locked:62 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_close_run:145 | None | the lock is held
+_close_run:147 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_close_run:148 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:166 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:167 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:168 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:169 | None | one's verdict: made 0 times, still on: False; one's tape: made 0 times, still on: False
+_finish:170 | None | one's verdict: made 0 times, still on: False
+_finish:171 | None | one's verdict: made 0 times, still on: False
+_finish:172 | None | one's verdict: made 0 times, still on: False
+_finish:173 | None | one's verdict: made 0 times, still on: False
+_finish:174 | None | one's verdict: made 0 times, still on: False
+_finish:175 | None | one's verdict: made 0 times, still on: False
+_finish:176 | None | one's verdict: made 0 times, still on: False
+_keep_ball:194 | None | one's verdict: made 0 times, still on: False
+_keep_ball:195 | None | one's verdict: made 0 times, still on: False
+_keep_ball:196 | None | one's verdict: made 0 times, still on: False
+_finish:179 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:181 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:183 | None | one's verdict: made 0 times, still on: False
+_finish:184 | None | one's verdict: made 0 times, still on: False
+_finish:182 | None | one's verdict: made 0 times, still on: False
+_finish:180 | None | one's verdict: made 0 times, still on: False
+_finish:188 | None | one's tape: made 0 times, still on: False
+_finish:189 | None | one's tape: made 0 times, still on: False
+.
+== raise auto close: 87 lines, 58 with a broken rule
+_take:125 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:127 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:129 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:128 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:129 | None | the tap: sent_log on, owners []; the host's tick is still wrapped; auto's tape: made 0 times, still on: False
+_take:130 | None | the tap: sent_log on, owners []; the host's tick is still wrapped
+ServedRecording.detach:323 | None | the tap: sent_log on, owners []; the host's tick is still wrapped
+ServedRecording.detach:324 | None | the tap: sent_log on, owners []; the host's tick is still wrapped
+ServedRecording.detach:325 | None | the tap: sent_log on, owners []; the host's tick is still wrapped
+ServedRecording.detach:326 | None | the tap: sent_log on, owners []
+ServedRecording.detach:327 | None | the tap: sent_log on, owners []
+ServedRecording.detach:329 | None | the tap: sent_log on, owners []
+ServedRecording.detach:331 | None | the tap: sent_log on, owners []
+ServedRecording.detach:332 | None | the tap: sent_log on, owners []
+ServedRecording.detach:333 | None | the tap: sent_log on, owners []
+ServedRecording.detach:334 | None | the tap: sent_log on, owners []
+_take:128 | None | auto's tape: made 0 times, still on: False
+_take:133 | None | auto's tape: made 0 times, still on: False
+_save:137 | None | auto's tape: made 0 times, still on: False
+_save:139 | None | auto's tape: made 0 times, still on: False
+_save:149 | None | auto's tape: made 0 times, still on: False
+_save:150 | None | auto's tape: made 0 times, still on: False
+locked:44 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:45 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:47 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:48 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:49 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:51 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:52 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:50 | None | a Balance drives without its trial; None's verdict: made 0 times, still on: False
+locked:54 | None | None's verdict: made 0 times, still on: False
+locked:55 | None | None's verdict: made 0 times, still on: False
+locked:58 | None | None's verdict: made 0 times, still on: False
+locked:59 | None | None's verdict: made 0 times, still on: False
+locked:61 | None | None's verdict: made 0 times, still on: False
+locked:62 | None | None's verdict: made 0 times, still on: False
+_close_run:145 | None | the lock is held
+_close_run:147 | None | None's verdict: made 0 times, still on: False
+_close_run:148 | None | None's verdict: made 0 times, still on: False
+_finish:166 | None | None's verdict: made 0 times, still on: False
+_finish:167 | None | None's verdict: made 0 times, still on: False
+_finish:168 | None | None's verdict: made 0 times, still on: False
+_finish:169 | None | None's verdict: made 0 times, still on: False
+_finish:170 | None | None's verdict: made 0 times, still on: False
+_finish:171 | None | None's verdict: made 0 times, still on: False
+_finish:172 | None | None's verdict: made 0 times, still on: False
+_finish:173 | None | None's verdict: made 0 times, still on: False
+_finish:174 | None | None's verdict: made 0 times, still on: False
+_finish:175 | None | None's verdict: made 0 times, still on: False
+_finish:179 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+_finish:181 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:183 | None | None's verdict: made 0 times, still on: False
+_finish:184 | None | None's verdict: made 0 times, still on: False
+_finish:182 | None | None's verdict: made 0 times, still on: False
+_finish:180 | None | None's verdict: made 0 times, still on: False
+.
+== stop rec trial: 176 lines, 0 with a broken rule
+.
+== stop auto trial: 191 lines, 0 with a broken rule
+.
+== stop rec stream: 98 lines, 0 with a broken rule
+.
+== stop auto stream: 78 lines, 0 with a broken rule
+.
+== stop rec script: 126 lines, 0 with a broken rule
+.
+== stop auto script: 141 lines, 0 with a broken rule
+.
+== verdict raises, rec: refused: None; ends [('one', 'tape', 'a balance trial took its place')]; now on: two, mode namespace(label='balance')
+
+== verdict raises, auto: refused: None; ends [('auto', 'tape', 'yielded')]; now on: two, mode namespace(label='balance')
+.
+15 passed in 28.71s
