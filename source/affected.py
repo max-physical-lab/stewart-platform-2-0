@@ -20,6 +20,8 @@ run); --depth 1 is the direct set, --depth -1 lists the whole reach.
 What changed: `git diff <base>` (the working tree too) + untracked files + the
 build products (web/assets, cad/out: gitignored) whose content changed since
 the last passing run here (sp2-products JSON (generated in .pytest_cache/)) + paths given.
+What a module compiles or launches from sources it never names (BUILDS: sp2-daemon, the G474 core) counts as that module: a change to the Rust or the C
+is a change of the modules a test opens an emulated machine through.
 tests/conftest.py: the tests that take a fixture it changed (source/conftestdiff.py); a hook, an autouse fixture or its
 module-level code, every test (and every test when it is named as a path). A deleted file selects where it was imported or named.
 pyproject.toml and uv.lock are read for what changed in them (source/depchange.py): a dependency the lock added, removed or
@@ -59,6 +61,23 @@ from .repoindex import PKG, Index
 GLOBAL = ("tests/conftest.py",)  # pyproject.toml and uv.lock: source/depchange.py
 PRODUCTS = ("web/assets", "cad/out")
 DEPTH = 2  # the changed test files, the ones that import or name a changed file, and the ones that import those (a shared module's dependents)
+BUILT = "built:"  # a pseudo path, as PKG: what a module compiles or launches, by its name in BUILDS
+# name -> (the sources it is made of, the modules a test runs it through). The daemon's sources outside rtcore/ are in RTCORE_INPUTS. Rust's
+# integration tests and test data are in no binary, nor are the C core's unit tests (test/ut_*.c: make -C firmware/g474 test).
+RTCORE_INPUTS = "deploy/rtcore-inputs.txt"
+BUILDS = {
+    "sp2-daemon": (
+        re.compile(r"rtcore/(?!(.*/)?(tests|testdata)/).*"),
+        ("tests/realws.py", "tests/emufix.py", "tests/rtstub.py", "tests/test_rtclient_e2e.py", "host/emu/process.py"),
+    ),
+    "g474-core": (
+        re.compile(r"firmware/(common/.*|g474/(core/.*|test/(sim_.*\.c|.*\.h)|Makefile))"),
+        ("tests/realws.py", "tests/emufix.py")
+        + tuple(f"host/emu/{m}.py" for m in ("process", "emulator", "board", "world", "cmachine", "lib"))
+        # the simulator runs the core in its own process
+        + ("host/session/siminproc.py", "host/session/simulate.py", "host/session/simtrial.py", "ident/sim.py"),
+    ),
+}
 HEAVY = {"plant/plant.py", "host/rules/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes
 C_UNITS = "firmware/g474/"  # the G474 core's C unit tests (make -C firmware/g474 test): every file under it
 STAMP = ROOT / ".pytest_cache" / "sp2-products.json"
@@ -98,6 +117,14 @@ def _text(f: str) -> str | None:
         return None  # deleted, or binary
 
 
+def builds(touched: set[str]) -> set[str]:
+    """What of BUILDS a change to these files makes anew (`BUILT` + name)."""
+    listed = (_text(RTCORE_INPUTS) or "").splitlines()
+    outside = {line for line in listed if line and not line.startswith("#")} | {RTCORE_INPUTS}
+    out = {BUILT + name for name, (made_of, _) in BUILDS.items() if any(made_of.fullmatch(f) for f in touched)}
+    return out | ({BUILT + "sp2-daemon"} if touched & outside else set())
+
+
 def edges(f: str, ix: Index, tree: ast.Module | None = None) -> set[str]:
     """The repo files f reads directly: imports and named files (.py), ES imports (.js/.mjs). `tree`: f's parse, when the caller has it."""
     text = _text(f)
@@ -114,6 +141,7 @@ def edges(f: str, ix: Index, tree: ast.Module | None = None) -> set[str]:
             while todo:
                 todo.extend(edges(g := todo.pop(), ix) - out)
                 out.add(g)
+        out |= {BUILT + name for name, (_, through) in BUILDS.items() if f in through}
         return out - {f}
     if f.endswith(JS):
         here = PurePosixPath(f).parent
@@ -156,8 +184,8 @@ def declared(tree: ast.Module) -> tuple[str, ...]:
 
 def deps(test: str, tree: ast.Module, ix: Index, fx: dict[str, set[str]], memo: dict[str, set[str]]) -> dict[str, int]:
     """Every repo file `test` reaches -> its distance (the test 0, what it imports or names 1, …;
-    a fixture's reads count as the test's own). A third-party package (`PKG` + name) counts as the module that imports it:
-    when the package changes, that module did. `tree`: the test's parse."""
+    a fixture's reads count as the test's own). A third-party package (`PKG` + name) counts as the module that imports it, a
+    build (`BUILT` + name) as the module it is run through: when it changes, that module did. `tree`: the test's parse."""
     names = _names(tree)
     dist, ring, d = {test: 0}, edges(test, ix, tree).union(*(fx[n] for n in names if n in fx)) - {test}, 1
     while ring:
@@ -169,7 +197,7 @@ def deps(test: str, tree: ast.Module, ix: Index, fx: dict[str, set[str]], memo: 
                 memo[f] = edges(f, ix)
             nxt |= memo[f]
         ring, d = nxt - dist.keys(), d + 1
-    return {f: d - f.startswith(PKG) for f, d in dist.items()}
+    return {f: d - f.startswith((PKG, BUILT)) for f, d in dist.items()}
 
 
 def _hash(f: str) -> str:
@@ -279,7 +307,9 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     every, takes = _global_reach(base, now, gone, extra, why)
     if every:
         return tests
-    touched, fx, memo, out, deeper, smoke = now | gone, fixtures(ix), {}, [], 0, []
+    touched = now | gone
+    touched |= builds(touched)
+    fx, memo, out, deeper, smoke = fixtures(ix), {}, [], 0, []
     if touched & set(DEPFILES):
         every, added, smoke = _dep_impact(base, touched, tests, why)
         if every:
