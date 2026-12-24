@@ -1,0 +1,64 @@
+........F
+=================================== FAILURES ===================================
+_ test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0] _
+
+hub = <tests.test_camera_replaced.Hub object at 0x7f31c4e4ea50>, seed = 0
+
+    @pytest.mark.parametrize("seed", range(4))
+    def test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once(hub, seed):  # noqa: F811
+        r, live, watching = random.Random(seed), hub.live, threading.Event()
+    
+        def watch():  # (a second watchdog's worth of passes, on a thread of its own as the hub's is)
+            while not watching.is_set():
+                realhold.watch(live)
+    
+        def breaks():
+            rng = random.Random(100 + seed)
+            while not watching.is_set():
+                time.sleep(rng.uniform(0, 0.15))
+                hub.camd.drop()
+    
+        others = [threading.Thread(target=f, daemon=True) for f in (watch, breaks)]
+        for t in others:
+            t.start()
+        hub.patch.setattr(automodes, "build", lambda ctx, kind, way: Balancing())
+        started, refused, k, end = [], Counter(), 0, time.monotonic() + 20.0
+        while time.monotonic() < end:
+            k += 1
+            what = r.random()
+            if what < 0.7:
+                name = f"t{k}"
+                hub.patch.setattr(realmodes, "plan", lambda snap, msg, name=name: Plan(Request("balance", 60.0, 0.25, name, "home"), "S1", 0.25))
+                try:
+                    realmodes.start(live, 1, {"type": "mode", "mode": "balance"})
+                    started.append(name)
+                except ValueError as e:
+                    refused[str(e).split(": ", 1)[-1]] += 1
+            elif what < 0.85:
+                zerogate.drive_gate(live)  # (a stream's command asks it first; the install's own look leans on that answer)
+                live.drive(1, _stream())
+            else:
+                live.hold(stopped=True)
+            time.sleep(r.uniform(0, 0.02))
+        watching.set()
+        for t in others:
+            t.join(5.0)
+        live.hold(stopped=True)
+        ends = _ends(hub)
+        print(f"train seed {seed}: {len(started)} started, ended {dict(Counter(w.split(':')[0] for _, w in ends))}, refused {dict(refused)}, opened {hub.camd.opened}")
+        assert Counter(n for n, _ in ends) == Counter(started)
+>       assert Counter(n for n, what, _ in hub.ends if what == "tape") == Counter(started)
+E       AssertionError: assert Counter({'t2'...1, 't564': 1}) == Counter({'t2'...1, 't566': 1})
+E         
+E         Omitting 328 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'t566': 1}
+E         Use -v to get more diff
+
+tests/test_camera_train.py:194: AssertionError
+----------------------------- Captured stdout call -----------------------------
+train seed 0: 329 started, ended {'the camera stopped': 124, 'a stream took its place': 47, 'stopped': 35, 'a balance trial took its place': 123}, refused {'camera: camd closed the socket: the trial is not run': 50, 'camera: RuntimeError: camd refused the subscription: {}: the trial is not run': 5}, opened 226
+=========================== short test summary info ============================
+FAILED tests/test_camera_train.py::test_any_order_of_starts_over_starts_streams_stops_and_breaks_ends_each_trial_once[0]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 8 passed, 8 deselected in 22.69s
