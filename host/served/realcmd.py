@@ -88,9 +88,9 @@ def _device(live, msg, v) -> str | None:
     return None
 
 
-def refused(msg, why: str, page) -> dict:
-    """A refused command's answer to its page (re its type: the page routes by it)."""
-    return verbs.refusal(msg, why, page, "real")
+def refused(msg, why: str, page, code: str | None = None) -> dict:
+    """A refused command's answer to its page (re its type: the page routes by it; `code`: the refusal's own, host/base/refused.py)."""
+    return verbs.refusal(msg, why, page, "real", code)
 
 
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
