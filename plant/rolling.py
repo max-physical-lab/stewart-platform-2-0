@@ -1,19 +1,18 @@
-"""The ball's rolling resistance on the plate: it sticks until pushed harder than its breakaway resistance, then rolls against its
-kinetic one. An elasto-plastic bristle (Dahl; Dupont et al., IEEE TAC 47, 787 (2002)) on the ball's center in the plate's frame, a
-force on the ball added every mj_step; its reaction is not put on the plate (≤ N·f_s, 0.025 N for tennis). Shared by the kernel (plant/multirate.py physics) and the Python plant step (plant/plant.py
+"""The ball's rolling resistance on the plate: it rolls against its kinetic one, and the longer it has lain at rest, the harder it must be
+pushed to roll again. An elasto-plastic bristle (Dahl; Dupont et al., IEEE TAC 47, 787 (2002)) on the ball's center in the plate's frame, a
+force on the ball added every mj_step; its reaction is not put on the plate (≤ N·f_s, 0.07 N for tennis). Shared by the kernel (plant/multirate.py physics) and the Python plant step (plant/plant.py
 step_py): one code.
 
 Why not MuJoCo's rolling friction: it has one coefficient (no breakaway above the kinetic one), and its soft row creeps under a held
 load: a ball resting below the threshold rolls on at 6-26 mm/s (this ball's contact, elliptic cone, 2026-12-13), where the real one
 stays put for tens of seconds. The ball geom's own rolling coefficient is 0 (plant/ballbody.py).
 
-The law. The ball is tied to an anchor on the plate by a spring K = m(1+k)·W² (a center force F moves a rolling ball at F/(m(1+k))).
-  stuck:   F = −K·δ − C·v (critically damped), |F| ≤ N·f_s; the spring's own force past N·f_s breaks it loose (the anchor jumps to
-           δ = N·f_k/K, the slide's deflection).
-  sliding: the anchor is dragged so that |δ| ≤ N·f_k/K, F = −K·δ. The ball sticks again where the spring goes slack (it stopped or
-           turned back) below V_STICK.
+The law. The ball is tied to an anchor on the plate by a spring K = m(1+k)·W² (a center force F moves a rolling ball at F/(m(1+k))),
+critically damped: F = −K·δ − C·v, |F| ≤ N·f. The spring's own force past N·f breaks the ball loose: the anchor is dragged after it at
+δ = N·f_k/K, and f = f_k while it rolls. A ball that stops holds at first as it rolled, then harder with the logarithm of the time T it has
+lain (contact aging, as dry friction's): f = f_k + (f_s − f_k)·log10(1 + T/AGE_S)/AGE_DECADES, at most f_s, which a ball laid on the plate has.
 δ: the ball's center from the anchor (plate frame, in the plate's plane), v: its velocity in that frame. N = m·|g·n| (the quasi-static
-load: the plate's own acceleration is not in it). f = roll/r, the resistance as a slope: the ball holds on a tilt up to atan(f_s)
+load: the plate's own acceleration is not in it). f = roll/r, the resistance as a slope: the ball holds on a tilt up to atan(f)
 and, rolling, decelerates by g·f_k·cosθ/(1+k) (hw/ball.py `roll`, `roll_s`). Off the plate (flying, past the rim) nothing acts and
 the anchor is forgotten. State: `hits[STATE:NH]`, kept through snapshot/restore; cleared with the rest of the ball's contact state
 (plant/ballworld.py unpark, park).
@@ -34,22 +33,20 @@ fresh(__file__)
 
 W = 100.0  # rad/s: the bristle's natural frequency (W·dt ≤ 0.05); the breakaway deflection is f_s·g/((1+k)·W²), tens of µm
 # (W = 10, 2.6 mm of give, fits the open-loop replays better but parked a closed-loop balance 14 mm off target, REAL 0.2 mm: #644)
-V_STICK = 0.010  # m/s: a ball whose spring went slack below this is stuck again
+V_LAID = 0.010  # m/s: a ball that touches the plate slower than this was laid on it, and has lain
+# s, and the powers of ten of it that make f_s: 279 rests of the REAL tennis ball (docs/simulation.md)
+AGE_S, AGE_DECADES = 0.036, 4.1
+LAID = AGE_S * 10**AGE_DECADES  # s: the age of a ball that holds at f_s
 TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it) rests on it
 PQADR = 6  # HB slot: the plate's free joint's qpos address (plant/impact.py)
-STATE, AX, AY, NH = (
-    12,
-    13,
-    14,
-    15,
-)  # hits slots after plant/impact.py's: 0 off the plate, 1 stuck, 2 sliding; the anchor (m)
+# hits slots after plant/impact.py's: 1 on the plate, else 0; the anchor (m); s it has lain
+STATE, AX, AY, AGE, NH = 12, 13, 14, 15, 16
 FS, FK, KI, NB = 21, 22, 17, 23  # B slots: the breakaway and the kinetic slope (roll/r); KI: plant/impact.py's k
-STUCK, SLIDING = 1.0, 2.0
 
 
 @numba.njit(cache=True)
-def apply(hits, qpos, qvel, B, HB, grav, xfrc):
-    """Before an mj_step: the ball's rolling resistance added to xfrc (the ball body's force, world; (nbody, 6)) and the
+def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
+    """Before an mj_step of `dt` s: the ball's rolling resistance added to xfrc (the ball body's force, world; (nbody, 6)) and the
     anchor moved on."""
     o, a, q, pa = HB[DOF], HB[QADR], HB[PDOF], HB[PQADR]
     r = 0.5 * (B[RP] - B[RIN])
@@ -73,29 +70,25 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc):
     vx, vy = R00 * u0 + R10 * u1 + R20 * u2, R01 * u0 + R11 * u1 + R21 * u2
     speed = math.sqrt(vx * vx + vy * vy)
     if hits[STATE] == 0.0:
-        hits[STATE], hits[AX], hits[AY] = STUCK if speed < V_STICK else SLIDING, x, y
+        hits[STATE], hits[AX], hits[AY], hits[AGE] = 1.0, x, y, LAID if speed < V_LAID else 0.0
     m = B[MASS]
-    K = m * (1.0 + B[KI]) * W * W
+    K, C = m * (1.0 + B[KI]) * W * W, 2.0 * m * (1.0 + B[KI]) * W
     N = m * abs(grav[0] * R02 + grav[1] * R12 + grav[2] * R22)
-    lim_s, lim_k = N * B[FS], N * B[FK]
+    aged = min(1.0, math.log10(1.0 + hits[AGE] / AGE_S) / AGE_DECADES)
+    lim = N * (B[FK] + (B[FS] - B[FK]) * aged)
     ex, ey = x - hits[AX], y - hits[AY]
     stretch = K * math.sqrt(ex * ex + ey * ey)
-    if hits[STATE] == STUCK and stretch > lim_s:
-        hits[STATE] = SLIDING
-    if hits[STATE] == SLIDING:
-        if stretch < 0.999 * lim_k and speed < V_STICK:
-            hits[STATE] = STUCK
-        elif stretch > lim_k:
-            s = lim_k / stretch
-            ex, ey = ex * s, ey * s
-            hits[AX], hits[AY] = x - ex, y - ey
-    fx, fy = -K * ex, -K * ey
-    if hits[STATE] == STUCK:
-        C = 2.0 * m * (1.0 + B[KI]) * W
-        fx, fy = fx - C * vx, fy - C * vy
-        mag = math.sqrt(fx * fx + fy * fy)
-        if mag > lim_s:
-            fx, fy = fx * lim_s / mag, fy * lim_s / mag
+    if stretch > lim:
+        lim = N * B[FK]
+        s = lim / stretch
+        ex, ey = ex * s, ey * s
+        hits[AX], hits[AY], hits[AGE] = x - ex, y - ey, 0.0
+    else:
+        hits[AGE] += dt
+    fx, fy = -K * ex - C * vx, -K * ey - C * vy
+    mag = math.sqrt(fx * fx + fy * fy)
+    if mag > lim:
+        fx, fy = fx * lim / mag, fy * lim / mag
     b = HB[BODY]
     xfrc[b, 0] += R00 * fx + R01 * fy
     xfrc[b, 1] += R10 * fx + R11 * fy
@@ -103,9 +96,9 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc):
 
 
 @numba.njit(cache=True)
-def substep(j, hits, qpos, qvel, B, HB, push, fb, grav, xfrc):
-    """The ball's force for sub-step j: the air anew after the first (the first's is hit.before's), then `apply`."""
+def substep(j, hits, qpos, qvel, B, HB, push, fb, grav, xfrc, dt):
+    """The ball's force for sub-step j, `dt` s long: the air anew after the first (the first's is hit.before's), then `apply`."""
     if j:
         hit.sub_air(hits, qpos, qvel, B, HB, push, fb[6:])
         xfrc[HB[BODY], 0], xfrc[HB[BODY], 1], xfrc[HB[BODY], 2] = fb[6], fb[7], fb[8]
-    apply(hits, qpos, qvel, B, HB, grav, xfrc)
+    apply(hits, qpos, qvel, B, HB, grav, xfrc, dt)

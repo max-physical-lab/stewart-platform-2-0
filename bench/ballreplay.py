@@ -120,10 +120,19 @@ class Scene:
         self.B[rolling.KI], self.B[rolling.FS], self.B[rolling.FK] = ball.k, ball.breakaway / self.r, ball.roll / self.r
 
     def run(
-        self, d: dict, t0: float, ts: np.ndarray, p0: np.ndarray, v0: np.ndarray, level: tuple[float, float], law: str
+        self,
+        d: dict,
+        t0: float,
+        ts: np.ndarray,
+        p0: np.ndarray,
+        v0: np.ndarray,
+        level: tuple[float, float],
+        law: str,
+        laid: bool = False,
     ) -> np.ndarray:
         """The ball's (x, y) on the plate (mm) at the times `ts` (≥ t0), from p0 at v0 (plate frame, mm, mm/s) at t0.
-        law: "new" (plant/rolling.py) or "old" (MuJoCo's rolling friction)."""
+        law: "new" (plant/rolling.py) or "old" (MuJoCo's rolling friction). laid: the ball has lain there, else it has just
+        stopped or rolls."""
         m, dd, a, o, pa, po = self.m, self.d, self.a, self.o, self.pa, self.po
         pose = CubicSpline(d["pt"], d["pose"])
         lx, ly = np.radians(level)
@@ -151,18 +160,16 @@ class Scene:
         dd.qpos[a : a + 3], dd.qpos[a + 3 : a + 7] = X + R.apply(local), [1, 0, 0, 0]
         dd.qvel[o : o + 3] = dd.qvel[po : po + 3] + np.cross(w, R.apply(local)) + rel
         dd.qvel[o + 3 : o + 6] = w + np.cross(n, rel) / self.r  # rolling on the plate
-        if law == "new" and not np.any(
-            v0
-        ):  # a rest: its spring already carries gravity's pull along the plate (static equilibrium)
-            e = R.inv().apply(m.opt.gravity)[:2] / ((1 + self.ball.k) * rolling.W**2)
-            hits[rolling.STATE] = rolling.STUCK
+        if law == "new":  # (at rest its spring already carries gravity's pull along the plate: static equilibrium)
+            e = 0.0 if np.any(v0) else R.inv().apply(m.opt.gravity)[:2] / ((1 + self.ball.k) * rolling.W**2)
+            hits[rolling.STATE], hits[rolling.AGE] = 1.0, rolling.LAID if laid else 0.0
             hits[rolling.AX], hits[rolling.AY] = local[:2] - e
         b, out, t, k = self.m.body("ball").id, np.zeros((len(ts), 2)), t0, 0
         while k < len(ts):
             X, R = set_plate(t)
             dd.xfrc_applied[b] = 0
             if law == "new":
-                rolling.apply(hits, dd.qpos, dd.qvel, self.B, self.HB, m.opt.gravity, dd.xfrc_applied)
+                rolling.apply(hits, dd.qpos, dd.qvel, self.B, self.HB, m.opt.gravity, dd.xfrc_applied, H)
             while k < len(ts) and ts[k] <= t + H / 2:
                 out[k] = R.inv().apply(dd.qpos[a : a + 3] - X)[:2] / MM
                 k += 1
@@ -202,7 +209,7 @@ def holds(scene: Scene, d: dict, level, law: str) -> list[dict]:
     for i, j in spans(t, speed < STILL, STILL_S, math.inf):
         rest = np.median(xy[i : j + 1], axis=0)
         end = int(np.searchsorted(t, t[j] + 0.5))
-        sim = scene.run(d, t[i], t[i:end], rest, np.zeros(2), level, law)
+        sim = scene.run(d, t[i], t[i:end], rest, np.zeros(2), level, law, laid=i == 0)  # (the tape begins with it)
         real_left = first_left(t[i:end], xy[i:end], rest)
         out.append(
             {
