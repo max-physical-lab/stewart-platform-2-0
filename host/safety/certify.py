@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import atexit
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -51,7 +53,7 @@ def at(stage: str, fraction: float) -> tuple[str, int]:
 @dataclass
 class Watch:
     """A certification a command waits for, said in the frames (`certifying`, host/served/realframe.py). `about` is what is certified:
-    {kind: move|script|record|balance, name, …} plus the keys the page reads (a move's `move` and `mode`, a balance's `mode`). A certification
+    {kind: move|script|record|balance|stream, name, …} plus the keys the page reads (a move's `move` and `mode`, a balance's `mode`). A certification
     is one or more worker calls (a script: its check, then its way home), one at a time; `begin(share)` starts a call and `attach` hands its
     future over; `stage` is the worker's own name for what the call does, or why it has not started.
 
@@ -124,12 +126,36 @@ class Watch:
                 self.worker.cancel(self.future)
                 restart_after_grace(self.worker, self.future)
 
+    def check(self) -> None:
+        """ValueError once it was cancelled: nothing is installed of what it was for."""
+        if self.stopped:
+            raise ValueError(f"not run: {self.why}")
+
     def state(self) -> dict[str, object]:
         """What is certified, and its stage: the walk's own, or until it reports one, why it has not started."""
         with self._lock:
             future, at = self.future, dict(self.at)
         waits = self.worker.waiting(future) if self.worker is not None and future is not None and not at else None
         return {**self.about, **({"stage": waits} if waits else at)}
+
+
+class Starting(Protocol):
+    """The hub a start runs on (host/served/reallive.py RealLive): `planning`, the start under way."""
+
+    planning: Watch | None
+
+
+@contextmanager
+def certifying(live: Starting, watch: Watch) -> Iterator[None]:
+    """`watch` is the session's `planning` within: what the frames say as `certifying`, and what a Stop, a `mode idle` or a Release cancels. A start is
+    in it from before its first wait (for the setpoint to stand: host/served/realsession.py wait_still) until its drive has returned: a Stop in
+    the gap before the install cancels it too (host/served/realscripts.py stop)."""
+    live.planning = watch
+    try:
+        yield
+    finally:
+        if live.planning is watch:  # (the idle park's Go starts on a thread of its own: not another start's)
+            live.planning = None
 
 
 PLANNERS: dict[str, Planner] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
