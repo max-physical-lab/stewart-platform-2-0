@@ -510,6 +510,8 @@ def main(argv=None) -> None:
     import os as _os  # LAB
     play = _os.environ.get("LAB_PLAY", "").split(",")  # LAB: deg of play of every drive[,load: the side by the gearbox's own torque, not by the pose]
     if play[0]:
+        import numpy as np  # LAB
+
         lash = np.full(6, np.radians(float(play[0])))
     jsonlog.event(
         logging.getLogger(__name__),
