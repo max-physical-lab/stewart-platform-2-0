@@ -328,11 +328,24 @@ async def _auto_yields(cl, live) -> tuple[str, str]:
     return third, live.recs.session_rec.name
 
 
-def _no_tick_between(tmp_path, live, pairs) -> None:
-    """One tap handed on under one lock: the next tick, neither lost nor held twice."""
+def _ticks_that_come(live) -> list[float]:
+    """Every tick the daemon's tape brings from now on, host s, recorded or not."""
+    machine, came = live.session.machine, []
+    on_tape = machine.on_tape_cb
+
+    def seen(samples) -> None:
+        came.extend(machine.host_time(s.link_s) for s in samples)
+        on_tape(samples)
+
+    machine.on_tape_cb = seen
+    return came
+
+
+def _no_tick_between(tmp_path, came: list[float], pairs) -> None:
+    """One tap handed on in one switch: the two tapes hold every tick that `came` from the first's start to the second's end, each once."""
     robot = robotjson.robot_of(realrecord_rig())
-    period = 1.0 / live.session.runner.rate
     loop = {n: hwcrun.read(tmp_path / "runs" / f"{n}.json", robot)["meta"]["loop"] for pair in pairs for n in pair}
+    every = np.array(came)
     for a, b in pairs:
         ta, tb = _ticks(tmp_path, a), _ticks(tmp_path, b)
         assert len(ta) == loop[a]["ticks"] and loop[a]["skipped"] is None, (
@@ -340,10 +353,10 @@ def _no_tick_between(tmp_path, live, pairs) -> None:
             len(ta),
             loop[a],
         )  # every tick of its span is in its tape (skipped None: #1725, the daemon counts none)
-        # the gap is one period, and the hand-over's lock can make that tick late (b's lateness says by how much): a tick held twice
-        # would give 0, one lost a second period (measured: 1.85 ms at the roll, 1.25 at the yield; 800 Hz, its first tick 0.6 ms late)
-        gap = tb[0] - ta[-1]
-        assert 0 < gap <= period + loop[b]["max_ms"] / 1e3 + 1e-4, (a, b, gap, period, loop[b])
+        held = np.concatenate([ta, tb])
+        span = every[(every >= held[0] - 1e-6) & (every <= held[-1] + 1e-6)]  # (a tape keeps its times to the ns)
+        assert len(span) == len(held), (a, b, len(span), len(ta), len(tb))
+        assert np.allclose(span, held, rtol=0, atol=1e-6), (a, b)
 
 
 @pytest.mark.usefixtures("patient_emulator")
@@ -362,6 +375,7 @@ def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recordi
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)
+                came = _ticks_that_come(live)
                 still, first, second = await _auto_rolls(cl, live, monkeypatch)
                 third, fourth = await _auto_yields(cl, live)
                 await off_loop(cl.power, "release", 30.0)
@@ -379,7 +393,7 @@ def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recordi
                 ]  # the routine run's own
             finally:
                 await off_loop(cl.close)
-        _no_tick_between(tmp_path, live, ((first, second), (second, script)))
+        _no_tick_between(tmp_path, came, ((first, second), (second, script)))
         doc = hwcrun.read(tmp_path / "runs" / f"{second}.json", robotjson.robot_of(realrecord_rig()))
         assert doc["meta"]["kind"] == "session" and doc["meta"]["auto"] is True
         kinds = [e["kind"] for e in doc["meta"]["events"]]

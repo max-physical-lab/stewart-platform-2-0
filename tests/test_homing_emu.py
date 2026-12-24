@@ -73,7 +73,7 @@ def test_internal_teardown_reports_errors_without_saving(monkeypatch):
     out, saved = [], []
     monkeypatch.setattr(realsessionrec.runfiles, "save_soon", lambda *args: saved.append(args))
 
-    def fail():
+    def fail(_to):
         raise RuntimeError("detach failed")
 
     rec = SimpleNamespace(meta={"homing_capture": True}, name="homing", detach=fail)

@@ -301,13 +301,19 @@ class ServedRecording:
                 self._stream, self._at, camera.tap = camera, runner.clock.at_monotonic, self.cam_tap
                 self._start_video()
             if runner is not None:
-                # the counters at the tap's switch, not a mark taken apart from it: the daemon's tape comes on a thread of its own (#1528)
-                self._runner, self._mark = runner, runner.set_recording(self.sent, self.tap)
+                self.take_ticks(runner)
                 self.meta["rate"] = float(runner.rate)
             self._start_imu(machine)
         except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
             self._unwind(host)
             raise
+
+    def take_ticks(self, runner) -> tuple[int, int, int | None, dict[str, int]]:
+        """The daemon's ticks are this recording's from here, or since the one before it handed them on (detach). Returns the runner's
+        counters at the switch, not a mark taken apart from it: the daemon's tape comes on a thread of its own (#1528)."""
+        if self._mark is None:
+            self._runner, self._mark = runner, runner.set_recording(self.sent, self.tap)
+        return self._mark
 
     def _unwind(self, host) -> None:
         """Undo what attach installed, in reverse: the tap's wrappers, the log's observer, the runner's sent log."""
@@ -327,7 +333,9 @@ class ServedRecording:
             self._runner, self._mark = None, None
         self._stop_imu()
 
-    def detach(self) -> None:
+    def detach(self, to: ServedRecording | None = None) -> None:
+        """Off the tap. `to`, about to attach under the same lock, takes the ticks in the one switch that ends them here: they come on a
+        thread that does not wait for that lock, so those between an end and a separate start would be in neither recording."""
         host = self._host
         assert host is not None
         host.__dict__.pop("tick", None)  # (the tap's wrappers were instance attributes over the class's methods)
@@ -339,7 +347,7 @@ class ServedRecording:
         self._untap_camera()
         self.trim = None if host.trim is None else host.trim.copy()
         if (runner := self._runner) is not None and (mark := self._mark) is not None:  # (set together at attach)
-            end = runner.set_recording(None, None)
+            end = runner.set_recording(None, None) if to is None else to.take_ticks(runner)
             # the loop over this run: lateness (ms), overruns, skipped, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health);
             # its ticks are the ones between the tap's two switches, the span its tape covers (#1528)
             loop = {**runner.since(mark), "ticks": end[0] - mark[0]}
