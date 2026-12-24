@@ -23,6 +23,20 @@ t28g-10 cmd train-1228 t28g-10 git fetch -q origin +refs/heads/cloud/gate:refs/r
 cj2-1 cmd cloud-judge cj2-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj2-2 cmd cloud-judge cj2-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
 cj3-1 cmd cloud-judge cj3-1 uv run python -m source.cloudgreen work cloud-judge --again /tmp/again
+le11-randA cmd cloud/law-edge-lab-11 le11-randA export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mCALM=4+mLAND=0,p:mCALM=4,p:mCALM=6+mLAND=0,p:mLAND_WAY=1+mLEAVE=14,p:mTIP=150+mCAP_OFF=0,p:mOFF_JERK=.9,p:cplan_jerk=.6 rand G1,G2 0-39 > $OUT/gl.txt
+le11-randB cmd cloud/law-edge-lab-11 le11-randB export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52,p:mOM=31.5+mR0=73+mR1=52+mCALM=4+mLAND=0,p@225,p:mOM=31.5+mR0=73+mR1=52@225,fast:mOM=31.5+mR0=73+mR1=52@225 rand G1,G2 0-39 > $OUT/gl.txt
+cbl-pair1 cmd cloud/cbl-probe cbl-pair1 sh review/cbl2.sh cc94cacef old:ends 0 2400 old:take 0 2000
+cbl-pair2 cmd cloud/cbl-probe cbl-pair2 sh review/cbl2.sh cc94cacef old:ends 2400 2400 old:take 2000 2000
+cord5-f0 cmd cloud/calm-order-join5 cord5-f0 uv run python run-order/run.py fast part=0/4
+cord5-f1 cmd cloud/calm-order-join5 cord5-f1 uv run python run-order/run.py fast part=1/4
+cord5-f2 cmd cloud/calm-order-join5 cord5-f2 uv run python run-order/run.py fast part=2/4
+cord5-f3 cmd cloud/calm-order-join5 cord5-f3 uv run python run-order/run.py fast part=3/4
+cord5-emu cmd cloud/calm-order-join5 cord5-emu sh run-order/joined.sh
+rc5-emu cmd cloud/rcalm1-tools3 rc5-emu sh review-scripts/rcalm1/run.sh emu
+rc5-mut0 cmd cloud/rcalm1-tools3 rc5-mut0 sh review-scripts/rcalm1/run.sh mut 0:18
+rc5-mut1 cmd cloud/rcalm1-tools3 rc5-mut1 sh review-scripts/rcalm1/run.sh mut 18:36
+rc5-mut2 cmd cloud/rcalm1-tools3 rc5-mut2 sh review-scripts/rcalm1/run.sh mut 36:54
+calm-lint6 cmd calm-ball calm-lint6 uv run python -m source.cloudgreen run calm-ball --shard lint > $OUT/lint.txt 2>&1
 en-2 cmd cloud/served-joined4 en-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-2.sh
 en-1 cmd cloud/served-joined4 en-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/en-1.sh
 crl-base-emu cmd cloud/cr-life-base crl-base-emu sh crl/run.sh 4 tests/test_camera_life_emu.py -k "put_down or over_a_balance or certified"
