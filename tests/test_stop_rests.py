@@ -57,7 +57,7 @@ class _Setpoints:
 
 
 @contextlib.contextmanager
-def _setpoints(runner: RtRunner) -> Iterator[_Setpoints]:
+def setpoints(runner: RtRunner) -> Iterator[_Setpoints]:
     tape = _Setpoints()
     runner.set_recording(None, tape)
     try:
@@ -67,10 +67,11 @@ def _setpoints(runner: RtRunner) -> Iterator[_Setpoints]:
 
 
 def _stands(session) -> bool:
-    """The setpoint the same in the last telemetry frames: a Go certified from one that still moves is refused at its install (#1833)."""
+    """The setpoint the same for the last 40 ms of its ticks: a Go certified from one that still moves is refused at its install (#1833)."""
     with session.runner.lock:
-        last = [x for _, x in list(session.host.ticks)[-3:]]
-        return len(last) == 3 and all(np.array_equal(x, session.host.setpoint) for x in last)
+        ticks = list(session.host.ticks)
+    last = [x for t, x in ticks if t >= ticks[-1][0] - 0.04]
+    return len(last) > 2 and all(np.array_equal(x, last[-1]) for x in last)
 
 
 async def _go_up(a, live) -> Go:
@@ -104,7 +105,7 @@ def test_a_go_stopped_half_way_brakes_there_and_stays(stop):
             await enable_on(a, live, 30)
             go = await _go_up(a, live)
             assert go.t0 is not None
-            with _setpoints(live.session.runner) as tape:
+            with setpoints(live.session.runner) as tape:
                 await until(lambda: tape.past(go.t0 + go.plan.T / 2), 60)
                 at = live.session.clock.now()
                 await a.send_str(json.dumps(stop))
@@ -133,7 +134,7 @@ def test_a_go_that_runs_its_length_ends_at_its_target_and_its_hold_moves_nothing
             await enable_on(a, live, 30)
             go = await _go_up(a, live)
             assert go.t0 is not None
-            with _setpoints(live.session.runner) as tape:
+            with setpoints(live.session.runner) as tape:
                 await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
                 held = live.session.clock.now()
                 await until(lambda: tape.past(held + AFTER_S), 60)

@@ -60,6 +60,7 @@ class Bench:
 
     def step(self) -> None:
         self.host.setpoint = self.bal.pose(self.t, self.host)
+        self.host.ticks.append((self.t, self.host.setpoint))
         self.asked.append(self.host.setpoint)
         a = ball_accel(self.asked.pop(0), BALL.k) + self.lean
         v = self.v + a * DT
