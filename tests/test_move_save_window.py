@@ -216,6 +216,28 @@ def test_what_comes_while_an_idle_parks_intent_is_saved_refuses_the_park(monkeyp
     assert (record["status"], record["by"]) == ("not_sent", {"page": None, "role": "host"}) and why in record["reason"]
 
 
+def test_a_mode_idle_after_a_pages_start_took_the_idle_parks_place_still_ends_the_park(monkeypatch, tmp_path):
+    """A page's start goes ahead of the idle park's (tests/test_real_stop_epoch.py). Once that start is over (here a dry one) and the page said `mode
+    idle` and left, the park that was under way before all that does not move the machine."""
+
+    def a_page_comes_and_goes(live):
+        for msg in ({"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5, "dry": True}, dict(IDLE)):
+            leasing.stamp(live, msg, 1)
+            live.waiting.queued(
+                msg, live.policy, live.planning
+            )  # (RealLive.command's own two steps, then the command thread's)
+            live.waiting.refusal(msg, live.policy)
+            assert live.run_command(1, msg) is None
+        live.lease.leave(1)
+
+    live, _ = _hub(monkeypatch, tmp_path, a_page_comes_and_goes)
+    live.lease.leave(1)
+    refused = _parks(live)
+    assert isinstance(live.session.host.mode, Hold), "the park moved the machine after `mode idle`"
+    (record,) = live.jobs.recent(10)["jobs"]
+    assert record["status"] == "not_sent" and record["reason"] == refused == "not run: another start took its place"
+
+
 def test_a_journal_pass_that_fails_is_logged_and_the_watchdog_neither_holds_nor_stops(monkeypatch, tmp_path):
     """The rows are evidence: the Go runs on, and the next pass that can read them ends the job."""
     live, told = _hub(monkeypatch, tmp_path)

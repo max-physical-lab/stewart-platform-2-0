@@ -153,10 +153,13 @@ def certifying(live: Starting, watch: Watch, gives_way: bool = False) -> Iterato
     """`watch` is the session's `planning` within: what the frames say as `certifying`, and what a Stop, a `mode idle` or a Release cancels. A start is
     in it from before its first wait (for the setpoint to stand: host/served/realsession.py wait_still) until its drive has returned: a Stop in
     the gap before the install cancels it too (host/served/realscripts.py stop). `gives_way`: ValueError while another start is under way (the idle park's,
-    on a thread of its own: in the other's place it would take the cancels meant for that one)."""
+    on a thread of its own: in the other's place it would take the cancels meant for that one). Any other start ends the one it finds under way, the
+    park's: with its place gone, no later cancel would reach it."""
     with _PLANNING:
-        if gives_way and live.planning is not None:
-            raise ValueError("not run: another start is under way")
+        if (other := live.planning) is not None:
+            if gives_way:
+                raise ValueError("not run: another start is under way")
+            other.cancel("another start took its place")
         live.planning = watch
     try:
         yield
