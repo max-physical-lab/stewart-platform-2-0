@@ -55,10 +55,12 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
     let _turn = daemon_turn();
     let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
-    // The board writes 100 STATUS frames (about 0.25 s at 2 ms apiece) and goes quiet: what the daemon reads is then a whole,
-    // known stream, and the log must hold all of it, not a prefix.
+    // The board writes 100 STATUS frames (about 0.25 s at 2 ms apiece) after the link is up and goes quiet: what the daemon reads is
+    // then a whole, known stream, and the log must hold all of it, not a prefix.
     let ((board, board_stop, daemon, daemon_shutdown), board_mark) =
         start_raw_logged_daemon_finite(&dir, SEGMENT_BYTES, Some(100));
+    // A client of a loaded machine: it comes well after the time the finite count takes (#1896).
+    thread::sleep(Duration::from_millis(600));
     let mut stream = connect_when_listening(&sock_path);
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -67,6 +69,7 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
         await_link_up(&mut stream, Duration::from_secs(5)),
         "the link never came up"
     );
+    board_mark.linked.store(true, Ordering::Relaxed);
     // Judged on the drain, not on a sleep: the board has finished its stream and the tap's segment file holds every byte
     // it wrote, so the daemon has read the last of it (#1688: a 1 s sleep failed under load, job 41415, with the serial
     // thread still behind). The bound only ends a drain that never completes.
