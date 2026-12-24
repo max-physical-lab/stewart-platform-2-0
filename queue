@@ -1,3 +1,4 @@
+t1227c-lint cmd train-1227 t1227c-lint BASE=3d132915ff40dfb479f18b4c65f1ff635a949b09 npm run lint
 cb-537 cmd cone-bound-search cb-537 sh review/judge.sh here adv law 537 1 trace > $OUT/trace.txt; grep target $OUT/trace.txt | awk '{print $2, $6, $9}' | tail -90
 cb-red4 cmd cone-bound-search cb-red4 sh review/judge.sh d0b880a6e9f50f8328cb68d7b829f4394298b95b tests cone_ball trim_ramp
 cb-suite4 cmd cone-bound cb-suite4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; time sh tools/rust-test.sh --no-fail-fast
