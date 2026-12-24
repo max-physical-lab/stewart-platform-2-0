@@ -10,7 +10,7 @@
 
 mod events;
 
-pub use events::{FanEvent, HealthEvent, IpcEvent, MpwrEvent};
+pub use events::{DiagReadEvent, FanEvent, FollowDiagEvent, HealthEvent, IpcEvent, MpwrEvent};
 
 mod tape;
 

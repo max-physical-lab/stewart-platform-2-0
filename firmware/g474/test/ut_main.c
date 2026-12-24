@@ -14,6 +14,7 @@ int main(void) {
     ut_stop();
     ut_silent();
     ut_follow_diag();
+    ut_diag_record();
     ut_read_age();
     ut_fuzz();
     ut_reboot();

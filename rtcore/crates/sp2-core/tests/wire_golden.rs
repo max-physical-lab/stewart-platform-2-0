@@ -232,6 +232,28 @@ fn build_msg(f: &Value) -> WireMsg {
             seq: f["seq"].as_u64().unwrap() as u16,
             level: f["level"].as_u64().unwrap() as u16,
         }),
+        "followdiag" => WireMsg::FollowDiag(Box::new(FollowDiag {
+            n: f["n"].as_u64().unwrap() as u16,
+            leg: f["leg"].as_u64().unwrap() as u8,
+            end: f["end"].as_u64().unwrap() as u8,
+            hold: f["hold"].as_u64().unwrap() as u8,
+            t: us_opt(&f["t_us"]),
+            done: us_opt(&f["done_us"]),
+            command: f["command"].as_f64().unwrap_or(f64::NAN),
+            read: f["read"].as_f64().unwrap_or(f64::NAN),
+            origin: f["origin"].as_f64().unwrap_or(f64::NAN),
+            reads: f["reads"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| DiagRead {
+                    code: r["code"].as_u64().unwrap() as u8,
+                    asked: us_opt(&r["asked_us"]),
+                    answered: us_opt(&r["answered_us"]),
+                    data: unhex(r["data"].as_str().unwrap()),
+                })
+                .collect(),
+        })),
         other => unreachable!("unhandled golden type: {other}"),
     }
 }
@@ -283,6 +305,7 @@ fn golden_frames_cover_every_wiremsg_variant_and_power_action() {
         "fanstate",
         "lightstate",
         "mpwrstate",
+        "followdiag",
     ] {
         assert!(
             types.contains(want),
@@ -325,4 +348,46 @@ fn golden_frames_byte_for_byte() {
     }
     assert_eq!(dec.bad, 0);
     assert_eq!(dec.frames as usize, frames.len());
+}
+
+/// The bytes after the type and before the CRC of a golden frame.
+fn payload(name: &str) -> (Vec<u8>, Vec<u8>) {
+    let fixture = load_fixture();
+    let frames = fixture["frames"].as_array().unwrap();
+    let item = frames.iter().find(|f| f["name"] == name).unwrap();
+    let raw = unhex(item["hex"].as_str().unwrap());
+    let body = cobs_decode(&raw[..raw.len() - 1]).unwrap();
+    (raw, body[1..body.len() - 2].to_vec())
+}
+
+/// #1866: a diagnosis with a leg, a count or a length that cannot be is dropped, and the stream goes on.
+#[test]
+fn a_follow_diagnosis_that_cannot_be_is_dropped() {
+    let (raw, good) = payload("followdiag");
+    let mut dec = Decoder::new();
+    // a seventh leg; one register fewer and one more than its length holds; a register of 7 data bytes
+    for (at, byte) in [(2, 6), (33, 5), (33, 7), (34 + 17, 7)] {
+        let mut p = good.clone();
+        p[at] = byte;
+        assert!(
+            dec.feed(&frame(T_FDIAG, &p).unwrap()).is_empty(),
+            "{at}: {byte}"
+        );
+    }
+    assert!(
+        dec.feed(&frame(T_FDIAG, &good[..20]).unwrap()).is_empty(),
+        "cut short"
+    );
+    assert_eq!(dec.bad, 5);
+    assert_eq!(dec.feed(&raw).len(), 1);
+}
+
+/// What a host makes of a frame type it does not know (a board newer than it): one frame dropped and counted, its neighbours read.
+#[test]
+fn a_frame_type_this_host_does_not_know_costs_that_frame_alone() {
+    let (status, _) = payload("status_full");
+    let mut dec = Decoder::new();
+    let stream = [status.clone(), frame(0xFE, &[1, 2, 3]).unwrap(), status].concat();
+    assert_eq!(dec.feed(&stream).len(), 2);
+    assert_eq!((dec.frames, dec.bad), (2, 1));
 }

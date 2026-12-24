@@ -38,6 +38,22 @@ size_t sw_mpwrst(uint8_t *out, int seq, const uint32_t *st) {
     return fw_wire_mpwrst(out, (uint16_t)seq, &m);
 }
 
+/* FDIAG: the firmware's own encoder; h = n, leg, end, hold, then each register's code and length; v = t, done, command, read, origin, then each
+ * register's asked and answered (s, NaN none); data = 6 bytes a register */
+size_t sw_fdiag(uint8_t *out, const int *h, const double *v, const uint8_t *data) {
+    fw_diagrec d = {.n = (uint16_t)h[0], .leg = (uint8_t)h[1], .end = (uint8_t)h[2], .hold = (uint8_t)h[3],
+                    .t = v[0], .done = v[1], .cmd = v[2], .read = v[3], .origin = v[4]};
+    for (int k = 0; k < DG_END - 1; k++) {
+        fw_dread *x = &d.rd[k];
+        x->code = (uint8_t)h[4 + 2 * k];
+        x->n = (uint8_t)h[5 + 2 * k];
+        x->asked = v[5 + 2 * k];
+        x->answered = v[6 + 2 * k];
+        memcpy(x->data, data + 6 * k, sizeof x->data);
+    }
+    return fw_wire_fdiag(out, &d);
+}
+
 /* HEALTH: the firmware's own encoder. c = f5_deferred, f5_clipped, stray, bad_crc, tx_refused, then asks, misses, skips, slips,
  * giveups (FW_N each); ec = tec[2], rec[2]; aux = the ESP link's bytes, good, bad, uart_err, gaps, last_seq, age_ms; fan = level, pm, duty, kick;
  * mpwr = on, ms, dwell_ms; amb_mask, amb_tenths = the ambiguity tail (wire rev 3: bit i = leg i refused, its Δ in tenths); down = the downlink

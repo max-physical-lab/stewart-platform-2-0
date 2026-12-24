@@ -1028,6 +1028,7 @@ class RtMachine:
             "tube_exit": self._on_tube_exit,
             "gyro_blind": self._on_gyro_blind,
             "board_state": self._on_board_state,
+            "follow_diag": self._health.on_diag,
         }
         if (on := whole.get(str(kind))) is not None:
             on(ev)

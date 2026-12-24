@@ -291,6 +291,12 @@ def _mpwrstate_c(f: dict, raw: bytes) -> None:  # the G474 only writes MPWRST: i
     assert A.mpwrst_bytes(wire.MpwrState(f["on"], f["ms"], f["dwell_ms"], f["seq"])) == raw
 
 
+def _followdiag_c(
+    f: dict, raw: bytes
+) -> None:  # the G474 only writes FDIAG (#1866): its encoder makes the golden bytes
+    assert A.fdiag_bytes(_msg(f)) == raw
+
+
 def _health_nomotor_c(
     f: dict, raw: bytes
 ) -> (
@@ -313,6 +319,7 @@ _ONE_WAY = {
     "health_nomotor": _health_nomotor_c,
     "mpwr": _mpwr_c,
     "mpwrstate": _mpwrstate_c,
+    "followdiag": _followdiag_c,
 }
 
 
