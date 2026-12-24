@@ -5,12 +5,13 @@ import dataclasses
 import inspect
 import json
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
 from control.balancer import Balancer, ControlSpec
-from control.reference import SHAPES, Infeasible, Path, asks, check, path
+from control.reference import EASE, JOIN_RAMPS, SHAPES, Infeasible, Path, asks, check, eased, path
 from core.angle import DEG
 from core.units import G_MM
 
@@ -29,9 +30,10 @@ HANDLED = {
     "change": of("circle").change(4.0, 1.2, of("figure8").terms, 3.0).back(6.0, 0.5),
     "kick": of("circle").kick(4.0, 1.0, 120.0, -50.0).kick(6.0, 0.6, 0.0, 90.0),
 }
+JOINED = of("figure8").join(2.0, 30.0, -20.0)
 
 
-@pytest.mark.parametrize("p", [*(of(x, seed=3, turn=0.7) for x in SHAPES), *HANDLED.values()], ids=[*SHAPES, *HANDLED])
+@pytest.mark.parametrize("p", [*(of(x, seed=3, turn=0.7) for x in SHAPES), *HANDLED.values(), JOINED], ids=[*SHAPES, *HANDLED, "joined"])
 def test_a_paths_speed_and_acceleration_are_those_of_its_position(p):
     h = 1e-5
     t = np.linspace(0.05, 8.95, 200)  # growing, at its size and shrinking
@@ -140,6 +142,40 @@ def test_every_kick_of_a_path_leaves_it_at_its_own_speed():
     assert len(p.kicks) == 2
     for k in p.kicks:
         assert np.allclose(p.at(k.at - 1e-9)[1] - p.at(k.at - 1e-9, kicked=False)[1], (k.vx, k.vy), atol=1e-3)
+
+
+def test_a_path_is_joined_at_rest_from_anywhere_and_followed_as_it_was_after():
+    whole, on = of("figure8"), 2.0 + JOIN_RAMPS * 2.5
+    for t in (1.0, 2.0):
+        assert np.allclose(JOINED.at(t), ([30.0, -20.0], [0.0, 0.0], [0.0, 0.0]))
+    t = np.linspace(on, 9.0, 100)
+    assert np.allclose(JOINED.at(t), whole.at(t))
+    t = np.linspace(2.0, on, 400)
+    p = JOINED.at(t)[0]
+    assert (np.hypot(*p.T) <= np.maximum(np.hypot(*whole.at(t)[0].T), math.hypot(30.0, 20.0)) + 1e-9).all()
+    assert np.allclose(JOINED.join(8.5, 5.0, 5.0).at(8.5)[0], (5.0, 5.0)), "joined again: from there"
+
+
+def test_a_change_too_sharp_for_the_plate_is_drawn_out_about_its_middle_and_no_more_than_needed():
+    p = of("circle", lap=3.0).back(4.0, 0.6).change(6.0, 2.0, of("figure8").terms, 3.0)
+    slow = eased(p, 3000.0)
+    first, last = slow.changes
+    assert last == p.changes[1], "one that the plate can follow stays"
+    assert replace(first, over=0.6) == p.changes[0] and first.over > 0.6
+
+    def turns(q):
+        t = np.arange(2.5, 5.5, 1e-3)
+        return np.hypot(*np.gradient(q.at(t)[2], 1e-3, axis=0).T).max()
+
+    shorter = replace(slow, changes=(replace(first, over=first.over / EASE), last))
+    assert turns(slow) <= 1.02 * 3000.0 < turns(shorter)
+    assert eased(slow, 3000.0) == slow
+
+
+def test_a_change_is_drawn_out_no_farther_than_to_the_next_and_a_path_without_any_is_itself():
+    p = of("circle").back(4.0, 0.2).back(4.5, 0.2)
+    assert [0.5 / EASE < c.over <= 0.5 for c in eased(p, 1.0).changes] == [True, True]
+    assert eased(of("circle"), 1.0) == of("circle")
 
 
 @pytest.mark.parametrize("name", list(HANDLED))

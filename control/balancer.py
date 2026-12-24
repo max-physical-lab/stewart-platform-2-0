@@ -37,7 +37,15 @@ where a ball put on it stays, at up to `level` deg/s.
 **The way.** The ball is led along one way at a time: planned to a new target or past it (set_target, throw: control/pointplan.py), or a path to follow
 (set_path, control/reference.py). Each says where the ball is to be, r(τ), with its speed ṙ and acceleration r̈: e = p − r(τ), and the velocity is relative
 to ṙ. The feedforward is r̈ taken ahead by what each stage lags: a follows r̈(τ + lag), x1 r̈(τ + lag + 1/ω), u r̈(τ + lag + 2/ω) (lag: the drives',
-s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. At its end the ball rests on the target, a path's own end point.
+s), so on the way δ1 = δ2 = 0 and the feedback has nothing to correct. A change of a path too sharp for the rate bound is drawn out (`eased`). At its end the ball
+rests on the target, a path's own end point.
+
+Along a path the ball's own two numbers, as the filter has learnt them (`led`, control/estimator.py), are taken as they will be and not as they are now, in b:
+its resistance to rolling, which turns with its motion, off r̈ at each of those times, and its answer to the tilt in x1, a and u.
+
+The tilt that a path asks for turns with the ball, and so must what the feedback adds to it. More than the rate bound can turn comes late, and throws the
+ball outward. A ball off its path swings back at √K₁ rad/s (K₁ the gain on e), so along a path the feedback is kept to 1/√K₁ of the tilt rate that the path
+itself leaves over (to `u` where it leaves none). A ball more than `join` off (a hand held it) is led onto the path anew from where it is.
 
 **Where the plate turns.** A ball rolling on a plate that pitches by θ about a point h below its top obeys (Lagrange, per
 axis; s along the plate, r the ball's radius) (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ. So every tilt turns about the
@@ -56,9 +64,10 @@ from numpy.typing import ArrayLike, NDArray
 from scipy.linalg import solve_continuous_are
 
 from control.ctlkernel import tilt_pose
+from control.estimator import resistance
 from control.feasible import crank_limits
 from control.pointplan import PointPlan, onward, plan, throw
-from control.reference import Path, check
+from control.reference import Path, check, eased
 from core.angle import DEG
 from core.units import G_MM
 
@@ -83,6 +92,7 @@ class ControlSpec:
         0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
     )
     plan_v: float = 1000.0  # mm/s: the ball's speed on the way
+    join: float = 50.0  # mm: a ball farther off its path is led onto it anew, from where it is (past the 40 that fails a run, control/balltests.py)
 
 
 def overrides(text: str) -> dict[str, float]:
@@ -108,6 +118,7 @@ TUNABLE = (
     "plan",
     "plan_jerk",
     "plan_v",
+    "join",
 )  # what a trial may set (the cone is the plant's, target `at`)
 
 
@@ -115,18 +126,22 @@ KF_TUNABLE = (
     "accel",
     "bias_walk",
     "bias_max",
+    "roll_max",
+    "answer_max",
     "adapt_scale",
 )  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
 
 def trial_overrides(text: str) -> dict[str, float]:
     """A trial's `ctl` ('k=v,…') as overrides of ControlSpec (TUNABLE) and KFSpec (KF_TUNABLE). ValueError: not one of those,
-    or not a positive number (rest and rest_lean may be 0: off; share is below 1)."""
+    or not a positive number (rest, rest_lean, plan, roll_max and answer_max may be 0: off; share is below 1)."""
     out = overrides(text)
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
-        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan")))):
+        if not (
+            math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan", "roll_max", "answer_max")))
+        ):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
         if k == "share" and not v < 1:
             raise ValueError(f"ctl share={v!r}: a fraction of the crank's budget, below 1")
@@ -231,13 +246,14 @@ class Balancer:
 
     def check_path(self, path: Path, reach: float) -> None:
         """Infeasible (control/reference.py check), with the numbers, where `path` leaves `reach` mm or needs more tilt than the cone. Milliseconds:
-        before the run, not in a tick."""
-        check(path, self.a_cap, reach)
+        before the run, not in a tick (`set_path` then finds `eased`'s answer)."""
+        check(eased(path, self.w_cap), self.a_cap, reach)
 
     def set_path(self, path: Path, t0: float) -> None:
-        """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), then rest the ball where it ends."""
+        """Follow `path`, one that `check_path` let pass, from host time t0 on (at rest where it starts until then), its sharp changes `eased` to the
+        rate bound, then rest the ball where it ends."""
         self.r = path.at(path.duration)[0]
-        self.way, self.way_t0, self.way_due = path, float(t0), False
+        self.way, self.way_t0, self.way_due = eased(path, self.w_cap), float(t0), False
         self.walked = self.thrown = None
 
     @property
@@ -289,7 +305,10 @@ class Balancer:
         elif self.way_due:
             self._planned(t, est)
         self.way_due = False
+        if self.path is not None and math.dist(est["pos"], self.goal(t)) > self.spec.join:
+            self.way = self.path.join(t - self.way_t0, *map(float, est["pos"]))
         if self.way is not None and t - self.way_t0 > self.way.duration:
+            self.way_due = isinstance(self.way, Path) and self.way.joined is not None  # (joined late it may not have come to its end)
             self.way, self.walked = None, None if self.way.thrown else self.way
 
     def _planned(self, t: float, est: dict) -> None:
@@ -309,21 +328,25 @@ class Balancer:
             self.way = on or plan(est["pos"], est["vel"], self.r, a_max, j_max, self.spec.plan_v)
             self.way_t0, self.walked = t, None
 
-    def _want(self, t: float, est: dict) -> np.ndarray:
-        """u, the tilt the law wants from an estimate (inside the cap's disk)."""
-        b, r, rd, f0, f1, f2 = est["bias"], self.r, 0.0, 0.0, 0.0, 0.0
+    def _want(self, t: float, est: dict, rate: float) -> np.ndarray:
+        """u, the tilt the law wants from an estimate (inside the cap's disk), the plate's tilt rate bound by `rate` mm/s³."""
+        r, rd, f0, f1, f2 = self.r, 0.0, 0.0, 0.0, 0.0
         self._way(t, est)
+        b, roll, answer = est.get("led") or (est["bias"], 0.0, 1.0)
         if (way := self.way) is not None:
             tau = t - self.way_t0
             r, rd = way.at(tau)[:2]
-            f0, f1, f2 = (way.at(tau + self.lag + n / self.omega)[2] for n in range(3))
+            f0, f1, f2 = (at[2] - resistance(at[1], roll) for at in (way.at(tau + self.lag + n / self.omega) for n in range(3)))
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r
         if way is None:
             e = at_rest(e, est["vel"], self.a, self.spec)
-        u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (self.x1 + b - f1) + K[3] * (self.a + b - f0))
-        return _clip(u, self.a_cap)
+        x1, a = self.x1 * answer, self.a * answer
+        back = K[0] * e + K[1] * (est["vel"] - rd) + K[2] * (x1 + b - f1) + K[3] * (a + b - f0)
+        if isinstance(way, Path):
+            back = _clip(back, max((rate * answer - math.dist(f0, f2) * self.omega / 2) / math.sqrt(K[0]), self.spec.u))
+        return _clip((f2 - b - back) / answer, self.a_cap)
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
         """The pose for this tick (the module docstring's two steps)."""
@@ -336,7 +359,7 @@ class Balancer:
         if not est["ok"] and (self.path is None or t - self.way_t0 > self.path.duration):
             self.way = self.walked = self.thrown = None  # (a path is an order, and goes on without the ball)
             self.way_due = True  # (a ball found again: from where it is found)
-        u, rate = (self._want(t, est), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
+        u, rate = (self._want(t, est, r), r) if est["ok"] else (self._rest(est), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
         self.x1 = self.a + _clip(
             self.x1 - self.a, r / self.omega

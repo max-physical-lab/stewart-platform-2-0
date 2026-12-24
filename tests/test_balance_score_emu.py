@@ -58,6 +58,7 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
                 == score
                 == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])
             )
+            assert ball["fit"]["roll"] >= 0.0 < ball["fit"]["roll_sd"]
 
     run(go(), 500)
 
