@@ -162,3 +162,15 @@ def test_a_ladder_the_host_cannot_read_is_a_refusal_of_its_mode(tmp_path, monkey
     assert _codes(doc) == ["unreadable"]
     assert "ladder.json" in doc["modes"]["balance"]["missing"][0]["why"]
     assert doc["modes"]["idle"]["ok"] is True  # (the run modes never read the ladder)
+
+
+def test_a_dead_camera_refuses_balance_with_its_reason(monkeypatch):
+    """#1970: what the camera says of itself is the one word the readiness reads, its state and its fault."""
+    monkeypatch.setattr(modectx, "tilt_cap", lambda plant: (0.2, None))
+    session = readiness_session("on", built=True)
+    session.runner.sensor = SimpleNamespace(fault="no line from camd for 0.5 s", state="dead")
+    doc = _rep(_live(session, stage_max="S2"))
+    assert _codes(doc) == ["camera"]
+    assert doc["modes"]["balance"]["missing"][0]["why"] == ("camera is dead: no line from camd for 0.5 s")
+    session.runner.sensor = SimpleNamespace(fault=None, state="idle")  # (let go: the next run opens it again)
+    assert _codes(_rep(_live(session, stage_max="S2"))) == []

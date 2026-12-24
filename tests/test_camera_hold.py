@@ -2,7 +2,8 @@
 profile (about 0.77 core on felix even at rest); a subscription held by the session from its open to its close kept it there for good.
 RemoteSensor(lazy=True) holds no connection until `acquire`, opens it on a thread of its own, and closes it with the last `release`; RealSensor
 turns that into a `Hold` the trial takes (host/served/realmodes.py start, released at host/served/realhold.py locked) and into the states
-idle / opening / live the readiness reads. The camd here is a fake socket (no camera)."""
+idle / opening / live the readiness reads. A subscription that breaks is dead for whoever holds it, and gone with the last hold: the next look or
+run opens a new one (#1970). The camd here is a fake socket (no camera)."""
 
 from __future__ import annotations
 
@@ -19,7 +20,8 @@ import pytest
 
 from host.served import realsensor
 from host.served.realsensor import Hold, RealSensor
-from tests.livestub import real_live, session_stub
+from host.session.host import Hold as HoldMode
+from tests.livestub import host_stub, real_live, runner_stub, session_stub
 from vision import remote
 from vision.detect import DetectorSpec
 from vision.remote import RemoteSensor
@@ -29,9 +31,11 @@ WAIT_S = 5.0
 
 
 class Camd:
-    """A camd's ball head: any number of subscribers, each answered (after `delay`) and then sent a frame every 10 ms until it leaves."""
+    """A camd's ball head: any number of subscribers, each answered (after `delay`) and then sent a frame every 10 ms until it leaves (`mute`: its
+    socket is closed instead, before a frame)."""
 
-    def __init__(self, delay: float = 0.0):
+    def __init__(self, delay: float = 0.0, mute: bool = False):
+        self.mute = mute
         self.path = os.path.join(tempfile.mkdtemp(), "camd.sock")
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.srv.bind(self.path)
@@ -60,7 +64,7 @@ class Camd:
                     json.dumps({"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}).encode() + b"\n"
                 )
                 k = 0
-                while True:
+                while not self.mute:
                     now = time.monotonic()
                     line = {
                         "k": k,
@@ -90,6 +94,11 @@ class Camd:
                 conn.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass  # (that subscriber left already)
+
+    def quit(self) -> None:
+        """camd is gone, its socket file too: every subscriber's socket is closed, and there is nothing to connect to."""
+        os.unlink(self.path)
+        self.drop()
 
 
 def until(pred, timeout: float = WAIT_S) -> bool:
@@ -207,6 +216,119 @@ def test_a_camd_that_goes_while_held_is_the_cameras_fault():
     with pytest.raises(RuntimeError, match="camera stopped"):
         s.update()
     s.stop()
+
+
+class Balancing:
+    """A mode that drives on the camera's frames, keeping them."""
+
+    label = "balance"
+
+    def __init__(self):
+        self.seen = 0
+
+    def frame(self, f, host) -> None:
+        self.seen += 1
+
+
+def tick(rs: RealSensor, mode: Any) -> tuple[Any, list, Any]:
+    """(the runner, its log's rows, one pass of its camera poll): the tick's part of the camera (realsensor.poll_sensor) over a host in `mode`."""
+    rows: list = []
+    host = host_stub(mode=mode, setpoint=None)
+    host.frame = lambda f: host.mode.frame and host.mode.frame(f, host)
+    runner = runner_stub(host=host, sensor=rs, log=SimpleNamespace(add=lambda kind, **k: rows.append((kind, k))))
+    return runner, rows, lambda: realsensor.poll_sensor(runner, rs)
+
+
+def test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one():
+    """#1970, REAL 12-25: camd sent nothing for 0.5 s in a ball trial. The trial ended, and every look and Balance after it was refused until the
+    hub was started again, with camd up all along."""
+    camd, balance = Camd(), Balancing()
+    rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+    runner, rows, look = tick(rs, balance)
+    run = rs.hold()
+    assert until(lambda: look() or balance.seen > 3)
+    camd.drop()  # (camd itself is up: it answers the next subscriber)
+    assert until(lambda: look() or runner.host.mode is not balance), "the mode that drove on the frames is stopped"
+    why = "camd closed the socket"
+    assert isinstance(runner.host.mode, HoldMode) and rows == [("camera_fault", {"why": why})]
+    seen, end = balance.seen, time.monotonic() + 0.2
+    runner.host.mode = (
+        balance  # (a mode put in while the run still holds the broken view gets nothing from it and is stopped too)
+    )
+    while time.monotonic() < end:
+        look()
+    assert isinstance(runner.host.mode, HoldMode) and len(rows) == 2 and balance.seen == seen
+    assert rs.state == "dead" and rs.report()["fault"] == why
+    reader = rs.hold(run=False)  # (a look meanwhile is told why, at once, and opens nothing beside the run)
+    assert rs.wait_ready() == why
+    reader.release()
+    assert rs.state == "dead" and camd.opened == 1
+
+    run.release()
+    look()
+    assert rs.state == "idle" and rs.fault is None and rs.report()["fault"] is None and camd.opened == 1
+    for opened, by_run in ((2, False), (3, True)):  # the next look, then the next run
+        hold, runner.host.mode, balance.seen = rs.hold(by_run), balance, 0
+        assert until(lambda: look() or balance.seen > 0) and rs.wait_ready() is None and rs.fault is None
+        hold.release()
+        assert camd.opened == opened and rs.state == "idle"
+    assert len(rows) == 2
+    rs.close()
+
+
+def test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run():
+    """A reader's hold outlives its look by LINGER_S: on a broken subscription it would keep the next run and the next look off a new one."""
+    camd = Camd()
+    rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+    rs.linger(rs.hold(run=False))
+    run = rs.hold()
+    assert until(lambda: ticked(rs))
+    camd.drop()
+    assert until(lambda: not rs.poll() and rs.state == "dead") and rs.poll() == []
+    run.release()
+    assert rs.state == "idle"
+    again = rs.hold()
+    assert until(lambda: ticked(rs)) and camd.opened == 2
+    again.release()
+    rs.close()
+
+
+@pytest.mark.parametrize("run", [True, False])
+def test_a_camera_that_is_gone_says_why_at_each_try(run):
+    camd = Camd()
+    rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+    hold = rs.hold(run)
+    assert until(lambda: ticked(rs))
+    camd.quit()
+    assert until(lambda: rs.fault is not None)
+    assert rs.wait_ready() == "camd closed the socket"
+    hold.release()
+    for _ in range(2):
+        assert rs.state == "idle" and rs.fault is None
+        hold = rs.hold(run)
+        assert "FileNotFoundError" in str(rs.wait_ready())
+        hold.release()
+    rs.close()
+
+
+@pytest.mark.parametrize("run", [True, False])
+def test_a_camera_that_breaks_before_its_first_frame_says_why_at_once(run):
+    """camd answers and is gone: the one who waits is told that, not that no frame came within READY_S."""
+    camd = Camd(mute=True)
+    rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+    done = threading.Event()
+    ticking = threading.Thread(target=lambda: [rs.poll() or time.sleep(0.001) for _ in iter(done.is_set, True)])
+    ticking.start()
+    hold, t0 = rs.hold(run), time.monotonic()
+    try:
+        assert rs.wait_ready() == "camd closed the socket"
+        assert time.monotonic() - t0 < realsensor.READY_S / 2
+    finally:
+        done.set()
+        ticking.join()
+    hold.release()
+    assert rs.state == "idle" and camd.opened == 1
+    rs.close()
 
 
 def test_a_camera_that_is_always_open_is_held_for_nothing():

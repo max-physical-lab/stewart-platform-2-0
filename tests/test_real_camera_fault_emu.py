@@ -1,7 +1,7 @@
 """A camera fault on the real link, end to end on the emulator: the session opened with the emulator's own camera (its frames
 written to a pipe the host's tick reads, host/emu/emucam.py), the camera's read failing, and the platform held where it stands by the tick
 (host/served/rtrun.py `_loop`), with the session alive: the tick loop runs, the link answers, Balance is refused until the session is opened
-again. The emulator loads the simulator (lane n = 2)."""
+again (nothing opens the emulator's camera a second time; camd's opens again: tests/test_camera_hold.py). The emulator loads the simulator (lane n = 2)."""
 
 import numpy as np
 import pytest
@@ -30,6 +30,18 @@ def _pose(s):
         return s.host.measured().copy()
 
 
+def _told(s, mode) -> str:
+    """The mode the report says with the host in `mode`."""
+    was = s.host.mode
+    try:
+        with s.runner.lock:
+            s.host.mode = mode
+        return s.report()["mode"]
+    finally:
+        with s.runner.lock:
+            s.host.mode = was
+
+
 def test_frames_arrive_on_the_tick_from_the_emulators_camera(cam):
     assert holds_within(
         lambda: cam.runner.sensor is not None and cam.runner.sensor.report()["frames"] > 0,
@@ -38,6 +50,7 @@ def test_frames_arrive_on_the_tick_from_the_emulators_camera(cam):
     ), cam.report()
     rep = cam.report()["camera"]
     assert rep["source"] == "emu" and rep["state"] == "live" and rep["fault"] is None
+    assert _told(cam, Hold(cam.host.mode.target, "move")) == "move"  # (a finished move's hold, its camera up)
 
 
 def _unplug(s) -> None:
@@ -48,7 +61,7 @@ def _unplug(s) -> None:
         raise OSError("camera unplugged")
 
     s.runner.sensor.sensor.update = unplugged
-    assert holds_within(lambda: s.runner.sensor_fault is not None, clock=s.clock, interval=0.02), (
+    assert holds_within(lambda: s.runner.sensor.fault is not None, clock=s.clock, interval=0.02), (
         "no fault reached the tick"
     )
 
@@ -59,20 +72,33 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
     with cam.runner.lock:
         assert isinstance(cam.host.mode, Hold)
     rep = cam.report()
-    assert rep["camera_fault"] == "OSError: camera unplugged" and rep["mode"] == "idle" and rep["failed"] is None
+    assert rep["camera"]["fault"] == "OSError: camera unplugged" and rep["mode"] == "idle" and rep["failed"] is None
     a = _pose(cam)
     cam.clock.sleep(0.5)
     assert np.abs(_pose(cam) - a).max() < 0.5  # held where it stood (mm, deg)
 
 
+def test_a_mode_that_goes_on_without_the_camera_is_told_as_it_is(cam):
+    """A Stream needs no camera: with it dead the machine still moves, and the report must not say idle. The hold a lost camera leaves a Balance in is."""
+
+    class Going:
+        label, frame = "stream", None
+
+        def pose(self, t, host):
+            return host.setpoint
+
+    _unplug(cam)
+    assert _told(cam, Going()) == "stream"
+    assert _told(cam, Hold(cam.host.mode.target, "balance")) == "idle"
+
+
 def test_balance_is_refused_while_the_camera_is_down(cam):
-    """Balance is a trial (host/served/realmodes.py start): the readiness gate refuses it with the camera dead (host/session/modegate.py), and so would
-    the start's own check (runner.sensor_fault)."""
+    """Balance is a trial (host/served/realmodes.py start): the readiness gate refuses it with the camera dead, and says why (host/session/modegate.py)."""
     _unplug(cam)
     if cam.status().state != "on":
         on_again(cam)  # (braked at connect: on, so the refusal is the camera's, not power's)
     live = live_stub(spec=machsel.parse("emu"), session=cam, stage_max=None)
-    with pytest.raises(ValueError, match="camera"):
+    with pytest.raises(ValueError, match="camera is dead: OSError: camera unplugged"):
         realmodes.start(live, None, {"type": "mode", "mode": "balance", "secs": 1.0})
     assert (
         cam.status().state in ("off", "on", "stopped") and cam.report()["failed"] is None
