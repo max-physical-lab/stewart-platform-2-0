@@ -1,0 +1,16 @@
+1 rc=0 1 passed, 26 deselected in 6.35s
+2 rc=0 1 passed, 26 deselected in 6.25s
+4 rc=0 1 passed, 26 deselected in 6.67s
+3 rc=0 1 passed, 26 deselected in 6.30s
+5 rc=0 1 passed, 26 deselected in 6.14s
+6 rc=1 1 failed, 26 deselected in 6.28s
+8 rc=0 1 passed, 26 deselected in 6.31s
+7 rc=0 1 passed, 26 deselected in 6.80s
+9 rc=0 1 passed, 26 deselected in 5.97s
+10 rc=0 1 passed, 26 deselected in 5.90s
+12 rc=0 1 passed, 26 deselected in 5.98s
+11 rc=0 1 passed, 26 deselected in 6.32s
+13 rc=0 1 passed, 26 deselected in 5.97s
+14 rc=0 1 passed, 26 deselected in 5.91s
+15 rc=0 1 passed, 26 deselected in 5.85s
+16 rc=0 1 passed, 26 deselected in 5.96s

@@ -1,0 +1,47 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-24T22:58:53.314+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-24T22:58:56.151+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+F
+=================================== FAILURES ===================================
+______ test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose _______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-255/test_a_whole_turn_residual_is_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fb3bf083e10>
+
+    def test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose(tmp_path, monkeypatch):
+        """(a) A whole-turn residual (the encoder 18.1° off the camera on leg 5) is not refused at any pose: near home the camera's crank is written
+        with the fraction and trusted; away from home the camera's whole turn is written (the leg then reads the camera's turn within the model's
+        off-home error, its fraction still the encoder's) and the zeros stay doubted (#1690)."""
+        whole = [0.0, 0.0, 0.0, 0.0, 0.0, 22.5 - 4.4]
+        s, path = rezero_once(tmp_path / "near", monkeypatch)
+        try:
+            row = still_row(s, whole, NEAR_HOME, later_deg=0.0)
+            out = run_check(monkeypatch, s, row)
+            assert out["ok"] is True and zeros_of(path).state == zeros.TRUSTED
+            assert s.machine.zeros_unverified is None
+            assert abs(reads_now(s)[5] - (row["read_deg"][5] + whole[5])) < READ_TOL_DEG
+        finally:
+            s.close()
+        s, path = rezero_once(tmp_path / "off", monkeypatch)
+        try:
+            fraction, turns = s.calib.zero_error.copy(), s.calib.turns
+            row = still_row(s, whole, OFF_HOME, later_deg=0.0)
+            out = run_check(monkeypatch, s, row)
+>           assert out["ok"] is True and zeros_of(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
+E           assert (False is True)
+
+tests/test_zerocheck.py:179: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while off
+=========================== short test summary info ============================
+FAILED tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose
+1 failed, 26 deselected in 6.28s
