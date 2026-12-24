@@ -4,7 +4,8 @@ none of them releases. This is the one owner of that end; a measurement or a cur
 
 The wait is PARK_AFTER s, or what `park --after S` said (for the wait under way, or the next one when said while something runs). It is counted while the drives are
 on, the host holds with nothing under way and nobody has the machine (no hold on the bench, no live lease: host/session/leasing.py holder); any motion or holder
-starts it anew, and the idle park's own move stops where it is when someone takes the machine. A script paused and at rest counts as such a hold, for its end does
+starts it anew, and the idle park's own move stops where it is when someone takes the machine (`park --after` takes no
+lease: the verb table's `unled`). A script paused and at rest counts as such a hold, for its end does
 not come by itself: any page may resume it until the wait is over, then it is held and parked.
 
 A hold the keeper lets go (host/client/keeper.py: on every way out it can run, an end, an error, a TERM) is wound down at once: it says `park --after 0` and this

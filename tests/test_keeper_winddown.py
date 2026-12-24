@@ -214,3 +214,26 @@ def test_a_faulted_machine_is_not_released_and_the_reason_is_said(tmp_path, monk
             assert why in said.decode(), said.decode()  # and the keeper's own output
 
     run(go(), 400)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_a_wait_said_by_another_client_while_the_machine_is_wound_down_does_not_stop_it():
+    """#1890: jobdesk's bench release says `park --after 20` about a second after the job's keeper said `park --after 0`. Its lease stopped the park."""
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            live = await machine_on(c, hub)
+            live.idle.say(0)
+            await until(lambda: isinstance(m := live.session.host.mode, realmove.Go) and m.park, START_S)
+            move = live.session.host.mode
+            assert isinstance(move, realmove.Go)
+            b = await c.ws_connect("/ws?role=agent")
+            await b.send_str(json.dumps({"type": "park", "after": 20, "id": "release"}))
+            answer = await next_msg(b, "park", 30, id="release")
+            assert answer["ok"] and live.session.host.mode is move, "said after the move: this run shows nothing"
+            await until(lambda: live.session.status().state == "off", PARKED_S)
+            assert realpark.at_park(live.session.host.measured())
+            assert move.cut == "power release", "one move, ended by its own release"
+            await b.close()
+
+    run(go(), 400)

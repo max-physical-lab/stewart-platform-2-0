@@ -227,15 +227,21 @@ def person_leads(live) -> bool:
     return lease in _TAKEN_OVER or holding.person_has(holding.record_path())
 
 
+def _lapsed(lease: Lease) -> bool:
+    return lease.clock() - lease.last > LEASE
+
+
 def leads(live, msg: dict, page, policy, strict: bool | None = None) -> bool:
-    """Whether `page` may send this now: a free verb, or the lease nobody's (this page takes it) or this page's; a lapsed one (not strict) too.
+    """Whether `page` may send this now: a free verb, or the lease nobody's (this page takes it) or this page's; a lapsed one too when not strict, or
+    for a command that takes none (verbs.unled).
     Whether a command it sent earlier may still run is `run_refusal`'s to say."""
     lease = live.lease
     if held_refusal(live, msg, names_hold(live, page), policy):
         return False
     if policy.key(msg) in policy.free or lease is None or lease.holder in (None, page):
         return True
-    return not (STRICT_TAKEOVER if strict is None else strict) and lease.clock() - lease.last > LEASE
+    strict = STRICT_TAKEOVER if strict is None else strict
+    return (not strict or verbs.unled(msg)) and _lapsed(lease)
 
 
 def held_refusal(live, msg: dict, named: str | None, policy) -> str | None:
@@ -266,12 +272,18 @@ def held_refusal(live, msg: dict, named: str | None, policy) -> str | None:
     return None
 
 
+def gives_lease(live, msg: dict, page) -> bool:
+    """Whether `page`'s admitted command makes the lease the page's, or renews it: all do but one that takes none (verbs.unled) from a page without it."""
+    return not verbs.unled(msg) or (live.lease is not None and live.lease.holder == page)
+
+
 def stamp(live, msg: dict, page) -> None:
-    """`page`'s admitted command goes to the queue: the lease is the page's from now, and the command says in which term it was sent and under
+    """`page`'s admitted command goes to the queue: the lease is the page's from now (`gives_lease`), and the command says in which term it was sent and under
     which bench hold (its page may be gone when it is asked). The hub gives the page the lease only once the session has answered, and the command
     thread may be at the command before that."""
     if live.lease is not None:
-        live.lease.take(page, msg)
+        if gives_lease(live, msg, page):
+            live.lease.take(page, msg)
         msg[SENT] = _TERMS.get(live.lease, 0), names_hold(live, page)
 
 
@@ -283,6 +295,8 @@ def run_refusal(live, msg: dict, page, policy) -> str | None:
     if lease is None or policy.key(msg) in policy.free:
         return None
     taken, holder = term != _TERMS.get(lease, 0), lease.holder
+    if verbs.unled(msg) and _lapsed(lease):
+        holder = None
     if (holder not in (None, page)) if verbs.only_ends(msg) else (taken or holder != page):
         how = "another page took the lease after this was sent" if taken else "it left before this ran"
         return f"{msg['type']}: not run: page #{page} no longer leads: {how}"
@@ -338,7 +352,7 @@ def holder(live) -> str | None:
     if hold:
         return f"the bench is held by {hold.who} ({hold.why})"
     lease = live.lease
-    if lease is None or lease.holder is None or lease.clock() - lease.last > LEASE:
+    if lease is None or lease.holder is None or _lapsed(lease):
         return None
     name = who(live, lease.holder)
     return f"page #{lease.holder}{f' ({name})' if name else ''} has control"
