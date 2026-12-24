@@ -1,0 +1,18 @@
+nosays         tennis ok  19/40 v0 G19/40 rail  0 | rest 5.0/7.2/12 >5 50% >10  1% plate 0.20/1.21 | points 243/280 ok; stuck 3 (11 to 13 mm), late 13 (1.7 s), rocked 21 (11 mm) | F nan/nan | H away 0/0
+nosays         free   ok  15/18 v0 G9/12 H6/6 rail  0 | rest 2.3/4.8/7 >5 10% >10  0% plate 0.33/0.88 | points 31/36 ok; stuck 1 (10 to 10 mm), late 0 (0.0 s), rocked 4 (11 mm) | F nan/nan | H away 0/24
+nosays         rand   ok  14/18 v0 G8/12 H6/6 rail  1 | rest 4.2/7.4/10 >5 29% >10  2% plate 0.19/1.29 | points 22/32 ok; stuck 1 (12 to 12 mm), late 5 (1.6 s), rocked 4 (14 mm) | F nan/nan | H away 0/24
+nocreep        tennis ok  21/40 v0 G21/40 rail  0 | rest 4.4/6.7/12 >5 39% >10  0% plate 0.06/0.85 | points 260/280 ok; stuck 3 (16 to 19 mm), late 3 (1.6 s), rocked 14 (12 mm) | F nan/nan | H away 0/0
+nocreep        free   ok  17/18 v0 G11/12 H6/6 rail  0 | rest 2.1/3.6/5 >5  2% >10  0% plate 0.58/1.11 | points 36/36 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F nan/nan | H away 0/24
+nocreep        rand   ok  14/18 v0 G9/12 H5/6 rail  0 | rest 4.2/6.0/10 >5 23% >10  2% plate 0.17/1.46 | points 29/36 ok; stuck 0 (0 to 0 mm), late 6 (1.7 s), rocked 1 (14 mm) | F nan/nan | H away 0/24
+nowait         tennis ok  21/40 v0 G21/40 rail  0 | rest 4.5/7.1/10 >5 40% >10  0% plate 0.19/0.96 | points 254/280 ok; stuck 1 (12 to 12 mm), late 6 (1.6 s), rocked 19 (11 mm) | F nan/nan | H away 0/0
+nowait         free   ok  18/18 v0 G12/12 H6/6 rail  0 | rest 2.1/3.8/5 >5  2% >10  0% plate 0.51/1.16 | points 36/36 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F nan/nan | H away 0/24
+nowait         rand   ok  14/18 v0 G9/12 H5/6 rail  1 | rest 3.7/6.0/9 >5 22% >10  0% plate 0.35/1.34 | points 31/36 ok; stuck 0 (0 to 0 mm), late 4 (2.2 s), rocked 1 (10 mm) | F nan/nan | H away 0/24
+nomost         tennis ok  21/40 v0 G21/40 rail  0 | rest 4.4/6.8/10 >5 38% >10  0% plate 0.20/0.89 | points 255/280 ok; stuck 1 (15 to 15 mm), late 5 (1.9 s), rocked 19 (11 mm) | F nan/nan | H away 0/0
+nomost         free   ok  16/18 v0 G10/12 H6/6 rail  0 | rest 2.1/3.7/5 >5  2% >10  0% plate 0.51/1.11 | points 34/36 ok; stuck 0 (0 to 0 mm), late 1 (1.5 s), rocked 1 (10 mm) | F nan/nan | H away 0/24
+nomost         rand   ok  14/18 v0 G8/12 H6/6 rail  1 | rest 3.8/5.5/7 >5 22% >10  0% plate 0.29/1.52 | points 22/35 ok; stuck 0 (0 to 0 mm), late 11 (1.7 s), rocked 2 (12 mm) | F nan/nan | H away 0/24
+nogain         tennis ok  22/40 v0 G22/40 rail  0 | rest 4.4/6.8/9 >5 37% >10  0% plate 0.17/0.83 | points 258/280 ok; stuck 1 (13 to 13 mm), late 7 (1.7 s), rocked 14 (12 mm) | F nan/nan | H away 0/0
+nogain         free   ok  18/18 v0 G12/12 H6/6 rail  0 | rest 2.0/3.3/5 >5  0% >10  0% plate 0.49/0.99 | points 36/36 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F nan/nan | H away 0/24
+nogain         rand   ok  13/18 v0 G8/12 H5/6 rail  1 | rest 3.6/6.5/17 >5 29% >10  2% plate 0.26/1.78 | points 27/34 ok; stuck 1 (10 to 10 mm), late 4 (1.6 s), rocked 2 (10 mm) | F nan/nan | H away 0/24
+nostop         tennis ok  15/40 v0 G15/40 rail  0 | rest 4.0/6.8/24 >5 35% >10  1% plate 0.18/1.22 | points 249/280 ok; stuck 3 (15 to 34 mm), late 6 (1.8 s), rocked 22 (12 mm) | F nan/nan | H away 0/0
+nostop         free   ok  18/18 v0 G12/12 H6/6 rail  0 | rest 2.0/3.2/5 >5  0% >10  0% plate 0.65/0.96 | points 36/36 ok; stuck 0 (0 to 0 mm), late 0 (0.0 s), rocked 0 (0 mm) | F nan/nan | H away 0/24
+nostop         rand   ok  13/18 v0 G8/12 H5/6 rail  0 | rest 3.7/6.1/12 >5 20% >10  2% plate 0.41/1.68 | points 27/36 ok; stuck 0 (0 to 0 mm), late 8 (1.7 s), rocked 1 (11 mm) | F nan/nan | H away 0/24

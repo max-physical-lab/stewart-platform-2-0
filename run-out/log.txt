@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+nosays 49.10919809341431
+nocreep 100.29349851608276
+nowait 148.67908120155334
+nomost 187.59670901298523
+nogain 226.21147537231445
+nostop 265.84887862205505
