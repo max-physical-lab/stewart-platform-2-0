@@ -558,3 +558,4 @@ cbm-h5 cmd cloud/cbm-probe cbm-h5 sh review/cbm/cbm.sh 30e447837 hunt far 70 1; 
 cbm-h6 cmd cloud/cbm-probe cbm-h6 export PIV=-22.0546 CAP=23.61; sh review/cbm/cbm.sh here hunt far 70 6; ./review/cbm/target/release/hunt read 80 6; ./review/cbm/target/release/hunt work 80 6
 cbm-mh1 cmd cloud/cbm-probe cbm-mh1 python3 review/cbm/mutants.py run hand 1 4; python3 review/cbm/mutants.py run hand 2 4; python3 review/cbm/mutants.py run hand 3 4
 cbm-mo0 cmd cloud/cbm-probe cbm-mo0 python3 review/cbm/mutants.py run ops 0 10
+cbm-mo1 cmd cloud/cbm-probe cbm-mo1 python3 review/cbm/mutants.py run ops 1 10
