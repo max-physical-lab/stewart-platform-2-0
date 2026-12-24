@@ -1,0 +1,63 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 94%]
+.FFF                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.3-210-60.0-0.3] _
+
+deg = 2.3, way = 210, target = 60.0, secs = 0.3
+
+    @pytest.mark.parametrize(
+        "deg, way, target, secs", [(2.3, 210, 60.0, 0.3), (2.34, 250, 60.0, 0.4), (2.2, 300, 80.0, 0.6)]
+    )
+    def test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest(deg, way, target, secs):
+        """On the simulated machine, a trial that is over while its ball is on the way to its first target."""
+        level = (deg * math.cos(math.radians(way)), deg * math.sin(math.radians(way)))
+        p = Program("short", 0, secs, ((0.0, target, 0.0),))
+        _, log = scenarios.run({"kind": "test", "program": p, "level": level}, "tennis", seed=1)
+        r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
+>       assert r <= REST_MM and speed < 1.0, (r, speed, log["level"])
+E       AssertionError: (10.294754968321392, 1.446432734402636, 6.055199999999999)
+E       assert (10.294754968321392 <= 20.0 and 1.446432734402636 < 1.0)
+
+tests/test_ballplay.py:531: AssertionError
+_ test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.34-250-60.0-0.4] _
+
+deg = 2.34, way = 250, target = 60.0, secs = 0.4
+
+    @pytest.mark.parametrize(
+        "deg, way, target, secs", [(2.3, 210, 60.0, 0.3), (2.34, 250, 60.0, 0.4), (2.2, 300, 80.0, 0.6)]
+    )
+    def test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest(deg, way, target, secs):
+        """On the simulated machine, a trial that is over while its ball is on the way to its first target."""
+        level = (deg * math.cos(math.radians(way)), deg * math.sin(math.radians(way)))
+        p = Program("short", 0, secs, ((0.0, target, 0.0),))
+        _, log = scenarios.run({"kind": "test", "program": p, "level": level}, "tennis", seed=1)
+        r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
+>       assert r <= REST_MM and speed < 1.0, (r, speed, log["level"])
+E       AssertionError: (0.5348468621618555, 7.071371856061649, 6.2477)
+E       assert (0.5348468621618555 <= 20.0 and 7.071371856061649 < 1.0)
+
+tests/test_ballplay.py:531: AssertionError
+_ test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.2-300-80.0-0.6] _
+
+deg = 2.2, way = 300, target = 80.0, secs = 0.6
+
+    @pytest.mark.parametrize(
+        "deg, way, target, secs", [(2.3, 210, 60.0, 0.3), (2.34, 250, 60.0, 0.4), (2.2, 300, 80.0, 0.6)]
+    )
+    def test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest(deg, way, target, secs):
+        """On the simulated machine, a trial that is over while its ball is on the way to its first target."""
+        level = (deg * math.cos(math.radians(way)), deg * math.sin(math.radians(way)))
+        p = Program("short", 0, secs, ((0.0, target, 0.0),))
+        _, log = scenarios.run({"kind": "test", "program": p, "level": level}, "tennis", seed=1)
+        r, speed = float(np.hypot(*log["pos"][-1])), float(np.hypot(*log["vel"][-1]))
+>       assert r <= REST_MM and speed < 1.0, (r, speed, log["level"])
+E       AssertionError: (1.8105559433247218, 5.980138038129551, 6.3027)
+E       assert (1.8105559433247218 <= 20.0 and 5.980138038129551 < 1.0)
+
+tests/test_ballplay.py:531: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.3-210-60.0-0.3]
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.34-250-60.0-0.4]
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.2-300-80.0-0.6]
+3 failed, 73 passed in 63.56s (0:01:03)

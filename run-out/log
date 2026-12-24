@@ -1,0 +1,14 @@
+==> /tmp/run/tg-red/test_balance_target.txt <==
+=========================== short test summary info ============================
+FAILED tests/test_balance_target.py::test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too
+1 failed, 8 passed in 69.15s (0:01:09)
+
+==> /tmp/run/tg-red/test_ballplay.txt <==
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.34-250-60.0-0.4]
+FAILED tests/test_ballplay.py::test_a_short_balance_on_a_leaning_base_leaves_its_ball_at_rest[2.2-300-80.0-0.6]
+3 failed, 73 passed in 63.56s (0:01:03)
+
+==> /tmp/run/tg-red/test_balltest_emu.txt <==
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....                                                                     [100%]
+4 passed in 133.31s (0:02:13)
