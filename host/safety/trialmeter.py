@@ -94,7 +94,7 @@ class Meter:
         self.at.append((when, round(float(x), 2), round(float(y), 2)))
 
     def close(self, t: float) -> None:
-        """The ball is scored up to link time t (the first of several calls holds: a Balance goes on after it until the plate is level)."""
+        """The ball is scored up to link time t (the first of several calls holds: a Balance goes on after it to put the ball down)."""
         self.end = min(t, self.end)
 
     def ball(self) -> dict[str, Any]:
