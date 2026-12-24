@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import time
 from functools import cached_property
 from pathlib import Path
@@ -23,14 +22,7 @@ class RunLocations:
 
     @cached_property
     def archive(self) -> Path | None:
-        table = paths.endpoints()
-        root = Path(table["state_dir"]).expanduser()
-        sim = table["services"].get("sim", {}).get("state_subdir")
-        # The SIM service runs with its own state directory under the deployment's common backup.
-        base = self.state.parent if self.state.name == sim else self.state
-        if not os.environ.get("SP2_BACKUP_DEST") and base != root:
-            return None  # a checkout or isolated session must never see the deployed hub's recordings
-        return next(iter(storage.twins(self.state, state=base)), None)
+        return next(iter(storage.twins(self.state, state=self.state)), None)
 
     @cached_property
     def removed(self) -> dict[str, int]:
