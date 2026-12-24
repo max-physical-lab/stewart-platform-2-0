@@ -180,14 +180,32 @@ def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Pa
     plt.close(fig)
 
 
+def lag_scale(peak: float, allowed: float | None) -> tuple[float, bool]:
+    """(the top of the lag's axis in ms, whether the most the law allows is on it) for the oldest command of a run: the scale is the measured lag's,
+    so that its changes can be read, and the limit is a line only once the lag came to within half of it."""
+    if allowed is None or peak <= allowed / 2:
+        return 1.4 * max(peak, 5.0), False
+    return 1.4 * max(peak, allowed), True
+
+
+def oldest(t: np.ndarray, ms: np.ndarray, every: float = 0.1) -> tuple[np.ndarray, np.ndarray]:
+    """The oldest age in each `every` seconds (an age falls to 0 at each command and grows to the next, over a hundred times a second: drawn
+    whole it is a block of colour), at the time it had; a stretch without a sample has none."""
+    k = np.floor(t / every).astype(int)
+    last = np.lexsort((ms, k))[np.append(np.flatnonzero(np.diff(k)), len(k) - 1)]
+    return t[last], ms[last]
+
+
 def _lag_panel(ax: Any, lag: Lag, end: float) -> None:
-    ax.plot(*gapped(lag.t, lag.ms), color="#1f4e79", lw=1.0, label="age of the command the plate follows")
-    top = float(lag.ms.max())
-    if lag.allowed is not None:
+    top, near = lag_scale(float(lag.ms.max()), lag.allowed)
+    said = "oldest command the plate followed, each 0.1 s"
+    if lag.allowed is not None and not near:
+        said += f" (allowed: {lag.allowed:.0f} ms, above this scale)"
+    ax.plot(*gapped(*oldest(lag.t, lag.ms), 0.25), color="#1f4e79", lw=1.0, label=said)
+    if near:
         ax.axhline(lag.allowed, color="0.3", ls="--", lw=1.0, label=f"allowed: {lag.allowed:.0f} ms")
-        top = max(top, lag.allowed)
     ax.set_xlim(0, end)
-    ax.set_ylim(0, 1.5 * max(top, 1.0))
+    ax.set_ylim(0, top)
     ax.set_xlabel("time (s)")
     ax.set_ylabel("lag (ms)")
     ax.legend(loc="upper left", frameon=False, fontsize=10, ncol=2)

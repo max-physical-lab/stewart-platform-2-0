@@ -258,3 +258,21 @@ def test_a_tape_that_kept_no_age_says_none_and_a_law_that_kept_no_bound_is_measu
     assert doc == {"median_ms": 8.0, "p95_ms": 8.0, "max_ms": 8.0, "allowed_ms": None}
     _, fresh = lag(_aged(np.full(1000, 8.0)), law, 50.0, 54.0)
     assert fresh is not None and (fresh["over_s"], fresh["over_longest_s"]) == (0.0, 0.0)
+
+
+def test_the_lags_axis_is_the_measured_lags_and_the_limit_is_on_it_once_the_lag_came_near():
+    assert ballplots.lag_scale(26.0, 126.0) == (pytest.approx(36.4), False)  # a healthy run fills its panel
+    assert ballplots.lag_scale(26.0, None) == (pytest.approx(36.4), False)
+    assert ballplots.lag_scale(0.0, 126.0) == (pytest.approx(7.0), False)
+    assert ballplots.lag_scale(70.0, 126.0) == (pytest.approx(176.4), True)
+    assert ballplots.lag_scale(500.0, 126.0) == (pytest.approx(700.0), True)
+
+
+def test_the_lags_line_is_the_oldest_age_of_each_tenth_of_a_second_and_loses_no_peak():
+    t = np.arange(0, 800) * 0.00125
+    ms = np.tile(np.arange(8) * 1.25, 100)  # a command every 10 ms
+    ms[403] = 26.0
+    keep = (t < 0.6) | (t >= 0.8)  # (0.2 s of which the tape kept no age)
+    at, old = ballplots.oldest(t[keep], ms[keep])
+    assert old.tolist() == pytest.approx([8.75, 8.75, 8.75, 8.75, 8.75, 26.0, 8.75, 8.75])
+    assert at[5] == t[403] and np.floor(at / 0.1).tolist() == [0, 1, 2, 3, 4, 5, 8, 9]
