@@ -14,11 +14,10 @@ A verdict is one commit on top of the tested one that adds a JSON file (FILE), p
 A verdict is about code, not about a commit's name: after a rebase the same tree needs nothing, and a main that moved on needs only what
 its changes reach. Only the last run counts: one that was red voids every green one before it, on whatever commit that was. The push gate
 judges a branch's own commits and the merge queue judges it again on the rebased tree, so its verdict holds as long as those commits say and
-change the same (change_id)."""
+change the same (changes), and those it judged below them, a branch this one was stacked on, are on main as they were."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -164,8 +163,8 @@ def left(branch: str, tests: list[str], cloud: bool = False) -> list[str]:
     return [t for t in tests if t not in done]
 
 
-def change_id(base: str, tip: str) -> str:
-    """One word for what the commits base..tip say and what each of them changes, whatever `base` is."""
+def changes(base: str, tip: str) -> list[tuple[bytes, bytes | None]]:
+    """What each of the commits base..tip says and the id of what it changes, whatever `base` is."""
     span = f"{base}..{tip}"
 
     def said(*args: str, text: bytes | None = None) -> bytes:
@@ -177,17 +176,20 @@ def change_id(base: str, tip: str) -> str:
         commit: of for of, commit in (line.split() for line in ids.splitlines())
     }  # (none for a commit that changes nothing)
     words = said(*log, "--format=%H%x00%B%x00", span).split(b"\0")
-    each = [(body, patch.get(commit.strip())) for commit, body in zip(words[::2], words[1::2], strict=False)]
-    return hashlib.sha256(repr(each).encode()).hexdigest()
+    return [(body, patch.get(commit.strip())) for commit, body in zip(words[::2], words[1::2], strict=False)]
 
 
 def lint_verdict(branch: str) -> dict | None:
-    """The newest record of the push gate on the commits HEAD has beside origin/main; None when it did not judge them, all of them and no other."""
-    now = change_id(git("merge-base", "HEAD", "origin/main").strip(), "HEAD")
+    """The newest record of the push gate on the commits HEAD has beside origin/main, all of them, as the last ones it judged; what it
+    judged below them has landed. None when there is none."""
+    base = git("merge-base", "HEAD", "origin/main").strip()
+    mine = changes(base, "HEAD")
     for tested, v in reversed(verdicts(branch)):
         for r in v.get("parts", ()):
-            if r["file"] == LINT and change_id(v["base"], tested) == now:
-                return r
+            if r["file"] == LINT and (judged := changes(v["base"], tested))[-len(mine) :] == mine:
+                landed = changes(v["base"], base)
+                if all(c in landed for c in judged[: len(judged) - len(mine)]):
+                    return r
     return None
 
 
