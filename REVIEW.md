@@ -53,15 +53,25 @@ The first 8 of the runs that touched (51 moves, 13 contacts), run again (`rerun.
 | tilt rate × 1.5 | 139* | * | * | 82 | * | * | 139* | 81 | * | 102 | 132* | * | * | 10 | 0 |
 | tilt cap × 1.3 | * | * | * | * | * | * | * | * | * | 102 | * | * | * | 11 | 0 |
 
+The other 10 runs (62 moves, 15 contacts):
+
+| part changed | 94 | 107 | 112 | 115 | 128 | 133 | 139 | 141 | 147 | 149 | 162 | 167 | 183 | 191 | 196 | still | new |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **no way** | 98 | 121 | 44 | 134* | 46 | 89 | 110 | 73 | 140* | 65 | 113 | 105 | 117 | 135* | 47 | **3** | 1 |
+| **the law reads no bias** | 88 | 109 | 40 | 125 | 120 | 84 | 101 | 64 | 101 | 60 | 102 | 87 | 106 | 122 | * | **1** | 0 |
+| the way starts without the bias | * | * | 45 | 134* | * | 88 | * | * | * | 108 | * | 91 | * | 127* | * | 11 | 0 |
+
+All 28: no way 5 left and 3 new; no bias 3 left and none new; the way started without the bias 19 left. (115 without bias: 124.9 mm, just short of a contact.)
+
 "Strays": farther than 10 mm from the segment between the way's start and the target.
 
 - **The first wrong moment is the way planned at the return (1.2 s) in 20 of the 28**: its own path peaks 127 to 413 mm out, and the ball touches 0.4 to
-  1.0 s later. It is wrong in 9 of the 13 above (5, 18, 23, 24, 52, 57, 60, 73, 78): refusing it saves all nine.
+  1.0 s later. With no way walked, all 20 stay on the plate.
 - In the other eight the way stays on the plate. Seven are on the way out to 100 mm (39, 63, 71, 115, 139, 147, 191), one just after the return (67):
-  the first wrong moment is the push itself. In 63, 71, 139 and 147 it comes at 0.3 to 0.5 s with 90 to 110 mm to spare, and the bias turns it into a
+  the first wrong moment is the push itself, and the law reading no bias keeps all eight on the plate. In 63, 71, 139 and 147 it comes at 0.3 to 0.5 s with 90 to 110 mm to spare, and the bias turns it into a
   loss (finding 2).
 - In 39, 115 and 191 there is next to no room: the push ends with the ball 72 to 99 mm out, rolling out at 243 to 294 mm/s. From a level plate it would need
-  52 to 69 mm to stop at the law's tilt rate, and it has 27 to 53 (`brakeroom.py`). The best of the parts above stops 39 at 124 mm. Without a rail,
+  52 to 69 mm to stop at the law's tilt rate, and it has 27 to 53 (`brakeroom.py`). Without the bias the three stop at 122 to 125 mm. Without a rail,
   100 mm is too far out for a target while anybody may push the ball.
 
 ## High
