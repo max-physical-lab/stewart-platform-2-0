@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RED  
+   V_G: 5 % less
+   rc=101
+     test tag_grid::tests::a_crank_at_the_greatest_speed_is_no_jump_at_any_spacing ... FAILED
+     error: test failed, to rerun pass `-p sp2-core --lib`
+     error: 1 target failed:
+GREEN
+   V_G: 5 % less
+   rc=0
+                                          [100%]
+5 passed in 3.54s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
+RED  
+   A_G = A_PLAN
+   rc=101
+     error[E0080]: evaluation panicked: assertion failed: A_G > 4390.0 && A_G < 4400.0
+     error: could not compile `sp2-core` (lib test) due to 1 previous error
+GREEN
+   A_G = A_PLAN
+   rc=0
+                                          [100%]
+5 passed in 3.52s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+
