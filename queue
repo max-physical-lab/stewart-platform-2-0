@@ -580,3 +580,4 @@ le12-randB cmd cloud/law-edge-lab-12 le12-randB export PYTHONPATH=$PWD; W=4 RAW=
 le12-H1 cmd cloud/law-edge-lab-12 le12-H1 export PYTHONPATH=$PWD; W=4 RAW=$OUT/raw.jsonl uv run python lab/gl.py fast,p,p:mSTRAY=0,p:mSTRAY=2,p:mFRZ=6+mSTRAY=2 tennis H1 0-39 > $OUT/gl.txt; W=4 RAW=$OUT/raw2.jsonl uv run python lab/gl.py fast tennis G1,G2 0-39 > $OUT/gl2.txt
 hb-m1-1 cmd cloud/law-held-b-lab hb-m1-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' G,F2gap,G3gap 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-m2-1 cmd cloud/law-held-b-lab hb-m2-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 0-19 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-m3-1 cmd cloud/law-held-b-lab hb-m3-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/fast.py 'main' H,F 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
