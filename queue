@@ -1,3 +1,9 @@
+cb-537 cmd cone-bound-search cb-537 sh review/judge.sh here adv law 537 1 trace > $OUT/trace.txt; grep target $OUT/trace.txt | awk '{print $2, $6, $9}' | tail -90
+cb-red4 cmd cone-bound-search cb-red4 sh review/judge.sh d0b880a6e9f50f8328cb68d7b829f4394298b95b tests cone_ball trim_ramp
+cb-suite4 cmd cone-bound cb-suite4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; time sh tools/rust-test.sh --no-fail-fast
+cb-lint4 cmd cone-bound cb-lint4 export SP2_NO_JOBDESK='cloud session: no jobdesk'; SP2_LINT_KEEP_GOING=1 npm run lint
+cb-mut0 cmd cone-bound-search cb-mut0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; python3 review/mutants.py 0 2
+cb-mut1 cmd cone-bound-search cb-mut1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; python3 review/mutants.py 1 2
 path-p1 cmd cloud/path-precise-lab path-p1 PYTHONPATH=. uv run python review-scripts/precise/first.py > $OUT/first.txt 2>&1; PYTHONPATH=. uv run python review-scripts/precise/sim.py review-scripts/precise/j1.json > $OUT/sim.jsonl 2> $OUT/err; uv run python review-scripts/precise/tab.py $OUT/sim.jsonl > $OUT/tab.txt 2>&1; cat $OUT/first.txt $OUT/tab.txt
 lad-g-10-19b cmd cloud/base-1225 lad-g-10-19b uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth tennis --seeds 10-19 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
 ub-g-0-4 cmd cloud/base-1225 ub-g-0-4 uv run python -m evals.balltests G1 G2 G3 G4 G5 G6 --truth rand --seeds 0-4 -j 4 > $OUT/g.jsonl 2> $OUT/g.err
