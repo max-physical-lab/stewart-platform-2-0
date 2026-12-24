@@ -1,0 +1,55 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+................EFFF.......                                              [100%]
+==================================== ERRORS ====================================
+_ ERROR at setup of test_a_path_goes_at_its_levels_size_and_lap_and_every_seed_turns_the_same_path[NOTSET] _
+undeclared skip (Skipped: got empty parameter set for (test)): declare it: @allowed(premise="…") if this host cannot test it, or @allowed(gap=<issue>, why="…") if it should run and cannot yet
+=================================== FAILURES ===================================
+____ test_each_level_of_f_is_faster_and_asks_more_tilt_than_the_one_before _____
+
+    def test_each_level_of_f_is_faster_and_asks_more_tilt_than_the_one_before():
+        """The numbers the levels were set by: the largest the path asks of the ball, of any seed (a turn changes none of them)."""
+        tennis = (2289.0, 4699.0, 174455.0)
+        paths = [bt.program(t, 0).path for t in FOLLOWS]
+        asks = [check(p, *tennis, bt.REACH_MM) for p in paths if p is not None]
+>       assert [round(a["speed"]) for a in asks] == [42, 94, 133, 151, 184, 209]
+E       assert [] == [42, 94, 133, 151, 184, 209]
+E         
+E         Right contains 6 more items, first extra item: 42
+E         Use -v to get more diff
+
+tests/test_balltests.py:104: AssertionError
+_______________ test_a_program_kept_in_a_tape_is_read_back_whole _______________
+
+    def test_a_program_kept_in_a_tape_is_read_back_whole():
+        for test in bt.TESTS:
+            p = bt.program(test, 2)
+            assert bt.Program.from_dict(json.loads(json.dumps(p.to_dict()))) == p
+>           if p.path is None:  # (a tape of G made when there were no paths)
+               ^^^^^^
+E           AttributeError: 'Program' object has no attribute 'path'
+
+tests/test_balltests.py:112: AttributeError
+_____________ test_the_irregular_path_is_one_path_on_every_machine _____________
+
+    def test_the_irregular_path_is_one_path_on_every_machine():
+>       path = bt.program("F5", 0).path
+               ^^^^^^^^^^^^^^^^^^^
+
+tests/test_balltests.py:117: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F5', seed = 0
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F5': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_balltests.py::test_each_level_of_f_is_faster_and_asks_more_tilt_than_the_one_before
+FAILED tests/test_balltests.py::test_a_program_kept_in_a_tape_is_read_back_whole
+FAILED tests/test_balltests.py::test_the_irregular_path_is_one_path_on_every_machine
+ERROR tests/test_balltests.py::test_a_path_goes_at_its_levels_size_and_lap_and_every_seed_turns_the_same_path[NOTSET]
+3 failed, 23 passed, 1 error in 0.62s

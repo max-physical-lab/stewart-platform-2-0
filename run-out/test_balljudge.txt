@@ -1,0 +1,683 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.........................                  [100%]
+=================================== FAILURES ===================================
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F1] _
+
+test = 'F1', late = -0.03
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F1', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F1': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F2] _
+
+test = 'F2', late = -0.03
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F2', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F2': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F3] _
+
+test = 'F3', late = -0.03
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F3', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F3': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F4] _
+
+test = 'F4', late = -0.03
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F4', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F4': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F5] _
+
+test = 'F5', late = -0.03
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F5', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F5': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F6] _
+
+test = 'F6', late = -0.03
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F6', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F6': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F1] _
+
+test = 'F1', late = 0.0
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F1', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F1': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F2] _
+
+test = 'F2', late = 0.0
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F2', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F2': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F3] _
+
+test = 'F3', late = 0.0
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F3', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F3': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F4] _
+
+test = 'F4', late = 0.0
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F4', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F4': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F5] _
+
+test = 'F5', late = 0.0
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F5', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F5': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F6] _
+
+test = 'F6', late = 0.0
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F6', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F6': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F1] _
+
+test = 'F1', late = 0.055
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F1', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F1': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F2] _
+
+test = 'F2', late = 0.055
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F2', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F2': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F3] _
+
+test = 'F3', late = 0.055
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F3', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F3': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F4] _
+
+test = 'F4', late = 0.055
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F4', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F4': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F5] _
+
+test = 'F5', late = 0.055
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F5', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F5': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F6] _
+
+test = 'F6', late = 0.055
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F6', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F6': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F1] _
+
+test = 'F1', late = 0.39
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F1', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F1': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F2] _
+
+test = 'F2', late = 0.39
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F2', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F2': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F3] _
+
+test = 'F3', late = 0.39
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F3', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F3': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F4] _
+
+test = 'F4', late = 0.39
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F4', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F4': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F5] _
+
+test = 'F5', late = 0.39
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F5', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F5': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F6] _
+
+test = 'F6', late = 0.39
+
+    @pytest.mark.parametrize("test", ["F1", "F2", "F3", "F4", "F5", "F6"])
+    @pytest.mark.parametrize("late", [-0.03, 0.0, 0.055, 0.39])
+    def test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond(test, late):
+>       p = program(test, 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:41: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F6', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F6': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+________________ test_a_lag_longer_than_any_looked_for_is_none _________________
+
+    def test_a_lag_longer_than_any_looked_for_is_none():
+>       p = program("F2", 1)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F2', seed = 1
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F2': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_________ test_a_ball_beside_its_path_fails_past_15_mm_rms[14.9-True] __________
+
+off = 14.9, ok = True
+
+    @pytest.mark.parametrize(("off", "ok"), [(14.9, True), (15.2, False)])
+    def test_a_ball_beside_its_path_fails_past_15_mm_rms(off, ok):
+>       p = program("F1", 0)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:56: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F1', seed = 0
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F1': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_________ test_a_ball_beside_its_path_fails_past_15_mm_rms[15.2-False] _________
+
+off = 15.2, ok = False
+
+    @pytest.mark.parametrize(("off", "ok"), [(14.9, True), (15.2, False)])
+    def test_a_ball_beside_its_path_fails_past_15_mm_rms(off, ok):
+>       p = program("F1", 0)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:56: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F1', seed = 0
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F1': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named[39.0-True] _
+
+off = 39.0, ok = True
+
+    @pytest.mark.parametrize(("off", "ok"), [(39.0, True), (41.0, False)])
+    def test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named(off, ok):
+>       p = program("F4", 0)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:70: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F4', seed = 0
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F4': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_ test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named[41.0-False] _
+
+off = 41.0, ok = False
+
+    @pytest.mark.parametrize(("off", "ok"), [(39.0, True), (41.0, False)])
+    def test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named(off, ok):
+>       p = program("F4", 0)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:70: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F4', seed = 0
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F4': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+_________ test_the_rail_and_the_cameras_blindness_come_before_the_path _________
+
+    def test_the_rail_and_the_cameras_blindness_come_before_the_path():
+>       p = program("F6", 0)
+            ^^^^^^^^^^^^^^^^
+
+tests/test_balljudge.py:84: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F6', seed = 0
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F6': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F1]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F2]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F3]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F4]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F5]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[-0.03-F6]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F1]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F2]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F3]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F4]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F5]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.0-F6]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F1]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F2]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F3]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F4]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F5]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.055-F6]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F1]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F2]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F3]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F4]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F5]
+FAILED tests/test_balljudge.py::test_how_late_a_ball_comes_after_its_path_is_told_to_the_millisecond[0.39-F6]
+FAILED tests/test_balljudge.py::test_a_lag_longer_than_any_looked_for_is_none
+FAILED tests/test_balljudge.py::test_a_ball_beside_its_path_fails_past_15_mm_rms[14.9-True]
+FAILED tests/test_balljudge.py::test_a_ball_beside_its_path_fails_past_15_mm_rms[15.2-False]
+FAILED tests/test_balljudge.py::test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named[39.0-True]
+FAILED tests/test_balljudge.py::test_one_moment_more_than_40_mm_off_the_path_fails_the_run_and_is_named[41.0-False]
+FAILED tests/test_balljudge.py::test_the_rail_and_the_cameras_blindness_come_before_the_path
+30 failed, 25 passed in 1.00s

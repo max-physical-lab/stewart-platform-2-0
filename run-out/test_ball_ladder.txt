@@ -1,0 +1,50 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+................FF....                                                   [100%]
+=================================== FAILURES ===================================
+____________ test_a_levels_paths_are_pooled_over_its_runs_and_said _____________
+
+    def test_a_levels_paths_are_pooled_over_its_runs_and_said():
+        path = {"rms_mm": 3.0, "max_mm": 6.0, "at_s": 4.0, "lag_ms": 40}
+        runs = [{**verdict("F1", s, "ok"), "path": {**path, "rms_mm": 3.0 + s, "lag_ms": 40 - s}} for s in range(3)]
+        told: list[str] = []
+        row = bt.climb("F", 1, 1, 3, lambda *_: iter(runs), stop_early=False, say=told.append)["levels"][0]
+>       assert row["path"]["rms_mm"] == {"median": 4.0, "max": 5.0} and row["steps"] is None
+               ^^^^^^^^^^^
+E       KeyError: 'path'
+
+tests/test_ball_ladder.py:144: KeyError
+____ test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none ____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-56/test_the_scorecards_record_is_0')
+
+    def test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none(tmp_path):
+        t = np.arange(0.0, 26.0, 0.01)
+        log = log_of(np.zeros_like(t), t, t < 99.0)
+        meta = {
+            "source": "sim",
+            "variant": "default",
+            "seed": 0,
+            "case": "G4",
+            "ball": {},
+            "group": "tennis",
+            "swap": False,
+        }
+>       records = {test: bt.raw(program(test, 0), log, meta) for test in ("G4", "F1")}
+                                ^^^^^^^^^^^^^^^^
+
+tests/test_ball_ladder.py:162: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+test = 'F1', seed = 0
+
+    def program(test: str, seed: int) -> Program:
+        """The test `test` (TESTS) as `seed` draws it. ValueError: no such test, or a seed that is no whole number from 0."""
+        if test not in TESTS:
+>           raise ValueError(f"test {test!r}: one of {', '.join(TESTS)}")
+E           ValueError: test 'F1': one of G1, G2, G3, G4, G5, G6, H1, H2, H3, H4, H5, H6
+
+control/balltests.py:101: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_ball_ladder.py::test_a_levels_paths_are_pooled_over_its_runs_and_said
+FAILED tests/test_ball_ladder.py::test_the_scorecards_record_is_of_points_to_rest_at_and_a_path_has_none
+2 failed, 20 passed in 4.02s
