@@ -1,0 +1,22 @@
+4
+rc=0 27s test_what_a_supply_cut_while_the_ball_is_put_down_leaves
+rc=1 28s test_what_a_break_while_the_ball_is_put_down_leaves
+rc=0 29s test_a_break_while_it_balances_ends_it_at_once_and_the_next_trial_runs_on_a_new_connection
+rc=1 32s test_a_balance_over_a_balance_leaves_no_hold_on_the_camera
+== prints
+over a trial: 1 verdicts of 2 trials
+over a trial: ended 'done', the first's hold let go False, wants 1, state live
+after camd broke: state dead, refusals ['camera is dead: camd closed the socket'], look {'why': 'camd closed the socket'}
+put-down: ended 'done' ok False, plate 6.48 deg off level, log [('camera_fault', 'camd closed the socket')]
+put-down, the machine stopped: ended 'because the machine left `on`: stopped' ok False
+== failures
+E       AssertionError: ({'frames': 1547, 'found': 0, 'reanchored': 62, 'heartbeats': 0, ...}, ['camera is dead: camd closed the socket'])
+E       assert (1 == 0)
+E        +  where 1 = <vision.remote.RemoteSensor object at 0x7f28b4582120>.wants
+E        +    where <vision.remote.RemoteSensor object at 0x7f28b4582120> = <host.served.realsensor.RealSensor object at 0x7f288d9a2d50>.sensor
+E        +      where <host.served.realsensor.RealSensor object at 0x7f288d9a2d50> = <test_camera_life_emu.Bench object at 0x7f288d9a6f90>.rs
+E       AssertionError: told as 'done', with the plate 6.48 deg off level
+E       assert 'done' == 'the camera s...ed the socket'
+E         
+E         - the camera stopped: camd closed the socket
+E         + done
