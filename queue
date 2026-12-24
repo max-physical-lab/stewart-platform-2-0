@@ -410,7 +410,6 @@ cz1-m1 cmd cloud/cz1-probe cz1-m1 sh tools/cz1.sh mut key-hold any-loss-raises h
 cz1-m2 cmd cloud/cz1-probe cz1-m2 sh tools/cz1.sh mut admission-not-gated recovery-forwarded go-sent-again only-idle-holds code-renamed mode-before-zeros
 cz1-m3 cmd cloud/cz1-probe cz1-m3 sh tools/cz1.sh mut resume-not-gated refusal-fatal recal-late-endless recal-not-waiting recal-unstoppable
 ilc-1 cmd cloud/ilc-lab ilc-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python lab/laps.py lab/j1.json -j 4 > $OUT/runs.jsonl 2> $OUT/err; uv run python lab/lapstab.py $OUT/runs.jsonl -v > $OUT/table.txt 2>&1; tail -5 $OUT/err
-let1 cmd cloud/law-edge-t1 let1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; for t in balance_held pointplan ballplay kfkernel balancer repo_rules; do sh tools/test-one.sh tests/test_$t.py > $OUT/$t.txt 2>&1; echo $t $? >> $OUT/rc.txt; done; npm run lint > $OUT/lint.txt 2>&1; echo lint $? >> $OUT/rc.txt
 pv1-told cmd cloud/pv1-probe pv1-told PYTHONPATH=.:pv1 uv run python pv1/p1.py > $OUT/out.txt 2>&1; cat $OUT/out.txt
 pv1-est cmd cloud/pv1-probe pv1-est PYTHONPATH=.:pv1 uv run python pv1/p4.py > $OUT/out.txt 2>&1; cat $OUT/out.txt
 pv1-ev1 cmd cloud/pv1-probe pv1-ev1 PYTHONPATH=.:pv1 uv run python pv1/p3.py held,railed,carried,left > $OUT/out.txt 2>&1; cat $OUT/out.txt
