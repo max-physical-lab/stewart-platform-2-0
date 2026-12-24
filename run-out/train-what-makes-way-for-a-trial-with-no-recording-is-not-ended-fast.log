@@ -1,0 +1,27 @@
+........................................................................ [ 43%]
+........................................................................ [ 86%]
+.F
+=================================== FAILURES ===================================
+___________ test_a_mode_that_takes_a_trials_place_ends_it_once[None] ___________
+
+served = <test_run_replaced.Served object at 0x7f12a50f9e50>, record = None
+
+    @pytest.mark.parametrize("record", ["one", None])
+    def test_a_mode_that_takes_a_trials_place_ends_it_once(served, record):
+        served.trial(record)
+        assert served.tapped() == record and not served.ends
+        mode = _mode()
+        served.live.drive(1, mode)
+        why = "a stream took its place"
+        want = [(record, "verdict", why)] + ([(record, "tape", why)] if record else [])
+>       assert served.ends == want
+E       AssertionError: assert [] == [(None, 'verd...k its place')]
+E         
+E         Right contains one more item: (None, 'verdict', 'a stream took its place')
+E         Use -v to get more diff
+
+tests/test_run_replaced.py:78: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_run_replaced.py::test_a_mode_that_takes_a_trials_place_ends_it_once[None]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 145 passed, 1 deselected in 16.28s
