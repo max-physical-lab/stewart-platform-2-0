@@ -1,3 +1,4 @@
+path-ship cmd three-modes path-ship export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/test-one.sh tests/test_ship_set.py > $OUT/test_ship_set.txt 2>&1
 path-limA cmd cloud/path-ladder-check path-limA PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F14 > $OUT/lim.txt 2> $OUT/err
 path-limB cmd cloud/path-ladder-check path-limB PYTHONPATH=. uv run python review-scripts/ladder/limiter.py F15 > $OUT/lim.txt 2> $OUT/err
 lad-d cmd path-ladder lad-d uv run python -m evals.balltests F9 F10 F11 F12 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
