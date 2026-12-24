@@ -11,7 +11,7 @@ use sp2_core::engine::trim::TrimState;
 use sp2_core::engine::{ControlEngine, EngineCmd};
 
 fn engine() -> ControlEngine {
-    ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 4096)
+    ControlEngine::new(symmetric_ik(), None, 800.0, 4096)
 }
 
 #[test]

@@ -29,7 +29,7 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
         "premise: sent+target must be FK-unsolvable"
     );
 
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     eng.mode = ControlMode::CrankHold { q: q_zero };
     eng.trim.cur = Some(cur0);
@@ -142,7 +142,7 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
         "premise: sent+target must be FK-unsolvable"
     );
 
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 128);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 128);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     // Long enough that the mode is still `Trajectory` on the drop tick.
     let still = vec![ZERO_POSE; 64];
@@ -230,7 +230,7 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
 fn a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone() {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 256);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 256);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     let poses: Vec<[f64; LEGS]> = (0..=200)
         .map(|k| {
@@ -318,7 +318,7 @@ fn a_trajectory_may_start_while_the_trim_is_mid_ramp() {
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
     let cur_mid: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
     let target: [f64; LEGS] = [0.2f64.to_radians(); LEGS];
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     eng.trim.cur = Some(cur_mid);
     eng.trim.target = Some(target);
@@ -378,7 +378,7 @@ fn a_trajectory_may_start_while_the_trim_is_mid_ramp() {
 fn a_pose_stream_mid_trajectory_is_refused_until_rest() {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 256);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 256);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     let poses: Vec<[f64; LEGS]> = (0..=200)
         .map(|k| {

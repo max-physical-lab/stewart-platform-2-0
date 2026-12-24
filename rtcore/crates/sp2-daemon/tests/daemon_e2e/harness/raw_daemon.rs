@@ -98,8 +98,6 @@ pub(crate) fn start_raw_logged_daemon_marked(
                 ik,
                 lash: None,
                 rate_hz: 400.0,
-                rise: 200e-6,
-                rebase: 1.0,
                 clock: None,
                 raw_base: Some(raw_base),
                 raw_segment_bytes,

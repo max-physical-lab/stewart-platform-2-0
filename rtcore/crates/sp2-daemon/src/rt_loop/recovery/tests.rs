@@ -20,7 +20,7 @@ fn reply_code(replies: &[RtEvent], id: u64) -> Option<(bool, &'static str)> {
 fn bench_on_zero() -> (Bench, f64, [f64; LEGS]) {
     let ik = symmetric_ik();
     let q = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+    let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
     let mut t = 0.0;
     bench.bring_on(q, &mut t);
     (bench, t, q)

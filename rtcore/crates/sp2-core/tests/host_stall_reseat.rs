@@ -164,7 +164,7 @@ fn ramp() -> Ramp {
     let q_end = ik
         .solve(&[0.0, 0.0, 6.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let samples = ramp_samples();
     assert!(
         eng.traj
@@ -286,7 +286,7 @@ fn a_stall_counts_the_motion_it_abandons_and_none_in_a_hold() {
 
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut idle = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut idle = ControlEngine::new(ik, None, 800.0, 4096);
     let mut t = 0.0;
     let pose = bring_on(&mut idle, q0, &mut t);
     let out = tick(
@@ -336,7 +336,7 @@ fn step_leg0(eng: &mut ControlEngine, q_hold: [f64; LEGS], deg: f64) {
 fn a_late_tick_does_not_admit_a_jump_the_nominal_limit_refuses() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let mut t = 0.0;
     let q_hold = bring_on(&mut eng, q0, &mut t);
     let t_late = t + 0.1;
@@ -366,7 +366,7 @@ fn a_late_tick_does_not_admit_a_jump_the_nominal_limit_refuses() {
 fn a_late_tick_sends_a_jump_within_the_nominal_limit() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let mut t = 0.0;
     let q_hold = bring_on(&mut eng, q0, &mut t);
     let t_late = t + 0.1;
@@ -404,7 +404,7 @@ fn a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit() {
 }
 
 fn bare_engine() -> ControlEngine {
-    ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 4096)
+    ControlEngine::new(symmetric_ik(), None, 800.0, 4096)
 }
 
 #[test]
@@ -433,7 +433,7 @@ fn a_non_finite_tick_is_not_observed() {
 fn an_idle_stall_discards_a_loaded_trajectory() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let mut t = 0.0;
     bring_on(&mut eng, q0, &mut t);
     assert!(
@@ -596,7 +596,7 @@ fn a_non_finite_tick_halts_on_a_clock_fault_and_holds_the_last_command() {
 fn a_non_finite_clock_on_an_idle_engine_trips_and_keeps_the_drives_on() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let mut t = 0.0;
     let q_hold = bring_on(&mut eng, q0, &mut t);
 

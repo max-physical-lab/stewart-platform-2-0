@@ -9,7 +9,7 @@ use super::common::*;
 fn pose_targets_are_refused_while_the_held_crank_has_no_pose() {
     let ik = symmetric_ik();
     let q_end = past_edge_cranks(&ik);
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (t, _seq, _q) = brake_to_crank_hold_without_pose(&mut eng, q_end);
     assert!(
         !eng.apply_cmd(EngineCmd::SetPoseTarget {
@@ -26,7 +26,7 @@ fn pose_targets_are_refused_while_the_held_crank_has_no_pose() {
 fn trajectories_are_refused_from_held_crank_without_pose_on_a_far_first_point() {
     let ik = symmetric_ik();
     let q_end = past_edge_cranks(&ik);
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (t, _seq, _q) = brake_to_crank_hold_without_pose(&mut eng, q_end);
     let stale = eng.setpoint;
     let q_stale = eng.ik.solve(&stale, Some(&q_end), None).unwrap();
@@ -67,7 +67,7 @@ fn a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pos
         z -= 0.25;
     }
     let (pose_star, q_star) = found.expect("a seeded-only-missed pose below the edge");
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q_star);
     eng.mode = ControlMode::CrankHold { q: q_star };
     eng.far_t = t;
@@ -110,7 +110,7 @@ fn a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pos
 fn a_trajectory_must_start_at_the_commanded_cranks() {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (t, _seq, _q) = bring_on(&mut eng, q_zero);
     stage_still_trajectory(&mut eng, 1, [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]);
     assert!(
@@ -133,7 +133,7 @@ fn a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live() {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
     let cur: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     eng.trim.cur = Some(cur);
     eng.trim.cal = Some(cur);

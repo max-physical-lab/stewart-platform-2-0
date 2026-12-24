@@ -333,8 +333,6 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
         ik,
         lash: None,
         rate_hz: 400.0,
-        rise: 200e-6,
-        rebase: 1.0,
         clock: None,
         raw_base: Some(blocker.join("link.jsonl.raw")),
         raw_segment_bytes: SEGMENT_BYTES,

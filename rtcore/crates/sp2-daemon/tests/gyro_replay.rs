@@ -10,8 +10,10 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use sp2_core::LEGS;
+use sp2_core::clock::ClockModel;
 use sp2_core::engine::gyro::{Blind, GYRO_FULL_SCALE_DPS, MOUNT, THRESHOLD_DEG, WINDOW_S};
 use sp2_core::engine::{GyroAlarm, GyroState, ImuFeed};
+use sp2_core::fw_cfg::{PLAY_REBASE, RISE};
 use sp2_core::imu::{ImuLine, parse};
 use sp2_core::kin::{CrankIK, DEG};
 use sp2_daemon::rig::parse_rig_json;
@@ -111,7 +113,7 @@ impl Fixture {
     fn replay(&self, slip: Option<&Slip>, cut: Option<(f64, f64)>) -> Outcome {
         let back = inverse(&MOUNT);
         let per_count = f64::from(GYRO_FULL_SCALE_DPS) * DEG / 32768.0;
-        let mut alarm = GyroAlarm::new(200e-6, 1.0);
+        let mut alarm = GyroAlarm::new(ClockModel::new(RISE, PLAY_REBASE));
         let ImuLine::GyroRange { dps } = self.range else {
             panic!("the fixture's range line is not a range answer")
         };
