@@ -1,3 +1,6 @@
+cb-lag cmd cone-bound-search cb-lag sh review/judge.sh here lag; sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 lag
+cb-red cmd cone-bound-search cb-red sh review/judge.sh 12062e22427a9ab5d30fd167ee86ed9791061738 tests cone_ball trim_ramp
+cb-evo1 cmd cone-bound-search cb-evo1 sh review/judge.sh here evo worst | tail -1; sh review/judge.sh here evo far 900 11
 lane-fix cmd train-balance lane-fix for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_lane_place.py || exit 1; done
 lad-s0-4 cmd path-ladder lad-s0-4 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 0-4 -j 4 > $OUT/lad.jsonl 2> $OUT/err
 lad-s5-9 cmd path-ladder lad-s5-9 uv run python -m evals.balltests F7 F8 F9 F10 F11 F12 F13 --truth tennis --seeds 5-9 -j 4 > $OUT/lad.jsonl 2> $OUT/err
