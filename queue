@@ -565,3 +565,4 @@ cbm-mo4 cmd cloud/cbm-probe cbm-mo4 python3 review/cbm/mutants.py run ops 4 10
 cbm-mo5 cmd cloud/cbm-probe cbm-mo5 python3 review/cbm/mutants.py run ops 5 10
 cbm-mo6 cmd cloud/cbm-probe cbm-mo6 python3 review/cbm/mutants.py run ops 6 10
 cbm-mo7 cmd cloud/cbm-probe cbm-mo7 python3 review/cbm/mutants.py run ops 7 10
+cbm-mo8 cmd cloud/cbm-probe cbm-mo8 python3 review/cbm/mutants.py run ops 8 10
