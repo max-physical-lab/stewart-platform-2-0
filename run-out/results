@@ -1,0 +1,3 @@
+rc=0 2s test_the_look_test_with_a_tick_that_is_late-none-
+rc=1 2s test_the_look_test_with_a_tick_that_is_late-unlinger-
+rc=1 3s test_the_look_test_with_a_tick_that_is_late-_end-

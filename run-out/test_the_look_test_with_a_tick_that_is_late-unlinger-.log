@@ -1,0 +1,47 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F
+=================================== FAILURES ===================================
+____________ test_the_look_test_with_a_tick_that_is_late[unlinger] _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fddfe0dcfc0>
+where = 'unlinger'
+
+    @pytest.mark.parametrize("where", ["none", "unlinger", "_end"])
+    def test_the_look_test_with_a_tick_that_is_late(monkeypatch, where):
+        if where == "unlinger":  # late before it takes the readers' hold off
+            was = RealSensor.unlinger
+            monkeypatch.setattr(RealSensor, "unlinger", lambda self: (time.sleep(0.2) if self.lingering else None, was(self))[1])
+        if where == "_end":  # late between taking it off and releasing it
+            end = RealSensor._end
+            monkeypatch.setattr(RealSensor, "_end", staticmethod(lambda kept: (time.sleep(0.2) if kept else None, end(kept))[1]))
+>       sb.test_camd_lost_while_only_readers_look_leaves_the_camera_usable()
+
+tests/test_camera_race.py:19: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
+        fake = FakeCamd()
+        remote = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, lazy=True)
+        with _ticked(remote, Camera(rig_of())) as sensor:
+            assert realball.ball(_session(sensor)).get("seen")
+            fake.drop()
+            assert holds_within(lambda: remote.phase == "idle")
+            assert sensor.fault is None
+            assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 2
+            run = sensor.hold()  # (a run's hold: the same loss is now the camera's fault, for as long as the run holds it)
+            fake.drop()
+            assert holds_within(lambda: sensor.fault is not None)
+            assert realball.ball(_session(sensor)) == {"why": sensor.fault} and remote.n["opened"] == 2
+            run.release()
+>           assert realball.ball(_session(sensor)).get("seen") and remote.n["opened"] == 3 and sensor.fault is None
+E           AssertionError: assert (None)
+E            +  where None = <built-in method get of dict object at 0x7fddfdf5f440>('seen')
+E            +    where <built-in method get of dict object at 0x7fddfdf5f440> = {'why': 'camd closed the socket'}.get
+E            +      where {'why': 'camd closed the socket'} = <function ball at 0x7fde01fffd80>(<tests.livestub.SessionStub object at 0x7fddfe076e40>)
+E            +        where <function ball at 0x7fde01fffd80> = realball.ball
+E            +        and   <tests.livestub.SessionStub object at 0x7fddfe076e40> = _session(<host.served.realsensor.RealSensor object at 0x7fddfe0770e0>)
+
+tests/test_sense_ball.py:204: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_race.py::test_the_look_test_with_a_tick_that_is_late[unlinger]
+1 failed in 1.35s

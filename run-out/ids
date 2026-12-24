@@ -1,0 +1,3 @@
+tests/test_camera_race.py::test_the_look_test_with_a_tick_that_is_late[none]
+tests/test_camera_race.py::test_the_look_test_with_a_tick_that_is_late[unlinger]
+tests/test_camera_race.py::test_the_look_test_with_a_tick_that_is_late[_end]
