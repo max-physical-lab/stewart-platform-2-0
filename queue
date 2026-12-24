@@ -23,7 +23,6 @@ t1226d-lint cmd train-1226 t1226d-lint BASE=d0b880a6e9f50f8328cb68d7b829f4394298
 t1227b-lint cmd train-1227 t1227b-lint BASE=3d132915ff40dfb479f18b4c65f1ff635a949b09 npm run lint
 t1227b-3 cmd train-1227 t1227b-3 o=$(git rev-parse origin/main); git update-ref refs/remotes/origin/main 3d132915ff40dfb479f18b4c65f1ff635a949b09; uv run python -m source.cloudgreen run train-1227 --shard 3/4; r=$?; git update-ref refs/remotes/origin/main $o; exit $r
 path-lint5 cmd path-ladder path-lint5 npm run lint > $OUT/lint.txt 2>&1
-path-core5 cmd path-ladder path-core5 bad=0; export SP2_NO_JOBDESK=cloud; for f in test_balance_reference test_pointplan test_balltests test_balljudge test_ballplay test_ballrun test_ball_ladder test_pathlimits test_balltest_emu test_balance_ending_emu test_verbs test_repo_rules test_balance_target; do sh tools/test-one.sh tests/$f.py > $OUT/$f.txt 2>&1; rc=$?; echo "$f rc $rc $(tail -3 $OUT/$f.txt | cut -c1-200)"; [ $rc = 0 ] || bad=1; done; exit $bad
 path-lmut3 cmd cloud/path-ladder-check path-lmut3 sh review-scripts/ladder/mutants.sh $OUT
 t1228a-lint cmd train-1228 t1228a-lint BASE=83f28cecba6b9be96ea584d0bfc413b583638199 npm run lint
 calm-mut2 cmd cloud/calm-new calm-mut2 sh review-scripts/calm/prove.sh
