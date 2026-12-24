@@ -70,3 +70,27 @@ def test_the_first_commit_has_no_parent_and_prints_nothing(tmp_path):
     repo = make_repo(tmp_path)
     r = commit(repo, "tests/test_a.py", TEST_V1, "the first commit")
     assert r.returncode == 0 and r.stdout == "" and r.stderr == ""
+
+
+def test_what_the_hook_starts_does_not_act_on_the_repository_being_committed_to(tmp_path):
+    """uv fetching a git pin runs `git init --bare <its cache>`; under the hook's GIT_DIR that made the shared config of every worktree bare."""
+    repo = make_repo(tmp_path)
+    commit(repo, "tests/test_a.py", TEST_V1, "add test_a")
+    git(repo, "add", "tools")
+    git(repo, "commit", "-q", "-m", "the hook and the checker")
+    shim = tmp_path / "bin" / "uv"
+    ran, cache = tmp_path / "ran", tmp_path / "cache"
+    cache.mkdir()
+    shim.write_text(
+        shim.read_text().replace("shift 3\n", f'shift 3\n(cd "{cache}" && git init -q --bare)\necho "$@" >> "{ran}"\n')
+    )
+    tree = tmp_path / "tree"
+    git(repo, "worktree", "add", "-q", str(tree))
+    git(repo, "config", "core.hooksPath", "tools/hooks")
+    (tree / "tests/test_a.py").write_text("def test_a():\n    assert 1 + 1 == 2\n")
+    r = subprocess.run(
+        ["git", "commit", "-q", "-am", "drop the second assert"], cwd=tree, env=ENV, capture_output=True, text=True
+    )
+    assert ran.read_text().split() == ["-I", "tools/test_weaken_check.py", "HEAD^", "HEAD"]
+    assert git(repo, "config", "core.bare").strip() == "false" and (cache / "HEAD").exists()
+    assert "weakens a test" in r.stderr
