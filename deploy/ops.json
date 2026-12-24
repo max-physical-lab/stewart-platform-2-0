@@ -59,5 +59,5 @@
       {"glob": "agentbench/*", "cap_mb": 1024}
     ]
   },
-  "power": {"driving": ["on", "tripped", "clearing"], "safe": ["off", "fault"]}
+  "power": {"driving": ["on", "tripped", "clearing"], "safe": ["off", "fault"], "release_holds_pose": true}
 }
