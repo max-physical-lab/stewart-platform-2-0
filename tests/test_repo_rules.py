@@ -516,6 +516,23 @@ def test_room_footage_is_git_ignored_and_untracked() -> None:
     assert not footage, f"room footage is tracked (git rm --cached it, and keep it outside git): {footage}"
 
 
+def test_readme_map_lists_every_root_entry() -> None:
+    """README.md 〈目錄地圖〉 maps one-to-one onto the tracked root entries (`git ls-files | cut -d/ -f1 | sort -u`, a directory written
+    with its trailing `/`): every entry has a row, and every row names an entry git tracks."""
+    roots = {p.split("/")[0] + ("/" if "/" in p else "") for p in tracked_all()}
+    section = (ROOT / "README.md").read_text(encoding="utf-8").split("\n## 目錄地圖\n", 1)[1].split("\n## ", 1)[0]
+    rows = {
+        name
+        for line in section.splitlines()
+        if line.startswith("| `")
+        for name in re.findall(r"`([^`]+)`", line.split("|")[1])
+    }
+    missing, stale = sorted(roots - rows), sorted(rows - roots)
+    assert not missing and not stale, (
+        f"README.md 〈目錄地圖〉: add a row for {missing}, drop the rows for {stale} (not tracked at the root)"
+    )
+
+
 # The comment-citation guard's logic is tests/cite_guard.py; this file holds its tests and the hwc pin it resolves against.
 def locked_hwc_rev() -> str:
     """The hwc rev uv.lock pins: the `#sha` of its git source."""
