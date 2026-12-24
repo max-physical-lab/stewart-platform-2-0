@@ -1,7 +1,7 @@
 """The real camera as the host's sensor: the Frame contract, replay of a recorded video, a dead camera, a host clock that
 restarts or pauses, the report read under load, and the `--camera` option (the USB capture: tests/test_vision_usb.py)."""
 
-from itertools import pairwise
+from itertools import accumulate, pairwise
 import argparse
 import dataclasses
 import threading
@@ -15,7 +15,7 @@ import pytest
 from hw.camera import Frame
 from vision import cli, synth
 from vision.detect import Detection
-from vision.sensor import CHECK_S, CONFIRM, GONE, VisionSensor
+from vision.sensor import CHECK_S, CONFIRM, GONE, HOLD, VisionSensor
 from vision.source import Grab, Source, VideoSource
 from vision.validate import Case, camera, scene
 
@@ -202,6 +202,48 @@ def test_a_ball_is_told_only_once_it_has_been_there_frames_in_a_row(cam, script,
     frames = drain(s, n)
     s.stop()
     assert tuple(f.px is not None for f in frames) == told
+
+
+class Asked(Seen):
+    """Seen, keeping the prior each frame came with: None is a search of the whole picture."""
+
+    def __init__(self, script):
+        super().__init__(script)
+        self.priors = []
+
+    def detect(self, gray, prior=None, decoys=None, spots=()):
+        self.priors.append(prior)
+        return super().detect(gray, prior, decoys, spots)
+
+
+FRAME = 1 / 120  # s
+
+
+@pytest.mark.parametrize(
+    "gaps, script, searched, told",
+    [
+        ((0.2, 0.2, 0.2), (60.0, 62.0, 64.0, 66.0), (0,), (1, 2, 3)),  # every frame slow: followed, and told
+        ((FRAME, 0.1, FRAME), (60.0, 61.0, 73.0, 74.0), (0,), (1, 2, 3)),  # one slow frame: the next is not a search
+        ((FRAME, HOLD + 0.1, FRAME), (60.0, 61.0, 61.0, 61.0), (0, 2), (1, 3)),  # too long to say where it went
+        ((FRAME,) * 10, (60.0, 61.0, *(None,) * 8, 71.0), (0, 9, 10), (1, 10)),  # frames without it for 67 ms: gone
+    ],
+)
+def test_a_slow_frame_does_not_lose_the_ball(cam, gaps, script, searched, told):
+    """12-24, 22:33: one frame 63 ms after the last dropped the track; each search then took over 60 ms, so the frame after it was a search
+    again, and a ball in plain view was told of on no frame for 30 s. A ball is lost by the frames that miss it, not by the time between two."""
+    n, detector = len(script), Asked(script)
+    s = VisionSensor(
+        ListSource([Grab(blank(), 1 + t, None, k) for k, t in enumerate(accumulate(gaps, initial=0.0))]),
+        cam,
+        cast(Any, detector),
+        queue_max=n,
+        autostart=False,
+    )
+    s.start()
+    frames = drain(s, n)
+    s.stop()
+    assert tuple(k for k, prior in enumerate(detector.priors) if prior is None) == searched
+    assert tuple(k for k, f in enumerate(frames) if f.px is not None) == told
 
 
 def test_stamp_lag_moves_the_exposure_not_the_arrival(cam, clip):
