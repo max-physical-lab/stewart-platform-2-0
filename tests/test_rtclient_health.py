@@ -121,7 +121,7 @@ def test_the_first_health_of_a_connection_is_a_boot_report_and_its_counters_are_
     assert isinstance(m, RtMachine)  # (the rtcore daemon's machine: the row is the Rust link's)
     clk.t = 1.0
     _arrive(m, clk, 1, reset=3, up_ms=500)
-    assert [e["kind"] for e in log.events()] == ["g474_boot", "health"]
+    assert [e["kind"] for e in log.events()] == ["firmware", "g474_boot", "health"]  # (the image, #1893, then its boot)
     boot, health = log.events("g474_boot")[0], log.events("health")[0]
     assert boot["reset"] == "watchdog" and boot["first"] is True and boot["up_ms"] == 500
     assert health["seq"] == 1 and health["tgt"] == [0, 0, 0] and health["quiet"] == [0, 0, 0]
