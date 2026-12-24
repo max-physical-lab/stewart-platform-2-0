@@ -286,7 +286,7 @@ def test_a_closed_session_keeps_no_look_and_no_subscription():
     rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
     rs.linger(rs.hold(run=False))
     assert rs.sensor.wait(1)
-    timer = rs.lingering[0]
+    timer = cast(Any, rs.lingering)[0]
     rs.close()
     assert rs.lingering is None and timer.finished.is_set() and rs.sensor.wants == 0
     assert until(lambda: camd.left == 1)
@@ -373,5 +373,3 @@ def test_a_hold_that_ends_the_trial_releases_the_camera(monkeypatch):
     assert freed == [1] and live.trials.camera is None
     reallive.RealLive.hold(cast(Any, live), why="again")
     assert freed == [1], "a second hold has no camera to release"
-
-

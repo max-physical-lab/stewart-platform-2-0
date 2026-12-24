@@ -113,8 +113,8 @@ def test_the_class_holds_in_a_process_an_application_started_or_the_log_says_it_
     parent = [sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)", *child]
     # (it waits for the line: a job queued behind the bench runs in macOS's background band, 4 whatever is asked, and only a parent can take it out)
     go = ["sh", "-c", 'read -r _ && exec taskpolicy -a "$@"', "sh", *parent]
-    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
-    with subprocess.Popen(go, cwd=ROOT, text=True, **pipes) as run:
+    pipe = subprocess.PIPE
+    with subprocess.Popen(go, cwd=ROOT, text=True, stdin=pipe, stdout=pipe, stderr=pipe) as run:
         os.setpriority(PRIO_DARWIN_PROCESS, run.pid, 0)
         out, err = run.communicate("go\n", timeout=60)
     assert out.split() == ["31", "31", after, after], err
