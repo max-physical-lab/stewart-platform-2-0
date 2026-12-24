@@ -1,0 +1,12 @@
+    33 /tmp/run/fs-old/bootstrap.log
+     3 /tmp/run/fs-old/err0.txt
+     3 /tmp/run/fs-old/err1.txt
+     2 /tmp/run/fs-old/err2.txt
+     2 /tmp/run/fs-old/err3.txt
+     5 /tmp/run/fs-old/log
+   525 /tmp/run/fs-old/meter
+    24 /tmp/run/fs-old/r0.jsonl
+    24 /tmp/run/fs-old/r1.jsonl
+    16 /tmp/run/fs-old/r2.jsonl
+    16 /tmp/run/fs-old/r3.jsonl
+   653 total
