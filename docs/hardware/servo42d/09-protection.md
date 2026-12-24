@@ -35,7 +35,7 @@ Example: `[9D, 01, 00, 14, 36, B0, CRC]`
 > - time：1 單位 = **20.2 ms**（不是 15 ms）。
 > - 判據是 |誤差| **持續**超過門檻，不是時間窗內累計；另有約 19 ms 偵測延遲。
 > - 所以上例實際是「持續超過約 140°、約 404 ms」才觸發。
-> - 觸發後：失能、軸放鬆、指令全丟；0x3E=1、0x3A=0、0x39 凍結。能擋住 F5/F6 的 5000+ RPM 失控追趕。2.0 起始值 `[9D 01 000A 091D]` → [model §6](../servo42d-model.md)。
+> - 觸發後：失能、軸放鬆、指令全丟；0x3E=1、0x3A=0、0x39 凍結。能擋住 F5/F6 的 5000+ RPM 失控追趕。2.0 開機寫入的門檻與時間：`firmware/g474/core/fw_cfg.h` 的 `FW_STALL_ERR`、`FW_STALL_TIME`；馬達角、曲柄角與推導 → [model §8](../servo42d-model.md)。
 
 ## Stall Detection & Release
 
