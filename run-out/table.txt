@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis ok  53/58 v2 H23/28 F30/30 rail  5 | rest 5.9/9.3/90 >5 61% >10  8% plate 1.90/2.88 | - | F 8.1/11 | H away 3/107 | main
+tennis ok  54/58 v2 H24/28 F30/30 rail  4 | rest 6.1/9.4/12 >5 61% >10  7% plate 1.24/2.33 | - | F 6.8/8 | H away 2/112 | pv|main
+tennis ok  49/50 v10 H19/20 F30/30 rail  1 | rest 5.8/11.2/13 >5 58% >10 21% plate 0.21/0.82 | - | F 8.2/10 | H away 17/117 | b|main
+tennis ok  59/60 v0 H29/30 F30/30 rail  1 | rest 5.0/8.2/10 >5 50% >10  0% plate 0.51/1.21 | - | F 4.8/11 | H away 1/117 | b,k|main
+tennis ok  48/59 v1 H19/29 F29/30 rail  9 | rest 5.9/10.1/36 >5 66% >10 12% plate 0.78/2.21 | - | F 7.2/11 | H away 3/98 | b,k,tau=-0.06|main
