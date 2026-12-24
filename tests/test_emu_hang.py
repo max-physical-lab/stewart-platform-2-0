@@ -2,8 +2,6 @@
 takes F5, answers reads with a frozen position and flags nothing. The firmware's own follow check (firmware/g474/core/fw_reads.c follow_check)
 must fault it, and hold -> release -> Enable must work after it (the hang_hunt/recover flow). Link seconds; see test_real_emu."""
 
-import os
-
 import numpy as np
 import pytest
 
@@ -13,11 +11,10 @@ from host.served.realsession import Session
 from host.rules.excite import FULL, excite
 from host.cal.calibrate import HOME
 from tests.realws import enable_at_rest
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 
 AMP = 0.25 / FULL  # the excitation this test has always run: 0.25 of the pre-#1293 stream (scale is a fraction of FULL)
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 LEG = 4
 
 

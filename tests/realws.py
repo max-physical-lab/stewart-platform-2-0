@@ -23,10 +23,9 @@ from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
 
-from tests.emufix import powered
+from tests.emufix import SCALE, powered
 from tests.waiting import Budget, patient
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 STALL_TICK = 0.2  # s between next_msg's looks at the event loop
 
 

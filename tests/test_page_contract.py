@@ -6,7 +6,6 @@ a missing field (`?? null`), so a rename here would otherwise pass every test an
 twin, the emulator's plant): in the lane with n = 2."""
 
 import json
-import os
 import subprocess
 import time
 from collections.abc import Callable
@@ -29,6 +28,7 @@ from host.served import reallive
 from tests import built
 from tests.helpers import routine_cmd
 from tests.realws import away
+from tests.emufix import SCALE
 
 # every web/ script (fnmatch: * crosses folders): the hello and frame reads are scanned over all of web/, the host reads over web/control
 # (instruments, balls, camera); a change to any of them selects this test (source/affected.py), so a dead read fails the push gate
@@ -55,9 +55,6 @@ class Stall:
 
 
 _UNSET = object()
-
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 
 
 def errors(definition: str, doc) -> list[str]:

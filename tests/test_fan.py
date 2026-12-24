@@ -2,7 +2,6 @@
 rows, and the emulated G474 (the same C core as the board: the window and the start-up kick are its) answering through the rtcore daemon.
 The Python-wire ask and its refusals are not re-covered here: the daemon answers the fan verb itself (#1561)."""
 
-import os
 import time
 
 import pytest
@@ -11,8 +10,6 @@ from host.contract import verbs
 from host.link import wire
 from host.machine import fan
 from tests.emufix import cold_fixture
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
 def test_level_is_sent_per_mille_of_the_window_and_the_window_is_the_firmwares():

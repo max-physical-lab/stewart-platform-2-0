@@ -3,7 +3,6 @@ ever opened): its hello and frames pass hwc's contract and carry the host's join
 (the first command of a free lease takes it) and Stop is every page's. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
 
 import json
-import os
 import time
 
 import numpy as np
@@ -21,8 +20,7 @@ from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
 from tests import built
 from tests.waiting import first_value
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
+from tests.emufix import SCALE
 
 
 @pytest.fixture(scope="module")
