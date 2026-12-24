@@ -34,6 +34,7 @@ from hwc.serve.lease import LEASE, Lease
 
 from host.contract import verbs
 from host.session import holding
+from host.session.basicmodes import cut
 
 LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRenewS)
 STRICT_TAKEOVER = True  # a lapsed lease is taken by a claim only (the playground claims)
@@ -349,6 +350,7 @@ def watch_hold(live) -> None:
         if before is None or before == now:
             return
         if let_go_on_purpose:
+            cut(live.snapshot()[0].host, "the hold on the bench was let go")
             live.hold()
             return
         live.idle.pin(RAN_OUT)

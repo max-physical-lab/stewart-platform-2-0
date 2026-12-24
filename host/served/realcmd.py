@@ -44,6 +44,7 @@ from host.served import (
     runfiles,
 )
 from host.session import modegate
+from host.session.basicmodes import cut
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.session.policy import admit_common
 from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
@@ -111,6 +112,7 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
         live.hold()
     elif name in RUNS:
         s.require_on(settle=True)
+        cut(s.host, f"mode {name}")
         live.hold(label=name)
     else:
         raise ValueError(f"mode {name!r}: one of {list(modegate.MODES)}")
