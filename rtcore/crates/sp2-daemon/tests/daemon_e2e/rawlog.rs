@@ -261,7 +261,6 @@ fn a_connected_client_hears_each_new_raw_segment_and_a_later_one_hears_them_all(
 
 #[test]
 fn a_raw_log_that_fails_to_write_tells_the_client_why_and_counts_what_it_drops() {
-    use std::os::unix::fs::PermissionsExt;
     let _turn = daemon_turn();
     let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
@@ -270,12 +269,14 @@ fn a_raw_log_that_fails_to_write_tells_the_client_why_and_counts_what_it_drops()
     client
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
-    // Segment 0 is open. A folder nobody may write to stops the next segment from opening, so the log fails at its rotation.
+    // Segment 0 is open. With its folder gone the next segment cannot open, so the log fails at its rotation. (Not a read-only
+    // folder: root, which a container's tests run as, writes into one.)
     assert_eq!(
         await_raw_segments(&mut client, 1, Duration::from_secs(10)),
         vec![0]
     );
-    fs::set_permissions(&dir, fs::Permissions::from_mode(0o500)).unwrap();
+    let gone = dir.with_extension("gone");
+    fs::rename(&dir, &gone).unwrap();
     let failed = await_json_event(
         &mut client,
         |ev| ev["event"] == "raw_failed",
@@ -286,7 +287,7 @@ fn a_raw_log_that_fails_to_write_tells_the_client_why_and_counts_what_it_drops()
         |ev| ev["event"] == "raw_dropped" && ev["dropped"].as_u64().is_some_and(|n| n > 0),
         Duration::from_secs(10),
     );
-    fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::rename(&gone, &dir).unwrap();
     drop(client);
     daemon_shutdown.store(true, Ordering::Release);
     daemon.join().unwrap().unwrap();
