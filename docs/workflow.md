@@ -41,7 +41,7 @@
 
 - **爬級**：`uv run python -m evals.balltests G`，每級跑到全過才往上，第一個有失敗的級停下，印一行 `G4` 和第一次失敗（哪一次、第幾秒、出去多遠、當時速度、盤面傾角與落後）。模擬每級 20 次；`--hub real`（經 `jobdesk real`）或 `--hub sim` 每級 3 次，每次錄成 `<record>-<級>-<種子>`。`--from 3 --to 5` 只跑一段，`--runs N`、`--ctl k=v,…` 調整。`--truth rand` 在模擬裡每個種子換一顆主機不認識的球。一級分給幾台機器跑：`uv run python -m evals.balltests G4 --seeds 0-4 > g4-0-4.jsonl` 只跑這幾個種子，每次一行 json（`ok` 過、`void` 無效）。
 - **單一次**：`uv run python -m host.client --hub sim mode balance --test G4 --seed 2 --record NAME`。
-- **一次的三段**：開始（球先回到中央，停穩 0.5 s 才起算，最多等 10 s）、測試本身 24 s、結束（盤面回平）。
+- **一次的三段**：開始（球先回到中央，停穩 0.5 s 才起算，最多等 10 s）、測試本身 24 s、結束（球帶回中央，停在平的盤上）。
 - **判定**：碰護欄一次就失敗。影像看到球的時間不到 95 % 是無效，重跑並計數，不算過也不算敗。
 - **讀回**：`uv run python -m bench.ballrun 'NAME*' -o DIR`：用錄影自己的影像位置重判一次（`test`），附每一步的到點、過衝、穩定時間，以及「要求的位置對球的位置」圖。
 

@@ -171,7 +171,7 @@ def test_a_ball_tests_record_has_what_was_asked_what_was_seen_and_the_verdict():
     assert (got["t0"], got["start_s"], got["cap_deg"], got["program"]) == (52.0, 2.0, 12.0, p.to_dict())
     assert got["plate"][0] == (0.0, 5.0, pytest.approx(math.hypot(2.0, 4.0), abs=0.01))
     m.close(60.0)
-    m.close(65.0)  # (the plate went level since: not the run's)
+    m.close(65.0)  # (the ball put down since: not the run's)
     cut = m.tested("stopped")
     assert cut is not None and cut["verdict"]["void"] == "the run ended after 8.0 of its 24 s: stopped"
 

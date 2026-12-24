@@ -130,6 +130,7 @@ def timed_trial(msg: dict) -> bool:
 
 
 SETTLE_S = 5.0  # s the hub may take to let go of the balance mode after it has said the verdict
+PUT_DOWN_S = 10.0  # s from a trial's end to its verdict, at most: the ball is brought to rest (host/session/modes.py END_S), the plate goes level
 
 
 def run_trial(c: Client, msg: dict, timeout: float) -> dict:
@@ -137,7 +138,7 @@ def run_trial(c: Client, msg: dict, timeout: float) -> dict:
     the hub measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked."""
     mark, rec = len(c.trials), msg.get("record")
     lasts = float(msg["secs"]) if "secs" in msg else START_S + SECS
-    wait = lasts + max(timeout, 180.0)  # (the way home is certified first)
+    wait = lasts + PUT_DOWN_S + max(timeout, 180.0)  # (the way home is certified first)
     c.command(msg, lambda: len(c.trials) > mark, wait)
     c.wait_for(
         lambda f: f["host"]["mode"] != "balance", SETTLE_S

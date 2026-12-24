@@ -99,6 +99,5 @@ def test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_
         return Balancer(nominal.k, pivot(p), 19.511, control, lag=lag("tennis"))
 
     _, log = run(case, "tennis", seed=0, perturb=Perturb(stamp_ms=10.0), policy=bench)
-    played = log["t"] <= log["began"] + case["program"].secs
-    out = float(np.hypot(*log["pos"][played].T).max())
+    out = float(np.hypot(*log["pos"].T).max())
     assert out < plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, out
