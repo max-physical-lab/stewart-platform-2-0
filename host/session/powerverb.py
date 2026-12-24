@@ -204,6 +204,12 @@ def restore_lamp(s) -> dict | None:
     return got
 
 
+def _hold(live, why: str) -> None:
+    """The platform holds, and what drove it was ended by `why`."""
+    cut(live.session.host, why)
+    live.hold()
+
+
 def motor(live, msg: dict, page=None) -> dict:
     """`power motor on|off|ask` (host/machine/motorsupply.py): one MPWR to the G474 -> the state it answers (motorsupply.state), and `unsaved` when what was asked could not be recorded; a refusal (the G474's words) is a ValueError. OFF is
     preceded by the last-pose write (Keeper.flush), is always taken and logged with who sent it (`page`: it runs with its page gone and nobody leading too), then the platform holds (as every verb but Enable does); ON is refused here while a mode
@@ -227,8 +233,7 @@ def motor(live, msg: dict, page=None) -> dict:
             unsaved = _asked(s, state)
     if state == "off":
         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={page}")
-        cut(s.host, "motor power off")
-        live.hold()
+        _hold(live, "motor power off")
     return said if unsaved is None else {**said, "unsaved": unsaved}
 
 
@@ -251,12 +256,11 @@ def power(live, msg: dict, page=None) -> dict | None:
             energize_locked(live, action, leg, epoch)
         else:
             if action == "release":
-                live.hold()
+                _hold(live, "power release")
             live.session.drive_power(action, leg=leg)
     finally:
         if action != "enable":
-            cut(live.session.host, f"power {action}")
-            live.hold()
+            _hold(live, f"power {action}")
 
 
 # The platform verbs that energize or re-energize a drive: each must check its admitted Stop count inside the runner's lock, the lock a Stop's
