@@ -1,4 +1,4 @@
-"""The tests a cloud session ran green on a branch, so that tools/ship.sh does not run them again on this machine.
+"""The tests that ran green on a branch, in a cloud session or in an earlier ship, so that tools/ship.sh does not run them again.
 
 In the session, on the branch's commit (nothing uncommitted), one shard per session:
 
@@ -6,11 +6,15 @@ In the session, on the branch's commit (nothing uncommitted), one shard per sess
 
 runs the files the branch reaches (source/affected.py, the gate's own selection; the timing files stay with `jobdesk timing`), each with
 tools/test-one.sh, and pushes the result as one commit on top of the tested one: cloud/green-<branch>-<i>of<k>, holding one JSON file (FILE below). A red file
-runs once more, alone, as in the gate. On the Mac, in ship.sh:
+runs once more, alone, as in the gate. On the Mac, ship.sh keeps what it ran green itself, so that a ship refused for one red file does not pay for the others again:
+
+    uv run python -m source.cloudgreen note <branch> <green test files>     # refs/ship-green/<branch>/gate, in this repository only
+
+and asks, before it runs anything:
 
     uv run python -m source.cloudgreen left <branch> <test files>
 
-prints the files still to run here: those with no green in any shard, those with a test the session skipped (macOS only, a tool it lacks),
+prints the files still to run here: those with no green in either, those with a test the session skipped (macOS only, a tool it lacks),
 and those that what changed since the tested commit reaches. A verdict is about code, not about a commit's name: after a rebase
 the same tree needs nothing, a main that moved on needs only what its changes reach, and one that changed the daemon or the firmware needs all."""
 
@@ -38,6 +42,7 @@ BUILT = ("rtcore/", "firmware/g474/", "rust-toolchain.toml")
 
 SCHEMA = "sp2.cloudgreen/1"
 FILE = "GREEN.json"
+KEPT = "refs/ship-green"  # the gate's own verdicts, one ref per branch, never pushed
 TIMING = re.compile(r"^pytestmark = pytest\.mark\.timing", re.M)  # tools/ship.sh sends these files to `jobdesk timing`
 
 
@@ -70,12 +75,12 @@ def one(file: str) -> dict:
 
 
 def green(v: dict) -> bool:
-    """Whether the file needs no run elsewhere: every test in it ran here and passed."""
-    return v["rc"] == 0 and v["ran"] > 0 and v["skipped"] == 0
+    """Whether the file needs no run elsewhere: every test in it ran and passed. (The gate's own verdict has no counts: it ran where the gate runs.)"""
+    return v["rc"] == 0 and v.get("ran", 1) > 0 and v.get("skipped", 0) == 0
 
 
-def publish(branch: str, shard: str, verdict: dict) -> str:
-    """Pushes `verdict` as FILE in one commit on top of HEAD. The checkout and its index stay as they are."""
+def on_head(verdict: dict, title: str) -> str:
+    """A commit on top of HEAD that holds `verdict` as FILE. The checkout and its index stay as they are."""
     blob = subprocess.run(
         ["git", "hash-object", "-w", "--stdin"],
         cwd=ROOT,
@@ -94,9 +99,32 @@ def publish(branch: str, shard: str, verdict: dict) -> str:
 
         at("read-tree", "HEAD")
         at("update-index", "--add", "--cacheinfo", f"100644,{blob},{FILE}")
-        commit = at("commit-tree", at("write-tree"), "-p", "HEAD", "-m", f"green: {branch} {shard}")
+        return at("commit-tree", at("write-tree"), "-p", "HEAD", "-m", title)
+
+
+def publish(branch: str, shard: str, verdict: dict) -> str:
+    commit = on_head(verdict, f"green: {branch} {shard}")
     git("push", "--force", "origin", f"{commit}:refs/heads/{ref(branch, shard)}")
     return commit
+
+
+def judged(files: dict[str, dict]) -> dict:
+    return {
+        "schema": SCHEMA,
+        "commit": git("rev-parse", "HEAD").strip(),
+        "machine": f"{sys.platform}-{platform.machine()}",
+        "files": files,
+    }
+
+
+def note(branch: str, tests: list[str]) -> None:
+    """Keeps that the gate ran `tests` green at HEAD, in place of what it kept for `branch` before; drops what it kept for branches that are gone."""
+    kept = git("for-each-ref", "--format=%(refname)", KEPT).split()
+    alive = set(git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").split())
+    for name in kept:
+        if name.removeprefix(f"{KEPT}/").removesuffix("/gate") not in alive:
+            git("update-ref", "-d", name)
+    git("update-ref", f"{KEPT}/{branch}/gate", on_head(judged({t: {"rc": 0} for t in tests}), f"green: {branch} gate"))
 
 
 def is_red(v: dict) -> bool:
@@ -129,13 +157,7 @@ def run(branch: str, shard: str, jobs: int, base: str) -> int:
     print(f"cloudgreen: {len(mine)} of the {len(reached)} files {branch} reaches, {jobs} at a time", flush=True)
     files = judge(mine, jobs)
     red = sorted(f for f, v in files.items() if is_red(v))
-    verdict = {
-        "schema": SCHEMA,
-        "commit": git("rev-parse", "HEAD").strip(),
-        "machine": f"{sys.platform}-{platform.machine()}",
-        "files": files,
-    }
-    at = publish(branch, f"{i}of{k}", verdict)
+    at = publish(branch, f"{i}of{k}", judged(files))
     print(
         f"cloudgreen: {len(files) - len(red)} not red, {len(red)} red {red}; pushed {ref(branch, f'{i}of{k}')} {at[:9]}"
     )
@@ -143,16 +165,16 @@ def run(branch: str, shard: str, jobs: int, base: str) -> int:
 
 
 def verdicts(branch: str) -> list[tuple[str, dict]]:
-    """(the tested commit, its verdict) of every shard fetched for `branch`."""
-    names = git("for-each-ref", "--format=%(refname)", f"refs/remotes/origin/{ref(branch)}").split()
+    """(the tested commit, its verdict) of every shard fetched for `branch`, and of the gate's own last run."""
+    names = git(
+        "for-each-ref", "--format=%(refname)", f"refs/remotes/origin/{ref(branch)}", f"{KEPT}/{branch}/gate"
+    ).split()
     found = []
     for name in names:
         v = json.loads(git("show", f"{name}:{FILE}"))
         tested = git("rev-parse", f"{name}^").strip()
         if v.get("schema") != SCHEMA or v["commit"] != tested:
-            sys.exit(
-                f"cloudgreen: {name} is not a verdict on its own parent commit: delete it on origin, or run it again"
-            )
+            sys.exit(f"cloudgreen: {name} is not a verdict on its own parent commit: delete the ref, or run it again")
         found.append((tested, v))
     return found
 
@@ -166,7 +188,7 @@ def reached_since(tested: str, tests: list[str]) -> set[str]:
 
 
 def left(branch: str, tests: list[str]) -> list[str]:
-    """`tests` without those a cloud session ran green and nothing since has touched."""
+    """`tests` without those that ran green on this branch and nothing since has touched."""
     done: set[str] = set()
     since: dict[str, set[str]] = {}
     for tested, v in verdicts(branch):
@@ -184,14 +206,20 @@ def main(argv: list[str]) -> int:
     r.add_argument("--shard", default="1/1")
     r.add_argument("-j", type=int, default=os.cpu_count() or 1)
     r.add_argument("--base", default="origin/main")
+    n = sub.add_parser("note", help="in ship.sh: these files ran green here, at HEAD")
+    n.add_argument("branch")
+    n.add_argument("tests", nargs="*")
     w = sub.add_parser("left", help="in ship.sh: which of these files still have to run here")
     w.add_argument("branch")
     w.add_argument("tests", nargs="*")
     a = p.parse_args(argv)
     if a.verb == "run":
         return run(a.branch, a.shard, a.j, a.base)
+    if a.verb == "note":
+        note(a.branch, a.tests)
+        return 0
     rest = left(a.branch, a.tests)
-    print(f"cloudgreen: {len(a.tests) - len(rest)} of {len(a.tests)} files are green from the cloud", file=sys.stderr)
+    print(f"cloudgreen: {len(a.tests) - len(rest)} of {len(a.tests)} files are green already", file=sys.stderr)
     print("\n".join(rest))
     return 0
 
