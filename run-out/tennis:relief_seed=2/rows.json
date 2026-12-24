@@ -1,0 +1,62 @@
+[
+ {
+  "case": "c",
+  "seed": 0,
+  "start": [
+   -59.74,
+   -108.37
+  ],
+  "ended": "done",
+  "ok": true,
+  "settle_s": 2.351,
+  "rms_mm": 7.833,
+  "max_mm": 18.96,
+  "tilt_deg": 8.5,
+  "sway_deg": 5.76,
+  "sway_hz": 0.14,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.273,
+  "late": true
+ },
+ {
+  "case": "c",
+  "seed": 0,
+  "start": [
+   -59.74,
+   -108.37
+  ],
+  "ended": "done",
+  "ok": true,
+  "settle_s": 2.338,
+  "rms_mm": 7.979,
+  "max_mm": 18.605,
+  "tilt_deg": 8.7,
+  "sway_deg": 5.5,
+  "sway_hz": 0.22,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.411,
+  "late": true
+ },
+ {
+  "case": "c",
+  "seed": 0,
+  "start": [
+   -59.74,
+   -108.37
+  ],
+  "ended": "done",
+  "ok": true,
+  "settle_s": 2.322,
+  "rms_mm": 7.035,
+  "max_mm": 19.101,
+  "tilt_deg": 8.9,
+  "sway_deg": 1.53,
+  "sway_hz": 3.2,
+  "exits": 0,
+  "over": 0,
+  "late_pct": 0.184,
+  "late": false
+ }
+]
