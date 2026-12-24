@@ -1,3 +1,5 @@
+t1225d-1 shard train-1225 1 2
+t1225d-2 shard train-1225 2 2
 calm-pose cmd cloud/calm-bench calm-pose sh review-scripts/calm/run.sh pose
 rezero-lint2 cmd fix-rezero-1225 rezero-lint2 npm run lint
 t1225c-lint cmd train-1225 t1225c-lint npm run lint
