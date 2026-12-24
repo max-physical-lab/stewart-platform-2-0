@@ -1,0 +1,155 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F
+=================================== FAILURES ===================================
+__________ test_no_thread_of_the_seconds_log_outlives_its_subscriber ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7ccbff83e0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-184/test_no_thread_of_the_seconds_0')
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7f7ccb5106e0>
+
+    def test_no_thread_of_the_seconds_log_outlives_its_subscriber(monkeypatch, tmp_path, caplog):
+        from vision import camd_seconds
+    
+        monkeypatch.setattr(camd_seconds, "EVERY_S", 0.05)
+        caplog.set_level(logging.INFO, "vision.camd")
+        c = serve(monkeypatch, tmp_path, Device((0.05, 0.05)))
+        names = lambda: [t.name for t in threading.enumerate()].count("ball-seconds")  # noqa: E731
+        keep = hub(c.path)
+        hold = keep.hold()
+        assert keep.wait_ready() is None and holds_within(lambda: names() == 1)
+        real, k = camd_uds.send, [0]
+    
+        def send(conn, msg):
+            if msg.get("op") == "ok":
+                k[0] += 1
+                if k[0] % 2:
+                    raise BrokenPipeError
+            real(conn, msg)
+    
+        monkeypatch.setattr(camd_uds, "send", send)
+        line = {"op": "subscribe", "head": "ball", "spec": {}, "f": 650.0, "center": [640, 480], "stamp_lag": 0.0, "queue": 16}
+        for i in range(24):
+            x = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            x.connect(c.path)
+            x.sendall(json.dumps(line | ({"f": "none"} if i % 6 == 5 else {})).encode() + b"\n")
+            x.settimeout(3)
+            if i % 3:
+                x.recv(100)
+            x.close()
+        assert holds_within(lambda: names() == 1 and c.srv.subs == 1, 5.0), (names(), c.srv.subs)
+        with c.d.lock:
+            gen = c.d.gen
+        c.d._die(gen, "unplugged")
+>       assert holds_within(lambda: names() == 0 and c.srv.subs == 0, 5.0), (names(), c.srv.subs)
+E       AssertionError: (1, 1)
+E       assert False
+E        +  where False = holds_within(<function test_no_thread_of_the_seconds_log_outlives_its_subscriber.<locals>.<lambda> at 0x7f7ccb520e00>, 5.0)
+
+tests/test_beat_life.py:442: AssertionError
+------------------------------ Captured log call -------------------------------
+INFO     vision.camd:jsonlog.py:44 camera profile board -> ball
+INFO     vision.camd:jsonlog.py:44 5 ball frames in 0.1 s
+CRITICAL vision.camd:jsonlog.py:44 camera died: unplugged; camd exits 3
+INFO     vision.camd:jsonlog.py:44 6 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 1 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+INFO     vision.camd:jsonlog.py:44 0 ball frames in 0.1 s
+=========================== short test summary info ============================
+FAILED tests/test_beat_life.py::test_no_thread_of_the_seconds_log_outlives_its_subscriber
+1 failed in 6.85s

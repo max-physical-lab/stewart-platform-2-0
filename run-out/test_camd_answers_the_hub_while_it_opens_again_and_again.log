@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ANSWERS while opening {'/status': 0.032, '/detections': 0.021, '/snap': 1.05} {'/status': {200}, '/detections': {200}, '/snap': {200}}
+.
+1 passed in 7.55s

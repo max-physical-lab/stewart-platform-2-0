@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ASK /record?name=b&mode=video&seconds=3 s=3.29 code=201 b'{\n "ok": true,\n "msg": "recording /tmp/pytest-of-root/pytest-176/test_what_is_asked_of_camd_mea0/board/b for 3 s (video)' trial why=None profile=ball fps=61 rec=True
+.
+1 passed in 7.60s

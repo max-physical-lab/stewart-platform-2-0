@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ASK /stop s=0.01 code=200 b'{\n "ok": true,\n "msg": "not recording"\n}' trial why=None profile=ball fps=60 rec=False
+.
+1 passed in 7.68s

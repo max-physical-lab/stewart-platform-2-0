@@ -1,0 +1,103 @@
+39
+rc=0 6s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-0-quiet-rest-
+rc=0 6s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-0-slow-rest-
+rc=0 6s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-1-quiet-rest-
+rc=0 7s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-0-quiet-a-trial-
+rc=0 8s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-1-quiet-a-trial-
+rc=0 9s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-0-slow-a-trial-
+rc=0 6s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-1-slow-rest-
+rc=0 7s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-2-quiet-rest-
+rc=0 8s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-2-quiet-a-trial-
+rc=0 8s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-2-slow-rest-
+rc=0 11s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-1-slow-a-trial-
+rc=0 10s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-2-slow-a-trial-
+rc=0 7s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-3-quiet-rest-
+rc=0 9s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-3-quiet-a-trial-
+rc=0 9s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-3-slow-rest-
+rc=0 7s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-4-quiet-rest-
+rc=0 11s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-3-slow-a-trial-
+rc=0 9s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-4-quiet-a-trial-
+rc=0 9s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-4-slow-rest-
+rc=0 11s test_a_trial_gets_the_camera_or_a_reason_and_the_next_one_gets_it-4-slow-a-trial-
+rc=0 9s test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing-0-05-
+rc=0 9s test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing-0-4-
+rc=0 9s test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing-0-9-
+rc=0 8s test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing-1-3-
+rc=0 9s test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing-1-9-
+rc=0 8s test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing-2-6-
+rc=0 8s test_camd_answers_the_hub_while_it_opens_again_and_again
+rc=0 9s test_a_subscriber_that_leaves_while_the_camera_is_opened_again_leaves_nothing-3-3-
+rc=0 8s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--record-name-a-mode-plate-seconds-3-
+rc=0 9s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--record-name-b-mode-video-seconds-3-
+rc=0 8s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--profile-name-board-
+rc=1 7s test_a_film_that_ends_under_the_next_trial_leaves_it_its_camera
+rc=0 9s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--profile-name-calibration-
+rc=0 6s test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves-no-1280x960-camera-
+rc=0 9s test_what_is_asked_of_camd_meanwhile_waits_for_it_and_camd_goes_home_after--stop-
+rc=0 6s test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves-the-camera-did-not-take-the-exposure-
+rc=0 2s test_the_wait_the_reopenings_have
+rc=0 7s test_a_camera_that_does_not_come_back_from_a_reopening_ends_camd_and_the_next_one_serves-no-frame-
+rc=1 8s test_no_thread_of_the_seconds_log_outlives_its_subscriber
+== prints
+DIES no 1280x960 camera: after 1.00 s why='camd closed the socket' rc=3 fatal=["camera died: CameraError('no 1280x960 camera'); camd exits 3"]
+AWAY after 0.01 s why='ConnectionRefusedError: [Errno 111] Connection refused'
+DIES no frame: after 1.99 s why='camd closed the socket' rc=3 fatal=["camera died: CameraError('30 frames in a row not delivered'); camd exits 3"]
+AWAY after 0.01 s why='ConnectionRefusedError: [Errno 111] Connection refused'
+DIES the camera did not take the exposure: after 1.00 s why='camd closed the socket' rc=3 fatal=["camera died: UvcError('the camera did not take the exposure'); camd exits 3"]
+AWAY after 0.01 s why='ConnectionRefusedError: [Errno 111] Connection refused'
+FILM profile=board fps=30 state=live fault=None
+TOOK after=a trial times=(0.85, 0.65) bunched=0 s=1.82 ok_s={'ok_s': 1.796, 'first_frame_s': 1.812} why=None openings=2
+NEXT after=a trial times=(0.85, 0.65) bunched=0 s=0.02 why=None
+TOOK after=rest times=(0.85, 0.65) bunched=0 s=0.88 ok_s={'ok_s': 0.868, 'first_frame_s': 0.884} why=None openings=1
+NEXT after=rest times=(0.85, 0.65) bunched=0 s=0.02 why=None
+TOOK after=a trial times=(1.15, 0.85) bunched=0 s=2.32 ok_s={'ok_s': 2.298, 'first_frame_s': 2.311} why=None openings=2
+NEXT after=a trial times=(1.15, 0.85) bunched=0 s=0.02 why=None
+TOOK after=rest times=(1.15, 0.85) bunched=0 s=1.09 ok_s={'ok_s': 1.069, 'first_frame_s': 1.085} why=None openings=1
+NEXT after=rest times=(1.15, 0.85) bunched=0 s=0.02 why=None
+TOOK after=a trial times=(0.85, 0.65) bunched=1 s=2.72 ok_s={'ok_s': 2.7, 'first_frame_s': 2.712} why=None openings=3
+NEXT after=a trial times=(0.85, 0.65) bunched=1 s=0.02 why=None
+TOOK after=rest times=(0.85, 0.65) bunched=1 s=1.79 ok_s={'ok_s': 1.766, 'first_frame_s': 1.783} why=None openings=2
+NEXT after=rest times=(0.85, 0.65) bunched=1 s=0.02 why=None
+TOOK after=a trial times=(1.15, 0.85) bunched=1 s=3.41 ok_s={'ok_s': 3.391, 'first_frame_s': 3.408} why=None openings=3
+NEXT after=a trial times=(1.15, 0.85) bunched=1 s=2.32 why=None
+TOOK after=rest times=(1.15, 0.85) bunched=1 s=2.19 ok_s={'ok_s': 2.167, 'first_frame_s': 2.183} why=None openings=2
+NEXT after=rest times=(1.15, 0.85) bunched=1 s=0.02 why=None
+TOOK after=a trial times=(0.85, 0.65) bunched=2 s=3.61 ok_s={'ok_s': 3.587, 'first_frame_s': 3.602} why=None openings=4
+NEXT after=a trial times=(0.85, 0.65) bunched=2 s=0.02 why=None
+TOOK after=rest times=(0.85, 0.65) bunched=2 s=2.69 ok_s={'ok_s': 2.665, 'first_frame_s': 2.682} why=None openings=3
+NEXT after=rest times=(0.85, 0.65) bunched=2 s=0.02 why=None
+TOOK after=a trial times=(1.15, 0.85) bunched=2 s=4.51 ok_s={'ok_s': 4.487, 'first_frame_s': 4.503} why=None openings=4
+NEXT after=a trial times=(1.15, 0.85) bunched=2 s=0.02 why=None
+TOOK after=rest times=(1.15, 0.85) bunched=2 s=3.28 ok_s={'ok_s': 3.265, 'first_frame_s': 3.279} why=None openings=3
+NEXT after=rest times=(1.15, 0.85) bunched=2 s=0.02 why=None
+TOOK after=a trial times=(0.85, 0.65) bunched=3 s=4.52 ok_s={'ok_s': 4.49, 'first_frame_s': 4.51} why=None openings=5
+NEXT after=a trial times=(0.85, 0.65) bunched=3 s=0.02 why=None
+TOOK after=rest times=(0.85, 0.65) bunched=3 s=3.59 ok_s={'ok_s': 3.563, 'first_frame_s': 3.583} why=None openings=4
+NEXT after=rest times=(0.85, 0.65) bunched=3 s=0.02 why=None
+TOOK after=a trial times=(1.15, 0.85) bunched=3 s=5.00 ok_s={'ok_s': 1.069, 'first_frame_s': 1.086} why=TimeoutError: timed out openings=5
+NEXT after=a trial times=(1.15, 0.85) bunched=3 s=0.61 why=None
+TOOK after=rest times=(1.15, 0.85) bunched=3 s=4.38 ok_s={'ok_s': 4.363, 'first_frame_s': 4.38} why=None openings=4
+NEXT after=rest times=(1.15, 0.85) bunched=3 s=0.02 why=None
+TOOK after=a trial times=(0.85, 0.65) bunched=4 s=4.54 ok_s={'ok_s': 4.523, 'first_frame_s': 4.538} why=None openings=5
+NEXT after=a trial times=(0.85, 0.65) bunched=4 s=0.05 why=None
+TOOK after=rest times=(0.85, 0.65) bunched=4 s=3.62 ok_s={'ok_s': 3.594, 'first_frame_s': 3.612} why=None openings=4
+NEXT after=rest times=(0.85, 0.65) bunched=4 s=0.05 why=None
+TOOK after=a trial times=(1.15, 0.85) bunched=4 s=5.00 ok_s={'ok_s': 1.068, 'first_frame_s': 1.087} why=TimeoutError: timed out openings=5
+NEXT after=a trial times=(1.15, 0.85) bunched=4 s=0.63 why=None
+TOOK after=rest times=(1.15, 0.85) bunched=4 s=4.41 ok_s={'ok_s': 4.394, 'first_frame_s': 4.409} why=None openings=4
+NEXT after=rest times=(1.15, 0.85) bunched=4 s=0.05 why=None
+ANSWERS while opening {'/status': 0.032, '/detections': 0.021, '/snap': 1.05} {'/status': {200}, '/detections': {200}, '/snap': {200}}
+WAIT 5.0 6.0 3 0.2
+ASK /profile?name=board s=4.22 code=200 b'{\n "ok": true,\n "msg": "profile board"\n}' trial why=None profile=board fps=30 rec=False
+ASK /profile?name=calibration s=3.28 code=409 b'{\n "ok": false,\n "msg": "camera calibration needs the board profile; finish the ball camera session first"\n}' trial why=None profile=ball fps=61 rec=False
+ASK /record?name=a&mode=plate&seconds=3 s=3.29 code=201 b'{\n "ok": true,\n "msg": "recording /tmp/pytest-of-root/pytest-175/test_what_is_asked_of_camd_mea0/board/a for 3 s (plate)' trial why=None profile=ball fps=59 rec=True
+ASK /record?name=b&mode=video&seconds=3 s=3.29 code=201 b'{\n "ok": true,\n "msg": "recording /tmp/pytest-of-root/pytest-176/test_what_is_asked_of_camd_mea0/board/b for 3 s (video)' trial why=None profile=ball fps=61 rec=True
+ASK /stop s=0.01 code=200 b'{\n "ok": true,\n "msg": "not recording"\n}' trial why=None profile=ball fps=60 rec=False
+== failures
+E       AssertionError: assert ('board' == 'ball'
+E         
+E         - ball
+E         + board)
+E       AssertionError: (1, 1)
+E       assert False
+E        +  where False = holds_within(<function test_no_thread_of_the_seconds_log_outlives_its_subscriber.<locals>.<lambda> at 0x7f7ccb520e00>, 5.0)

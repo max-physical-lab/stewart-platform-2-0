@@ -1,0 +1,35 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FILM profile=board fps=30 state=live fault=None
+F
+=================================== FAILURES ===================================
+_______ test_a_film_that_ends_under_the_next_trial_leaves_it_its_camera ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fef8cdec510>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-180/test_a_film_that_ends_under_th0')
+
+    def test_a_film_that_ends_under_the_next_trial_leaves_it_its_camera(monkeypatch, tmp_path):
+        """A trial's film is stopped a moment after its camera is let go; the next trial has the camera by then."""
+        c = serve(monkeypatch, tmp_path, Device(QUIET), http=True)
+        s = hub(c.path)
+        hold = s.hold()
+        assert s.wait_ready() is None
+        assert get(c.url + "/record?name=v&mode=video&seconds=30", method="POST")[1] == 201
+        hold.release()
+        assert holds_within(lambda: c.srv.subs == 0)
+        hold = s.hold()
+        assert s.wait_ready() is None
+        get(c.url + "/stop?mode=video", method="POST")
+        time.sleep(1.5)
+        n = s.frames
+        time.sleep(1.0)
+        print(f"FILM profile={c.d.profile} fps={s.frames - n} state={s.state} fault={s.fault}")
+>       assert c.d.profile == "ball" and s.fault is None
+E       AssertionError: assert ('board' == 'ball'
+E         
+E         - ball
+E         + board)
+
+tests/test_beat_life.py:271: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_beat_life.py::test_a_film_that_ends_under_the_next_trial_leaves_it_its_camera
+1 failed in 5.94s
