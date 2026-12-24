@@ -1,0 +1,22 @@
+...........F
+=================================== FAILURES ===================================
+_ test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end[it went as asked] _
+
+off = 0.0
+
+    @pytest.mark.parametrize("off", [0.0, 0.8], ids=["it went as asked", "it came out 0.8 deg off"])
+    def test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end(off):
+        """Asked out by 2 deg and back within the hole: on the line between its ends it would have stood."""
+        asks, end = [(-20, 1.0), (3, 3.0), (25, 1.0)], 70
+        way = _way(asks, 1.0, end + 1)
+        ticks = deque([(1.0, np.full(6, way[0])), (1.0 + end * P, np.full(6, way[end] + off))])
+>       assert max(way) > 2.5 and abs(way[end] - way[0]) < 0.01
+E       assert (2.548615173704485 > 2.5 and 0.043516455861672076 < 0.01)
+E        +  where 2.548615173704485 = max([1.0, 1.0, 1.0, 1.0, 1.0145055736215813, 1.0532375011418553, ...])
+E        +  and   0.043516455861672076 = abs((1.043516455861672 - 1.0))
+
+tests/test_heard.py:117: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_its_end[it went as asked]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 11 passed in 5.83s

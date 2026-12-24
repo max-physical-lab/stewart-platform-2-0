@@ -1,0 +1,30 @@
+.........F
+=================================== FAILURES ===================================
+_ test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was where it was asked to be] _
+
+off = 0.0
+
+    @pytest.mark.parametrize("off", [0.0, 2.0], ids=["it was where it was asked to be", "it was 2 deg off"])
+    def test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does(off):
+        asks = [(-20, 1.0), (3, 3.0), (10, 2.0), (17, -1.0), (24, -1.5)]  # (tick, deg)
+        ticks, asked = deque([(1.0, np.full(6, 1.0 + off))]), _asked(asks)
+        for n, x in enumerate(_way(asks, 1.0 + off, 80)):
+            if n > 2:
+                got = heard.at(ticks, asked, 1.0 + n * P, P)
+>               assert got is not None and got[1] == pytest.approx(-n * P) and np.abs(got[0] - x).max() < 0.005, n
+E               AssertionError: 3
+E               assert ((array([-1.5, -1.5, -1.5, -1.5, -1.5, -1.5]), -0.00374999999999992) is not None and -0.00374999999999992 == -0.00375 ± 3.7e-09
+E                 
+E                 comparison failed
+E                 Obtained: -0.00374999999999992
+E                 Expected: -0.00375 ± 3.7e-09 and np.float64(2.5) < 0.005)
+E                +  where np.float64(2.5) = <built-in method max of numpy.ndarray object at 0x7f710d318ab0>()
+E                +    where <built-in method max of numpy.ndarray object at 0x7f710d318ab0> = array([2.5, 2.5, 2.5, 2.5, 2.5, 2.5]).max
+E                +      where array([2.5, 2.5, 2.5, 2.5, 2.5, 2.5]) = <ufunc 'absolute'>((array([-1.5, -1.5, -1.5, -1.5, -1.5, -1.5]) - 1.0))
+E                +        where <ufunc 'absolute'> = np.abs
+
+tests/test_heard.py:108: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_heard.py::test_past_the_last_tick_the_setpoint_goes_after_what_is_asked_as_the_daemons_filter_does[it was where it was asked to be]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 9 passed in 5.93s
