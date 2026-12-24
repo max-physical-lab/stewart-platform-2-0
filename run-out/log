@@ -1,0 +1,3 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+    PROBE P4 none | T 1.63 | host hold after 4.493 s | commanded z at rest after 4.144 s, rose 15.0 mm | state on | moved done | failed None | trips 0 | zeros sent 2
+MUTANT only-idle-holds killed: [('tests/test_stop_rests.py', 'FAILED tests/test_stop_rests.py::test_a_stops_hold_is_told_while_the_stop_is_still_being_run')] 
