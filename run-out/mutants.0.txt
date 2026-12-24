@@ -1,0 +1,16 @@
+law-cap killed
+gen-ds killed
+gen-kicked killed
+gen-kick-a killed
+gen-stop-at killed
+gen-finite killed
+gen-nan killed
+tab-lap killed
+tab-round-shape killed
+mark-centre killed
+order-change killed
+prec-atleast killed
+prec-none killed
+ladder-prec killed
+lim-cone killed
+15 of 15 killed; left: []
