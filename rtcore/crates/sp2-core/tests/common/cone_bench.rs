@@ -1,5 +1,6 @@
 //! The bench of the tests on a balance's certified cone: the engine with the drives on, two REAL balance streams and the rig they ran on, the spacings the
 //! board can show, and what the board may read on any of them.
+#![allow(clippy::unwrap_used)]
 
 use sp2_core::LEGS;
 use sp2_core::engine::tube::ball_dist;
@@ -10,7 +11,7 @@ use sp2_core::safety::accel::AccelGuard;
 use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
 use sp2_core::wire::BoardState;
 
-use crate::common::make_status;
+use super::make_status;
 
 pub type P = [f64; LEGS];
 pub const DT: f64 = 1.0 / 800.0;
