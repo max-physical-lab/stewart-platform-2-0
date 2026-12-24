@@ -4,7 +4,8 @@ none of them releases. This is the one owner of that end; a measurement or a cur
 
 The wait is PARK_AFTER s, or what `park --after S` said (for the wait under way, or the next one when said while something runs). It is counted while the drives are
 on, the host holds with nothing under way and nobody has the machine (no hold on the bench, no live lease: host/session/leasing.py holder); any motion or holder
-starts it anew, and the idle park's own move stops where it is when someone takes the machine.
+starts it anew, and the idle park's own move stops where it is when someone takes the machine. A script paused and at rest counts as such a hold, for its end does
+not come by itself: any page may resume it until the wait is over, then it is held and parked.
 
 A hold the keeper lets go (host/client/keeper.py: on every way out it can run, an end, an error, a TERM) is wound down at once: it says `park --after 0` and this
 one owner applies its checks, so an answer that is no is `park.why_not` (the keeper prints it). A hold that merely ran out (kill -9, a crash, the TTL) is not an
@@ -28,6 +29,7 @@ from core import durable
 from host.base.refused import SETPOINT_MOVED, Refused
 from host.session import leasing
 from host.session.host import Hold
+from host.session.scriptrun import ScriptRun
 from . import realmove, realpark, realsession
 from .realscripts import CertifyTimeout
 
@@ -42,6 +44,10 @@ PARK_AFTER = 600.0
 def _passes(e: Exception) -> bool:
     """Whether what refused a park passes by itself: the machine moved, or was not seen at rest, or the certify worker was stuck (it is restarted)."""
     return isinstance(e, CertifyTimeout) or (isinstance(e, Refused) and e.code == SETPOINT_MOVED)
+
+
+def _paused(mode) -> bool:
+    return isinstance(mode, ScriptRun) and mode.standing
 
 
 class IdlePark:
@@ -156,12 +162,12 @@ class IdlePark:
         return {"in_s": round(max(0.0, self._wait() - (time.monotonic() - self.since))), "after_s": self._wait()}
 
     def _in_use(self, host) -> bool:
-        """A motion, a trial, a recording, a certification or a recalibration is under way."""
-        live = self.live
+        """A motion, a trial, a recording, a certification or a recalibration is under way (a paused script at rest is none, nor is its recording)."""
+        live, paused = self.live, _paused(host.mode)
         return (
-            not isinstance(host.mode, Hold)
+            not (paused or isinstance(host.mode, Hold))
             or live.trials.trial is not None
-            or live.recs.recording is not None
+            or (live.recs.recording is not None and not paused)
             or live.planning is not None
             or live.recal.running
         )
@@ -190,12 +196,15 @@ class IdlePark:
             self.unfit = None
             working = self._in_use(s.host)
             act = self._working(s.host) if working else self._due(s)
+            paused = _paused(s.host.mode)
             epoch = self._stops  # what `_due` decided at: a Stop since voids the park, even one before its thread runs
         if not act:
             return
         if working:
             live.hold(f"the idle park gives way: {self.waits_for}")
             return
+        if paused:
+            live.hold("a script stood paused with nobody at it: the idle park winds it down")
         self.worker = threading.Thread(
             target=live.end.guarded(partial(self._park, epoch), "idle-park"), name="idle-park", daemon=True
         )
