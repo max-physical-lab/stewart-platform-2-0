@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....................F.                                                  [100%]
+=================================== FAILURES ===================================
+__________________ test_comments_and_docs_cite_existing_files __________________
+
+    def test_comments_and_docs_cite_existing_files() -> None:
+        """A comment, docstring or doc that names a file names one the reader can open (audit-3 duplication:7). Repoint the cite to the
+        file's repo path, or drop the path if the file is gone. `hwc/...` and bare hwc names resolve in the installed hwc, which
+        must be the rev uv.lock pins: the check then gives the same answer on every machine."""
+        installed, locked = installed_hwc_rev(), locked_hwc_rev()
+        assert installed == locked, f"the venv's hwc is {installed or 'unknown'}, uv.lock pins {locked}: run `uv sync`"
+        bad = stale_cached(tracked(*CODE_SUFFIXES, *DOC_SUFFIXES), cite_index())
+>       assert not bad, f"comments or docs cite files that do not exist (repoint to the repo path, or drop the path): {bad}"
+E       AssertionError: comments or docs cite files that do not exist (repoint to the repo path, or drop the path): ['core/threadqos.py:32 -> task_policy.h', 'core/threadqos.py:13 -> task_policy.c', 'tests/test_thread_qos.py:77 -> thread_info.h']
+E       assert not ['core/threadqos.py:32 -> task_policy.h', 'core/threadqos.py:13 -> task_policy.c', 'tests/test_thread_qos.py:77 -> thread_info.h']
+
+tests/test_repo_rules.py:568: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_comments_and_docs_cite_existing_files
+1 failed, 22 passed in 8.45s

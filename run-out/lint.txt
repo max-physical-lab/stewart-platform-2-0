@@ -1,0 +1,55 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[lint] /home/user/stewart-platform-2-0/design/out/stages/jobs/20261224-195628-home-user-stewart-platform-2-0--venv-bi-29061/status.json: stage 1 of the dead runner 29061 reaped (already gone): /home/user/stewart-platform-2-0/.venv/bin/python -m ident.validate --real /tmp/pytest-of-root/pytest-131/state0/board/ab-1 --out /tmp/pytest-of-root/pytest-131/state0/logs/validate --store /tmp/pytest-of-root/pytest-131/state0/calibration.json
+[lint] 1/1 est. ~2 min (p90 2 min, 1 runs on unknown, rough)
+lint: ruff ok (0 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (2 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+lint: rust ok (2 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 317B  cpu 6s  writing  (idle 0s)
+lint: basedpyright ok (17 s)
+lint: vulture ok (8 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............................F........................................... [ 21%]
+........................................................................ [ 42%]
+........................................................................ [ 63%]
+........................................................................ [ 84%]
+......................................................                   [100%]
+=================================== FAILURES ===================================
+__________________ test_comments_and_docs_cite_existing_files __________________
+
+    def test_comments_and_docs_cite_existing_files() -> None:
+        """A comment, docstring or doc that names a file names one the reader can open (audit-3 duplication:7). Repoint the cite to the
+        file's repo path, or drop the path if the file is gone. `hwc/...` and bare hwc names resolve in the installed hwc, which
+        must be the rev uv.lock pins: the check then gives the same answer on every machine."""
+        installed, locked = installed_hwc_rev(), locked_hwc_rev()
+        assert installed == locked, f"the venv's hwc is {installed or 'unknown'}, uv.lock pins {locked}: run `uv sync`"
+        bad = stale_cached(tracked(*CODE_SUFFIXES, *DOC_SUFFIXES), cite_index())
+>       assert not bad, f"comments or docs cite files that do not exist (repoint to the repo path, or drop the path): {bad}"
+E       AssertionError: comments or docs cite files that do not exist (repoint to the repo path, or drop the path): ['core/threadqos.py:32 -> task_policy.h', 'core/threadqos.py:13 -> task_policy.c', 'tests/test_thread_qos.py:77 -> thread_info.h']
+E       assert not ['core/threadqos.py:32 -> task_policy.h', 'core/threadqos.py:13 -> task_policy.c', 'tests/test_thread_qos.py:77 -> thread_info.h']
+
+tests/test_repo_rules.py:568: AssertionError
+============================ missing build products ============================
+/tmp/tmp.zSIM0LlT9V/no-assets lacks rig.json, stewart.xml, motion_space.json, servo.json: run `npm run bootstrap` (takes a built copy) or `npm run assets` (builds) first: the failures above may be from this alone
+=========================== short test summary info ============================
+FAILED tests/test_repo_rules.py::test_comments_and_docs_cite_existing_files
+1 failed, 341 passed in 36.26s
+lint: rules FAILED (38 s)
+lint: write-guard ok (8 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (3 s)
+lint: failed: rules (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 59s  (01-sh-tools-lint-sh.log)
