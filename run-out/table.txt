@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+pv               G2 drag 0.5: 41/54 rail 0 points missed 15/432 {'ok': 417, 'rocked': 13, 'late': 1, 'stuck': 1} failed by relief {0.4: 3, 0.9: 4, 1.6: 6} rest p50 1.6 p90 4.5
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+b                G2 drag 0.5: 49/54 rail 0 points missed 3/432 {'ok': 429, 'rocked': 3} failed by relief {0.4: 3, 0.9: 0, 1.6: 2} rest p50 2.6 p90 4.4
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+b,k              G2 drag 0.5: 45/54 rail 0 points missed 7/432 {'ok': 425, 'rocked': 7} failed by relief {0.4: 1, 0.9: 4, 1.6: 4} rest p50 1.4 p90 4.0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+pv,b,k           G2 drag 0.5: 53/54 rail 0 points missed 1/432 {'ok': 431, 'rocked': 1} failed by relief {0.4: 0, 0.9: 0, 1.6: 1} rest p50 1.1 p90 3.3
