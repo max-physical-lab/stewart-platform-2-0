@@ -1,4 +1,4 @@
-"""The waypoints script (host/routines/generators/waypoints.py plays it; the recorders' camera and leg-mapping stages are waypoints routines): the plate taken
+"""The waypoints script (host/routines/generators/waypoints.py plays it; the leg mapping's probe is one: ident/wiring_motion.py): the plate taken
 through a list of poses about home (mm, deg), each reached by a smoothstep move (3u²−2u³) of `move` s and held for `dwell` s, so a recording has a still stretch per pose.
 `windows` says where each dwell is in script time, so a recording can mark the frames of each hold."""
 

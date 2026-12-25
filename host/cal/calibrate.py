@@ -1,7 +1,7 @@
 """The calibration's pose sets and the zero's residual: `Cal` (the encoders' zero error, its covariance, the stills it came from: host/cal/homing.py
 propagates it), and `check`, the acceptance: the plate's residual pose over test setpoints, from the model. `Cal.zero` is what `Host.cal` takes
 (host/session/host.py: the trim it keeps, under the level estimator's) and `cov` says what is left. The zero itself is the vision zero's
-(host/camera/visionzero.py; ident/step_zero.py in the sim and on files).
+(host/camera/visionzero.py).
 
 `BASES`, `SPREAD`, `TESTS`, `CAM_POSES`: the poses the camera extrinsics are fitted at and the zero's residual is judged at (docs/bringup.md §2, §4.1).
 """

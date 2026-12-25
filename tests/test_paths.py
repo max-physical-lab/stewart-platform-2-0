@@ -36,7 +36,6 @@ def test_defaults_are_todays_paths():
 _REAL_PARSE = argparse.ArgumentParser.parse_args  # captured before any test patches it
 
 # (module, argv that makes its parser valid, the attribute holding the -o/--out/--dir default, its state-relative path).
-# attr None: the module's --sim directory from bringup._paths (no --dir), which is not an argparse default.
 DEFAULTS = [
     ("evals.validate", [], "out", "balance"),
     ("evals.sensing", [], "out", "balance"),
@@ -44,10 +43,7 @@ DEFAULTS = [
     ("evals.fidelity", [], "out", "balance"),
     ("evals.montecarlo", [], "out", "balance"),
     ("evals.record", [], "out", "runs"),
-    ("ident.validate", ["--selftest"], "out", "validate"),
-    ("ident.dryrun", [], "dir", "bringup/dry"),
     ("vision.plate", [], "out", "board"),
-    ("ident.bringup", [], None, "bringup/sim"),
 ]
 
 
@@ -57,8 +53,6 @@ class _Parsed(Exception):
 
 def _default(monkeypatch, module: str, argv: list, attr):
     mod = importlib.import_module(module)
-    if attr is None:
-        return mod._paths("sim", None)[1]
     seen = {}
 
     def grab(self, args=None, namespace=None):

@@ -7,10 +7,14 @@ response of all six legs at once, over the multisine window: kp, kv_eff = kv·J0
 starts: the F5's delay, the firmware's, the bus's) and gamma (gravity and friction) per leg. The stream's acceleration is
 inside the admitted cap (A_PLAN), so the torque ceilings are not reached: the nominal tables stand and none is fitted.
 Jr, the plate's and legs' load reflected to the motor, is the host's own model (`effective`).
+
+    uv run python -m ident.servo TAPE    # one recorded `excite` routine -> the drive's kp, kv, td (`indirect`)
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 from itertools import pairwise
 
 from dataclasses import dataclass
@@ -19,11 +23,15 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from plant.kernel import KP, KV, pack
+from plant.plant import ASSETS
 from hw.servo import MACHINE_VDC, RPM, load, with_vdc
 from host.rules.excite import T_MULTI
 
 from host.cal.calibrate import HOME
+from host.tapes.runlog import RunLog
+from host.tapes.tape import run_meta
 from .cascade import HOLD, simulate
+from .sim import candidate, chain_delay
 from hw.params import drive
 from hw.servo import RPM_MAX
 
@@ -258,3 +266,22 @@ def indirect(run, ratio: float, rig: dict, plant, sims: int = 10, tol: float = 1
             "candidate world reproduces the measured run (#1388)."
         )
     return Indirect(hist[best][0], f_hat, hist)
+
+
+def main() -> None:
+    """The drive's kp, kv and td of one recorded `excite` routine (its tape), by `indirect`; prints one JSON line."""
+    ap = argparse.ArgumentParser(description=main.__doc__)
+    ap.add_argument("tape", help="the tape of a recorded `excite` routine (docs/bringup.md §3)")
+    run = RunLog.from_tape(ap.parse_args().tape, frames=False)
+    t0 = run_meta(run.meta)["script_t0"]  # the stream's own time 0: the way home before it is not fitted
+    run = run.between(t0, run.tick_t[-1])
+    rig, (_, p, j) = json.loads((ASSETS / "rig.json").read_text()), nominal()
+    res = indirect(run, drive(rig, j)["ratio"], rig, candidate)
+    kp, kv, td = (float(x) for x in res.theta)
+    out = {"kp": kp, "kv": kv, "td": td - chain_delay(), "td_fit": td, "td_legs": res.fit.td.tolist(), "j0": j}
+    out |= {"rms_motor_rad": float(res.fit.rms.mean()), "iterations": len(res.hist)}
+    print(json.dumps(out | {"nominal": {k: p[k] for k in ("kp", "kv", "td")}}))
+
+
+if __name__ == "__main__":
+    main()

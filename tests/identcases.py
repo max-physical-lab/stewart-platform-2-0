@@ -39,20 +39,6 @@ def world(name, p):
     return sim.World(servo=sv or None, seed=1)
 
 
-def plant_of(p, fixed):
-    """The simulated machine at a candidate (kp, kv, td: td the host-tick fit convention; J0 the bench's) -> its stream Run."""
-    from host.rules import excite as stream
-
-    def plant(kp, kv, td):
-        return sim.stream(
-            sim.World(servo={"kp": kp, "kv": kv, "td": td - sim.chain_delay()}, j0=servo.j0(), seed=1),
-            stream.excite,
-            stream.T_MULTI + 0.5,
-        )
-
-    return plant
-
-
 class Case(NamedTuple):
     """A case's truth run, its fit, and the first candidate's run (at the fit itself)."""
 
@@ -66,10 +52,10 @@ def one(name) -> Case:
         rig = json.load(fh)
     p, fixed = load()
     run = sim.stream(world(name, p), stream.excite, stream.T_MULTI + 0.5)
-    tried, plant = [], plant_of(p, fixed)
+    tried = []
 
     def noted(*th):
-        tried.append(plant(*th))
+        tried.append(sim.candidate(*th))
         return tried[-1]
 
     # indirect raises NotConverged unless g = 0 is solved within tol (#1388)

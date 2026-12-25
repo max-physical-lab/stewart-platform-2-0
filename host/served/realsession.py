@@ -126,7 +126,7 @@ class Session:
         self.host.power = "unknown"
         self.host.cal = (
             calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal
-        )  # the encoders' zero error, taken out of every read and send (ident/)
+        )  # the encoders' zero error, taken out of every read and send
         self.runner = RtRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = (
             None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
