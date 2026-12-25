@@ -1,0 +1,20 @@
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+warning: unused import: `sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS`
+ --> crates/sp2-daemon/src/imu_range.rs:7:5
+  |
+7 | use sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+  --> crates/sp2-daemon/src/imu_range.rs:44:72
+   |
+44 |             Some(ImuLine::GyroRange { dps }) => self.confirmed = dps > 0.0,
+   |                                                                  ---   ^^^ expected `u32`, found floating-point number
+   |                                                                  |
+   |                                                                  expected because this is `u32`
+
+For more information about this error, try `rustc --explain E0308`.
+warning: `sp2-daemon` (lib) generated 1 warning
+error: could not compile `sp2-daemon` (lib) due to 1 previous error; 1 warning emitted

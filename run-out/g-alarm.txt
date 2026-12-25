@@ -1,0 +1,218 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm __
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-100/test_a_driven_hold_and_a_drive0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fae5b2fed70>
+
+    def test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm(tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+>       sp2_daemon_binary()
+
+tests/test_gyro_alarm_emu.py:59: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def sp2_daemon_binary() -> Path:
+        """The daemon an rtcore test runs: the one the #1383 stamp check calls current for HEAD (host/rtclient/env.py binary(), the one reader of
+        the stamp). When it is missing or its stamp names another key, deploy/build-rtcore.sh builds it (the script that owns the key and the
+        stamp; it refuses a dirty rtcore/ tree, and says so). Still not current after that (a SP2_DAEMON_BIN naming an old build), the test fails
+        with the record's reason: a stale daemon is never run (#1455), and a node with no Rust toolchain fails with the fix, not a skip (#1283).
+        The rig the daemon will read (--rig) is judged first, with the model's freshness judge: a stale rig refuses with its line (#1473)."""
+        built.rig_path()
+        found = rtenv.binary()
+        if found.present and found.stale is None:
+            return found.path
+        if not shutil.which("cargo") and not (Path.home() / ".cargo" / "bin" / "cargo").is_file():
+            pytest.fail(
+                f"the sp2-daemon for these tests is not current ({found.stale or f'missing: {found.path}'}) and there is no cargo on this node to "
+                "build it (#1283). Fix: install rustup (https://rustup.rs), then rustup toolchain install <channel in rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
+            )
+        ran = subprocess.run(
+            ["sh", str(paths.ROOT / "deploy" / "build-rtcore.sh")], cwd=paths.ROOT, capture_output=True, text=True
+        )
+        found = rtenv.binary()
+        if ran.returncode != 0 or not found.present or found.stale is not None:
+>           pytest.fail(
+                f"sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc {ran.returncode}; the daemon is {found.path}, "
+                f"{found.stale or 'missing'}): {ran.stderr.strip() or ran.stdout.strip()}"
+            )
+E           Failed: sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc 101; the daemon is /home/user/stewart-platform-2-0/rtcore/target/release/sp2-daemon, stale (built for key c82669857978, HEAD is 884c1d329c7a)): Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+E           warning: unused import: `sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS`
+E            --> crates/sp2-daemon/src/imu_range.rs:7:5
+E             |
+E           7 | use sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS;
+E             |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E             |
+E             = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+E           
+E           error[E0308]: mismatched types
+E             --> crates/sp2-daemon/src/imu_range.rs:44:72
+E              |
+E           44 |             Some(ImuLine::GyroRange { dps }) => self.confirmed = dps > 0.0,
+E              |                                                                  ---   ^^^ expected `u32`, found floating-point number
+E              |                                                                  |
+E              |                                                                  expected because this is `u32`
+E           
+E           For more information about this error, try `rustc --explain E0308`.
+E           warning: `sp2-daemon` (lib) generated 1 warning
+E           error: could not compile `sp2-daemon` (lib) due to 1 previous error; 1 warning emitted
+
+tests/rtstub.py:45: Failed
+____________ test_the_daemon_keeps_the_stream_on_with_nobody_asking ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-100/test_the_daemon_keeps_the_stre0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fae6396a330>
+
+    def test_the_daemon_keeps_the_stream_on_with_nobody_asking(tmp_path: Path, monkeypatch) -> None:
+        """rtcore imu_range.rs: on at the connect, and on again within RETRY_S (2 s) of its silence: anyone's `imu 0` leaves the ESP as a power cut
+        does whose `boot` line was lost."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+>       s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_gyro_alarm_emu.py:87: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realsession.py:244: in open
+    machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/session/machsel.py:249: in open_machine
+    return _open_link(spec, calib, clock, log, device, link_timeout, adoptable), emulator
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/session/machsel.py:293: in _open_link
+    found = rtenv.binary()  # the daemon this machine launches; its status reports this record (#1383)
+            ^^^^^^^^^^^^^^
+tests/rtstub.py:117: in binary
+    sp2_daemon_binary()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def sp2_daemon_binary() -> Path:
+        """The daemon an rtcore test runs: the one the #1383 stamp check calls current for HEAD (host/rtclient/env.py binary(), the one reader of
+        the stamp). When it is missing or its stamp names another key, deploy/build-rtcore.sh builds it (the script that owns the key and the
+        stamp; it refuses a dirty rtcore/ tree, and says so). Still not current after that (a SP2_DAEMON_BIN naming an old build), the test fails
+        with the record's reason: a stale daemon is never run (#1455), and a node with no Rust toolchain fails with the fix, not a skip (#1283).
+        The rig the daemon will read (--rig) is judged first, with the model's freshness judge: a stale rig refuses with its line (#1473)."""
+        built.rig_path()
+        found = rtenv.binary()
+        if found.present and found.stale is None:
+            return found.path
+        if not shutil.which("cargo") and not (Path.home() / ".cargo" / "bin" / "cargo").is_file():
+            pytest.fail(
+                f"the sp2-daemon for these tests is not current ({found.stale or f'missing: {found.path}'}) and there is no cargo on this node to "
+                "build it (#1283). Fix: install rustup (https://rustup.rs), then rustup toolchain install <channel in rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
+            )
+        ran = subprocess.run(
+            ["sh", str(paths.ROOT / "deploy" / "build-rtcore.sh")], cwd=paths.ROOT, capture_output=True, text=True
+        )
+        found = rtenv.binary()
+        if ran.returncode != 0 or not found.present or found.stale is not None:
+>           pytest.fail(
+                f"sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc {ran.returncode}; the daemon is {found.path}, "
+                f"{found.stale or 'missing'}): {ran.stderr.strip() or ran.stdout.strip()}"
+            )
+E           Failed: sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc 101; the daemon is /home/user/stewart-platform-2-0/rtcore/target/release/sp2-daemon, stale (built for key c82669857978, HEAD is 884c1d329c7a)): Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+E           warning: unused import: `sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS`
+E            --> crates/sp2-daemon/src/imu_range.rs:7:5
+E             |
+E           7 | use sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS;
+E             |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E             |
+E             = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+E           
+E           error[E0308]: mismatched types
+E             --> crates/sp2-daemon/src/imu_range.rs:44:72
+E              |
+E           44 |             Some(ImuLine::GyroRange { dps }) => self.confirmed = dps > 0.0,
+E              |                                                                  ---   ^^^ expected `u32`, found floating-point number
+E              |                                                                  |
+E              |                                                                  expected because this is `u32`
+E           
+E           For more information about this error, try `rustc --explain E0308`.
+E           warning: `sp2-daemon` (lib) generated 1 warning
+E           error: could not compile `sp2-daemon` (lib) due to 1 previous error; 1 warning emitted
+
+tests/rtstub.py:45: Failed
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:52:42.340+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+________ test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log ________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-100/test_with_no_esp_the_daemons_a0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fae637148d0>
+
+    def test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log(tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+>       s = crude_session()
+            ^^^^^^^^^^^^^^^
+
+tests/test_gyro_alarm_emu.py:102: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/emufix.py:48: in crude_session
+    return Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realsession.py:244: in open
+    machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/session/machsel.py:249: in open_machine
+    return _open_link(spec, calib, clock, log, device, link_timeout, adoptable), emulator
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/session/machsel.py:293: in _open_link
+    found = rtenv.binary()  # the daemon this machine launches; its status reports this record (#1383)
+            ^^^^^^^^^^^^^^
+tests/rtstub.py:117: in binary
+    sp2_daemon_binary()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def sp2_daemon_binary() -> Path:
+        """The daemon an rtcore test runs: the one the #1383 stamp check calls current for HEAD (host/rtclient/env.py binary(), the one reader of
+        the stamp). When it is missing or its stamp names another key, deploy/build-rtcore.sh builds it (the script that owns the key and the
+        stamp; it refuses a dirty rtcore/ tree, and says so). Still not current after that (a SP2_DAEMON_BIN naming an old build), the test fails
+        with the record's reason: a stale daemon is never run (#1455), and a node with no Rust toolchain fails with the fix, not a skip (#1283).
+        The rig the daemon will read (--rig) is judged first, with the model's freshness judge: a stale rig refuses with its line (#1473)."""
+        built.rig_path()
+        found = rtenv.binary()
+        if found.present and found.stale is None:
+            return found.path
+        if not shutil.which("cargo") and not (Path.home() / ".cargo" / "bin" / "cargo").is_file():
+            pytest.fail(
+                f"the sp2-daemon for these tests is not current ({found.stale or f'missing: {found.path}'}) and there is no cargo on this node to "
+                "build it (#1283). Fix: install rustup (https://rustup.rs), then rustup toolchain install <channel in rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
+            )
+        ran = subprocess.run(
+            ["sh", str(paths.ROOT / "deploy" / "build-rtcore.sh")], cwd=paths.ROOT, capture_output=True, text=True
+        )
+        found = rtenv.binary()
+        if ran.returncode != 0 or not found.present or found.stale is not None:
+>           pytest.fail(
+                f"sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc {ran.returncode}; the daemon is {found.path}, "
+                f"{found.stale or 'missing'}): {ran.stderr.strip() or ran.stdout.strip()}"
+            )
+E           Failed: sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc 101; the daemon is /home/user/stewart-platform-2-0/rtcore/target/release/sp2-daemon, stale (built for key c82669857978, HEAD is 884c1d329c7a)): Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+E           warning: unused import: `sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS`
+E            --> crates/sp2-daemon/src/imu_range.rs:7:5
+E             |
+E           7 | use sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS;
+E             |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E             |
+E             = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+E           
+E           error[E0308]: mismatched types
+E             --> crates/sp2-daemon/src/imu_range.rs:44:72
+E              |
+E           44 |             Some(ImuLine::GyroRange { dps }) => self.confirmed = dps > 0.0,
+E              |                                                                  ---   ^^^ expected `u32`, found floating-point number
+E              |                                                                  |
+E              |                                                                  expected because this is `u32`
+E           
+E           For more information about this error, try `rustc --explain E0308`.
+E           warning: `sp2-daemon` (lib) generated 1 warning
+E           error: could not compile `sp2-daemon` (lib) due to 1 previous error; 1 warning emitted
+
+tests/rtstub.py:45: Failed
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:52:48.548+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+=========================== short test summary info ============================
+FAILED tests/test_gyro_alarm_emu.py::test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm
+FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+FAILED tests/test_gyro_alarm_emu.py::test_with_no_esp_the_daemons_asks_write_no_row_in_the_hubs_log
+3 failed in 11.75s
