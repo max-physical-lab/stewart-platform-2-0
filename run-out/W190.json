@@ -1,0 +1,1 @@
+{"id": "W190", "rc": 1, "secs": 8.2, "n": 34, "red": ["tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[driving]"], "again": ["tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[driving]"]}

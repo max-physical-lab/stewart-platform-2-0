@@ -1,0 +1,1 @@
+{"id": "W176", "rc": 1, "secs": 11.9, "n": 89, "red": ["tests/test_idlepark.py::test_what_holds_without_parking_says_why[<lambda>-guard tripped]"], "again": ["tests/test_idlepark.py::test_what_holds_without_parking_says_why[<lambda>-guard tripped]"]}

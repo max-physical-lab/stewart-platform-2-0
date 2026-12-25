@@ -1,0 +1,1 @@
+{"id": "W175", "rc": 1, "secs": 11.4, "n": 89, "red": ["tests/test_idlepark.py::test_what_holds_without_parking_says_why[<lambda>-pose is unknown]"], "again": ["tests/test_idlepark.py::test_what_holds_without_parking_says_why[<lambda>-pose is unknown]"]}

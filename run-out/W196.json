@@ -1,0 +1,1 @@
+{"id": "W196", "rc": 1, "secs": 8.1, "n": 44, "red": ["tests/test_platform_stop_lock.py::test_with_the_lock_free_the_hold_runs_at_once_under_it"], "again": ["tests/test_platform_stop_lock.py::test_with_the_lock_free_the_hold_runs_at_once_under_it"]}
