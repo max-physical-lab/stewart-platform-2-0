@@ -1,0 +1,32 @@
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling serde_json v1.0.157
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.36s
+     Running tests/freeze_trim.rs (rtcore/target/debug/build/sp2-core/859127c897e42141/out/freeze_trim-859127c897e42141)
+
+running 3 tests
+test a_stop_freeze_suppresses_a_trim_drop ... ok
+test a_hold_does_not_thaw_a_frozen_trim ... FAILED
+test freeze_trim_freezes_the_trim_and_answers_true ... FAILED
+
+failures:
+
+---- a_hold_does_not_thaw_a_frozen_trim stdout ----
+
+thread 'a_hold_does_not_thaw_a_frozen_trim' (22310) panicked at crates/sp2-core/tests/freeze_trim.rs:76:5:
+a hold thawed the trim a Stop froze
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- freeze_trim_freezes_the_trim_and_answers_true stdout ----
+
+thread 'freeze_trim_freezes_the_trim_and_answers_true' (22312) panicked at crates/sp2-core/tests/freeze_trim.rs:25:5:
+assertion failed: eng.is_trim_frozen()
+
+
+failures:
+    a_hold_does_not_thaw_a_frozen_trim
+    freeze_trim_freezes_the_trim_and_answers_true
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --test freeze_trim`
