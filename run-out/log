@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+odd_noisex0.5: 280 s
+odd_noisex2: 278 s
+STILL_Sx0.5: 282 s
+STILL_Sx2: 278 s
+STILL_Vx0.5: 316 s
+STILL_Vx2: 327 s
+still_sdx0.5: 295 s
+still_sdx2: 327 s
+FAINTx0.5: 280 s
+FAINTx2: 278 s
+UNSURE_Vx0.5: 274 s
+UNSURE_Vx2: 280 s
+unsure_nx0.5: 274 s
+unsure_nx2: 277 s
+STOPS_Vx0.5: 265 s
