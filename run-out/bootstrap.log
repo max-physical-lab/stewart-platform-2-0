@@ -1,0 +1,41 @@
+
+> bootstrap
+> sh tools/bootstrap.sh
+
+bootstrap: npm ci
+bootstrap: sp2-daemon (deploy/build-rtcore.sh)
+bootstrap: uv sync --frozen
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Checked 132 packages in 0.91ms
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+> prepare
+> git config core.hooksPath tools/hooks && git config merge.regen.driver true || true
+
+
+added 163 packages in 4s
+bootstrap: built products are not fresh here: looking on this Mac (tools/assets-pull.sh local)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term firmware; code changed since deploy/20261225T004000Z-758db8e9088f-3-g7f1ee53d6ed4 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ball_lag.json      stale: term balls; code changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 (host.session.balllag; `npm run lag`)
+delivery.json      stale: term firmware; code changed since deploy/20261225T004000Z-758db8e9088f-3-g7f1ee53d6ed4 (host.session.delivery; `npm run delivery`)
+stale assets (check: delivery, host/machine/timing.py; `jobdesk run --why "Refresh delivery timing" -- npm run delivery`): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`
+assets: /root/.cache/sp2-products/sets/87ba1f56591911418e528e9e: warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+assets: /root/.cache/sp2-products/sets/87ba1f56591911418e528e9e: ball_lag.json      stale: term balls; code changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 (host.session.balllag; `npm run lag`)
+assets: /root/.cache/sp2-products/sets/87ba1f56591911418e528e9e: stale assets (check: ball lag, host/machine/balllag.py; `npm run lag`): assets/ball_lag.json is stale (term balls changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 made it): run `npm run lag`
+assets: /home/user/before: warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+assets: /home/user/before: ball_lag.json      stale: term balls; code changed since deploy/20261224T191633Z-d0b880a6e9f5-45-gaefe0ad3bb04 (host.session.balllag; `npm run lag`)
+assets: /home/user/before: stale assets (check: ball lag, host/machine/balllag.py; `npm run lag`): assets/ball_lag.json is stale (term balls changed since deploy/20261224T191633Z-d0b880a6e9f5-45-gaefe0ad3bb04 made it): run `npm run lag`
+assets: stale here; local's copy is not fresh for this checkout (refusals above)
+bootstrap: none here: trying the newest published copy (tools/products-fetch.sh)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-made: delivery.json taken from cloud/made
+products-made: ball_lag.json taken from cloud/made
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+products-fetch: placed products-20261221T155425Z-5d9e253b75ffb7f7a98eb09fef7e3335005e68a6.tar.gz from the published products (fresh for this checkout)
+bootstrap: built products taken, fresh for this checkout
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+bootstrap: ready. The push gate (pre-push hook) is on: commit, `sh tools/ship.sh` (merge queue). ship runs lint and the tests the branch reaches before anything is pushed.
