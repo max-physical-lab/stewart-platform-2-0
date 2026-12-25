@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+stroke    home leg 0 place None  | a over 1 ms   2217, over 10 ms    729, other legs   2283,    765 deg/s2 | at 0.000 s with 0.05 deg behind (most 0.05) | on
+stroke    home leg 0 place 0.0   | a over 1 ms   2157, over 10 ms    720, other legs   2162,    781 deg/s2 | at 0.359 s with 0.00 deg behind (most 0.30) | on
+stroke    home leg 0 place 0.125 | a over 1 ms   2157, over 10 ms    720, other legs   2162,    781 deg/s2 | at 0.359 s with 0.00 deg behind (most 0.30) | on
+stroke    home leg 0 place 0.25  | a over 1 ms   2769, over 10 ms   1264, other legs   2162,    781 deg/s2 | at 0.232 s with 0.07 deg behind (most 0.31) | on
+stroke    home leg 0 place 0.375 | a over 1 ms   2148, over 10 ms    719, other legs   2162,    781 deg/s2 | at 0.410 s with 0.00 deg behind (most 0.30) | on
+stroke    home leg 0 place 0.5   | a over 1 ms   2150, over 10 ms    718, other legs   2162,    781 deg/s2 | at 0.400 s with 0.00 deg behind (most 0.31) | on
+stroke    home leg 0 place 0.625 | a over 1 ms   2151, over 10 ms    718, other legs   2162,    781 deg/s2 | at 0.390 s with 0.00 deg behind (most 0.31) | on
+stroke    home leg 0 place 0.75  | a over 1 ms   2151, over 10 ms    719, other legs   2162,    781 deg/s2 | at 0.370 s with 0.00 deg behind (most 0.30) | on
+stroke    home leg 0 place 0.875 | a over 1 ms   2157, over 10 ms    720, other legs   2162,    781 deg/s2 | at 0.359 s with 0.00 deg behind (most 0.30) | on
+stroke    home leg 4 place None  | a over 1 ms   2039, over 10 ms    749, other legs   2283,    765 deg/s2 | at 0.132 s with 0.07 deg behind (most 0.07) | on
+stroke    home leg 4 place 0.0   | a over 1 ms   1825, over 10 ms    720, other legs   2220,    795 deg/s2 | at 0.363 s with 0.00 deg behind (most 0.31) | on
+stroke    home leg 4 place 0.125 | a over 1 ms   1825, over 10 ms    720, other legs   2220,    795 deg/s2 | at 0.363 s with 0.00 deg behind (most 0.31) | on
+stroke    home leg 4 place 0.25  | a over 1 ms   2818, over 10 ms   1265, other legs   2220,    795 deg/s2 | at 0.232 s with 0.07 deg behind (most 0.30) | on
+stroke    home leg 4 place 0.375 | a over 1 ms   1823, over 10 ms    719, other legs   2220,    795 deg/s2 | at 0.415 s with 0.00 deg behind (most 0.31) | on
+stroke    home leg 4 place 0.5   | a over 1 ms   1823, over 10 ms    719, other legs   2220,    795 deg/s2 | at 0.402 s with 0.00 deg behind (most 0.31) | on
+stroke    home leg 4 place 0.625 | a over 1 ms   1824, over 10 ms    720, other legs   2220,    795 deg/s2 | at 0.385 s with 0.00 deg behind (most 0.30) | on
+stroke    home leg 4 place 0.75  | a over 1 ms   1825, over 10 ms    720, other legs   2220,    795 deg/s2 | at 0.372 s with 0.00 deg behind (most 0.31) | on
+stroke    home leg 4 place 0.875 | a over 1 ms   1825, over 10 ms    720, other legs   2220,    795 deg/s2 | at 0.363 s with 0.00 deg behind (most 0.31) | on
+tilt-fast home leg 0 place None  | a over 1 ms   2844, over 10 ms    990, other legs   2517,    959 deg/s2 | at 0.408 s with 0.09 deg behind (most 0.09) | TARGET: leg 0 crank acceleration 5194 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.0   | a over 1 ms      0, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.125 | a over 1 ms      1, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.25  | a over 1 ms      2, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.375 | a over 1 ms      3, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.5   | a over 1 ms      4, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.625 | a over 1 ms      3, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.75  | a over 1 ms      2, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 0 place 0.875 | a over 1 ms      1, over 10 ms      0, other legs   2449,    934 deg/s2 | at 0.409 s with 0.06 deg behind (most 0.06) | TARGET: leg 1 crank acceleration 5192 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place None  | a over 1 ms   2404, over 10 ms    749, other legs   2844,    990 deg/s2 | at 0.409 s with 0.02 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5194 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.0   | a over 1 ms      0, over 10 ms      0, other legs   2787,   1026 deg/s2 | at 0.409 s with 0.02 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.125 | a over 1 ms    130, over 10 ms     13, other legs   2787,   1026 deg/s2 | at 0.409 s with 0.02 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.25  | a over 1 ms   1156, over 10 ms    132, other legs   2788,   1025 deg/s2 | at 0.409 s with 0.02 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.375 | a over 1 ms   1960, over 10 ms    293, other legs   2785,   1020 deg/s2 | at 0.409 s with 0.01 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.5   | a over 1 ms   2341, over 10 ms    362, other legs   2784,   1019 deg/s2 | at 0.409 s with 0.01 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.625 | a over 1 ms   2139, over 10 ms    317, other legs   2784,   1020 deg/s2 | at 0.409 s with 0.01 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.75  | a over 1 ms   1280, over 10 ms    151, other legs   2788,   1024 deg/s2 | at 0.409 s with 0.02 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+tilt-fast home leg 4 place 0.875 | a over 1 ms    161, over 10 ms     16, other legs   2787,   1026 deg/s2 | at 0.409 s with 0.02 deg behind (most 0.05) | TARGET: leg 0 crank acceleration 5199 deg/s^2 > 5000 deg/s^2
+WORST stroke home leg 0: 2769 over 1 ms (place 0.25), 1264 over 10 ms; the other legs 2162, 781
+WORST stroke home leg 4: 2818 over 1 ms (place 0.25), 1265 over 10 ms; the other legs 2220, 795
+WORST tilt-fast home leg 0: 4 over 1 ms (place 0.5), 0 over 10 ms; the other legs 2449, 934
+WORST tilt-fast home leg 4: 2341 over 1 ms (place 0.5), 362 over 10 ms; the other legs 2788, 1026
