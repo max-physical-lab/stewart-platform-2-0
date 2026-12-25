@@ -1,0 +1,127 @@
+34
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Using CPython 3.13.18 interpreter at: /usr/local/bin/python3.13
+Creating virtual environment at: .venv
+Installed 132 packages in 172ms
+G1-tennis-0 lost 2945 most 6.3 deg, 61 deg/s
+G1-tennis-1 ok 2944 most 7.8 deg, 56 deg/s
+G1-rand-0 lost 2945 most 7.5 deg, 63 deg/s
+G1-rand-1 ok 2944 most 6.8 deg, 42 deg/s
+G2-tennis-0 lost 2945 most 8.3 deg, 56 deg/s
+G2-tennis-1 ok 2944 most 7.1 deg, 59 deg/s
+G2-rand-0 lost 2945 most 10.0 deg, 60 deg/s
+G2-rand-1 ok 2944 most 7.5 deg, 42 deg/s
+G4-tennis-0 ok 2945 most 8.7 deg, 58 deg/s
+G4-tennis-1 ok 2944 most 9.8 deg, 64 deg/s
+G4-rand-0 ok 2945 most 11.2 deg, 64 deg/s
+G4-rand-1 ok 2944 most 9.7 deg, 62 deg/s
+G6-tennis-0 ok 2945 most 10.9 deg, 58 deg/s
+G6-tennis-1 ok 2944 most 11.7 deg, 67 deg/s
+G6-rand-0 ok 2945 most 10.3 deg, 65 deg/s
+G6-rand-1 ok 2944 most 10.9 deg, 68 deg/s
+H2-tennis-0 ok 2945 most 8.1 deg, 64 deg/s
+H2-tennis-1 ok 2944 most 9.6 deg, 67 deg/s
+H2-rand-0 ok 2945 most 8.9 deg, 62 deg/s
+H2-rand-1 ok 2944 most 8.1 deg, 65 deg/s
+H4-tennis-0 ok 2945 most 10.1 deg, 67 deg/s
+H4-tennis-1 ok 2944 most 10.1 deg, 66 deg/s
+H4-rand-0 ok 2945 most 12.1 deg, 66 deg/s
+H4-rand-1 ok 2944 most 11.2 deg, 66 deg/s
+H6-tennis-0 ok 2945 most 13.7 deg, 67 deg/s
+H6-tennis-1 ok 2944 most 15.8 deg, 70 deg/s
+H6-rand-0 ok 2945 most 15.8 deg, 67 deg/s
+H6-rand-1 ok 2944 most 18.0 deg, 70 deg/s
+F3-tennis-0 ok 2945 most 9.5 deg, 61 deg/s
+F3-tennis-1 ok 2944 most 7.0 deg, 63 deg/s
+F3-rand-0 ok 2945 most 7.7 deg, 65 deg/s
+F3-rand-1 ok 2944 most 5.6 deg, 46 deg/s
+F8-tennis-0 ok 2945 most 10.5 deg, 61 deg/s
+F8-tennis-1 ok 2944 most 10.5 deg, 60 deg/s
+F8-rand-0 ok 2945 most 10.4 deg, 63 deg/s
+F8-rand-1 lost 2944 most 13.9 deg, 56 deg/s
+== ee845e625
+delay alone: 42 runs, 780682 ticks, held 0 (0 runs), chain 0, longest hold 0.0000 s; age ms p50 5.0 p90 7.5 p99 8.8 max 8.8; longest over the margin 0.000 s; off 0.000 mm, vouched 0.000, exits 0 unver 0 short 0 trips 0
+  most age: G1-tennis-0 nudge None: off 0.000 mm at 12.7700 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most age: G1-tennis-1 nudge None: off 0.000 mm at 4.7400 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most age: G1-rand-0 nudge None: off 0.000 mm at 1.1887 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most hold: G1-tennis-0 nudge None: off 0.000 mm at 12.7700 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most hold: G1-tennis-1 nudge None: off 0.000 mm at 4.7400 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most hold: G1-rand-0 nudge None: off 0.000 mm at 1.1887 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most off: G1-tennis-0 nudge None: off 0.000 mm at 12.7700 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most off: G1-tennis-1 nudge None: off 0.000 mm at 4.7400 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most off: G1-rand-0 nudge None: off 0.000 mm at 1.1887 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+delay nudged: 995 runs, 1898497 ticks, held 32 (9 runs), chain 734582, longest hold 0.0100 s; age ms p50 5.0 p90 8.8 p99 8.8 max 38.8; longest over the margin 0.000 s; off 0.723 mm, vouched 0.723, exits 0 unver 0 short 0 trips 0
+  most age: G2-rand-0 nudge Some(2.0): off 0.495 mm at 0.6450 s (chain), vouched 0.495, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 258 mm/s), age 39 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.2705
+  most age: G6-rand-0 nudge Some(8.0): off 0.497 mm at 0.6337 s (chain), vouched 0.497, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 268 mm/s), age 36 ms, exits 0 unver 0 short 0 cut 0 trip None left 1.2627
+  most age: H2-rand-0 nudge Some(7.0): off 0.594 mm at 1.2262 s (chain), vouched 0.594, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 293 mm/s), age 36 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.7142
+  most hold: G6-rand-0 nudge Some(18.0): off 0.496 mm at 1.3862 s (chain), vouched 0.496, held 8 ticks, longest 0.0100 s, chain 745 ticks (to 258 mm/s), age 19 ms, exits 0 unver 0 short 0 cut 0 trip None left 1.1712
+  most hold: G6-rand-0 nudge Some(9.0): off 0.499 mm at 0.6350 s (chain), vouched 0.499, held 5 ticks, longest 0.0063 s, chain 748 ticks (to 341 mm/s), age 29 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.5423
+  most hold: F3-tennis-0 nudge Some(5.0): off 0.499 mm at 1.3862 s (chain), vouched 0.499, held 4 ticks, longest 0.0050 s, chain 749 ticks (to 289 mm/s), age 26 ms, exits 0 unver 0 short 0 cut 0 trip None left 1.4087
+  most off: H4-tennis-0 nudge Some(7.0): off 0.723 mm at 1.1812 s (chain), vouched 0.723, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 261 mm/s), age 22 ms, exits 0 unver 0 short 0 cut 0 trip None left 1.5124
+  most off: F3-rand-0 nudge Some(13.0): off 0.694 mm at 0.8437 s (chain), vouched 0.694, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 314 mm/s), age 32 ms, exits 0 unver 0 short 0 cut 0 trip None left 3.4252
+  most off: H4-rand-0 nudge Some(3.0): off 0.671 mm at 0.8425 s (chain), vouched 0.671, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 346 mm/s), age 25 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  F14 alone: runs 4 ticks 62992 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  F14 nudged: runs 80 ticks 152248 held 0 chain 59180 age ms p50 5.0 p90 8.8 p99 8.8 max 27.5 over margin 0.000 s off 0.581
+  F3 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  F3 nudged: runs 100 ticks 191160 held 13 chain 73869 age ms p50 5.0 p90 8.8 p99 11.2 max 33.8 over margin 0.000 s off 0.694
+  F8 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  F8 nudged: runs 100 ticks 191160 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 25.0 over margin 0.000 s off 0.520
+  G1 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G1 nudged: runs 100 ticks 191112 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 35.0 over margin 0.000 s off 0.500
+  G2 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G2 nudged: runs 100 ticks 191123 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 38.8 over margin 0.000 s off 0.537
+  G4 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G4 nudged: runs 100 ticks 191160 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 32.5 over margin 0.000 s off 0.671
+  G6 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G6 nudged: runs 100 ticks 191160 held 13 chain 73869 age ms p50 5.0 p90 8.8 p99 8.8 max 36.2 over margin 0.000 s off 0.625
+  H2 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  H2 nudged: runs 100 ticks 191131 held 2 chain 73880 age ms p50 5.0 p90 8.8 p99 8.8 max 36.2 over margin 0.000 s off 0.594
+  H4 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  H4 nudged: runs 100 ticks 191127 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 30.0 over margin 0.000 s off 0.723
+  H6 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  H6 nudged: runs 100 ticks 191134 held 4 chain 73878 age ms p50 5.0 p90 8.8 p99 8.8 max 28.8 over margin 0.000 s off 0.624
+  REAL alone: runs 2 ticks 11228 held 0 chain 0 age ms p50 2.5 p90 5.0 p99 5.0 max 5.0 over margin 0.000 s off 0.000
+  REAL nudged: runs 15 ticks 25982 held 0 chain 10496 age ms p50 2.5 p90 5.0 p99 5.0 max 5.0 over margin 0.000 s off 0.500
+== 9dbb15a16
+delay alone: 42 runs, 780682 ticks, held 0 (0 runs), chain 0, longest hold 0.0000 s; age ms p50 5.0 p90 7.5 p99 8.8 max 8.8; longest over the margin 0.000 s; off 0.000 mm, vouched 0.000, exits 0 unver 0 short 0 trips 0
+  most age: G1-tennis-0 nudge None: off 0.000 mm at 12.7700 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most age: G1-tennis-1 nudge None: off 0.000 mm at 4.7400 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most age: G1-rand-0 nudge None: off 0.000 mm at 1.1887 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most hold: G1-tennis-0 nudge None: off 0.000 mm at 12.7700 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most hold: G1-tennis-1 nudge None: off 0.000 mm at 4.7400 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most hold: G1-rand-0 nudge None: off 0.000 mm at 1.1887 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most off: G1-tennis-0 nudge None: off 0.000 mm at 12.7700 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most off: G1-tennis-1 nudge None: off 0.000 mm at 4.7400 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  most off: G1-rand-0 nudge None: off 0.000 mm at 1.1887 s (held or free), vouched 0.000, held 0 ticks, longest 0.0000 s, chain 0 ticks (to 0 mm/s), age 9 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+delay nudged: 995 runs, 1898497 ticks, held 0 (0 runs), chain 734614, longest hold 0.0000 s; age ms p50 5.0 p90 8.8 p99 8.8 max 38.8; longest over the margin 0.000 s; off 0.723 mm, vouched 0.723, exits 0 unver 0 short 0 trips 0
+  most age: G2-rand-0 nudge Some(2.0): off 0.495 mm at 0.6450 s (chain), vouched 0.495, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 258 mm/s), age 39 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.2705
+  most age: G6-rand-0 nudge Some(8.0): off 0.497 mm at 0.6337 s (chain), vouched 0.497, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 268 mm/s), age 36 ms, exits 0 unver 0 short 0 cut 0 trip None left 1.2627
+  most age: H2-rand-0 nudge Some(7.0): off 0.594 mm at 1.2262 s (chain), vouched 0.594, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 293 mm/s), age 36 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.7142
+  most hold: G2-rand-0 nudge Some(2.0): off 0.495 mm at 0.6450 s (chain), vouched 0.495, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 258 mm/s), age 39 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.2705
+  most hold: G6-rand-0 nudge Some(8.0): off 0.497 mm at 0.6337 s (chain), vouched 0.497, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 268 mm/s), age 36 ms, exits 0 unver 0 short 0 cut 0 trip None left 1.2627
+  most hold: H2-rand-0 nudge Some(7.0): off 0.594 mm at 1.2262 s (chain), vouched 0.594, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 293 mm/s), age 36 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.7142
+  most off: H4-tennis-0 nudge Some(7.0): off 0.723 mm at 1.1812 s (chain), vouched 0.723, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 261 mm/s), age 22 ms, exits 0 unver 0 short 0 cut 0 trip None left 1.5124
+  most off: F3-rand-0 nudge Some(13.0): off 0.694 mm at 0.8437 s (chain), vouched 0.694, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 314 mm/s), age 32 ms, exits 0 unver 0 short 0 cut 0 trip None left 3.4252
+  most off: H4-rand-0 nudge Some(3.0): off 0.671 mm at 0.8425 s (chain), vouched 0.671, held 0 ticks, longest 0.0000 s, chain 753 ticks (to 346 mm/s), age 25 ms, exits 0 unver 0 short 0 cut 0 trip None left 0.0000
+  F14 alone: runs 4 ticks 62992 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  F14 nudged: runs 80 ticks 152248 held 0 chain 59180 age ms p50 5.0 p90 8.8 p99 8.8 max 27.5 over margin 0.000 s off 0.581
+  F3 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  F3 nudged: runs 100 ticks 191160 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 11.2 max 33.8 over margin 0.000 s off 0.694
+  F8 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  F8 nudged: runs 100 ticks 191160 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 25.0 over margin 0.000 s off 0.520
+  G1 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G1 nudged: runs 100 ticks 191112 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 35.0 over margin 0.000 s off 0.500
+  G2 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G2 nudged: runs 100 ticks 191123 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 38.8 over margin 0.000 s off 0.537
+  G4 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G4 nudged: runs 100 ticks 191160 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 32.5 over margin 0.000 s off 0.671
+  G6 alone: runs 4 ticks 78498 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  G6 nudged: runs 100 ticks 191160 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 36.2 over margin 0.000 s off 0.625
+  H2 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  H2 nudged: runs 100 ticks 191131 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 36.2 over margin 0.000 s off 0.594
+  H4 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  H4 nudged: runs 100 ticks 191127 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 30.0 over margin 0.000 s off 0.723
+  H6 alone: runs 4 ticks 78494 held 0 chain 0 age ms p50 5.0 p90 7.5 p99 8.8 max 8.8 over margin 0.000 s off 0.000
+  H6 nudged: runs 100 ticks 191134 held 0 chain 73882 age ms p50 5.0 p90 8.8 p99 8.8 max 28.8 over margin 0.000 s off 0.624
+  REAL alone: runs 2 ticks 11228 held 0 chain 0 age ms p50 2.5 p90 5.0 p99 5.0 max 5.0 over margin 0.000 s off 0.000
+  REAL nudged: runs 15 ticks 25982 held 0 chain 10496 age ms p50 2.5 p90 5.0 p99 5.0 max 5.0 over margin 0.000 s off 0.500

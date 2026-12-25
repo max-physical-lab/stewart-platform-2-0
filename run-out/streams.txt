@@ -1,0 +1,44 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Using CPython 3.13.18 interpreter at: /usr/local/bin/python3.13
+Creating virtual environment at: .venv
+Installed 132 packages in 172ms
+G1-tennis-0 lost 2945 most 6.3 deg, 61 deg/s
+G1-tennis-1 ok 2944 most 7.8 deg, 56 deg/s
+G1-rand-0 lost 2945 most 7.5 deg, 63 deg/s
+G1-rand-1 ok 2944 most 6.8 deg, 42 deg/s
+G2-tennis-0 lost 2945 most 8.3 deg, 56 deg/s
+G2-tennis-1 ok 2944 most 7.1 deg, 59 deg/s
+G2-rand-0 lost 2945 most 10.0 deg, 60 deg/s
+G2-rand-1 ok 2944 most 7.5 deg, 42 deg/s
+G4-tennis-0 ok 2945 most 8.7 deg, 58 deg/s
+G4-tennis-1 ok 2944 most 9.8 deg, 64 deg/s
+G4-rand-0 ok 2945 most 11.2 deg, 64 deg/s
+G4-rand-1 ok 2944 most 9.7 deg, 62 deg/s
+G6-tennis-0 ok 2945 most 10.9 deg, 58 deg/s
+G6-tennis-1 ok 2944 most 11.7 deg, 67 deg/s
+G6-rand-0 ok 2945 most 10.3 deg, 65 deg/s
+G6-rand-1 ok 2944 most 10.9 deg, 68 deg/s
+H2-tennis-0 ok 2945 most 8.1 deg, 64 deg/s
+H2-tennis-1 ok 2944 most 9.6 deg, 67 deg/s
+H2-rand-0 ok 2945 most 8.9 deg, 62 deg/s
+H2-rand-1 ok 2944 most 8.1 deg, 65 deg/s
+H4-tennis-0 ok 2945 most 10.1 deg, 67 deg/s
+H4-tennis-1 ok 2944 most 10.1 deg, 66 deg/s
+H4-rand-0 ok 2945 most 12.1 deg, 66 deg/s
+H4-rand-1 ok 2944 most 11.2 deg, 66 deg/s
+H6-tennis-0 ok 2945 most 13.7 deg, 67 deg/s
+H6-tennis-1 ok 2944 most 15.8 deg, 70 deg/s
+H6-rand-0 ok 2945 most 15.8 deg, 67 deg/s
+H6-rand-1 ok 2944 most 18.0 deg, 70 deg/s
+F3-tennis-0 ok 2945 most 9.5 deg, 61 deg/s
+F3-tennis-1 ok 2944 most 7.0 deg, 63 deg/s
+F3-rand-0 ok 2945 most 7.7 deg, 65 deg/s
+F3-rand-1 ok 2944 most 5.6 deg, 46 deg/s
+F8-tennis-0 ok 2945 most 10.5 deg, 61 deg/s
+F8-tennis-1 ok 2944 most 10.5 deg, 60 deg/s
+F8-rand-0 ok 2945 most 10.4 deg, 63 deg/s
+F8-rand-1 lost 2944 most 13.9 deg, 56 deg/s
+F14-tennis-0 ok 2945 most 13.3 deg, 63 deg/s
+F14-tennis-1 ok 2944 most 13.7 deg, 63 deg/s
+F14-rand-0 ok 2945 most 12.7 deg, 62 deg/s
+F14-rand-1 lost 618 most 17.1 deg, 64 deg/s
