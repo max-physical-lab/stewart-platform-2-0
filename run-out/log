@@ -1,0 +1,4 @@
+xargs: warning: options --max-args and --replace/-I/-i are mutually exclusive, ignoring previous --max-args value
+cat: /tmp/run/hb-final-m1-few2/noisecases.txt: No such file or directory
+cat: /tmp/run/hb-final-m1-few2/more.txt: No such file or directory
+cat: /tmp/run/hb-final-m1-few2/cases.txt: No such file or directory
