@@ -182,7 +182,7 @@ class Sim:
         self.cam, self.spec = Camera(rig), CameraSpec(fps=124.0, latency=job.get("lat", 0.0246), noise_px=job.get("px", 0.3))
         self.center = np.asarray(rig["platform"]["center"], float)
         law = Balancer(nom.k, self.piv, 0.92 * cap, replace(ControlSpec(), **job.get("ctl", {})), lag=TAU)
-        law.bound(CrankIK(rig), self.home, A_PLAN, model_for(rig).crank_speed_max)
+        law.bound(CrankIK(rig), self.home, A_PLAN, model_for(rig).balance_speed_max)
         self.law = law
         self.host = HostStub(self.home, self.center, job.get("mute"), job.get("pose_late", 0.0), job.get("input_late", 0.0))
         self.mode = Balance(law, nom.k, nom.radius_mm, self.cam, replace(KFSpec(), **job.get("kf", {})), TAU, log=False, base=self.home, cone=TiltCone(self.home, self.piv, cap))
