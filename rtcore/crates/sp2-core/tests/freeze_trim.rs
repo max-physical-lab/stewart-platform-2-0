@@ -32,9 +32,10 @@ fn freeze_trim_freezes_the_trim_and_answers_true() {
 
 /// One `frozen` flag, two setters (#1843 interaction): `TrimState::apply` drops the trim
 /// only unfrozen, so a Stop's `FreezeTrim` standing first suppresses a trim drop (and its
-/// reseat) entirely; unfrozen, the same cal target drops. The trim-drop freeze
-/// (`freeze_trim_at`, rawward q restored) therefore never stacks on a Stop freeze, and a
-/// Stop freeze over it changes nothing: the dropped `cur` already stands.
+/// reseat) entirely; unfrozen, the same cal target drops, and the drop freezes the trim at none
+/// with the zeros kept. The trim-drop freeze (`freeze_trim_at`, rawward q restored) therefore
+/// never stacks on a Stop freeze, and a Stop freeze over it changes nothing: the dropped `cur`
+/// already stands.
 #[test]
 fn a_stop_freeze_suppresses_a_trim_drop() {
     let ik = symmetric_ik();
@@ -58,6 +59,12 @@ fn a_stop_freeze_suppresses_a_trim_drop() {
     unfrozen.update(0.0, false, false, &[0.0; LEGS], None);
     let (_, dropped_now) = unfrozen.apply(&ik, [10.0; LEGS], &[0.0; LEGS], true, false);
     assert!(dropped_now, "premise: this cal target must drop unfrozen");
+    assert!(
+        unfrozen.frozen && unfrozen.cur.is_none() && unfrozen.cal == Some([10.0; LEGS]),
+        "the drop: cur={:?} cal={:?}",
+        unfrozen.cur,
+        unfrozen.cal
+    );
 }
 
 #[test]
