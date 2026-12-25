@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== B04 130 passed, 2 warnings in 14.17s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== B05 130 passed, 2 warnings in 14.49s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== B06 130 passed, 2 warnings in 14.06s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== B07 130 passed, 2 warnings in 14.55s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
