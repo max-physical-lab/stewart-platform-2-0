@@ -59,4 +59,5 @@ void ut_isr(void);
 void ut_probe(void);
 void ut_accel_spacing(void);
 void ut_prove(void);
+void ut_clear(void);
 #endif
