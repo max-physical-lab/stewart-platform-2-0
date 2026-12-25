@@ -1,0 +1,95 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+  --> host/safety/powerview.py:76:21
+   |
+75 |         speed = None if host.enc is None else fastest_crank(host.enc)
+   -         pose_lost = host.lost  # (one instant: a tick between the speed and the pose pairs two readings that never held together, #1982)
+76 +         pose_lost = (
+77 +             host.lost
+78 +         )  # (one instant: a tick between the speed and the pose pairs two readings that never held together, #1982)
+79 |     unread = tuple(
+   |
+
+unformatted: File would be reformatted
+   --> host/served/orders.py:83:39
+    |
+82  |         self.sent: RpcTicket | None = None  # the one whose answer is awaited
+    -         self._late_at: deque[float] = deque()  # monotonic s of the late answers in the window: what a taken answer does not clear
+83  +         self._late_at: deque[float] = (
+84  +             deque()
+85  +         )  # monotonic s of the late answers in the window: what a taken answer does not clear
+86  |
+--------------------------------------------------------------------------------
+318 |             if self._trim_dropped and self._trim_seen == self._drop_seen_at_send:
+    -                 self._trim_dropped = False  # (taken again since the drop it answers: the daemon rides its zeros again, #1995)
+319 +                 self._trim_dropped = (
+320 +                     False  # (taken again since the drop it answers: the daemon rides its zeros again, #1995)
+321 +                 )
+322 |         if self._zeros.sent is not None:
+--------------------------------------------------------------------------------
+355 |         if self._trim_dropped:
+    -             return _late(f"the daemon dropped the calibrated zeros {self._trim_seen} times and has not taken them again")
+356 +             return _late(
+357 +                 f"the daemon dropped the calibrated zeros {self._trim_seen} times and has not taken them again"
+358 +             )
+359 |         return None if (why := self._zeros.late) is None else _late(why)
+    |
+
+unformatted: File would be reformatted
+   --> tests/test_cal_sync.py:250:45
+    |
+249 |     runner, daemon, rows = _runner()
+    -     runner.host.measured = lambda: np.zeros(6)  # (the stub's sync reads no local time: the frame here says the trim count)
+250 +     runner.host.measured = lambda: np.zeros(
+251 +         6
+252 +     )  # (the stub's sync reads no local time: the frame here says the trim count)
+253 |     _passes(runner)
+254 |     assert runner.orders.cal_late is None and len(_told(daemon)) == 1
+255 |     snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
+    -         ticks=1, trim_drops=1, trim_without=True, flags=FLAG_LINK_UP, state="on", qok=0x3F,
+    -         drives=("on",) * 6, t_read=(0.0,) * 6, q_read=(0.0,) * 6, pose=(0.0,) * 6, q_cmd=(0.0,) * 6,
+256 +         ticks=1,
+257 +         trim_drops=1,
+258 +         trim_without=True,
+259 +         flags=FLAG_LINK_UP,
+260 +         state="on",
+261 +         qok=0x3F,
+262 +         drives=("on",) * 6,
+263 +         t_read=(0.0,) * 6,
+264 +         q_read=(0.0,) * 6,
+265 +         pose=(0.0,) * 6,
+266 +         q_cmd=(0.0,) * 6,
+267 |     )
+    |
+
+unformatted: File would be reformatted
+  --> tests/test_powerview.py:64:22
+   |
+63 |     machine, ctx = resting_machine(status=lambda: st), R.Ctx("real")
+   -     unread = Reading(np.array([np.nan, 1.0, 1.0, 1.0, 1.0, 1.0]), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
+64 +     unread = Reading(
+65 +         np.array([np.nan, 1.0, 1.0, 1.0, 1.0, 1.0]), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0])
+66 +     )
+67 |     read_once = Reading(np.full(6, 1.0), np.zeros(6), np.array([np.nan, 0.0, 0.0, 0.0, 0.0, 0.0]))
+   |
+
+4 files would be reformatted, 1585 files already formatted
+lint: ruff-format FAILED (0 s)
+lint: baseline ok (0 s)
+lint: complexity ok (1 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (1 s)
+lint: regen ok (1 s)
+lint: imports ok (0 s)
+lint: lizard ok (0 s)
+lint: rust ok (2 s)
+lint: failed: ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 4s  (01-sh-tools-lint-sh.log)
