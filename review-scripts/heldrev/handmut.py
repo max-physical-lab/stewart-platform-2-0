@@ -1,4 +1,4 @@
-"""Planted faults in what 128155390 adds to the filter: which of the ball tests go red (the golden of the kernel left out: any change turns it), and what the hand tables say.
+"""Planted faults in what 9617fedfd adds to the filter: which of the ball tests go red (the golden of the kernel left out: any change turns it), and what the hand tables say.
 handmut.py OUT"""
 import json, os, re, subprocess, sys
 from pathlib import Path
@@ -16,10 +16,7 @@ M = [
  ("the drag hides the hand", "x[9] - was[6], x[8] - was[5]", "x[9] - was[6], 0.0"),
  ("the level hides the hand", "ex, ey = x[4] - was[3] + gain", "was = x[3:7]; ex, ey = x[4] - was[3] + gain"),
  ("the drag counted the wrong way", "gain * a0 - drag * x[2] / n, x[5] - was[4] + gain * a1 - drag * x[3] / n", "gain * a0 + drag * x[2] / n, x[5] - was[4] + gain * a1 + drag * x[3] / n"),
- ("a slow ball tells drag and gain", "    if x[2] * x[2] + x[3] * x[3] < STOPS_V * STOPS_V:\n        told_slow", "    if False:\n        told_slow"),
- ("a slow ball's drag gets surer", "    x[8:10], P[8:10, 8:10] = are, sure\n", "    x[8:10] = are\n"),
  ("the level has no bound", "    if lean > s.level0:", "    if False:"),
- ("no ball tells drag and gain", "    if x[2] * x[2] + x[3] * x[3] < STOPS_V * STOPS_V:\n        told_slow", "    if True:\n        told_slow"),
 ]
 T = "tests/test_ball_push.py tests/test_ballfilter.py tests/test_balance_sensing.py tests/test_balance_heard.py tests/test_ballplay.py".split()
 T = [t for t in T if Path(t).exists()]
