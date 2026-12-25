@@ -423,6 +423,14 @@ hb-h2-t-3 cmd cloud/law-held-b-h2 hb-h2-t-3 export SP2_NO_JOBDESK='cloud session
 hb-h2-r-1 cmd cloud/law-held-b-h2 hb-h2-r-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-h2-r-2 cmd cloud/law-held-b-h2 hb-h2-r-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-h2-r-3 cmd cloud/law-held-b-h2 hb-h2-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-t-1 cmd cloud/law-held-b-h8 hb-h8-t-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-t-2 cmd cloud/law-held-b-h8 hb-h8-t-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-t-3 cmd cloud/law-held-b-h8 hb-h8-t-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-r-1 cmd cloud/law-held-b-h8 hb-h8-r-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-r-2 cmd cloud/law-held-b-h8 hb-h8-r-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-r-3 cmd cloud/law-held-b-h8 hb-h8-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-f6-1 cmd cloud/law-held-b-h8 hb-h8-f6-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F6 0-99 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+hb-h8-f6-2 cmd cloud/law-held-b-h8 hb-h8-f6-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F6 100-199 tennis -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 heldrev-hc cmd cloud/heldhand heldrev-hc sh review-scripts/heldrev/hands.sh $OUT
 heldrev-ha cmd cloud/heldrev heldrev-ha sh review-scripts/heldrev/hands.sh $OUT
 heldrev-hm cmd cloud/heldrev-base heldrev-hm sh review-scripts/heldrev/hands.sh $OUT
