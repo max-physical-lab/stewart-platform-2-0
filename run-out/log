@@ -1,0 +1,39 @@
+##### old
+ 1 file changed, 3 insertions(+), 11 deletions(-)
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 1 passed, 25 deselected in 7.21s
+##### new
+..                                                                       [100%]
+2 passed, 25 deselected in 6.46s
+##### ratio1.0
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:184: AssertionError: 0
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_beside_the_ball_as_strong_as_its_own_does_not_hide_the_balls
+1 failed, 1 passed, 25 deselected in 6.38s
+##### ratio1.3
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:184: AssertionError: 0
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_beside_the_ball_as_strong_as_its_own_does_not_hide_the_balls
+1 failed, 1 passed, 25 deselected in 6.57s
+##### ratio0.1
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 1 passed, 25 deselected in 6.83s
+##### reach0.5
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 1 passed, 25 deselected in 7.53s
+##### samesign
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 1 passed, 25 deselected in 7.82s
