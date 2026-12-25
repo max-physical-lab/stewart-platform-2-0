@@ -247,7 +247,9 @@ def undo(
     m = session.machine
     try:
         m.origin(floor0, origin=rolling)
-    except LinkError as e:  # the rollback's answer was lost: the G474 may hold floor0 or the new frame; the journal stays open
+    except (
+        LinkError
+    ) as e:  # the rollback's answer was lost: the G474 may hold floor0 or the new frame; the journal stays open
         _hold(m, store, op_id, f"rollback outcome unknown ({type(e).__name__}: {e})", ACTOR, origin)
         return
     session.calib = replace(session.calib, zero=base.zero)  # (the turns the G474 holds stay: its CRC is then ours)
@@ -537,7 +539,9 @@ def zero_round(
         m.origin(k_of, origin=origin)
     except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)
         raise
-    except LinkError as e:  # no answer: the G474 may hold the new frame; the journal stays open for reconcile, as after a crash here
+    except (
+        LinkError
+    ) as e:  # no answer: the G474 may hold the new frame; the journal stays open for reconcile, as after a crash here
         op.unknown = f"origin outcome unknown ({type(e).__name__}: {e})"
         raise
     except BaseException:  # no answer: the G474 may hold the new frame
