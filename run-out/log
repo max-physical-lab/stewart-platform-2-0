@@ -1,0 +1,64 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........FFF                                                              [100%]
+=================================== FAILURES ===================================
+_______ test_the_still_window_skips_its_head_for_encoders_and_imu_alike ________
+
+    def test_the_still_window_skips_its_head_for_encoders_and_imu_alike():
+        got = prepfit.stills(*_motion(), IK, None)
+        assert got["why"] == [], got["why"]
+        out = prepfit.fit(got, A, KA, KG, IK, HOME)
+        assert out["why"] == [], out
+>       assert np.allclose(out["level_deg"], np.degrees(LEVEL), atol=0.15), out["level_deg"]
+E       AssertionError: [0.644439041695101, 0.2792528055399018]
+E       assert False
+E        +  where False = <function allclose at 0x7f3a1596ba70>([0.644439041695101, 0.2792528055399018], array([ 0.4, -0.3]), atol=0.15)
+E        +    where <function allclose at 0x7f3a1596ba70> = np.allclose
+E        +    and   array([ 0.4, -0.3]) = <ufunc 'degrees'>(array([ 0.00698132, -0.00523599]))
+E        +      where <ufunc 'degrees'> = np.degrees
+
+tests/test_prepfit.py:178: AssertionError
+_ test_a_missing_dwell_or_a_hole_in_the_stream_is_not_measured[drop0-9 stills found] _
+
+drop = (15.4, 16.01), why = '9 stills found'
+
+    @pytest.mark.parametrize(
+        ("drop", "why"),
+        [
+            ((15.4, 16.01), "9 stills found"),
+            ((6.7, 7.0), "gap in the IMU stream"),
+        ],
+    )
+    def test_a_missing_dwell_or_a_hole_in_the_stream_is_not_measured(drop, why):
+        got = prepfit.stills(*_motion(drop=drop), IK, None)
+>       assert why in "; ".join(got["why"]), got["why"]
+E       AssertionError: []
+E       assert '9 stills found' in ''
+E        +  where '' = <built-in method join of str object at 0x7f3a0852a250>([])
+E        +    where <built-in method join of str object at 0x7f3a0852a250> = '; '.join
+
+tests/test_prepfit.py:190: AssertionError
+_ test_a_missing_dwell_or_a_hole_in_the_stream_is_not_measured[drop1-gap in the IMU stream] _
+
+drop = (6.7, 7.0), why = 'gap in the IMU stream'
+
+    @pytest.mark.parametrize(
+        ("drop", "why"),
+        [
+            ((15.4, 16.01), "9 stills found"),
+            ((6.7, 7.0), "gap in the IMU stream"),
+        ],
+    )
+    def test_a_missing_dwell_or_a_hole_in_the_stream_is_not_measured(drop, why):
+        got = prepfit.stills(*_motion(drop=drop), IK, None)
+>       assert why in "; ".join(got["why"]), got["why"]
+E       AssertionError: []
+E       assert 'gap in the IMU stream' in ''
+E        +  where '' = <built-in method join of str object at 0x7f3a0852a250>([])
+E        +    where <built-in method join of str object at 0x7f3a0852a250> = '; '.join
+
+tests/test_prepfit.py:190: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_prepfit.py::test_the_still_window_skips_its_head_for_encoders_and_imu_alike
+FAILED tests/test_prepfit.py::test_a_missing_dwell_or_a_hole_in_the_stream_is_not_measured[drop0-9 stills found]
+FAILED tests/test_prepfit.py::test_a_missing_dwell_or_a_hole_in_the_stream_is_not_measured[drop1-gap in the IMU stream]
+3 failed, 8 passed in 15.32s
