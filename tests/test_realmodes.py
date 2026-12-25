@@ -44,7 +44,7 @@ def test_a_bad_request_is_refused_before_anything_moves(msg, match):
 
 def test_a_balance_requests_ctl_sets_tunable_fields_of_the_law_and_nothing_else():
     assert parse({"mode": "balance", "secs": 20.0}).ctl == ""
-    assert parse({"mode": "balance", "secs": 20.0, "ctl": "e=1.5,rest=5,rest_lean=0"}).ctl == "e=1.5,rest=5,rest_lean=0"
+    assert parse({"mode": "balance", "secs": 20.0, "ctl": "e=1.5,plan=0"}).ctl == "e=1.5,plan=0"
     for bad in ("tilt_max=20", "target=1", "e=0", "rest=-1", "omega=nan", "e", 3):
         with pytest.raises(ValueError, match="ctl|k=v"):
             parse({"mode": "balance", "secs": 20.0, "ctl": bad})

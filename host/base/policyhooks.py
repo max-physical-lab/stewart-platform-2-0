@@ -44,11 +44,8 @@ class Throws(Protocol):
 
 
 @runtime_checkable
-class Coasts(Protocol):
-    """A policy that can say where the ball of an estimate would be, and how fast (mm, mm/s), once the plate has gone to rest from now on, and whether
-    it has (`est`: no ball, and the bias to rest against)."""
-
-    def coast(self, est: dict) -> tuple[np.ndarray, np.ndarray]: ...
+class Rests(Protocol):
+    """A policy that can say whether the plate stands where it leaves it without a ball, by the level in `est`."""
 
     def rests(self, est: dict) -> bool: ...
 
