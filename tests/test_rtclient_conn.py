@@ -1,8 +1,11 @@
-"""RtDaemonProcess: what a daemon that dies at start leaves the caller (#1470)."""
+"""RtDaemonProcess: what a daemon that dies at start leaves the caller (#1470). RtClient: what one that reads nothing does."""
 
 from __future__ import annotations
 
 import json
+import socket
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -10,7 +13,7 @@ from typing import Any
 import pytest
 
 from core import durable
-from host.rtclient.conn import RtDaemonProcess, RtError
+from host.rtclient.conn import RtClient, RtDaemonProcess, RtError
 
 
 def _daemon(tmp_path: Path, body: str) -> Path:
@@ -74,3 +77,28 @@ def test_the_daemon_config_is_written_through_the_one_atomic_writer(
         assert json.loads(seen.read_text()) == config
     finally:
         proc.close()
+
+
+def test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up() -> None:
+    """The sender has the lock a Stop needs (host/served/orders.py): what the socket does not take is told there and then, to it, to who waits for an
+    answer and to the host's loop. It used to wait 2 s."""
+    longest = 0.0
+    with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as daemon:
+        daemon.bind(f"{d}/s")
+        daemon.listen(1)
+        client = RtClient(Path(d) / "s")
+        asked = client.begin_rpc("hold")
+        with pytest.raises(RtError, match="does not read"):
+            for _ in range(100_000):
+                began = time.monotonic()
+                try:
+                    client.send_pose_target([0.0] * 6, 0.05)
+                finally:
+                    longest = max(longest, time.monotonic() - began)
+        assert longest < 1.0 and not client.connected
+        with pytest.raises(RtError, match="does not read"):
+            asked.wait()
+        for t in threading.enumerate():
+            if t.name == "rt-ipc-rx":
+                t.join(5.0)
+        assert "does not read" in str(client.rx_error)

@@ -41,9 +41,7 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
     live.planning = None
     live.wall = None
     seen: list = []
-    monkeypatch.setattr(
-        realmove.zerogate, "drive_gate", lambda live_, installing=False, action="move", rate_deg_s=None: None
-    )
+    monkeypatch.setattr(realmove.zerogate, "drive_gate", lambda *a, **k: None)
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace())
     monkeypatch.setattr(
         realmove, "ask", lambda worker, name, start, target, *a, **k: Plan(start, target, 1.0, 1.0, None)

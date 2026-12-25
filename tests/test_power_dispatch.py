@@ -46,6 +46,7 @@ def host(reads=None, lost=None):
         mode=Hold(label="script"),
         ticks=(),
         setpoint=np.zeros(6),
+        asked=[],
     )
 
 

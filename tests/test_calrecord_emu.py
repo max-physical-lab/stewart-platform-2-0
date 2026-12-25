@@ -20,6 +20,7 @@ from tests.realws import enable_at_rest, on_again
 from core.profile import smoothstep
 from host.session.host import Follow
 from tests.emufix import SCALE, powered
+from tests.livestub import started
 
 H5_MOVE = 1.5  # link s: ident/step_can.py's move to home
 
@@ -63,7 +64,7 @@ def _home(s) -> None:
     home = s.ready()[0].home
     with s.runner.lock:
         start = s.host.setpoint.copy()
-        s.host.mode = Follow(lambda t: start + (home - start) * smoothstep(t / H5_MOVE), H5_MOVE)
+    started(s.runner, Follow(lambda t: start + (home - start) * smoothstep(t / H5_MOVE), H5_MOVE))
     s.clock.sleep(H5_MOVE)
     # at home and at rest (h5 releases only a still plate) as the plant gets there, not a fixed 0.5 s after the move: on a loaded box the
     # emulator runs behind the hub's clock (12-01: two runs beside other jobs found the plate short of home, four alone were home)
