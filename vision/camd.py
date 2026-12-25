@@ -2,7 +2,7 @@
 (vision/camd_http.py) and the ball head's socket (vision/camd_uds.py). Start it once from Terminal.app on felix (macOS gives the
 camera only to a process a person allowed: click Allow), leave it open: `uv run --frozen python -m vision.camd`.
 
-A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
+A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (the loop of deploy/camd.command restarts it). The board head
 detects at MAX_FPS while recording or watched (a /detections that asks to watch), one per IDLE_S otherwise; each frame goes to every tap. A frame is decoded only when a
 consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is well under a frame a second (#491, #550). Recordings: <board_dir>/<name>/.
 """
@@ -59,7 +59,7 @@ WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = (
     1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
 )
-EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
+EXIT_DEAD = 3  # the exit when the camera died (deploy/camd.command starts it again)
 frame_age_bound = camd_age.frame_age_bound  # re-exported: callers name it on this module
 frame_age_summary = camd_age.frame_age_summary
 PNG_QUEUE = camd_recorder.PNG_QUEUE
@@ -601,7 +601,7 @@ def main() -> None:
     ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
     ap.add_argument("--ball-fps", type=float, default=PROFILES["ball"]["fps"], help="the ball profile's camera rate")
     a = ap.parse_args()
-    configure()  # the log lines are JSON on stderr (launchd's .err.log, camd.command's camd.err.log): a fatal line says why it died
+    configure()  # the log lines are JSON on stderr (camd.command's camd.err.log): a fatal line says why it died
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     threadqos.install("real")  # before any thread starts: the REAL balance loop waits for these frames (#1928)
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
@@ -629,7 +629,7 @@ def main() -> None:
     if why := paths.wrong_release():
         event(_LOG, logging.ERROR, "wrong_release", why)
 
-    def watch() -> None:  # the process ends when the camera died: launchd restarts it
+    def watch() -> None:  # the process ends when the camera died: camd.command restarts it
         while True:
             time.sleep(0.2)
             if camd.exit:

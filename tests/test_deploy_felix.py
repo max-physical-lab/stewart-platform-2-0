@@ -177,7 +177,7 @@ def test_a_switch_whose_rollback_target_is_gone_is_refused_before_it(tmp_path):
     assert last["phase"] == "refused" and last["gate"]["code"] == "no_rollback_target"
 
 
-@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+@pytest.mark.parametrize("svc", ["sim", "real"])
 def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path, svc):
     r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1)
     assert r.returncode == 4 and "stale assets" in r.stdout, r.stdout + r.stderr
@@ -204,7 +204,7 @@ def test_a_service_without_its_environment_file_is_refused_before_the_switch(tmp
     assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
 
 
-@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+@pytest.mark.parametrize("svc", ["sim", "real"])
 def test_an_empty_stale_verdict_still_refuses(tmp_path, svc):
     """A judge that exits 1 with no output is a stale verdict, not a pass."""
     r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1, fresh_msg="")
@@ -212,7 +212,7 @@ def test_an_empty_stale_verdict_still_refuses(tmp_path, svc):
     assert not (deploys / svc).exists()
 
 
-@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+@pytest.mark.parametrize("svc", ["sim", "real"])
 def test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale(tmp_path, svc):
     """A crash (exit 2) is the judge failing, not a stale product: exit 1, nothing switched, the log says it crashed."""
     r, deploys, _ = felix_deploy(
@@ -225,7 +225,7 @@ def test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale(tmp
     assert log_lines(tmp_path)[-1]["gate"]["code"] == "freshness_check_failed"
 
 
-@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+@pytest.mark.parametrize("svc", ["sim", "real"])
 def test_a_deploy_that_answers_goes_live(tmp_path, svc):
     r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -236,7 +236,7 @@ def test_a_deploy_that_answers_goes_live(tmp_path, svc):
     assert [x["phase"] for x in log_lines(tmp_path)][-len(tail) :] == tail
 
 
-@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+@pytest.mark.parametrize("svc", ["sim", "real"])
 def test_a_dirty_staged_checkout_is_refused_with_exit_7_before_the_switch(tmp_path, svc):
     """A staged checkout with a stray file would serve a -dirty commit: exit 7, nothing switched, nothing started."""
     r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, dirty=True)
@@ -251,7 +251,7 @@ def test_real_refuses_a_sim_that_does_not_serve_an_ancestor(tmp_path):
     assert not (deploys / "real").exists() and log_lines(tmp_path)[-1]["gate"]["code"] == "real_ahead_of_sim"
 
 
-@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+@pytest.mark.parametrize("svc", ["sim", "real"])
 def test_a_refused_harvest_stops_the_prepare_and_says_so(tmp_path, svc):
     """prepare --assets-from a lane whose products the staged checkout judges stale: the harvest's own exit (4) is the prepare's, logged as harvest_refused."""
     lane = tmp_path / "lane"

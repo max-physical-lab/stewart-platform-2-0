@@ -16,7 +16,7 @@ from tests.deploy_harness import harvest, ops_sh, shims
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
-SERVICES = ("sim", "real", "camd", "backup")
+SERVICES = ("sim", "real", "backup")
 
 
 def render(svc: str, home: str = "/Users/someone") -> str:

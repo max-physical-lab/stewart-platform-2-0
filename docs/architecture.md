@@ -435,7 +435,7 @@ host 回應
 | `Worker` 子行程（`host/base/worker.py` `Worker._start` spawn，子端 `_serve`） | 子行程內的 state（如 Safety、collider，呼叫的 `getattr(state, name)`） | 子行程內依序執行，無鎖 | `Pipe`；`cancelled` 共享 Value（`get_lock`）；`gate` Flag（`Flag`，`RawValue`，設計上無鎖） | 父端 `Worker` 的 `calls`／`sent`／`ready` 由 `Worker.lock` 守 |
 | judge 子行程（`host/served/realbuild.py` `attach`，`visionwork.judge_worker`＝lazy `Worker`：第一次判定才啟動，`IDLE_S` 沒有判定就結束；slip guard 的 stream 從 hub 啟動就在，有偵測就持續送判定，所以相機看得到板時子行程不會閒置；每台一個；`host/camera/visioncal.py` 的 `_worker`） | 子行程內 `VisionWork`（依 store 內容快取的模型） | 同上 | `Pipe`；三條父端執行緒（`vision-stream`、`real-vision`、`real-skip`）經 `Worker.lock` 送呼叫，子行程依序答（FIFO） | 由 `_Judge` 於 `live.companions` 末端關閉（`SessionEnd.shutdown` 先停使用者）；關閉後的呼叫失敗、不重開子行程（`host/base/worker.py` `closed`） |
 | emulator（`host/emu/process.py` `launch`，`Popen`；子端 `host/emu/emulator.py` `main`、`serve`） | 主迴圈 `Emulator.serve` 的 plant 與 pty；`mute`、`deaf`（`Emulator.__init__`）、`gov` | `_drain` 由 `emu-usb-rx` 與 serving loop 共用，以鎖串行（`Emulator._drain`） | stdin 執行緒（`main` 內的 `commands`）→ `Emulator.command`；`emu-usb-rx`（`Emulator._usb_rx`）→ SimpleQueue；信號處理器在主執行緒改 `mute`／`deaf`；父端 stdin 只經 `EmuProcess.ask`（持 `lock`） | 子行程的 stdout 是協定（見「事件去處」表的「子行程 stdout 協定」列） |
-| camd（獨立 launchd 行程 `deploy/launchd/com.stewart2.camd.plist.in`；**不是** `host.server` 的子行程） | camd 內部狀態：`Camd.__init__` 的 `lock` 守「被多條執行緒寫入的」，`profile_lock` 守相機的設定檔與讀球影像的人數；執行緒 `work`、`grab`、`watch`（`vision/camd.py`）；UDS 執行緒（`vision/camd_uds.py` `UdsServer.serve`），每個訂閱者再一條只寫 log 的 `ball-seconds`（`vision/camd_seconds.py`） | `Camd.lock`、`Camd.profile_lock` | 父端經 `vision/remote.py`（`remote-sensor`）與 UDS 通訊 | |
+| camd（獨立行程，由 Terminal 的 `deploy/camd.command` 啟動；**不是** `host.server` 的子行程） | camd 內部狀態：`Camd.__init__` 的 `lock` 守「被多條執行緒寫入的」，`profile_lock` 守相機的設定檔與讀球影像的人數；執行緒 `work`、`grab`、`watch`（`vision/camd.py`）；UDS 執行緒（`vision/camd_uds.py` `UdsServer.serve`），每個訂閱者再一條只寫 log 的 `ball-seconds`（`vision/camd_seconds.py`） | `Camd.lock`、`Camd.profile_lock` | 父端經 `vision/remote.py`（`remote-sensor`）與 UDS 通訊 | |
 
 ### 未修的發現（已修項目移至下方紀錄）
 
@@ -461,7 +461,7 @@ host 回應
 | `jobs.jsonl`（每個 Move 與 park 一個 job id：安裝前的 `intent`，之後 `refused` 或 `outcome`＋`why`；`host/served/jobs.py` `Journal`，結束由 `host/served/realhold.py` 判） | `<state>/jobs.jsonl`，由 `job-journal-write` 執行緒 append＋fsync；寫不進的列隨下一列重寫，hub 正常結束時寫完才走（上限 `CLOSE_WAIT_S`） | `job` 動詞（`host.client job <id>`、`job --list [N]`；唯讀，hub 重啟後照查） |
 | `deploy.log`（JSONL，每步一行）：`deploy/deploy-felix.sh` 的 `log()`、`deploy/harvest-assets.sh` | `~/sp2-state/deploy.log` | `tests/test_deploy_scripts.py`（`test_harvest_clones_and_logs` 等）；人 |
 | `backup.log`（JSONL，每次執行的步驟）：`deploy/backup.sh` 的 `note()` | `~/sp2-state/backup.log` | 程式無讀者（grep）；人。backup 的 stdout／stderr 另經 launchd（`deploy/launchd/com.stewart2.backup.plist.in` 的 `StandardOutPath`） |
-| launchd `.out`／`.err`：real、sim、camd（上列 plist）；backup | `~/sp2-state/logs/` 與 `~/tmp/sp2/` | 人 |
+| 服務的 `.out`／`.err`：real、sim、backup（launchd）、camd（`deploy/camd.command`） | `~/sp2-state/logs/` 與 `~/tmp/sp2/` | 人 |
 | 子行程 stdout 協定（不是 log）：`EMU_WORLD`、`EMU_BALL`、`EMU_DISTURB`（`host/emu/process.py` `EmuProcess._read`） | 父行程記憶體（`world`、`replies`） | `EmuProcess.ask` |
 
 ## 生成物與測試
