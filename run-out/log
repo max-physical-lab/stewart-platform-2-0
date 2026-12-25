@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p17
+    the whole path in one message
+    FAILED tests/test_move_job_emu.py::test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown
+    FAILED tests/test_move_job_control_emu.py::test_control_the_dispatch_counter_counts_each_real_move_once_and_nothing_else
+missed: []

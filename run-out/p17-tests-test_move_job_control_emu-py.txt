@@ -1,0 +1,52 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_control_the_dispatch_counter_counts_each_real_move_once_and_nothing_else _
+
+hub = <tests.jobhub.Hub object at 0x7fd215330ad0>
+
+    def test_control_the_dispatch_counter_counts_each_real_move_once_and_nothing_else(hub: Hub) -> None:
+        """Each real Move is one start at the daemon, to its target; the bring-up, status queries, reconnecting pages, a stop and restart, and a
+        kill in the middle of a Move with the restart after it are none."""
+        hub.start()
+        hub.bring_on()
+        assert hub.started() == [], f"the bring-up (power verbs, park --after) started a trajectory: {hub.taps()}"
+        home, up = hub.home(), hub.above_home(5.0)
+        with page(hub, "acc-control-a") as a:
+            _, end, _ = go(a, home)
+            assert end["outcome"] == "done", end
+            assert len(hub.started()) == 1 and same(hub.sent_targets()[-1], home), hub.taps()
+        for _ in range(3):
+            assert hub.cli("status", who="acc-control-q")["ok"]
+        hub.reconnect()
+        assert len(hub.started()) == 1, f"status queries or a reconnecting page started a trajectory: {hub.taps()}"
+        with page(hub, "acc-control-b") as b:
+            _, end, _ = go(b, up)
+            assert end["outcome"] == "done", end
+        assert len(hub.started()) == 2 and same(hub.sent_targets()[-1], up), hub.taps()
+        hub.stop()
+        hub.start()
+        hub.bring_on()
+        assert len(hub.started()) == 2, f"a restarted hub started a trajectory: {hub.taps()}"
+        with page(hub, "acc-control-c") as c:
+            c.move(home, SLOW, timeout=loaded(START))
+            hub.watch(under_way, 60.0, "the slow Move under way")
+>           assert len(hub.started()) == 3 and same(hub.sent_targets()[-1], home), hub.taps()
+                                                    ^^^^^^^^^^^^^^^^^^
+
+tests/test_move_job_control_emu.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.jobhub.Hub object at 0x7fd215330ad0>
+
+    def sent_targets(self) -> list[list[float]]:
+        """The last pose of every trajectory the daemon was given whole, in order. Each came in pieces: a Stop sent meanwhile waits for one (#2042)."""
+        loads = [r for r in self.taps() if r["cmd"] == "load_trajectory"]
+>       assert all(r["n"] <= 300 for r in loads), [(r["traj_id"], r["n"]) for r in loads]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: [(1, 164), (2, 64), (1, 3257)]
+
+tests/jobhub.py:284: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_move_job_control_emu.py::test_control_the_dispatch_counter_counts_each_real_move_once_and_nothing_else
+1 failed in 42.32s
