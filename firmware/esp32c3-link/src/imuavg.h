@@ -50,5 +50,5 @@ static inline void imuwin_reset(imuwin_t *w) {
 static inline bool imuwin_read(imuwin_t *w, const int16_t v[IMUAVG_WORDS], int64_t at_us, uint32_t avg_n) {
     if (v) imuavg_add(&w->acc, v, at_us);
     else w->bad = true;
-    return ++w->n >= avg_n;
+    return ++w->n >= avg_n || w->bad; /* MUTANT fb-mut-2089: window completes at the first failed read (the old line rate) */
 }
