@@ -1,0 +1,233 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......F.....FF.............F.F..................                        [100%]
+=================================== FAILURES ===================================
+___________ test_the_wait_between_move_tries_ends_at_once_on_a_stop ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c2612a210>
+
+    def test_the_wait_between_move_tries_ends_at_once_on_a_stop(monkeypatch):
+        w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
+        w.refuse_starts = [LOOK_STALE] * 99
+        w.start()
+        wait_until(lambda: w.refused_starts >= 3, 10.0, "the move to be asked again")
+        w.live.stops.epoch += 1
+>       assert w.end()["code"] == "stopped" and not w.moves
+E       AssertionError: assert ('stopped' == 'stopped'
+E         
+E           stopped and not [(7, [0.0, 0.0, 32.5, 0.0, 0.0, 0.0])])
+E        +  where [(7, [0.0, 0.0, 32.5, 0.0, 0.0, 0.0])] = <test_recalibrate.World object at 0x7f3c2612cf30>.moves
+
+tests/test_recalibrate.py:256: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: a Stop came after it was asked for
+_____________ test_the_wait_for_an_enable_ends_with_a_stop[a Stop] _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c261e87e0>
+how = 'a Stop'
+
+    @pytest.mark.parametrize("how", ["a Stop", "a power release"])
+    def test_the_wait_for_an_enable_ends_with_a_stop(monkeypatch, how):
+        w = World(monkeypatch)
+        monkeypatch.setattr(recalibrate, "POWER_S", 60.0)  # (past the time `end` gives the job)
+        w.settling, w.unsettled = NEVER, CAL_LATE
+        w.start()
+        wait_until(lambda: w.settling < NEVER, 10.0, "the first refusal")
+        if how == "a Stop":
+            w.live.stops.epoch += 1
+        else:
+            w.job.cancel("power release")
+>       assert w.end()["code"] == "stopped" and not w.moves and "enable" not in w.powers
+               ^^^^^^^
+
+tests/test_recalibrate.py:306: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_recalibrate.World object at 0x7f3c2612c380>
+
+    def end(self) -> dict:
+        limit = time.monotonic() + 20.0
+        while self.job.running:
+>           assert time.monotonic() < limit, "the job did not end"
+E           AssertionError: the job did not end
+E           assert 10085.823195857 < 10085.816087379
+E            +  where 10085.823195857 = <built-in function monotonic>()
+E            +    where <built-in function monotonic> = time.monotonic
+
+tests/test_recalibrate.py:180: AssertionError
+________ test_the_wait_for_an_enable_ends_with_a_stop[a power release] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c261e95a0>
+how = 'a power release'
+
+    @pytest.mark.parametrize("how", ["a Stop", "a power release"])
+    def test_the_wait_for_an_enable_ends_with_a_stop(monkeypatch, how):
+        w = World(monkeypatch)
+        monkeypatch.setattr(recalibrate, "POWER_S", 60.0)  # (past the time `end` gives the job)
+        w.settling, w.unsettled = NEVER, CAL_LATE
+        w.start()
+        wait_until(lambda: w.settling < NEVER, 10.0, "the first refusal")
+        if how == "a Stop":
+            w.live.stops.epoch += 1
+        else:
+            w.job.cancel("power release")
+>       assert w.end()["code"] == "stopped" and not w.moves and "enable" not in w.powers
+               ^^^^^^^
+
+tests/test_recalibrate.py:306: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_recalibrate.World object at 0x7f3c2612d7b0>
+
+    def end(self) -> dict:
+        limit = time.monotonic() + 20.0
+        while self.job.running:
+>           assert time.monotonic() < limit, "the job did not end"
+E           AssertionError: the job did not end
+E           assert 10105.855750562 < 10105.849272335
+E            +  where 10105.855750562 = <built-in function monotonic>()
+E            +    where <built-in function monotonic> = time.monotonic
+
+tests/test_recalibrate.py:180: AssertionError
+_ test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-as its last move is certified] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c29577540>
+how = 'hold', why = 'the hold on the bench ran out'
+when = 'as its last move is certified'
+
+    @pytest.mark.parametrize("when", ["mid move", "as its last move is certified"])
+    @pytest.mark.parametrize(
+        "how, why",
+        [
+            ("stop", "a Stop came"),
+            ("cancel", "job stop"),
+            ("hold", "the hold on the bench ran out"),
+            ("person", "a person took the machine over"),
+        ],
+        ids=["stop", "cancel", "its hold ran out", "a person took over"],
+    )
+    def test_what_ends_it_ends_it_where_the_machine_stands(monkeypatch, how, why, when):
+        """#1952: the end of the bench hold it was asked for under held the drives, and the job took that for the end of its move and moved home again. From
+        then on it is no use of the machine either: that would lift the pin (host/served/idlepark.py) that the hold's end sets."""
+        pinned: list = []
+    
+        def ends():
+            idle, idle.hold_id, idle.saw_hold = w.live.idle, "h1", lambda hold_id: None
+            idle.pin = lambda why: pinned.append((why, w.job.busy))
+            if how == "stop":
+                w.live.stops.epoch += 1
+            elif how == "cancel":
+                w.job.cancel("job stop")
+            elif how == "hold":
+                holding.take(holding.record_path(), "h1", "me", "a window", now=holding.clock() - 100)
+                leasing.watch_hold(w.live)
+            else:
+                holding.take(holding.record_path(), "h1", "me", "a window")
+                leasing.admit_claim(w.live, {"type": "claim", "action": "take"}, PAGE + 1)
+    
+        def certified(live, page, msg):
+            ends()
+            live.work.check()  # (as the start's install does)
+    
+        if when == "mid move":
+            w = World(monkeypatch)
+            w.move_ends = lambda go: None
+            w.start()
+            until_step(w, "home")
+            ends()
+        else:
+            w = World(monkeypatch, looks=(trusted,), pose=HOME + [0.9, 0.9, 0.9, 0.0, 0.0, 0.0])  # near for the look only
+            monkeypatch.setattr(recalibrate.realmove, "start", certified)
+            w.start()
+>       got = w.end()
+              ^^^^^^^
+
+tests/test_recalibrate.py:420: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_recalibrate.World object at 0x7f3c2956bbd0>
+
+    def end(self) -> dict:
+        limit = time.monotonic() + 20.0
+        while self.job.running:
+>           assert time.monotonic() < limit, "the job did not end"
+E           AssertionError: the job did not end
+E           assert 10127.166191775 < 10127.1615144
+E            +  where 10127.166191775 = <built-in function monotonic>()
+E            +    where <built-in function monotonic> = time.monotonic
+
+tests/test_recalibrate.py:180: AssertionError
+_ test_what_ends_it_ends_it_where_the_machine_stands[a person took over-as its last move is certified] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3c295c9710>
+how = 'person', why = 'a person took the machine over'
+when = 'as its last move is certified'
+
+    @pytest.mark.parametrize("when", ["mid move", "as its last move is certified"])
+    @pytest.mark.parametrize(
+        "how, why",
+        [
+            ("stop", "a Stop came"),
+            ("cancel", "job stop"),
+            ("hold", "the hold on the bench ran out"),
+            ("person", "a person took the machine over"),
+        ],
+        ids=["stop", "cancel", "its hold ran out", "a person took over"],
+    )
+    def test_what_ends_it_ends_it_where_the_machine_stands(monkeypatch, how, why, when):
+        """#1952: the end of the bench hold it was asked for under held the drives, and the job took that for the end of its move and moved home again. From
+        then on it is no use of the machine either: that would lift the pin (host/served/idlepark.py) that the hold's end sets."""
+        pinned: list = []
+    
+        def ends():
+            idle, idle.hold_id, idle.saw_hold = w.live.idle, "h1", lambda hold_id: None
+            idle.pin = lambda why: pinned.append((why, w.job.busy))
+            if how == "stop":
+                w.live.stops.epoch += 1
+            elif how == "cancel":
+                w.job.cancel("job stop")
+            elif how == "hold":
+                holding.take(holding.record_path(), "h1", "me", "a window", now=holding.clock() - 100)
+                leasing.watch_hold(w.live)
+            else:
+                holding.take(holding.record_path(), "h1", "me", "a window")
+                leasing.admit_claim(w.live, {"type": "claim", "action": "take"}, PAGE + 1)
+    
+        def certified(live, page, msg):
+            ends()
+            live.work.check()  # (as the start's install does)
+    
+        if when == "mid move":
+            w = World(monkeypatch)
+            w.move_ends = lambda go: None
+            w.start()
+            until_step(w, "home")
+            ends()
+        else:
+            w = World(monkeypatch, looks=(trusted,), pose=HOME + [0.9, 0.9, 0.9, 0.0, 0.0, 0.0])  # near for the look only
+            monkeypatch.setattr(recalibrate.realmove, "start", certified)
+            w.start()
+>       got = w.end()
+              ^^^^^^^
+
+tests/test_recalibrate.py:420: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_recalibrate.World object at 0x7f3c2956b130>
+
+    def end(self) -> dict:
+        limit = time.monotonic() + 20.0
+        while self.job.running:
+>           assert time.monotonic() < limit, "the job did not end"
+E           AssertionError: the job did not end
+E           assert 10147.260208096 < 10147.257068993
+E            +  where 10147.260208096 = <built-in function monotonic>()
+E            +    where <built-in function monotonic> = time.monotonic
+
+tests/test_recalibrate.py:180: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_the_wait_between_move_tries_ends_at_once_on_a_stop
+FAILED tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a Stop]
+FAILED tests/test_recalibrate.py::test_the_wait_for_an_enable_ends_with_a_stop[a power release]
+FAILED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[its hold ran out-as its last move is certified]
+FAILED tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[a person took over-as its last move is certified]
+5 failed, 44 passed in 186.78s (0:03:06)
