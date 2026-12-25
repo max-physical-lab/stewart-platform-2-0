@@ -97,6 +97,7 @@ PIT_MM, PIT_S = (
     5.0,
     0.25,
 )  # mm, s: a ball that has not got this far in this time is in a pit (the unevenness of felt changes over 2.5 mm)
+NO_PIT = (-math.inf, np.full(2, np.inf))  # (since when, about where: no ball watched yet)
 BLIND_S = 0.1  # s: a ball that lay when it was last seen, longer ago than this, may have come loose since
 
 
@@ -323,7 +324,7 @@ class Balancer:
         self.thrown_at: float | None = None  # host s it let go of the ball last told to be thrown (None: it has not)
         self.held = False  # the ball lay a tick ago
         self.push = 0.0  # mm/s², on a ball that friction holds where it is not to be, besides the feedback's
-        self.pit = (-math.inf, np.full(2, np.inf))  # (since when, about where) the ball has not got PIT_MM away
+        self.pit = NO_PIT  # (since when, about where) the ball has not got PIT_MM away
 
     def warm(self) -> None:
         """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing."""
@@ -435,21 +436,23 @@ class Balancer:
         x = (self.x0 + b, self.x1 + b - f1, self.a + b - f0)
         u = f2 - b - (K[0] * e + K[1] * (est["vel"] - rd) + K[2] * x[0] + K[3] * x[1] + K[4] * x[2])
         rocks = self._rocks(t, est["pos"], math.hypot(e[0], e[1]), held)
-        freed = np.zeros(2)
-        if not (held or rocks) or (self.way is not None and self.way.thrown):
+        d = math.hypot(e[0], e[1])
+        pushed = (held or rocks) and d > 0 and not (self.way is not None and self.way.thrown)
+        if not pushed:
             self.push = 0.0
-        elif (d := math.hypot(e[0], e[1])) > 0:
+        if not held:  # (what rolls or rocks stays with the feedback's own stage; a push goes past it, and is gone at once with the pit)
+            u = f2 + self._calmed(_clip(u, self.a_cap) - f2, held, dt)
+        if pushed:
             # (a way waits for the ball: this is as far as it has to go, not as far as it is behind)
             far = d if isinstance(self.way, Path) else math.dist(est["pos"], self.r)
             most, push = self._most(far, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
             net = u - push * e / d + est["level"]
             if math.hypot(net[0], net[1]) <= most:
                 self.push = push
-            if held:
-                u = _clip(net, most) - est["level"]
-            else:  # (its rocking stays with the feedback's own stage; the push goes past it, and is gone at once with the pit)
-                freed = -self.push * e / d
-        return _clip(f2 + self._calmed(_clip(u, self.a_cap) - f2, held, dt) + freed, self.a_cap)
+            u = _clip(net, most) - est["level"]
+        if held:
+            u = f2 + self._calmed(_clip(u, self.a_cap) - f2, held, dt)
+        return _clip(u, self.a_cap)
 
     def _rocks(self, t: float, pos: NDArray[np.float64], off: float, lies: bool) -> bool:
         """Whether the ball at `pos`, `off` mm from where it is to be, moves and has not got out of the place it is in (from when it last lay on: one just loose is on its way)."""
@@ -491,7 +494,8 @@ class Balancer:
             self.w, self.h_prev = (a - self.a) / dt, h
         self.a = a
         if not est["ok"]:
-            self.x0 = a  # (a ball found: the feedback goes on from the tilt the plate has)
+            # (a ball found: the feedback goes on from the tilt the plate has, and nothing has been pushed yet)
+            self.x0, self.push, self.pit = a, 0.0, NO_PIT
         pose = np.empty(6)
         tilt_pose(a[0], a[1], float(self.k), self.cone, self.c, pose)
         return pose

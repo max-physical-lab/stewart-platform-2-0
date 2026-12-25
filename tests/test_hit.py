@@ -173,7 +173,7 @@ def test_a_bounce_off_the_table_between_looks_is_seen():
     "start",
     [
         ((10.0, -5.0), 30.0, (300.0, 0.0, -18000.0)),  # into the plate
-        ((120.0, 0.0), 5.0, (2600.0, 0.0, -3000.0)),
+        ((120.0, 0.0), 5.0, (4000.0, 0.0, -3000.0)),
     ],
 )  # off the rim: the parts come in
 def test_fast_and_python_steps_agree_through_sub_stepped_impacts(start):

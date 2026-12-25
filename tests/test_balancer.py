@@ -142,6 +142,22 @@ def test_a_ball_that_rocks_in_a_pit_is_pushed_ever_harder_until_it_gets_out() ->
     assert max(rolls) < max(rocks) / 2, "one that is on its way is not pushed"
 
 
+def test_a_ball_in_a_pit_is_never_pushed_past_what_the_plate_can_take_back_nor_from_before_it_was_lost() -> None:
+    law, asked = law_at(), []
+    for i in range(int(2.0 / DT)):
+        t = i * DT
+        est = ball_at(
+            (20.0 + 2.0 * math.sin(6 * math.pi * t), 0.0), (12 * math.pi * math.cos(6 * math.pi * t), 0.0), drag=113.0
+        )
+        law(t, est)
+        asked.append(math.hypot(*law.a) / law._most(est["pos"][0], 0.0, est))
+    assert 0.8 < max(asked[-400:]) < 1.05
+    assert law.push > 0.0
+    law(2.0, est | {"ok": False})
+    law(2.0 + DT, est)
+    assert law.push == 0.0, "found where it was lost: it has not been held there yet"
+
+
 def test_a_ball_that_rolls_there_is_not_left_to_itself_unless_its_drag_stops_it_there() -> None:
     slow, fast = (streamed(law_at(), ball_at((2.0, 0.0), (v, 0.0), drag=113.0), 1.0)[-1] for v in (15.0, 60.0))
     assert np.allclose(slow, 0.0, atol=0.5) and fast[0] < -150.0
