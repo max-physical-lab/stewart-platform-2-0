@@ -1,0 +1,583 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-e33f83",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234907,
+ "parts": [
+  {
+   "all": "4c871787de7a8ee8",
+   "file": "tests/test_realturn_emu.py",
+   "part": true,
+   "peak": 382,
+   "rc": 0,
+   "red": [],
+   "s": 28.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realturn_emu.py::test_a_leg_with_no_angle_on_file_is_measured_from_the_cameras_and_finds_its_turn[0.35-2]": [
+     8.01
+    ],
+    "tests/test_realturn_emu.py::test_a_running_session_waits_for_a_leg_the_g474_names_ambiguous_after_a_power_up_and_finds_its_turn": [
+     13.68
+    ],
+    "tests/test_realturn_emu.py::test_an_unpowered_plate_holds_through_a_power_gap_and_a_moved_one_is_placed_where_it_is_asked": [
+     4.14
+    ]
+   }
+  },
+  {
+   "all": "4cc10a82fb7a2871",
+   "file": "tests/test_sim_restart_enable_emu.py",
+   "part": true,
+   "peak": 846,
+   "rc": 0,
+   "red": [],
+   "s": 44.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_restart_enable_emu.py::test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs[_leg_4_moved]": [
+     41.81
+    ]
+   }
+  },
+  {
+   "all": "dd895d32d3807562",
+   "file": "tests/test_contacts.py",
+   "part": true,
+   "peak": 828,
+   "rc": 0,
+   "red": [],
+   "s": 12.7,
+   "shared": {
+    "released": 6.29
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_contacts.py::test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey": [
+     0.3
+    ],
+    "tests/test_contacts.py::test_released_anyhow_it_rests_on_its_stops[0, 1, 2]": [
+     0.0,
+     "released"
+    ],
+    "tests/test_contacts.py::test_released_anyhow_it_rests_on_its_stops[yaw]": [
+     0.05,
+     "released"
+    ],
+    "tests/test_contacts.py::test_released_at_zero_it_lies_on_the_r1_vertex": [
+     0.04,
+     "released"
+    ]
+   }
+  },
+  {
+   "all": "f8ca72d23639d0bd",
+   "file": "tests/test_realbuild_judge.py",
+   "peak": 268,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_judge.py::test_a_companion_that_raises_does_not_skip_the_others": [
+     0.01
+    ],
+    "tests/test_realbuild_judge.py::test_a_failed_attach_closes_the_judge_it_made": [
+     0.01
+    ],
+    "tests/test_realbuild_judge.py::test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim": [
+     0.56
+    ],
+    "tests/test_realbuild_judge.py::test_shutdown_closes_the_shared_judge_last_and_once": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "e95ddec042dc5794",
+   "file": "tests/test_gate.py",
+   "peak": 1193,
+   "rc": 0,
+   "red": [],
+   "s": 34.0,
+   "shared": {
+    "paired": 6.21
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[low]": [
+     1.17,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[rolled]": [
+     1.1,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[tilted]": [
+     1.14,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one[zero]": [
+     4.91,
+     "paired"
+    ],
+    "tests/test_gate.py::test_a_gated_plant_is_the_ungated_one_through_swings": [
+     1.69,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_geom_moves_farther_than_its_bound[4]": [
+     4.94,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_geom_moves_farther_than_its_bound[None]": [
+     0.72,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say": [
+     6.2,
+     "paired"
+    ],
+    "tests/test_gate.py::test_no_point_of_a_geom_moves_farther_than_its_poses_say": [
+     0.46,
+     "paired"
+    ],
+    "tests/test_gate.py::test_the_reaches_are_the_same_at_every_configuration": [
+     0.41,
+     "paired"
+    ]
+   }
+  },
+  {
+   "all": "7f32cd6526d7fd0b",
+   "file": "tests/test_stop_zero_consistency.py",
+   "peak": 272,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_zero_consistency.py::test_a_stop_voided_zero_commit_holds_no_enable_and_leaves_the_journal_closed": [
+     0.02
+    ],
+    "tests/test_stop_zero_consistency.py::test_an_undo_after_a_landed_commit_is_not_attempted": [
+     0.32
+    ],
+    "tests/test_stop_zero_consistency.py::test_repro_207_a_publish_that_fails_after_host_cal_is_set_is_reverted_in_full": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "53e6357343eb5b07",
+   "file": "tests/test_applied.py",
+   "peak": 696,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_applied.py::test_a_drawn_ball_and_a_corner_at_the_same_place_read_the_same": [
+     0.25
+    ],
+    "tests/test_applied.py::test_a_flat_calibration_applies_its_boards_camera_and_lens": [
+     0.0
+    ],
+    "tests/test_applied.py::test_a_flat_calibration_applies_nothing": [
+     0.0
+    ],
+    "tests/test_applied.py::test_a_flat_calibration_applies_the_zero_the_real_hub_trims_by": [
+     0.0
+    ],
+    "tests/test_applied.py::test_a_flat_store_gives_the_cameras_stamp_lag": [
+     0.0
+    ],
+    "tests/test_applied.py::test_module_imports_without_mujoco": [
+     0.1
+    ],
+    "tests/test_applied.py::test_real_camera_from_board_model_and_lens[other]": [
+     0.0
+    ],
+    "tests/test_applied.py::test_real_camera_from_board_model_and_lens[tracked]": [
+     0.23
+    ],
+    "tests/test_applied.py::test_stale_or_twin_model_falls_back_to_the_rigs_camera": [
+     0.0
+    ],
+    "tests/test_applied.py::test_the_hubs_and_ident_share_the_bench_ball_and_the_unmeasured_latency": [
+     2.71
+    ]
+   }
+  },
+  {
+   "all": "cf6dc2e702376f55",
+   "file": "tests/test_usb.py",
+   "peak": 442,
+   "rc": 0,
+   "red": [],
+   "s": 11.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_usb.py::test_a_pipe_keeps_order_and_is_late_or_loses_a_frame_now_and_then": [
+     0.87
+    ],
+    "tests/test_usb.py::test_the_pcs_tick_jitters_about_its_schedule_and_now_and_then_runs_late": [
+     0.1
+    ],
+    "tests/test_usb.py::test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before": [
+     8.26
+    ]
+   }
+  },
+  {
+   "all": "bfd30f93541a1c56",
+   "file": "tests/test_rtrun_trip_doubt.py",
+   "peak": 263,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtrun_trip_doubt.py::test_a_daemon_trip_calls_the_seam_once_on_its_rising_edge": [
+     0.0
+    ],
+    "tests/test_rtrun_trip_doubt.py::test_a_trip_doubts_every_leg_and_marks_the_file": [
+     0.0
+    ],
+    "tests/test_rtrun_trip_doubt.py::test_a_trip_under_rtcore_leaves_the_pose_doubted_through_the_real_wiring": [
+     0.04
+    ],
+    "tests/test_rtrun_trip_doubt.py::test_the_kind_of_a_trip_is_the_frames_own_never_an_older_reasons": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "d82649b5a0209c61",
+   "file": "tests/test_serial_claim.py",
+   "peak": 269,
+   "rc": 0,
+   "red": [],
+   "s": 2.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[no token]": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[not json]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[pid -1]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[pid as text]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[started NaN]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path[started as text]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[no token]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[not json]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[pid -1]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[pid as text]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[started NaN]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through[started as text]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_failed_marker_write_leaves_no_claim_and_no_temporary_file": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_live_holder_refuses_even_when_its_since_is_far_in_the_past": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_marker_whose_pid_was_reused_by_another_start_time_does_not_refuse": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_a_marker_whose_process_is_gone_does_not_refuse": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt[a directory]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt[truncated]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_each_claim_has_its_own_token_and_a_release_removes_only_its_own": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_owner_alive_judges_a_malformed_note_as_no_live_owner": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_serial_claim.py::test_the_marker_and_the_note_carry_the_process_start_time": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "16abbc312dda179e",
+   "file": "tests/test_vendor_three.py",
+   "peak": 266,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vendor_three.py::test_every_three_addon_the_pages_and_hwc_import_is_vendored": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_package_pin_is_the_vendored_revision": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_page_loads_three_from_the_repo_not_a_cdn[agent.html]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_page_loads_three_from_the_repo_not_a_cdn[control.html]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_page_loads_three_from_the_repo_not_a_cdn[replay.html]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_sums_cover_exactly_the_vendored_files_and_match_their_bytes": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vendor_three.py::test_vendored_modules_import_only_vendored_files": [
+     0.1,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "2fd9526f28d4550b",
+   "file": "tests/control_busy_commands.test.mjs",
+   "peak": 130,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_commands.test.mjs::1 power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it": [
+     0.02
+    ],
+    "tests/control_busy_commands.test.mjs::10 Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::11 Run: a run shows as running from its first tick (no way home), then done": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::12 Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::2 Enable says that the plate moves: its title before the press, the card's line while the drives come on": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::3 power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::4 power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::5 claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::6 claim.take: another playground tab holding the lease does not end this page's busy; this page holding it (hello.you) does": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::7 claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)": [
+     0
+    ],
+    "tests/control_busy_commands.test.mjs::8 Run: press is busy on the same frame with Starting\u2026; a second press is not sent; Stop stays pressable": [
+     0.01
+    ],
+    "tests/control_busy_commands.test.mjs::9 Run: the running script ends the busy (started); a refusal ends it and shows on the card": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "0074fe58f0ef4a66",
+   "file": "tests/test_relink_backoff.py",
+   "peak": 263,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_backoff.py::test_a_device_node_that_is_gone_is_a_look_too": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_g474_that_sends_no_status_waits_as_long_as_its_handshake_took": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_look_that_raises_does_not_end_the_unplug_watch": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_port_another_process_holds_is_looked_at_every_look": [
+     0.17
+    ],
+    "tests/test_relink_backoff.py::test_a_restarting_emulator_says_so_for_its_first_tries": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_that_spent_a_handshake_waits_as_long_as_it_spent": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_a_try_that_spent_nothing_is_tried_again_every_look": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_unnamed_failure_backs_off_to_the_cap_and_a_named_one_resets_it": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_an_unnamed_failure_does_not_end_the_relink": [
+     0.0
+    ],
+    "tests/test_relink_backoff.py::test_every_cause_the_relink_gives_is_one_the_pages_know": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "3b6eb9c7bf503fc6",
+   "file": "tests/desk_dispose.test.mjs",
+   "peak": 122,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/desk_dispose.test.mjs::1 dispose removes every listener the desk added (window resize, the phone and the narrow view), and the late font relayout is dropped": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "5f763e8434c232a2",
+   "file": "tests/script_rundata.test.mjs",
+   "peak": 128,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/script_rundata.test.mjs::1 the hubs to read: this page's own first, the others that are up in their plain view; a page no hub lists is its own hub's only": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::2 each hub is read at its own origin and carries its kind; one that does not answer says so and the others are still read": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::3 when /api/hubs does not answer, this hub is still read and the failure is an error row of its own": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::4 a run's pose series is at most 600 points, keeps the last sample and the run's length": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::5 runs of both machines are listed newest first, each labelled emu or real": [
+     0.02
+    ],
+    "tests/script_rundata.test.mjs::6 Delete of this hub's run is two presses then the runs.delete verb (no lease, no power); the other hub's run has a link to that hub's page instead": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::7 forget (the line down) clears the list and the open detail, like the Recorder": [
+     0.02
+    ],
+    "tests/script_rundata.test.mjs::8 inspecting a run says what it is and reads its document from the hub that recorded it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "2b0dcfaaac704f4d",
+   "file": "tests/theme_rules.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 3.9,
+   "skipped": [],
+   "tests": {
+    "tests/theme_rules.test.mjs::1 the detector sees the bug it is for, and passes the rules that are right": [
+     0
+    ],
+    "tests/theme_rules.test.mjs::2 a state rule sets its fill and its ink together; a fill ink only goes with its fill; no literal white or black": [
+     0.01
+    ],
+    "tests/theme_rules.test.mjs::3 every SAFE entry still names a rule that exists (a stale entry hides nothing, but misleads)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1192,
+   "rc": 0,
+   "red": [],
+   "s": 127.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_the_level_step_reads_an_open_session_recording": [
+     124.86
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
