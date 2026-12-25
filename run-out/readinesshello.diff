@@ -1,0 +1,13 @@
+diff --git a/web/control/start.js b/web/control/start.js
+index 8653f9af8..6966e1f62 100644
+--- a/web/control/start.js
++++ b/web/control/start.js
+@@ -36,7 +36,7 @@ export async function start(build) {
+       hello = h;
+       held = null; // the session's frames are the ones after its hello
+       alarms.length = 0; // an earlier session's
+-      readiness.hello();
++      
+       startup.end('host', '');
+       if (ui)
+         ui.hello(h); else

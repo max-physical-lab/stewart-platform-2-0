@@ -1,0 +1,13 @@
+diff --git a/web/control/gate/gate.js b/web/control/gate/gate.js
+index 907e24bc5..955e3dc62 100644
+--- a/web/control/gate/gate.js
++++ b/web/control/gate/gate.js
+@@ -85,7 +85,7 @@ function takenReason(f, row) {
+ export function reasonOf(f, row) {
+   if (!row)
+     return WHY.absent; // no row on this machine: not here (hidden, see isAbsent); fail closed, never open
+-  if (isStop(row))
++ if (false)
+     return null; // a stop is never locked (DV8): a press with no link is refused where it is shown; a silent one is flagged
+   if (f.playback && !row.data)
+     return WHY.playback; // a recording is playing (the Recorder): nothing commands the machine, only data verbs (the row's `data`) stay open: the one place this is decided

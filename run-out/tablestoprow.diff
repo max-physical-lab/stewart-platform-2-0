@@ -1,0 +1,26 @@
+diff --git a/host/contract/verbtable.py b/host/contract/verbtable.py
+index 3eb6f74ce..7b72b8948 100644
+--- a/host/contract/verbtable.py
++++ b/host/contract/verbtable.py
+@@ -137,7 +137,7 @@ _ROWS: tuple[Verb, ...] = (
+         lease="free",
+         urgent=True,
+         stop_now=True,
+-        stop=True,
++        stop=False,
+         paused_ok=True,
+         summary="brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)",
+     ),
+diff --git a/tests/verb_rows.json b/tests/verb_rows.json
+index 9d38f0c86..7e20eae0b 100644
+--- a/tests/verb_rows.json
++++ b/tests/verb_rows.json
+@@ -212,7 +212,7 @@
+     "drives": true,
+     "pausedOk": true,
+     "stopNow": true,
+-    "stop": true,
++    "stop": false,
+     "power": "any",
+     "args": {},
+     "summary": "brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)"

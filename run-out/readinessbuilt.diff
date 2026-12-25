@@ -1,0 +1,13 @@
+diff --git a/web/control/start.js b/web/control/start.js
+index 8653f9af8..388f1e96a 100644
+--- a/web/control/start.js
++++ b/web/control/start.js
+@@ -80,7 +80,7 @@ export async function start(build) {
+   startup.begin('ui');
+   ui = build(app, link, hello);
+   ui.hello(hello);
+-  readiness.built(ui);
++  
+   startup.end('ui');
+   startup.begin('frame', '');
+   draw();

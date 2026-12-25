@@ -1,0 +1,13 @@
+diff --git a/web/control/page.js b/web/control/page.js
+index 39abff0cc..470653b9e 100644
+--- a/web/control/page.js
++++ b/web/control/page.js
+@@ -252,7 +252,7 @@ export function build(app, link, first) {
+     } },
+     lead: { hello: (m) => lead.hello(m.you) },
+     modes: { hello: (m) => {
+-      store.setReady(adoptHello(m));
++      store.setReady(newer(store.get().ready, m.readiness));
+     } }, // hello.modes: the host's registry (host/contract/modereg.py MODES); modesOf reads them from the store's hello
+     verbs: { hello: (m) => {
+       setVerbs(m.verbs);

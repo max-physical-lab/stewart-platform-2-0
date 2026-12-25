@@ -1,0 +1,13 @@
+diff --git a/web/control/start.js b/web/control/start.js
+index 8653f9af8..13e49500a 100644
+--- a/web/control/start.js
++++ b/web/control/start.js
+@@ -29,7 +29,7 @@ export async function start(build) {
+   const link = makeLink({
+     onOpen: tell(() => {
+       startup.wait('host', 'starting');
+-      ui?.linkUp();
++      
+     }), // the link is back: the gate's locks follow (the other controls wait for it)
+     onWarming: tell((m) => startup.steps('host', m.step, m.of, '')),
+     onHello: (h) => {

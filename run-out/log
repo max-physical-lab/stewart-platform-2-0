@@ -1,0 +1,13 @@
+clean rc=1 # pass 33 # fail 1  red: tests/control_window_contract.test.mjs 
+linkup rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+refused rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+down rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+gatenotold rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+readinesshello rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+readinesspush rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+readinessbuilt rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+hellonotadopted rc=1 # pass 32 # fail 2  red: tests/control_readiness_boot.test.mjs tests/control_window_contract.test.mjs 
+stoplocked rc=1 # pass 1145 # fail 9  red: tests/control_gate.test.mjs tests/control_gate_bind.test.mjs tests/control_gate_table.test.mjs tests/control_playback.test.mjs tests/control_props.test.mjs tests/control_stop_set.test.mjs tests/control_window_contract.test.mjs 
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+regenerated: tests/verb_rows.json
+tablestoprow rc=1 # pass 1150 # fail 4  red: tests/control_gate_table.test.mjs tests/control_stop_set.test.mjs tests/control_window_contract.test.mjs 

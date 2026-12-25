@@ -1,0 +1,13 @@
+diff --git a/web/control/start.js b/web/control/start.js
+index 8653f9af8..3dd62c5d0 100644
+--- a/web/control/start.js
++++ b/web/control/start.js
+@@ -58,7 +58,7 @@ export async function start(build) {
+     onRuns: (m) => ui?.runs(m),
+     onFan: (m) => ui?.fan(m),
+     onJobs: (m) => ui?.jobs(m),
+-    onRefused: (r) => ui?.refused(r),
++    onRefused: (r) => undefined,
+     onError: (e) => { // a fatal one closes the line: a new session on reconnect
+       if (ui)
+         ui.error(e);
