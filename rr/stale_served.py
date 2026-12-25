@@ -2,8 +2,8 @@
 
 `nowait`: the machine off, no turn wait: the drive of LEG goes silent. 2.5 s later (its heartbeat 0.7 s old at most) `next` is read, the
 reboot sent as `next` names it, and 3 s later the board is asked again. Then the drive answers and `next` is followed to `on`.
-`wait`: the hub started over a drive already silent (its turn wait holds): the same reboot sent; then the drive answers for ANSWERS s and is
-silent again, the reboot sent 1.5 s later; then it answers for good, the wait ends by itself, the reboot sent once more.
+`wait`: the hub started over a drive already silent (its turn wait holds): the same reboot sent; then the drive answers and the wait ends by
+itself: sent again, and once more when off; then the drive is silent again: sent 2.5 s later.
 What the board got, how it answered and which drives it hears are the board's own log (board.py)."""
 
 import json
@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from moves import Bench, wait  # noqa: E402
 
-LEG, ANSWERS = 2, 0.3
+LEG = 2
 STEP = f"power reboot {LEG}"
 
 
@@ -78,15 +78,19 @@ def waits(b, rows: list) -> None:
     time.sleep(2.5)
     rows.append(send(b, "silent, the turn wait holds"))
     hand(b, f"fault {LEG} mute off")
-    time.sleep(ANSWERS)
-    rows.append(look(b, f"answers for {ANSWERS} s"))
+    assert wait(lambda: True if not b.digest(b.frame()).get("waiting") else None, 60)
+    rows.append(send(b, "the wait lifted by itself"))
+    b.cli("power", "release")
+    assert wait(lambda: True if b.digest(b.frame())["power"] == "off" else None, 20)
+    rows.append(send(b, "the wait lifted, then off"))
     hand(b, f"fault {LEG} mute")
-    time.sleep(1.5)
-    rows.append(send(b, "silent again"))
+    assert wait(lambda: True if b.digest(b.frame())["power"] == "fault" else None, 20)
+    time.sleep(2.5)
+    rows.append(send(b, "the wait lifted, the leg silent again"))
+    time.sleep(3.0)
+    rows.append(look(b, "3 s after it"))
     hand(b, f"fault {LEG} mute off")
-    rows.append({"wait ended": bool(wait(lambda: True if not b.digest(b.frame()).get("waiting") else None, 60))})
-    time.sleep(1.0)
-    rows.append(send(b, "the wait lifted"))
+    time.sleep(1.5)
 
 
 def main(case: str, n: int, folder: Path) -> int:

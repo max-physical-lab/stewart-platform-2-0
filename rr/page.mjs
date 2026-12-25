@@ -41,8 +41,10 @@ try {
     const s = await page.evaluate(() => {
       const go = document.querySelector('[data-widget="move.go"]'), win = go.closest('section.win');
       const vis = (e) => e && !e.closest('[hidden]') && e.getBoundingClientRect().width > 0;
-      const said = [...document.querySelectorAll('[role="status"], [role="alert"], .toast, .banner')].filter(vis).map((e) => e.textContent.trim()).filter(Boolean);
-      return { move: win.innerText.replace(/\s+/g, ' ').trim().slice(-160), said, id: /[0-9a-f]{14}-\d+/.test(document.body.innerText) };
+      const lines = [...document.querySelectorAll('[role="status"], [role="alert"], .toast, .banner')].filter(vis).filter((e) => e.textContent.trim());
+      const words = (seen) => lines.filter((e) => (e.getBoundingClientRect().width > 2) === seen).map((e) => e.textContent.trim());
+      // said: lines on the screen; heard: the hidden region a screen reader reads (hwc busy_announce.js)
+      return { move: win.innerText.replace(/\s+/g, ' ').trim().slice(-160), said: words(true), heard: words(false), id: /[0-9a-f]{14}-\d+/.test(document.body.innerText) };
     }).catch((e) => ({ gone: String(e).slice(0, 100) }));
     const key = JSON.stringify(s).replace(/\d+(\.\d+)? ?%/g, '%');
     if (key !== last) { last = key; out.shown.push({ at: at(), ...s }); save(); }
