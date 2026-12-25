@@ -8,6 +8,7 @@ import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
 from host.served import jobs, realhold, realmodes, realmove
@@ -221,9 +222,14 @@ def test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the
     assert live.trials.trial is not None and live.trials.camera is not None
 
 
-def test_a_dark_picture_refuses_the_trial_and_lets_go(monkeypatch):
+def test_a_dark_picture_refuses_the_trial_unless_the_ball_is_seen_in_it(monkeypatch):
     live, cam = _with_camera(monkeypatch)
-    cam.newest = cast(Any, SimpleNamespace(det={"lum": 5.0}))  # (the newest frame the tick took in)
+    cam.newest = cast(Any, SimpleNamespace(px=np.zeros(2), det={"lum": 29.0}))
+    realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.trials.trial is not None
+
+    live, cam = _with_camera(monkeypatch)
+    cam.newest = cast(Any, SimpleNamespace(px=None, det={"lum": 5.0}))  # (the newest frame the tick took in)
     monkeypatch.setattr(realmodes, "begin_trial", lambda *a: pytest.fail("a trial must not start"))
     with pytest.raises(ValueError, match="the camera's picture is dark"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})

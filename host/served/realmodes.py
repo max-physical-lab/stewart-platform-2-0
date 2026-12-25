@@ -230,17 +230,20 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         s.log.add("target", x=p.at[0], y=p.at[1])
 
 
-# the picture's mean below which a trial is refused: a dark room with the lamp off read 6/255 and no frame saw the ball (REAL ab2348-ball, #995);
+# the picture's mean below which a trial that sees no ball is refused: a dark room with the lamp off read 6/255 and no frame saw the ball (REAL ab2348-ball, #995);
 # lit trials read about 108, and a lit room with the lamp off about 95.
+# Not alone: in a dark room the lamp lights the plate and little else, and the ball is seen well at a mean of 29 (REAL, 12-26).
 DARK_LUM = 30.0
 
 
 def _see_light(mode: str, newest) -> None:
     """A trial in the dark would only end "no ball": refused with how to light it (no one's lamp is changed: some balls are seen with it off, #1016)."""
-    lum = None if newest is None else (newest.det or {}).get("lum")
+    if newest is None or newest.px is not None:
+        return
+    lum = (newest.det or {}).get("lum")
     if lum is not None and lum < DARK_LUM:
         raise ValueError(
-            f"mode {mode}: the camera's picture is dark (mean {lum:.0f}/255): light the room or `light set 0.15`, then start again"
+            f"mode {mode}: the camera's picture is dark (mean {lum:.0f}/255) and no ball is seen: light the room or `light set 1`, then start again"
         )
 
 

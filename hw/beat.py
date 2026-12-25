@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import deque
 
 WIRE_S = 0.008  # s: one USB transfer of the ball's stream on macOS (#1999: read in the driver's own log)
-PAUSE_S = 0.5  # s without a frame: another stream, counted anew
+PAUSE_S = 0.1  # s without a frame: another stream, or one read only now and then (camd at idle), counted anew
 LOST = 0.6  # periods off the mean: more than the wire can make a frame late or early (half a transfer: 0.48 at 120 a second)
 FAR = 1.5  # periods off the mean that need no second frame to be believed
 
