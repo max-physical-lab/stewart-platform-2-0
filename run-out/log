@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S49 3 failed, 127 passed, 2 warnings in 10.55s
+LOGgrep     assert answers == [None], "the Stop never finished, or was refused"
+LOGgrep E   AssertionError: the Stop never finished, or was refused
+LOGgrep     assert answers == [None], "the Stop never finished, or was refused"
+LOGgrep E   AssertionError: the Stop never finished, or was refused
+LOGgrep E   AssertionError: the Balance is left installed after the Stop
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a move]
+test_a_stop_in_a_starts_last_window_holds_what_was_started[a stream]
+test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+== S51 8 failed, 122 passed, 2 warnings in 10.81s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match="a Stop came"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match="not run: superseded by"):
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-at its last certification]
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[move]
+test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[move]
+test_a_park_decided_before_a_stop_never_starts
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_idles-superseded by mode idle]
+== S52 7 failed, 123 passed, 2 warnings in 10.76s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match="not run: superseded by"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match="not run: another page took the lease"):
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
+test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[move]
+test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[move]
+test_a_park_decided_before_a_stop_never_starts
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_idles-superseded by mode idle]
+== S53 130 passed, 2 warnings in 10.69s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
