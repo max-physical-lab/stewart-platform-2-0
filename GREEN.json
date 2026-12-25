@@ -1,0 +1,681 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-c43c34",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236619,
+ "parts": [
+  {
+   "all": "6b4442ff4b90d3d4",
+   "file": "tests/test_brake_emu.py",
+   "peak": 1129,
+   "rc": 0,
+   "red": [],
+   "s": 55.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_brake_emu.py::test_a_still_host_is_held_not_braked": [
+     15.3
+    ],
+    "tests/test_brake_emu.py::test_a_stop_brakes_within_the_cap_and_the_host_lives": [
+     19.93
+    ]
+   }
+  },
+  {
+   "all": "84f7bbd39a12b437",
+   "file": "tests/test_ident_latency.py",
+   "peak": 790,
+   "rc": 0,
+   "red": [],
+   "s": 55.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_latency.py::test_a_minimum_outside_the_span_is_no_latency": [
+     14.7
+    ],
+    "tests/test_ident_latency.py::test_estimate_uses_trim": [
+     17.87
+    ]
+   }
+  },
+  {
+   "all": "6f5187f88fa791b7",
+   "file": "tests/test_sim_help.py",
+   "peak": 360,
+   "rc": 0,
+   "red": [],
+   "s": 7.7,
+   "shared": {
+    "world": 3.47
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_help.py::test_a_drop_needs_only_what_differs_from_its_defaults": [
+     0.04,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields2-unknown aim]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields3-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[drop-fields4-given alone]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[flick-fields6-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields0-unknown height]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[place-fields1-off the plate]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_a_field_an_action_does_not_take_is_refused[remove-fields5-takes no keys]": [
+     0.0,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_every_sim_verb_has_a_help_that_names_its_fields": [
+     0.02
+    ],
+    "tests/test_sim_help.py::test_place_sets_the_ball_at_rest_where_asked_and_it_stays_there": [
+     1.78,
+     "world"
+    ],
+    "tests/test_sim_help.py::test_the_command_lines_help_says_it": [
+     0.06
+    ]
+   }
+  },
+  {
+   "all": "f26eb9d4a3fa337b",
+   "file": "tests/test_drive.py",
+   "peak": 337,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_drive.py::test_0x3d_reenables_in_place_after_1_32_s_and_shifts_the_coordinates": [
+     0.01
+    ],
+    "tests/test_drive.py::test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped": [
+     0.01
+    ],
+    "tests/test_drive.py::test_a_disabled_drive_ignores_f5_and_gives_no_torque": [
+     0.0
+    ],
+    "tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it": [
+     0.03
+    ],
+    "tests/test_drive.py::test_an_f5_still_in_its_dead_time_does_not_undo_a_later_f7": [
+     0.01
+    ],
+    "tests/test_drive.py::test_an_f5_waits_out_the_drives_delay_and_others_act_when_served": [
+     0.06
+    ],
+    "tests/test_drive.py::test_an_unpowered_plant_starts_with_the_drives_disabled": [
+     0.21
+    ],
+    "tests/test_drive.py::test_deaf_after_0x3d_holds_requests_back_and_keeps_their_order": [
+     0.0
+    ],
+    "tests/test_drive.py::test_f3_0_is_refused_while_running_and_taken_at_rest": [
+     0.0
+    ],
+    "tests/test_drive.py::test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move[acc]": [
+     0.05
+    ],
+    "tests/test_drive.py::test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move[f7]": [
+     0.04
+    ],
+    "tests/test_drive.py::test_f3_1_before_0x3ds_reenable_takes_its_place_and_shifts_once": [
+     0.02
+    ],
+    "tests/test_drive.py::test_f3_off_on_at_rest_drops_the_lag_without_catching_up": [
+     0.0
+    ],
+    "tests/test_drive.py::test_f7_brakes_to_rest_in_about_a_tenth_of_a_second_and_holds_against_a_load": [
+     0.01
+    ],
+    "tests/test_drive.py::test_f7_in_a_slow_move_keeps_its_holding_torque_against_a_load": [
+     0.01
+    ],
+    "tests/test_drive.py::test_on_the_machine_f7_holds_on_numpy_state": [
+     0.72
+    ],
+    "tests/test_drive.py::test_reads_keep_the_drive_alive": [
+     0.01
+    ],
+    "tests/test_drive.py::test_reads_zero_and_the_absolute_angle": [
+     0.0
+    ],
+    "tests/test_drive.py::test_released_drives_give_no_torque_the_platform_falls_where_nothing_holds_it": [
+     0.46
+    ],
+    "tests/test_drive.py::test_silence_stops_the_drive_in_place_still_enabled": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "c46fe4d3a9bb6518",
+   "file": "tests/desk_size_words.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/desk_size_words.test.mjs::1 grow: its title and aria-label say what a press does, after add() and after each size step": [
+     0.01
+    ],
+    "tests/desk_size_words.test.mjs::2 close: labelled close, titled with what it does (it is hidden until the window has an onClose)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "240b82acb49cb7ae",
+   "file": "tests/fresh.test.mjs",
+   "peak": 77,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/fresh.test.mjs::1 the same build stays; a restart that does not answer is asked again; the new build is loaded, once": [
+     0
+    ],
+    "tests/fresh.test.mjs::2 a host older than this page (it names no build) is another build": [
+     0
+    ],
+    "tests/fresh.test.mjs::3 a page with no stamp asks nothing": [
+     0
+    ],
+    "tests/fresh.test.mjs::4 the build that counts is that of the hub the line is on; an answer from the hub it just left is dropped": [
+     0
+    ],
+    "tests/fresh.test.mjs::5 the other hub's page is this address there, without ?hub=, the rest kept": [
+     0
+    ],
+    "tests/fresh.test.mjs::6 the stamp is read off the page": [
+     0
+    ],
+    "tests/fresh.test.mjs::7 every page follows, by a script of its own ahead of its code": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f4d76945aad50582",
+   "file": "tests/web_imports.test.mjs",
+   "peak": 106,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/web_imports.test.mjs::1 every web module imports": [
+     0.35
+    ]
+   }
+  },
+  {
+   "all": "8d264352cc21389e",
+   "file": "tests/test_emu_reply_bus.py",
+   "peak": 248,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_reply_bus.py::test_a_fresh_drives_settings_page_is_the_manuals_defaults": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_reply_bus.py::test_a_reply_delivered_up_to_an_intermission_early_is_timed_as_on_time": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_reply_bus.py::test_a_reply_marks_its_bus_busy_to_the_core_only_at_its_last_bit": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_reply_bus.py::test_an_ack_mode_drive_answers_an_f5_with_unasked_start_and_completion_frames": [
+     0.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_reply_bus.py::test_plain_world_steps_the_hardened_boot_past_the_version_read": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_reply_bus.py::test_the_crude_world_answers_a_follow_faults_diagnosis_reads": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "b9032917db0fddbc",
+   "file": "tests/test_inbox_age.py",
+   "peak": 314,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[calrun job.stop]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[mode idle]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[ping]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[power motor off]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[power release]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[power stop]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_drive_queued_before_a_recalibration_does_not_run_in_the_middle_of_it": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_drive_that_waited_idle_past_the_bound_is_stale_and_a_fresh_one_is_not": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_dropped_command_leaves_nothing_behind": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_mode_idle_makes_the_starts_before_it_moot_and_no_power_action_and_no_park_after": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused[ending0-mode idle]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused[ending1-release]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_the_bound_is_the_g474s_own_host_silence_budget": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_time_spent_running_another_command_is_not_waiting": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "4df84a4314f3fd99",
+   "file": "tests/test_routine_compiled.py",
+   "peak": 268,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.22
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_routine_compiled.py::test_a_routine_saved_before_conditions_are_stamped_lists_without_a_verdict": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_routine_without_a_stamp_has_no_verdict_and_says_so": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_stamp_is_checked_before_it_is_trusted": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_stored_routine_is_never_written_over_and_a_recompile_is_saved_beside_it": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[accel_cap]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[home]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[judge]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[rate]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[rig]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_a_verdict_stands_only_under_every_condition_it_was_judged_under[space]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_an_edited_table_or_verdict_or_condition_does_not_load_and_so_never_reuses_a_verdict": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_every_condition_is_in_the_id_so_another_setup_is_another_routine": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_the_brief_is_one_line_of_the_stamped_conditions": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_the_judge_is_all_the_code_its_verdict_comes_from": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_the_machines_own_conditions_are_the_stamps_when_it_compiles_and_runs_on_the_same_assets": [
+     0.63,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_routine_compiled.py::test_the_same_table_compiled_under_two_setups_is_two_routines_and_one_setup_is_one": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "5c3a3ed3f913fb1a",
+   "file": "tests/disturb_gesture_flow.test.mjs",
+   "peak": 81,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture_flow.test.mjs::1 a hit (no drag): one impulse, down onto the plate, its size the charge\u2019s impulse at the release; nothing streams": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::2 a hit on the ball: the impulse along the way the picker says (away from the hand), no plate point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::3 a hit sent where the cap is 0 % sends nothing": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::4 a drag past the threshold: the stream starts at the press point, streams its level, its end is sent on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::5 a drag on the ball starts a ball stream with no point": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::6 a rotate: the stream starts with no point, its level is the torque about +z of the sweep, its end on release": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::7 a drag held still repeats its level on a beat; the release sends the end and the beat stops": [
+     0
+    ],
+    "tests/disturb_gesture_flow.test.mjs::8 a cancel in the middle of a drag ends the stream (its end is sent) and sends nothing else": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d7d8dc3a9512826b",
+   "file": "tests/css_tokens.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/css_tokens.test.mjs::1 every var(--x) of the look sheets is defined: in tokens.css, in a look sheet, or by a script": [
+     0.02
+    ],
+    "tests/css_tokens.test.mjs::2 every token(--x) read by the shared modules is defined in tokens.css or a look sheet": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::3 the detector sees what it looks for": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::4 weights: tokens.css and the look sheets use 400 and 600 only": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::5 no hard-coded color in the look sheets outside tokens.css": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::6 shared/tokens.js: read, cache, and drop the cache on a theme change": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::7 a button reads its --btn-* variables with a fallback and declares none of them": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3c5aed830ab79d66",
+   "file": "tests/control_card_skeleton.test.mjs",
+   "peak": 98,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_card_skeleton.test.mjs::1 the two cards: the desk.add fields and the DOM after a fixed sequence match the record": [
+     0.02
+    ],
+    "tests/control_card_skeleton.test.mjs::2 a refused preview clears the arc (onPreview(null)); a refused command does not": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "7c7fb2aeae1f104d",
+   "file": "tests/dom.test.mjs",
+   "peak": 99,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/dom.test.mjs::1 a range clamps its value to [min, max] when it is read": [
+     0
+    ],
+    "tests/dom.test.mjs::10 focus() does nothing on a hidden node (or one below a hidden node) or a natively disabled one; aria-disabled stays focusable": [
+     0
+    ],
+    "tests/dom.test.mjs::11 textContent = null (and undefined) empties the node, as a browser does: no \"null\" text node": [
+     0
+    ],
+    "tests/dom.test.mjs::12 lastChild is the last child node, null when none": [
+     0
+    ],
+    "tests/dom.test.mjs::13 a listener that throws makes dispatchEvent throw (errorCapture disabled: a failing handler fails the test, as a browser call would)": [
+     0
+    ],
+    "tests/dom.test.mjs::14 removeEventListener drops the listener from the record: a removed handler is no longer registered": [
+     0
+    ],
+    "tests/dom.test.mjs::2 a range snaps its value to the step from min, when step is a number (absent: 1)": [
+     0
+    ],
+    "tests/dom.test.mjs::3 the attributes may come in any order: a range reads its clamp from its min and max as they are now": [
+     0
+    ],
+    "tests/dom.test.mjs::4 a fresh select with options has its first option selected; with none, selectedIndex is -1": [
+     0
+    ],
+    "tests/dom.test.mjs::5 a select set to a value it does not list selects none: value is empty and selectedIndex -1": [
+     0
+    ],
+    "tests/dom.test.mjs::6 removeAttribute(\"hidden\") clears .hidden": [
+     0
+    ],
+    "tests/dom.test.mjs::7 options appended to a select with no selection select its first option, as a browser does on insertion": [
+     0
+    ],
+    "tests/dom.test.mjs::8 insertBefore with a reference that is not a child throws and moves nothing; a null reference appends": [
+     0
+    ],
+    "tests/dom.test.mjs::9 a node that leaves the page takes the focus with it: the body has it then": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "21199c772e9dde47",
+   "file": "tests/control_drag.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_drag.test.mjs::1 the ray meets the plane ahead of it, never behind or along it": [
+     0
+    ],
+    "tests/control_drag.test.mjs::2 xy and yaw drag in the horizontal plane; z in the vertical one facing the camera": [
+     0
+    ],
+    "tests/control_drag.test.mjs::3 the pose puts the grabbed point under the pointer: x/y, z, or a turn about the center": [
+     0
+    ],
+    "tests/control_drag.test.mjs::4 Shift lifts, Alt turns, a plain drag slides": [
+     0
+    ],
+    "tests/control_drag.test.mjs::5 after a drop the host target is taken once it has held still, once": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "13c713453a27b7da",
+   "file": "tests/control_phone.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone.test.mjs::1 detents: peek, half, most of the screen, ascending": [
+     0
+    ],
+    "tests/control_phone.test.mjs::2 a slow release settles on the nearest detent; a flick goes one on, never past the ends": [
+     0
+    ],
+    "tests/control_phone.test.mjs::3 a tap on the grabber steps up, from the top back to peek; a press on the tabs stays": [
+     0
+    ],
+    "tests/control_phone.test.mjs::4 dragging is kept between a little under peek and the top": [
+     0
+    ],
+    "tests/control_phone.test.mjs::5 the view is framed between the bar and the sheet, or left of the column on its side": [
+     0
+    ],
+    "tests/control_phone.test.mjs::6 every desk window id is in exactly one phone group, and the groups cover the desk": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "4ab85abc2e053a12",
+   "file": "tests/test_cmachine_enable_emu.py",
+   "peak": 392,
+   "rc": 0,
+   "red": [],
+   "s": 29.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_cmachine_enable_emu.py::test_a_held_enable_is_refused_before_the_power_frame": [
+     6.18
+    ],
+    "tests/test_cmachine_enable_emu.py::test_a_one_turn_relabel_at_enable_is_refused_by_the_whole_turn_gate": [
+     5.44
+    ],
+    "tests/test_cmachine_enable_emu.py::test_a_trial_machine_holds_enable_on_a_turn_disagreement": [
+     2.9
+    ],
+    "tests/test_cmachine_enable_emu.py::test_a_trial_machine_with_no_disagreement_boots_on_through_the_gate": [
+     3.05
+    ],
+    "tests/test_cmachine_enable_emu.py::test_the_boot_judges_an_existing_reference_and_does_not_overwrite_it": [
+     5.84
+    ],
+    "tests/test_cmachine_enable_emu.py::test_the_boot_seeds_a_missing_reference_from_its_reads_and_enables": [
+     3.14
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1327,
+   "rc": 0,
+   "red": [],
+   "s": 87.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_a_page_that_leaves_in_the_middle_leaves_the_ball_at_rest": [
+     48.68
+    ]
+   }
+  },
+  {
+   "all": "a02e5997d3bb0102",
+   "file": "tests/test_motor_supply_emu.py",
+   "part": true,
+   "peak": 1247,
+   "rc": 0,
+   "red": [],
+   "s": 98.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_motor_supply_emu.py::test_a_drive_still_powering_up_answers_and_keeps_nothing_it_is_sent": [
+     8.38
+    ],
+    "tests/test_motor_supply_emu.py::test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_and_on_feeds_them_again": [
+     1.42
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_recovered_by_the_next_on": [
+     13.22
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_in_the_middle_of_the_power_up_ends_it": [
+     14.88
+    ],
+    "tests/test_motor_supply_emu.py::test_the_origins_of_a_power_up_stand_and_the_machine_enables": [
+     23.16
+    ],
+    "tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[a finished move's hold]": [
+     0.0
+    ],
+    "tests/test_motor_supply_emu.py::test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called[driving]": [
+     0.0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
