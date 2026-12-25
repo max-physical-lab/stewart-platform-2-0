@@ -111,7 +111,6 @@ void fw_supply(fw_t *f, double now, bool on) {
         l->asked = NAN; /* (a request out: its reply, if one comes, is nobody's) */
         l->read_slot = l->rw0 = l->rw1 = INFINITY;
         l->reply_due = -INFINITY;
-        l->ping_next = NAN;
         l->up = on;
         l->up_heard = l->up_en = NAN;
         l->up_by = now + FW_MPWR_UP_S;
