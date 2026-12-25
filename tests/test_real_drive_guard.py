@@ -1,6 +1,6 @@
 """host/served/realscripts.py `ask`: a certification call (a Go's, Balance's way home) that never answers is cut at its bound and its stuck worker restarted. A routine's
 Run certifies nothing (it was compiled: host/routines/compiled.py), so a Stop or a leader that leaves can no longer fall between a Run's certification and
-its install; `drive`'s own guard (host/served/reallive.py) is pinned by tests/test_real_stop_epoch.py and tests/test_real_modes_emu.py."""
+its install; `drive`'s own guard (host/served/reallive.py) is pinned by tests/test_stop_rule.py and tests/test_real_modes_emu.py."""
 
 import threading
 
