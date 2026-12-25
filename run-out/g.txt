@@ -1,0 +1,19 @@
+level ball      pass  rail | reach%  kept% first50 kept50 kept90 end50 end90 past90 | rms50 rmsmax
+G4 rand       10/10      0 |     98     97    0.64   0.64   0.82     2     7      4 |   nan    nan  main:plan=0.7,plan_jerk=0.8
+G4 rand       10/10      0 |     96     95    0.61   0.61   0.83     2     7      4 |   nan    nan  main:plan=0.7,plan_jerk=1.0
+G4 rand       10/10      0 |     96     95    0.61   0.61   0.82     2     8      4 |   nan    nan  main:plan=0.55,plan_jerk=1.0
+G4 tennis     10/10      0 |    100     95    0.61   0.61   0.77     4     8      8 |   nan    nan  main:plan=0.7,plan_jerk=1.0
+G4 tennis     10/10      0 |     99     95    0.64   0.64   0.76     4     8      4 |   nan    nan  main:plan=0.7,plan_jerk=0.8
+G4 tennis     10/10      0 |    100     95    0.61   0.61   0.77     4     8      8 |   nan    nan  main:plan=0.55,plan_jerk=1.0
+G5 rand       10/10      0 |      4      4    0.57   0.57   0.59    30    48    -15 |   nan    nan  main:plan=0.7,plan_jerk=0.8
+G5 rand       10/10      0 |     11     11    0.58   0.58   0.60    20    37     -9 |   nan    nan  main:plan=0.7,plan_jerk=1.0
+G5 rand       10/10      0 |      7      7    0.58   0.58   0.60    20    38    -11 |   nan    nan  main:plan=0.55,plan_jerk=1.0
+G5 tennis     10/10      0 |      3      3    0.58   0.58   0.59    27    42    -13 |   nan    nan  main:plan=0.7,plan_jerk=0.8
+G5 tennis     10/10      0 |     11     11    0.58   0.58   0.59    18    30     -9 |   nan    nan  main:plan=0.7,plan_jerk=1.0
+G5 tennis     10/10      0 |      9      9    0.58   0.58   0.60    18    33    -10 |   nan    nan  main:plan=0.55,plan_jerk=1.0
+G6 rand       10/10      0 |     15     14    0.23   0.23   0.39   134   186     -2 |   nan    nan  main:plan=0.7,plan_jerk=0.8
+G6 rand       10/10      0 |      9      8    0.13   0.13   0.41   135   182    -12 |   nan    nan  main:plan=0.7,plan_jerk=1.0
+G6 rand       10/10      0 |      3      2    0.09   0.14   0.40   123   182    -24 |   nan    nan  main:plan=0.55,plan_jerk=1.0
+G6 tennis      7/10      3 |      9      7    0.10   0.11   0.39   141   187    -11 |   nan    nan  main:plan=0.7,plan_jerk=1.0
+G6 tennis     10/10      0 |     13     11    0.37   0.39   0.42   127   190     -6 |   nan    nan  main:plan=0.7,plan_jerk=0.8
+G6 tennis     10/10      0 |      4      3    0.18   0.23   0.42   132   184    -17 |   nan    nan  main:plan=0.55,plan_jerk=1.0
