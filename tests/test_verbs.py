@@ -87,7 +87,6 @@ DELIBERATE = {
             ("cal", "history"),
             ("cal", "diff"),
             ("cal", "job"),
-            ("cal", "next"),
             ("cal", "wiring"),
             ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/espaux.py)

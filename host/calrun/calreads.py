@@ -8,14 +8,12 @@ from __future__ import annotations
 
 import json
 import time
-from concurrent.futures import Future
 from pathlib import Path
 
 from host.cal import calib as _calib
 from host.cal import calhist, imucal, imuid
-from host.cal.bringup_steps import BY_ID, PRODUCES, STEPS, next_info, step_list
+from host.cal.bringup_steps import BY_ID, PRODUCES, STEPS
 from host.cal.calstore import CalStore
-from host.cal.calfile import CalFile
 from host.link import calmodel as _calmodel
 from host.rules.applied import APPLY_NEXT
 
@@ -180,15 +178,6 @@ def diff(a: int, b: int) -> dict:
     return {"from": a, "to": b, "changed": _changed(was, now)}
 
 
-def next_step(whole: bool = False) -> object:
-    """cal.next: the bring-up's next step (host/cal/bringup_steps.next_info), or with `whole` the whole list (step_list: the page's
-    runbook reads it). Over the file the host reads, as the bring-up reads it (its own view; the kind is the file's). A file that is not a
-    bring-up calibration is a refusal."""
-    doc = store().read() or {}
-    f = CalFile(_calib.default_path(), kind=doc.get("kind", "real"))
-    return step_list(f) if whole else next_info(f)
-
-
 def job() -> object:
     """cal.job: the current calibration job (host/calrun/caljobs.py: its own module)."""
     from host.calrun import caljobs  # lazy: defers aiohttp/numba
@@ -202,8 +191,6 @@ def read(msg: dict, kind: str | None = None) -> object:
     action = msg.get("action")
     if action == "status":
         return status(kind)
-    if action == "next":
-        return next_step(whole=msg.get("all") is True)
     if action == "history":
         return history(int(msg.get("limit", 50)), msg.get("key"))
     if action == "diff":
@@ -225,18 +212,3 @@ def answer(live, page, msg: dict, data: object) -> None:
             "data": jsonable(data),
         }
     )
-
-
-def answer_later(live, page, msg: dict, pending: Future) -> None:
-    """`answer` of a verb whose work runs elsewhere (a tape read in the run-files child): the reply, or the refusal with why, once `pending`
-    is done. The callback runs on the worker's reader thread and only sends."""
-
-    def done(f: Future) -> None:
-        try:
-            data = f.result()
-        except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told (worded as the command loop words one)
-            live.tell_refused(page, msg, str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}")
-            return
-        answer(live, page, msg, data)
-
-    pending.add_done_callback(done)

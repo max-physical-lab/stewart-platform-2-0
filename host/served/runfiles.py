@@ -11,7 +11,6 @@ import os
 import threading
 import time
 from collections.abc import Sequence
-from concurrent.futures import Future
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -56,13 +55,8 @@ def close_runfiles() -> None:
         w.close()
 
 
-def collect_tape(tape: str, dest: str, holds: bool) -> Future:
-    """host/calrun/calmarks.py collect in the run-files child: it reads a tape whole, so not on the hub (#872)."""
-    return runfiles_worker().call("collect", tape, dest, holds)
-
-
 class RunFiles:
-    """The run-files child's state (host/base/worker.py): the methods a save, a replay-list remake and a calibration collect call."""
+    """The run-files child's state (host/base/worker.py): the methods a save and a replay-list remake call."""
 
     uncancellable = frozenset(
         {"make", "reindex"}
@@ -89,12 +83,6 @@ class RunFiles:
         from host.served.tape_export import reindex  # lazy: its IK and FK load in the child
 
         reindex(Path(out))
-
-    def collect(self, call, tape: str, dest: str, holds: bool) -> dict[str, str]:
-        """A finished recording's tape made the analyser's file (host/calrun/calmarks.py collect)."""
-        from host.calrun import calmarks  # lazy: its routine store loads in the child
-
-        return calmarks.collect(tape, dest, holds)
 
 
 def save_soon(live, rec: ServedRecording, ended: str) -> None:
