@@ -169,7 +169,7 @@ bool imu_poll(uint32_t now_us, char *out, size_t cap) {
     int16_t v[7];
     int64_t at;
     bool ok = read7(v, &at, out, cap);  // (a failed read counts toward the window: its `imu none` line goes at the window's rate, not the read's)
-    bool was_bad = win.bad;
+    if (!ok && !win.bad) snprintf(none_line, sizeof none_line, "%s", out);  // (the window's first failure: its line is the one sent when the window fills, this read included)
     if (imuwin_read(&win, ok ? v : NULL, at, avg_n)) {
         if (win.bad) snprintf(out, cap, "%s", none_line);
         else {
@@ -179,7 +179,6 @@ bool imu_poll(uint32_t now_us, char *out, size_t cap) {
         imuwin_reset(&win);
         return true;
     }
-    if (!ok && !was_bad) snprintf(none_line, sizeof none_line, "%s", out);
     return false;
 }
 
