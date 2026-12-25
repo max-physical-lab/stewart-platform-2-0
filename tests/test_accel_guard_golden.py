@@ -1,6 +1,6 @@
-"""host/safety/accel.py AccelGuard against the shared golden vectors (tests/fixtures/accel_guard_vectors.json), which
-rtcore/crates/sp2-core/tests/accel_golden.rs drives through the Rust guard: the two implementations must read every
-sequence the same way (ok, or the same leg tripping at the same acceleration)."""
+"""host/safety/accel.py guard_readings against the shared golden vectors (tests/fixtures/accel_guard_vectors.json), which
+rtcore/crates/sp2-core/tests/accel_golden.rs drives through the daemon's guard: both must read every sequence the same way
+(within the cap, or the same leg over it at the same acceleration)."""
 
 import json
 from pathlib import Path
@@ -8,22 +8,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.safety.accel import AccelGuard, GuardTrip
+from host.safety.accel import A_LIM, guard_readings
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "accel_guard_vectors.json").read_text())
 
 
 @pytest.mark.parametrize("case", GOLD["cases"], ids=lambda c: c["name"])
 def test_accel_guard_matches_the_shared_vectors(case):
-    guard = AccelGuard()
-    assert len(case["pushes"]) == len(case["expect"])
-    for (t, q_deg), want in zip(case["pushes"], case["expect"], strict=True):
-        if want == "ok":
-            guard.push(t, np.radians(np.array(q_deg, float)))  # no GuardTrip
-        else:
-            with pytest.raises(GuardTrip):
-                guard.push(t, np.radians(np.array(q_deg, float)))
-            trip = want["trip"]
-            assert guard.a is not None
-            assert int(np.argmax(guard.a)) == trip["leg"]
-            assert guard.a[trip["leg"]] == pytest.approx(trip["accel_deg_s2"], rel=1e-9)
+    pushes, want = case["pushes"], case["expect"][-1]
+    assert len(pushes) == len(case["expect"]) and set(map(str, case["expect"][:-1])) == {"ok"}
+    rows = [
+        p for k, p in enumerate(pushes) if k == 0 or p[0] > pushes[k - 1][0]
+    ]  # (no reading where time does not advance)
+    _, a = guard_readings([t for t, _ in rows], np.radians([q for _, q in rows]))
+    assert (a if want == "ok" else a[:-1]).max(initial=0.0) <= A_LIM
+    if want != "ok":
+        trip = want["trip"]
+        assert a[-1].max() > A_LIM and int(np.argmax(a[-1])) == trip["leg"]
+        assert a[-1][trip["leg"]] == pytest.approx(trip["accel_deg_s2"], rel=1e-9)

@@ -1,6 +1,6 @@
-"""The crank acceleration a real run is held to (deg/s²): ONE rule (`A_LIM`, `within`) and every reading of it — the admission
-checks (min-jerk, cosine, sampled paths), the certification of a pose path at the host tick, the runtime guard (AccelGuard) and the
-stream filter's trim (CrankCap). Above the cap a path is refused or the host stops; nothing is smoothed.
+"""The crank acceleration a real run is held to (deg/s²): ONE rule (`A_LIM`) and every reading of it — the admission
+checks (sampled paths), the certification of a pose path at the host tick, the evals' measure of a commanded path (`guard_readings`) and the
+stream filter's trim (CrankCap). Above the cap a path is refused; the runtime guard is the daemon's (rtcore sp2-core safety/accel.rs `AccelGuard`).
 
 The cap protects the transmission: the crank clamp slips stochastically from 6,000 deg/s² (camera-judged; the encoder sits upstream
 of the belt and cannot see a slip), 5,000 ran clean, and the user's cap sits at the clean level. The motor's own bound is far above it.
@@ -35,9 +35,6 @@ A_PLAN = (
 # deg/s (74.3): the fastest the daemon lets a balance turn a crank (rtcore tag_grid.rs V_G). A crank 2° on in the longest frame, 25 ms, is a jump to the
 # daemon's guard (JUMP_PER_TICK_RAD, FILTER_DT_MAX_S), and the trim and the source switch may turn it at 0.05 rad/s each (RAMP) on top of the balance.
 V_BALANCE = 2.0 / 0.025 - 2 * math.degrees(0.05)
-MIN_JERK_PEAK = (
-    10 / 3**0.5
-)  # |u''| max over τ ∈ [0, 1] of the min-jerk profile u = 10τ³ − 15τ⁴ + 6τ⁵ (at τ = ½ ± 1/(2√3))
 CAP_ITERS = 20  # CrankCap's bisection steps on λ (lo is always the feasible end: fewer steps only leave 2⁻²⁰ of the change unused)
 
 
@@ -65,19 +62,9 @@ class Plan(Protocol):
     def __call__(self, t: float) -> NDArray[np.float64]: ...
 
 
-def within(acc: float) -> bool:
-    """True when an acceleration (deg/s²) is at most the cap (the runtime guard's reading: plan + trim; 1e-9 relative)."""
-    return acc <= A_LIM * (1 + 1e-9)
-
-
 def plannable(acc: float) -> bool:
     """True when a planned acceleration (deg/s²) leaves the trim its share: at most A_PLAN (1e-9 relative: a plan made at it runs)."""
     return acc <= A_PLAN * (1 + 1e-9)
-
-
-def cosine_peak_accel(far: float, dur: float, cycles: float) -> float:
-    """The peak acceleration (deg/s²) of a cosine move θ = far/2·(1 − cos(2π·cycles·t/dur)): cycles ½ (an arrive), 1 (a roundtrip)."""
-    return far / 2 * (2 * math.pi * cycles / dur) ** 2
 
 
 def peak_accel(theta_deg: ArrayLike, dt: float, rest: bool = True) -> tuple[float, int, int]:
@@ -140,7 +127,7 @@ def guard_reading(
 
 
 def guard_readings(t: ArrayLike, q_rad: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """A recorded commanded crank path (t s, q rad per tick, (n, 6)) read as AccelGuard reads it, tick by tick from the first: (|velocity|
+    """A recorded commanded crank path (t s, q rad per tick, (n, 6)) read as the daemon's AccelGuard reads it, tick by tick from the first: (|velocity|
     per step (n−1, 6) deg/s, the guard's reading per tick from the third (n−2, 6) deg/s², `guard_reading` on uneven ticks). The evals'
     measure of a mode's command (evals/scenarios.py metrics). On the simulated clock's ticks: a real run's jittered ticks read its
     steps over other Δt, and its guard starts over at a rebase or drive-off (host/served/rtrun.py), which a recording does not."""
@@ -151,49 +138,6 @@ def guard_readings(t: ArrayLike, q_rad: ArrayLike) -> tuple[NDArray[np.float64],
     v = np.diff(q, axis=0) / dt[:, None]
     a = np.abs(v[1:] - v[:-1]) / ((dt[1:] + dt[:-1]) / 2)[:, None]
     return np.abs(v), a
-
-
-class GuardTrip(RuntimeError):
-    """A runtime guard's trip (this cap, or the relabel check of host/safety/lastpose.py): the drives are told stop and the session faults, the hub serves on
-    (the live trip is the daemon's, seen as telemetry in host/served/rtrun.py `on_telemetry`; the user 2026-12-07). Not the host's death: that is any other exception of the tick (`_died`)."""
-
-
-class AccelGuard:
-    """The host's copy of the daemon's runtime detector (rtcore sp2-core safety/accel.rs `AccelGuard`, read the same way): the commanded crank of each tick. The first two commanded ticks after the drives come on set the
-    velocity reference (the enable gap is a position step, bounded by the tick's jump check); from the third the guard reading is held
-    to the cap. `push` raises GuardTrip past it: the drives are stopped, the trip logged and shown, the host lives."""
-
-    def __init__(self) -> None:
-        self.reset()
-
-    def reset(self) -> None:
-        self.n: int = 0
-        self.prev_t: float = 0.0
-        self.prev_q: NDArray[np.float64] = np.zeros(6)
-        self.prev_v: NDArray[np.float64] = np.zeros(6)
-        self.prev_dt: float = 0.0
-        self.a: NDArray[np.float64] | None = (
-            None  # the last push's reading per leg (deg/s²; None: no reading yet), with its step:
-        )
-        self.dq: NDArray[np.float64] = np.zeros(6)  # (deg) over dt after dt_prev (s): the step behind the last reading
-        self.dt = self.dt_prev = 0.0
-
-    def push(self, t: float, q_rad: ArrayLike) -> None:
-        q = np.degrees(np.asarray(q_rad, float))
-        self.a = None
-        if self.n >= 1 and t > self.prev_t:
-            dt = t - self.prev_t
-            if self.n >= 2:
-                a = self.a = guard_reading(q - self.prev_q, dt, self.prev_v, self.prev_dt)
-                self.dq, self.dt, self.dt_prev = q - self.prev_q, dt, self.prev_dt
-                leg = int(np.argmax(a))
-                if not within(float(a[leg])):
-                    raise GuardTrip(
-                        f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > {A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped"
-                    )
-            self.prev_v, self.prev_dt = (q - self.prev_q) / dt, dt
-        self.n += 1
-        self.prev_t, self.prev_q = t, q
 
 
 class CrankCap:

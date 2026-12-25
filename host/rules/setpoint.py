@@ -53,7 +53,7 @@ OMEGA = (
     streamband.OMEGA
 )  # rad/s: the default bandwidth (host/rules/streamband.py: its derivation, the range a client may set)
 # s: the longest gap a tick integrates. A stalled tick is integrated in substeps (at) up to this: the filter's time stays the tick's, so the
-# commanded crank's velocity is the one the runtime guard reads (host/safety/accel.py AccelGuard). Held to 10 ms, a tick 15 ms late while
+# commanded crank's velocity is the one the runtime guard reads (rtcore sp2-core safety/accel.rs AccelGuard). Held to 10 ms, a tick 15 ms late while
 # streaming read as a velocity jump the guard stopped the host on: 5,064-5,826 deg/s² at ωn 50 (#393). Past 250 ms of silence the G474
 # holds by itself (firmware/g474/core/fw_cfg.h FW_USB_QUIET): the stream is over there anyway.
 MAX_DT = 0.25

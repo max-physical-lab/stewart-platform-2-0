@@ -1,5 +1,5 @@
 {
- "about": "AccelGuard golden vectors shared by host/safety/accel.py (tests/test_accel_guard_golden.py) and rtcore sp2-core safety/accel.rs (rtcore/crates/sp2-core/tests/accel_golden.rs). pushes: [t s, q deg per leg]; expect per push: ok, or trip {leg, accel_deg_s2} as the last push.",
+ "about": "AccelGuard golden vectors shared by host/safety/accel.py guard_readings (tests/test_accel_guard_golden.py) and rtcore sp2-core safety/accel.rs (rtcore/crates/sp2-core/tests/accel_golden.rs). pushes: [t s, q deg per leg]; expect per push: ok, or trip {leg, accel_deg_s2} as the last push.",
  "cases": [
   {
    "name": "clean_constant_acceleration",
