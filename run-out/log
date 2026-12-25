@@ -1,0 +1,42 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S20 1 failed, 129 passed, 2 warnings in 11.85s
+LOGgrep _ test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs __
+LOGgrep tests/test_enable_admission_epoch.py:47: in test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+LOGgrep E   AssertionError: an enable admitted before a Stop ran: ['stop applied', 'enable']
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+LOGgrep FAILED tests/test_enable_admission_epoch.py::test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+== S21 1 failed, 129 passed, 2 warnings in 12.09s
+LOGgrep _ test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs __
+LOGgrep tests/test_enable_admission_epoch.py:47: in test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+LOGgrep E   AssertionError: an enable admitted before a Stop ran: ['stop applied', 'enable']
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+LOGgrep FAILED tests/test_enable_admission_epoch.py::test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+== S22 1 failed, 129 passed, 2 warnings in 11.83s
+LOGgrep _ test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs __
+LOGgrep tests/test_enable_admission_epoch.py:47: in test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+LOGgrep E   AssertionError: an enable admitted before a Stop ran: ['stop applied', 'enable']
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+LOGgrep FAILED tests/test_enable_admission_epoch.py::test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+test_an_enable_admitted_before_a_stop_is_refused_at_its_turn_and_never_runs
+== S24 42 failed, 88 passed, 2 warnings in 11.96s
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+LOGgrep E   Failed: DID NOT RAISE ValueError
+LOGgrep     with pytest.raises(ValueError, match=f"not run: {why}"):
+test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench 
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the benc
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the ben
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]
+test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the ben
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-at its last certification]
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[script-while the daemon is made rea
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-at its last certification]
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[move-while the daemon is made ready
+test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install[stream-at its last certification]
