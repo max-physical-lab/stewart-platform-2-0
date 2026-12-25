@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+/home/user/stewart-platform-2-0/probes/table.py:41: RuntimeWarning: All-NaN slice encountered
+  print(f"{name:7} {d} mm held {h:3.1f} s n{len(x)}: rail {sum(r[1] for r in x)} past max {max(r[2] for r in x):4.0f} median {np.median([r[2] for r in x]):4.0f} | tilt {np.median([r[3] for r in x]):5.0f}/{max(r[3] for r in x):5.0f} drag {np.nanmedian([r[4] for r in x]):4.0f}/{np.nanmax([r[4] for r in x]):4.0f} | not within 10 mm after 7 s {sum(r[6] is None for r in x)}", flush=True)
+/home/user/stewart-platform-2-0/probes/table.py:41: RuntimeWarning: All-NaN axis encountered
+  print(f"{name:7} {d} mm held {h:3.1f} s n{len(x)}: rail {sum(r[1] for r in x)} past max {max(r[2] for r in x):4.0f} median {np.median([r[2] for r in x]):4.0f} | tilt {np.median([r[3] for r in x]):5.0f}/{max(r[3] for r in x):5.0f} drag {np.nanmedian([r[4] for r in x]):4.0f}/{np.nanmax([r[4] for r in x]):4.0f} | not within 10 mm after 7 s {sum(r[6] is None for r in x)}", flush=True)
+tennis  30 mm held 0.1 s n48: rail 0 past max   30 median    9 | tilt  1248/ 1415 drag  nan/ nan | not within 10 mm after 7 s 0
+tennis  30 mm held 0.3 s n48: rail 0 past max   31 median   11 | tilt   937/ 1013 drag  nan/ nan | not within 10 mm after 7 s 0
+tennis  30 mm held 0.6 s n48: rail 0 past max   31 median   13 | tilt   925/ 1010 drag  nan/ nan | not within 10 mm after 7 s 0
+tennis  30 mm held 1.5 s n48: rail 0 past max   32 median   13 | tilt   927/ 1008 drag  nan/ nan | not within 10 mm after 7 s 2
+tennis  30 mm held 3.0 s n48: rail 0 past max   32 median   13 | tilt   930/ 1009 drag  nan/ nan | not within 10 mm after 7 s 1
+tennis  60 mm held 0.1 s n48: rail 0 past max   48 median   19 | tilt  1677/ 1745 drag  nan/ nan | not within 10 mm after 7 s 0
+tennis  60 mm held 0.3 s n48: rail 0 past max   57 median   22 | tilt  1336/ 1394 drag  nan/ nan | not within 10 mm after 7 s 0
+tennis  60 mm held 0.6 s n48: rail 0 past max   58 median   23 | tilt  1312/ 1375 drag  nan/ nan | not within 10 mm after 7 s 0
+tennis  60 mm held 1.5 s n48: rail 0 past max   61 median   23 | tilt  1311/ 1382 drag  nan/ nan | not within 10 mm after 7 s 0
+tennis  60 mm held 3.0 s n48: rail 0 past max   57 median   22 | tilt  1313/ 1374 drag  nan/ nan | not within 10 mm after 7 s 0
+low     30 mm held 0.1 s n24: rail 0 past max   19 median   17 | tilt  1273/ 1428 drag  nan/ nan | not within 10 mm after 7 s 0
+low     30 mm held 0.3 s n24: rail 0 past max   42 median   20 | tilt   940/ 1037 drag  nan/ nan | not within 10 mm after 7 s 0
+low     30 mm held 0.6 s n24: rail 0 past max   43 median   21 | tilt   934/ 1036 drag  nan/ nan | not within 10 mm after 7 s 0
+low     30 mm held 1.5 s n24: rail 0 past max   43 median   21 | tilt   933/ 1033 drag  nan/ nan | not within 10 mm after 7 s 0
+low     30 mm held 3.0 s n24: rail 0 past max   42 median   21 | tilt   932/ 1033 drag  nan/ nan | not within 10 mm after 7 s 0
+low     60 mm held 0.1 s n24: rail 0 past max   66 median   33 | tilt  1684/ 1794 drag  nan/ nan | not within 10 mm after 7 s 0
+low     60 mm held 0.3 s n24: rail 0 past max   76 median   37 | tilt  1340/ 1425 drag  nan/ nan | not within 10 mm after 7 s 0
+low     60 mm held 0.6 s n24: rail 0 past max   77 median   39 | tilt  1314/ 1398 drag  nan/ nan | not within 10 mm after 7 s 0
+low     60 mm held 1.5 s n24: rail 0 past max   79 median   39 | tilt  1314/ 1400 drag  nan/ nan | not within 10 mm after 7 s 0
+low     60 mm held 3.0 s n24: rail 0 past max   78 median   38 | tilt  1318/ 1394 drag  nan/ nan | not within 10 mm after 7 s 0
+/home/user/stewart-platform-2-0/probes/table.py:43: RuntimeWarning: All-NaN slice encountered
+  print(f"rolls out n{len(x)}: true drag {np.nanmedian([r[2] for r in x]):.0f}, said {np.nanmedian([r[4] for r in x]):.0f} (p10 {np.nanpercentile([r[4] for r in x], 10):.0f} p90 {np.nanpercentile([r[4] for r in x], 90):.0f}); called 60 mm away: within 10 mm {sum(r[6] is not None for r in x)}/{len(x)}, in s p50 {np.median([r[6] for r in x if r[6] is not None]):.2f} p90 {q([r[6] for r in x if r[6] is not None], 90):.2f}, off at the end {np.median([r[5] for r in x]):.1f}")
+/home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/numpy/lib/_nanfunctions_impl.py:1396: RuntimeWarning: All-NaN slice encountered
+  return _nanquantile_unchecked(
+rolls out n32: true drag 128, said nan (p10 nan p90 nan); called 60 mm away: within 10 mm 32/32, in s p50 0.68 p90 1.38, off at the end 4.3
