@@ -1,0 +1,68 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F..                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile[True] _
+
+s = <host.served.realsession.Session object at 0x7fa169382510>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-198/test_an_origin_whose_answer_wa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa169513490>
+took = True
+
+    @pytest.mark.parametrize("took", [True, False])
+    def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(s, tmp_path, monkeypatch, took):
+        """The ORIGIN's answer never comes (took: the board carried it out, its answer was lost on the way back; not took: it never
+        landed): the journal stays open naming the new config, Enable is held, the file is unchanged — and reconcile at the next open
+        settles it by what the board reports (committed when it holds the new frame, aborted when it holds the file's)."""
+        from host.calrun import reconcile
+        from host.rtclient.conn import RtRpcRefused
+    
+        path = tmp_path / "cal.json"
+        monkeypatch.setenv("SP2_CALIBRATION", str(path))
+        wait_booted(s)
+        seed_cal(s.calib, path)  # rev 1: the file the operation starts from
+        file_calib = C.load(path)
+        truth = s.machine.status().q.copy() + np.array([1, 0, 0, 0, 0, 0]) * TURN
+        client = s.machine.client
+        real_rpc = client.rpc
+    
+        def lost_answer(cmd, params=None, timeout_s=2.0):
+            if cmd != "origin":
+                return real_rpc(cmd, params, timeout_s=timeout_s)
+            if took:
+                real_rpc(cmd, params, timeout_s=timeout_s)  # the board carried it out; its answer back is the one lost
+            raise RtRpcRefused("reply timeout")
+    
+        monkeypatch.setattr(client, "rpc", lost_answer)
+        with pytest.raises(LinkError, match="reply timeout"):
+            rezero.rezero(s, truth, [0])
+        doc = CalStore(path).read()
+        assert doc["pending"]["state"] == "unknown" and "last_abort" not in doc  # the journal stayed open
+        assert "outcome unknown" in (s.machine.hold_enable or "")
+        assert C.load(path).turns == file_calib.turns  # the file took nothing
+        if took:  # the newest STATUS naming the new config reaches the host before reconcile judges by it
+            pend = doc["pending"]
+            new_crc = replace(file_calib, turns=tuple(pend["new"]["turns"]), zero=tuple(pend["new"]["zero"])).config().crc
+            deadline = time.monotonic() + 3.0
+            while time.monotonic() < deadline and (s.machine.msg is None or s.machine.msg.cfg != new_crc):
+                time.sleep(0.05)
+>           assert s.machine.msg is not None and s.machine.msg.cfg == new_crc, s.machine.msg
+E           AssertionError: StatusMsg(seq=2784, status=Status(t=array([8.989978, 8.991065, 8.982023, 8.984574, 8.986676, 8.987021]), q=array([-0.1... 'off'), fault=None, clearable=False, now=8.9926, off=nan, back=()), fw=49374, cfg=3127037414, tgt=2784, ack=0, qok=63)
+E           assert (StatusMsg(seq=2784, status=Status(t=array([8.989978, 8.991065, 8.982023, 8.984574, 8.986676, 8.987021]), q=array([-0.1... 'off'), fault=None, clearable=False, now=8.9926, off=nan, back=()), fw=49374, cfg=3127037414, tgt=2784, ack=0, qok=63) is not None and 3127037414 == 3362140859)
+E            +  where StatusMsg(seq=2784, status=Status(t=array([8.989978, 8.991065, 8.982023, 8.984574, 8.986676, 8.987021]), q=array([-0.1... 'off'), fault=None, clearable=False, now=8.9926, off=nan, back=()), fw=49374, cfg=3127037414, tgt=2784, ack=0, qok=63) = <host.rtclient.machine.RtMachine object at 0x7fa169381be0>.msg
+E            +    where <host.rtclient.machine.RtMachine object at 0x7fa169381be0> = <host.served.realsession.Session object at 0x7fa169382510>.machine
+E            +  and   3127037414 = StatusMsg(seq=2784, status=Status(t=array([8.989978, 8.991065, 8.982023, 8.984574, 8.986676, 8.987021]), q=array([-0.1... 'off'), fault=None, clearable=False, now=8.9926, off=nan, back=()), fw=49374, cfg=3127037414, tgt=2784, ack=0, qok=63).cfg
+E            +    where StatusMsg(seq=2784, status=Status(t=array([8.989978, 8.991065, 8.982023, 8.984574, 8.986676, 8.987021]), q=array([-0.1... 'off'), fault=None, clearable=False, now=8.9926, off=nan, back=()), fw=49374, cfg=3127037414, tgt=2784, ack=0, qok=63) = <host.rtclient.machine.RtMachine object at 0x7fa169381be0>.msg
+E            +      where <host.rtclient.machine.RtMachine object at 0x7fa169381be0> = <host.served.realsession.Session object at 0x7fa169382510>.machine
+
+tests/test_rezero.py:281: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T08:58:30.381+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+=========================== short test summary info ============================
+FAILED tests/test_rezero.py::test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile[True]
+1 failed, 2 passed, 20 deselected in 7.77s
