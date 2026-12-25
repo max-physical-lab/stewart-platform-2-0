@@ -3,10 +3,12 @@ fake served machine with a clock of the test's own (the whole way on the emulate
 
 import json
 import threading
+from contextlib import contextmanager
 from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
 from host.base.refused import (
@@ -41,7 +43,7 @@ class Fake:
 
     def __init__(self, monkeypatch, kind: str = "real"):
         self.t, self.parked, self.held_still = 100.0, [], []
-        self.admitted: list = []  # the Stop count each park was started under
+        self.admitted: list = []  # the Stop count each park was admitted at
         self.answers: list = []  # what its pages were sent
         monkeypatch.setattr(idlepark.time, "monotonic", lambda: self.t)
         monkeypatch.setattr(realpark, "start", self.start)
@@ -55,7 +57,7 @@ class Fake:
         self.live = NS(
             spec=NS(kind=kind),
             planning=None,
-            recal=NS(running=False),
+            recal=NS(busy=False),
             trials=NS(trial=None),
             recs=NS(recording=None),
             stops=NS(epoch=0),
@@ -66,12 +68,24 @@ class Fake:
             hold_after=lambda end, why, session=None: self.held_still.append(why),
             end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
             snapshot=lambda: (self.s, None),
+            under=self.under,
         )
         self.restart()
 
-    def start(self, live, page, msg, epoch=None) -> None:
+    def start(self, live, page, msg) -> None:
         self.parked.append((page, msg))
-        self.admitted.append(epoch)
+
+    @contextmanager
+    def under(self, work):
+        self.admitted.append(work.epoch)
+        yield
+
+    def claim(self, page: int, **query: str) -> None:
+        """`page` connects with this query (?hold=<id>, as a job's clients do) and claims the machine."""
+        request = NS(app={ALLOW: NS(own=lambda request: True)}, query=query)
+        leasing.on_page(self.live.lease)(page, request)
+        leasing.admit_claim(self.live, {"type": "claim"}, page)
+        self.live.lease.hand(page)
 
     def hold_locked(self, why, stopped, session=None, label="idle", spec=None) -> None:
         self.s.host.mode = Hold.__new__(Hold)
@@ -101,7 +115,7 @@ def test_a_hold_left_alone_parks_once_after_the_default_wait(monkeypatch):
     assert f.after(1) == [(None, {})]
 
 
-def test_a_park_is_started_under_the_stop_count_it_was_decided_at(monkeypatch):
+def test_a_park_is_admitted_at_the_stop_count_it_was_decided_at(monkeypatch):
     """A Stop between the decision and the thread that starts the park: started under the count of that later moment, the park read the Stop as
     one before it, and the plate moved by itself after a Stop."""
     f = Fake(monkeypatch)
@@ -115,7 +129,7 @@ def test_a_park_is_started_under_the_stop_count_it_was_decided_at(monkeypatch):
     assert f.admitted == [0] and f.live.stops.epoch == 1
 
 
-def test_park_after_sets_this_waits_length_and_a_motion_starts_the_default_anew(monkeypatch):
+def test_park_after_sets_the_waits_length_until_the_machine_is_parked(monkeypatch):
     f = Fake(monkeypatch)
     f.idle.watch()
     f.t += idlepark.PARK_AFTER - 1
@@ -123,15 +137,16 @@ def test_park_after_sets_this_waits_length_and_a_motion_starts_the_default_anew(
     assert f.after(3599) == []
     f.s.host.mode = object()  # a motion
     f.idle.watch()
-    assert f.idle.view(f.s) is None
     f.s.host.mode = Hold.__new__(Hold)
-    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert f.after(3599) == [] and len(f.after(1)) == 1
+    assert f.after(idlepark.PARK_AFTER - 1) == f.parked[:1] and len(f.after(1)) == 2
 
 
 def test_after_said_while_something_runs_is_the_next_waits(monkeypatch):
+    """#1977: said before the watchdog's pass had seen the motion, it was dropped with the wait that the motion ended."""
     f = Fake(monkeypatch)
-    f.live.trials.trial = object()
     f.idle.watch()
+    f.live.trials.trial = object()
     f.idle.say(5)
     assert f.after(60) == [] and f.idle.view(f.s) == {"after_s": 5}
     f.live.trials.trial = None
@@ -193,25 +208,30 @@ def test_nothing_parks_while_the_bench_is_held(monkeypatch):
     holding.take(
         holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9
     )  # (the test's clock jumps hours: the holder renews)
+    leasing.watch_hold(f.live)
     f.idle.say(1)
+    f.claim(4, hold="h1")  # the holder's next connection: what the one before said stands
     assert f.after(idlepark.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h1")
+    leasing.watch_hold(f.live)
     assert len(f.after(1)) == 1
 
 
 def test_nothing_parks_while_a_recalibration_runs_and_the_wait_starts_when_it_ends(monkeypatch):
     f = Fake(monkeypatch)
-    f.live.recal.running = True
+    f.live.recal.busy = True
     assert f.after(idlepark.PARK_AFTER * 2) == []
-    f.live.recal.running = False
+    f.live.recal.busy = False
     assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
 
 
-def test_nothing_parks_while_a_page_leads_and_the_wait_starts_when_it_stops(monkeypatch):
+def test_nothing_parks_while_a_page_leads_and_the_whole_wait_starts_when_it_stops(monkeypatch):
+    """#1966: the 5 s that the page before had asked for parked the machine under this one."""
     f = Fake(monkeypatch)
     f.idle.watch()
+    f.idle.say(5)
     f.t += idlepark.PARK_AFTER * 2
-    f.live.lease.hand(3)  # just heard from
+    f.claim(3)
     f.idle.watch()
     assert f.parked == [] and "page #3" in f.said()["waits_for"]
     f.t += LEASE + 1  # silent: its lease lapsed
@@ -221,7 +241,7 @@ def test_nothing_parks_while_a_page_leads_and_the_wait_starts_when_it_stops(monk
 def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
     f = Fake(monkeypatch)
 
-    def refused(live, page, msg, epoch=None):
+    def refused(live, page, msg):
         holding.take(holding.record_path(), "h1", "me", "just now")
         raise ValueError("not run")
 
@@ -257,7 +277,7 @@ def test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_w
     """#1912: pinned for good, the machine stayed powered with nobody at it."""
     f = Fake(monkeypatch)
 
-    def refused(live, page, msg, epoch=None):
+    def refused(live, page, msg):
         raise refusal
 
     monkeypatch.setattr(realpark, "start", refused)
@@ -279,9 +299,9 @@ def test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_p
     another wait, the plate moved by itself after a Stop."""
     f = Fake(monkeypatch)
 
-    def stopped_then_refused(live, page, msg, epoch=None):
+    def stopped_then_refused(live, page, msg):
         live.stops.epoch += 1
-        live.planning = certify.Watch({"kind": "move"})
+        live.planning = certify.Watch(certify.Work(live.stops), {"kind": "move"})
         if taken:
             holding.take(holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9)
         f.idle.watch()
@@ -307,7 +327,7 @@ def test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_p
 def test_a_park_refused_for_what_a_person_must_change_is_pinned_and_says_why(monkeypatch, refusal):
     f = Fake(monkeypatch)
 
-    def refused(live, page, msg, epoch=None):
+    def refused(live, page, msg):
         raise refusal
 
     monkeypatch.setattr(realpark, "start", refused)
@@ -497,7 +517,6 @@ def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(m
     f.idle.watch()
     assert f.idle.pinned is None and "held by agent1" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h2")  # (its keeper lets go on purpose: hold.release)
-    leasing.let_go(f.live.lease, "h2")
     leasing.watch_hold(f.live)
     f.idle.say(20)
     assert f.after(19) == [] and len(f.after(1)) == 1
@@ -514,7 +533,6 @@ def test_a_wind_down_said_under_a_hold_waits_until_the_end_of_that_hold_is_judge
     f.idle.say(0)
     if let_go:
         holding.release(holding.record_path(), "h1")
-        leasing.let_go(f.live.lease, "h1")
     else:
         holding.take(holding.record_path(), "h1", "agent1", "a job", now=holding.clock() - 100)
     f.idle.watch()
@@ -532,7 +550,6 @@ def test_a_move_the_let_go_hold_ends_keeps_that_as_its_reason(monkeypatch):
     leasing.watch_hold(f.live)
     assert go.cut is None and f.held_still == []
     holding.release(holding.record_path(), "h1")
-    leasing.let_go(f.live.lease, "h1")
     leasing.watch_hold(f.live)
     assert f.held_still == [None] and go.cut == "the hold on the bench was let go"
 

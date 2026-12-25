@@ -7,8 +7,6 @@ refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."
 
 from __future__ import annotations
 
-import threading
-import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -189,7 +187,7 @@ def start(live, page, msg: dict) -> None:
         else None
     )  # (a bad or taken name is refused here, before the machine moves)
     s = live.session
-    watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
+    watch = certify.Watch(live.work, {"kind": "balance", "name": p.request.mode, "mode": "balance"})
     with certify.certifying(live, watch):
         s.require_on(settle=True, still=watch)
         if (why := zerogate.drive_gate(live)) is not None:
@@ -216,7 +214,6 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
     level_why = (
         modectx.level_why()
     )  # (every read of the calibration file is before the install: after it nothing may fail, #867)
-    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this trial: checked again under the lock, before anything is installed)
     rig = s.ready()[
         0
     ].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
@@ -245,7 +242,7 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
     # one section: the check, the install and the trial's bookkeeping (no Stop lands between them); the automatic recording, if on, gives
     # its tap to the trial's and is saved once the lock is let go (host/served/realsessionrec.py handover)
     with realsessionrec.handover(live, s) as given, s.runner.lock:
-        live.check_install(s, page, since, epoch, watch)
+        live.check_install(s, page, watch.work, since)
         if (why := zerogate.drive_gate(live, installing=True)) is not None:
             raise ValueError(f"not run: {why}")
         if p.request.at is not None:
@@ -261,7 +258,7 @@ def _start(live, page, p, rec, snap, ctx, hold, watch) -> None:
         s.host.mode = mode
         try:
             realsessionrec.yield_auto(live, rec, given)
-            live.start_trial(page, p, rec, snap.sig, epoch)
+            live.start_trial(page, p, rec, snap.sig, watch.work)
             live.trials.camera = (
                 hold  # (under the lock the trial was registered in: a hold that ends it takes the camera's with it)
             )
@@ -318,38 +315,6 @@ def ladder_status(live) -> dict:
 
 
 FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial finishes still running (a finish: ~260 ms measured, the Ladder's fsync)
-
-
-def start_finisher(live, fn) -> None:
-    """(reallive.hold) a trial's finish on a thread of its own, tracked in `live.trials.finishers` under `finish_lock`: the list is rebuilt
-    (finished threads dropped) and the thread started under that one lock. Once the shutdown has closed the list (close_finishers), the finish
-    runs on the caller's thread instead: no thread starts after the join (round 9 nit 7)."""
-    tr = live.trials
-    with tr.finish_lock:
-        if not tr.finish_closed:
-            t = threading.Thread(target=fn, name="trial-finish", daemon=True)
-            nxt = [x for x in tr.finishers if x.is_alive()] + [t]
-            t.start()
-            tr.finishers = nxt
-            return
-    fn()
-
-
-def close_finishers(live) -> list:
-    """(the shutdown) closes the finish list and returns the threads it holds: they are joined (join_finishers), and no finish is started
-    after this (start_finisher runs it on its caller's thread)."""
-    tr = live.trials
-    with tr.finish_lock:
-        tr.finish_closed = True
-        return list(tr.finishers)
-
-
-def join_finishers(threads) -> None:
-    """The trial-finish threads still running at the shutdown get FINISH_JOIN_S together, so their evidence is written before the port is let
-    go (round 7 review: a finish is not a daemon's to lose)."""
-    end = time.monotonic() + FINISH_JOIN_S
-    for t in list(threads):
-        t.join(max(0.0, end - time.monotonic()))
 
 
 def finish_trial(
@@ -445,14 +410,14 @@ def _player(live, mode: Balance, tr: Trial, meter: Meter, rig: dict) -> ballplay
     return ballplay.Play(test, mode.policy, start, lambda x, y: log.add("target", x=x, y=y), pushed)
 
 
-def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> None:
+def install_trial(live, page, p, rec, sig: str, work: certify.Work) -> None:
     """A real trial the page `page` started (`start` above, after the session's Balance is installed): its clock from now,
     its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
-    `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop)."""
+    `work`: the start's; over meanwhile (a Stop), none of it starts."""
     s = live.session
     req = p.request
     with s.runner.lock:
-        live.stops.check(epoch)
+        work.check()
         h = s.host
         secs = req.secs if req.test is None else balltests.START_S
         tr = Trial(req.mode, p.stage, p.scale, h.t, secs, req.record, req.ctl, req.test, asked=req.asked)

@@ -50,8 +50,8 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
 
 
 def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread(monkeypatch):
-    """Round 9 nit 7: the shutdown closes the finish list and joins what it holds; a hold after that finishes its trial on its own thread (no
-    thread can start after the join), while a hold before it starts a tracked finish thread."""
+    """Round 9 nit 7: a hold finishes its trial on a thread that the shutdown waits for; a hold after that on its own (no thread can start after the
+    wait)."""
     ran_on: list = []
     monkeypatch.setattr(realmodes, "finish_trial", lambda *a: ran_on.append(threading.current_thread()))
     runner = runner_stub(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
@@ -69,13 +69,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
         reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
 
     trial_ends()
-    assert len(live.finish_threads) == 1, "before the shutdown the finish is a tracked thread of its own"
-    live.finish_threads[0].join(3)
+    live.trials.finishes.close(3.0)
     assert ran_on and ran_on[0] is not threading.current_thread(), "the finish ran on the hold's thread"
-    closed = realmodes.close_finishers(live)
-    assert len(closed) == 1, "the close did not hand back the finish it must join"
     trial_ends()
-    assert ran_on[-1] is threading.current_thread(), (
-        "after the close a finish was started on a new thread (after the join)"
-    )
-    assert len(live.finish_threads) == 1, "a finish thread was tracked after the list was closed"
+    assert ran_on[-1] is threading.current_thread(), "after the close a finish was started on a new thread"

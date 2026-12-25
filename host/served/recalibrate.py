@@ -4,9 +4,9 @@
     home      away from home: Enable and the move home, at the recovery's speed while only the whole turns are proven
     settle    at home on trusted zeros: Enable, and the rest of the way to the exact home pose
 
-`look` and `home` repeat until a look near home trusts the zeros (ROUNDS). It uses the same steps the single verbs do, each under the Stop count
-the job was admitted at, so any Stop ends it where the machine stands. While it runs, `refusal` keeps every other driving verb out; Release and
-Motor off cancel it and go through. Every end is a `result` {ok, code, at, why}: `code` is one of CODES (what a page words), `why` the detail."""
+`look` and `home` repeat until a look near home trusts the zeros (ROUNDS). It uses the same steps the single verbs do, all of them the one piece of
+work its command was admitted as (host/safety/certify.py Work), so any Stop, and the end of the bench hold it was asked for under, ends it where the
+machine stands. While it runs, `refusal` keeps every other driving verb out; Release and Motor off end it and go through. Every end is a `result` {ok, code, at, why}: `code` is one of CODES (what a page words), `why` the detail."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from host.base.linkvocab import Unanswered
 from host.base.refused import CAL_LATE, Refused
 from host.link import stopnote
 from host.rules import zeros
+from host.safety.certify import Work
 from host.served import realmove, realturn
 from host.session import leasing, powerverb
 from host.session.basicmodes import cut
@@ -72,14 +73,18 @@ class Recalibrate:
         self.running = False
         self.step: str | None = None
         self.result: dict | None = None
-        self._cancel: str | None = None
         self._lock = threading.Lock()  # start's check and set
         self._page = None
         self._issuer: tuple = (None, None)
-        self._epoch = 0
+        self._work: Work | None = None  # the command's that started it (RealLive.work)
         self._session: Any = None  # the session the job was started on (host/served/realsession.py Session)
         self._near = False
         self._held_back = ""  # why the last move home did not start
+
+    @property
+    def busy(self) -> bool:
+        """It uses the machine: it runs, and nothing has ended it yet."""
+        return self.running and self._work is not None and self._work.over is None
 
     def _seen(self) -> bool:
         return self.live.vision is not None and not self.live.vision.emulated
@@ -103,12 +108,12 @@ class Recalibrate:
 
     def cancel(self, why: str) -> bool:
         """Ends the job at its next look at this (the drives hold); False: none runs."""
-        if not self.running:
+        if not self.running or self._work is None:
             return False
-        self._cancel = why
+        self._work.end(why)
         return True
 
-    def start(self, page, issuer: tuple, epoch: int) -> None:
+    def start(self, page, issuer: tuple, work: Work) -> None:
         live = self.live
         if not self._seen():
             raise ValueError("calrun.recalibrate: this machine has no camera that sees it")
@@ -117,9 +122,13 @@ class Recalibrate:
                 raise ValueError("calrun.recalibrate: already running")
             if live.session is None:
                 raise ValueError("calrun.recalibrate: no machine is connected")
-            self.running, self.result, self._cancel, self.step = True, None, None, "look"
+            self.running, self.result, self.step = True, None, "look"
             self._held_back = ""
-            self._page, self._issuer, self._epoch, self._session = page, issuer, epoch, live.session
+            work.page, work.start = (
+                None,
+                False,
+            )  # (the hub's own from here: it goes on when the page leaves, and no `mode idle` ends it)
+            self._page, self._issuer, self._work, self._session = page, issuer, work, live.session
         try:
             threading.Thread(target=live.end.guarded(self._run, "recalibrate"), name="recalibrate", daemon=True).start()
         except BaseException:
@@ -128,7 +137,8 @@ class Recalibrate:
 
     def _run(self) -> None:
         try:
-            self._recover()
+            with self.live.under(self._work):
+                self._recover()
             code, why = "done", CODES["done"]
         except _End as e:
             code, why = e.code, str(e)
@@ -173,7 +183,8 @@ class Recalibrate:
             self._move()
             if not self._at_home():
                 raise _End("not_settled", f"the move home ended {self.live.idle.moved}")
-        self.live.idle.taken(self._epoch)
+        self._check()
+        self.live.idle.taken(self.live.admitted_epoch())
 
     def _look(self) -> None:
         """The drives at rest and the camera's zeros written there; `_near`: whether the stills stood near home."""
@@ -182,7 +193,7 @@ class Recalibrate:
         vc, why = self.live.vision, ""
         for _ in range(TRIES):
             self._until(lambda: not vc.busy, LOOK_S, "failed", "the camera's last job did not end")
-            vc.calibrate(*self._issuer, epoch=self._epoch)
+            vc.calibrate(*self._issuer, epoch=self.live.admitted_epoch())
             self._until(lambda: not vc.busy, LOOK_S, "failed", "the calibration did not end")
             got = vc.result or {}
             if got.get("ok") and self._trust() is not zeros.ZeroTrust.UNCONFIRMED:
@@ -314,7 +325,7 @@ class Recalibrate:
         while True:
             self._check()
             try:
-                powerverb.energize_locked(self.live, action, None, self._epoch)
+                powerverb.energize_locked(self.live, action, None, self.live.work)
                 return
             except Refused as e:
                 if e.code not in ("moving", CAL_LATE) or time.monotonic() > end:
@@ -326,7 +337,7 @@ class Recalibrate:
         self._check()
         # (the asking page's lease while it holds it; a page that left leaves the job its own, refused once somebody else has the machine)
         page = self._page if live.lease is not None and live.lease.holder == self._page else None
-        realmove.start(live, page, {"target": s.ready()[0].home.tolist()}, epoch=self._epoch)
+        realmove.start(live, page, {"target": s.ready()[0].home.tolist()})
         self._until(lambda: not isinstance(s.host.mode, realmove.Go), MOVE_S, "failed", "the move home did not end")
 
     def _at_home(self) -> bool:
@@ -350,16 +361,15 @@ class Recalibrate:
         live = self.live
         if live.session is not self._session or live.closed:
             raise _End("disconnected", "the session ended")
-        if self._cancel is not None:
-            raise _End("stopped", self._cancel)
-        if live.stops.came_since(self._epoch):
-            raise _End("stopped", "a Stop came")
+        if (over := live.work.over) is not None:
+            raise _End("stopped", over[0])
 
     def _until(self, done, limit: float, code: str, why: str | Callable[[], str]) -> None:
         end = time.monotonic() + limit
         while True:
             self._check()
             if done():
+                self._check()  # (what ended the wait may be what ended the job: the hold that a Stop, or the bench hold's end, puts in)
                 return
             if time.monotonic() > end:
                 raise _End(code, why if isinstance(why, str) else why())

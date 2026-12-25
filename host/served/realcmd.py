@@ -6,7 +6,7 @@ then does); a `claim` takes or renews it (a client driving the machine sends one
 control and the way out.
 
 `admit` is host/session/policy.py's admit_common with the device check (an absent G474). `run` executes on a command thread (the machine answers
-a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first (leasing.run_refusal), then the verb's handler from
+a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first (leasing.check_run), then the verb's handler from
 REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are host/served/realsession.Session's own, nothing new."""
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import base64
 import binascii
 
 from host.base.poseio import as_pose
+from host.base.refused import Refused
 from host.calrun import calhandlers, calrecord, camdctl
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, scriptverb, settle, streamverb
@@ -24,6 +25,7 @@ from . import emuadmit, idlepark
 from host.machine import fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
 from host.machine.machine import DiagRefused
+from host.safety.certify import STOP_CAME
 from host.served import (
     jobs,
     realball,
@@ -221,7 +223,9 @@ def power_verb(live, page, msg: dict) -> None:
     """power.*: host/session/powerverb.py, the one handler; `motor` is answered to the asking page with the state the G474 answers."""
     got = powerverb.power(live, msg, page)
     if msg.get("action") == "stop" and (watch := live.planning) is not None:
-        watch.cancel()  # (what is being certified would be refused at its install: the Stop frees the command thread now, not when the walk ends)
+        watch.work.end(
+            STOP_CAME
+        )  # (it is over since the Stop was admitted: this frees the command thread now, not when the walk ends)
     if msg.get("action") == "enable":
         live.idle.taken(live.admitted_epoch())
     if msg.get("action") == "motor":
@@ -408,14 +412,16 @@ REAL_HANDLERS = {
 
 
 def run(live, page, msg: dict) -> None:
-    """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
-    the page that sent it may have left, or been taken over, while it waited behind a slow one (leasing.run_refusal says what runs even so).
+    """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. Whether it may still run is looked at again here:
+    the page that sent it may have left, or been taken over, while it waited behind a slow one (leasing.check_run says what runs even so).
     That refusal is in the session's log too: a page that left hears no answer."""
     kind = msg["type"]
     try:
-        if why := leasing.run_refusal(live, msg, page, live.policy):
-            live.session.log.add("command_not_run", re=kind, action=msg.get("action"), page=page, why=why)
-            raise ValueError(why)
+        try:
+            leasing.check_run(live, msg, page, live.policy)
+        except Refused as e:
+            live.session.log.add("command_not_run", re=kind, action=msg.get("action"), page=page, why=str(e))
+            raise
         handler = verbs.handler_for(REAL_HANDLERS, msg)
         if handler is None:
             raise ValueError(f"{kind}: not on the real machine yet")

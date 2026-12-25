@@ -14,7 +14,7 @@ from host import jsonlog
 from host.base.linkvocab import LinkError
 from host.calrun import calcurrent
 from host.rules import zeros
-from host.session.basicmodes import Ends
+from host.session.basicmodes import cut
 from host.session.brake import stop_mode
 from host.session.host import Hold
 from host.session.modes import Balance
@@ -48,7 +48,8 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     if mt is not None:
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None and not (mt is not None and mt.cut)
-    _keep_why(m, why)
+    if why is not None:
+        cut(s.host, why)
     s.host.mode, live.started_by = (
         stop_mode(s.host, label),
         None,
@@ -62,12 +63,6 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
         live.idle.moved = moved
     _job_ended(live, s, m, moved, stopped)
     return played, tr, mt, mark, sig, kind, trial_done, rec, m if isinstance(m, Balance) else None, moved
-
-
-def _keep_why(mode, why: str | None) -> None:
-    """The hold's `why` kept on the motion it ends, unless the command that ends it has said its own (host/session/basicmodes.py cut)."""
-    if why is not None and isinstance(mode, Ends) and mode.cut is None:
-        mode.cut = why
 
 
 def _moved(s, m, stopped: bool) -> dict | None:
@@ -188,12 +183,11 @@ def _finish(live, s, end, why: str | None) -> None:
             # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
             # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
             seen_mm = None if bal is None else bal.size.other
-            realmodes.start_finisher(
-                live,
+            live.trials.finishes.run(
                 live.end.guarded(
                     lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm, test),
                     "trial-finish",
-                ),
+                )
             )
     finally:
         if rec is not None:

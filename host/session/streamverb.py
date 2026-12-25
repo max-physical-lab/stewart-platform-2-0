@@ -31,15 +31,13 @@ def stream(live, page, msg: dict) -> None:
     # second). Kept before the walk's refusals; an omega out of range is refused before it, as no target
     if (rec := live.recs.session_rec) is not None:
         rec.arrived(round(s.clock.now(), 6), msg.get("ask"), target.tolist(), omega)
-    epoch = (
-        live.admitted_epoch()
-    )  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
+    work = live.work  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
     with (
         s.runner.lock
     ):  # (the retarget under the runner's lock too: lock order runner -> wall, as realwall._follow takes it)
         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
         if running:
-            live.stops.check(epoch)
+            work.check()
             s.require_on()  # (a re-target drives too: not on a machine that left `on` or whose pose is lost; under the lock, so no settling)
             wall.stream(target)
             if (
@@ -47,7 +45,7 @@ def stream(live, page, msg: dict) -> None:
             ):  # (after the walk took the target: a refused one changes nothing; the tick reads it under this lock)
                 s.host.mode.filter.omega = omega
             return
-    watch = certify.Watch({"kind": "stream", "name": "stream", "mode": "stream"})
+    watch = certify.Watch(work, {"kind": "stream", "name": "stream", "mode": "stream"})
     with certify.certifying(live, watch):
         s.require_on(settle=True, still=watch)
         s.ready()
@@ -59,7 +57,7 @@ def stream(live, page, msg: dict) -> None:
         mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
         wall.anchor(since)
         live.drive(
-            page, mode, None, since, epoch
+            page, mode, None, since, work
         )  # (the mode's own label: the frames say Stream, and a Hold after it keeps it)
     wall.feed(mode, target)
 

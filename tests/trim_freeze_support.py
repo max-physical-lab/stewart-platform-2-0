@@ -42,7 +42,6 @@ def make_live(h, *, ready=None, epoch: int = 0):
         vision=None,
         started_by=None,
         _out=lambda m: None,
-        admitted_epoch=lambda: epoch,
         lease=LeaseStub(holder=None),
         spec=SimpleNamespace(kind="emu"),
     )

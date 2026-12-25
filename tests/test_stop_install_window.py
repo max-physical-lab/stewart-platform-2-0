@@ -34,7 +34,9 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     live.consistency.look("camera", True)
     live.vision = None
     live.session = session
-    live.planning = certify.Watch({"kind": "script"})  # the start's Watch (set until its drive returns)
+    live.planning = certify.Watch(
+        certify.Work(live.stops), {"kind": "script"}
+    )  # the start's Watch (set until its drive returns)
     live.stops.queue = StopQueue(
         run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
     )  # the Stop runs on the test's thread below
@@ -59,7 +61,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
             pass
 
     script_mode = SimpleNamespace(label="script")
-    live.drive(page=1, mode=script_mode, recording=Recording(), since=None, epoch=None)
+    live.drive(page=1, mode=script_mode, recording=Recording())
     stop_thread[0].join(5)
     assert not stop_thread[0].is_alive(), "the Stop never finished"
     assert result.get("stop") == "ok"

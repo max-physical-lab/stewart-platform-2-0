@@ -1,5 +1,5 @@
 """#1868: a command that waited its turn runs only for the client that sent it, under the lease it was sent under (host/session/leasing.py
-run_refusal, asked by host/served/realcmd.py run). One that only ends motion, drive power or the use of the machine (the verb table's `only_ends`)
+check_run, asked by host/served/realcmd.py run). One that only ends motion, drive power or the use of the machine (the verb table's `only_ends`)
 runs with its client gone too, unless another leads by then; a Stop runs whoever leads."""
 
 import contextlib
@@ -124,7 +124,7 @@ def test_a_page_that_left_is_not_covered_by_the_one_that_took_the_free_lease(hub
     hub.send(B, dict(IDLE))  # nobody held it: B's first command takes it
     hub.turn()
     assert hub.ran == [(B, IDLE)]
-    assert "left" in hub.refusals(A)[0] and hub.refusals(B) == []
+    assert "another page took the lease" in hub.refusals(A)[0] and hub.refusals(B) == []
 
 
 def test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back(hub):

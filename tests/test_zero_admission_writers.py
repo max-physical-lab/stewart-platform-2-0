@@ -54,7 +54,7 @@ def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
     eng = SimpleNamespace(s=session, m=machine, lock=threading.RLock(), task=None, log=lambda *a: None)
     live = live_stub(session=None, vision=None)
     live.stops = stops_for(live)
-    epoch = live.stops.admitted_epoch(None)  # the current's command
+    epoch = live.stops.epoch  # the current's command
     _admit_stop(live)
     with pytest.raises(ValueError, match="Stop came"):
         calcurrent.write(session, machine, eng.lock, [1000.0] * 6, stops=live.stops, epoch=epoch)  # (minimal stubs)
@@ -72,7 +72,7 @@ def test_a_vision_job_stopped_during_its_stills_writes_no_zero(monkeypatch):
         vision=None,
     )
     live.stops = stops_for(live)
-    epoch = live.stops.admitted_epoch(None)  # the job's command: admitted before the Stop
+    epoch = live.stops.epoch  # the job's command: admitted before the Stop
     stills = iter([0, 1])
     wrote: list = []
 

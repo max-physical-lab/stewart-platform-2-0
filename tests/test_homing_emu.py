@@ -108,7 +108,7 @@ def test_capture_excludes_enable_and_end_and_is_cancelled_by_close(tmp_path, mon
             try:
                 assert await off_loop(entered.wait, 20)
                 with pytest.raises(ValueError, match="homing capture"):
-                    await off_loop(powerverb.energize_locked, live, "enable", None, live.admitted_epoch())
+                    await off_loop(powerverb.energize_locked, live, "enable", None, live.work)
                 with pytest.raises(ValueError, match="homing capture"):
                     await off_loop(realsessionrec.verb, live, None, {"action": "end"})
                 assert await off_loop(realsessionrec.finish, live, "closed")

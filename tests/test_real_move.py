@@ -170,7 +170,7 @@ def _hold_that_does_not_stand(monkeypatch) -> tuple[threading.Event, threading.E
 @pytest.mark.parametrize(
     "ending, why",
     [
-        ({"type": "stopScript"}, "a Stop came while it was certified"),
+        ({"type": "stopScript"}, "a Stop came after it was asked for"),
         ({"type": "mode", "mode": "idle"}, "superseded by mode idle"),
         ({"type": "power", "action": "release"}, "superseded by release"),
     ],
@@ -268,28 +268,17 @@ def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
     from host.base.rigdata import PARK_POSE
     from tests.livestub import session_stub
 
-    class Stops:
-        epoch = 0
-
-        def admitted_epoch(self, command_epoch):
-            return self.epoch
-
-        def came_since(self, epoch):
-            return epoch != self.epoch
-
-        def check(self, epoch):
-            if epoch != self.epoch:
-                raise ValueError("not run: a Stop came while it was certified")
-
-    stops, wrote, held = Stops(), [], []
+    wrote, held = [], []
     go: Any = SimpleNamespace(t0=0.0, plan=SimpleNamespace(T=1.0))
     host = SimpleNamespace(mode=go, measured=lambda: PARK_POSE, t=1.5)
     session = session_stub(
         host=host,
-        power_rules=lambda action: setattr(stops, "epoch", stops.epoch + 1),  # the Stop is admitted during the reads
+        power_rules=lambda action: setattr(
+            live.stops, "epoch", live.stops.epoch + 1
+        ),  # the Stop is admitted during the reads
         send_power=lambda action: wrote.append(action),
     )
-    live = live_stub(stops=stops, hold=lambda *a: held.append(a))
+    live = live_stub(hold=lambda *a: held.append(a))
     realpark.settle(live, session, go)
     assert wrote == [] and held == [], "a Stop admitted during the reads did not void the release"
     session.power_rules = lambda action: None  # the control: no Stop, the release goes and the park is held as parked

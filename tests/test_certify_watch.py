@@ -29,8 +29,17 @@ def _rec():
     return SimpleNamespace(meta={}, attach=lambda *a: None, detach=lambda: None)
 
 
+def _watch(about: dict, worker: Any = None) -> certify.Watch:
+    return certify.Watch(certify.Work(cast(Any, SimpleNamespace(epoch=0))), about, worker)
+
+
+def _under_way(watch: certify.Watch) -> Any:
+    """`watch` is a session's start under way: only then does the end of its work reach its call."""
+    return certify.certifying(cast(Any, SimpleNamespace(planning=None)), watch)
+
+
 def test_within_one_call_the_percent_never_goes_back():
-    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
+    w = _watch({"kind": "move", "name": "move"}, FakeWorker({}))
     w.attach(cast(Any, Call()))
     w.progress("certifying the way", 0.6)
     w.progress("timing the move", 0.0)
@@ -43,7 +52,7 @@ def test_within_one_call_the_percent_never_goes_back():
 
 
 def test_an_unmeasured_stage_shows_its_name_and_no_percent():
-    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
+    w = _watch({"kind": "move", "name": "move"}, FakeWorker({}))
     w.begin()
     w.attach(cast(Any, Call()))
     w.progress("certifying the way", 1.0)
@@ -55,7 +64,7 @@ def test_an_unmeasured_stage_shows_its_name_and_no_percent():
 
 def test_a_word_from_the_call_before_does_not_move_the_new_call(monkeypatch):
     """A call's progress is told with its generation: after `begin` the earlier call's late words are not shown."""
-    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
+    w = _watch({"kind": "move", "name": "move"}, FakeWorker({}))
     old = w.begin()
     w.attach(cast(Any, Call()))
     w.progress("certifying the way", 0.6, old)
@@ -69,49 +78,50 @@ def test_a_word_from_the_call_before_does_not_move_the_new_call(monkeypatch):
 
 def test_a_stop_during_an_attached_call_cancels_that_call():
     fw = FakeWorker({})
-    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, fw))
+    w = _watch({"kind": "move", "name": "move"}, fw)
     f = Call()
     f.id = 3
     w.begin()
     w.attach(cast(Any, f))
     assert fw.cancelled == [], "nothing is cancelled before a Stop"
-    w.cancel()
+    with _under_way(w):
+        w.work.end(certify.STOP_CAME)
     assert fw.cancelled == [3], "the in-flight call is cancelled by the Stop"
 
 
 def test_a_stop_before_the_call_attaches_cancels_it_on_attach():
     fw = FakeWorker({})
-    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, fw))
+    w = _watch({"kind": "move", "name": "move"}, fw)
     w.begin()
-    w.cancel()
-    assert fw.cancelled == []
     f = Call()
     f.id = 5
-    w.attach(cast(Any, f))
+    with _under_way(w):
+        w.work.end(certify.STOP_CAME)
+        assert fw.cancelled == []
+        w.attach(cast(Any, f))
     assert fw.cancelled == [5], "a call that attaches after a Stop is cancelled at once"
 
 
-def test_a_cancelled_start_is_refused_with_the_words_and_code_of_what_cancelled_it_from_the_first():
-    """`check` takes no lock: a start on another thread may look the moment `stopped` is set. Refused then as if by a Stop, with no code, the idle park
-    pinned itself for good (host/served/idlepark.py `_passes`)."""
-    seen: list[tuple[str, str | None]] = []
-
-    class Looked(certify.Watch):
-        def __setattr__(self, name: str, value: object) -> None:
-            super().__setattr__(name, value)
-            if name == "stopped" and value:
-                with pytest.raises(Refused) as e:
-                    self.check()
-                seen.append((str(e.value), e.value.code))
-
-    Looked({"kind": "move", "name": "park"}).cancel("the hold on the bench was let go", HOLD_ENDED)
-    assert seen == [("not run: the hold on the bench was let go", HOLD_ENDED)]
+def test_work_is_refused_for_what_ended_it_first_and_for_a_stop_whenever_one_came():
+    """#1981: a start that its bench hold's end had voided was refused as superseded by the next holder's `mode idle`, and pinned the idle park."""
+    stops: Any = SimpleNamespace(epoch=4)
+    work = certify.Work(stops)
+    work.check()
+    work.end("the hold on the bench was let go", HOLD_ENDED)
+    work.end("superseded by mode idle")
+    with pytest.raises(Refused, match="^park: not run: the hold on the bench was let go$") as e:
+        work.check("park: ")
+    assert e.value.code == HOLD_ENDED
+    stops.epoch = 5
+    with pytest.raises(Refused, match="not run: a Stop came") as e:
+        work.check()
+    assert e.value.code is None
 
 
 def test_a_start_that_ends_leaves_the_watch_of_one_that_began_meanwhile():
     """The idle park's Go is certified on a thread of its own. When it ends, a Stop must still find the start that a person made beside it."""
     live = cast(Any, SimpleNamespace(planning=None))
-    parks, persons = certify.Watch({"kind": "move", "name": "park"}), certify.Watch({"kind": "move", "name": "move"})
+    parks, persons = _watch({"kind": "move", "name": "park"}), _watch({"kind": "move", "name": "move"})
     park = certify.certifying(live, parks)
     park.__enter__()
     with certify.certifying(live, persons):
@@ -185,8 +195,8 @@ def test_a_call_cancelled_before_it_starts_is_said_as_a_stop(err):
     f = Call()
     f.set_exception(err)
     walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
-    watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
-    watch.cancel()
+    watch = _watch({"kind": "script", "name": "excite"}, walks)
+    watch.work.end(certify.STOP_CAME)
     with pytest.raises(ValueError, match="a Stop came"):
         realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
 
@@ -196,8 +206,8 @@ def test_a_call_that_answers_after_the_start_was_cancelled_is_refused_with_the_c
     f = Call()
     f.set_result("a way")
     walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
-    watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
-    watch.cancel("the hold on the bench ran out", HOLD_ENDED)
+    watch = _watch({"kind": "script", "name": "excite"}, walks)
+    watch.work.end("the hold on the bench ran out", HOLD_ENDED)
     with pytest.raises(Refused, match="^plan_home: not run: the hold on the bench ran out$") as e:
         realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
     assert e.value.code == HOLD_ENDED
@@ -207,7 +217,7 @@ def test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure():
     f = Call()
     f.set_exception(ValueError("leaves the motion space"))
     walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
-    watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
+    watch = _watch({"kind": "script", "name": "excite"}, walks)
     with pytest.raises(ValueError, match="leaves the motion space"):
         realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
 
@@ -236,7 +246,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
 
 def test_a_new_call_does_not_take_the_percent_back(monkeypatch):
     """Across calls the Watch keeps its percent: a new call's early words are not a restart at 0."""
-    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
+    w = _watch({"kind": "move", "name": "move"}, FakeWorker({}))
     gen = w.begin()
     w.attach(cast(Any, Call()))
     w.progress("checking", 0.6, gen)
@@ -278,7 +288,7 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
 
 def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     """Nothing driving, a certification under way: the Stop cancels the Watch and returns (no refusal, no hold to make)."""
-    watch = certify.Watch({"kind": "balance", "name": "balance", "mode": "balance"})
+    watch = _watch({"kind": "balance", "name": "balance", "mode": "balance"})
     holds: list = []
     live = live_stub(
         planning=watch,
@@ -286,7 +296,7 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
         hold=lambda *a, **k: holds.append(a),
     )
     realscripts.stop(live)
-    assert watch.stopped, "the certification was not cancelled"
+    assert watch.work.over, "the certification was not cancelled"
     assert holds == [], "a Stop with nothing driving held nothing"
 
 
@@ -311,23 +321,25 @@ def test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace(monkeypatc
         w = Running()
         f = Call()
         f.id = w.running = 7
-        watch = certify.Watch(about={"kind": "script"}, worker=cast(Any, w))
+        watch = _watch({"kind": "script"}, w)
         watch.begin()
-        if stop_first:  # (a Stop before the call is attached: the attach cancels it)
-            watch.cancel()
-            watch.attach(f)
-        else:
-            watch.attach(f)
-            watch.cancel()
+        with _under_way(watch):
+            if stop_first:  # (a Stop before the call is attached: the attach cancels it)
+                watch.work.end(certify.STOP_CAME)
+                watch.attach(f)
+            else:
+                watch.attach(f)
+                watch.work.end(certify.STOP_CAME)
         assert w.cancelled == [7] and w.restarted.wait(2), stop_first
 
     w = Running()
     f = Call()
     f.id = w.running = 8
-    watch = certify.Watch(about={"kind": "script"}, worker=cast(Any, w))
+    watch = _watch({"kind": "script"}, w)
     watch.begin()
     watch.attach(f)
-    watch.cancel()
+    with _under_way(watch):
+        watch.work.end(certify.STOP_CAME)
     f.set_result({})  # (stopped at its next sample)
     assert not w.restarted.wait(0.3)
 
@@ -336,10 +348,12 @@ def test_an_e_stop_cancels_what_is_being_certified(monkeypatch):
     """The command thread waits on a start's certification: an Enable after an E-stop must not wait for a walk whose drive is refused anyway."""
     from host.served import realcmd
 
-    said, w = [], certify.Watch({"kind": "script"})
-    monkeypatch.setattr(realcmd.powerverb, "power", lambda live, msg, *a: said.append((msg["action"], w.stopped)))
+    said, w = [], _watch({"kind": "script"})
+    monkeypatch.setattr(
+        realcmd.powerverb, "power", lambda live, msg, *a: said.append((msg["action"], w.work.over is not None))
+    )
     live = live_stub(planning=w)
     realcmd.power_verb(live, None, {"type": "power", "action": "motor"})
-    assert not w.stopped
+    assert w.work.over is None
     realcmd.power_verb(live, None, {"type": "power", "action": "stop"})
-    assert w.stopped and said == [("motor", False), ("stop", False)]  # (the machine's stop goes out first)
+    assert w.work.over and said == [("motor", False), ("stop", False)]  # (the machine's stop goes out first)

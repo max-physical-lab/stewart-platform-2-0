@@ -137,11 +137,10 @@ def _speed(msg: dict) -> float:
     return speed
 
 
-def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -> None:
+def start(live, page, msg: dict, park: bool = False) -> None:
     """A move's start, refused (ValueError) before anything changes: a pose and a speed, the machine on, nothing running, the way
     certified. Then it is the host's under `page`'s lease, and the page is told {planned: T, Tmin, binding, dry}; with `dry: true`
-    the move is planned and told only. `epoch`: the Stop count a job that runs no command was admitted under (None: this thread's command's): a Stop
-    after it voids this Go, even after an Enable (`drive`)."""
+    the move is planned and told only. It is this thread's work (RealLive.work): whatever ends that, a Stop first of all, voids this Go (`drive`)."""
     speed = _speed(msg)
     target = as_pose(msg.get("target"))
     dry = (
@@ -150,8 +149,8 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
     s = live.session
     if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
-    epoch = live.admitted_epoch() if epoch is None else epoch  # (before the waits below)
-    watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
+    work = live.work  # (before the waits below)
+    watch = certify.Watch(work, {"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
     with certify.certifying(live, watch, gives_way=page is None):
         s.require_on(
             planning=dry, settle=True, still=None if dry else watch
@@ -182,9 +181,7 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
             go = Go(plan, park=park)
             digest = jobs.params_digest(target=target.tolist(), speed=msg.get("speed"), park=park)
             job = live.jobs.intent(go, jobs.by(live, page), target.tolist(), digest, park)
-            _install(
-                live, page, go, job, watch, since, epoch, action="move_home" if going_home else "move", rate_deg_s=rate
-            )
+            _install(live, page, go, job, since, work, action="move_home" if going_home else "move", rate_deg_s=rate)
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T, job=go.job)
     if page is not None:  # (the idle park's Go answers nobody)
         named = {} if go is None else {"job": go.job}
@@ -201,13 +198,12 @@ def start(live, page, msg: dict, park: bool = False, epoch: int | None = None) -
         )
 
 
-def _install(live, page, go: Go, job: str, watch: certify.Watch, since, epoch: int | None, **gate) -> None:
-    """`go` installed (RealLive.drive), unless a command that came while its intent was saved ended its need (`watch`). A refusal before its install
+def _install(live, page, go: Go, job: str, since, work: certify.Work, **gate) -> None:
+    """`go` installed (RealLive.drive), unless what came while its intent was saved ended its `work`. A refusal before its install
     is its job's end, not_sent (JobRefused, the refusal's words and code as a command's refusal says them: host/served/reallive.py run_command).
     Raised after the install, the error stands and the job runs on."""
     try:
-        watch.check()
-        live.drive(page, go, None, since, epoch, **gate)
+        live.drive(page, go, None, since, work, **gate)
     except Exception as e:
         if live.jobs.is_placed(go):
             raise

@@ -41,9 +41,9 @@ class Ends(Protocol):
 
 
 def cut(host: Any, why: str) -> None:
-    """`why` ends what `host` drives, which the caller is about to replace or hold: kept on a mode that keeps it."""
+    """`why` ends what `host` drives, which the caller is about to replace or hold: kept on a mode that keeps it, unless something ended it before."""
     mode = host.mode
-    if isinstance(mode, Ends):
+    if isinstance(mode, Ends) and mode.cut is None:
         mode.cut = why
 
 

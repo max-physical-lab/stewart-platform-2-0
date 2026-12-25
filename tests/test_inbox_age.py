@@ -4,6 +4,7 @@ running command (or only ends something) is not; a start a `mode idle` came afte
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -13,7 +14,7 @@ from host.served import reallive, realscripts
 from host.served.inboxage import BOUND, Waiting
 from tests.manualclock import ManualClock
 from tests.certify_support import Call
-from tests.livestub import double_live
+from tests.livestub import admitted, double_live, session_stub
 
 POLICY = verbs.policy_for("real")
 DRIVE = {"type": sorted(t for t in POLICY.drives if t not in {v.type for v in verbs.rows() if v.stop_now})[0]}
@@ -64,18 +65,9 @@ def test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale(msg)
     """Refused for its age, a Hold leaves what it was sent to end running."""
     clock = ManualClock(100.0)
     w = Waiting(clock)
-    w.queued(msg, POLICY)
+    w.queued(msg)
     clock.t += 30.0
     assert w.refusal(msg, POLICY) == ""
-
-
-def test_a_follow_off_is_run_though_a_hold_came_after_it():
-    """A hold makes the starts before it moot, and turning Follow off is none: Follow would stay on."""
-    w = Waiting(ManualClock(100.0))
-    off, on = ({"type": "calrun", "action": "vision.follow", "on": x} for x in (False, True))
-    for m in (off, on, {"type": "mode", "mode": "idle"}):
-        w.queued(m, POLICY)
-    assert w.refusal(off, POLICY) == "" and w.refusal(on, POLICY) == "superseded by mode idle: not run"
 
 
 def test_a_dropped_command_leaves_nothing_behind():
@@ -90,7 +82,7 @@ def test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one():
     ran: list[dict] = []
     said: list = []
 
-    def run_command(self, page, msg, epoch=None):
+    def run_command(self, page, msg):
         ran.append(msg)
 
     live = double_live(said.append, body={"run_command": run_command})
@@ -113,7 +105,7 @@ def test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one():
 def test_a_drive_queued_before_a_recalibration_does_not_run_in_the_middle_of_it():
     ran: list[dict] = []
     said: list = []
-    live = double_live(said.append, body={"run_command": lambda self, page, msg, epoch=None: ran.append(msg)})
+    live = double_live(said.append, body={"run_command": lambda self, page, msg: ran.append(msg)})
     live.policy = POLICY
     live.waiting = Waiting(ManualClock(100.0))
     msg = dict(DRIVE)
@@ -127,18 +119,31 @@ def test_a_drive_queued_before_a_recalibration_does_not_run_in_the_middle_of_it(
     )
 
 
-def test_a_mode_idle_makes_the_starts_before_it_moot_and_not_a_power_action():
-    clock = ManualClock(100.0)
-    w = Waiting(clock)
-    move, enable, idle = {"type": "move"}, {"type": "power", "action": "enable"}, {"type": "mode", "mode": "idle"}
-    for m in (move, enable):
-        w.queued(m, POLICY)
-    w.queued(idle, POLICY)
-    assert w.refusal(move, POLICY) == "superseded by mode idle: not run"
-    assert w.refusal(enable, POLICY) == "" and w.refusal(idle, POLICY) == ""
-    after = {"type": "move"}
-    w.queued(after, POLICY)  # a start that came after the idle is its own
-    assert w.refusal(after, POLICY) == ""
+def _ending_live(monkeypatch, said: list, ran: list) -> Any:
+    """A hub whose commands are admitted, queued and taken as they are (RealLive.command, run_queued), with handlers that record."""
+    monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)  # (its gates are other tests')
+    monkeypatch.setattr(reallive.realcmd.verbs, "handler_for", lambda table, msg: lambda live, page, m: ran.append(m))
+    live = double_live(said.append, session=session_stub(log=SimpleNamespace(add=lambda kind, **f: None)))
+    live.waiting = Waiting(ManualClock(100.0))
+    return live
+
+
+def _refused(said: list) -> list[str]:
+    return [m["message"] for m in said if isinstance(m, dict) and m.get("type") == "refused"]
+
+
+def test_a_mode_idle_makes_the_starts_before_it_moot_and_no_power_action_and_no_follow_off(monkeypatch):
+    """A hold makes the starts before it moot, and turning Follow off is none: Follow would stay on."""
+    said: list = []
+    ran: list[dict] = []
+    live = _ending_live(monkeypatch, said, ran)
+    follow_on, follow_off = ({"type": "calrun", "action": "vision.follow", "on": x} for x in (True, False))
+    enable, idle = {"type": "power", "action": "enable"}, {"type": "mode", "mode": "idle"}
+    for m in ({"type": "move"}, follow_on, enable, follow_off, idle, {"type": "move", "n": 2}):
+        assert live.command(m, 7) is True
+    live.run_queued()
+    assert ran == [enable, follow_off, idle, {"type": "move", "n": 2}], (ran, said)
+    assert _refused(said) == ["not run: superseded by mode idle"] * 2
 
 
 @pytest.mark.parametrize(
@@ -148,32 +153,25 @@ def test_a_mode_idle_makes_the_starts_before_it_moot_and_not_a_power_action():
 def test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused(
     ending, why, monkeypatch
 ):
-    """A move certifying (up to 120 s) when `mode idle` or a Release comes: the Watch is cancelled with the command's words, the start's `ask` refuses with them,
+    """A move certifying (up to 120 s) when `mode idle` or a Release comes: its work is over in the command's words, the start's `ask` refuses with them,
     and the move queued behind is not run."""
-    monkeypatch.setattr(
-        reallive.realcmd, "admit", lambda live, msg, page: True
-    )  # (the session's own gates are other tests')
     said: list = []
     ran: list[dict] = []
-    live = double_live(said.append, body={"run_command": lambda self, page, msg, epoch=None: ran.append(msg)})
-    live.policy = POLICY
-    live.waiting = Waiting(ManualClock(100.0))
-    watch = live.planning = certify.Watch({"kind": "move"})
-    queued = {"type": "move", "n": 2}
-    live.waiting.queued(queued, POLICY)
-    live.inbox.put(7, queued)
-    assert live.command(ending, 7) is True
-    assert watch.stopped and watch.why == f"superseded by {why}"
+    live = _ending_live(monkeypatch, said, ran)
+    with admitted(live, {"type": "move"}, 7):
+        work = live.work
+    assert live.command({"type": "move", "n": 2}, 7) is True
+    assert live.command(dict(ending), 7) is True
+    assert work.over == (f"superseded by {why}", None)
     live.run_queued()
     assert ran == [ending], (ran, said)
-    refused = [m["message"] for m in said if isinstance(m, dict) and m.get("type") == "refused"]
     then = {
-        "mode idle": "superseded by mode idle: not run",
+        "mode idle": "not run: superseded by mode idle",
         "release": "dropped: a Release came after it",
     }  # (urgent: the inbox drops it)
-    assert refused == [then[why]], said
+    assert _refused(said) == [then[why]], said
     done = Call()
     done.set_result(1)
     walks = SimpleNamespace(call=lambda name, *a, progress=None: done, cancel=lambda f: None)
     with pytest.raises(ValueError, match=f"superseded by {why}"):
-        realscripts.ask(walks, "plan_home", watch=watch)
+        realscripts.ask(walks, "plan_home", watch=certify.Watch(work, {"kind": "move"}))

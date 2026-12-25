@@ -44,7 +44,7 @@ def test_a_zero_admitted_before_a_stop_does_not_commit(monkeypatch):
     commits: list = []
     _fake_rezero(monkeypatch, commits)
     live = _live()
-    epoch = live.stops.admitted_epoch(None)  # the zero's admission
+    epoch = live.stops.epoch  # the zero's admission
     assert live.stops.admit("stop", "stop", True, STOP, frozenset()) is None
     live.stops.give_token()
     with pytest.raises(ValueError, match="Stop came"):
@@ -59,7 +59,7 @@ def test_a_stop_admitted_during_the_commit_is_admitted_at_once_and_the_commit_co
     rollback): the zero is linearized before the Stop's hold, which waits for the engine's lock the zero holds."""
     order: list = []
     live = _live()
-    epoch = live.stops.admitted_epoch(None)
+    epoch = live.stops.epoch
     admitted: list = []
 
     def stop_during_commit():

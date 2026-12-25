@@ -12,9 +12,8 @@ from host.calrun import calreads
 from host.contract import verbs
 from host.machine.absent import AbsentMachine
 from host.served import realcmd
-from host.session import leasing
 from host.session.policy import REAL_POLICY, admit_common
-from tests.livestub import LeaseStub, double_live, session_stub
+from tests.livestub import LeaseStub, admitted, double_live, session_stub
 
 # the page's rows the JS tests build their messages from: tests/verb_rows.json is their pinned copy (regenerate: sh tools/regen.sh)
 ROOT = Path(__file__).resolve().parents[1]
@@ -152,8 +151,8 @@ def test_real_run_rechecks_the_lease_before_any_handler(monkeypatch):
     with pytest.raises(ValueError, match="no longer leads"):
         realcmd.run(live, 1, dict(idle))
     assert called == []
-    leasing.stamp(live, idle, 1)
-    realcmd.run(live, 1, idle)
+    with admitted(live, idle):
+        realcmd.run(live, 1, idle)
     assert called == [1]
     with pytest.raises(ValueError, match="not on the real machine yet"):
         realcmd.run(live, 1, {"type": "hold"})
