@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  hit at 150, on its way: tennis 0/256 (farthest median 27) | golfpp 0/32 (farthest median 30) | rand 0/240 (farthest median 31)
+new  hit at 200, on its way: tennis 0/256 (farthest median 41) | golfpp 0/32 (farthest median 45) | rand 5/240 (farthest median 43)
+new  hit at 250, on its way: tennis 0/256 (farthest median 56) | golfpp 0/32 (farthest median 61) | rand 17/240 (farthest median 58)
+new  hit at 300, on its way: tennis 14/256 (farthest median 72) | golfpp 3/32 (farthest median 80) | rand 53/240 (farthest median 75)
+new  hit at 350, on its way: tennis 80/256 (farthest median 90) | golfpp 13/32 (farthest median 103) | rand 88/240 (farthest median 87)

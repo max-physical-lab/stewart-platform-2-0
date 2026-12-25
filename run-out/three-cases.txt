@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  hand                               tennis: rail runs 0/8, worst   12.9, median   5.6 | golf/pp: rail runs 0/2, worst   10.7, median  10.3 | rand: rail runs 0/14, worst    6.7, median   1.1
+new  hand20                             tennis: rail runs 0/8, worst   17.0, median   9.2 | golf/pp: rail runs 0/2, worst   17.0, median  15.8 | rand: rail runs 0/14, worst   16.6, median   5.1
+new  start60                            tennis: rail runs 0/8, worst    7.8, median   3.1 | golf/pp: rail runs 0/2, worst    1.9, median   1.6 | rand: rail runs 0/14, worst    8.7, median   0.8
+new  start16                            tennis: rail runs 0/8, worst   16.3, median   3.2 | golf/pp: rail runs 0/2, worst    1.9, median   1.7 | rand: rail runs 0/14, worst   11.2, median   1.0
+new  flip                               tennis: rail runs 0/8, worst   13.9, median   2.2 | golf/pp: rail runs 0/2, worst    2.1, median   1.2 | rand: rail runs 0/14, worst    5.9, median   0.4
+new  loss                               tennis: rail runs 0/8, worst   19.2, median  11.2 | golf/pp: rail runs 0/2, worst    7.3, median   4.9 | rand: rail runs 0/14, worst  101.3, median   8.0
+new  loss1                              tennis: rail runs 0/8, worst   38.5, median   9.3 | golf/pp: rail runs 0/2, worst   41.6, median  28.3 | rand: rail runs 2/14, worst   90.0, median  28.4
+new  flicker                            tennis: rail runs 0/8, worst   44.1, median  10.5 | golf/pp: rail runs 0/2, worst    2.5, median   1.7 | rand: rail runs 0/14, worst   17.1, median   1.9
+new  odd                                tennis: rail runs 0/8, worst    3.8, median   3.4 | golf/pp: rail runs 0/2, worst    3.1, median   3.0 | rand: rail runs 0/14, worst    8.4, median   1.7
+new  odd3                               tennis: rail runs 0/8, worst    5.5, median   3.5 | golf/pp: rail runs 0/2, worst    2.3, median   1.2 | rand: rail runs 0/14, worst    9.0, median   2.8
+new  double                             tennis: rail runs 0/8, worst    5.2, median   4.0 | golf/pp: rail runs 0/2, worst    3.9, median   3.1 | rand: rail runs 0/14, worst    6.3, median   2.0
+new  twinodd                            tennis: rail runs 0/8, worst    8.7, median   4.0 | golf/pp: rail runs 0/2, worst    8.2, median   6.3 | rand: rail runs 0/14, worst   23.1, median   4.6
+new  stall                              tennis: rail runs 0/8, worst   70.4, median   8.9 | golf/pp: rail runs 0/2, worst    4.8, median   3.7 | rand: rail runs 0/14, worst   11.1, median   2.8
+new  stall1                             tennis: rail runs 7/8, worst  119.6, median 115.2 | golf/pp: rail runs 2/2, worst  114.7, median 114.2 | rand: rail runs 13/14, worst  120.0, median 119.5
+new  kick                               tennis: rail runs 0/8, worst   89.1, median  74.9 | golf/pp: rail runs 0/2, worst   84.3, median  81.8 | rand: rail runs 0/14, worst   88.2, median  80.0
+new  jumps                              tennis: rail runs 0/8, worst   74.2, median  64.1 | golf/pp: rail runs 0/2, worst   63.6, median  61.1 | rand: rail runs 0/14, worst   83.5, median  65.9
+new  lean4                              tennis: rail runs 0/8, worst   22.7, median   4.0 | golf/pp: rail runs 0/2, worst    2.9, median   2.5 | rand: rail runs 0/14, worst   60.0, median   8.0
+new  noisy                              tennis: rail runs 0/8, worst   28.7, median  12.3 | golf/pp: rail runs 0/2, worst   19.6, median  11.9 | rand: rail runs 0/14, worst   60.4, median  17.4
+121 s

@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+one 30 mm off: tennis 0/128 (far median 3.8, worst 11) | golfpp 0/32 (far median 0.4, worst 1) | rand 0/120 (far median 2.3, worst 10)
+two in a row, 30 mm off, at one place: tennis 0/128 (far median 4.3, worst 9) | golfpp 0/32 (far median 0.5, worst 3) | rand 0/120 (far median 2.6, worst 19)
+two in a row, 30 mm off, 4 mm a frame: tennis 0/128 (far median 3.8, worst 8) | golfpp 0/32 (far median 0.5, worst 3) | rand 0/120 (far median 2.5, worst 13)
+two in a row, 10 mm off, 4 mm a frame: tennis 0/128 (far median 4.0, worst 11) | golfpp 0/32 (far median 0.4, worst 1) | rand 0/120 (far median 2.4, worst 92)
+three in a row, 30 mm off, at one place: tennis 0/128 (far median 3.9, worst 10) | golfpp 0/32 (far median 0.9, worst 3) | rand 0/120 (far median 2.7, worst 16)
+hit at 200, lies: tennis 0/128 (far median 41.0, worst 59) | golfpp 0/32 (far median 46.7, worst 48) | rand 0/120 (far median 42.0, worst 55)
+hit at 300, lies: tennis 0/128 (far median 72.3, worst 99) | golfpp 0/32 (far median 79.9, worst 83) | rand 0/120 (far median 73.3, worst 92)
+hit at 350, lies: tennis 1/128 (far median 90.2, worst 120) | golfpp 0/32 (far median 98.8, worst 103) | rand 0/120 (far median 92.2, worst 113)
