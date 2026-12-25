@@ -21,8 +21,7 @@
     "camd":      {"host": "felix", "port": 8751, "bind": "loopback", "label": "com.stewart2.camd", "probe": "/status"}
   },
   "jobs": {
-    "backup":    "hwc ops backup (deploy/backup.sh): ~/sp2-state to the SSD offload disk, then a pure backup to the cold HDD, on deploy/launchd/com.stewart2.backup.plist.in's schedule (launchd, no port)",
-    "resume":    "tools/stages.py resume: relaunches the pipeline runs a reboot interrupted, once at login (launchd, RunAtLoad, no port)"
+    "backup":    "hwc ops backup (deploy/backup.sh): ~/sp2-state to the SSD offload disk, then a pure backup to the cold HDD, on deploy/launchd/com.stewart2.backup.plist.in's schedule (launchd, no port)"
   },
   "allow": {"oscar": "100.79.106.79", "iphone171": "100.71.198.106"},
   "assets": {

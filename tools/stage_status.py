@@ -1,6 +1,6 @@
 """A stage's status file: the record of one pipeline run or one `exec` job and each of its stages, rewritten atomically every tick by
-tools/stages.py (design/out/stages/<pipeline>/status.json, design/out/stages/jobs/<job>/status.json). Read by tools/jobreg.py's jobs table,
-tools/jobrec.py (resume) and tools/estimate_history.py (backfill).
+tools/stages.py (design/out/stages/<pipeline>/status.json, design/out/stages/jobs/<job>/status.json). Read by tools/stage_pump.py
+(the groups a dead runner left) and tools/estimate_history.py (backfill).
 """
 
 from __future__ import annotations
@@ -43,9 +43,7 @@ class Status:
         }
 
     def save(self) -> None:
-        self.data["heartbeat"] = (
-            _now()
-        )  # (the jobs table reads its age: a runner whose tick stopped is not making progress)
+        self.data["heartbeat"] = _now()  # (its age says whether the runner still ticks)
         _write_status(self.path, self.data)
 
 

@@ -235,7 +235,7 @@ def test_script_names_come_from_the_endpoint_table(tmp_path):
     for script, args, names in (
         ("deploy-felix.sh", ["bogus", "main"], "hwc ops deploy sim|real|camd"),
         ("sp2-host.sh", ["bogus"], "sh service-host.sh sim|real|camd"),
-        ("install.sh", ["bogus"], "hwc ops install sim|real|camd|backup|resume"),
+        ("install.sh", ["bogus"], "hwc ops install sim|real|camd|backup"),
     ):
         r = subprocess.run(["sh", str(DEPLOY / script), *args], env=env, capture_output=True, text=True, timeout=60)
         assert r.returncode == 64 and f"usage: {names}" in r.stderr, (script, r.stderr)
@@ -247,7 +247,7 @@ def test_script_names_come_from_the_endpoint_table(tmp_path):
         ).stdout.strip()
         for fn in ("ops_services", "ops_jobs")
     }
-    assert got == {"ops_services": "sim|real|camd", "ops_jobs": "backup|resume"}, got
+    assert got == {"ops_services": "sim|real|camd", "ops_jobs": "backup"}, got
     has = subprocess.run(
         ["sh", "-c", f'{lib}ops_has "sim|real" "sim|real"; echo $?; ops_has "sim|real" real; echo $?'],
         env=tenv,

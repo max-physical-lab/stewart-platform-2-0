@@ -1,5 +1,5 @@
-"""The machine's registry of running jobs (/tmp/sp2-jobs/<pid>.json), written by tools/stages.py: one place to see what runs, from any
-checkout or snapshot, and to notice the same job running twice (two `npm run assets` ran 13 hours each on felix before anyone saw)."""
+"""The machine's registry of running jobs (/tmp/sp2-jobs/<pid>.json), written by tools/stages.py: from any checkout or
+snapshot, to notice the same job running twice (two `npm run assets` ran 13 hours each on felix before anyone saw)."""
 
 from __future__ import annotations
 
@@ -56,24 +56,3 @@ def same_tree(job: dict, cwd: Path, prov: dict) -> bool:
 
 def duplicates(ident: str) -> list[dict]:
     return [j for j in live_jobs() if j["cmd"] == ident and j["pid"] != os.getpid()]
-
-
-def jobs_table() -> int:
-    jobs = live_jobs()
-    if not jobs:
-        print("no registered job running on this machine")
-    for j in jobs:
-        try:
-            d = json.loads(Path(j["status"]).read_text())
-            cur = next((x for x in d["stages"] if x["state"] == "running"), None)
-            now = (
-                f"stage {cur['n']}/{len(d['stages'])} {cur['elapsed_s']:.0f}s idle {cur['silent_s']:.0f}s"
-                if cur
-                else d["state"]
-            )
-        except (OSError, ValueError, KeyError):
-            now = "(no status)"
-        print(
-            f"pid {j['pid']:>6}  {time.time() - j['started']:>7.0f}s  {j.get('commit', '?')}  {j['cmd'][:70]}  {now}  {j['cwd']}"
-        )
-    return 0
