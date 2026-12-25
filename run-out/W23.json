@@ -1,0 +1,1 @@
+{"id": "W23", "rc": 1, "secs": 19.3, "n": 57, "red": ["tests/test_powerrules.py::test_an_answering_leg_whose_drive_is_on_offers_no_reboot", "tests/test_powerrules.py::test_reboot_legs_follow_the_c_rule"], "again": ["tests/test_powerrules.py::test_an_answering_leg_whose_drive_is_on_offers_no_reboot", "tests/test_powerrules.py::test_reboot_legs_follow_the_c_rule"]}

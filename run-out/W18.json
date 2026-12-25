@@ -1,0 +1,1 @@
+{"id": "W18", "rc": 1, "secs": 18.6, "n": 100, "red": ["tests/test_powerrules.py::test_each_rule_has_its_code", "tests/test_realsession_safety.py::test_release_is_taken_whatever_the_pose"], "again": ["tests/test_powerrules.py::test_each_rule_has_its_code"]}

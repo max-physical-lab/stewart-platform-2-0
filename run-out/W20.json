@@ -1,0 +1,1 @@
+{"id": "W20", "rc": 1, "secs": 17.0, "n": 68, "red": ["tests/test_powerrules.py::test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_out"], "again": ["tests/test_powerrules.py::test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_out"]}

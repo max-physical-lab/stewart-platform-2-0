@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+W14 1 24.1 103 8
+W15 1 20.5 100 4
+W16 1 11.0 51 3
+W17 1 10.7 52 5
+W18 1 18.6 100 2
+W19 1 17.8 94 9
+W20 1 17.0 68 1
+W21 1 19.2 41 1
+W22 1 18.9 58 3
+W23 1 19.3 57 2
+W24 1 18.0 99 13
+W26 1 18.7 67 4
+W27 1 19.7 67 5
+W28 1 22.2 57 1
+W29 1 24.7 57 1
+W30 1 22.0 57 2

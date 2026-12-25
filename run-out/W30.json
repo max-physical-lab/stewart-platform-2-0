@@ -1,0 +1,1 @@
+{"id": "W30", "rc": 1, "secs": 22.0, "n": 57, "red": ["tests/test_powerview.py::test_a_lost_link_offers_nothing", "tests/test_realsession_safety.py::test_release_is_taken_whatever_the_pose"], "again": ["tests/test_powerview.py::test_a_lost_link_offers_nothing"]}
