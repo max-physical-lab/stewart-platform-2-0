@@ -346,8 +346,9 @@ def test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal(monk
     assert w.run()["code"] == "not_settled"
     assert w.live.jobs.close("restart") is None  # (the rows on disk, as a clean end leaves them)
     w.live.jobs = jobs.Journal(w.live.jobs.path)
-    said = recalibrate.Recalibrate(w.live).view()["result"]
-    assert said["code"] == "not_settled" and said["why"] == w.job.result["why"] and said["at"] == w.job.result["at"]
+    view = recalibrate.Recalibrate(w.live).view()
+    assert view is not None and (said := view["result"]) is not None and (mine := w.job.result) is not None
+    assert said["code"] == "not_settled" and said["why"] == mine["why"] and said["at"] == mine["at"]
 
 
 def test_an_emulated_camera_is_refused_at_the_start(monkeypatch, tmp_path):

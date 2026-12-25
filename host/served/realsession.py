@@ -145,7 +145,7 @@ class Session:
         self.calib_path = (
             None  # the calibration file this session's store is (open sets it; None: the environment default)
         )
-        self.journal = None  # the hub's job journal (host/served/jobs.py), set by RealLive: `send_power` rows its answers there when set
+        self.journal: Any = None  # the hub's job journal (host/served/jobs.py), set by RealLive: `send_power` rows its answers there when set
 
     @property
     def _twin(self) -> tuple | None:
