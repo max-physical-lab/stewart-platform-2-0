@@ -1,0 +1,365 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFFFFFFFFFFFFFF
+=================================== FAILURES ===================================
+__________________________ test_explore[power.enable] __________________________
+
+name = 'power.enable'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_power_enable_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dc5c08a0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+__________________________ test_explore[power.clear] ___________________________
+
+name = 'power.clear'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_power_clear_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dc5d97f0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+__________________________ test_explore[power.reboot] __________________________
+
+name = 'power.reboot'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_power_reboot_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dc507240>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+__________________________ test_explore[power.inject] __________________________
+
+name = 'power.inject'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_power_inject_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dc507bd0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+__________________________ test_explore[power.motor] ___________________________
+
+name = 'power.motor'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_power_motor_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dc52fe50>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________________ test_explore[move] ______________________________
+
+name = 'move'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_move_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da134250>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________________ test_explore[park] ______________________________
+
+name = 'park'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_park_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da139310>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________________ test_explore[mode] ______________________________
+
+name = 'mode'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_mode_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da1396d0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+_____________________________ test_explore[stream] _____________________________
+
+name = 'stream'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_stream_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da155390>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+_____________________________ test_explore[script] _____________________________
+
+name = 'script'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_script_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dc5d3310>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________ test_explore[calrun.vision.check] _______________________
+
+name = 'calrun.vision.check'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_vision_che0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da147860>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________ test_explore[calrun.vision.apply] _______________________
+
+name = 'calrun.vision.apply'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_vision_app0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dcffb050>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________ test_explore[calrun.vision.follow] ______________________
+
+name = 'calrun.vision.follow'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_vision_fol0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90dcffb650>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+_______________________ test_explore[calrun.recalibrate] _______________________
+
+name = 'calrun.recalibrate'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_recalibrat0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da101bd0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+_________________________ test_explore[calrun.current] _________________________
+
+name = 'calrun.current'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_current_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da101e90>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________ test_explore[calrun.current trial] ______________________
+
+name = 'calrun.current trial'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_current_tr0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da1304b0>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+________________________ test_explore[calrun.record h5] ________________________
+
+name = 'calrun.record h5'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_record_h5_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da132710>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+______________________ test_explore[calrun.record homing] ______________________
+
+name = 'calrun.record homing'
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-36/test_explore_calrun_record_hom0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f90da107e30>
+
+    @pytest.mark.parametrize("name", ACTS)
+    def test_explore(name, tmp_path, monkeypatch):
+        import time
+    
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        t = time.perf_counter()
+        act = ACTS[name]
+        path = write_cal_file(tmp_path, monkeypatch)
+>       b = Bench(monkeypatch, calmodel.load(path), act.state)
+                               ^^^^^^^^^^^^^
+E       AttributeError: module 'host.link.calmodel' has no attribute 'load'
+
+tests/test_stop_rule.py:119: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_stop_rule.py::test_explore[power.enable] - AttributeError: ...
+FAILED tests/test_stop_rule.py::test_explore[power.clear] - AttributeError: m...
+FAILED tests/test_stop_rule.py::test_explore[power.reboot] - AttributeError: ...
+FAILED tests/test_stop_rule.py::test_explore[power.inject] - AttributeError: ...
+FAILED tests/test_stop_rule.py::test_explore[power.motor] - AttributeError: m...
+FAILED tests/test_stop_rule.py::test_explore[move] - AttributeError: module '...
+FAILED tests/test_stop_rule.py::test_explore[park] - AttributeError: module '...
+FAILED tests/test_stop_rule.py::test_explore[mode] - AttributeError: module '...
+FAILED tests/test_stop_rule.py::test_explore[stream] - AttributeError: module...
+FAILED tests/test_stop_rule.py::test_explore[script] - AttributeError: module...
+FAILED tests/test_stop_rule.py::test_explore[calrun.vision.check] - Attribute...
+FAILED tests/test_stop_rule.py::test_explore[calrun.vision.apply] - Attribute...
+FAILED tests/test_stop_rule.py::test_explore[calrun.vision.follow] - Attribut...
+FAILED tests/test_stop_rule.py::test_explore[calrun.recalibrate] - AttributeE...
+FAILED tests/test_stop_rule.py::test_explore[calrun.current] - AttributeError...
+FAILED tests/test_stop_rule.py::test_explore[calrun.current trial] - Attribut...
+FAILED tests/test_stop_rule.py::test_explore[calrun.record h5] - AttributeErr...
+FAILED tests/test_stop_rule.py::test_explore[calrun.record homing] - Attribut...
+18 failed in 1.31s
