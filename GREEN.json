@@ -1,0 +1,658 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-aa31eb",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234959,
+ "parts": [
+  {
+   "all": "743c85075421d50b",
+   "file": "tests/test_client_power_wait.py",
+   "peak": 1055,
+   "rc": 0,
+   "red": [],
+   "s": 19.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text comes late]": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_fault_whose_text_is_not_there_is_not_another_fault[the text goes first]": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_hub_that_does_not_count_answers_on_on_or_on_another_fault_only": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_slow_enable_is_never_taken_for_a_refusal_however_many_frames_say_the_old_fault": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_a_stop_is_answered_by_stopped_or_by_nothing_left_to_stop": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_from_a_fault_is_over_when_the_machine_is_on_not_on_the_fault_it_left": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_from_a_fault_that_faults_by_another_cause_is_refused_at_once_with_it": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_is_waited_for_as_long_as_the_board_may_take": [
+     0.0
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done": [
+     16.37
+    ],
+    "tests/test_client_power_wait.py::test_an_enable_that_faults_again_with_the_same_text_is_refused_once_the_count_says_it_was_processed_not_timed_out": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "eded2492531f5558",
+   "file": "tests/test_cloudwork.py",
+   "peak": 466,
+   "rc": 0,
+   "red": [],
+   "s": 32.5,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[changes a file]": [
+     1.27,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_checkout_that_changed_while_it_ran_gets_no_verdict[commits]": [
+     1.32,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_machine_learns_what_is_asked_by_itself": [
+     2.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_newer_commit_ends_the_run_of_the_older_one": [
+     1.88,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_page_test_file_has_a_verdict_of_its_own_tests": [
+     4.46,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_part_that_broke_off_is_red_never_green[killed]": [
+     1.71,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_part_that_broke_off_is_red_never_green[out of memory]": [
+     2.66,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_share_whose_machine_died_is_taken_over_when_it_is_overdue": [
+     2.99,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_a_test_that_failed_as_expected_has_run": [
+     0.33,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_an_empty_part_keeps_the_files_digest": [
+     0.89,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_the_part_plugin_tells_what_ran_and_what_a_shared_fixture_cost": [
+     2.43,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_the_server_gives_a_share_to_one_of_two_machines_that_saw_it_free": [
+     1.94,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_two_machines_run_each_share_once": [
+     4.48,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_two_shards_cover_the_selection_together": [
+     1.85,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_cloudwork.py::test_uncommitted_changes_get_no_verdict": [
+     0.61,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "86bdfc03b103bfe8",
+   "file": "tests/test_real_live.py",
+   "peak": 1054,
+   "rc": 0,
+   "red": [],
+   "s": 13.0,
+   "shared": {
+    "session": 8.0
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_real_live.py::test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes_on": [
+     0.4,
+     "session"
+    ],
+    "tests/test_real_live.py::test_first_command_takes_a_free_lease_and_another_page_is_refused": [
+     0.01,
+     "session"
+    ],
+    "tests/test_real_live.py::test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints": [
+     0.18,
+     "session"
+    ],
+    "tests/test_real_live.py::test_stopscript_free_on_real": [
+     0.0,
+     "session"
+    ],
+    "tests/test_real_live.py::test_the_gate_never_parks_the_host": [
+     1.0,
+     "session"
+    ],
+    "tests/test_real_live.py::test_the_reallive_hello_on_the_emulator_carries_the_judge_table": [
+     0.01,
+     "session"
+    ]
+   }
+  },
+  {
+   "all": "38d8a366f0a43b45",
+   "file": "tests/eyecam.test.mjs",
+   "peak": 111,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/eyecam.test.mjs::1 a first view (nothing remembered) starts collapsed at the bottom left, not over the model": [
+     0
+    ],
+    "tests/eyecam.test.mjs::2 a remembered placement is kept as it was left: no first-view default over it": [
+     0
+    ],
+    "tests/eyecam.test.mjs::3 a defined --dock-w sets the window width (px, as the CSS length reads)": [
+     0
+    ],
+    "tests/eyecam.test.mjs::4 no --dock-w defined: the default 320 px, not NaN and not the canvas size": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a0c9fe20e9bb478b",
+   "file": "tests/test_verbs.py",
+   "peak": 420,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.38
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_verbs.py::test_allowed_names_where_a_verb_is": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host_bound": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_derived_policy_equals_previous_except_listed": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_every_verb_has_a_handler_on_its_kind": [
+     0.48,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_hello_verbs_filtered_by_kind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_real_dispatch_has_no_shadowed_branch": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_rows_unique_and_type_level_flags_are_uniform": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_balance_message_the_row_fills_plans_on_the_real_machine": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alone": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[-1.0-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.0-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[0.5-True-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.0-True-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[120.5-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-balance]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_the_host_alone_bounds_secs_to_a_trial_for_every_mode[nan-False-stream]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs.py::test_verbs_imports_nothing_heavy": [
+     0.38,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d8f42002fe03d7cf",
+   "file": "tests/test_balance_feasible.py",
+   "peak": 391,
+   "rc": 0,
+   "red": [],
+   "s": 5.5,
+   "shared": {
+    "setup": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_feasible.py::test_a_shaper_too_fast_for_the_crank_breaks_the_budget": [
+     0.49,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_a_throw_of_the_ball_asks_for_less_than_the_plate_turns": [
+     0.02,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[golf]": [
+     0.18
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[pingpong]": [
+     0.2
+    ],
+    "tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it[tennis]": [
+     0.19
+    ],
+    "tests/test_balance_feasible.py::test_half_again_the_limit_breaks_the_budget": [
+     0.29,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[False]": [
+     0.56,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_reads_within_the_budget_on_uneven_ticks_and_through_losses[True]": [
+     0.62,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it": [
+     0.01,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law": [
+     0.01
+    ],
+    "tests/test_balance_feasible.py::test_the_grid_is_one_compiled_pass_the_links_reader_does_not_wait_behind": [
+     0.04,
+     "setup"
+    ],
+    "tests/test_balance_feasible.py::test_the_limits_hold_the_crank_within_the_budget": [
+     0.3,
+     "setup"
+    ]
+   }
+  },
+  {
+   "all": "b8488f3f2024c1d2",
+   "file": "tests/test_host_switch.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_switch.py::test_a_tick_takes_the_offset_out_by_the_time_that_passed": [
+     0.0
+    ],
+    "tests/test_host_switch.py::test_the_hosts_own_enable_request_ends_when_the_machine_is_heard_on": [
+     0.0
+    ],
+    "tests/test_host_switch.py::test_the_hosts_own_enable_request_lapses_at_its_deadline_and_a_new_one_holds_the_fresh_read": [
+     0.04
+    ],
+    "tests/test_host_switch.py::test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate": [
+     0.1
+    ],
+    "tests/test_host_switch.py::test_the_switch_takes_out_a_held_residual_passes_a_larger_one_on_and_keeps_each": [
+     0.01
+    ],
+    "tests/test_host_switch.py::test_the_targets_are_continuous_from_the_enable_into_the_hold": [
+     0.14
+    ],
+    "tests/test_host_switch.py::test_the_targets_are_continuous_when_the_first_read_on_finds_the_carried_read_overshot": [
+     0.0
+    ],
+    "tests/test_host_switch.py::test_the_targets_hold_still_from_the_hosts_own_enable_when_it_never_hears_enabling": [
+     0.0
+    ],
+    "tests/test_host_switch.py::test_the_targets_hold_still_while_the_drives_energize": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "58d10f4907d09377",
+   "file": "tests/test_hello_rows.py",
+   "peak": 227,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_hello_rows.py::test_the_judge_table_is_in_every_machines_hello": [
+     0.0
+    ],
+    "tests/test_hello_rows.py::test_the_launch_table_has_a_slider_per_mode_and_ordered_envelope_ranges": [
+     0.04
+    ],
+    "tests/test_hello_rows.py::test_the_page_sliders_sit_inside_the_host_bounds": [
+     0.0
+    ],
+    "tests/test_hello_rows.py::test_the_pinned_rows_are_the_hosts_hello_rows": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "b5216293627840ea",
+   "file": "tests/test_mode_frame.py",
+   "peak": 249,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_mode_frame.py::test_a_frame_during_a_go_is_not_the_hosts_death": [
+     0.39,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mode_frame.py::test_every_mode_declares_whether_it_takes_frames": [
+     0.65,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mode_frame.py::test_the_scan_finds_the_modes": [
+     0.65,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "46a2dc630bc4115e",
+   "file": "tests/test_entrypoints.py",
+   "peak": 234,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.31
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_entrypoints.py::test_doc_paths_exist": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_entrypoints_doc_names_every_service_and_lab": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_every_listener_is_registered": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_no_orphan_entrypoints": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_entrypoints.py::test_registry_and_code_agree_on_start_able_programs": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d5b7368df8675aec",
+   "file": "tests/control_hubswitch.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_hubswitch.test.mjs::1 a hub says whether it runs, whose tab it is, and an emulator behind the real hub": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::2 only a running hub other than this tab is a link": [
+     0.01
+    ],
+    "tests/control_hubswitch.test.mjs::3 a press on a machine of the page's build moves the line, not the page; another build or a modifier loads its page": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::4 once the line is on the sibling, the page's own hub is the row it was served from (its build as first seen), not the answering hub's `self`": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::5 by default the switcher fetches /api/hubs from the hub the line is on": [
+     0
+    ],
+    "tests/control_hubswitch.test.mjs::6 a slow poll landing after a newer one does not repaint or mark stale: only the newest poll speaks (#1701)": [
+     0.01
+    ],
+    "tests/control_hubswitch.test.mjs::7 a failed poll keeps the last paint, marked stale; the next answer clears the mark": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "04d85c1c9a99d1ef",
+   "file": "tests/control_cmd_contract.test.mjs",
+   "peak": 85,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_cmd_contract.test.mjs::1 a local refusal reaches the call's sink exactly once and nothing is sent; with no sink it throws": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::2 a bounded refusal has the page's shape: re and action, code bad_value, the message in plain words; the bounds phrase goes to the console": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::3 a row without an action has no action key, and keeps its widget": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::4 a row this machine lacks has its action when it has one, and no widget (the row names it)": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::5 a bound is inclusive at both ends, for a single value and for each element of a list": [
+     0
+    ],
+    "tests/control_cmd_contract.test.mjs::6 a null field of an open row (a sim world's) is refused, not sent; an absent field is left out": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "55dca5b19b9c3099",
+   "file": "tests/replay_imu.test.mjs",
+   "peak": 109,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/replay_imu.test.mjs::1 the series is two strips, specific force in g and body rate in \u00b0/s, three axes each, on the run's own time axis": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::2 a sample sits in its time bin: the bin of 1.5 s of 3 s is the middle one, and the gyro is in \u00b0/s": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::3 a still plate scales its strips to the floors: 1 g and 10 \u00b0/s": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::4 a run with no series, or an empty one, has no strips": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::5 the plate IMU is loaded for every kind that carries the series, and the playhead moves on every frame": [
+     0
+    ],
+    "tests/replay_imu.test.mjs::6 drawn: the strips are labelled with their units and axes, the playhead is drawn at the frame's time, and a run without the series hides them": [
+     0.01
+    ],
+    "tests/replay_imu.test.mjs::7 dispose unwatches the theme: every observer disconnected, every matchMedia listener removed (#1702)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "11b28b25ee2c37c3",
+   "file": "tests/control_link_retarget.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_link_retarget.test.mjs::1 retarget drops the frames and messages the old line still held; the new line is shown as usual": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "64b6552974e5f1b1",
+   "file": "tests/control_link_send.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_link_send.test.mjs::1 the public Stop waits for its matching board success on the real link dispatch": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::2 each message of the host reaches its handler; a throw and a preview hand on the throw itself": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::3 send goes out on a line that is up; down, it is refused to the page that sent it, not queued": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::4 a command refused while down routes to its own card (action and widget from its verb row)": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::5 an offline press is refused once, on the card it came from; the link does not report it too": [
+     0
+    ],
+    "tests/control_link_send.test.mjs::6 an offline press with no card handler goes to the page sink once, and the link not at all": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "91d5af506dca1a6a",
+   "file": "tests/test_stepper.py",
+   "peak": 402,
+   "rc": 0,
+   "red": [],
+   "s": 49.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stepper.py::test_load_steps_are_each_steps_peak[False]": [
+     9.11
+    ],
+    "tests/test_stepper.py::test_load_steps_are_each_steps_peak[True]": [
+     10.09
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[False-24.0]": [
+     7.17
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[False-None]": [
+     5.98
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step[True-24.0]": [
+     6.41
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step_through_every_frame_and_callback[False]": [
+     4.57
+    ],
+    "tests/test_stepper.py::test_stepper_matches_plant_step_through_every_frame_and_callback[True]": [
+     4.1
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1331,
+   "rc": 0,
+   "red": [],
+   "s": 73.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_the_host_pushes_the_ball_itself_and_the_tape_has_the_push": [
+     70.12
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
