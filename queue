@@ -582,3 +582,4 @@ ck-fix-pv cmd clock ckfxpv sh tools/test-one.sh tests/test_powerview.py
 ck-fix-cal cmd clock ckfxcal sh tools/test-one.sh tests/test_cal_sync.py
 ck-fix-gold cmd clock ckfxgold sh tools/test-one.sh tests/test_rtclient_telemetry_golden.py
 ck-fix-sp cmd clock ckfxsp sh tools/test-one.sh tests/test_script_pause.py
+rc-f-lint3 cmd records rc-f-lint3 npm run lint
