@@ -77,10 +77,10 @@ ssh_timeout=4
 lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform (the lock below)
 
 # the two parts of a source's copy, as the peer's shell expands them. leaf: the files the leaf judge reads from the copy (its motion space, the
-# provenance and delivery terms (servo, stewart, rig) and the motion space's signature inputs (rig, catalog, joint limits, the collision key), the
+# provenance and delivery terms (stewart, rig) and the motion space's signature inputs (rig, catalog, joint limits, the collision key), the
 # collision stamp (collision.npz and the model glb it is the stamp of, #467), and the ball lag the delivery judge reads (#293)); a missing one is
 # left out: the judge then refuses the copy. whole: web/assets, and cad/out when the source has one
-LEAF='$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
+LEAF='$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
 WHOLE='web/assets $( [ -d cad/out ] && echo cad/out )'
 # download <src> <leaf|whole> <dir>: that part of the peer's copy unpacked into <dir>. Status 0; 3 when <src> has no built assets or none of the
 # part is there (checked on its side, so a transfer that dies midway is not mistaken for that), or <src> is gone (a run's temporary worktree, removed
