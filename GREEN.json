@@ -1,0 +1,680 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-457e13",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234320,
+ "parts": [
+  {
+   "all": "b144cd9aa2e9d625",
+   "file": "tests/test_cmachine.py",
+   "part": true,
+   "peak": 560,
+   "rc": 0,
+   "red": [],
+   "s": 23.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_cmachine.py::test_a_full_speed_move_on_the_c_firmware_ends_at_its_target": [
+     6.54
+    ],
+    "tests/test_cmachine.py::test_a_hidden_zero_that_carries_a_residue_across_the_single_turn_wrap_costs_no_whole_turn": [
+     12.82
+    ],
+    "tests/test_cmachine.py::test_an_injected_fault_holds_the_drives_on_and_enable_resumes_with_no_release": [
+     2.5
+    ]
+   }
+  },
+  {
+   "all": "1eaa8bec8490bb8b",
+   "file": "tests/test_hit.py",
+   "peak": 772,
+   "rc": 0,
+   "red": [],
+   "s": 16.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_hit.py::test_a_bounce_off_the_table_between_looks_is_seen": [
+     0.76
+    ],
+    "tests/test_hit.py::test_a_fast_impact_on_a_rigid_face_keeps_e_and_the_hertzian_time[golf-33.0]": [
+     0.23
+    ],
+    "tests/test_hit.py::test_a_fast_impact_on_a_rigid_face_keeps_e_and_the_hertzian_time[golf-9.0]": [
+     0.22
+    ],
+    "tests/test_hit.py::test_a_fast_impact_on_a_rigid_face_keeps_e_and_the_hertzian_time[pingpong-9.0]": [
+     0.22
+    ],
+    "tests/test_hit.py::test_a_golf_ball_at_terminal_speed_does_not_tunnel_through_the_plate": [
+     0.26
+    ],
+    "tests/test_hit.py::test_a_restored_contact_state_rewrites_the_parts": [
+     0.23
+    ],
+    "tests/test_hit.py::test_balance_speeds_keep_the_contact_spring": [
+     1.26
+    ],
+    "tests/test_hit.py::test_fast_and_python_steps_agree_through_sub_stepped_impacts[start0]": [
+     1.36
+    ],
+    "tests/test_hit.py::test_fast_and_python_steps_agree_through_sub_stepped_impacts[start1]": [
+     1.82
+    ],
+    "tests/test_hit.py::test_nothing_of_the_machine_is_above_the_plate_inside[False]": [
+     2.87
+    ],
+    "tests/test_hit.py::test_nothing_of_the_machine_is_above_the_plate_inside[True]": [
+     0.22
+    ],
+    "tests/test_hit.py::test_the_approach_is_along_the_normal_of_what_it_comes_at": [
+     0.21
+    ],
+    "tests/test_hit.py::test_the_ball_hits_the_parts_besides_the_plate[px_rod0]": [
+     0.26
+    ],
+    "tests/test_hit.py::test_the_ball_hits_the_parts_besides_the_plate[px_rod_yoke_a0]": [
+     0.25
+    ],
+    "tests/test_hit.py::test_the_ball_hits_the_parts_besides_the_plate[px_top_plate]": [
+     0.4
+    ],
+    "tests/test_hit.py::test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them": [
+     0.25
+    ],
+    "tests/test_hit.py::test_the_plant_flies_a_spinning_ball_as_the_flight_model_does": [
+     1.32
+    ]
+   }
+  },
+  {
+   "all": "7faf2356ec9643b8",
+   "file": "tests/test_sim_enable_gate_emu.py",
+   "part": true,
+   "peak": 1090,
+   "rc": 0,
+   "red": [],
+   "s": 42.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_enable_gate_emu.py::test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does": [
+     15.42
+    ],
+    "tests/test_sim_enable_gate_emu.py::test_sim_hub_keeper_lives_in_its_own_state_dir": [
+     25.29
+    ]
+   }
+  },
+  {
+   "all": "e29af81c7ad39097",
+   "file": "tests/test_simgap.py",
+   "peak": 695,
+   "rc": 0,
+   "red": [],
+   "s": 4.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_simgap.py::test_a_force_that_lies_on_the_ball_comes_with_its_way": [
+     0.15
+    ],
+    "tests/test_simgap.py::test_a_force_without_a_name_is_left_over": [
+     0.3
+    ],
+    "tests/test_simgap.py::test_a_shake_of_the_plate_is_in_its_own_band": [
+     0.29
+    ],
+    "tests/test_simgap.py::test_runs_are_held_only_against_the_same_test_and_ball": [
+     0.0
+    ],
+    "tests/test_simgap.py::test_the_numbers_are_what_moved_the_ball": [
+     0.16
+    ],
+    "tests/test_simgap.py::test_the_word_of_a_number[real0-covered]": [
+     0.01
+    ],
+    "tests/test_simgap.py::test_the_word_of_a_number[real1-outside]": [
+     0.01
+    ],
+    "tests/test_simgap.py::test_the_word_of_a_number[real2-too wide]": [
+     0.01
+    ],
+    "tests/test_simgap.py::test_too_short_a_run_says_nothing": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "99b6a880e0620cb0",
+   "file": "tests/test_paths.py",
+   "peak": 220,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.22
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_paths.py::test_bind_addr_rejects_local_tailnet": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_calibration_env_beats_state_dir": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_cli": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_defaults_are_todays_paths": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_endpoints_schema": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_no_felix_literal_in_code": [
+     0.02,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_paths_imports_stdlib_only": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[evals.fidelity]": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_report_default_follows_state_dir[vision.plate]": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_server_runs_dir_follows_state_dir": [
+     0.3,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_env_moves_everything": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_dir_expands_tilde_and_rejects_relative": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_state_is_the_shell_tools_variable_and_needs_no_table": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_paths.py::test_urls_follow_bind": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "b5216293627840ea",
+   "file": "tests/test_mode_frame.py",
+   "peak": 262,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.21
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_mode_frame.py::test_a_frame_during_a_go_is_not_the_hosts_death": [
+     0.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mode_frame.py::test_every_mode_declares_whether_it_takes_frames": [
+     0.48,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mode_frame.py::test_the_scan_finds_the_modes": [
+     0.47,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d693d4f3c475a966",
+   "file": "tests/test_certify_watch.py",
+   "peak": 313,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_certify_watch.py::test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_installed": [
+     0.05
+    ],
+    "tests/test_certify_watch.py::test_a_call_cancelled_before_it_starts_is_said_as_a_stop[err0]": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_cancelled_before_it_starts_is_said_as_a_stop[err1]": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_that_answers_after_the_start_was_cancelled_is_refused_with_the_cancels_words_and_code": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_new_call_does_not_take_the_percent_back": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_start_that_ends_leaves_the_watch_of_one_that_began_meanwhile": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_before_the_call_attaches_cancels_it_on_attach": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_before_it": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_during_an_attached_call_cancels_that_call": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace": [
+     0.4
+    ],
+    "tests/test_certify_watch.py::test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_a_stop_with_nothing_running_or_certifying_is_refused_as_before": [
+     0.06
+    ],
+    "tests/test_certify_watch.py::test_a_word_from_the_call_before_does_not_move_the_new_call": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_an_e_stop_cancels_what_is_being_certified": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_an_unmeasured_stage_shows_its_name_and_no_percent": [
+     0.0
+    ],
+    "tests/test_certify_watch.py::test_within_one_call_the_percent_never_goes_back": [
+     0.01
+    ],
+    "tests/test_certify_watch.py::test_work_is_refused_for_what_ended_it_first_and_for_a_stop_whenever_one_came": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "9ab87d176cdd0b6b",
+   "file": "tests/test_write_path_guard.py",
+   "peak": 497,
+   "rc": 0,
+   "red": [],
+   "s": 8.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.21
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_write_path_guard.py::test_each_backend_requires_both_admitted_calibration_callers": [
+     1.13,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_every_exemption_has_a_machine_checked_reason_or_is_pending": [
+     2.24,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_every_writer_goes_through_the_admission_helper_or_says_why_not": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_fwpin_has_no_host_entrypoints": [
+     1.22,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_write_path_guard.py::test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "2cc74ad4f1397d38",
+   "file": "tests/test_verbs_parity.py",
+   "peak": 222,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_verbs_parity.py::test_cli_none_has_reason": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_camd_post_route_is_a_verb_row": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_cli_round_trips": [
+     0.12,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_every_route_is_listed": [
+     0.29,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_verbs_parity.py::test_gui_only_has_no_flag": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "75d4e5242781deb4",
+   "file": "tests/test_vision_stream_guard.py",
+   "peak": 304,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.25
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_stream_guard.py::test_live_on_restarts_a_stream_whose_thread_has_ended": [
+     0.17,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vision_stream_guard.py::test_start_replaces_a_dead_stream_thread": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_vision_stream_guard.py::test_the_stream_thread_survives_a_failing_row_and_keeps_reading": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d43bc5d0ff239b11",
+   "file": "tests/test_rezero_reconcile.py",
+   "peak": 218,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_reconcile.py::test_a_camera_operation_reconciles_trusted": [
+     0.0
+    ],
+    "tests/test_rezero_reconcile.py::test_a_failed_undo_holds_enable_and_keeps_the_pending": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_a_second_round_updates_the_same_pending": [
+     0.05
+    ],
+    "tests/test_rezero_reconcile.py::test_another_config_is_the_file_authoritative": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_hold_enable_refuses_enable": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_reconcile_waits_for_a_valid_status_then_holds": [
+     0.06
+    ],
+    "tests/test_rezero_reconcile.py::test_the_file_crc_means_the_origin_never_landed": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_the_new_crc_with_the_wanted_reads_is_committed": [
+     0.0
+    ],
+    "tests/test_rezero_reconcile.py::test_the_new_crc_with_wrong_reads_is_undone_on_the_g474": [
+     0.01
+    ],
+    "tests/test_rezero_reconcile.py::test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "b9032917db0fddbc",
+   "file": "tests/test_inbox_age.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[calrun job.stop]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[mode idle]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[ping]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[power motor off]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[power release]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale[power stop]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_drive_queued_before_a_recalibration_does_not_run_in_the_middle_of_it": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_drive_that_waited_idle_past_the_bound_is_stale_and_a_fresh_one_is_not": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_dropped_command_leaves_nothing_behind": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_a_mode_idle_makes_the_starts_before_it_moot_and_no_power_action_and_no_park_after": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused[ending0-mode idle]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused[ending1-release]": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_the_bound_is_the_g474s_own_host_silence_budget": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one": [
+     0.0
+    ],
+    "tests/test_inbox_age.py::test_time_spent_running_another_command_is_not_waiting": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "aba104ac0f65354d",
+   "file": "tests/test_machsel_sn.py",
+   "peak": 91,
+   "rc": 0,
+   "red": [],
+   "s": 3.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_sn.py::test_a_port_spec_and_the_other_kinds_are_returned_as_they_are": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_an_unplugged_g474_is_no_device_not_a_crash": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_empty_serial_is_refused": [
+     0.03
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_parses_and_prints_back": [
+     0.0
+    ],
+    "tests/test_machsel_sn.py::test_sn_spec_resolves_to_the_port_that_carries_the_serial": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "8c01fdd0e1657a4c",
+   "file": "tests/control_drives_meter.test.mjs",
+   "peak": 102,
+   "rc": 0,
+   "red": [],
+   "s": 2.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_drives_meter.test.mjs::1 before any frame: an empty fill and the dash in the value cell": [
+     0.01
+    ],
+    "tests/control_drives_meter.test.mjs::2 an unknown load (NaN, Infinity, -Infinity, null frame) is an empty fill and the dash, never NaN%": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::3 a known load: its width and percent text; past the share the fill is the alarm tone, not the ones below": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::4 the share is the kit tick: shown from the first frame, at torqueShare": [
+     0
+    ],
+    "tests/control_drives_meter.test.mjs::5 configure moves the tick to the new share, in every meter": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b7e25b86d9efd5fa",
+   "file": "tests/control_inflight_store.test.mjs",
+   "peak": 89,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_inflight_store.test.mjs::1 the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands": [
+     0.01
+    ],
+    "tests/control_inflight_store.test.mjs::10 a shown command is not overwritten: a refusal or the lapse after the answer changes nothing": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::11 the repeat policy: E-stop and Stop repeat after stopRepeat while they ask, a burst is one press; a state change already asking is not sent twice": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::12 the timescale is shown at the float the host reports for the asked value (0.1 \u00d7 3 is not 0.3 exactly)": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::13 a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::2 a stale frame of a finished run of the same script confirms no new Run; the host starting this one does": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::3 a mode certification is pending, not its answer: the wait is the planning one, and only host.mode confirms it": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::4 a frame received before the press is not its answer, even when playout hands it on after the press": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::5 the arrival stamp is kept outside the frame: a recorded or copied frame carries no field of the page": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::6 link.js stamps each frame on arrival (before playout holds it), so the store can tell an older frame from a newer one": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::7 a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::8 the planned reply ends the Go wait (shown), and the row says it was planned in": [
+     0
+    ],
+    "tests/control_inflight_store.test.mjs::9 Pause: the press shows its asking state; the lapse with no frame repaints the host's state (through the store)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "12d01ef7e28663e4",
+   "file": "tests/script_editor_draft.test.mjs",
+   "peak": 100,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/script_editor_draft.test.mjs::1 what was on the form is on it again after a load of the page": [
+     0.01
+    ],
+    "tests/script_editor_draft.test.mjs::2 a kept form this build cannot take: its defaults; a kept motion it does not have: the first one": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e68c372039f5ee0e",
+   "file": "tests/control_notice_forms.test.mjs",
+   "peak": 88,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_notice_forms.test.mjs::1 a bound reason line shows the first reason that holds, and skips a key that is absent on this rig": [
+     0
+    ],
+    "tests/control_notice_forms.test.mjs::2 a line with no reason among its keys shows none (null), and a key the gate does not hold shows none": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "94d786befffb2ad0",
+   "file": "tests/pose_param.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 7.4,
+   "skipped": [],
+   "tests": {
+    "tests/pose_param.test.mjs::1 ?pose=1,,2,3,4,5 is rejected: an empty field is a typo, not 0": [
+     0
+    ],
+    "tests/pose_param.test.mjs::2 ?pose= as six numbers; absent is the zero pose": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "408b716ca150d17b",
+   "file": "tests/test_balltest_emu.py",
+   "part": true,
+   "peak": 1346,
+   "rc": 0,
+   "red": [],
+   "s": 82.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balltest_emu.py::test_the_host_plays_and_judges_a_test_and_its_tape_says_the_same": [
+     44.99
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
