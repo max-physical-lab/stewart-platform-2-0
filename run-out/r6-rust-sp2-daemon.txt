@@ -1,0 +1,261 @@
+   Compiling serde_core v1.0.230
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling cfg-if v1.0.5
+   Compiling crc32fast v1.5.3
+   Compiling miniz_oxide v0.9.1
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling flate2 v1.1.10
+   Compiling libc v0.2.191
+   Compiling rtrb v0.3.6
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.86s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 207 tests
+test client_out::tests::a_frame_the_socket_took_in_parts_arrives_whole_and_in_order ... ok
+test client_out::tests::a_telemetry_frame_already_begun_is_finished_and_the_newer_one_follows ... ok
+test client_out::tests::a_hard_write_error_is_the_clients_end ... ok
+test client_out::tests::telemetry_that_does_not_fit_is_dropped_and_counted_but_a_reply_that_does_not_fit_ends_the_session ... ok
+test client_out::tests::a_newer_telemetry_frame_replaces_the_one_not_begun_and_each_replaced_is_counted ... ok
+test client_out::tests::the_tape_waits_for_room_instead_of_being_dropped ... ok
+test client_out::tests::the_drop_count_waits_until_the_queue_has_room_for_it ... ok
+test client_out::tests::the_drop_count_is_reported_once_a_second_when_there_is_room ... ok
+test event_tx::tests::an_event_a_full_ring_refuses_is_handed_back_and_counted ... ok
+test event_tx::tests::events_the_ring_takes_are_not_counted ... ok
+test event_tx::tests::producers_that_share_a_counter_add_up_into_one_total ... ok
+test health_ring::tests::a_full_ring_evicts_its_oldest_entry_and_counts_it ... ok
+test health_ring::tests::a_ring_with_room_keeps_every_entry_in_order ... ok
+test diag::tests::warn_survives_a_failed_write ... ok
+test health_ring::tests::an_eviction_is_counted_in_the_refusal_counter_the_daemon_shares ... ok
+test imu_range::tests::a_new_connection_asks_at_once_and_again_after_the_retry_until_it_is_answered ... ok
+test imu_range::tests::an_answer_with_another_full_scale_is_asked_again ... ok
+test imu_range::tests::other_lines_change_nothing ... ok
+test imu_range::tests::the_ask_is_the_range_line_in_an_aux_frame ... ok
+test imu_range::tests::the_esps_restart_takes_the_answer_back_and_asks_at_once ... ok
+test ipc::dispatch::tests::confirmed_stop_coalescing_never_answers_a_different_request ... ok
+test ipc::dispatch::tests::old_session_stop_outcome_cannot_answer_reused_ipc_id ... ok
+test ipc::dispatch::tests::full_confirmation_table_does_not_prevent_an_urgent_stop ... ok
+test ipc::dispatch::tests::resume_motion_tells_the_engine_the_cone_before_it_asks_the_board ... ok
+test ipc::flush::tests::a_report_is_at_most_once_a_second_and_the_next_one_carries_every_rise_in_between ... ok
+test ipc::flush::tests::a_rising_count_of_refused_events_is_told_to_the_client_as_a_running_total_since_it_connected ... ok
+test ipc::flush::tests::a_health_frame_sent_carries_the_daemons_drop_counts ... ok
+test ipc::flush::tests::a_snapshot_a_newer_one_replaces_before_it_is_sent_is_counted_and_told ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test ipc::flush::tests::an_anchor_whose_link_clock_was_unreadable_is_sent_with_null_time_and_scale ... ok
+test ipc::tests::a_binary_target_whose_link_clock_is_unreadable_is_counted_for_the_client ... ok
+test ipc::tests::a_fast_target_the_command_ring_refuses_is_counted_for_the_client ... ok
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "enabling", drives: ["on", "on", "on", "on", "on", "on"], fault: None }
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "0", token: None }
+sp2-daemon ipc: 64 stop outcomes held for the next client; dropped the oldest: StopOutcome { cause: "client_eof", ok: true, refused: false, text: "1", token: None }
+test ipc::tests::binary_targets_expire_on_the_link_clock ... ok
+sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: BoardState { state: "off", drives: ["off", "off", "off", "off", "off", "off"], fault: None }
+test ipc::tests::the_newest_board_state_no_client_heard_is_told_to_the_next_one ... ok
+test ipc::tests::a_held_board_state_never_takes_the_place_of_a_stop_outcome ... ok
+test ipc::flush::tests::a_count_that_rises_while_the_queue_has_no_room_is_told_when_room_returns ... ok
+test ipc::tests::stop_outcomes_no_client_heard_are_told_to_the_next_one_in_order ... ok
+test ipc::upload::tests::a_path_that_begins_takes_the_place_of_the_one_under_way ... FAILED
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test ipc::upload::tests::a_trajectory_that_leaves_reach_between_its_samples_is_refused_and_nothing_is_staged ... ok
+test link_clock::link_time::tests::a_tick_is_timed_on_link_time_at_the_scale_the_file_runs ... ok
+test ipc::upload::tests::a_path_is_staged_whole_after_its_last_slice_and_no_other_piece_gets_into_it ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: link clock file locked for the first read and never read: its writer is stopped holding it
+test link_clock::link_time::tests::an_unreadable_file_keeps_the_loops_time_but_not_the_judged_time ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test link_clock::link_time::tests::an_unreadable_clock_file_still_trips_a_silence ... ok
+test link_clock::link_time::tests::with_no_clock_file_a_tick_is_timed_on_the_wall ... ok
+test link_clock::link_time::tests::with_no_clock_file_a_silence_is_the_wall_time_since_the_status_as_before ... ok
+test link_clock::tests::a_file_that_is_not_a_link_clock_is_refused ... ok
+test link_clock::link_time::tests::a_stopped_emulator_is_no_silence_until_emu_hang_then_it_trips ... ok
+test link_clock::tests::a_held_lock_gives_the_last_values_read ... ok
+test link_clock::tests::a_lock_held_for_good_releases_the_hold_to_a_reader_that_kept_looking ... ok
+test link_clock::tests::a_nan_reading_is_nan_and_leaves_the_floor_alone ... ok
+test link_clock::tests::a_nan_reading_with_progress_is_nan_and_leaves_the_floor_alone ... ok
+test link_clock::tests::a_rare_reader_that_finds_the_lock_held_does_not_release_the_hold ... ok
+test link_clock::tests::a_starved_world_holds_link_time_at_world_plus_ahead ... ok
+test link_clock::tests::link_time_never_goes_backwards ... ok
+test link_clock::tests::raise_keeps_the_largest_value_across_negative_and_positive_times ... ok
+test link_clock::tests::readers_of_one_file_in_one_process_share_one_floor ... ok
+test link_clock::tests::the_monotonic_base_is_finite_and_non_decreasing ... ok
+test link_clock::tests::the_monotonic_base_is_the_clock_cpython_reads ... ok
+test link_clock::tests::the_segment_line_when_nothing_was_published ... ok
+test link_stats::tests::a_seq_gap_counts_the_frames_between_and_a_restart_counts_none ... ok
+test link_stats::tests::an_ack_at_or_past_the_seq_acknowledges_it_across_the_wrap ... ok
+test link_stats::tests::the_counts_read_back_what_was_counted_and_the_gap_keeps_its_largest ... ok
+test link_watch::tests::a_daemon_stopped_for_300_ms_reports_the_silence_once_it_runs_again ... ok
+test link_watch::tests::a_hole_keeps_the_history_before_it_and_forgets_the_silence_under_way ... ok
+test link_watch::tests::a_look_run_gap_s_after_its_period_is_a_run_gap_with_its_counters ... ok
+test link_watch::tests::a_pause_shorter_than_the_hold_is_neither_held_nor_reported ... ok
+test link_watch::tests::a_silence_between_two_looks_is_reported_as_it_ends_with_the_time_the_watch_was_blind ... ok
+test link_watch::tests::a_silence_is_counted_from_its_start_and_keeps_the_phase_it_was_held_in ... ok
+test link_watch::tests::a_silence_that_does_not_end_is_reported_once_while_it_is_still_open ... ok
+test link_watch::tests::a_watch_blind_for_a_while_while_the_reader_keeps_passing_reports_no_silence ... ok
+test link_watch::tests::a_watch_started_before_the_reader_counts_a_silence_from_the_counters_it_started_with ... ok
+test link_watch::tests::a_watch_that_looks_again_past_both_cuts_holds_and_opens_the_silence_at_once_with_its_counters ... ok
+test link_watch::tests::after_a_hole_the_silence_under_way_is_forgotten_and_its_end_is_not_reported ... ok
+test link_watch::tests::an_unheld_pause_of_the_hold_length_is_reported_with_no_phase_and_asks_no_picture ... ok
+test link_watch::tests::silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture ... ok
+test link_watch::tests::the_reader_leaving_its_loop_ends_the_silence_counted_to_there_and_a_return_is_no_silence ... ok
+test link_watch::tests::two_silences_in_a_row_are_each_held_opened_and_reported ... ok
+test os_rt::tests::mach_units_converts_seconds_by_the_timebase_ratio ... ok
+test process_usage::tests::a_core_wait_that_reads_lower_than_before_is_not_measured_and_not_zero ... ok
+test process_usage::tests::faults_and_switches_never_read_negative ... ok
+test process_usage::tests::off_macos_the_core_wait_is_not_measured ... ok
+test process_usage::tests::the_growth_is_the_difference_and_no_core_wait_unless_both_readings_have_one ... ok
+test link_clock::tests::a_first_read_under_a_held_lock_fails_after_the_wait ... ok
+test protocol::commands::tests::a_cone_is_named_whole ... ok
+test protocol::commands::tests::a_freeze_trim_command_is_the_hosts_word_with_its_id ... ok
+test protocol::commands::tests::a_gyro_blind_goes_out_with_its_state_code_and_times ... ok
+test protocol::commands::tests::a_load_refused_for_driving_says_driving_not_allowed ... ok
+test protocol::commands::tests::a_tube_exit_goes_out_with_its_pose_and_distance ... ok
+test protocol::commands::tests::an_abandon_goes_out_with_fixed_mode_words_and_its_trajectory_id ... ok
+test protocol::events::tests::a_board_state_goes_out_with_its_drives_and_fault ... ok
+test protocol::commands::tests::the_clear_trip_command_is_gone ... ok
+test protocol::events::tests::a_follow_diag_event_carries_every_register_and_null_for_what_never_happened ... ok
+test protocol::events::tests::a_health_event_has_the_host_fields_and_the_ambiguity_in_radians ... ok
+test protocol::events::tests::a_health_frame_keeps_its_receipt_on_the_wall_clock ... ok
+test protocol::events::tests::a_stalled_consumer_gets_each_frame_with_its_own_receipt ... ok
+test protocol::tape::tests::a_tape_sample_is_its_size_and_ends_with_the_read_times_the_link_time_the_pose_and_the_age ... ok
+test rawlog::tests::a_record_with_no_link_time_is_kept_with_a_nan_time ... ok
+test rawlog::tests::a_stalled_writer_holds_at_most_the_byte_budget ... ok
+test link_clock::link_time::tests::a_carried_time_goes_on_through_read_errors_and_the_file_read_again_is_the_time ... ok
+test rawlog::tests::a_push_allocates_nothing ... ok
+test rawlog::tests::golden_rotation_matches_the_fixture ... ok
+test rawlog::tests::numbering_never_overwrites_a_segment_already_there ... ok
+test rawlog::tests::open_segment_names_are_the_ones_sweep_takes ... ok
+test rawlog::tests::record_layout_is_the_python_head ... ok
+test rawlog::tests::long_data_splits_and_empty_data_is_one_record ... ok
+test rawlog::tests::a_writer_pass_takes_one_chunk_not_the_whole_ring ... ok
+test rawlog::tests::seal_keeps_the_bytes_and_the_mtime ... ok
+test rawlog::tests::sweep_seals_only_parts_nobody_holds_and_that_have_bytes ... ok
+test rawlog::tests::the_anchor_log_drops_the_oldest_at_its_cap_and_counts_each ... ok
+test rawlog::tests::the_anchor_log_gives_a_reader_the_segments_from_where_it_stands ... ok
+test rawlog::tests::the_replay_fixture_round_trips_through_the_writer ... ok
+test rawlog::watch::tests::health_watch_offers_a_report_again_until_it_was_sent ... ok
+test rawlog::watch::tests::health_watch_reports_a_failed_log_once_with_its_reason ... ok
+test rawlog::watch::tests::health_watch_reports_a_growing_drop_count_at_most_once_a_second ... ok
+test rawlog::watch::tests::quiet_watch_reports_a_silence_once_and_its_clearing ... ok
+test link_clock::tests::a_failed_first_read_does_not_wait_again ... ok
+test reader_history::tests::the_reader_records_each_pass_and_its_exit_in_order_and_the_watch_sees_its_phase ... ok
+test reader_history::tests::the_target_history_ends_once_when_the_board_is_seen_not_on_and_not_again_until_a_target_is_written ... ok
+test rig::tests::a_config_file_without_the_wiring_is_refused ... ok
+test rig::tests::the_hub_config_keeps_the_expected_firmware ... ok
+test rt_loop::frames::tests::a_ticks_frames_carry_the_commands_age_in_ms ... ok
+test rt_loop::frames::tests::the_board_clock_is_each_drives_read_time_and_the_statuss_now_and_off_and_nan_with_no_status ... ok
+test reader_history::tests::a_history_one_entry_past_its_ring_overflows_once_and_the_flag_is_taken_once ... ok
+test rt_loop::recovery::tests::a_discontinuous_trajectory_start_names_its_refusal ... ok
+test rt_loop::recovery::tests::start_recovery_from_crank_hold_at_rest_is_accepted ... ok
+test rt_loop::recovery::tests::start_recovery_refusal_names_a_discontinuous_first_point ... ok
+test rt_loop::recovery::tests::start_recovery_with_no_staged_trajectory_says_empty ... ok
+test rt_loop::tests::a_board_hold_abandons_the_motion_and_refuses_a_start_until_it_ends ... ok
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+sp2-daemon: link clock unreadable; statuses are stale until it is: failed to fill whole buffer
+test rawlog::tests::rotation_keeps_whole_records_in_order ... ok
+test rt_loop::tests::a_jump_in_link_time_alone_is_a_host_stall ... ok
+test rt_loop::tests::a_jump_in_protocol_time_alone_is_not_a_host_stall ... ok
+test rt_loop::tests::a_plate_that_turns_on_standing_cranks_stops_the_board_and_the_trip_is_told ... ok
+test rt_loop::tests::a_recovery_plan_cannot_start_in_the_same_batch_as_a_stop_or_after_it ... ok
+test rt_loop::tests::a_recovery_plan_starts_only_with_its_live_authorization_and_expires_without_the_host ... ok
+test rt_loop::tests::a_recovery_plan_that_reaches_its_end_holds_during_the_hosts_settling_check ... ok
+test rt_loop::tests::a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips ... ok
+test rt_loop::tests::a_snapshot_the_telemetry_ring_has_no_room_for_is_counted ... ok
+test rt_loop::tests::a_start_drained_on_a_stall_tick_is_refused_and_the_next_one_runs ... ok
+test rt_loop::tests::a_stop_raised_by_the_ipc_thread_is_decided_with_its_cause ... ok
+test rt_loop::tests::a_clock_that_resumes_ahead_of_the_carried_time_is_not_a_late_tick ... ok
+test rt_loop::tests::a_clock_that_resumes_behind_the_carried_time_is_not_a_late_tick ... ok
+test rt_loop::tests::a_trajectory_starts_at_the_ticks_own_time_not_the_commands ... ok
+test rt_loop::tests::confirmed_stop_keeps_token_and_sends_no_replacement_target ... ok
+test rt_loop::tests::hold_during_recovery_stops_the_board_without_a_target ... ok
+test rt_loop::tests::recovery_lease_rejects_expired_and_overlong_deadlines ... ok
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+test rawlog::tests::records_larger_than_a_pass_are_written_whole ... ok
+test rt_loop::tests::the_loop_paces_on_link_time_at_the_scale_the_clock_file_runs ... ok
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+test rt_loop::tests::the_loop_judges_a_host_stall_on_the_link_clock_it_reads ... ok
+test rt_loop::tests::a_ticks_time_is_its_targets_tag_so_the_board_reads_the_pose_at_the_time_it_was_computed_for ... ok
+test serial_handshake::connect::tests::a_connect_to_another_firmware_is_refused_before_any_config ... ok
+sp2-daemon serial: 248 bytes held from before the open: in the raw log, not decoded
+test rt_loop::tests::a_tick_almost_a_period_late_leaves_no_two_tags_a_few_us_apart ... ok
+test serial_handshake::connect::tests::the_handshake_sends_nothing_before_the_first_status ... ok
+test serial_handshake::console::tests::diag_a_frame_between_two_pieces_of_the_text_is_taken_out_and_the_text_joins ... ok
+test serial_handshake::console::tests::diag_a_stream_of_frames_alone_has_no_text ... ok
+test serial_handshake::console::tests::diag_bytes_after_the_terminator_are_not_text ... ok
+test serial_handshake::console::tests::diag_text_alone_is_text ... ok
+test serial_handshake::console::tests::diag_text_comes_out_of_a_stream_of_frames_exactly ... ok
+test serial_handshake::console::tests::diag_text_without_the_terminator_is_all_text ... ok
+test serial_handshake::probe::tests::a_probe_seq_is_never_one_this_process_used ... ok
+test serial_handshake::tests::a_link_loss_fails_a_steady_config_as_a_config_reply ... ok
+test serial_handshake::tests::a_power_reply_supersedes_the_owed_stop_only_when_its_command_came_after_the_stop ... ok
+test serial_handshake::tests::a_steady_config_never_goes_to_a_board_under_power ... ok
+test serial_handshake::tests::a_written_stop_ends_as_taken_refused_or_failed_by_its_reply ... ok
+test serial_handshake::tests::adopt_refuses_a_patch_the_board_does_not_report_and_changes_nothing ... ok
+test serial_handshake::tests::adopt_takes_the_patch_the_board_reports_as_the_expected_config ... ok
+test serial_handshake::tests::aux_events_keep_the_serial_link_receipt_or_explicit_unknown ... ok
+test serial_handshake::tests::enable_is_refused_unless_the_board_reports_the_expected_config ... ok
+test serial_handshake::tests::steady_config_timeout_is_a_config_reply_and_a_client_timeout_stays_a_reply ... ok
+test serial_handshake::tests::stop_reply_keeps_the_token_of_its_own_wire_sequence ... ok
+test serial_handshake::tests::unrelated_state_with_stop_sequence_cannot_confirm_stop ... ok
+test serial_io::freshness_tests::a_health_report_waiting_for_room_is_not_counted_as_a_lost_event ... ok
+test serial_io::offline_tests::a_new_fault_text_under_the_same_state_is_told_and_an_unchanged_one_is_not ... ok
+test serial_io::offline_tests::a_q_ref_in_an_outage_is_taken_and_one_the_config_cannot_carry_is_refused ... ok
+test serial_io::offline_tests::a_read_is_counted_when_it_is_decoded ... ok
+test serial_io::offline_tests::a_shutdown_counts_no_loss_and_a_lost_link_counts_one ... ok
+test serial_io::offline_tests::a_status_that_changes_the_boards_state_is_told_once_with_its_drives_and_fault ... ok
+test serial_io::offline_tests::an_adoptable_set_in_an_outage_is_taken_and_a_board_command_is_refused ... ok
+test serial_handshake::connect::tests::the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe ... ok
+test serial_io::offline_tests::an_unanchored_connection_holds_the_enable_alone_and_writes_no_target ... ok
+test serial_io::offline_tests::an_unanswered_enable_past_its_deadline_is_a_lost_link_and_nothing_else_is ... ok
+sp2-daemon serial: TIOCNXCL at close: Input/output error (os error 5)
+test serial_io::offline_tests::each_target_a_pass_does_not_write_counts_as_dropped ... ok
+test serial_io::offline_tests::targets_drained_in_an_outage_count_as_dropped ... ok
+test serial_io::offline_tests::the_connect_report_names_the_board_fw_and_the_expected_one ... ok
+test serial_io::status_clock::tests::a_reconnect_on_an_unreadable_link_clock_is_unanchored_and_judges_nothing_fresh ... ok
+test serial_io::status_clock::tests::a_reconnect_re_anchors_the_status_clock_and_a_delayed_frame_stays_stale ... ok
+test serial_io::status_clock::tests::a_stale_reason_names_an_unreadable_clock_and_an_old_status_apart ... ok
+test serial_io::status_clock::tests::a_stale_status_is_published_with_no_valid_leg_and_a_fresh_one_is_unchanged ... ok
+test serial_io::status_clock::tests::a_status_is_stale_however_late_on_the_clocks_the_daemon_begins ... ok
+test serial_io::status_clock::tests::age_includes_both_backlog_and_time_since_read ... ok
+test serial_io::status_clock::tests::motion_budget_matches_firmware ... ok
+test serial_io::status_clock::tests::the_first_readable_frame_after_an_unanchored_connect_anchors_the_status_clock ... ok
+test serial_io::status_clock::tests::the_link_clocks_take_the_firmwares_rise_and_rebase ... ok
+sp2-daemon serial: 600 bytes held from before the open: in the raw log, not decoded
+test serial_port::tests::the_bytes_held_at_the_open_go_to_the_raw_log_and_never_to_the_reader ... ok
+test stop_owed::tests::a_board_still_on_or_with_a_drive_on_has_not_taken_the_stop ... ok
+test stop_owed::tests::a_board_that_already_stopped_releases_the_stop_on_reconnect ... ok
+test stop_owed::tests::a_cause_raised_on_a_flag_keeps_the_first_until_it_is_taken ... ok
+test stop_owed::tests::a_confirmed_stop_keeps_its_token_atomic_with_its_cause ... ok
+test stop_owed::tests::a_raised_stop_is_due_until_written_and_stays_owed_until_the_board_takes_it ... ok
+test stop_owed::tests::a_stopped_board_has_taken_the_stop_whatever_its_drives_hold ... ok
+test stop_owed::tests::an_accepted_host_power_command_supersedes_the_owed_stop ... ok
+test stop_owed::tests::an_operator_stop_coalesced_behind_a_trip_does_not_become_an_operator_outcome ... ok
+test stop_owed::tests::an_outcome_is_ok_only_when_taken_and_refused_only_when_refused ... ok
+test stop_owed::tests::an_owed_stop_is_due_again_on_the_next_connection ... ok
+test stop_owed::tests::confirmed_stop_stays_owed_on_reconnect_without_fabricating_an_answer ... ok
+test stop_owed::tests::the_due_stop_carries_the_cause_of_its_latest_raise_until_the_board_takes_it ... ok
+test rt_loop::tests::the_loop_writes_its_targets_tagged_on_link_time_at_the_scale_the_clock_file_runs ... ok
+test rt_loop::tests::the_tube_overflow_of_the_last_tick_is_kept_for_the_host ... ok
+test serial_io::offline_tests::an_ipc_request_is_answered_during_a_handshake_on_a_silent_board ... ok
+
+failures:
+
+---- ipc::upload::tests::a_path_that_begins_takes_the_place_of_the_one_under_way stdout ----
+
+thread 'ipc::upload::tests::a_path_that_begins_takes_the_place_of_the_one_under_way' (19149) panicked at crates/sp2-daemon/src/ipc/upload.rs:291:9:
+assertion `left == right` failed
+  left: [(11, true), (12, false)]
+ right: [(11, true), (12, false), (21, false)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ipc::upload::tests::a_path_that_begins_takes_the_place_of_the_one_under_way
+
+test result: FAILED. 206 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.72s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
