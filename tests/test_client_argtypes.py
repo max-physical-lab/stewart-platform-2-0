@@ -173,7 +173,7 @@ def test_a_listing_says_usage_and_the_scores_fields_come_with_full(capsys):
     move = _help(capsys, "move", "--help")
     assert "a certified move" in move and "follow_deg" not in move and "`--help --full`" in move
     assert "follow_deg" in _help(capsys, "move", "--help", "--full")
-    assert "result.score" not in _help(capsys, "script", "pause", "--help", "--full")  # (it returns no score)
+    assert "result.score" not in _help(capsys, "stop-script", "--help", "--full")  # (it returns no score)
     assert "level [roll, pitch]" in _help(capsys, "status", "--help")
     ball = _help(capsys, "mode", "--help")
     assert (

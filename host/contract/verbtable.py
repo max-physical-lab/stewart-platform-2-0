@@ -275,23 +275,6 @@ _ROWS: tuple[Verb, ...] = (
         ),
     ),
     Verb(
-        "script",
-        "pause",
-        drives=True,
-        power="on",
-        only_ends=("*",),
-        cli="script pause",
-        summary="pause the run (holds where it stands)",
-    ),
-    Verb(
-        "script",
-        "resume",
-        drives=True,
-        power="on",
-        cli="script resume",
-        summary="resume the run",
-    ),
-    Verb(
         "rec",
         "start",
         lease="free",
