@@ -1,0 +1,7 @@
+2 passed in 119.77s (0:01:59)
+E       AssertionError: {'ended': 'done', 'ok': True, 'settle_s': 0.004, 'rms_mm': 4.29, ...}
+E       assert (4.9 < 1.0)
+1 failed, 1 passed in 137.16s (0:02:17)
+E       AssertionError: {'ended': 'done', 'ok': True, 'settle_s': 0.006, 'rms_mm': 5.859, ...}
+E       assert (5.34 < 1.0)
+1 failed, 1 passed in 133.77s (0:02:13)
