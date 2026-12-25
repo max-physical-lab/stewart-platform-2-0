@@ -184,7 +184,7 @@ def test_a_stale_level_refuses_balance_only():
     why = "the IMU calibration (rev 1) is older than the zeros (rev 2 changed zero): measure it again (imurec level) first"
     miss = modegate.missing(_ready(level_stale=why), "balance")
     assert [x["code"] for x in miss] == ["imu_level"]
-    assert miss[0]["why"] == why and miss[0]["hint"].endswith("cal recalibrate")
+    assert miss[0]["why"] == why and miss[0]["hint"] is not None and miss[0]["hint"].endswith("cal recalibrate")
     assert _codes(_ready(level_stale=why), "move") == []
 
 

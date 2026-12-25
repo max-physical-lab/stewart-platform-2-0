@@ -620,6 +620,8 @@ async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False)
         f = await frame_where(
             ws, lambda f: fresh(f, since) and (f["host"]["recalibrate"] or {}).get("result") is not None, 240
         )
+        if stop_midway:  # (the Stop's trailing hold brakes the board just after the job's word)
+            await until(lambda: live.session.status().state == "stopped", 60)
         sec = store.read().get("imu") or {}
         return {
             "result": f["host"]["recalibrate"]["result"],
