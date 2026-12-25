@@ -1,0 +1,25 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+complexity: new offender evals/finesway.py::served: cc 21, statements 69
+complexity: 78 offenders (failed)
+lint: complexity FAILED (9 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+suppression: evals/finesway.py:180: suppression noqa: BLE001 has no reason on its line
+suppression: evals/finesway.py:198: suppression noqa: BLE001 has no reason on its line
+suppression: 2 suppression(s) without a rule or a reason (failed)
+lint: suppression FAILED (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (2 s)
+lint: failed: complexity suppression (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 9s  (01-sh-tools-lint-sh.log)
