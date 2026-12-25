@@ -29,6 +29,7 @@ from .orders import Orders
 from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ = 8192, 200.0
+FRAME_S = 0.010  # s: the loop's longest wait for a camera's next frame (they come every 8.3 ms)
 Counters = tuple[int, int, int | None, dict[str, int]]  # RtRunner.mark: ticks, overruns, skipped, late by
 
 
@@ -248,7 +249,9 @@ class RtRunner:
                     row = {"age_ms": None if age is None else round(age * 1e3, 1)}
                     self._rises.say(self.log, "frames_unposed", self.host.unposed, self.clock.now(), **row)
             self.orders.step()
-            self._stop.wait(1.0 / SYNC_HZ)
+            # A frame starts the pass that answers it. It waited for the pass before: 4 ms on average, on felix (#2041).
+            if self.sensor is None or not self.sensor.wait_frame(FRAME_S):
+                self._stop.wait(1.0 / SYNC_HZ)
 
     def mark(self) -> Counters:
         """The counters a run's `since` takes its share from. Its ticks are the tape's (#1528), not the telemetry snapshot's: the
