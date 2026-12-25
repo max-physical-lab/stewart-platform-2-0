@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S91 92 passed in 18.37s
+== S92 92 passed in 16.45s
+== S97 92 passed in 15.86s
+== S98 1 failed, 91 passed in 17.26s
+LOGgrep E   AssertionError: ['run']
+test_a_stop_cancels_the_calibration_job_after_its_run_and_holds_no_lock
