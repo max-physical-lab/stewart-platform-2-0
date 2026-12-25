@@ -1,0 +1,737 @@
+{
+ "base": "ec756386eadac8614904e5f9b6d599746f319986",
+ "by": "vm-79e587",
+ "commit": "6ae49085d898e5daba06f9ae6c4a0b675aa8514b",
+ "ended": 1798171259,
+ "parts": [
+  {
+   "all": "47859e26de696bec",
+   "file": "tests/test_balance_sensing.py",
+   "peak": 321,
+   "rc": 0,
+   "red": [],
+   "s": 18.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad0]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad1]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_a_frame_without_a_finite_position_is_no_sighting[bad2]": [
+     0.04
+    ],
+    "tests/test_balance_sensing.py::test_a_gap_in_the_frames_does_not_read_as_noise": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_a_parked_ball_is_not_projected": [
+     0.19
+    ],
+    "tests/test_balance_sensing.py::test_a_parked_ball_is_not_seen": [
+     0.24
+    ],
+    "tests/test_balance_sensing.py::test_camera_fps_has_one_owner": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_diameter_given_its_pixel_is_the_diameter_projected_anew": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_field_edges_match_the_twin": [
+     0.21
+    ],
+    "tests/test_balance_sensing.py::test_frames_must_come_after_the_filter_and_within_its_history": [
+     0.37
+    ],
+    "tests/test_balance_sensing.py::test_late_frames_give_the_same_estimate_as_timely_ones": [
+     0.05
+    ],
+    "tests/test_balance_sensing.py::test_mounts_hide_the_ball_only_where_they_are": [
+     0.27
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[10.0]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[100.0]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_one_misdetected_frame_does_not_blind_the_filter[20.0]": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_open_loop_sensing_is_sharp_and_beats_the_latest_frame": [
+     7.82
+    ],
+    "tests/test_balance_sensing.py::test_project_backproject_round_trip_through_a_tilted_plate": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_slab_shift_matches_the_twin": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_blur_of_a_frame_is_noise_beyond_every_frames": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_filter_learns_an_unmodeled_push": [
+     0.02
+    ],
+    "tests/test_balance_sensing.py::test_the_first_frames_use_meas_mm_not_a_multiple_of_it": [
+     0.0
+    ],
+    "tests/test_balance_sensing.py::test_the_gain_follows_the_frames_scatter_and_never_uses_less_than_meas_mm": [
+     0.03
+    ],
+    "tests/test_balance_sensing.py::test_the_host_reads_frames_with_its_belief_of_the_plate": [
+     7.51
+    ]
+   }
+  },
+  {
+   "all": "911be0d92634fff5",
+   "file": "tests/test_mjb.py",
+   "peak": 673,
+   "rc": 0,
+   "red": [],
+   "s": 39.4,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.36
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_mjb.py::test_a_binary_maps_the_same_as_its_path": [
+     4.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_binary_without_its_marker_is_built_again": [
+     3.66,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_cached_model_is_loaded_from_a_mapping_not_from_path": [
+     4.36,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_failed_compile_says_why": [
+     0.43,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_loaded_model_is_the_compiled_one_bit_for_bit": [
+     4.95,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_mapped_load_is_the_path_load_bit_for_bit": [
+     4.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_model_is_compiled_once": [
+     4.28,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_a_set_that_does_not_load_is_built_again": [
+     7.69,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_gc_drops_old_sets_and_what_a_killed_compile_left_and_keeps_the_rest": [
+     4.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_gc_holds_the_cache_under_its_cap_dropping_the_least_recently_loaded": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_the_compile_refuses_a_name_its_code_does_not_give": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_mjb.py::test_the_name_moves_with_inputs_assets_and_code": [
+     0.08,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "8e8cc1a37812a374",
+   "file": "tests/test_continuity_slowboot_emu.py",
+   "peak": 450,
+   "rc": 0,
+   "red": [],
+   "s": 9.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_continuity_slowboot_emu.py::test_a_whole_turn_flip_after_a_slow_boots_first_read_is_held_not_followed": [
+     6.88
+    ]
+   }
+  },
+  {
+   "all": "5513cdf5292d929f",
+   "file": "tests/test_turn_recovery_emu.py",
+   "peak": 550,
+   "rc": 0,
+   "red": [],
+   "s": 31.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_turn_recovery_emu.py::test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and_a_restart": [
+     28.72
+    ]
+   }
+  },
+  {
+   "all": "c19903780c80bb74",
+   "file": "tests/test_stream_gravity.py",
+   "peak": 289,
+   "rc": 0,
+   "red": [],
+   "s": 7.5,
+   "shared": {
+    "parts": 5.03
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_stream_gravity.py::test_the_budget_refuses_there": [
+     0.23,
+     "parts"
+    ],
+    "tests/test_stream_gravity.py::test_the_stream_stops_short_and_says_why": [
+     0.24,
+     "parts"
+    ]
+   }
+  },
+  {
+   "all": "d7392659c3bb6e5d",
+   "file": "tests/control_target.test.mjs",
+   "peak": 249,
+   "rc": 0,
+   "red": [],
+   "s": 4.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_target.test.mjs::1 invariants (a)\u2013(g) over 3000 random event orders": [
+     3.93
+    ]
+   }
+  },
+  {
+   "all": "3cf63015660e5e81",
+   "file": "tests/test_session_snapshot.py",
+   "peak": 272,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_snapshot.py::test_a_release_leaves_the_session_idle_and_a_read_of_the_mode_takes_no_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_after_leaves_a_mode_started_after_locked_releases_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold": [
+     0.01
+    ],
+    "tests/test_session_snapshot.py::test_session_mode_stop_never_blocks_on_runner_lock": [
+     0.0
+    ],
+    "tests/test_session_snapshot.py::test_snapshot_always_returns_matching_session_and_spec_across_concurrent_swaps": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "1239c398df105ab6",
+   "file": "tests/test_zerofix.py",
+   "peak": 426,
+   "rc": 0,
+   "red": [],
+   "s": 4.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_zerofix.py::test_setup_error_reaps_the_emulator": [
+     2.13
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[boot]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[read]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[rezero]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_setup_failure_closes_session_and_propagates[seed]": [
+     0.0
+    ],
+    "tests/test_zerofix.py::test_success_transfers_session_to_caller": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "8dea38541247a208",
+   "file": "tests/test_session_calib_one_store.py",
+   "peak": 254,
+   "rc": 0,
+   "red": [],
+   "s": 3.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_session_calib_one_store.py::test_no_code_sets_the_calibration_twice_by_hand": [
+     0.78
+    ],
+    "tests/test_session_calib_one_store.py::test_the_link_log_names_each_rev_the_session_takes": [
+     0.0
+    ],
+    "tests/test_session_calib_one_store.py::test_the_sessions_calibration_is_the_machines": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "0a802056ef296d03",
+   "file": "tests/test_boardstate.py",
+   "peak": 236,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_boardstate.py::test_an_agent_reads_every_state_by_the_host_s_own_name": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_an_open_failure_is_sorted_into_its_cause": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[booting0]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[booting1]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[cal_pending]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[clearing]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[enabling]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[fault]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[host_dead]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[legs_unread]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[link_down]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[no_answer]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[no_board]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[no_motor_power]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[off]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[on0]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[on1]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[port_held]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[pose_unknown]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[position_lost0]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[position_lost1]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[refused]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[restarting]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[rotation_alarm]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[running]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[stopped]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[tripped]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_each_state_from_its_facts_the_higher_layer_first[turn_doubt]": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_every_hold_is_a_state_by_the_same_name": [
+     0.03
+    ],
+    "tests/test_boardstate.py::test_every_state_is_reached_and_has_its_words_in_a_known_layer": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_the_frame_block_names_its_legs_and_why": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_the_schema_names_every_state_and_only_them": [
+     0.0
+    ],
+    "tests/test_boardstate.py::test_the_states_are_in_layer_order": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "738dc25ad2afe0ba",
+   "file": "tests/test_ladder.py",
+   "peak": 280,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.27
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_ladder.py::test_a_changed_signature_sees_none_of_the_old_evidence": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_a_failed_trial_is_kept_and_passes_nothing": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_a_graded_stage_takes_any_scale_from_the_start_and_the_others_the_first": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_a_non_graded_stage_passes_on_one_trial_and_runs_at_the_first_rung": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_an_unknown_schema_is_refused": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_emulator_evidence_never_opens_a_real_stage": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_evidence_dict_carries_every_field": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_evidence_persists_across_instances_and_graded_stages_need_the_top": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_s1_keeps_a_ten_second_trial_as_evidence_and_refuses_a_nine_point_five": [
+     0.44,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_signature_is_stable_and_changes_with_what_it_depends_on": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_stage_of_a_mode_balance_by_its_camera": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_stages_are_the_two_of_the_table": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_the_store_is_written_through_the_durable_writer_and_reads_back": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_ladder.py::test_two_processes_adding_at_once_keep_every_entry": [
+     0.57,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "1a6b86f80cfc85e5",
+   "file": "tests/test_vision_still.py",
+   "peak": 194,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at0-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at0-None]": [
+     0.05
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at1-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at1-None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at2-51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_riding_a_tilting_plate_is_never_a_spot[at2-None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[golf]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[pingpong]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the_rooms[tennis]": [
+     0.04
+    ],
+    "tests/test_vision_still.py::test_a_gap_between_looks_starts_the_wait_over": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_a_jump_of_the_pose_belief_or_a_lost_sighting_proves_nothing": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_a_spot_waits_for_the_outline_to_have_stood_still_for_STILL_S": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_a_tilted_plate_that_does_not_move_proves_nothing": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_an_outline_is_the_rooms_at_exactly_still_s_and_not_a_moment_before": [
+     0.0
+    ],
+    "tests/test_vision_still.py::test_an_outline_that_stayed_while_the_plate_tilted_is_the_rooms[51.925000000000004]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_an_outline_that_stayed_while_the_plate_tilted_is_the_rooms[None]": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_jitter_inside_STILL_PX_is_still_and_a_step_past_it_starts_over": [
+     0.01
+    ],
+    "tests/test_vision_still.py::test_the_sensor_is_told_the_spot_once_it_is_proven": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "0cd8a10d6fd8782b",
+   "file": "tests/test_keeper_winddown.py",
+   "part": true,
+   "peak": 1135,
+   "rc": 0,
+   "red": [],
+   "s": 66.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link lost]": [
+     29.04
+    ],
+    "tests/test_keeper_winddown.py::test_a_keeper_sent_sigterm_winds_the_machine_down": [
+     18.74
+    ],
+    "tests/test_keeper_winddown.py::test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it[True]": [
+     15.55
+    ]
+   }
+  },
+  {
+   "all": "12ff3b67f821aad1",
+   "file": "tests/test_calrecord_marks_emu.py",
+   "peak": 1627,
+   "rc": 0,
+   "red": [],
+   "s": 66.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calrecord_marks_emu.py::test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_identity_wiring": [
+     60.34
+    ]
+   }
+  },
+  {
+   "all": "135af46608f4bcb1",
+   "file": "tests/control_lets_ast.test.mjs",
+   "peak": 85,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_lets_ast.test.mjs::1 no module-level let in web/control: every shared value is an owned const object (ALLOW_MODULE is empty)": [
+     0.29
+    ],
+    "tests/control_lets_ast.test.mjs::2 build() in page.js: its own top-level lets are exactly ALLOW_BUILD, each with a reason": [
+     0.02
+    ],
+    "tests/control_lets_ast.test.mjs::3 the walk finds each module-level binding the page would share (exports, vars in blocks, loop heads, try, switch, patterns)": [
+     0
+    ],
+    "tests/control_lets_ast.test.mjs::4 the walk ignores what is not module-level state: function and class scopes, a loop head's let, a const": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "48f74aee604a4593",
+   "file": "tests/disturb_dock.test.mjs",
+   "peak": 72,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_dock.test.mjs::1 the dock offers exactly three actions, Drag, Rotate and Hit, and the More tool: nothing else to press": [
+     0.03
+    ],
+    "tests/disturb_dock.test.mjs::10 the result line reads in plain words: at rest after, not at rest, peak kept": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::2 the dock's labels are attributes, not JS expandos (aria-label is what readers and selectors see)": [
+     0.01
+    ],
+    "tests/disturb_dock.test.mjs::3 Move: the actions are off, More stays on, and the dock says why; its title is the reason and goes back when unlocked": [
+     0.02
+    ],
+    "tests/disturb_dock.test.mjs::4 paused: the actions are off and the note says Resume; More stays on; back to Disturb, all on again": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::5 the lit action is the one the model holds: a press asks the model, and a refused press puts the model's back": [
+     0.03
+    ],
+    "tests/disturb_dock.test.mjs::6 the live number is the badge of the lit action: the impulse while a hit charges, nothing otherwise": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::7 the CSS blocks no dock or tools row in Move: the kit locks the controls, the title shows the reason": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::8 the card has one size and no head control; the open state sets the width": [
+     0
+    ],
+    "tests/disturb_dock.test.mjs::9 the dock's width: the card's when open, the content's (max-content) when closed": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "252b5d8d612e9907",
+   "file": "tests/theme.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/theme.test.mjs::1 initTheme applies a stored pin that differs from the system": [
+     0
+    ],
+    "tests/theme.test.mjs::2 a stored pin equal to the system look is dropped: the page follows the system": [
+     0
+    ],
+    "tests/theme.test.mjs::3 no stored choice: no pin, the system look": [
+     0
+    ],
+    "tests/theme.test.mjs::4 setTheme pins a look that differs from the system and stores it; the system look clears the pin": [
+     0
+    ],
+    "tests/theme.test.mjs::5 a storage that throws never breaks the page: the look still applies for this page": [
+     0
+    ],
+    "tests/theme.test.mjs::6 the startup repaint sees the stored choice already applied": [
+     0
+    ],
+    "tests/theme.test.mjs::7 a choice made on the other page (same key, storage event) is applied and repaints": [
+     0
+    ],
+    "tests/theme.test.mjs::8 a change of the system look repaints the page": [
+     0
+    ],
+    "tests/theme.test.mjs::9 View \u25be Dark pins the look under the control key; another tab's storage event repaints the button": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "158c25a30e65f2fa",
+   "file": "tests/test_bootstrap.py",
+   "peak": 226,
+   "rc": 0,
+   "red": [],
+   "s": 5.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_bootstrap.py::test_a_judge_that_crashes_stops_the_bootstrap_before_anything_is_fetched_or_built": [
+     0.03,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_bootstrap.py::test_a_linux_machine_without_a_queue_repairs_a_published_set_and_builds_the_daemon": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_bootstrap.py::test_a_step_that_fails_beside_the_others_stops_the_bootstrap_with_its_own_words": [
+     0.11,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_bootstrap.py::test_the_npm_script_runs_the_bootstrap": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_bootstrap.py::test_the_steps_run_in_order_and_fail_closed": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_bootstrap.py::test_with_no_fresh_set_anywhere_bootstrap_stops_and_builds_nothing": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "b776355007fe4e0e",
+   "file": "tests/wall.test.mjs",
+   "peak": 71,
+   "rc": 0,
+   "red": [],
+   "s": 4.7,
+   "skipped": [],
+   "tests": {
+    "tests/wall.test.mjs::1 one axis off the target, inside its interval: sure; the target itself too": [
+     0
+    ],
+    "tests/wall.test.mjs::2 past the interval, two axes off, or no walls: not sure": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
