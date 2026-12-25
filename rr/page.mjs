@@ -34,7 +34,7 @@ try {
   await slider(z).focus();
   for (let i = 0; i < 20; i += 1) await page.keyboard.press('ArrowRight'); // 0.5 mm a press
   await slider(v).focus();
-  await page.keyboard.press('Home'); // the slowest
+  await page.keyboard.press('Home'); // the slowest: 5 %
   await page.waitForTimeout(1500);
   let last = '';
   const look = async () => {

@@ -26,9 +26,9 @@ from tests.deploy_harness import MODES_HOLD  # noqa: E402
 from tests.jobhub import Hub, free_port, record, records, same  # noqa: E402
 from tests.realws import loaded  # noqa: E402
 
-MOVED = 0.01  # rad: the least any crank turns in a Move of these cases is far above it, a re-enable's settle far below (the log is kept)
 GAP = 0.5  # plant s without a new target that ends an episode
-SPEED = "0.1"
+FEW = 10  # new targets: a Move is a run of hundreds, a hold taken at another pose (an Enable after a stop) is one step
+SPEED = "0.04"  # (3 to 4 s for the 10 mm above home from the cold pose)
 BREAK = {"resend": "resend", "pagelies": "pagelies"}
 
 
@@ -117,7 +117,13 @@ def episodes(rows: list[dict]) -> list[dict]:
 
 
 def moves(b: Bench) -> list[dict]:
-    return [e for e in episodes(b.rows()) if e["turn"] > MOVED]
+    return [e for e in episodes(b.rows()) if e["n"] >= FEW]
+
+
+def turned(b: Bench, since: float) -> float:
+    """The most any crank of the plant itself turned (rad) between two of the board's ten-a-second notes since wall time `since`."""
+    at = [r["q"] for r in b.rows() if r["k"] == "at" and r["w"] >= since]
+    return round(max((max(q[i] for q in at) - min(q[i] for q in at) for i in range(6)), default=0.0), 4) if at else -1.0
 
 
 def find(b: Bench, job: str | None, target: list[float], page: Page) -> dict:
@@ -208,6 +214,7 @@ def case(point: str, root: Path) -> dict:
         out["id_client_was_told"] = job
         time.sleep(1.0)
         out["moves_until_restart"] = moves(b)[out["before"] :]
+        still = time.time()
 
         b.start()
         page = Page(b.url)
@@ -222,6 +229,7 @@ def case(point: str, root: Path) -> dict:
         time.sleep(4.0)
         now = moves(b)[out["before"] :]
         out["moves_after_enable"] = len(now)
+        out["plant_turned_after_restart"] = turned(b, still)
         there = [home[0], home[1], home[2] + 4.0, *home[3:]]
         doc = b.cli("move", "--target=" + ",".join(f"{x:.4f}" for x in there), "--speed", SPEED, who="next")
         time.sleep(1.0)
@@ -229,7 +237,7 @@ def case(point: str, root: Path) -> dict:
         out["found_end"] = find(b, job, a, page)
         out["episodes"] = moves(b)[out["before"] :]
         out["moves_after_next"] = len(out["episodes"])
-        out["small_episodes"] = [e["turn"] for e in episodes(b.rows()) if e["turn"] <= MOVED]
+        out["new_holds"] = [{"n": e["n"], "turn": e["turn"], "w": e["w1"]} for e in episodes(b.rows()) if e["n"] < FEW]
         out["power_rows"] = [r["what"] for r in b.rows() if r["k"] == "PowerCmd"]
         page.close()
         b.stop()
@@ -256,6 +264,8 @@ def judge(o: dict) -> dict:
         why.append("a move after the restart that nobody gave")
     if o["moves_after_enable"] != len(first):
         why.append("a move after Enable that nobody gave")
+    if o["plant_turned_after_restart"] > 0.02:
+        why.append(f"the cranks turned {o['plant_turned_after_restart']} rad after the restart with no Move given")
     if o["moves_after_next"] != o["moves_after_enable"] + 1:
         why.append(f"the next Move counted {o['moves_after_next'] - o['moves_after_enable']} at the board, not 1")
     for at in ("found", "found_on", "found_end"):
@@ -277,7 +287,7 @@ def line(o: dict) -> str:
     return (
         f"{o['point']:9} {'ok  ' if o['judge']['ok'] else 'FAIL'} board {len(turned)} {turned} +restart {o['moves_after_restart'] - len(turned)}"
         f" +enable {o['moves_after_enable'] - o['moves_after_restart']} +next {o['moves_after_next'] - o['moves_after_enable']}"
-        f" | cli {brief(f['cli'])} list {brief(f['cli_list'])} | page {brief(f['page'])} list {brief(f['page_list'])}"
+        f" (cranks {o['plant_turned_after_restart']} rad) | cli {brief(f['cli'])} list {brief(f['cli_list'])} | page {brief(f['page'])} list {brief(f['page_list'])}"
         f" | client had been told: id {bool(o['id_client_was_told'])}, moved {o['page_saw']['moved']} | {o['judge']['why']}"
     )
 
