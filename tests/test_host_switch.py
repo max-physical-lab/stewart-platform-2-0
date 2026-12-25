@@ -21,19 +21,22 @@ from host.safety.accel import A_LIM
 RESIDUAL = np.radians(0.0625)  # the drives read this far under the command on leg 4 (#384's measured residual)
 
 
-def test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate(rig_json):
-    """SourceSwitch: a residual switch becomes an offset the ramp takes out at RAMP_ACC, so the sent angles never step more than that."""
-    sw = SourceSwitch(HOST_HZ)
-    a = np.zeros(6)
-    b = np.zeros(6)
-    b[4] = RESIDUAL
-    sw(a, ("mode", True), True, 0.0)
-    out = [sw(b, ("truth", True), True, k / HOST_HZ) for k in range(1, 200)]
-    assert np.abs(out[0] - a).max() < np.abs(b - a).max()  # not a step to the reads
-    assert np.allclose(out[-1], b)  # and it arrives
-    seq = np.vstack([a, *out])
-    acc = np.abs(np.diff(seq, n=2, axis=0)) * HOST_HZ**2
-    assert np.degrees(acc).max() <= np.degrees(RAMP_ACC) * (1 + 1e-6)
+def test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate():
+    """SourceSwitch: a residual switch becomes an offset the ramp takes out at RAMP_ACC, so the sent angles never step more than that, nor when the
+    source changes again at any tick of that ramp (#2010)."""
+    a, b, c = np.zeros((3, 6))
+    b[4], c[4] = RESIDUAL, RESIDUAL / 3
+    for again in (*range(2, 60), 300):
+        sw = SourceSwitch(HOST_HZ)
+        sw(a, ("mode", True), True, 0.0)
+        out = [
+            sw(*((b, ("truth", True)) if k < again else (c, ("mode", False))), True, k / HOST_HZ) for k in range(1, 200)
+        ]
+        assert np.abs(out[0] - a).max() < np.abs(b - a).max()  # not a step to the reads
+        assert np.allclose(out[-1], c if again < 200 else b)  # and it arrives
+        seq = np.vstack([a, a, *out])
+        acc = np.abs(np.diff(seq, n=2, axis=0)) * HOST_HZ**2
+        assert np.degrees(acc).max() <= np.degrees(RAMP_ACC) * (1 + 1e-6), f"the source changed again at tick {again}"
     assert SWITCH_MAX > RESIDUAL
 
 
