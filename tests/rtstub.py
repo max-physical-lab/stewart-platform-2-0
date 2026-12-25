@@ -57,7 +57,7 @@ def trip_jump_guard(client: RtClient) -> None:
     rest = list(held.pose)
     stepped = [*rest[:2], rest[2] + 10.0, *rest[3:]]
     client.load_trajectory(1, 1.0 / 400.0, [rest] * 40 + [stepped] * 20)
-    client.rpc("start_trajectory")
+    client.rpc("start_trajectory", {"traj_id": 1})
 
 
 def rt_machine(

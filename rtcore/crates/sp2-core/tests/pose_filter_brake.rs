@@ -99,7 +99,10 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
         eng.traj
             .load(1, store_dt, &poses, &spline_curvature(&poses))
     );
-    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }));
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: eng.traj.id(),
+        start_t: t
+    }));
     let mut seq = 100u16;
     let mut last_q = q_sim;
     let mut speed_deg_s = 0.0f64;
@@ -183,7 +186,10 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
         eng.traj
             .load(2, store_dt, &poses, &spline_curvature(&poses))
     );
-    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }));
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: eng.traj.id(),
+        start_t: t
+    }));
     for _ in 0..200 {
         t += dt;
         seq += 1;

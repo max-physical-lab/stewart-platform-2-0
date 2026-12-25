@@ -175,7 +175,10 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
         }
     }
     // A trajectory.
-    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t + DT }));
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: 7,
+        start_t: t + DT
+    }));
     for _ in 0..420 {
         k += 1;
         t = next(t, k);

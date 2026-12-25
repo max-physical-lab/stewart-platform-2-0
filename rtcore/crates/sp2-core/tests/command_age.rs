@@ -144,7 +144,10 @@ fn the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_comman
             let stay = [rig.eng.setpoint; 8];
             assert!(rig.eng.traj.load(1, DT, &stay, &[[0.0; LEGS]; 8]));
             assert!(rig.eng.apply_cmd(if planned {
-                EngineCmd::StartTrajectory { start_t: rig.t }
+                EngineCmd::StartTrajectory {
+                    id: 1,
+                    start_t: rig.t,
+                }
             } else {
                 EngineCmd::Hold
             }));
