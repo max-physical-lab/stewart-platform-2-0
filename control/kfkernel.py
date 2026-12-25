@@ -4,7 +4,7 @@ library (`math.sqrt` is IEEE's), so their results are the same bits on every pla
     x (13,)          the ball: place 0:2, speed 2:4, pull 4:6, level 6:8, drag 8, gain 9, slope of the pull 10:13 (xx, xy, yy)
     P (13, 13)       its covariance
     m (14,)          what else is known of it: LIES, AT (2), NOISE, COUNT, SINCE, MISS, ODD, ODDS (2 × 3)
-    Z (FRAMES, 3)    its last frames, a ring: (t, x, y); the odd ones are not among them
+    Z (FRAMES, 7)    its last frames, a ring: (t, x, y), and level, drag and gain as each found them; the odd ones are not among them
     s                KFSpec's numbers by name
 """
 
@@ -28,8 +28,6 @@ FRAMES = 64  # kept: CREEP_S of them at 200 a second
 SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
 # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
 DRAG_MAX, GAIN_MAX = 1000.0, 0.3
-# × `uneven`: no place pulls a ball farther than this off the plate's level: what seems to is a hand that holds the ball, or carries it
-PULL_SD = 2.0
 LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
 
 NOISE_GAP = 0.06  # s: four frames within this long tell the noise; over a gap they do not
@@ -208,15 +206,24 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
     m[LIES], m[COUNT], m[MISS], m[ODD] = 0.0, 0.0, 1.0, 0.0
-    _keep(m, Z, t, z0, z1)
+    _keep(m, Z, t, z0, z1, x)
 
 
 @numba.njit(cache=True)
-def _keep(m, Z, t, z0, z1):
+def _keep(m, Z, t, z0, z1, x):
     """The frame put with the last ones."""
     j = int(m[COUNT]) % FRAMES
     Z[j, 0], Z[j, 1], Z[j, 2] = t, z0, z1
+    Z[j, 3:7] = x[6:10]
     m[COUNT] += 1
+
+
+@numba.njit(cache=True)
+def _unlearn(x, m, Z):
+    """Level, drag and gain are again what the oldest frame kept found them: a hand has stopped the ball or moves it, and since when is not known."""
+    x[6:10] = Z[max(0, int(m[COUNT]) - FRAMES) % FRAMES, 3:7]
+    for j in range(FRAMES):
+        Z[j, 3:7] = x[6:10]
 
 
 @numba.njit(cache=True)
@@ -301,9 +308,9 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
         vx, vy, w = (z0 - a[1]) / span, (z1 - a[2]) / span, (b[0] - a[0]) / span
         dx, dy = b[1] - (1 - w) * a[1] - w * z0, b[2] - (1 - w) * a[2] - w * z1
         if dx * dx + dy * dy <= ODD_SD * ODD_SD * R * (1 + w * w + (1 - w) * (1 - w)):
-            _keep(m, Z, a[0], a[1], a[2])
-            _keep(m, Z, b[0], b[1], b[2])
-            _keep(m, Z, t, z0, z1)
+            _keep(m, Z, a[0], a[1], a[2], x)
+            _keep(m, Z, b[0], b[1], b[2], x)
+            _keep(m, Z, t, z0, z1, x)
             shows = 2 * R / (span * span)
             w = s.v0 * s.v0 / (s.v0 * s.v0 + shows)
             _rolls(x, P, m, (z0, z1, x[2] + w * (vx - x[2]), x[3] + w * (vy - x[3]), 0.0, 4), R, math.sqrt(w * shows))
@@ -339,15 +346,17 @@ def _stands(x, P, m, Z, t):
 
 
 @numba.njit(cache=True)
-def _bounded(x, s):
-    """x, its level no more than a base leans, and its pull no farther from the level than any place's is: a hand that carries the ball reads as both."""
+def _bounded(x, m, Z, s):
+    """x, its level no more than a base leans, and its pull no farther from the level than any place's is. What seems to pull more is a hand, and what the ball
+    has done of late says nothing of level, drag and gain."""
     lean = math.sqrt(x[6] * x[6] + x[7] * x[7])
     if lean > s.level0:
         x[6], x[7] = x[6] * s.level0 / lean, x[7] * s.level0 / lean
-    ex, ey, most = x[4] - x[6], x[5] - x[7], PULL_SD * s.uneven
-    far = math.sqrt(ex * ex + ey * ey)
-    if far > most:
-        x[4], x[5] = x[6] + ex * most / far, x[7] + ey * most / far
+    if math.sqrt((x[4] - x[6]) ** 2 + (x[5] - x[7]) ** 2) > s.uneven:
+        _unlearn(x, m, Z)
+        ex, ey = x[4] - x[6], x[5] - x[7]
+        over = max(math.sqrt(ex * ex + ey * ey) / s.uneven, 1.0)
+        x[4], x[5] = x[6] + ex / over, x[7] + ey / over
 
 
 @numba.njit(cache=True)
@@ -357,7 +366,7 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     _noise(m, Z, t, z0, z1, s)  # (of an odd one too: where most are odd, the camera has got worse)
     if _odd(x, P, m, Z, t, z0, z1, R, s):
         return
-    _keep(m, Z, t, z0, z1)
+    _keep(m, Z, t, z0, z1, x)
     if m[LIES] > 0:
         _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s)
         return
@@ -365,15 +374,16 @@ def frame(x, P, m, Z, t, z0, z1, blur, a0, a1, s):
     told(x, P, 1, z1, R)
     x[8] = min(max(x[8], 0.0), DRAG_MAX)
     x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)
-    _bounded(x, s)
+    _bounded(x, m, Z, s)
     if x[2] * x[2] + x[3] * x[3] >= STOPS_V * STOPS_V:
         return
     yes, px, py = _stands(x, P, m, Z, t)
     if yes:
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px, py, 0.0, 0.0
-        zx, zy, most = -(1 + x[9]) * a0, -(1 + x[9]) * a1, PULL_SD * s.uneven
-        if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
+        _unlearn(x, m, Z)
+        zx, zy = -(1 + x[9]) * a0, -(1 + x[9]) * a1
+        if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > s.uneven * s.uneven:  # (held by something else, it says nothing)
             x[4], x[5] = x[6], x[7]
             return
         sd = max(SAYS * x[8], SAYS_MIN)
