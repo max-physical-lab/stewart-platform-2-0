@@ -202,7 +202,7 @@ class TapeFile:
     end: dict | None = None
     stat: dict | None = None  # the stat line, if the run has one
     events: list[dict] = field(default_factory=list)  # `event` lines (frame, health)
-    schema: str = SCHEMA  # what the file says it is (LEGACY for a tape/0 file, read through `_tape0`)
+    schema: str = LEGACY  # what the file says it is (LEGACY: it says nothing, a tape/0 file, read through `_tape0`)
 
 
 def header_of(path: str) -> dict:
@@ -227,6 +227,14 @@ def _finite_time(path: str, i: int, tick: dict) -> None:
         )
 
 
+def _schema(path: str, header: dict) -> str:
+    """What the header says the file is, LEGACY when it says nothing. A newer format is refused by name, never read as if it were today's."""
+    schema = header.get("schema", LEGACY)
+    if schema not in (SCHEMA, LEGACY):
+        raise ValueError(f"{path}: schema {schema!r}: this version reads {SCHEMA!r}")
+    return schema
+
+
 def read(
     path: str,
     *,
@@ -237,7 +245,8 @@ def read(
     """The whole tape. `on_tick`, when given, takes each tick line as it is read and the tick is not kept in `ticks` (a reader that builds
     its own arrays holds no dict per tick: host/tapes/runlog.py RunLog.read_tape). `frames=False` keeps no frame event (a camera frame's pixel
     lists are most of a long run's objects; a reader that does not need them skips them). `on_sent`, when given, takes each `sent` event (one a
-    tick) the way `on_tick` takes the ticks: it is not kept in `events`. A tick whose time is not a finite number raises ValueError (#1382)."""
+    tick) the way `on_tick` takes the ticks: it is not kept in `events`. A tick whose time is not a finite number raises ValueError (#1382), and so
+    does a schema this version does not know (`_schema`)."""
     rec = TapeFile(path)
     n_ticks = 0
     for d in lineio.lines(path):
@@ -251,6 +260,7 @@ def read(
                 on_tick(d)
         elif kind == "header":
             rec.header = d
+            rec.schema = _schema(path, d)
         elif kind == "end":
             rec.end = d
         elif kind == "stat":
@@ -261,7 +271,6 @@ def read(
                 on_sent(d)
             elif frames or what != "frame":
                 rec.events.append(d)
-    rec.schema = rec.header.get("schema", LEGACY)
     if rec.schema == LEGACY:
         _tape0(rec)
     return rec
