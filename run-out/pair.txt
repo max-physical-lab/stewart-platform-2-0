@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+8 ms apart: speed 46 mm/s (true 40); 5 ms later at [65. -0.]
+1 ms apart: speed 46 mm/s (true 40); 5 ms later at [64. -0.]
+0.1 ms apart: speed 46 mm/s (true 40); 5 ms later at [64. -0.]
+0.001 ms apart: speed 46 mm/s (true 40); 5 ms later at [64. -0.]

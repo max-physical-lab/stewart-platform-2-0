@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+more than 30 mm off: 0 of 24 [('tennis0', 8), ('tennis1', 6), ('tennis2', 1), ('tennis3', 6), ('tennis4', 2), ('tennis5', 1), ('tennis6', 2), ('tennis7', 14), ('golf', 4), ('pingpong', 5), ('rand0', 2), ('rand1', 2), ('rand2', 2), ('rand3', 2), ('rand4', 2), ('rand5', 2), ('rand6', 1), ('rand7', 4), ('rand8', 3), ('rand9', 5), ('rand10', 5), ('rand11', 2), ('rand12', 2), ('rand13', 3)]
