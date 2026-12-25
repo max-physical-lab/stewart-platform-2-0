@@ -1,0 +1,81 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base: 84 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-clnmpy6y/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-clnmpy6y/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
+base~1: 82 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-yy3p5wue/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-yy3p5wue/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
+base~2: 81 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-pkpdmjyp/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-pkpdmjyp/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
+base~3: 81 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-6fvvcdhi/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-6fvvcdhi/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
+ex2: 86 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-tjka0zh8/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-tjka0zh8/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
+ex2+vx2+ux2: 82 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-zvsi2qty/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-zvsi2qty/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
+cut:plan_v: 84 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-68x1tq2a/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-68x1tq2a/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
+cut:hand: 96 s FAILED
+Traceback (most recent call last):
+  File "/tmp/tune-hd9gki93/tune/work.py", line 81, in <module>
+    print(json.dumps(dict(g=g, c=name, i=i) | {k: round(x, 4) if isinstance(x, float) else x for k, x in f(name, SPLIT[split] + i, i, salt).items()}), flush=True)
+                                                                                                         ~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tune-hd9gki93/tune/work.py", line 68, in hand
+    v, z = poison.fly(name, ball, lean, seed, keep=True, real=True, fps=fps, salt=salt)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: fly() got an unexpected keyword argument 'real'
+
