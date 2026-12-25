@@ -1,0 +1,771 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-9920f0",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234453,
+ "parts": [
+  {
+   "all": "565a8db485218080",
+   "file": "tests/test_rolling.py",
+   "part": true,
+   "peak": 952,
+   "rc": 0,
+   "red": [],
+   "s": 34.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rolling.py::test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope": [
+     8.37
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[0.0-240.0]": [
+     1.8
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[6.54606549546147-40.0]": [
+     1.75
+    ],
+    "tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[12.0]": [
+     8.39
+    ],
+    "tests/test_rolling.py::test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does": [
+     3.79
+    ]
+   }
+  },
+  {
+   "all": "8b5d4a3471b4d7d6",
+   "file": "tests/test_continuity_emu.py",
+   "peak": 636,
+   "rc": 0,
+   "red": [],
+   "s": 34.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_continuity_emu.py::test_a_rezero_transaction_seeds_the_reference_and_enable_runs": [
+     4.35
+    ],
+    "tests/test_continuity_emu.py::test_ambiguous_reference_holds_without_a_suggestion": [
+     3.76
+    ],
+    "tests/test_continuity_emu.py::test_mcu_reset_off_landing_flips_and_zero_apply_fixes": [
+     6.14
+    ],
+    "tests/test_continuity_emu.py::test_no_last_q_fails_closed_then_seeds": [
+     5.58
+    ],
+    "tests/test_continuity_emu.py::test_silence_restart_forgets_qok_and_reboot_recovers": [
+     5.76
+    ]
+   }
+  },
+  {
+   "all": "6c1d4a8429b98b0e",
+   "file": "tests/test_rotation_alarm.py",
+   "peak": 716,
+   "rc": 0,
+   "red": [],
+   "s": 20.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rotation_alarm.py::test_a_dismissal_lets_the_machine_move_again_and_takes_the_reads_as_they_are": [
+     0.01
+    ],
+    "tests/test_rotation_alarm.py::test_a_dismissal_that_cannot_be_recorded_leaves_the_warning": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_no_link]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_relabel]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_leg_lost_and_read_again_is_a_doubt_from_then_on[_unread]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_machine_turned_by_hand_stops_warns_and_drives_again_after_the_dismissal": [
+     15.34
+    ],
+    "tests/test_rotation_alarm.py::test_a_pass_in_a_turn_wait_makes_the_warning_a_doubt_for_good": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_no_link]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_relabel]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_position_lost_since_the_warning_is_not_dismissed_away[_unread]": [
+     0.01
+    ],
+    "tests/test_rotation_alarm.py::test_a_relabel_during_the_dismissal_stands": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_restart_says_the_rotation_alarm_again_with_its_time": [
+     0.01
+    ],
+    "tests/test_rotation_alarm.py::test_a_safety_stop_or_old_reads_are_not_dismissed": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_second_rotation_trip_during_the_dismissal_stands_in_the_same_words": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_second_turn_is_a_new_warning_that_can_be_dismissed_too": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_trip_from_angles_not_followed_is_a_doubt": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_held_before]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_mark_unwritten]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_trip_on_top_of_an_open_doubt_is_a_doubt[_turn_wait]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_trip_that_comes_during_the_dismissal_stands": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_trip_under_another_writers_hold_is_a_doubt": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_wait_for_a_legs_turn_is_no_warning_to_wave_off[False]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_wait_for_a_legs_turn_is_no_warning_to_wave_off[True]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives0-True]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives1-False]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_watchdogs_hold_says_whether_the_motors_hold[drives2-False]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_a_watchdogs_hold_with_no_link_claims_no_motors": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_another_writers_hold_is_not_dismissed_with_it": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[newer trip]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[older doubt]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_any_other_trip_still_needs_a_calibration[other]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_every_hold_has_its_words_on_the_page_its_state_and_its_way_out": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_nothing_to_dismiss_is_said": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[off]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[on]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_the_next_step_is_said_while_stopped_and_once_enabled[stopped]": [
+     0.0
+    ],
+    "tests/test_rotation_alarm.py::test_the_page_words_every_hold_that_refuses_only_motion": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "d7392659c3bb6e5d",
+   "file": "tests/control_target.test.mjs",
+   "peak": 253,
+   "rc": 0,
+   "red": [],
+   "s": 4.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_target.test.mjs::1 invariants (a)\u2013(g) over 3000 random event orders": [
+     3.52
+    ]
+   }
+  },
+  {
+   "all": "7c0087a9f60c0277",
+   "file": "tests/test_reconcile_board_crc.py",
+   "peak": 321,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_reconcile_board_crc.py::test_a_pending_origin_the_board_does_not_hold_is_aborted": [
+     0.17
+    ],
+    "tests/test_reconcile_board_crc.py::test_a_pending_origin_the_board_holds_is_committed": [
+     0.19
+    ],
+    "tests/test_reconcile_board_crc.py::test_the_status_carries_the_boards_config_crc_not_the_hosts": [
+     0.41
+    ]
+   }
+  },
+  {
+   "all": "9959f6e20c2281a7",
+   "file": "tests/test_readiness_push_faults.py",
+   "peak": 318,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_readiness_push_faults.py::test_a_bug_in_the_failure_path_is_counted_printed_and_told": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_in_the_frame_loop_does_not_kill_the_session": [
+     0.34
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_is_named_by_type": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_never_escapes_the_push[out]": [
+     0.03
+    ],
+    "tests/test_readiness_push_faults.py::test_a_hostile_exception_never_escapes_the_push[report]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_persistent_failure_tells_the_pages_once_after_a_streak": [
+     0.01
+    ],
+    "tests/test_readiness_push_faults.py::test_a_text_that_cannot_be_formatted_is_still_printed_and_told[exc0-readiness: _FmtHostile: detail]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_text_that_cannot_be_formatted_is_still_printed_and_told[exc1-readiness: _StrNotStr: (no text)]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_a_varying_message_prints_once_and_is_capped": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_any_stderr_failure_never_escapes_the_push[exc0]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_any_stderr_failure_never_escapes_the_push[exc1]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_any_stderr_failure_never_escapes_the_push[exc2]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_fail_succeed_fail_prints_once_per_shape_per_live": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_no_stderr_means_no_print_not_a_print_to_stdout": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_say_drops_any_stderr_failure[exc0]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_say_drops_any_stderr_failure[exc1]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_say_drops_any_stderr_failure[exc2]": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_stderr_is_bounded_whatever_the_text_does[alternating]": [
+     0.01
+    ],
+    "tests/test_readiness_push_faults.py::test_stderr_is_bounded_whatever_the_text_does[letters]": [
+     0.01
+    ],
+    "tests/test_readiness_push_faults.py::test_the_frame_loop_survives_a_stderr_that_cannot_be_written": [
+     0.41
+    ],
+    "tests/test_readiness_push_faults.py::test_the_last_resort_fallback_cannot_raise_and_the_frames_go_on": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_the_notice_keeps_its_suffix_under_the_cap": [
+     0.0
+    ],
+    "tests/test_readiness_push_faults.py::test_the_streak_notice_is_retried_until_the_emit_takes_it": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "22128ef10a276d28",
+   "file": "tests/test_calstore.py",
+   "peak": 308,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.32
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_calstore.py::test_a_file_with_the_retired_bring_ups_steps_loads_and_a_write_leaves_them": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_a_lock_with_no_room_for_its_tag_keeps_a_second_writer_out[ftruncate]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_a_lock_with_no_room_for_its_tag_keeps_a_second_writer_out[write]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_actor_cannot_write_keys_it_does_not_own": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_an_older_copy_put_back_is_foreign_not_a_rewrite_of_history": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_crash_between_snapshot_and_replace_leaves_old_live_file": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_flock_serialises_two_writers": [
+     0.48,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_foreign_write_detected": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_guarded_conflict_names_the_writer": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_history_has_one_snapshot_per_rev_and_rev0_adopts_a_legacy_file": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_host_save_keeps_every_section_it_does_not_own": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_journal_begin_next_round_commit_and_abort": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_old_validate_loads_a_store_written_file": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_read_and_construct_create_nothing": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_restamp_changes_geom_and_other_actors_cannot": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_restore_writes_a_new_rev": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_sha_matches_both_legacy_implementations": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_unloaded_calib_writes_unguarded_but_logged": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_calstore.py::test_write_host_creates_file_when_absent": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "5b3497f6b29a6b5b",
+   "file": "tests/test_caljobs_stop_real_child.py",
+   "peak": 284,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.34
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_caljobs_stop_real_child.py::test_a_stop_after_a_child_wrote_its_section_reports_the_write": [
+     0.25,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "a06bd1bab2c536b8",
+   "file": "tests/test_command_age.py",
+   "peak": 267,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_command_age.py::test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended[nudge]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended[real_steps]": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_a_balance_on_fresh_commands_and_one_with_short_late_stretches_are_never_ended[sim]": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_a]": [
+     0.02
+    ],
+    "tests/test_command_age.py::test_a_balance_that_lost_the_ball_on_old_commands_is_ended_well_before_the_ball_reached_the_rim[real_b]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_law_not_bound_to_a_crank_yet_closes_no_loop": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[approach]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[follow]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[hold]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[let-go]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_mode_that_closes_no_loop_is_never_ended_however_old_its_command[no-law]": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_a_span_that_would_start_on_a_frame_of_unknown_time_starts_on_the_next_known_one": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_no_stream_followed_starts_the_span_again_and_a_frame_of_unknown_time_neither_ends_nor_lengthens_it": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_the_ball_is_put_down_on_commands_as_fresh_as_it_was_balanced_on": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_cause_names_the_age_the_bound_and_what_to_do_and_tells_no_command_from_a_plate_behind": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_margin_is_that_of_the_law_that_runs": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_quiet_part_before_the_loss_is_never_ended": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_runner_judges_every_telemetry_frame_of_the_mode_it_drives": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_the_span_past_the_margin_is_half_a_turn_and_one_frame_inside_the_margin_starts_it_again": [
+     0.01
+    ],
+    "tests/test_command_age.py::test_the_watchdog_ends_the_balance_once_in_the_hold_with_power_and_a_hand_stream_never": [
+     0.08
+    ],
+    "tests/test_command_age.py::test_what_one_balance_did_is_not_held_against_the_next": [
+     0.0
+    ],
+    "tests/test_command_age.py::test_what_the_plate_was_behind_on_its_way_to_base_does_not_count_once_the_same_mode_balances": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "e84d2ecaa00dc709",
+   "file": "tests/test_board_view.py",
+   "peak": 307,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_board_view.py::test_a_fresh_detection_with_enough_corners_is_the_board_in_view": [
+     0.0
+    ],
+    "tests/test_board_view.py::test_a_stale_detection_is_not_the_board_in_view_now": [
+     0.04
+    ],
+    "tests/test_board_view.py::test_no_camera_and_no_detection_say_so_and_claim_nothing": [
+     0.02
+    ],
+    "tests/test_board_view.py::test_too_few_corners_is_not_in_view": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "b70dfaa70a7975cc",
+   "file": "tests/test_repo_rules.py",
+   "peak": 173,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_repo_rules.py::test_import_detector_sees_imports": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_repo_rules.py::test_no_page_runs_ik": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_repo_rules.py::test_room_footage_is_git_ignored_and_untracked": [
+     0.09,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "8e4b4ed4e10c775f",
+   "file": "tests/catch_pitcher_kit.test.mjs",
+   "peak": 112,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/catch_pitcher_kit.test.mjs::1 without a world the commands are locked; a configured world unlocks them, each keeping its own title": [
+     0.02
+    ],
+    "tests/catch_pitcher_kit.test.mjs::2 the gate locks the commands with its reason as the title, and unlocking brings the own title back": [
+     0.01
+    ],
+    "tests/catch_pitcher_kit.test.mjs::3 the flick and push titles come from the host's hand, and survive a lock": [
+     0.01
+    ],
+    "tests/catch_pitcher_kit.test.mjs::4 a log range is the kit slider's scale: the middle of the track reads the geometric middle, with the range's unit": [
+     0.01
+    ],
+    "tests/catch_pitcher_kit.test.mjs::5 the launch rows of the host's table are kit sliders: they build, read their unit and lock with the world": [
+     0.01
+    ],
+    "tests/catch_pitcher_kit.test.mjs::6 the pitcher kind select locks with the gate reason as its title, and unlocks to none": [
+     0.01
+    ],
+    "tests/catch_pitcher_kit.test.mjs::7 a launch or aim slider reports its value rounded to the range's decimals (round(x, fix))": [
+     0
+    ],
+    "tests/catch_pitcher_kit.test.mjs::8 the pitcher's icon buttons are named: the \u2715 takes the ball away, the die rolls, the launch rows name their mode for readers": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "afcc899e36910466",
+   "file": "tests/control_console.test.mjs",
+   "peak": 91,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_console.test.mjs::1 the console has no E-stop and no mode pills: the Power card has the one E-stop, Pose control the modes (11-30)": [
+     0.01
+    ],
+    "tests/control_console.test.mjs::10 a double-click on the time scale on a machine that cannot run 1\u00d7 asks for its fastest (2^logMax), not 1\u00d7": [
+     0
+    ],
+    "tests/control_console.test.mjs::11 a new session configures the console: a timescale ask that waits is ended (the hello drops it, the new session's rate is shown)": [
+     0
+    ],
+    "tests/control_console.test.mjs::12 a refusal says for policy.notice.say, then the lock reason (or ready) shows again": [
+     0
+    ],
+    "tests/control_console.test.mjs::13 a collapsed status line is visually hidden: out of flow, clipped to 1px, not display:none": [
+     0
+    ],
+    "tests/control_console.test.mjs::14 the time scale readout is capped from the ceiling up (log2 k at or past the ceiling)": [
+     0
+    ],
+    "tests/control_console.test.mjs::15 a hand on the time scale holds it: a frame does not move the slider or its readout": [
+     0
+    ],
+    "tests/control_console.test.mjs::2 a refusal says its words in the status line (role=alert) and a lock does not hide them; ready when neither": [
+     0
+    ],
+    "tests/control_console.test.mjs::3 a sim has TIME and TOOL; a real machine has neither": [
+     0
+    ],
+    "tests/control_console.test.mjs::4 the help in View \u25be: a heading and a list per group, the page words kept": [
+     0
+    ],
+    "tests/control_console.test.mjs::5 the tool icons are SVG in the SVG namespace: icon() declares it, so the parsed pictogram draws (a null namespace draws nothing)": [
+     0.01
+    ],
+    "tests/control_console.test.mjs::6 the TOOL row: Drag and Disturb, and the Drag title says why it is dim (Drag, not Move)": [
+     0
+    ],
+    "tests/control_console.test.mjs::7 View \u25be is a disclosure; its Reset layout is a kit button": [
+     0
+    ],
+    "tests/control_console.test.mjs::8 the time scale is a tagged kit range: it settles near a power of two, reads its rate, and a change asks the host": [
+     0
+    ],
+    "tests/control_console.test.mjs::9 a double-click on the time scale resets the slider to 1\u00d7 (range value 0) and asks the host for 1\u00d7": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "751eea073f4f3ee9",
+   "file": "tests/desk_saved.test.mjs",
+   "peak": 101,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/desk_saved.test.mjs::1 a window the user moved is written under its key and reads back through loadPlan": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::2 a window that is already the user's keeps its anchor when another one moves": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::3 a window that is gone is forgotten; none left is the plan's again (null, the key cleared)": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::4 loadPlan checks what it reads: an entry without an anchor or a size is dropped": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::5 shrinkable: a window the user sized is not stepped down; an unsaved one is": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::6 floor: the smallest size the desk fits a window to is never the folded c": [
+     0
+    ],
+    "tests/desk_saved.test.mjs::7 resolve: a clear that moves a window places it and saves the layout": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "516133f807c9ffe4",
+   "file": "tests/control_rig_rows.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_rig_rows.test.mjs::1 the words of an absent control are the page's: \"Not available\"; isAbsent names exactly them": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::10 the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::11 a reason line bound to an absent row shows nothing; a present reason shows": [
+     0.01
+    ],
+    "tests/control_rig_rows.test.mjs::2 real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::3 real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::4 real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::5 emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::6 emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::7 emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::8 a key and its object form are one control: the stop check follows the name, not the spelling": [
+     0
+    ],
+    "tests/control_rig_rows.test.mjs::9 a stop with no row on the page is still never locked; a non-stop with no row is not here": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "462efb5fd8ef646a",
+   "file": "tests/test_emureset.py",
+   "peak": 1428,
+   "rc": 0,
+   "red": [],
+   "s": 74.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emureset.py::test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone": [
+     69.54
+    ],
+    "tests/test_emureset.py::test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is_opened": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_kind_opens_a_new_emulator_with_the_ball_booted_as_the_machine_was_at_the_pages_speed": [
+     0.0
+    ],
+    "tests/test_emureset.py::test_reset_is_power_cycled_cold_with_the_same_ball": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1119,
+   "rc": 0,
+   "red": [],
+   "s": 151.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_pressed_at_once_after_mode_move_on_a_fresh_enable_is_planned": [
+     10.26
+    ],
+    "tests/test_real_move.py::test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_and_a_go_runs_to_a_hold": [
+     15.57
+    ],
+    "tests/test_real_move.py::test_park_moves_to_the_park_pose_then_releases_also_when_its_page_has_left": [
+     13.44
+    ]
+   }
+  },
+  {
+   "all": "f12a993c6bd2cdc5",
+   "file": "tests/test_sim_stack_parity.py",
+   "part": true,
+   "peak": 1787,
+   "rc": 0,
+   "red": [],
+   "s": 154.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_sim_stack_parity.py::test_a_drive_trip_faults_both_stacks_the_same_way": [
+     17.97
+    ],
+    "tests/test_sim_stack_parity.py::test_a_one_turn_relabel_is_a_motion_only_hold_on_both_stacks": [
+     25.02
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
