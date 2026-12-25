@@ -504,3 +504,15 @@ hv3dfrozenplain cmd heavy-side hv3dfrozenplain echo ZnJvbSBwYXRobGliIGltcG9ydCBQ
 unr2130r2 cmd stale-unread unr2130-red2 git rev-parse HEAD && sh tools/test-one.sh tests/test_emu_stall.py -k "off_drives or balance" -s
 unr2130a1 cmd stale-unread unr2130-a1 git rev-parse HEAD && sh tools/test-one.sh tests/test_emu_stall.py -s
 unr2130at1 cmd stale-unread unr2130-at1 git rev-parse HEAD && uv run basedpyright host/emu/emulator.py tests/test_emu_stall.py
+fsxd1 cmd fine-sway fsxd1 set -e; d=$(mktemp -d); for n in fsx01 fsx05 fsx07 fsx08 fsx09 fsx10 fsx13 fsx14 fsx15 fsx16 fsx17 fsx20 fsx21; do git fetch -q --no-tags origin "refs/heads/review/run-$n"; git show FETCH_HEAD:run-out/trace.npz > "$d/$n.npz"; done; uv run python -m evals.finesway trace "$d"/fsx*.npz
+fsx22 cmd fine-sway fsx22 uv run python -m evals.finesway wirelimit F1 0.13
+fsx23 cmd fine-sway fsx23 uv run python -m evals.finesway wirejitter F1 0.13
+fsx24 cmd fine-sway fsx24 uv run python -m evals.finesway small F1 0.135
+fsx25 cmd fine-sway fsx25 uv run python -m evals.finesway jitter F1 0.135
+fsx26 cmd fine-sway fsx26 uv run python -m evals.finesway steps G1 0.16
+fsx27 cmd fine-sway fsx27 uv run python -m evals.finesway fast F1 0.135
+fsx28 cmd fine-sway fsx28 uv run python -m evals.finesway wire F1 0.135
+fsx29 cmd fine-sway fsx29 uv run python -m evals.finesway even G1 0.16
+fsx30 cmd fine-sway fsx30 uv run python -m evals.finesway wirelimit G1 0.16
+fsx31 cmd fine-sway fsx31 uv run python -m evals.finesway wirejitter G1 0.16
+fsx32 cmd fine-sway fsx32 uv run python -m evals.finesway steps G1 0.155
