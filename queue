@@ -38,6 +38,8 @@ rbk-r7 cmd cloud/rollback rbk-r7 sh rb/run.sh "$OUT" B:intent:5 A:midway:5 B:mid
 rbk-r8 cmd cloud/rollback rbk-r8 sh rb/run.sh "$OUT" B:end1:5 B:none:1 A:none:2 B:none:2
 rbk-r9 cmd cloud/rollback rbk-r9 sh rb/run.sh "$OUT" A:lost:2 A:forged:1 B:forged:2 A:resend:1
 rbk-s1 cmd cloud/rollback rbk-s1 sh rb/simab.sh "$OUT" bench/results/2026-12-12-balance-first/s2-1212-h.tape.jsonl.gz
+rbk-s2 cmd cloud/rollback rbk-s2 sh rb/simab.sh "$OUT" bench/results/2026-12-12-balance-first/s2-1212-h.tape.jsonl.gz
+rbk-r10 cmd cloud/rollback rbk-r10 sh rb/run.sh "$OUT" B:end1:1
 m341-c cmd enable-proof-mutants m341-c uv run --frozen python probe4/mut_prove.py c
 m341-e0 cmd enable-proof-mutants m341-e0 uv run --frozen python probe4/mut_prove.py emu 0/2
 m341-e1 cmd enable-proof-mutants m341-e1 uv run --frozen python probe4/mut_prove.py emu 1/2
