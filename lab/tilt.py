@@ -38,6 +38,7 @@ WAIT, DRIVE = 1, 0.0066  # ticks and s from the engine's command to the plate (R
 D = G / (1 + K) * math.pi / 180  # mm/s² per deg of lean
 LEVEL, LATENCY_MS = 0.6, (10.0, 40.0)  # as evals/balltests.py draws them
 NOISE_PX = tuple(float(x) for x in os.environ.get("NOISE_PX", "0.2,1.0").split(","))  # (REAL: 0.3)
+HOP = tuple(float(x) for x in os.environ.get("HOP", "0,0,0").split(","))  # a frame's chance to be found beside the ball, how far (mm), and the next one's to stay there
 CROSS = getattr(BallKF, "lies", None) is not None  # law-held-b's filter: it forgets by itself
 SPEED = ("G", "H", "F", "L")
 
@@ -121,6 +122,7 @@ def fly(name, test, seed, truth, keep=False):
     w_eng, lo, span = o.get("eng", W_ENG), o.get("lo", 8.0), o.get("len", 5.0)
     gap, late, cam = (o.get(k, 0.0) / 1000 for k in ("gap", "late", "cam"))
     orders, acted, came = deque(), -1.0, 0.0
+    hops, now = np.random.default_rng([seed, 31]), None
     est, prog = new_kf(), program(test, seed)
     check(prog, law)
     rng = np.random.default_rng([seed, 5])
@@ -173,7 +175,9 @@ def fly(name, test, seed, truth, keep=False):
         t = i * dt
         hit = began[0] is not None and lo <= t - began[0] < lo + span
         while t >= next_f:
-            frames.append((t, t + latency + (cam if hit else 0.0), s[:2] + rng.normal(0, noise_px / PX_MM, 2)))
+            hop = hops.random() < HOP[0] if now is None else hops.random() < HOP[2]  # (REAL 12-25: the outline is found beside itself in some frames)
+            now = None if not hop else (now if now is not None else HOP[1] * np.array([math.cos(b := hops.uniform(0, 2 * math.pi)), math.sin(b)]))
+            frames.append((t, t + latency + (cam if hit else 0.0), s[:2] + rng.normal(0, noise_px / PX_MM, 2) + (0.0 if now is None else now)))
             next_f += 1 / 120
         if t >= next_l:  # the host's tick (host/session/modes.py Balance.pose)
             next_l += 1 / LAW_HZ
