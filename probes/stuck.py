@@ -1,4 +1,4 @@
-"""PROBE. A ball brought in the hand that then lies away from its target: what holds it there. python probes/stuck.py trace CASE/TRUTH/LEAN/SEED … | vary OUTDIR VARIANT[,…]
+"""PROBE. A ball brought in the hand that then lies away from its target: what holds it there. python probes/stuck.py trace CASE/TRUTH/LEAN/SEED … | vary OUTDIR VARIANT[,…] | left OUTDIR VARIANT[,…]
 none: as it is; lay: a ball said to lie keeps what it has taught; own: nothing is unlearnt from how a ball goes; both; frompull: the push's limit counts from the pull, not the level."""
 import math, os, shutil, subprocess, sys, time
 from pathlib import Path
@@ -88,13 +88,19 @@ def _not_its_own(""")
             t = one(t, LAY[1], LAY[1].replace("(x, m, Z, t - STILL_S)", "(x, P, m, Z, t - STILL_S, s)"))
             f.write_text(t)
             f = d / "control/estimator.py"; f.write_text(one(f.read_text(), "(kfkernel.FRAMES, 7)", "(kfkernel.FRAMES, 10)"))
-        for what, args in (("brought", ["brought@dwell=0+more=8,brought@dwell=0.3+more=8,brought@dwell=2+more=8", "tennis", "1.5,2.1", "800-829"]), ("hold", ["hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5", "tennis,golf", "0.5,1.5", "600-619"])):
-            r = subprocess.run([sys.executable, "probes/poison.py", *args, "-j", "4", "-o", f"{out}/{name}-{what}.jsonl"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
-            print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:200] for l in (r.stdout.strip() or r.stderr[-1500:]).split("\n")), flush=True)
-        r = subprocess.run([sys.executable, "probes/carry.py"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
-        print(f"== {name} carry ({time.time() - t0:.0f} s)\n" + (r.stdout or r.stderr[-1500:]), flush=True)
+        if not (d / "web/assets").exists():
+            (d / "web").mkdir(exist_ok=True); (d / "web/assets").symlink_to(numbs.ROOT / "web/assets")
+        if sys.argv[1] == "vary":
+            for what, args in (("brought", ["brought@dwell=0+more=8,brought@dwell=0.3+more=8,brought@dwell=2+more=8", "tennis", "1.5,2.1", "800-829"]), ("hold", ["hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5", "tennis,golf", "0.5,1.5", "600-619"])):
+                r = subprocess.run([sys.executable, "probes/poison.py", *args, "-j", "4", "-o", f"{out}/{name}-{what}.jsonl"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
+                print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:200] for l in (r.stdout.strip() or r.stderr[-1500:]).split("\n")), flush=True)
+            r = subprocess.run([sys.executable, "probes/carry.py"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
+            print(f"== {name} carry ({time.time() - t0:.0f} s)\n" + (r.stdout or r.stderr[-1500:]), flush=True)
         (d / "tests/test_zz_left.py").write_text(LEFT)
         for what, args in (("left", ["tests/test_zz_left.py", "-s"]), ("tests", ["tests/test_ballplay.py", "tests/test_ballfilter.py", "tests/test_ball_push.py", "tests/test_held_ball.py", "tests/test_ball_state.py"])):
             r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
             print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:260] for l in (r.stdout + r.stderr[-800:]).split("\n") if what == "left" or l.startswith(("FAILED", "ERROR", "E  ")) or " passed" in l or " failed" in l), flush=True)
+        if sys.argv[1] == "left":
+            r = subprocess.run([sys.executable, "lab/fast.py", "main", "G1,G2", "10-29", "tennis", "-j", "4", "-o", f"{out}/{name}-G.jsonl"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
+            print(f"== {name} G1,G2 ({time.time() - t0:.0f} s)\n" + (r.stdout or r.stderr)[-1500:], flush=True)
         shutil.rmtree(d)
