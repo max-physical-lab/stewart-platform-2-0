@@ -1,0 +1,37 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F......                                                                [100%]
+=================================== FAILURES ===================================
+___ test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown ____
+
+hub = <tests.jobhub.Hub object at 0x7f92319dfc50>
+
+    def test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown(hub: Hub) -> None:
+        """Acceptance 3: the host killed after A's intent and before its outcome, then restarted: `job <A>` is unknown; a later Move B to the same
+        target ends done, and `job <A>` is still unknown. The restart dispatches nothing (acceptance 5)."""
+        ready(hub)
+        home, up, y = hub.home(), hub.above_home(5.0), who("y")
+        with page(hub, who("x")) as x:
+            go(x, home)
+>           a = killed_under_way(hub, x, up)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_move_job_emu.py:202: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_move_job_emu.py:186: in killed_under_way
+    assert len(hub.started()) == 2 and same(hub.sent_targets()[-1], target), (
+                                            ^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.jobhub.Hub object at 0x7f92319dfc50>
+
+    def sent_targets(self) -> list[list[float]]:
+        """The last pose of every trajectory the daemon was given whole, in order. Each came in pieces: a Stop sent meanwhile waits for one (#2042)."""
+        loads = [r for r in self.taps() if r["cmd"] == "load_trajectory"]
+>       assert all(r["n"] <= 300 for r in loads), [(r["traj_id"], r["n"]) for r in loads]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: [(1, 164), (2, 1249)]
+
+tests/jobhub.py:284: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_move_job_emu.py::test_3_a_host_killed_between_intent_and_outcome_leaves_the_move_unknown
+1 failed, 8 passed in 237.11s (0:03:57)
