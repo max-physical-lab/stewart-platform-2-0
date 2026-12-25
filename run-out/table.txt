@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== hear pytest rc 1 (106 s, 31 files)
+FAILED tests/test_espaux.py::test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send
+FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+2 failed, 422 passed in 104.65s (0:01:44)
+== silent pytest rc 1 (110 s, 31 files)
+FAILED tests/test_espaux.py::test_the_emulated_esp_answers_through_the_whole_path
+FAILED tests/test_tiltwatch.py::test_a_plate_that_is_someone_elses_or_sends_no_samples_is_not_read[kw2-no IMU samples]
+2 failed, 422 passed in 107.80s (0:01:47)
+== sense pytest rc 0 (124 s, 31 files)
+424 passed in 122.13s (0:02:02)
