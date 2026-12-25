@@ -1,3 +1,12 @@
+ln-h1h2-0 cmd cloud/learned-h lnh-h1h2-0-15 uv run python -m evals.simgap sim H1 H2 --truth pingpong --draws 0-15 --learned -j 4 > $OUT/r.jsonl
+ln-h3h4-0 cmd cloud/learned-h lnh-h3h4-0-15 uv run python -m evals.simgap sim H3 H4 --truth pingpong --draws 0-15 --learned -j 4 > $OUT/r.jsonl
+ln-h5h6-0 cmd cloud/learned-h lnh-h5h6-0-15 uv run python -m evals.simgap sim H5 H6 --truth pingpong --draws 0-15 --learned -j 4 > $OUT/r.jsonl
+ln-h1h2-16 cmd cloud/learned-h lnh-h1h2-16-31 uv run python -m evals.simgap sim H1 H2 --truth pingpong --draws 16-31 --learned -j 4 > $OUT/r.jsonl
+ln-h3h4-16 cmd cloud/learned-h lnh-h3h4-16-31 uv run python -m evals.simgap sim H3 H4 --truth pingpong --draws 16-31 --learned -j 4 > $OUT/r.jsonl
+ln-h5h6-16 cmd cloud/learned-h lnh-h5h6-16-31 uv run python -m evals.simgap sim H5 H6 --truth pingpong --draws 16-31 --learned -j 4 > $OUT/r.jsonl
+ln-h1h2-32 cmd cloud/learned-h lnh-h1h2-32-47 uv run python -m evals.simgap sim H1 H2 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
+ln-h3h4-32 cmd cloud/learned-h lnh-h3h4-32-47 uv run python -m evals.simgap sim H3 H4 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
+ln-h5h6-32 cmd cloud/learned-h lnh-h5h6-32-47 uv run python -m evals.simgap sim H5 H6 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
 tnq3 cmd cloud/gap-draws-turn turn-3 uv run --frozen pytest -q -p no:cacheprovider tests/test_realturn_emu.py
 tnq2 cmd cloud/gap-draws-turn turn-2 uv run --frozen pytest -q -p no:cacheprovider tests/test_realturn_emu.py
 tnq1 cmd cloud/gap-draws-turn turn-1 uv run --frozen pytest -q -p no:cacheprovider tests/test_realturn_emu.py
