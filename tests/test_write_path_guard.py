@@ -10,13 +10,14 @@ helper that writes makes its callers writers; a helper that commits guards its c
 What it CANNOT see, and so the reviewer's job: a write reached through a variable holding a callable passed across modules or stored on an
 object, through getattr/dynamic dispatch, through a helper in another module's helper (one module's closure is judged where it is defined,
 not at the call site across modules), through a child process (caljobs' fits and the lens: their writes are judged where the fit's own module
-writes, and a Stop kills them), or through a store method that is not named in STORE_METHODS. The verb rows (tests/verb_rows*.json) are
+writes, and a Stop kills them), or through a store method that is not named in STORE_METHODS. The verb rows (tests/page_rows.py) are
 checked for the calibration writers' handlers: each one reaches a guarded function."""
 
 import ast
-import json
 import re
 from pathlib import Path
+
+from tests.page_rows import page_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 SELECTED_BY = ("host/*.py",)
@@ -440,12 +441,10 @@ def test_every_writer_goes_through_the_admission_helper_or_says_why_not():
 
 def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function():
     """Every exposed calibration writer retains its guarded implementation."""
-    rows = json.loads((ROOT / "tests/verb_rows.json").read_text())
     writers = {
-        r["action"]
-        for r in rows
-        if r.get("type") == "calrun"
-        and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply", "vision.follow"}
+        action
+        for type_, action in page_rows()
+        if type_ == "calrun" and action in {"zero.apply", "trim", "restore", "current", "vision.apply", "vision.follow"}
     }
     assert writers == {"restore", "current", "vision.apply", "vision.follow"}, writers
     src = (ROOT / "host/calrun/calhandlers.py").read_text()

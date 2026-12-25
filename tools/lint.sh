@@ -31,7 +31,7 @@
 #                           test_assets_fresh) and every other file, which takes the sim stack.
 #   step-trailer            the range check over $base..HEAD, so the gate that admits work to main judges the same commits CI does: a
 #                           cad/*.step change carries Shapr3D-export:/Vendor-model: (tools/step_trailer_check.py, rule 7)
-#   regen                   tools/regen.py --check: the files the repo derives from its own code (the page's verb rows, the power fixtures, the refusals, the
+#   regen                   tools/regen.py --check: the files the repo derives from its own code (the power and board fixtures, the refusals, the
 #                           firmware test vectors) are what their generators make now; the fix is `sh tools/regen.sh` (one table, #1017)
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, lizard
 #                           whitelist) against BASE: no new key, no raised count (audit-5)

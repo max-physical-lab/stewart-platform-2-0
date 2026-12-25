@@ -3,6 +3,7 @@ node_modules
 .venv/
 __pycache__/
 cad/out/
+tests/verb_rows.json*
 web/assets/
 web/.assets-*/
 .pio/

@@ -1,5 +1,5 @@
-// The page's verb rows for the control tests: the host's hello.verbs as tests/verb_rows.json pins them (tests/test_handler_registry.py
-// regenerates it). A test that builds a page command (web/control/proto/cmd.js) loads them first: a row this fixture lacks is a RangeError.
+// The page's verb rows for the control tests: the host's hello.verbs (tests/verb_rows.json, written by tools/node-test.sh
+// before node starts). A test that builds a page command (web/control/proto/cmd.js) loads them first: a row this fixture lacks is a RangeError.
 import { readFileSync } from 'node:fs';
 import { beforeEach } from 'node:test';
 import { setVerbs } from '../web/control/verbmsg.js';

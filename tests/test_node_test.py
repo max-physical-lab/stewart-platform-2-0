@@ -14,6 +14,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "node-test.sh"
 @pytest.mark.parametrize("rc, modules, hinted", [(1, False, True), (1, True, False), (0, False, False)])
 def test_a_failed_run_without_node_modules_names_the_command(tmp_path, rc, modules, hinted):
     (tmp_path / "tools").mkdir()
+    (tmp_path / "tests").mkdir()
     shutil.copy(SCRIPT, tmp_path / "tools" / "node-test.sh")
     if modules:
         (tmp_path / "node_modules").mkdir()

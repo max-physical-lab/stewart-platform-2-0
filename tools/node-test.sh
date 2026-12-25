@@ -4,6 +4,9 @@
 # prints the hook's file (the installed hwc package). The hook is inherited by the test files' child processes.
 cd "$(dirname "$0")/.." || exit 2
 resolver=$(uv run hwc path resolver) || exit
+# the verb rows the pages get in the host's hello, for the page tests; renamed into place: several runs share one checkout
+rows=tests/verb_rows.json
+uv run python -m tests.page_rows >"$rows.$$" && mv -f "$rows.$$" "$rows" || { rm -f "$rows.$$"; exit 2; }
 export HWC_WEB=$(dirname "$resolver")  # the hwc web directory, for tests that read its files (css_tokens)
 node --import "$resolver" --test --test-timeout=120000 "$@"  # ms per test: a hang fails, it does not hold a gate
 rc=$?

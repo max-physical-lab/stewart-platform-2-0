@@ -1,9 +1,7 @@
 """The verb registry (#1, #3, #6): a handler per verb row on each machine, one check order for admission (host/session/policy.py admit_common), the
 refusal's one shape (host/contract/verbs.py refusal: code, widget, the message without the command's own prefix), the bounds a row declares
-(verbs.check, the CLI's and the page's), and the real machine's order (lease re-checked before any handler; a device check before the lease).
-The hello rows the playground builds its messages from are pinned to tests/verb_rows.json (the JS fixture)."""
+(verbs.check, the CLI's and the page's), and the real machine's order (lease re-checked before any handler; a device check before the lease)."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -15,18 +13,6 @@ from host.served import realcmd
 from host.session import leasing
 from host.session.policy import REAL_POLICY, admit_common
 from tests.livestub import LeaseStub, double_live, session_stub
-
-# the page's rows the JS tests build their messages from: tests/verb_rows.json is their pinned copy (regenerate: sh tools/regen.sh)
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def page_rows() -> dict:
-    """Hello rows merged by key for a page that can connect to real or emu."""
-    out: dict = {}
-    for kind in ("real", "emu"):
-        for row in verbs.hello_verbs(kind):
-            out.setdefault((row["type"], row["action"]), row)
-    return out
 
 
 class Live:
@@ -173,10 +159,3 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
         row = verbs.find(msg)
         assert row is not None and row.lease == "free" and row.kinds >= {"emu", "real"}, msg
         assert verbs.handler_for(realcmd.REAL_HANDLERS, msg) is calhandlers.read, msg
-
-
-def generated() -> dict[str, str]:
-    """The control page's hello fixture (tools/regen.py writes them and judges them stale)."""
-    return {
-        "tests/verb_rows.json": json.dumps(list(page_rows().values()), indent=2) + "\n",
-    }

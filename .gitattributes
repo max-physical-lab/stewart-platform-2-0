@@ -1,8 +1,6 @@
 # Files tools/regen.py derives from the repo's own code (its table is the list; tests/test_regen.py keeps the two equal). A conflict on one is never
 # resolved by hand: the driver (set by `npm run prepare`: git config merge.regen.driver true) keeps the side already there and `sh tools/regen.sh` writes the right text
 # after the merge or rebase (tools/ship.sh runs it after its rebase).
-tests/verb_rows.json merge=regen linguist-generated=true
-tests/fixtures/verbs.json merge=regen linguist-generated=true
 tests/board_states.json merge=regen linguist-generated=true
 tests/power_states.json merge=regen linguist-generated=true
 tests/fixtures/refusals.json merge=regen linguist-generated=true
