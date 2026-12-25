@@ -10,6 +10,7 @@ heldrev-eh cmd cloud/heldend heldrev-eh sh review-scripts/heldrev/hands.sh $OUT 
 heldrev-fb cmd cloud/heldrev-base heldrev-fb sh review-scripts/heldrev/sticky.sh $OUT
 heldrev-fn cmd cloud/heldhand heldrev-fn sh review-scripts/heldrev/sticky.sh $OUT
 heldrev-tw cmd cloud/heldend-two heldrev-tw sh review-scripts/heldrev/two.sh $OUT
+hbe-siP cmd cloud/hbe-si hbe-siP export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/planted.py $OUT run-up,hand:_drag,hand:_place > $OUT/table.txt 2>&1; uv run python lab/fast.py main G1,G2,H1,H6,F7 120-123 tennis -j 4 --short -o $OUT/same.jsonl > $OUT/same-table.txt 2>&1
 hbe-shW cmd cloud/hbe-sh hbe-shW export SP2_NO_JOBDESK='cloud session: no jobdesk'; for m in 25 50; do mkdir -p $OUT/$m; uv run python probes/reach.py $OUT/$m $m w >> $OUT/table.txt 2>&1; cp $OUT/$m/w.jsonl $OUT/w$m.jsonl; done
 hbe-eo cmd cloud/hbe-eo hbe-eo export SP2_NO_JOBDESK='cloud session: no jobdesk'; for m in 25 50; do mkdir -p $OUT/$m; uv run python probes/reach.py $OUT/$m $m o >> $OUT/table.txt 2>&1; cp $OUT/$m/o.jsonl $OUT/o$m.jsonl; done
 hbe-ep cmd cloud/hbe-ep hbe-ep export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/poison.py outward@dwell=0.3,outward@dwell=1.5 tennis,golf,rand 1.0,2.1 800-829 -j 4 -o $OUT/o.jsonl > $OUT/table.txt 2>&1
