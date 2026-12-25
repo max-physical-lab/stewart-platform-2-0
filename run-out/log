@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/tmp/run/t7-rollpre/probe.py", line 3, in <module>
+    from plant.plant import Plant
+ModuleNotFoundError: No module named 'plant'
