@@ -540,3 +540,4 @@ ss6r1 cmd sharp-stop ss-rule2 sh tools/test-one.sh tests/test_stop_rule.py
 rc-2103r cmd records-red2103 rc-2103r sh tools/test-one.sh tests/test_rtclient_origin_row.py
 rc-2103 cmd records rc-2103 sh tools/test-one.sh tests/test_rtclient_origin_row.py
 rc-extra cmd records rc-extra sh tools/test-one.sh tests/test_agentbench_emu.py
+ck-1982-a cmd clock ck1982a sh tools/test-one.sh tests/test_powerview.py
