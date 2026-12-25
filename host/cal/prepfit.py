@@ -37,6 +37,7 @@ SPLIT = 5  # the halves boundary: stills 0-4 and 5-9
 TURN_BAR_DEG = 1.0  # deg: a move's gyro-against-encoders turn error past this names its worst-gain leg a slip
 STILL_SKIP_S = 0.3  # s at a dwell's head left out (the move's tail still settling)
 STILL_MIN_S = 0.4  # s: a found still shorter than this is no dwell
+GAP_S = 0.05  # s: a hole in the IMU stream past this (the stream runs at hundreds of Hz) is not measured, never a slip
 
 
 def stills(run, stamp, arrive, f, w, ik, trim) -> dict:
@@ -60,7 +61,7 @@ def stills(run, stamp, arrive, f, w, ik, trim) -> dict:
         m = (t > lo) & (t < tb)
         if m.sum() < 10:
             continue
-        q = np.array([np.mean(v[(u > ta) & (u < tb)]) for u, v in (run.reads(i) for i in range(6))]) + trim
+        q = np.array([np.mean(v[(u > lo) & (u < tb)]) for u, v in (run.reads(i) for i in range(6))]) + trim
         if not np.isfinite(q).all():
             continue
         guess = sp[int(np.searchsorted(run.tick_t, (lo + tb) / 2))]
@@ -69,8 +70,12 @@ def stills(run, stamp, arrive, f, w, ik, trim) -> dict:
         W.append(w[m].mean(0))
         Q.append(q)
         C.append((lo + tb) / 2)
-    if len(R) < imuid.MIN_STILLS:
-        return {"why": [f"{len(R)} stills found in the motion (< {imuid.MIN_STILLS})"]}
+    if len(R) != len(POSES):
+        return {
+            "why": [f"{len(R)} stills found in the motion (want all {len(POSES)}: a missing dwell is not measured)"]
+        }
+    if len(t) > 1 and (gap := float(np.diff(t[(t >= C[0]) & (t <= C[-1])]).max(initial=0.0))) > GAP_S:
+        return {"why": [f"a {gap:.2f} s gap in the IMU stream during the motion (> {GAP_S:g} s): not measured"]}
     return {
         "R": np.array(R),
         "F": np.array(F),

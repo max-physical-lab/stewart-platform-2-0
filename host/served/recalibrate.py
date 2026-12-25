@@ -4,7 +4,8 @@
     home      away from home: Enable and the move home, at the recovery's speed while only the whole turns are proven
     settle    at home on trusted zeros: Enable, and the rest of the way to the exact home pose
     level     at home: the prepare motion (host/cal/prepfit.py) measures the base's level and checks the six legs; stored through
-              `calrun.adopt` when it passes. No stored IMU section, or a silent IMU: not measured, the job still ends done
+              `calrun.adopt` when it passes. No stored IMU section, or a silent IMU: not measured, the job still ends done,
+              unless the stored level is stale, when it ends `level` saying why (doing it again would change nothing)
 
 `look` and `home` repeat until a look near home trusts the zeros (ROUNDS). It uses the same steps the single verbs do, all of them the one piece of
 work its command was admitted as (host/safety/certify.py Work), so any Stop, and the end of the bench hold it was asked for under, ends it where the
@@ -24,7 +25,7 @@ from host import jsonlog
 from host.base import tracking
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import Unanswered
-from host.base.refused import CAL_LATE, LOOK_STALE, PASSING as PASSING_CODES, Refused
+from host.base.refused import CAL_LATE, PASSING as PASSING_CODES, Refused
 from host.cal import zerogate
 from host.calrun import consistency
 from host.contract import verbs
@@ -217,7 +218,8 @@ class Recalibrate:
     def _level(self) -> None:
         """The prepare motion at home: play it recorded under this job's Work, fit the level and the legs (host/cal/prepfit.py),
         store through `calrun.adopt`. No IMU section in the store (or no gyro gains in it), ranges never heard, or a silent IMU:
-        not measured (`_level_note`), done as before. A slipped leg or a fit past the bars ends the job, storing nothing. The
+        not measured (`_level_note`), done as before, unless the stored level is stale (`_level_unmeasured`). A slipped leg or
+        a fit past the bars ends the job, storing nothing, as does a motion that did not run its own length to `done`. The
         motion's recording is the tape every routine run keeps; the ESP's stream is the daemon's, tapped by that recording."""
         self.step = "level"
         from host.cal import imucal
@@ -231,38 +233,47 @@ class Recalibrate:
         doc = store.read()
         if not isinstance(doc.get(imucal.KEY), dict):
             self._level_note = "the store has no IMU section"
+            self._level_unmeasured(store, doc)
             return
         cal = imucal.of(doc)
         if cal.kg is None:
             self._level_note = "the stored IMU section has no gyro gains"
+            self._level_unmeasured(store, doc)
             return
         p = s.ready()[0]
         ik = CrankIK(p.rig)
         page = self._page if live.lease is not None and live.lease.holder == self._page else None
         loaded, rec, srec = self._level_setup(page)
 
-        def start() -> None:
-            try:
-                realscripts.start(live, page, loaded, rec)
-            except ValueError as e:  # (the script's stale-look refusal, a passing reason the settle move retries too)
-                if "not freshly checked" in str(e):
-                    raise Refused(str(e), code=LOOK_STALE) from e
-                raise
-
-        self._again(start, PASSING_CODES, PASSING_S)
+        self._again(lambda: realscripts.start(live, page, loaded, rec), PASSING_CODES, PASSING_S)
         mode = s.host.mode
         assert isinstance(mode, ScriptRun)
         self._until(lambda: not isinstance(s.host.mode, ScriptRun), LEVEL_S, "failed", "the level motion did not end")
+        if rec is None and live.recs.session_rec is not srec:
+            raise _End("failed", "the level motion: its session recording ended under it")
+        if not mode.over(s.host.t):
+            raise _End("failed", f"the level motion was held before its end ({mode.outcome()})")
+        if (outcome := mode.outcome()) != "done":
+            raise _End("failed", f"the level motion ended {outcome}")
         st = s.machine.status()
         if st.state != "on":
             raise _End("failed", f"the level motion: the machine is {st.state}" + (f": {st.fault}" if st.fault else ""))
         run, events, trim, meta, simulated = self._level_take(mode, rec, srec)
         if (out := self._level_measure(cal, ik, p.home, run, events, trim, meta, simulated)) is None:
+            self._level_unmeasured(store, doc)
             return
         from host.served import routinerun
 
         name = rec.name if rec is not None else routinerun.run_name(loaded.name, taken=live.recs.names())
         self._level_store(store, doc, name, out)
+
+    def _level_unmeasured(self, store, doc) -> None:
+        """A step that measured nothing ends `level` when the stored level is stale (Balance stays refused for it, and
+        doing the step again changes nothing); no stored level, or one that still stands: done as before."""
+        from host.cal import imucal
+
+        if stale := imucal.trim_why(doc, store.history()):
+            raise _End("level", f"level not measured: {self._level_note}; {stale}")
 
     def _level_rows(self, events, meta, simulated):
         """The taken run's IMU samples (stamp, arrive, force, rate), or None (its why in `_level_note`): ranges unheard."""
@@ -355,7 +366,7 @@ class Recalibrate:
             )
             run, _sent, events = rec.kept()
             return run, events, rec.trim, rec.meta, rec.simulated()
-        run, _sent, events = srec.kept()
+        run, _sent, events = srec.snapshot()
         begin, end = mode.t0 + mode.home.T, mode.progress.last or mode.t0 + mode.progress.duration
         return (
             run.between(begin, end),
@@ -367,6 +378,7 @@ class Recalibrate:
 
     def _level_store(self, store, doc, name: str, out: dict) -> None:
         """The fit's record beside its header (what it was fitted through), adopted by the one writer."""
+        self._check()
         import json
 
         from core import paths

@@ -3,6 +3,8 @@ gyro axis, a jumped plate) built through the rig's FK. Each row must fail for it
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation, Slerp
@@ -115,3 +117,74 @@ def test_a_three_degree_jump_against_the_encoders_fails():
 def test_the_slipped_leg_is_named_whichever_it_is(kw, why):
     out = run(**kw)
     assert out["slipped"] and why in "; ".join(out["why"]), out
+
+
+def test_a_slip_past_one_degree_but_under_two_is_named():
+    """The bar between the sound machine (≤ 0.32°) and a slipped belt (5° of crank ≥ 2.17°): a turn error in (1°, 2°) slips."""
+    out = run(slip_leg=2, slip_rad=np.radians(3.0))
+    assert out["slipped"] and out["worst_leg"] == 2, out
+    assert 1.0 < max(out["turn_err_deg"]) < 2.0, out["turn_err_deg"]
+
+
+def test_the_halves_are_the_motions_two_halves_not_the_first_three_stills():
+    """An accelerometer bias step after still 2: the designed halves (0-4, 5-9) disagree on their levels, so the fit is kept out."""
+    got = synth()
+    got["F"][3:] += [0.03, 0.0, 0.0]
+    out = prepfit.fit(got, A, KA, KG, IK, HOME)
+    assert any("halves" in w for w in out["why"]), out
+    assert not out["slipped"]
+
+
+def _pose_at(t):
+    poses = HOME + prepfit.POSES
+    seg = prepfit.MOVE_S + prepfit.DWELL_S
+    out = []
+    for x in np.atleast_1d(t):
+        k = min(int(x // seg), len(poses) - 1)
+        u = min(max((x - k * seg) / prepfit.MOVE_S, 0.0), 1.0)
+        prev = poses[k - 1] if k else poses[0]
+        out.append(prev + (poses[k] - prev) * (3 * u * u - 2 * u**3))
+    return np.array(out)
+
+
+def _motion(drop=None):
+    """`prepfit.stills`' input of one played motion: a run stub (ticks, setpoints, encoder reads with the move's tail still
+    settling at every dwell's head), the IMU samples (the head's specific force spiked likewise), one interval dropped if asked."""
+    tick_t = np.arange(0.0, 16.0, 0.02)
+    setpoint = _pose_at(tick_t)
+    q = np.array([IK.solve(p) for p in setpoint])
+    seg = prepfit.MOVE_S + prepfit.DWELL_S
+    heads = [(0.0, 0.25)] + [(k * seg + prepfit.MOVE_S, k * seg + prepfit.MOVE_S + 0.25) for k in range(1, 10)]
+    for lo, hi in heads:
+        q[(tick_t >= lo) & (tick_t < hi), 0] += 0.15
+    run = SimpleNamespace(tick_t=tick_t, setpoint=setpoint, reads=lambda leg: (tick_t, q[:, leg]))
+    R = D.rotations(HOME + prepfit.POSES)
+    t, w = _samples(R)
+    up = np.einsum("nji,j->ni", D.rotations(_pose_at(t)), Rotation.from_rotvec([*LEVEL, 0.0]).apply(D.EZ))
+    f = KA * (up @ A) + BA
+    for lo, hi in heads:
+        f[(t >= lo) & (t < hi)] += [0.1, 0.0, 0.0]
+    if drop is not None:
+        keep = ~((t >= drop[0]) & (t < drop[1]))
+        t, f, w = t[keep], f[keep], w[keep]
+    return run, t, t.copy(), f, w
+
+
+def test_the_still_window_skips_its_head_for_encoders_and_imu_alike():
+    got = prepfit.stills(*_motion(), IK, None)
+    assert got["why"] == [], got["why"]
+    out = prepfit.fit(got, A, KA, KG, IK, HOME)
+    assert out["why"] == [], out
+    assert np.allclose(out["level_deg"], np.degrees(LEVEL), atol=0.15), out["level_deg"]
+
+
+@pytest.mark.parametrize(
+    ("drop", "why"),
+    [
+        ((15.4, 16.01), "9 stills found"),
+        ((6.7, 7.0), "gap in the IMU stream"),
+    ],
+)
+def test_a_missing_dwell_or_a_hole_in_the_stream_is_not_measured(drop, why):
+    got = prepfit.stills(*_motion(drop=drop), IK, None)
+    assert why in "; ".join(got["why"]), got["why"]
