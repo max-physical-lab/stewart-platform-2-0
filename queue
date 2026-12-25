@@ -372,3 +372,5 @@ hv6red cmd hv-red hv-red1 sh tools/test-one.sh tests/test_rolling.py tests/test_
 fsq120 cmd fine-sway fsq120 uv run python -m evals.finesway quick F1 0 --rate 120
 fsq200 cmd fine-sway fsq200 uv run python -m evals.finesway quick F1 0 --rate 200
 fss800 cmd fine-sway fss800 uv run python -m evals.finesway served F1 0 --scale 1
+fsq120b cmd fine-sway fsq120b uv run python -m evals.finesway quick F1 0 --rate 120
+fsq200b cmd fine-sway fsq200b uv run python -m evals.finesway quick F1 0 --rate 200
