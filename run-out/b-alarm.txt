@@ -1,0 +1,91 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FF.                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm __
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-145/test_a_driven_hold_and_a_drive0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f76ccb7ed70>
+
+    def test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm(tmp_path: Path, monkeypatch) -> None:
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+        sp2_daemon_binary()
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+        try:
+            s.clock.sleep(3.0)
+            s.drive_power("enable")  # (the alarm is armed only while driven)
+            assert s.wait_driving()
+    
+>           hold_worst, _ = _watch(s, HOLD_S)
+                            ^^^^^^^^^^^^^^^^^
+
+tests/test_gyro_alarm_emu.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+s = <host.served.realsession.Session object at 0x7f76cca63380>, secs = 2.0
+q0 = None
+
+    def _watch(s: Session, secs: float, q0: np.ndarray | None = None) -> tuple[float, float]:
+        """Over `secs` of clock time: the largest residual the alarm showed, and (with `q0`) the largest crank change from it (rad). No trip is
+        allowed, and the alarm must be watching at the end."""
+        worst, moved = 0.0, 0.0
+        end = s.clock.now() + secs
+        while s.clock.now() < end:
+            st = s.machine.stats
+            assert st["trips"] == 0, (st, s.runner.tripped)
+            if st["gyro_resid_deg"] is not None:
+                worst = max(worst, st["gyro_resid_deg"])
+            if q0 is not None:
+                moved = max(moved, float(np.abs(np.asarray(s.machine.status().q, float) - q0).max()))
+            s.clock.sleep(0.05)
+>       assert s.machine.stats["gyro_state"] == "watching", s.machine.stats
+E       AssertionError: {'sent': 1583, 'dropped': 3, 'status': 4088, 'missed': 0, ...}
+E       assert 'blind: no gyro samples' == 'watching'
+E         
+E         - watching
+E         + blind: no gyro samples
+
+tests/test_gyro_alarm_emu.py:52: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:51:57.597+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+____________ test_the_daemon_keeps_the_stream_on_with_nobody_asking ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-145/test_the_daemon_keeps_the_stre0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f76d50d5eb0>
+
+    def test_the_daemon_keeps_the_stream_on_with_nobody_asking(tmp_path: Path, monkeypatch) -> None:
+        """rtcore imu_range.rs: on at the connect, and on again within RETRY_S (2 s) of its silence: anyone's `imu 0` leaves the ESP as a power cut
+        does whose `boot` line was lost."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+        try:
+            s.clock.sleep(3.0)
+>           assert espaux.flowing(s.machine) and espaux.stream_ranges(s.machine) == IM.RANGE
+E           assert (False)
+E            +  where False = <function flowing at 0x7f76d4ea9d00>(<host.rtclient.machine.RtMachine object at 0x7f76ccac7c50>)
+E            +    where <function flowing at 0x7f76d4ea9d00> = espaux.flowing
+E            +    and   <host.rtclient.machine.RtMachine object at 0x7f76ccac7c50> = <host.served.realsession.Session object at 0x7f76ccadc690>.machine
+
+tests/test_gyro_alarm_emu.py:90: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:52:09.117+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_gyro_alarm_emu.py::test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm
+FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+2 failed, 1 passed in 36.00s
