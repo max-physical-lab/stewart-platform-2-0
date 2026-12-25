@@ -1,0 +1,112 @@
+[ 40%]
+........................................................................ [ 60%]
+........................................................................ [ 80%]
+.......................................................................  [100%]
+=============================== warnings summary ===============================
+tests/test_cal_sync.py::test_the_second_in_a_row_ends_the_host
+  /root/.cache/uv/archive-v0/ai-ogNN57wOshl-6/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 274, in _loop
+      self._sync_cal_if_changed()
+      ~~~~~~~~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 320, in _sync_cal_if_changed
+      if not tell or self._tell(client, CAL_ZERO, "cal_sync_late", {"cal": None if cur is None else list(cur)}):
+                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 52, in rpc
+      self.holds.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+359 passed, 1 warning in 164.22s (0:02:44)

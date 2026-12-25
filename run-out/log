@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 345, in _tell
+      client.rpc(cmd, *params, timeout_s=1.0)
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 57, in rpc
+      self.zeros.pop(0)()
+      ~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_cal_sync.py", line 73, in call
+      raise e
+  host.rtclient.conn.RtError: IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+359 passed, 1 warning in 164.22s (0:02:44)
+
