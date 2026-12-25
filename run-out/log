@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== X16 1 failed, 129 passed, 2 warnings in 12.16s
+LOGgrep E   AssertionError: an I/O read between the final check and the write (#242)
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock
+== X17 1 failed, 129 passed, 2 warnings in 12.26s
+LOGgrep E   AssertionError: the session's calibration rev does not follow the file
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state
