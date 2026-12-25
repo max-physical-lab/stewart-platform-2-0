@@ -1,8 +1,5 @@
-"""One Balance trial as the scorecard reads it, from either machine: the ball's sightings, the commanded tilt, the target moves.
-
-SIM and REAL give the same `Trial`: a tape (bench/ballrun.py read_ball: any recorded run, a hub's `--record`, simulated or real) or the in-process
-simulator's log (evals/scenarios.py run). Every later number (bench/card/measure.py) is a function of this and nothing else, so the same
-metric on the two machines is the same arithmetic on the same kind of record. Sightings only: a frame without the ball is not in `xy`.
+"""The raw record of one simulated Balance trial: the ball's sightings, the commanded tilt, the target moves, from the in-process simulator's log
+(evals/scenarios.py run). evals/balltests.py keeps it in its json beside each verdict. Sightings only: a frame without the ball is not in `xy`.
 Dense data is thinned to SIGHT_HZ (a simulated 1 kHz log would otherwise differ from a 60 Hz camera in every speed it takes), and the tilt is
 resampled to TILT_HZ, so a rate taken from it is the same on both.
 """
@@ -52,23 +49,6 @@ class Trial:
             "seen_pct": self.seen_pct,
             "meta": self.meta,
         }
-
-    @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> Trial:
-        tilt = np.asarray(d["tilt"], float).reshape(-1, 2)
-        return cls(
-            np.asarray(d["t"], float),
-            np.asarray(d["xy"], float).reshape(-1, 2),
-            np.arange(len(tilt)) / TILT_HZ,
-            tilt,
-            tuple((float(a), float(b), float(c)) for a, b, c in d["marks"]),
-            float(d["t_end"]),
-            float(d["cap_deg"]),
-            (float(d["goal0"][0]), float(d["goal0"][1])),
-            float(d["edge_mm"]),
-            float(d["seen_pct"]),
-            d["meta"],
-        )
 
 
 def thin(t: NDArray[np.float64], hz: float) -> NDArray[np.intp]:
