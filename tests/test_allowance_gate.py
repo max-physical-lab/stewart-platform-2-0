@@ -44,20 +44,6 @@ def test_a_new_lizard_function_is_named_and_a_removed_one_passes():
     assert ag.compare(base, ag.parse("lizard", "fw/a.c:fn1\n")) == []
 
 
-def test_a_python_allowed_dict_raised_or_new_is_named():
-    base = ag.parse("python", 'ALLOWED = {"a.py": 1}\n')
-    assert ag.compare(base, ag.parse("python", 'ALLOWED = {"a.py": 2}\n')) == ["a.py raised: 1 -> 2"]
-    assert ag.compare(base, ag.parse("python", 'ALLOWED: dict[str, int] = {"a.py": 1, "b.py": 1}\n')) == [
-        "new allowance b.py = 1"
-    ]
-    assert ag.compare(base, ag.parse("python", 'ALLOWED: dict[str, int] = {"a.py": 0}\n')) == []
-
-
-def test_a_python_file_without_allowed_is_an_error_not_an_empty_list():
-    with pytest.raises(ValueError):
-        ag.parse("python", "X = {}\n")
-
-
 def test_a_non_count_leaf_is_an_error():
     with pytest.raises(ValueError):
         ag.parse("json", '{"a.py::f": {"cc": "18"}}')

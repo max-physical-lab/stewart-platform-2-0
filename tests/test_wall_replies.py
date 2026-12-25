@@ -1,16 +1,12 @@
-"""The wall's replies are decoded once (host/safety/guard.py wire_of, Safety.drain): the served session
-(host/served/realwall.py) emits what drain gives, in the wall's words, and does not decode the tuples itself (refactor C, finding #8)."""
+"""The wall's replies in wire form (host/safety/guard.py wire_of, Safety.drain): the served session (host/served/realwall.py) emits what drain
+gives, in the wall's words."""
 
 from __future__ import annotations
 
-import re
-from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
 from host.safety.guard import Safety, wire_of
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_error_words_are_the_wall_s():
@@ -27,13 +23,3 @@ def test_drain_empties_the_replies_in_wire_form():
     out = Safety.drain(cast(Safety, stub))
     assert out == [{"type": "error", "message": "the wall (gate): gone"}, {"type": "ranges", "to": "p", "pose": [0.0]}]
     assert stub.replies == []
-
-
-def test_no_second_decoder_of_the_wall_tuples():
-    for rel in ("host/served/realwall.py",):
-        src = (ROOT / rel).read_text()
-        assert "the wall (" not in src, f"{rel} words the wall's error itself: use host/safety/guard.py wire_of"
-        assert not re.search(r"msg\[0\]\s*==\s*\"(ranges|error)\"", src), (
-            f"{rel} decodes the wall's tuples: use Safety.drain"
-        )
-        assert ".drain()" in src

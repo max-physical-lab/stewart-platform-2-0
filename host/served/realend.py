@@ -22,7 +22,7 @@ REAP_S = (
 
 class SessionEnd:
     """The end of one RealLive session. `o` is that RealLive (its fields, its locks, its stops), typed Any: naming RealLive here, even under
-    TYPE_CHECKING, is an import edge back to reallive, which imports this module (tests/test_import_cycles.py). `fatal_exit` returns the
+    TYPE_CHECKING, is an import edge back to reallive, which imports this module. `fatal_exit` returns the
     server's exit hook (reallive.FATAL_EXIT, read at the call: it is set after import)."""
 
     def __init__(self, owner: Any, fatal_exit: Callable[[], Callable[[], None] | None]) -> None:

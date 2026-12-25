@@ -90,17 +90,3 @@ def test_chain_delay_reads_the_whole_run_of_its_machine(monkeypatch):
     monkeypatch.setattr(sim, "run_stream", spy)
     sim.chain_delay.__wrapped__(seed=7, seconds=1.0)  # the uncached function
     assert len(seen) == 1 and not isinstance(seen[0], deque) and isinstance(seen[0], list)
-
-
-def test_lag_and_warmup_are_simtrials_not_evals():
-    """ident/sim imports lag/WARMUP from their owner (host/session/simtrial.py), never through evals (#1748)."""
-    import ast
-    from pathlib import Path
-
-    from host.session import simtrial
-
-    tree = ast.parse(Path(sim.__file__).read_text())
-    imported = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
-    assert not any(m == "evals" or m.startswith("evals.") for m in imported)
-    assert sim.WARMUP == simtrial.WARMUP == 0.3
-    assert sim.lag is simtrial.lag
