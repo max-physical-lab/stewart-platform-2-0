@@ -251,7 +251,7 @@ def power(live, msg: dict, page=None) -> dict | None:
     if action == "stop":
         _platform_stop(live, leg)
         return
-    by = leasing.by(live, page)  # (host/session/leasing.py: who asked, as the journal rows it)
+    by = {"page": None, "role": "host"}  # mutant: who is lost  # (host/session/leasing.py: who asked, as the journal rows it)
     try:
         if action in ENERGIZING:
             energize_locked(live, action, leg, live.work, by=by)
