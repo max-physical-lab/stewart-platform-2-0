@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   control: rc=0
+     4 passed in 26.78s
+     4 passed in 26.78s
+ok   ends where the retry began: rc=1
+     FAILED tests/test_enable_proof_emu.py::test_a_leg_that_comes_up_with_one_phase_is_enabled_again_and_the_machine_is_on
+     1 failed, 3 passed in 26.87s
+     1 failed, 3 passed in 26.87s
+2 cases, not as they must be: 0
