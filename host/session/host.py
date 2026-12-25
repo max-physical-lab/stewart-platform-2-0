@@ -146,7 +146,7 @@ class Host:
         self.ticks: deque[heard.Tick] = deque()  # the setpoints and the ticks they came into force on
         self.asked: deque[heard.Tick] = (
             deque()
-        )  # what the daemon was sent, where one runs the ticks (host/served/rtrun.py)
+        )  # what the daemon was sent, where one runs the ticks (host/served/orders.py)
         self.unposed = 0  # camera frames with a ball in them whose plate pose no tick told
         self.unposed_s: float | None = (
             None  # how far the nearest tick was from the last of them; None: there was none, it was not read

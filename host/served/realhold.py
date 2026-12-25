@@ -14,8 +14,7 @@ from host.base import heap
 from host.base.linkvocab import LinkError
 from host.calrun import calcurrent
 from host.rules import zeros
-from host.session.basicmodes import cut
-from host.session.brake import stop_mode
+from host.session.basicmodes import at_rest, cut
 from host.session.host import Hold
 from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun
@@ -43,10 +42,10 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
         mt.close(s.host.t)
     trial_done = tr is not None and tr.over(s.host.t) and why is None and not (mt is not None and mt.cut)
     cut(s.host, why)
-    s.host.mode, live.started_by = (
-        stop_mode(s.host, label),
-        None,
+    s.runner.orders.hold(
+        label
     )  # (braked to rest from the command's velocity: #347; the label with it, under the one lock, #199)
+    live.started_by = None
     rec, live.recs.recording = live.recs.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
@@ -123,10 +122,9 @@ def _journal_unjudged(live, s) -> None:
 
 
 def make_way(live, s, why: str, given: list) -> None:
-    """Something is about to be installed on `s` (RealLive.drive, realmodes._start: under the runner's lock, its checks passed): the run under way, if
-    any, ends for `why` as at a hold, its taps off before the next recording's go on. Its verdict and its tape are made once the lock is let go
-    (`given`: realsessionrec.handover)."""
-    if _runs(live):
+    """What drives `s`, or records its run, ends for `why` as at a hold, under the runner's lock: a start whose checks have passed takes its place, or has
+    just failed (host/served/realstart.py). Its verdict and its tape are made once the lock is let go (`given`: realsessionrec.handover)."""
+    if _runs(live) or not at_rest(s):
         given.append(partial(_finish, live, s, locked(live, why, False, session=s), why))
 
 
@@ -255,11 +253,11 @@ def _new_trip(run) -> str | None:
 def daemon_dropped(machine, runner, mode) -> str | None:
     """The run `mode` ended by the daemon (#1525): its why, once; None: none. A Go is marked dropped, so its verdict says `dropped` with the
     daemon's reason (realmove.ended) instead of running out its time and reading `short`. Only the abandon of `mode`'s own trajectory ends it:
-    the id it names is the one the runner loaded `mode` under (RtRunner.traj_id_of), so an abandon read late never ends a later run, and a
+    the id it names is the one `mode`'s path was given (host/served/orders.py path_of), so an abandon read late never ends a later run, and a
     stream's (no id) is only the machine's log row. Each abandon is taken once, read or not. Under the runner's lock."""
     if (got := machine.take_abandon()) is None:
         return None
-    if got.traj_id is None or runner.traj_id_of(mode) != got.traj_id:
+    if got.traj_id is None or runner.orders.path_of(mode) != got.traj_id:
         return None
     if isinstance(mode, realmove.Go):
         mode.dropped = got.why
@@ -268,15 +266,14 @@ def daemon_dropped(machine, runner, mode) -> str | None:
     return f"the daemon dropped the motion: {got.why}"
 
 
-def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None, mode=None) -> str | None:
+def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None) -> str | None:
     """Why a motion is over before its end: a guard trip (host/served/rtrun.py on_telemetry: drives stopped, the host in Hold, #417 review r1),
     the G474's host-silence hold while a run is on (`by`: who started it; SC3 #1199), or the machine no longer `on` (a fault, the supply, a
-    reboot: #870). None: none. The hold abandons a run installed before it began (`since`: the hold the G474 said was live at the install,
-    RealLive.started_hold) or whose MOTION was refused (the runner put the host in Hold); a run asked for during the hold is that explicit
-    request, so it is the runner's to end the hold with its MOTION (rtrun.py `_resume`), not the watchdog's to abandon."""
+    reboot: #870). None: none. The hold abandons a run installed before it began. One asked for during the hold has ended it (`since`: that hold,
+    RealLive.started_hold; host/served/orders.py ready), whatever the last HEALTH still says."""
     if trip is not None:
         return f"guard trip: {trip}"
-    if by is not None and (held := s.machine.motion_hold()) is not None and (held != since or isinstance(mode, Hold)):
+    if by is not None and (held := s.machine.motion_hold()) is not None and held != since:
         return f"the G474 holds after a host silence (hold {held}): the motion is abandoned, and a new motion ends the hold"
     if not cut:
         return None
@@ -342,7 +339,7 @@ def watch(live) -> None:
             live.hold_after(recovery_end, recovery_why, session=s)
             return
         if (
-            why := broken(s, trip, cut, by, live.started_hold, m) or short
+            why := broken(s, trip, cut, by, live.started_hold) or short
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)

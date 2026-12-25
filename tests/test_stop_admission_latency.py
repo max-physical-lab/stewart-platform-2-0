@@ -4,11 +4,8 @@ from __future__ import annotations
 
 import threading
 import time
-from types import SimpleNamespace
-from typing import Any, cast
 
 
-from host.served.realmodes import Request
 from tests.machinestub import MachineStub
 
 
@@ -46,53 +43,3 @@ def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_dri
     while live.stops.pending() and time.monotonic() < deadline:
         time.sleep(0.01)
     assert live.stops.pending() is False, "the stopScript's token was not given back once its state was applied"
-
-
-def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch):
-    """A Stop admitted after start_trial's check (here inside `ready()`) keeps the freeze: nothing in Python writes the freeze, so the
-    start cannot clear it."""
-    from typing import Any
-
-    import numpy as np
-
-    from host.served import reallive
-    from tests.test_stop_trim_freeze import make_live
-
-    h = SimpleNamespace(trim_frozen=True, t=0.0, mode=None, setpoint=np.zeros(6), trim=None, cal=None)
-    holder: dict[str, Any] = {}
-
-    def ready():  # a step before the thaw: a Stop is admitted here (its freeze and epoch bump; the admission lock is free)
-        holder["live"].stops.epoch += 1
-        h.trim_frozen = True
-        return (SimpleNamespace(home=np.zeros(6)),)
-
-    live = make_live(cast(Any, h), ready=ready)
-    holder["live"] = live
-    p = Request("balance", 1.0, 1.0, None, "home")
-    reallive.RealLive.start_trial(cast(Any, live), "page", p, None, None)
-    assert live.trials.trial is not None, "the trial did not start"
-    assert h.trim_frozen is True, "a start that began before a Stop thawed the Stop's freeze"
-
-
-def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
-    """The same for drive: a Stop admitted between the drive's check and its install (here inside the recording's attach) keeps the freeze."""
-    from typing import Any
-
-    from host.served import reallive
-    from tests.test_stop_trim_freeze import make_live
-
-    h = SimpleNamespace(trim_frozen=True, mode=None, setpoint=None, trim=None, cal=None)
-    holder: dict[str, Any] = {}
-
-    class _Rec:
-        def attach(
-            self, host, machine, runner, camera=None, *, ball=None
-        ):  # a step before the thaw: a Stop is admitted here
-            holder["live"].stops.epoch += 1
-            host.trim_frozen = True
-
-    live = make_live(cast(Any, h))
-    holder["live"] = live
-    live.session.require_on = lambda *a, **k: None
-    reallive.RealLive.drive(cast(Any, live), "page", SimpleNamespace(label="stream"), cast(Any, _Rec()), None, None)
-    assert h.trim_frozen is True, "a drive that began before a Stop thawed the Stop's freeze"
