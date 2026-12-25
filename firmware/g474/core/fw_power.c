@@ -122,7 +122,7 @@ static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
     fw_admit_reset(f);
     f->state = f->unproven ? FW_ENABLING : FW_ON;
     f->has_fault = false;
-    f->stop_settles = f->relapse = f->trip_only = false; /* (a fault's own bookkeeping goes with it) */
+    f->stop_settles = f->relapse = f->trip_only = true; /* mutant */
     f->usb_t = now;
     f->braked = false;
     fw_f5_all(f);
