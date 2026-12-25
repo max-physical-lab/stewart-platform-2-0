@@ -280,6 +280,13 @@ class Bench:
         self.stepping, self.meeting = threading.RLock(), threading.Lock()
         self.said: list[dict] = []
         self.clock = _Time(self)
+        self._make_session(calib, state)
+        self._make_live()
+        self._patch_edges()
+        for _ in range(8):
+            self.clock.sleep(0.02)
+
+    def _make_session(self, calib: Calib, state: str) -> None:
         self.daemon = Daemon(self, calib, state)
         log = EventLog(None, self.clock, raw=False)
         plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
@@ -294,6 +301,8 @@ class Bench:
             self.session.runner.orders.hold(None)  # (as the runner's start does)
         install = self.session.runner.orders.install
         self.session.runner.orders.install = lambda ready, go_in: install(ready, lambda: (self.point(LAST), go_in())[1])
+
+    def _make_live(self) -> None:
         lease = LeaseStub(holder=PAGE, clock=lambda: 0.0, last=0.0)
         self.live: Any = RealLive(
             self.session, MachineSpec("real", "/dev/null"), rig_of(), self.said.append, lease, 1.0
@@ -309,6 +318,9 @@ class Bench:
         self.session.machine.zeros_unverified = zerocheck.flags(
             json.loads(paths.calibration_path().read_text()).get("zeros")
         )
+
+    def _patch_edges(self) -> None:
+        monkeypatch = self.mp
         monkeypatch.setattr(certify, "planner", lambda signature: Walks(self))
         monkeypatch.setattr(recalibrate, "POLL_S", 0.001)  # (it looks at the machine in real time)
         monkeypatch.setattr(realscripts, "VERDICTS", {})
@@ -332,8 +344,6 @@ class Bench:
             start(t)
 
         monkeypatch.setattr(threading.Thread, "start", begin)
-        for _ in range(8):
-            self.clock.sleep(0.02)
 
     def crc(self) -> int:
         return self.session.machine.expect if hasattr(self, "session") else 0
@@ -360,13 +370,8 @@ class Bench:
         asked for."""
         if not self.armed or self.stopped:
             return
-        at, f, sent = [], sys._getframe(1), word is not None and "action" in word[1]
-        passing = name == LAST or word is not None and moves(acting(*word))
-        while name is None and f is not None and f.f_code is not Bench.step.__code__:
-            if f.f_code.co_filename.startswith(HOST):
-                at.append((f.f_code.co_filename.removeprefix(HOST), f.f_lineno))
-            sent |= f.f_code in SENDING
-            f = f.f_back
+        at, sent, f = self._walk(name, word is not None and "action" in word[1])
+        passing = self._passing(name, word)
         if begins and f is None:
             return  # (outside the loops a thread is a pool's: whether one begins depends on what ran before)
         if f is not None and name is None and not begins and isinstance(self.session.host.mode, Hold):
@@ -379,6 +384,19 @@ class Bench:
         if site == self.stop_at:
             self.sent, self.passing = sent, passing
             self.press()
+
+    def _passing(self, name: str | None, word: tuple[str, dict] | None) -> bool:
+        return name == LAST or word is not None and moves(acting(*word))
+
+    def _walk(self, name: str | None, sent: bool) -> tuple[list, bool, Any]:
+        """The product frames above point's caller (`sent` when one of them is sending a power word)."""
+        at, f = [], sys._getframe(2)
+        while name is None and f is not None and f.f_code is not Bench.step.__code__:
+            if f.f_code.co_filename.startswith(HOST):
+                at.append((f.f_code.co_filename.removeprefix(HOST), f.f_lineno))
+            sent |= f.f_code in SENDING
+            f = f.f_back
+        return at, sent, f
 
     def press(self) -> None:
         """A Stop from another page, done with as far as this thread lets it: its host side waits for the locks this thread holds."""
@@ -479,11 +497,19 @@ class Bench:
         """What moved, energized or wrote since the command was sent, or since the Stop. `done`: what the command keeps when no Stop comes; `again`: its
         power word may still go once it runs, with another Stop said behind it."""
         words, out = self.daemon.words[self.since[0] :], [*dict.fromkeys(self.late)]
+        self._asked_after(out)
+        self._words_after(out, words, again)
+        self._rest_after(out, words, done)
+        return out
+
+    def _asked_after(self, out: list[str]) -> None:
         asked = self.asked[self.since[1] :]
         if self.stopped and "a still" in asked:
             asked.remove("a still")  # (a camera job ends with the still it is at)
         if not self.whole or not isinstance(self.session.host.mode, Hold):
             out += asked
+
+    def _words_after(self, out: list[str], words: list, again: bool) -> None:
         # one word that was on its way out as the Stop came may still go, if what ends it comes behind it: a power word's stop, a motion's hold (#2077)
         power, motion = ("stop",) if self.sent or again else (), ("hold", "stop") if self.passing else ()
         for i, (cmd, p) in enumerate(words):
@@ -493,15 +519,27 @@ class Bench:
                 power = motion = ()
                 continue
             out.append(did)
+
+    def _rest_after(self, out: list[str], words: list, done: dict | None) -> None:
+        self._origin_after(out, words)
+        self._mode_after(out)
+        now = self._write_after(out, done)
+        self._silent_after(out, now)
+
+    def _origin_after(self, out: list[str], words: list) -> None:
         frames = [sum(w[0] == "origin" for w in ws) for ws in (self.daemon.words[self.begun[0] : self.since[0]], words)]
         # an ORIGIN the Stop found done, or on its way out, is taken back by another
         if frames[1] > frames[0] + 2 * self.sent:
             out.append("an ORIGIN")
+
+    def _mode_after(self, out: list[str]) -> None:
         if not isinstance(self.session.host.mode, Hold):
             out.append(f"the mode {self.session.host.mode.label}")
         refused = any(m["type"] == "refused" and m.get("to") == OTHER for m in self.said)
         if refused and (self.passing or not isinstance(self.mode, Hold | None)):
             out.append("a Stop refused while something drove")
+
+    def _write_after(self, out: list[str], done: dict | None) -> dict:
         if self.stopped and not (self.daemon.frozen and self.session.host.freeze.value):
             out.append("the trim, not frozen")
         now = self.kept()
@@ -510,8 +548,10 @@ class Bench:
         # a write the Stop found done, or in its last section, is whole; any other is undone
         if now != self.before and not (now == done and (self.whole or now == self.then)):
             out += [f"a write: {k}" for k in now if now[k] != self.before[k]]
+        return now
+
+    def _silent_after(self, out: list[str], now: dict) -> None:
         did = [w for w in self.daemon.words[self.begun[0] :] if acting(*w)] or self.asked[self.begun[1] :]
         if self.stopped and not did and now == self.before:
             if all(m.get("to") == OTHER for m in self.said[self.begun[2] :]):
                 out.append("not a word to its page, and it did nothing")
-        return out
