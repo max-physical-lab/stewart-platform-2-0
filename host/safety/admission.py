@@ -10,8 +10,8 @@ Served: a routine's compile (host/served/certjobs.py `routine_compile`, through 
 host/routines/compiled.py), a Run whose stamp was made under other conditions (`script_check`, the same walk) and host/session/homeplan.py `home_plan` (a Go's and Balance's way).
 In-process: host/session/simulate.py (a script and its way home) and host/session/simtrial.py (the base move).
 
-Not judged here, by design: the readiness gate and the ladder (host/session/modegate.py, ladder.py) read the real machine's state and its
-evidence; a simulated run has neither. The lease and the tick are session plumbing (host/served/realsession.py), not a request's rule.
+Not judged here, by design: the readiness gate (host/session/modegate.py) reads the real machine's state; a simulated run has none. The
+lease and the tick are session plumbing (host/served/realsession.py), not a request's rule.
 """
 
 from __future__ import annotations

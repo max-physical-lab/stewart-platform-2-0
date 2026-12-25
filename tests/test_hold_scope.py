@@ -57,7 +57,6 @@ def test_what_a_trial_does_is_admitted_and_a_stop_or_a_read_never_refused():
         "routines",
         "runs",
         "rec",
-        "ladder",
         "readiness",
         "claim",
         "hold",

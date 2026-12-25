@@ -87,7 +87,7 @@ def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_
     live = make_live(h)
     p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
     with pytest.raises(RuntimeError):
-        reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
+        reallive.RealLive.start_trial(cast(Any, live), "page", p, None, None)
     assert h.trim_frozen is True, "a start that failed before its install thawed the trim"
     reallive.RealLive.hold(cast(Any, live))
     sent = run(h, 800, Hold(h.setpoint.copy()))

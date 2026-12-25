@@ -116,7 +116,7 @@ class Client:
         self.rest_since: float | None = (
             None  # the frame time the ball at rest was first seen at rest (the last `wait ball_at_rest`)
         )
-        self.trials: list[dict] = []  # the server's `trial` messages: a timed trial's end and its evidence
+        self.trials: list[dict] = []  # the server's `trial` messages: a timed trial's end and its verdict
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
         self.answers: dict[
             str, dict

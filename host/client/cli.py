@@ -306,7 +306,7 @@ CLAIM_NOTE = "held while this command runs: every command claims by itself, so a
 RECALIBRATE_S = (
     900.0  # s: `cal recalibrate` waits this long for the job's end (four looks and moves home at the recovery's speed)
 )
-ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "ladder", "routines", "runs", "sense", "job")
+ANSWERED = ("cal", "calrun", "fw", "esp", "fan", "light", "routines", "runs", "sense", "job")
 
 
 class Ctx:

@@ -7,8 +7,7 @@ import numpy as np
 import pytest
 
 from control.balltests import START_S, program
-from host.safety.ladder import Ladder
-from host.safety.trialmeter import TRIAL_MAX_S, Meter, Trial, judge, verdict
+from host.safety.trialmeter import TRIAL_MAX_S, Meter, Trial, verdict
 
 
 def trial(stage="S1", mode="balance", secs=12.0, scale=0.25):
@@ -55,7 +54,8 @@ def test_a_non_finite_pose_fails_everything():
 
 def test_overrun_and_too_short_fail_s1():
     assert not verdict("S1", run(trial(secs=12.0)).summary("done", 0.01))[0]
-    assert not verdict("S1", run(trial(secs=8.0)).summary("done", 0.0))[0]
+    assert not verdict("S1", run(trial(secs=9.5)).summary("done", 0.0))[0]
+    assert verdict("S1", run(trial(secs=10.0)).summary("done", 0.0))[0]
 
 
 def s2_run(off, tilt: float = 0.0) -> list[str]:
@@ -130,15 +130,6 @@ def test_a_trial_is_bounded_and_its_stage_is_known():
         Trial("balance", "S1", 0.25, 0.0, TRIAL_MAX_S + 1)
     with pytest.raises(ValueError, match="stage"):
         Trial("balance", "S9", 0.25, 0.0, 10.0)
-
-
-def test_judge_writes_the_evidence_a_ladder_keeps(tmp_path):
-    tr = trial()
-    m = run(tr, pose=(0.1, 0.0, 0.0, 0.0, 0.0, 0.0))
-    evid = judge(tr, m.summary("done", 0.0), machine="real", sig="abc", run="run-1", at=None)
-    assert evid.ok and evid.stage == "S1" and evid.run == "run-1" and evid.checks
-    Ladder(tmp_path / "l.json", "real").add(evid)
-    assert Ladder(tmp_path / "l.json", "real").passed("S1", "abc")
 
 
 def test_the_ball_seen_is_the_frames_coverage_not_when_a_tick_looked():

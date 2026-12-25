@@ -243,7 +243,7 @@ def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_cam
     live.spec = SimpleNamespace(kind="real")
     runner.host.power = "on"
     live.trials.trial = SimpleNamespace(over=lambda t: over, stage="s", mode="balance", record=None)
-    live.trials.mark, live.trials.sig, live.trials.camera = runner.mark(), "sig", rs.hold()
+    live.trials.mark, live.trials.camera = runner.mark(), rs.hold()
     assert until(lambda: look() or balance.seen > 3)
     camd.drop()
     assert until(lambda: look() or runner.host.mode is not balance)
@@ -326,7 +326,7 @@ def _lost(monkeypatch) -> tuple[Any, list[str]]:
     live.session = session_stub(host=runner.host, runner=runner, log=log)
     live.spec = SimpleNamespace(kind="real")
     live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
-    live.trials.mark, live.trials.sig = runner.mark(), "sig"
+    live.trials.mark = runner.mark()
     return live, ends
 
 
