@@ -274,6 +274,39 @@ def test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does():
     assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6
 
 
+def test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls():
+    """The first that is seen of the ball is a hand that carries it 71 mm in and trembles, on a base 2.1 deg off level. A second after it is let go the level is
+    known, to 105 mm/s² on average: what the hand taught before it showed is not held on to."""
+    secs, off = 0.8, []
+    for n, way in enumerate(np.radians([0.0, 70.0, 140.0, 210.0, 280.0] * 2)):
+        out, side = np.array([math.cos(way), math.sin(way)]), np.array([-math.sin(way), math.cos(way)])
+        for lean in 232.0 * np.array([[1.0, 0.0], [-0.5, 0.87], [-0.5, -0.87]]):
+            b = Ball(p=100.0 * out, drag=DRAG, pull=lambda p, lean=lean: lean, seed=n)
+            while b.t < secs:
+                q, w = b.t / secs, 8 * math.pi
+                b.v = -71.0 / secs * 6 * q * (1 - q) * out + 0.7 * w * math.cos(w * b.t) * side
+                b.run(DT, lambda t, b=b: np.clip(-25.0 * b.p, -600.0, 600.0))
+            b.v = np.zeros(2)
+            b.run(1.0, lambda t: 400.0 * np.array([math.cos(5 * t), math.sin(5 * t)]))
+            off.append(np.hypot(*(b.kf.state()["level"] - lean)))
+    assert np.mean(off) < 105.0, off
+
+
+def test_a_place_tells_the_level_once_however_often_the_ball_stops_there():
+    """mm/s². Nudged 2 mm this way and that where 200 pull it, ten times: that is still one place, and what it says of the level stays as wrong as at first."""
+    off = []
+    for seed, way in enumerate(np.radians([0.0, 100.0, 200.0, 300.0])):
+        there = 200.0 * np.array([math.cos(way), math.sin(way)])
+        b = Ball(drag=DRAG, hold=DRAG, pull=lambda p, there=there: there, seed=seed)
+        off.append([])
+        for i in range(10):
+            b.v = 20.0 * (-1) ** i * np.array([math.cos(way), math.sin(way)])
+            b.run(0.9, lambda t, there=there: -there)
+            assert b.kf.lies
+            off[-1].append(np.hypot(*b.kf.state()["level"]))
+    assert np.mean([o[-1] for o in off]) < np.mean([o[0] for o in off]) + 20.0, off
+
+
 @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lay", "rolled"])
 def test_a_ball_that_is_hit_goes_at_its_new_speed_and_its_pull_is_not_the_hit(v):
     b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
