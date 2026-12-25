@@ -7,6 +7,24 @@ ln-h5h6-16 cmd cloud/learned-h lnh-h5h6-16-31 uv run python -m evals.simgap sim 
 ln-h1h2-32 cmd cloud/learned-h lnh-h1h2-32-47 uv run python -m evals.simgap sim H1 H2 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
 ln-h3h4-32 cmd cloud/learned-h lnh-h3h4-32-47 uv run python -m evals.simgap sim H3 H4 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
 ln-h5h6-32 cmd cloud/learned-h lnh-h5h6-32-47 uv run python -m evals.simgap sim H5 H6 --truth pingpong --draws 32-47 --learned -j 4 > $OUT/r.jsonl
+rf-ph1g1-50 cmd cloud/rest-any rf-pingpong-h1g1-50 uv run python -m evals.simgap sim H1 G1 --truth pingpong --draws 0-15 --learned --kf faint=50 -j 4 > $OUT/r.jsonl
+rf-th1g1-50 cmd cloud/rest-any rf-tennis-h1g1-50 uv run python -m evals.simgap sim H1 G1 --truth tennis --draws 0-15 --kf faint=50 -j 4 > $OUT/r.jsonl
+rf-ph3g4-50 cmd cloud/rest-any rf-pingpong-h3g4-50 uv run python -m evals.simgap sim H3 G4 --truth pingpong --draws 0-15 --learned --kf faint=50 -j 4 > $OUT/r.jsonl
+rf-th3g4-50 cmd cloud/rest-any rf-tennis-h3g4-50 uv run python -m evals.simgap sim H3 G4 --truth tennis --draws 0-15 --kf faint=50 -j 4 > $OUT/r.jsonl
+rf-pf1f5-50 cmd cloud/rest-any rf-pingpong-f1f5-50 uv run python -m evals.simgap sim F1 F5 --truth pingpong --draws 0-15 --learned --kf faint=50 -j 4 > $OUT/r.jsonl
+rf-tf1f5-50 cmd cloud/rest-any rf-tennis-f1f5-50 uv run python -m evals.simgap sim F1 F5 --truth tennis --draws 0-15 --kf faint=50 -j 4 > $OUT/r.jsonl
+rf-ph1g1-25 cmd cloud/rest-any rf-pingpong-h1g1-25 uv run python -m evals.simgap sim H1 G1 --truth pingpong --draws 0-15 --learned --kf faint=25 -j 4 > $OUT/r.jsonl
+rf-th1g1-25 cmd cloud/rest-any rf-tennis-h1g1-25 uv run python -m evals.simgap sim H1 G1 --truth tennis --draws 0-15 --kf faint=25 -j 4 > $OUT/r.jsonl
+rf-ph3g4-25 cmd cloud/rest-any rf-pingpong-h3g4-25 uv run python -m evals.simgap sim H3 G4 --truth pingpong --draws 0-15 --learned --kf faint=25 -j 4 > $OUT/r.jsonl
+rf-th3g4-25 cmd cloud/rest-any rf-tennis-h3g4-25 uv run python -m evals.simgap sim H3 G4 --truth tennis --draws 0-15 --kf faint=25 -j 4 > $OUT/r.jsonl
+rf-pf1f5-25 cmd cloud/rest-any rf-pingpong-f1f5-25 uv run python -m evals.simgap sim F1 F5 --truth pingpong --draws 0-15 --learned --kf faint=25 -j 4 > $OUT/r.jsonl
+rf-tf1f5-25 cmd cloud/rest-any rf-tennis-f1f5-25 uv run python -m evals.simgap sim F1 F5 --truth tennis --draws 0-15 --kf faint=25 -j 4 > $OUT/r.jsonl
+rf-ph1g1-12 cmd cloud/rest-any rf-pingpong-h1g1-12 uv run python -m evals.simgap sim H1 G1 --truth pingpong --draws 0-15 --learned --kf faint=12 -j 4 > $OUT/r.jsonl
+rf-th1g1-12 cmd cloud/rest-any rf-tennis-h1g1-12 uv run python -m evals.simgap sim H1 G1 --truth tennis --draws 0-15 --kf faint=12 -j 4 > $OUT/r.jsonl
+rf-ph3g4-12 cmd cloud/rest-any rf-pingpong-h3g4-12 uv run python -m evals.simgap sim H3 G4 --truth pingpong --draws 0-15 --learned --kf faint=12 -j 4 > $OUT/r.jsonl
+rf-th3g4-12 cmd cloud/rest-any rf-tennis-h3g4-12 uv run python -m evals.simgap sim H3 G4 --truth tennis --draws 0-15 --kf faint=12 -j 4 > $OUT/r.jsonl
+rf-pf1f5-12 cmd cloud/rest-any rf-pingpong-f1f5-12 uv run python -m evals.simgap sim F1 F5 --truth pingpong --draws 0-15 --learned --kf faint=12 -j 4 > $OUT/r.jsonl
+rf-tf1f5-12 cmd cloud/rest-any rf-tennis-f1f5-12 uv run python -m evals.simgap sim F1 F5 --truth tennis --draws 0-15 --kf faint=12 -j 4 > $OUT/r.jsonl
 rf-try cmd cloud/rest-any rf-try uv run python -m evals.simgap sim H1 --truth pingpong --draws 0-3 --learned --kf faint=12 -j 4 > $OUT/r.jsonl
 sgm000 cmd cloud/sim-gap sg2-m-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
 sgm001 cmd cloud/sim-gap sg2-m-pingpong-g2h2-0-15 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.jsonl
