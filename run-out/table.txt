@@ -1,0 +1,4 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F14 tennis seeds 100-119 as_is    passed 20/20 rail 0 largest off med 12 p90 16 rms med 4.3; rail at []
+F15 tennis seeds 100-119 as_is    passed 3/20 rail 17 largest off med 31 p90 33 rms med 7.2; rail at [(100, 5.425), (102, 4.915), (104, 5.725), (105, 5.822), (106, 5.79), (107, 6.84), (108, 5.999), (109, 5.834), (111, 9.041), (112, 8.405), (113, 5.849), (114, 6.259), (115, 6.349), (116, 5.098), (117, 4.899), (118, 6.959), (119, 5.09)]
+F17 tennis seeds 100-119 as_is    passed 0/20 rail 20 largest off med 60 p90 72 rms med 10.6; rail at [(100, 4.058), (101, 4.059), (102, 3.732), (103, 3.891), (104, 3.941), (105, 3.62), (106, 3.99), (107, 4.141), (108, 3.674), (109, 3.956), (110, 3.855), (111, 3.88), (112, 3.569), (113, 4.036), (114, 3.917), (115, 3.88), (116, 3.897), (117, 3.884), (118, 3.888), (119, 3.691)]
