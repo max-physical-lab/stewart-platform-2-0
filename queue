@@ -582,3 +582,13 @@ hv3ara4 cmd main hv3ara4 uv run python -m evals.balltests F2 F4 --seeds 0-4 --tr
 hv3ara5 cmd main hv3ara5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
 hv3ara6 cmd main hv3ara6 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
 hv3ara7 cmd main hv3ara7 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+unr2130stall2 cmd stale-unread unr2130-stall2 sh tools/test-one.sh tests/test_emu_stall.py -s
+unr2130lint2 cmd stale-unread unr2130-lint2 npm run lint
+unr2130types2 cmd stale-unread unr2130-types2 uv run basedpyright host/emu/emulator.py tests/test_emu_stall.py && uv run python tools/test_weaken_check.py 55c65bfaf625b7dc4b9cbd57dae3099bb67afd64 HEAD
+unr2130wire2 cmd stale-unread unr2130-wire2 sh tools/test-one.sh tests/test_emu_stall_deaf.py tests/test_emu_usb_ring.py tests/test_emu_parent_gone.py
+unr2130clock2 cmd stale-unread unr2130-clock2 sh tools/test-one.sh tests/test_clock_cap.py tests/test_clock_records.py tests/test_clock_shared.py tests/test_link_clock_golden.py tests/test_emurate.py tests/test_emutime.py
+unr2130stop2 cmd stale-unread unr2130-stop2 sh tools/test-one.sh tests/test_stop_rests.py
+unr2130realemu2 cmd stale-unread unr2130-realemu2 sh tools/test-one.sh tests/test_real_emu.py
+unr2130hang2 cmd stale-unread unr2130-hang2 sh tools/test-one.sh tests/test_emu_hang.py
+unr2130silence2 cmd stale-unread unr2130-silence2 sh tools/test-one.sh tests/test_continuity_emu.py
+unr2130power2 cmd stale-unread unr2130-power2 sh tools/test-one.sh tests/test_realpowerup_emu.py tests/test_realpowerup.py
