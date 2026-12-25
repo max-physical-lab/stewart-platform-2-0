@@ -6,7 +6,7 @@
 #                        `jobdesk submit -- sh <the copy in WORK> --run <trigger>`. jobdesk executes it.
 #   --run auto|manual    the run itself (jobdesk runs this):
 #     code     origin/main in a clone that shares this checkout's objects (the report needs git history; the working tree may be dirty)
-#     inputs   felix's card/, links/ (the last two days) and dailyreport/ (history), read over ssh; oscar's agentbench index; oscar's own saved days
+#     inputs   felix's links/ (the last two days) and dailyreport/ (history), read over ssh; oscar's own saved days
 #     report   tools/dailyreport.py --save --state <scratch> --trigger <trigger>: the day's JSON and text files (every metric a number or "not measured")
 #     output   the day's JSON and text files copied to felix's ~/sp2-state/dailyreport/ and kept on oscar in $WORK/saved/
 #
@@ -21,7 +21,6 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${SP2_DAILYREPORT_REPO:-$HOME_DIR/project/max-physical-lab/stewart-platform-2-0}
 WORK=${SP2_DAILYREPORT_WORK:-$HOME_DIR/.local/state/dailyreport}
 FELIX=${SP2_DAILYREPORT_FELIX:-felix}
-AGENTBENCH=${SP2_DAILYREPORT_AGENTBENCH:-$HOME_DIR/sp2-state/agentbench/index.jsonl}
 CODE_OVERRIDE=${SP2_DAILYREPORT_CODE:-} # a checkout to run instead of origin/main (testing an unlanded change)
 SCRIPT="$WORK/dailyreport.sh"
 PLIST="$HOME_DIR/Library/LaunchAgents/$LABEL.plist"
@@ -91,18 +90,13 @@ if ! { git -C "$CLONE" fetch -q origin main && git -C "$CLONE" checkout -q -f --
 fi
 CODE=${CODE_OVERRIDE:-$CLONE}
 
-# 2. inputs: felix's state, read only; oscar's agentbench index; oscar's own saved days (kept if felix's copy is missing)
+# 2. inputs: felix's state, read only; oscar's own saved days (kept if felix's copy is missing)
 rm -rf "$IN"
-mkdir -p "$IN/agentbench" "$IN/dailyreport"
-if ssh -o BatchMode=yes -o ConnectTimeout=20 "$FELIX" 'cd ~/sp2-state && { find card dailyreport -maxdepth 1 -type f -name "*.json"; find links -maxdepth 1 -type f -name "link-*.jsonl" -mtime -2; } | tar -cf - -T -' >"$WORK/inputs.tar" 2>>"$WORK/ssh.log" && tar -xf "$WORK/inputs.tar" -C "$IN" 2>>"$WORK/ssh.log"; then
+mkdir -p "$IN/dailyreport"
+if ssh -o BatchMode=yes -o ConnectTimeout=20 "$FELIX" 'cd ~/sp2-state && { find dailyreport -maxdepth 1 -type f -name "*.json"; find links -maxdepth 1 -type f -name "link-*.jsonl" -mtime -2; } | tar -cf - -T -' >"$WORK/inputs.tar" 2>>"$WORK/ssh.log" && tar -xf "$WORK/inputs.tar" -C "$IN" 2>>"$WORK/ssh.log"; then
 	:
 else
-	note "felix's card/, links/, dailyreport/ not copied from $FELIX (see $WORK/ssh.log)"
-fi
-if [ -f "$AGENTBENCH" ]; then
-	cp "$AGENTBENCH" "$IN/agentbench/index.jsonl"
-else
-	note "no agentbench index at $AGENTBENCH"
+	note "felix's links/, dailyreport/ not copied from $FELIX (see $WORK/ssh.log)"
 fi
 if [ -d "$SAVED" ]; then
 	for f in "$SAVED"/*.json; do

@@ -15,6 +15,5 @@
  "tests/test_imu_stream_share.py": 596,
  "tests/test_rezero.py": 402,
  "tests/test_rtclient_e2e.py": 1017,
- "tests/test_visioncal.py": 402,
- "tools/dailyreport.py": 402
+ "tests/test_visioncal.py": 402
 }
