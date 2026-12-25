@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+RUN mixed
+mixed 1020.0 0x1d named [1, 5] delta 0.00175,0.29982,-0.99986,-0.00068,0.00019,0.29984 readError -0.000,nan,1.000,-0.000,-0.000,nan unconfirmed [0, 2, 3, 4]
+camera mixed 7520.0 0x3f configs [[1, 5]] bad [2] delta 0.0024,0.2992,-0.9995,-0.0014,0.0008,0.2993
+RUN mixedRigid
+mixedRigid 1020.0 0x1d named [1, 5] delta 0.00019,0.29982,-0.99986,-0.00020,0.00019,0.29984 readError -0.000,nan,1.000,-0.000,-0.000,nan unconfirmed [0, 2, 3, 4]
+camera mixedRigid 7520.0 0x3f configs [[1, 5]] bad [2] delta 0.0009,0.2992,-0.9995,-0.0009,0.0008,0.2993
+RUN mixedSingle
+mixedSingle 1020.0 0x1d named [1, 5] delta 0.00175,0.29982,-0.99986,-0.00065,0.00019,0.29984 readError -0.000,nan,1.000,-0.000,-0.000,nan unconfirmed [0, 2, 3, 4]
+camera mixedSingle 7520.0 0x3f configs [[1, 5]] bad [2] delta 0.0024,0.2992,-0.9995,-0.0013,0.0008,0.2993
