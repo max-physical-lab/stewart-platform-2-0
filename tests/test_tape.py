@@ -110,7 +110,7 @@ def test_unknown_header_and_end_keys_are_ignored(tmp_path):
     assert tapestat.recording_hash(ra) == tapestat.recording_hash(rb)
 
 
-def test_v0_files_read_as_tape0():
+def test_v0_files_read_as_tape0_and_an_unknown_schema_is_refused(tmp_path):
     for name in ("scalar_to", "no_mode", "proto_latest"):
         rec = tape.read(str(FIX / f"{name}.jsonl"))
         assert rec.schema == tape.LEGACY
@@ -120,6 +120,10 @@ def test_v0_files_read_as_tape0():
     assert (
         tape.read(str(FIX / "scalar_to.jsonl")).header["to"] == [70.0] * 6
     )  # a scalar `to`: one angle for all six legs
+    newer = tmp_path / "newer.jsonl"
+    newer.write_text(json.dumps({"kind": "header", "schema": "sp2.tape/9"}) + "\n")
+    with pytest.raises(ValueError, match=rf"{newer}: schema 'sp2.tape/9': this version reads '{tape.SCHEMA}'"):
+        tape.read(str(newer))
 
 
 def test_header_has_the_provenance_keys_from_one_builder(monkeypatch):
