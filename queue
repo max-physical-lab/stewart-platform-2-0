@@ -481,3 +481,15 @@ t7f4-ballfilter cmd tests7 t7f4-ballfilter sh tools/test-one.sh tests/test_ballf
 t7f4-jobdesk cmd tests7 t7f4-jobdesk sh tools/test-one.sh tests/test_jobdesk_rules.py
 rc-2031red cmd records-red2031 rc-2031red sh tools/test-one.sh tests/test_recalibrate.py
 rc-2031 cmd records rc-2031 sh tools/test-one.sh tests/test_recalibrate.py
+ss5n07 cmd ss-mut ss-n5-07 sh mutx/run.sh mutx/kept10 S10 S11 S13 S19
+ss5n08 cmd ss-mut ss-n5-08 sh mutx/run.sh mutx/kept10 S20 S21 S22 S24
+ss5n09 cmd ss-mut ss-n5-09 sh mutx/run.sh mutx/kept10 S25 S26 S27 S30
+ss5n10 cmd ss-mut ss-n5-10 sh mutx/run.sh mutx/kept10 S31 S32 S33 S34
+ss5n11 cmd ss-mut ss-n5-11 sh mutx/run.sh mutx/kept10 S35 S36 S37 S40
+ss5n12 cmd ss-mut ss-n5-12 sh mutx/run.sh mutx/kept10 S42 S43 S47 S48
+ss5o07 cmd ss-mut ss-o5-07 sh mutx/runold.sh mutx/old10 S10 S11 S13 S19
+ss5o08 cmd ss-mut ss-o5-08 sh mutx/runold.sh mutx/old10 S20 S21 S22 S24
+ss5o09 cmd ss-mut ss-o5-09 sh mutx/runold.sh mutx/old10 S25 S26 S27 S30
+ss5o10 cmd ss-mut ss-o5-10 sh mutx/runold.sh mutx/old10 S31 S32 S33 S34
+ss5o11 cmd ss-mut ss-o5-11 sh mutx/runold.sh mutx/old10 S35 S36 S37 S40
+ss5o12 cmd ss-mut ss-o5-12 sh mutx/runold.sh mutx/old10 S42 S43 S47 S48
