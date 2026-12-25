@@ -1,0 +1,24 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+12 files
+== none: rc 0 (86 s)
+397 passed in 84.46s (0:01:24)
+== never forgotten: rc 1 (54 s)
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-4.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-hidden]
+2 failed, 395 passed in 52.10s
+== forgotten, not taken on: rc 1 (65 s)
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-hidden]
+1 failed, 396 passed in 63.12s (0:01:03)
+== ten times as long: rc 1 (53 s)
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[lies-4.0-hidden]
+FAILED tests/test_ballfilter.py::test_one_frame_that_saw_something_else_is_forgotten_with_the_next_or_without[rolls-4.0-hidden]
+2 failed, 395 passed in 51.36s
+== a hit ball that lay lies: rc 1 (53 s)
+FAILED tests/test_ballfilter.py::test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit[lay]
+1 failed, 396 passed in 51.46s
+== no hit at all: rc 1 (68 s)
+FAILED tests/test_ballfilter.py::test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit[lay]
+FAILED tests/test_ballfilter.py::test_a_ball_that_is_hit_goes_at_its_new_speed_from_its_first_frame_on_and_its_pull_is_not_the_hit[rolled]
+2 failed, 395 passed in 66.74s (0:01:06)
+== a hit as fast as it looks: rc 0 (70 s)
+397 passed in 68.63s (0:01:08)
