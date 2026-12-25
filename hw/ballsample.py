@@ -76,8 +76,8 @@ RANGES: dict[str, Range] = {
     "roll_deg": Range(
         0.15,
         3.2,
-        "MEASURED 1.0 for the REAL tennis ball (docs/simulation.md), the bounds ASSUMED: the upper one is the resistance the balance law's filter leaves room "
-        "for (control/estimator.py bias_max). roll = radius·tan(angle), at most roll_s: where the draw is over the breakaway, the ball has none above its "
+        "MEASURED 1.0 for the REAL tennis ball (docs/simulation.md), the bounds ASSUMED: the upper one is about three times "
+        "that. roll = radius·tan(angle), at most roll_s: where the draw is over the breakaway, the ball has none above its "
         "rolling resistance",
     ),
     "cd": Range(
