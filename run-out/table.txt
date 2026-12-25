@@ -1,0 +1,6 @@
+rand   main                                         G1    -    G2    -    H1    -    H6    -    F1    -    rail 67 err 20
+rand   main|omega=45                                G1    -    G2    -    H1    -    H6    -    F1    -    rail 67 err 20
+rand   main|omega=63                                G1    -    G2    -    H1    -    H6    -    F1    -    rail 67 err 20
+tennis:relief=0.0203main                                         G1    -    G2    -    H1    -    H6    -    F1    -    rail 52 err 20
+tennis:relief=0.0203main|omega=45                                G1    -    G2    -    H1    -    H6    -    F1    -    rail 52 err 20
+tennis:relief=0.0203main|omega=63                                G1    -    G2    -    H1    -    H6    -    F1    -    rail 55 err 20
