@@ -271,6 +271,18 @@ hbe-h3m cmd cloud/hbe-m4 hbe-h3m sh probes/hubs.sh G1,H2,R 104/tennis/1.5+0,204/
 hbe-h4m cmd cloud/hbe-m4 hbe-h4m sh probes/hubs.sh G3,F5,H4 107/tennis,205/rand,206/rand
 hbe-h5m cmd cloud/hbe-m4 hbe-h5m sh probes/hubs.sh G2,F1,H1 106/rand,108/tennis,207/rand
 hbe-h6m cmd cloud/hbe-m4 hbe-h6m sh probes/hubs.sh R,G1,F7 109/tennis,208/rand,209/rand
+hbe-w-base cmd cloud/hbe-q4 hbe-w-base export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py base $OUT > $OUT/table.txt 2>&1
+hbe-w-b300 cmd cloud/hbe-q4 hbe-w-b300 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py b300 $OUT > $OUT/table.txt 2>&1
+hbe-w-b500 cmd cloud/hbe-q4 hbe-w-b500 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py b500 $OUT > $OUT/table.txt 2>&1
+hbe-w-b1000 cmd cloud/hbe-q4 hbe-w-b1000 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py b1000 $OUT > $OUT/table.txt 2>&1
+hbe-w-boff cmd cloud/hbe-q4 hbe-w-boff export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py boff $OUT > $OUT/table.txt 2>&1
+hbe-w-far2 cmd cloud/hbe-q4 hbe-w-far2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/cause.py far2 $OUT > $OUT/table.txt 2>&1
+hbe-k1q cmd cloud/hbe-q4 hbe-k1q export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python probes/ballclass.py G2,H3,F3 0-1 -j 4 -o $OUT/k.jsonl > $OUT/table.txt 2>&1; uv run python probes/trace.py $OUT G1/106/rand G2/106/rand G2/104/rand > $OUT/trace.txt 2>&1
+hbe-h2q cmd cloud/hbe-q4 hbe-h2q sh probes/hubs.sh G2,H3,F3 103/tennis,202/rand,203/rand
+hbe-h3q cmd cloud/hbe-q4 hbe-h3q sh probes/hubs.sh G1,H2,R 104/tennis/1.5+0,204/rand/1.5+0,105/tennis/-1.1+1.0
+hbe-h4q cmd cloud/hbe-q4 hbe-h4q sh probes/hubs.sh G3,F5,H4 107/tennis,205/rand,206/rand
+hbe-h5q cmd cloud/hbe-q4 hbe-h5q sh probes/hubs.sh G2,F1,H1 106/rand,108/tennis,207/rand
+hbe-h6q cmd cloud/hbe-q4 hbe-h6q sh probes/hubs.sh R,G1,F7 109/tennis,208/rand,209/rand
 tz-hop2-hb cmd cloud/rest-cmp-hb tz-hop2-hb export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.08,0.08; for h in 0,0,0 0.10,0.6,0.3; do HOP=$h uv run python lab/tilt.py 'main' G1,H1,R,F1,F6 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/h$h.jsonl >> $OUT/log.txt 2>&1; done
 tz-hop2-mn cmd cloud/rest-cmp tz-hop2-mn export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.08,0.08; for h in 0,0,0 0.10,0.6,0.3; do HOP=$h uv run python lab/tilt.py 'main;main|omega=18.6,rate=0.859' G1,H1,R,F1,F6 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/h$h.jsonl >> $OUT/log.txt 2>&1; done
 tz-noise0 cmd cloud/te-z tz-noise0 export LAB_NOISE=0; (uv run python lab/hub.py 'step1' R,R2,R3,R4 3 'tennis' --scale 1 -o $OUT/a.jsonl) > $OUT/a.log 2>&1 & (sleep 15; uv run python lab/hub.py 'step1' R,R2,R3,R4 4 'tennis' --scale 1 -o $OUT/b.jsonl) > $OUT/b.log 2>&1; wait
