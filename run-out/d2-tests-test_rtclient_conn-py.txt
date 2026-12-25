@@ -1,0 +1,38 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not _
+
+    def test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not() -> None:
+        """#2003: the last frame was served as the machine's state however old it was. Its age counts only where nothing newer lies unread: a hub that was held
+        up for a second finds the daemon's frames there."""
+        frame = proto.pack_frame(proto.KIND_BIN_TELEMETRY, bytes.fromhex(GOLDEN["hex"]))
+        with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(f"{d}/s")
+            listener.listen(1)
+            m = _Connected(Path(d) / "s")
+            assert m.client is not None
+            daemon, _ = listener.accept()
+            with daemon:
+                m.handle_event({"event": "link_state", "up": True, "reason": ""})
+                daemon.sendall(frame)
+                wait_until(lambda: m.frames == 1, what="the first frame")
+                quiet = silence_s(800.0)
+                m.clock.sleep(quiet)
+                said = m.status()
+                assert m.lost is None and said.state != "fault"
+                m.clock.sleep(0.001)
+                assert m.lost == "sp2-daemon has said nothing for over 0.27 s" and m.qok == 0
+                assert m.status().state == "fault"
+                assert m.status().fault == f"link lost: {m.lost} (the G474 last said {said.state})"
+                m.gate.clear()
+                daemon.sendall(frame + frame)
+                wait_until(m.client.unread, what="a frame the reader has not come to")
+>               assert m.lost is None and m.status().state == said.state
+E               AssertionError: assert ('sp2-daemon has said nothing for over 0.27 s' is None)
+E                +  where 'sp2-daemon has said nothing for over 0.27 s' = <test_rtclient_conn._Connected object at 0x7ff78a968980>.lost
+
+tests/test_rtclient_conn.py:155: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_conn.py::test_a_daemon_that_says_nothing_is_a_lost_link_and_a_host_that_has_yet_to_read_it_is_not
+1 failed, 4 passed in 1.15s

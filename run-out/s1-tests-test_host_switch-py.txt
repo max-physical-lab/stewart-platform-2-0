@@ -1,0 +1,34 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F........                                                                [100%]
+=================================== FAILURES ===================================
+__________ test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate __________
+
+    def test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate():
+        """SourceSwitch: a residual switch becomes an offset the ramp takes out at RAMP_ACC, so the sent angles never step more than that, nor when the
+        source changes again at any tick of that ramp (#2010)."""
+        a, b, c = np.zeros((3, 6))
+        b[4], c[4] = RESIDUAL, RESIDUAL / 3
+        for again in (*range(2, 60), 300):
+            sw = SourceSwitch(HOST_HZ)
+            sw(a, ("mode", True), True, 0.0)
+            out = [
+                sw(*((b, ("truth", True)) if k < again else (c, ("mode", False))), True, k / HOST_HZ) for k in range(1, 200)
+            ]
+            assert np.abs(out[0] - a).max() < np.abs(b - a).max()  # not a step to the reads
+            assert np.allclose(out[-1], c if again < 200 else b)  # and it arrives
+            seq = np.vstack([a, a, *out])
+            acc = np.abs(np.diff(seq, n=2, axis=0)) * HOST_HZ**2
+>           assert np.degrees(acc).max() <= np.degrees(RAMP_ACC) * (1 + 1e-6), f"the source changed again at tick {again}"
+E           AssertionError: the source changed again at tick 4
+E           assert np.float64(114.59155902616196) <= (np.float64(57.29577951308232) * (1 + 1e-06))
+E            +  where np.float64(114.59155902616196) = <built-in method max of numpy.ndarray object at 0x7f3188398f90>()
+E            +    where <built-in method max of numpy.ndarray object at 0x7f3188398f90> = array([[ 0.        ,  0.        ,  0.        ,  0.        , 57.29577951,\n         0.        ],\n       [ 0.        ,  0...     ],\n       [ 0.        ,  0.        ,  0.        ,  0.        ,  0.        ,\n         0.        ]], shape=(199, 6)).max
+E            +      where array([[ 0.        ,  0.        ,  0.        ,  0.        , 57.29577951,\n         0.        ],\n       [ 0.        ,  0...     ],\n       [ 0.        ,  0.        ,  0.        ,  0.        ,  0.        ,\n         0.        ]], shape=(199, 6)) = <ufunc 'degrees'>(array([[0., 0., 0., 0., 1., 0.],\n       [0., 0., 0., 0., 1., 0.],\n       [0., 0., 0., 0., 1., 0.],\n       ...,\n       [0., 0., 0., 0., 0., 0.],\n       [0., 0., 0., 0., 0., 0.],\n       [0., 0., 0., 0., 0., 0.]], shape=(199, 6)))
+E            +        where <ufunc 'degrees'> = np.degrees
+E            +  and   np.float64(57.29577951308232) = <ufunc 'degrees'>(1.0)
+E            +    where <ufunc 'degrees'> = np.degrees
+
+tests/test_host_switch.py:39: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_host_switch.py::test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate
+1 failed, 8 passed in 1.31s

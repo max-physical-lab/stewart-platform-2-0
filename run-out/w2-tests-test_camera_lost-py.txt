@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............F..............                                              [100%]
+=================================== FAILURES ===================================
+_ test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f01de1e7e10>
+
+    def test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning(monkeypatch):
+        """The hub's own loop, which would sleep for the whole test were it not for the frames."""
+        monkeypatch.setattr(rtrun, "FRAME_S", 10 * WAIT_S)
+        camd, balance, passes = Camd(), Balancing(), []
+        rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
+        host = host_stub(mode=balance, setpoint=None)
+        host.frame = lambda f: host.mode.frame and host.mode.frame(f, host)
+        runner = rt_runner_stub(host=host, sensor=rs)
+        poll = rs.poll
+        monkeypatch.setattr(rs, "poll", lambda: passes.append(1) or poll())
+        hold = rs.hold()
+        runner.start()
+        try:
+            host.mode = balance
+            assert until(lambda: balance.seen > 20)
+            assert balance.seen <= len(passes) + 5, "the frames were read in lumps, not each as it came"
+            monkeypatch.setattr(rtrun, "FRAME_S", 0.001)
+            monkeypatch.setattr(rtrun, "SYNC_HZ", 1 / (10 * WAIT_S))
+            seen = balance.seen
+            assert until(lambda: balance.seen > seen + 1)  # (its longest sleep is over)
+            camd.drop()
+            assert until(lambda: isinstance(host.mode, HoldMode))  # (the pass that found it broken)
+            at = len(passes)
+            time.sleep(0.2)
+>           assert len(passes) == at
+E           assert 201 == 35
+E            +  where 201 = len([1, 1, 1, 1, 1, 1, ...])
+
+tests/test_camera_lost.py:252: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning
+1 failed, 26 passed in 2.18s
