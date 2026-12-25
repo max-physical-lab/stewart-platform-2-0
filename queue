@@ -111,6 +111,18 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+hl-pi-f1f5-old cmd cloud/heavy-old hl-pingpong-f1f5-old uv run python -m evals.simgap sim F1 F5 --truth pingpong --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-pi-f1f5-new cmd cloud/heavy-new hl-pingpong-f1f5-new uv run python -m evals.simgap sim F1 F5 --truth pingpong --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-pi-h3g4-old cmd cloud/heavy-old hl-pingpong-h3g4-old uv run python -m evals.simgap sim H3 G4 --truth pingpong --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-pi-h3g4-new cmd cloud/heavy-new hl-pingpong-h3g4-new uv run python -m evals.simgap sim H3 G4 --truth pingpong --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-pi-f3h5-old cmd cloud/heavy-old hl-pingpong-f3h5-old uv run python -m evals.simgap sim F3 H5 --truth pingpong --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-pi-f3h5-new cmd cloud/heavy-new hl-pingpong-f3h5-new uv run python -m evals.simgap sim F3 H5 --truth pingpong --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-te-f1f5-old cmd cloud/heavy-old hl-tennis-f1f5-old uv run python -m evals.simgap sim F1 F5 --truth tennis --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-te-f1f5-new cmd cloud/heavy-new hl-tennis-f1f5-new uv run python -m evals.simgap sim F1 F5 --truth tennis --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-te-h3g4-old cmd cloud/heavy-old hl-tennis-h3g4-old uv run python -m evals.simgap sim H3 G4 --truth tennis --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-te-h3g4-new cmd cloud/heavy-new hl-tennis-h3g4-new uv run python -m evals.simgap sim H3 G4 --truth tennis --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-te-f3h5-old cmd cloud/heavy-old hl-tennis-f3h5-old uv run python -m evals.simgap sim F3 H5 --truth tennis --draws 0-19 --learned -j 4 > $OUT/r.jsonl
+hl-te-f3h5-new cmd cloud/heavy-new hl-tennis-f3h5-new uv run python -m evals.simgap sim F3 H5 --truth tennis --draws 0-19 --learned -j 4 > $OUT/r.jsonl
 sgw018 cmd cloud/sim-gap sg2-w-pingpong-g1h1-0-15 uv run python -m evals.simgap sim G1 H1 --truth pingpong --draws 0-15 --wide -j 4 > $OUT/r.jsonl
 sgw019 cmd cloud/sim-gap sg2-w-pingpong-g2h2-100-115 uv run python -m evals.simgap sim G2 H2 --truth pingpong --draws 100-115 --wide -j 4 > $OUT/r.jsonl
 sgw020 cmd cloud/sim-gap sg2-w-pingpong-g3h3-200-215 uv run python -m evals.simgap sim G3 H3 --truth pingpong --draws 200-215 --wide -j 4 > $OUT/r.jsonl
