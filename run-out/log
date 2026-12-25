@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== X16 4 failed, 88 passed in 15.73s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== X17 3 failed, 89 passed in 15.85s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
