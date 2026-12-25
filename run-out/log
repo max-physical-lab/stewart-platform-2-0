@@ -1,0 +1,60 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Installed 2 packages in 1ms
+14024 faults {'g474 B': 7614, 'g474 A': 5493, 'esp B': 487, 'esp A': 430}
+294 test functions in 43 files
+build 7 s
+whole run 55.8 s; 336 results; red without a fault [] slowest [(17.4974, '*ut_fuzz'), (8.1542, '*ut_admit'), (4.3796, '*ut_follow_diag'), (4.0265, 'ut_admit.c::a_smooth_pose_in_f32_trips_only_on_tags_a_few_us_apart'), (3.4781, '*ut_dblops'), (3.3489, '*ut_prove'), (2.8227, '*ut_turnpick'), (2.4642, '*ut_powerup'), (2.4459, '*ut_canbits'), (2.1603, '*ut_silent'), (2.0672, 'ut_admit.c::tag_jitter_alone_does_not_cross_the_limit_up_to_500_us'), (1.768, '*ut_powerup_legs')]
+1500 faults here, 158 passed by no test
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+*** stack smashing detected ***: terminated
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+leg 0 worst age 1538.9 ms
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+201 faults run, 159 caught, at 391 s
