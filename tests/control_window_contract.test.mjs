@@ -84,7 +84,7 @@ test('the status slot: set(text, kind) keeps the words and the kind, clear() emp
 });
 
 test('every command row the page sends has an owner, or is one no window sends (reads and the bench)', () => {
-  const NO_WINDOW = new Set(['readiness', 'ladder', 'fw', 'esp', 'routines', 'target', 'hold', 'sense', 'job']); // reads (job: a Move's record), the firmware log, the ESP's tunnel, the routines, Balance's target and the bench hold (`jobdesk real`, host.client's; the routines' page is web/script.html, not a window of the Playground; no page sends target yet; sense is the agent's read of the sensors, the page reads its frames): the Now panel carries their refusals
+  const NO_WINDOW = new Set(['readiness', 'fw', 'esp', 'routines', 'target', 'hold', 'sense', 'job']); // reads (job: a Move's record), the firmware log, the ESP's tunnel, the routines, Balance's target and the bench hold (`jobdesk real`, host.client's; the routines' page is web/script.html, not a window of the Playground; no page sends target yet; sense is the agent's read of the sensors, the page reads its frames): the Now panel carries their refusals
   // The camera panel reads the MJPEG stream. Only clients control camd.
   const clientCommands = ['camd.profile', 'camd.record', 'camd.stop'];
   const clients = VERB_ROWS.filter((r) => clientCommands.includes(`${r.type}.${r.action}`));

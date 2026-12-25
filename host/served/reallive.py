@@ -636,9 +636,9 @@ class RealLive:
         if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
             raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
 
-    def start_trial(self, page, p, rec, sig: str, work: certify.Work | None = None) -> None:
+    def start_trial(self, page, p, rec, work: certify.Work | None = None) -> None:
         """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""
-        realmodes.install_trial(self, page, p, rec, sig, work or self.work)
+        realmodes.install_trial(self, page, p, rec, work or self.work)
 
     def hold(self, why: str | None = None, label: str | None = "idle", stopped: bool = False, ends=None) -> bool:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `label`: the session mode the

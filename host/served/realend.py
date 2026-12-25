@@ -117,7 +117,7 @@ class SessionEnd:
             if first:
                 self._close_once()
                 self._end_jobs()
-            # the trials' evidence, then the run exports: written before the port is let go
+            # the trials' verdicts, then the run exports: written before the port is let go
             self.o.trials.finishes.close(realmodes.FINISH_JOIN_S)
             self.o.recs.saves.close(runfiles.SAVE_JOIN_S)
             self.o.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)

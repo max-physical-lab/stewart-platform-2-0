@@ -40,7 +40,7 @@ class Hub(Served):
         monkeypatch.setattr(
             modegate,
             "snapshot",
-            lambda live: Snapshot(kind="emu", sig="sig", camera=self.rs.state, camera_why=self.rs.fault),
+            lambda live: Snapshot(kind="emu", camera=self.rs.state, camera_why=self.rs.fault),
         )
         self.done, self.passes = threading.Event(), 0
         self.thread = threading.Thread(target=self._ticks, daemon=True)

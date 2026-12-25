@@ -16,7 +16,7 @@ from jsonschema import Draft202012Validator
 
 from host.served import realframe
 from tests.livestub import double_live, session_stub
-from host.session import modectx, modegate
+from host.session import modegate
 from tests.readiness_fixtures import readiness_live, readiness_session, state_tree  # noqa: F401 (state_tree is autouse)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,7 +43,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
         modegate,
         "snapshot",
         lambda readiness_live: modegate.Snapshot(
-            kind="real", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"
+            kind="real", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1"
         ),
     )
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
@@ -70,39 +70,6 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     second = [i for i, m in enumerate(out) if m["type"] == "readiness"][1]
     assert out[second + 1]["type"] == "frame"  # the change is followed by the frame it shows
     assert out[second]["modes"]["balance"]["ok"] is True and not any(m["type"] == "fatal" for m in out)
-
-
-def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch, tmp_path, caplog):
-    """Finding 2: a ladder JSON the host cannot read is a readiness refusal (code unreadable, the read error as the reason). The frames go
-    on, nothing is fatal, and the message is printed once, not once per frame. Since #623 the ladder is read only for the scale a mode that
-    is otherwise ready may take."""
-    (tmp_path / "ladder.json").write_text("{not json")
-    monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
-    monkeypatch.setattr(modectx, "tilt_cap", lambda plant: (0.2, None))
-    out: list[dict] = []
-    session = readiness_session(
-        "on", sensor=SimpleNamespace(fault=None, state="live"), built=True
-    )  # a live camera: Balance is S2
-    live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
-    live.gate = SimpleNamespace(watched=True)
-    live.session = session
-    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S2"
-    thread = threading.Thread(target=live.frames_body, daemon=True)
-    thread.start()
-    try:
-        deadline = time.monotonic() + 5
-        while sum(m["type"] == "frame" for m in out) < 20 and time.monotonic() < deadline:
-            time.sleep(0.01)
-    finally:
-        live.stop_loops()
-        thread.join(5)
-    assert sum(m["type"] == "frame" for m in out) >= 20 and not any(m["type"] == "fatal" for m in out)
-    readiness = [m for m in out if m["type"] == "readiness"]
-    assert len(readiness) == 1
-    balance = readiness[0]["modes"]["balance"]
-    assert balance["ok"] is False and [x["code"] for x in balance["missing"]] == ["unreadable"]
-    assert "ladder.json" in balance["missing"][0]["why"]  # the read error, named
-    assert caplog.text == ""  # a rule's read error is the document's words (unreadable), not a printed failure
 
 
 def test_lives_keep_their_own_revisions():
