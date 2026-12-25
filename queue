@@ -1170,3 +1170,4 @@ legstick-1 cmd probe-legstick legstick-1 sh tools/test-one.sh tests/test_probe_l
 rrsmoke cmd cloud/restart-recovery rrsmoke sh rr/smoke.sh
 rrstale1 cmd cloud/restart-recovery rrstale1 sh rr/recovery.sh
 legstick-b cmd probe-legstick legstick-b npm run lint > $OUT/lint 2>&1; tail -3 $OUT/lint; uv run --frozen python -m pytest -q -s tests/test_probe_legstick.py
+sa-0 cmd cloud/source-age-lab sa-0 sh lab/run.sh 2 delay:0 delay:80 camgap:260 page
