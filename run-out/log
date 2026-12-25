@@ -1,0 +1,11 @@
+==> /tmp/run/sr-smp2-03/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim0-G1-0 False G1 seed 0: the point told at 8 s was reached after 0.746 s, 12.7 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim0-G2-0 False G2 seed 0: the point told at 0 s was reached after 0.808 s, 27.1 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim0-H1-0 False H1 seed 0: void, push 3 gave the ball 34 mm/s of the 50 asked False 
+
+==> /tmp/run/sr-smp2-03/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim3-G1-3 False G1 seed 3: the point told at 0 s was reached after 1.048 s, 20.3 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim3-G2-3 False G2 seed 3: the point told at 0 s was reached after 0.727 s, 15 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim3-H1-3 False H1 seed 3: at the rail at 0.98 s, 140.3 mm out, at 282 mm/s; the tilt asked was 9.7° of 21.2°, the plate up to 0.3° behind True 
