@@ -5,7 +5,7 @@ corners; the simulated frames are host/emu/markersensor.py's MarkerSensor, the s
 Target: the layout below is derived from it, not copied. The plate prints only the squares that fit its outline, so a corner is not always
 there: `USABLE` says which (vision/target.py `usable`), and the real detector and the simulated camera both keep only those. Corner i is ChArUco id i; a frame carries the pixels of the corners it sees (`ids`, `marks`), and the analysers
 take them as a fixed set of N_IDS points, NaN where a corner is not seen (`pad`). The marker is what a calibration needs that a ball
-cannot give: the plate's pose from the camera alone (ident/latency.py, ident/camera.py), with no ball dynamics in between.
+cannot give: the plate's pose from the camera alone (ident/latency.py), with no ball dynamics in between.
 This module is the real path's: it imports no simulator (tests/test_real_no_sim_imports.py).
 """
 

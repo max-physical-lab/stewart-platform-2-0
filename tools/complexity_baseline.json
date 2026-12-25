@@ -43,10 +43,6 @@
   "cc": 19,
   "stmts": 0
  },
- "host/rules/applied.py::Applied._from": {
-  "cc": 21,
-  "stmts": 0
- },
  "host/rules/planning.py::plan_move": {
   "cc": 20,
   "stmts": 0
@@ -76,7 +72,7 @@
   "stmts": 58
  },
  "host/session/modegate.py::missing": {
-  "cc": 21,
+  "cc": 17,
   "stmts": 0
  },
  "host/world/dstream.py::stream": {
@@ -97,14 +93,6 @@
  },
  "hw/drive.py::Drive.step": {
   "cc": 24,
-  "stmts": 0
- },
- "ident/bringup.py::main": {
-  "cc": 17,
-  "stmts": 53
- },
- "ident/step_validate.py::analyse_validate": {
-  "cc": 23,
   "stmts": 0
  },
  "plant/gate.py::Gate.__init__": {

@@ -128,7 +128,6 @@ SIMULATED = {
     "host/session/delivery.py",
     "host/tools/busload.py",
     "ident/sim.py",
-    "ident/step_can.py",
 }
 
 

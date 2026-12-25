@@ -26,9 +26,6 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,
-    "calrun:validate": frozenset(
-        {"validate"}
-    ),  # the sim-vs-real gate (ident/validate.py): its own section, no host key
     "cal:restamp": frozenset({"geom"}),
     "cal:trim-discard": frozenset({"trim_pending"}),
     "cal:restore": None,
@@ -49,9 +46,7 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
         {"stickers"}
     ),  # where the plate's stickers are (host/cal/stickerfit.py; geomstore.py stickers): its own section  # the plate IMU's identified mount, gains, biases and the base's level (host/cal/imucal.py): its own section
 }
-_DENY = {
-    "bringup:": frozenset({"pending", "trim_pending"})
-}  # bring-up writes its own sections, host keys and meta only
+_DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # (host/cal/fwpin.py's prefix)
 PARTIAL_OK = (
     "bringup:",
     "cal:restore",
@@ -63,7 +58,7 @@ PARTIAL_OK = (
     "ident:geom",
     "ident:imu",
     "ident:lamp",
-)  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran; the vision fits run before them too)
+)  # (a first file lacks some of legmap/sign/turns/zero; the vision fits run on it too)
 
 
 def rule(actor: str) -> tuple[str, frozenset[str] | None]:
