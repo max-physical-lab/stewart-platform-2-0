@@ -1,0 +1,32 @@
+/usr/bin/google-chrome
+/usr/bin/google-chrome-stable
+/opt/apache-maven-3.9.11
+/opt/claude-code
+/opt/cu-desktop
+/opt/env-runner
+/opt/google
+/opt/google-cloud-sdk
+/opt/gradle
+/opt/gradle-8.14.3
+/opt/lavapipe
+/opt/maven
+/opt/node-tools
+/opt/node22
+/opt/node22-stock
+/opt/node24
+/opt/nvm
+/opt/pw-browsers
+/opt/pw-code-cache
+/opt/rbenv
+/opt/rclone
+/opt/rclone-attach
+/opt/ruby-3.1.6
+/opt/ruby-3.2.6
+/opt/ruby-3.3.6
+/opt/swiftshader-llvm-fast
+4
+               total        used        free      shared  buff/cache   available
+Mem:           16087         723        3848          16       11861       15363
+Swap:              0           0           0
+v22.24.0
+chrome: /usr/bin/google-chrome
