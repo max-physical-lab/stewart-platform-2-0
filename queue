@@ -459,7 +459,6 @@ pgr-p1 cmd cloud/pushgr pgr-p1 export SP2_NO_JOBDESK='cloud session: no jobdesk'
 pgr-m0 cmd cloud/pushgr pgr-m0 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 0 7
 pgr-m1 cmd cloud/pushgr pgr-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 8 14
 pgr-m2 cmd cloud/pushgr pgr-m2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 15 21
-pgr-s0 cmd cloud/pushgr pgr-s0 export SP2_NO_JOBDESK='cloud session: no jobdesk' PYTHONPATH=pgr:. OPENBLAS_NUM_THREADS=1; printf '%s\n' '0 4' '5 9' '10 14' '15 19' | xargs -P4 -L1 uv run python pgr/seeds.py
 pg-lint cmd push-given pg-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 pg-red cmd cloud/pg-red pg-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests ballplay balljudge ball_ladder ballrun balancer trialmeter one_implementation getattr_ratchet | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
