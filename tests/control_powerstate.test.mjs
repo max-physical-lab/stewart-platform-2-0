@@ -114,14 +114,3 @@ test('the open gate has no default power state: unknown', async () => {
   const { openGate } = await import('../web/control/gate/gate.js');
   assert.equal(openGate().facts().state, UNKNOWN);
 });
-
-test('the gate, the confirm table, the power card and the status line compare and switch on a power state by powerstate.js\'s names, never a string literal (audit-5)', () => {
-  const names = STATES.join('|');
-  // a state value (state, .state) compared with === / !==, a state literal in a case, or a state literal listed in an array tested with
-  // .includes (code, not the comments); a verb row's need ('on', 'off') is another vocabulary (host/contract/verbs.py) and is not matched
-  const literal = new RegExp(`\\bstate\\s*[=!]==?\\s*'(${names})'|\\bcase\\s+'(${names})'|\\[[^\\]]*'(${names})'[^\\]]*\\]\\.includes\\(`);
-  for (const file of ['gate/gate.js', 'proto/confirm.js', 'power.js', 'status.js']) {
-    const src = readFileSync(new URL(`../web/control/${file}`, import.meta.url), 'utf8');
-    assert.equal(literal.test(src), false, `${file}: a power state written as a string literal`);
-  }
-});

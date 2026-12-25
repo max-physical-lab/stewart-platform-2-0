@@ -3,9 +3,8 @@
 //
 // Threat model: a developer's ACCIDENTAL import, static or literal dynamic, written directly, through a relative path, through a link
 // (.hwc-web or any other: dependency-cruiser resolves symlinks to real paths) or through the bare `hwc/` prefix (aliased to the kit's
-// directory, or HWC_WEB when tools/node-test.sh sets it). Not an adversarial loader emulation: tests/web_reach.test.mjs also scans each
-// reached module's AST (computed import(), Worker, SharedWorker, serviceWorker) and pins the HTML loading surface.
-// node_modules is never followed: the importmap's three and three/addons/ come from the CDN, checked there as bare names.
+// directory, or HWC_WEB when tools/node-test.sh sets it). Not an adversarial loader emulation: a computed
+// import(), a Worker and what the HTML itself loads are not read. node_modules is never followed.
 // Out of scope: a type-only `@typedef {import(...)}` in a comment (no runtime load); .css (no JS).
 const { existsSync, realpathSync } = require('node:fs');
 const { join, relative } = require('node:path');

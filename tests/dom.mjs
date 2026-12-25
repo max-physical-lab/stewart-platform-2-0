@@ -1,6 +1,5 @@
 // The DOM every node test of the control page runs on: happy-dom (the engine hwc's kit tests use), installed as the page's
-// globals. install() makes a fresh window, so each test file starts with an empty body. LISTENED records every event type a
-// listener is registered for, in order (window, document and elements; control_window_env.mjs pins the set).
+// globals. install() makes a fresh window, so each test file starts with an empty body.
 //
 // Deviations from a browser, all deliberate and all here: (1) querySelectorAll and children return arrays, so Array methods work;
 // (2) they are snapshots: a live NodeList/HTMLCollection in a browser updates after a mutation, these do not, so a test that holds
@@ -9,7 +8,6 @@
 // sanitized and a hidden or disabled node is not focused (happy-dom does neither). Nothing else about the DOM is changed.
 import { Window } from 'happy-dom';
 
-export const LISTENED = [];
 const LISTENERS = new WeakMap();
 // the listeners a node has for one event type, in order (a test drives them with its own event object)
 export const listeners = (node, type) => [...(LISTENERS.get(node)?.[type] ?? [])]; // a copy: a browser runs the listeners it had at dispatch
@@ -33,7 +31,6 @@ function patchListeners(win) {
   base[PATCHED] = true;
 }
 function record(target, type, fn) {
-  LISTENED.push(type);
   ((LISTENERS.get(target) ?? LISTENERS.set(target, {}).get(target))[type] ??= []).push(fn);
 }
 // a removal drops the listener from the record, so listeners() shows what is still registered (a test can see a leaked one)

@@ -6,10 +6,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildPage } from './control_window_api.mjs';
+import { FIRST } from './control_window_env.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
 import { defineWindow, makeBinder, ownerIndex, route, routeIn, statusSlot } from '../web/control/window/defineWindow.js';
 import { defaultOf, groupsOf, WINDOWS, WINDOW_IDS } from '../web/control/window/registry.js';
 import { makeRefusals } from '../web/control/refusals.js';
+import { isLocked } from 'hwc/ui/lock.js';
 
 const { win, api } = await buildPage();
 const W = win.W;
@@ -204,7 +206,7 @@ test('the page\'s desk windows take a size from their layout (the fit may step o
   for (const w of [win.catcher.card.win]) assert.ok(['s', 'm', 'l'].includes(w.size()), `size ${w.size()}`);
 });
 
-test('a change of the gate\'s facts calls every window\'s gate, in the registry order (each gate spied: W\'s entries are replaced by wrapped copies, then restored)', () => {
+test('a change of the gate\'s facts calls every window\'s gate, in the registry order (each gate spied: W\'s entries are replaced by wrapped copies, then restored), and locks what is bound to the gate itself', () => {
   const calls = [], originals = [...W];
   try {
     for (const [id, w] of originals) W.set(id, { ...w, gate: () => { calls.push(id); w.gate(); } });
@@ -213,6 +215,12 @@ test('a change of the gate\'s facts calls every window\'s gate, in the registry 
     for (const [id, w] of originals) W.set(id, w);
   }
   assert.deepEqual(calls, WINDOW_IDS);
+  const park = win.power.root.querySelector('[data-verb="park"]'); // bound to the gate (gate/bind.js), by no window's own gate()
+  api.linkUp();
+  api.hello({ ...FIRST, power: 'on', verbs: VERB_ROWS });
+  assert.equal(isLocked(park), false, 'the line is back and the machine is on: Park is open');
+  api.down('gate test');
+  assert.equal(isLocked(park), true, 'Park waits for the line');
 });
 
 // The platform component menu and first-visit selection, independent of the registry.

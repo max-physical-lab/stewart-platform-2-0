@@ -15,6 +15,8 @@ beforeEach(() => inflight.clear()); // each test is a fresh page
 install();
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { powerCard } = await import('../web/control/power.js');
+const { createGate, WHY } = await import('../web/control/gate/gate.js');
+const { rowOf } = await import('../web/control/verbmsg.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const button = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
@@ -164,6 +166,21 @@ test('a Stop, a mode change or a lost line ends a loop that waits for a recordin
     assert.equal(runs(), 3);
     inflight.clear();
   }
+});
+
+test('the script loop stops with the gate\'s reason, and sends no Run, while the gate holds the Run (paused)', () => {
+  const facts = { up: true, paused: false, state: 'on', lead: null, readiness: null };
+  const gate = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
+  const sent = [];
+  const c = scriptCard((m) => sent.push(m), gate, laneFor());
+  c.routines([{ name: 'sway', duration_us: 5e6 }]);
+  loopOn(c);
+  button(c.root, 'Run').dispatchEvent(new Event('click'));
+  c.frame(taped(running('routine', 1)));
+  facts.paused = true;
+  c.ended({ name: 'sway-1', ended: 'done' }); // finished: the loop would run it again
+  assert.equal(sent.length, 1, 'the loop sends nothing while paused');
+  assert.ok([c.root, ...c.root.querySelectorAll('*')].some((n) => n.textContent === WHY.paused), 'the reason is shown');
 });
 
 test('a script run by another page is not looped by this one', () => {
