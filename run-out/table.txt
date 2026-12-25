@@ -1,0 +1,16 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== wiring rc 1 (459 s)
+WARNING  host.served.emurate:jsonlog.py:44 emulated machine rate look failed: OSError: clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set
+WARNING  host.served.emurate:jsonlog.py:44 emulated machine rate look failed: OSError: clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set
+FAILED tests/test_keeper_winddown.py::test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why[link lost]
+FAILED tests/test_legmap_pose.py::test_a_permuted_command_is_identified_from_the_boards_pixels
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+3 failed, 1549 passed, 5 warnings in 456.85s (0:07:36)
+== readiness rc 1 (387 s)
+FAILED tests/test_modegate_reads.py::test_a_running_script_and_proven_whole_turns_are_read_off_the_session
+1 failed, 1551 passed, 5 warnings in 385.19s (0:06:25)
+== none rc 1 (436 s)
+        A failure also says every error and refusal the server sent while we waited (a failed save or a refused command answers with nothing
+                ):  # the hub stops: no live session (its build failed)
+FAILED tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
+1 failed, 1551 passed, 4 warnings in 434.53s (0:07:14)
