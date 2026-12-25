@@ -1,0 +1,22 @@
+The trial worked on the first attempt. The ball went down at [-7, 34], the machine brought it to [6, -28], and the 14 s trial was recorded as `ball-0`. It ended `done`, with every check ok.
+
+**The tool's figures for the whole trial**
+- **Time within 20 mm:** 12.025 s (`held_s`, the longest unbroken stretch).
+- **Final distance from the point:** 1.659 mm (`final_mm`).
+- **Time to first get within 20 mm:** 1.964 s (`reach_s`). `settle_s` is the same, so the ball never left the band after that.
+
+**Caveats**
+- **Untracked time:** `untracked_s` is 1.314, meaning frames saw a ball but the tracker accepted none of them. The output doesn't say when or why.
+- **Late host ticks:** 0.30 % ran late. This passes the trial's 0.75 % limit, but it is over the 0.2 % limit for the plate's own tracking numbers. The tool says only those numbers are in doubt, so I did not rerun.
+
+I used only the CLI, and never ran `sim kind` or `sim reset`.
+
+**What was confusing or missing**
+- **`mode balance`, two hold figures:** the checks show 6.983 s (second half only), while the score shows 12.025 s (whole trial). The check's label explains this, but it is easy to copy the wrong one.
+- **`mode balance`, two late-tick limits:** 0.30 % passes one limit and fails the other in the same reply. The warning's "run it again under another name" could prompt a needless rerun.
+- **`mode balance`, final position:** the reply's `state.ball` was [0.8, 1.0], not near the goal, because the ball is brought back to 0,0 afterwards. The main help says so, but the `--full` text says the plate is "let go and the ball rolls on", which doesn't match.
+- **`mode --help`:** `--scale` and `--secs` are described only as "a number", and `--record` and `--base` have no description. The `untracked_s` explanation is only in `--full`.
+- **`runs --help`:** the subcommands have no descriptions, only their arguments.
+- **`sim --help`:** most subcommands show only `[k=v …]`, so you need each one's own help to learn the keys. `sim place --help` was clear, though dense.
+
+REPORT: {"run": "ball-0", "held_s": 12.025, "final_mm": 1.659, "reach_s": 1.964}

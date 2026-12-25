@@ -1,0 +1,16 @@
+The trial worked on the first attempt, and the tool marked it passed (`ok: true`, every check ok). I put the ball down at [29, 20], waited for `ball_at_rest`, and `sense` saw it at [29.1, 20.0]. I then ran `mode balance --secs 14 --at=-12,-8 --record ball-1`. I never used `sim kind` or `sim reset`, and read no project source, docs or tests.
+
+**The tool's figures for the whole trial**
+- **Time within 20 mm:** 13.4 s, the longest unbroken stretch (`held_s`).
+- **Final distance from the point:** 7.294 mm (`final_mm`).
+- **First within 20 mm:** 0.594 s (`reach_s`). `settle_s` is also 0.594, so it never left again.
+
+**What was hard or confusing**
+- **`mode balance` (slow to return):** my chained command ran past my shell's 120 s limit and moved to the background. The hub's own clock advanced only about 15 s from the `sense` before the trial to the trial's reply. I don't know where the extra time went, and I saw no progress output or warning about it.
+- **`mode balance --help` (end of trial):** it says the ball is then brought to 0,0 and left at rest on a level plate. Afterwards, `status` showed mode idle with the plate still tilted (roll -0.701, pitch 0.96) and the ball at rest at [-18.3, -12.4] in world mm. Nothing in the reply explained the difference.
+- **`mode balance` and `runs list` (load warning):** 0.28 % of host ticks ran late. The `overrun` check allows 0.75 % and passed, but the plate-tracking block uses a 0.2 % limit, so `runs list` shows `loop.valid: false`. The text says only the tracking numbers are in doubt, but beside a passed trial it looks like a failure at first.
+- **`verbs` (finding the command):** there is no `balance` verb, so my guess `balance --help` failed with a usage error that didn't point to `mode balance`.
+- **`mode --help` (negative goals):** the examples only show a positive `--at`. I used `--at=-12,-8` as a precaution and didn't test the form with a space.
+- **`sense` (camera field):** it reported `"camera": "down"` while seeing the ball normally. That could mean the camera is off or that it faces down.
+
+REPORT: {"run": "ball-1", "held_s": 13.4, "final_mm": 7.294, "reach_s": 0.594}

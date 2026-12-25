@@ -1,0 +1,16 @@
+The trial worked on the first try: the ball stayed within 20 mm of [-15, 9] for **13.417 s** of the 14 s trial (the tool's `held_s`, its longest unbroken stretch). The trial is saved as `hold-1`; it ended "done" and every check passed.
+
+- **Start:** I placed the ball with `sim place`. It was at rest, and `sense` saw it at [30.1, -18.0].
+- **During the trial:** it first came within 20 mm at 0.579 s and stayed there (`reach_s` and `settle_s` are both 0.579). At the last sighting it was 2.144 mm from the goal.
+
+I used only the CLI and its help, with no source or docs, and nothing blocked me.
+
+**Wrong, confusing or missing**
+1. **`mode balance`, end of trial:** the help says that when time is up the ball is brought to 0,0 and left at rest on a level plate. That isn't what I saw. About 2 s after the reply, `sense` still had the ball at [-16.7, 10.0]. The plate was in mode idle but tilted (pose roll 0.452, pitch 0.452). The reply doesn't mention that the return to 0,0 didn't happen.
+2. **Ball at rest on a tilted plate:** the help says the ball "rests only on a level plate", yet `status` gave `ball_at_rest: true` and 0.0 mm/s at that tilt. I can't tell which is wrong.
+3. **`mode balance`, two "held" figures:** `checks` gives 6.992 s (second half only) and `score.held_s` gives 13.417 s (whole trial). The check's label says which to report, but it's easy to pick the wrong one.
+4. **`mode --help`, negative coordinates:** its only `--at` example is positive (`--at 20,10`). I used `--at=-15,9` as a precaution, and didn't test whether `--at -15,9` works.
+5. **`mode balance`, load warning:** the reply says 0.27 % of host ticks were late, over the 0.2 % limit for tracking numbers. The trial's own limit is 0.75 %, so it still passed. The message says only the tracking numbers are in doubt, but the wording is dense.
+6. **`mode --help`, undescribed options:** `--scale`, `--base`, `--ctl` and `--seed` have no description in the options list, though the text above it covers `--ctl` and `--seed`.
+
+REPORT: {"run": "hold-1", "held_s": 13.417}

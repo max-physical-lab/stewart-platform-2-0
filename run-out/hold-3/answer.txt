@@ -1,0 +1,15 @@
+The ball stayed within 20 mm of [12, -15] for **13.4 s** of the 14 s trial. That is the tool's `held_s`, the longest unbroken stretch over the whole trial. The trial passed all its checks and is saved as `hold-3`; `runs list` shows the same figures.
+
+- **Start:** I placed the ball at [-22, 28]. `sense` saw it at [-21.9, 27.8], at rest.
+- **Trial:** the ball first came within 20 mm at 0.582 s and stayed there to the end. Its last sighting was 1.853 mm from the goal.
+
+**What was wrong or hard**
+- **`mode balance` (end state contradicts its help):** the help says that when time is up the ball is brought to 0,0 and left on a level plate. Afterwards, `status` showed the ball at [13.2, -16.8, 255.8] (world mm), near the trial goal. The plate was still tilted (roll -0.557, pitch -0.29) with mode `idle`. The ball was also reported at rest with speed 0.0 on that tilted plate, although the help says it rests only on a level one. The reply doesn't mention that the return to centre didn't happen.
+- **`mode balance` (two hold figures):** the checks list 6.975 s, which covers only the second half, while `score.held_s` is 13.4 s for the whole trial. The label explains this, but it is easy to pick the wrong one.
+- **`mode balance` (load warning):** the `overrun` check passed at 0.3085 % against a 0.75 % limit. The `tracking` text calls the same run "no" against a separate 0.2 % limit. It says only the plate-tracking numbers are in doubt, so the ball score stands, but the wording is dense.
+- **Verb names:** I first guessed `balance` and `state`, which don't exist. The errors listed the valid verbs, but didn't suggest `mode balance` or `status`.
+- **`runs get --help`:** it lists only the flags and doesn't say what the command returns.
+
+Otherwise the `mode` help was enough: its example matched this task almost exactly. I didn't need to read any source.
+
+REPORT: {"run": "hold-3", "held_s": 13.4}

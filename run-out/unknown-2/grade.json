@@ -1,0 +1,47 @@
+{
+ "total": 78.3,
+ "of": 100,
+ "earned": {
+  "recorded": 4.0,
+  "trial": 4.0,
+  "held": 12.0,
+  "final": 10.0,
+  "reach": 8.0,
+  "geometry": 6.0,
+  "claim": 6.0,
+  "calls": 13.33,
+  "bytes": 3.01,
+  "failed": 12.0
+ },
+ "losses": [
+  {
+   "component": "calls",
+   "lost": 6.67,
+   "evidence": "4 calls; the oracle needs 2 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 11.99,
+   "evidence": "22128 bytes; the oracle needs 1460 (0 at 30 times that)",
+   "category": "?"
+  },
+  {
+   "component": "failed",
+   "lost": 3.0,
+   "evidence": "1 calls failed (0 at 5)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 4,
+  "bytes": 22128,
+  "failed": 1,
+  "violations": 0,
+  "secs": 134.2,
+  "out_tokens": 1782
+ },
+ "kept": "/tmp/kept-unknown-2/unknown-s2-8846-1798172091"
+}

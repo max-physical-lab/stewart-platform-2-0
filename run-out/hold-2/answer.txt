@@ -1,0 +1,17 @@
+The ball was placed at [13, 33], brought to [-10, -26] and held there. The 14 s balance trial passed every check and is recorded as `hold-2`. By the tool's own whole-trial figure (`score.held_s`), the longest stretch within 20 mm of the goal was **13.375 s**.
+
+- **Start:** before the trial, `sense` saw the ball on the plate at [13.1, 33.1].
+- **Reaching the goal:** the ball first came within 20 mm at 0.623 s and stayed within it for good from then on (`reach_s` and `settle_s` are both 0.623).
+- **End:** it was 2.119 mm from the goal at the last sighting.
+
+Nothing failed or blocked me, and I ran only one trial. These points were confusing or missing:
+
+- **`mode` reply, two hold figures:** the check "ball held, 2nd half only" says 6.992, while `score.held_s` says 13.375. The check's label does point to the right one, but it would be easy to copy the wrong number.
+- **`mode --help`, negative goals:** it doesn't say how to pass a negative `--at`. I wrote `--at=-10,-26` as a precaution and did not test the form with a space.
+- **`mode --help`, reach:** `--at` must be "within the reach", but no number is given.
+- **`mode` reply, end state:** the help says the ball is left at rest at 0,0 on a level plate. The reply's state showed the ball at [2.8, 6.5] and the plate at roll -0.585, pitch 0.288, with no explanation.
+- **`mode` reply, tracking note:** the `tracking.counts` text is long and hard to read. It says the computer was loaded (0.25 % late ticks), so only the tracking numbers are in doubt, not the trial's verdict.
+- **`sim --help`:** `place` shows only `[k=v …]`. I got the `xy=X,Y` form from `verbs` and `mode --help`.
+- **`sense` reply:** it reported `"camera": "down"` while also giving a fresh ball reading from the camera. This may be normal for the emulator, but the output doesn't say so.
+
+REPORT: {"run": "hold-2", "held_s": 13.375}

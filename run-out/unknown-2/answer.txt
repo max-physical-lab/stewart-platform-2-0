@@ -1,0 +1,23 @@
+The trial worked on the first attempt and was recorded as `ball-2`. The machine brought the ball from [27, -23] to [-20, 17], and all of the tool's checks passed.
+
+| Whole-trial figure from `score` | Value |
+|---|---|
+| Longest unbroken time within 20 mm (`held_s`) | 12.1 s |
+| Distance from the point at the end (`final_mm`) | 0.198 mm |
+| Time to first get within 20 mm (`reach_s`) | 1.887 s |
+
+`settle_s` is also 1.887, so the ball never left the 20 mm band after reaching it. I did not use `sim kind`, `sim reset` or `--ctl`.
+
+**What was wrong or hard**
+- **`mode balance`, after the trial:** this looks like a real fault. The help says the ball is then brought to 0,0 and left at rest on a level plate. Instead, the plate held a tilt (roll 0.297, pitch 0.385) in mode idle, with the ball rolling away:
+  - It was at [29.3, -25.6], moving at 47.3 mm/s, when the command returned.
+  - It was at [72.6, -60.7], moving at 63.9 mm/s, about a second later.
+  - The reply says `ok: true` and never mentions this. The `--full` help also contradicts itself, saying the ball "rolls on" once the plate is let go.
+- **`mode balance`, `untracked_s`:** it reads 1.279 s, meaning frames saw a ball but the tracker rejected it. The checks still show "seen after first sight" as 1.0, and nothing explains the gap.
+- **`mode balance`, two held figures:** the check shows 6.983 s for the second half only, while `score.held_s` shows 12.1 s. The label does say which one to report, but it is easy to pick the wrong one.
+- **`mode balance`, load warning:** `tracking.counts` says 0.31 % of host ticks were late and suggests a rerun. The trial's own limit is 0.75 %, so it passed. The warning says only the plate-tracking numbers are in doubt.
+- **`mode --help`, negative goals:** it doesn't show how to pass a negative X. I used `--at=-20,17` as a precaution and did not try the form with a space.
+- **`balance` as a verb:** `balance --help` is rejected as an invalid choice, with no hint that it is `mode balance`. `verbs` does list it correctly.
+- **`sense`:** it reports `"camera": "down"` while also returning a good ball position from the camera, which is confusing.
+
+REPORT: {"run": "ball-2", "held_s": 12.1, "final_mm": 0.198, "reach_s": 1.887}

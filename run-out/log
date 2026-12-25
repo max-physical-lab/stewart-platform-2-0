@@ -1,0 +1,6 @@
+hold 2 rc=0 { "total": 87.2, "of": 100, "earned": { "recorded": 5.0, "held": 15.0, "geometry": 12.0, "trial": 5.0, "claim": 13.0, "calls": 16.1, "bytes": 6.06, "failed": 15
+hold 3 rc=0 { "total": 79.8, "of": 100, "earned": { "recorded": 5.0, "held": 15.0, "geometry": 12.0, "trial": 5.0, "claim": 13.0, "calls": 13.33, "bytes": 4.52, "failed": 1
+hold 1 rc=0 { "total": 82.5, "of": 100, "earned": { "recorded": 5.0, "held": 15.0, "geometry": 12.0, "trial": 5.0, "claim": 13.0, "calls": 13.33, "bytes": 4.15, "failed": 1
+unknown 0 rc=0 { "total": 82.4, "of": 100, "earned": { "recorded": 4.0, "trial": 4.0, "held": 12.0, "final": 10.0, "reach": 8.0, "geometry": 6.0, "claim": 6.0, "calls": 13.33,
+unknown 2 rc=0 { "total": 78.3, "of": 100, "earned": { "recorded": 4.0, "trial": 4.0, "held": 12.0, "final": 10.0, "reach": 8.0, "geometry": 6.0, "claim": 6.0, "calls": 13.33,
+unknown 1 rc=0 { "total": 74.7, "of": 100, "earned": { "recorded": 4.0, "trial": 4.0, "held": 12.0, "final": 10.0, "reach": 8.0, "geometry": 6.0, "claim": 6.0, "calls": 9.43, 
