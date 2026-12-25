@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -26,7 +25,7 @@ from host.session import leasing
 from host.session.basicmodes import Hold
 from kin.crank import CrankIK
 from tests.built import fresh_rig
-from tests.espstub import CFG, Esp, sends_to
+from tests.espstub import Esp, sends_to
 from tests.livestub import host_stub, live_stub, real_live, resting_machine, session_stub
 
 
@@ -260,200 +259,6 @@ def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(m
     esp.stream = False
     esp.run_for(2 * espaux.STREAM_LIVE_S)
     assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
-
-
-def test_observer_starts_and_shares_a_stream_without_recording(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    machine = resting_machine(link=esp, esp=esp.esp)
-    sends_to(monkeypatch, esp)
-    esp.esp("imu 0")
-    esp.sent.clear()
-    observer, reason = recimu.begin_observer(machine)
-    assert reason is None and observer is not None
-    observer.settle()
-    assert observer.report["started"] and esp.stream
-    texts, _ = imuwindow.read_texts(machine)
-    assert sum(IM.parse(text, IM.RANGE) is not None for text in texts) >= imuwindow.MIN_SAMPLES
-    assert "imu 0" not in esp.sent
-    recorder = recimu.begin(machine)
-    assert recorder is not None and recorder.report.get("shared")
-    recorder.stop()
-    recorder.settle()
-    assert esp.stream and "imu 0" not in esp.sent
-    observer.stop()
-    observer.settle()
-    assert esp.sent.count("imu 0") == 1 and not esp.stream
-
-
-@pytest.mark.parametrize("rate,cfg", [(100, CFG), (200, None), (200, "ok imu accel=2g gyro=250dps dlpf=0")])
-def test_observer_never_reconfigures_or_stops_a_foreign_stream(monkeypatch, rate, cfg):
-    esp = Esp([0, 0, 8192], rate=rate, cfg=cfg)
-    esp.say(f"ok imu rate={rate}")
-    esp.run_for(0.1)
-    esp.sent.clear()
-    sends_to(monkeypatch, esp)
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp))
-    assert observer is None and reason
-    assert esp.sent == [] and esp.stream
-
-
-def test_observer_can_listen_to_a_qualified_foreign_stream_without_stopping_it(monkeypatch):
-    esp = Esp([0, 0, 8192])
-    esp.say("ok imu rate=200")
-    esp.run_for(0.1)
-    sends_to(monkeypatch, esp)
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp))
-    assert observer is not None and reason is None
-    observer.stop()
-    observer.settle()
-    assert esp.stream and esp.sent == [] and esp.on_aux.share.n == 0
-
-
-def test_observer_does_not_write_over_fresh_samples_after_a_stopped_answer(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    esp.esp("imu 0")
-    esp.resume(0.1)
-    esp.sent.clear()
-    sends_to(monkeypatch, esp)
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp))
-    assert observer is None and reason and esp.sent == [] and esp.stream
-
-
-def test_observer_does_not_treat_unsupported_rate_query_as_stopped(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    esp.query_supported = False
-    sends_to(monkeypatch, esp)
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp))
-    assert observer is None and reason and len(esp.sent) == 1 and esp.sent[0].startswith("imu rate ")
-
-
-def test_observer_rejects_a_rate_reply_for_another_query(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    sent = []
-    monkeypatch.setattr(
-        espaux,
-        "send",
-        lambda _link, text, wait: sent.append(text) or {"lines": [{"text": "ok imu rate=0 query=00000000"}]},
-    )
-    monkeypatch.setattr(recimu.secrets, "token_hex", lambda _: "12345678")
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp))
-    assert observer is None and reason and sent == ["imu rate 12345678"]
-
-
-def test_observer_does_not_take_over_a_foreign_stream_reported_running(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    sent = []
-
-    def query(_link, text, wait):
-        sent.append(text)
-        return {"lines": [{"text": f"ok imu rate=100 query={text.split()[-1]}"}]}
-
-    monkeypatch.setattr(espaux, "send", query)
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp))
-    assert observer is None and reason and len(sent) == 1 and sent[0].startswith("imu rate ")
-
-
-def test_observer_rejects_query_if_session_swaps_before_reply(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    current = [True]
-    sent = []
-
-    def query(_link, text, wait):
-        sent.append(text)
-        current[0] = False
-        return {"lines": [{"text": f"ok imu rate=0 query={text.split()[-1]}"}]}
-
-    monkeypatch.setattr(espaux, "send", query)
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp), current=lambda: current[0])
-    assert observer is None and reason == "IMU session changed"
-    assert len(sent) == 1 and sent[0].startswith("imu rate ") and esp.on_aux.share.n == 0
-
-
-def test_observer_cancelled_during_configuration_never_starts_the_stream(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    config_started, finish = threading.Event(), threading.Event()
-    allowed = [True]
-    sent = []
-
-    def send(_link, text, wait):
-        sent.append(text)
-        if text.startswith("imu rate "):
-            return {"lines": [{"text": f"ok imu rate=0 query={text.split()[-1]}"}]}
-        if text == IM.RANGE.command:
-            config_started.set()
-            assert finish.wait(2)
-            return {"lines": [{"text": CFG}]}
-        raise AssertionError(f"unexpected command {text}")
-
-    monkeypatch.setattr(espaux, "send", send)
-    observer, reason = recimu.begin_observer(SimpleNamespace(link=esp), start_allowed=lambda: allowed[0])
-    assert observer is not None and reason is None and config_started.wait(2)
-    allowed[0] = False
-    finish.set()
-    observer.settle()
-    assert not observer.report["started"] and "imu 200" not in sent
-    observer.stop()
-    observer.settle()
-    assert esp.on_aux.share.n == 0
-
-
-def test_recorder_joining_an_observer_start_survives_observer_disable(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    machine = resting_machine(link=esp)
-    config_started, finish = threading.Event(), threading.Event()
-    allowed = [True]
-
-    def send(_link, text, wait):
-        if text == IM.RANGE.command:
-            config_started.set()
-            assert finish.wait(2)
-        return esp.esp(text, wait)
-
-    monkeypatch.setattr(espaux, "send", send)
-    observer, reason = recimu.begin_observer(machine, start_allowed=lambda: allowed[0])
-    assert observer is not None and reason is None and config_started.wait(2)
-    recorder = recimu.begin(machine)
-    assert recorder is not None
-    allowed[0] = False
-    observer.stop()
-    finish.set()
-    observer.settle()
-    recorder.settle()
-    try:
-        assert esp.stream
-    finally:
-        recorder.stop()
-        recorder.settle()
-    assert not esp.stream and esp.on_aux.share.n == 0
-
-
-def test_joined_recorder_cannot_start_an_observer_after_session_change(monkeypatch):
-    esp = Esp([0, 0, 8192], stream=False)
-    machine = resting_machine(link=esp)
-    config_started, finish = threading.Event(), threading.Event()
-    current = [True]
-
-    def send(_link, text, wait):
-        if text == IM.RANGE.command:
-            config_started.set()
-            assert finish.wait(2)
-        return esp.esp(text, wait)
-
-    monkeypatch.setattr(espaux, "send", send)
-    observer, reason = recimu.begin_observer(machine, current=lambda: current[0])
-    assert observer is not None and reason is None and config_started.wait(2)
-    recorder = recimu.begin(machine)
-    assert recorder is not None
-    current[0] = False
-    observer.stop()
-    finish.set()
-    observer.settle()
-    recorder.settle()
-    try:
-        assert not esp.stream and "imu 200" not in esp.sent
-    finally:
-        recorder.stop()
-        recorder.settle()
 
 
 def test_samples_after_a_stop_overrule_a_stale_rate_of_0(monkeypatch, rig, tmp_path):

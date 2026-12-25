@@ -19,8 +19,6 @@ read into `report` (meta.imu_stream of the tape): `refused` names a send the lin
 from __future__ import annotations
 
 import contextlib
-import re
-import secrets
 import threading
 from collections.abc import Callable
 
@@ -171,129 +169,11 @@ def begin(machine) -> ImuStream | None:
     return ImuStream(machine.link, share, was_on=was_on, gate=gate, held=held, known=known)
 
 
-class ObserverStream(ImuStream):
-    """A monitoring share that never stops a stream with an incompatible configuration."""
-
-    def __init__(self, *args, current: Callable[[], bool], start_allowed: Callable[[], bool], **kwargs):
-        self.current = current
-        self.start_allowed = start_allowed
-        self._owns_hold = True
-        super().__init__(*args, **kwargs)
-
-    def _ask(self, text: str, what: str) -> None:
-        with self.share.lock:
-            another_holder = self.share.n > int(self._owns_hold)
-        permitted = self.current() and (what == "stop" or self.start_allowed() or another_holder)
-        if not permitted:
-            self.report[f"{what}_refused"] = "IMU session changed"
-            return
-        super()._ask(text, what)
-
-    def state(self) -> str:
-        """Whether acquisition is starting, failed, or ready for sample checks."""
-        if self.starter is not None and self.starter.is_alive():
-            return "starting"
-        if self.report["was"] == "off" and not self.report["started"]:
-            return "failed"
-        return "ready"
-
-    def stop(self) -> None:
-        if self._claim_give_up():
-
-            def stop_owned() -> None:
-                heard = self.link.on_aux
-                if (
-                    isinstance(heard, espaux.Heard)
-                    and heard.share is self.share
-                    and heard.rate == IMU_HZ
-                    and espaux.parse_cfg(heard.cfg or "") == IM.RANGE
-                ):
-                    self._ask("imu 0", "stop")
-
-            self._end = give(self.share, stop_owned, self._gate, released=self._released)
-
-    def _released(self) -> None:
-        self._owns_hold = False  # give calls this under share.lock, together with the count change
-
-
-def begin_observer(
-    machine, current: Callable[[], bool] = lambda: True, start_allowed: Callable[[], bool] | None = None
-) -> tuple[ObserverStream | None, str | None]:
-    """Share a qualified stream, or start only after a matched stopped answer.
-
-    A stream with an unknown owner, configuration or rate is left untouched.
-    The stream gate serializes this decision with the existing sampler and recorder.
-    """
-    link = machine.link
-    heard = None if link is None else link.on_aux
-    if not isinstance(heard, espaux.Heard):
-        return None, "no IMU stream"
-    allowed = current if start_allowed is None else start_allowed
-    gate = heard.gate
-    if not gate.acquire(blocking=False):
-        return None, "IMU stream changeover"
-    try:
-        if not allowed() or link.on_aux is not heard:
-            return None, "IMU session changed"
-        if espaux.stream_state(machine) == espaux.FLOWING:
-            return _share_observer(link, heard, current, allowed)
-        return _start_observer(machine, link, heard, current, allowed)
-    finally:
-        gate.release()
-
-
-def _share_observer(link, heard, current, allowed):
-    if heard.rate != IMU_HZ or espaux.parse_cfg(heard.cfg or "") != IM.RANGE:
-        return None, "foreign IMU stream rate or configuration is unqualified"
-    share = heard.share
-    with share.lock:
-        share.n += 1
-        if not share.ours:
-            share.found = True
-    return ObserverStream(link, share, was_on=True, gate=heard.gate, current=current, start_allowed=allowed), None
-
-
-def _query_stopped(link):
-    nonce = secrets.token_hex(4)
-    try:
-        lines = espaux.send(link, f"imu rate {nonce}", wait=ANSWER_S)["lines"]
-    except (ValueError, OSError) as err:
-        return f"IMU rate query failed: {err}"
-    answers = [m for row in lines if (m := re.fullmatch(rf"ok imu rate=(\d+) query={nonce}", row["text"]))]
-    if len(answers) != 1 or answers[0].group(1) != "0":
-        return "IMU rate query did not confirm a stopped stream"
-    return None
-
-
-def _start_observer(machine, link, heard, current, allowed):
-    share = heard.share
-    with share.lock:
-        if share.n or share.stopping:
-            return None, "IMU stream held but not flowing"
-    if espaux.stream_state(machine) != espaux.OFF or link.clock.now() - heard.imu_at < espaux.STREAM_LIVE_S:
-        return None, "IMU stream not confirmed stopped"
-    reason = _query_stopped(link)
-    if reason is not None:
-        return None, reason
-    if not allowed() or link.on_aux is not heard:
-        return None, "IMU session changed"
-    if espaux.stream_state(machine) != espaux.OFF or link.clock.now() - heard.imu_at < espaux.STREAM_LIVE_S:
-        return None, "IMU stream changed during rate query"
-    with share.lock:
-        if share.n or share.stopping:
-            return None, "IMU stream became held during rate query"
-        share.n += 1
-        share.ours = True
-    return ObserverStream(link, share, was_on=False, gate=heard.gate, current=current, start_allowed=allowed), None
-
-
-def give(share: espaux.Share, send_stop, gate: threading.Lock | None, released=None) -> threading.Thread | None:
+def give(share: espaux.Share, send_stop, gate: threading.Lock | None) -> threading.Thread | None:
     """One hold given up (`share.n` down by one). The last one out of a stream a recording turned on stops it on a thread of its own (returned):
     after the latest start and under the gate (after a tilt watch's read), sent (`send_stop`) only if no hold has been taken since."""
     with share.lock:
         share.n -= 1
-        if released is not None:
-            released()
         if share.n == 0:
             share.found = False
         if share.n > 0 or not share.ours:

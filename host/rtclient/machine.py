@@ -136,11 +136,8 @@ class _AuxLink:
             self._seq = seq
             self.aux_rx.append((now, m))
             self.cond.notify_all()
-        if isinstance(hear := self.on_aux, espaux.Heard):
-            heard_at = now if sensor_receipt is None else sensor_receipt
-            hear(heard_at, m, lost, serial_receipt=sensor_receipt is not None)
-        elif hear is not None:
-            hear(now, m, lost)
+        if (hear := self.on_aux) is not None:
+            hear(now if sensor_receipt is None else sensor_receipt, m, lost)
 
     def stats_snapshot(self) -> dict[str, int]:
         return {"aux_lost": self._lost}

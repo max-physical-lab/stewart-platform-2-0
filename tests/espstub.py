@@ -37,7 +37,6 @@ class Esp:
         self.aux_rx: deque = deque(maxlen=16384)
         self.t, self._next, self._seq = 100.0, 100.0, 0
         self.counts, self.rate, self.stream = counts, rate, stream
-        self.query_supported = True
         self.dies_at: float | None = None  # link s the stream ends at (a recording's `imu 0`)
         self.sent: list[str] = []
         self.clock = SimpleNamespace(now=lambda: self.t, wall=self._pass)
@@ -85,10 +84,6 @@ class Esp:
         t0, w = self.t, text.split()
         if w[:2] == ["imu", "cfg"]:
             self.say(CFG)
-        elif w[:2] == ["imu", "rate"] and len(w) == 3:
-            self.say(
-                f"ok imu rate={self.rate if self.stream else 0} query={w[2]}" if self.query_supported else "? imu rate"
-            )
         elif w[0] == "imu" and len(w) == 2 and w[1].isdigit():
             self.stream, self._next = int(w[1]) > 0, self.t
             self.rate = int(w[1]) or self.rate
