@@ -375,6 +375,11 @@ sr-smq6 cmd cloud/sim-real-give sr-smq6 uv run python lab/scan.py -o $OUT -j $(n
 sr-smlay cmd cloud/sim-real-give sr-smlay export LAB_LEVEL=2.02,-0.06 LAB_LAT=0.0247 LAB_NOISE=0.040 LAB_SERVO=1,1,2.7; for s in 100 110; do uv run python lab/simreal.py $s G1:0 --ball 'tennis:relief=0.01568,roll=0.000724,roll_s=0.00114,relief_seed='$s -o $OUT/a.jsonl; done > $OUT/a.log 2>&1; tail -n 4 $OUT/a.log
 sr-smLmain0H1 cmd cloud/sr-main sr-smLmain0H1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests H1 --seeds 0-3 --base 0 'main0=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smLmain0F1 cmd cloud/sr-main sr-smLmain0F1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests F1 --seeds 0-3 --base 0 'main0=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smfa cmd cloud/honest-ball sr-smfa export SP2_NO_JOBDESK='cloud session: no jobdesk'; rc=0; for f in test_rolling test_ballsample test_ball_ladder test_ballreplay test_balltests; do sh tools/test-one.sh tests/$f.py || rc=1; done; exit $rc
+sr-smfb cmd cloud/honest-ball sr-smfb export SP2_NO_JOBDESK='cloud session: no jobdesk'; rc=0; for f in test_ballplay test_balance_target; do sh tools/test-one.sh tests/$f.py || rc=1; done; exit $rc
+sr-smfc cmd cloud/honest-ball sr-smfc export SP2_NO_JOBDESK='cloud session: no jobdesk'; rc=0; for f in test_balltest_emu test_unknown_ball_emu test_emucam; do sh tools/test-one.sh tests/$f.py || rc=1; done; exit $rc
+sr-smfd cmd cloud/honest-ball sr-smfd export SP2_NO_JOBDESK='cloud session: no jobdesk'; rc=0; for f in test_balance_evals test_balance_sensing test_impact_step test_ballgate test_ball_push test_modectx test_heldout_gate; do sh tools/test-one.sh tests/$f.py || rc=1; done; exit $rc
+sr-smfl cmd cloud/honest-ball sr-smfl export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 sa-1 cmd cloud/source-age-lab sa-1 sh lab/run.sh 3 delay:0 delay:80 delay:300 page delay:45 delay:55 delay:120 delay:135 delay:240
 sa-2 cmd cloud/source-age-lab sa-2 sh lab/run.sh 3 delay:260 burst:45 burst:55 burst:80 burst:240 burst:260 burst:300 lock:45 lock:80
 sa-3 cmd cloud/source-age-lab sa-3 sh lab/run.sh 3 lock:300 cut:45 cut:55 cut:135 cut:260 cut:650 cut:750 cam:80 cam:115
