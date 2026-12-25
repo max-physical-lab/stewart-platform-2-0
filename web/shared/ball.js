@@ -39,7 +39,7 @@ export function makeBall(v, rig, plateTop) {
   ring.renderOrder = 10;
   ball.visible = ring.visible = false;
   scene.add(ball, ring);
-  let kind = null, showEst = true;
+  let kind = null;
   const was = new Float64Array(9).fill(NaN); // shown?, pos, quat, radius last set: an unchanged ball is no move
   let ringWas = []; // the estimate ring last drawn: [shown, x, y, ...pose]
 
@@ -78,7 +78,7 @@ export function makeBall(v, rig, plateTop) {
     // est: {pos [x, y] plate frame mm} | null, on the plate at `pose`
     // (redrawn when the ring changes: the same estimate on the same pose is no change)
     estimate(est, pose) {
-      const show = !!est && showEst, now = show ? [1, est.pos[0], est.pos[1], ...pose] : [0];
+      const show = !!est, now = show ? [1, est.pos[0], est.pos[1], ...pose] : [0];
       if (now.length === ringWas.length && now.every((x, i) => x === ringWas[i]))
         return;
       ringWas = now;
@@ -88,12 +88,6 @@ export function makeBall(v, rig, plateTop) {
         return;
       ring.position.copy(plateToWorld(THREE, center, pose, [est.pos[0], est.pos[1], plateTop + 0.3]));
       ring.setRotationFromEuler(plateEuler(THREE, pose));
-    },
-    showEstimate: (on) => {
-      showEst = on;
-      ringWas = [];
-      if (!on)
-      ring.visible = false;
     },
     dispose() {
       scene.remove(ball, ring);

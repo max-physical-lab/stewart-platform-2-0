@@ -69,7 +69,7 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | `ident/` | 實機系統鑑別，先在模擬機上驗證 | [`bringup.md`](docs/bringup.md) |
 | `core/` | 所有層共用的底層：角度、旋轉、運動曲線、物理常數、路徑（`core/paths.py`），不 import 上層 | [`architecture.md`](docs/architecture.md)（分層） |
 | `source/` | 專案自身來源的索引：模組閉包、numba 快取鍵、產物新鮮度判定（`source/assetsfresh.py`）、測試選擇（`source/affected.py`） | [`workflow.md`](docs/workflow.md)（推送閘）、[`pitfalls.md`](docs/pitfalls.md)（numba） |
-| `evals/` | 評估：球的測試、擾動、接觸、錄製產生器（`evals/record.py`） | [`balance-limits.md`](docs/balance-limits.md)、[`workflow.md`](docs/workflow.md)（錄製） |
+| `evals/` | 評估：球的測試、擾動、接觸 | [`balance-limits.md`](docs/balance-limits.md)、[`workflow.md`](docs/workflow.md) |
 | `design/` | 軌跡研究（`design/motion/`，唯一留下的設計內容） | [`architecture.md`](docs/architecture.md)（模型建造）、`design/motion/README.md` |
 | `cad/` | Shapr3D 匯出的 STEP 與設計參數（`simplified.step`、`full_gearbox.step`、`plate_design.json`、`hardware.json`）；只能重新匯出，不手改 | [`architecture.md`](docs/architecture.md)（真相源） |
 | `bench/` | 台架量測的腳本與結果（`bench/results/<日期>-<研究>/`） | [`bringup.md`](docs/bringup.md)、[`geometric-identification.md`](docs/geometric-identification.md)、[`entrypoints.md`](docs/entrypoints.md)（bench/） |

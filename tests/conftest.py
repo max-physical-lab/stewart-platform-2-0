@@ -242,14 +242,6 @@ def real_start_check_off(monkeypatch):
     monkeypatch.setattr(machsel, "require_rtcore", lambda: None)
 
 
-@pytest.fixture(scope="session")
-def golf_offset_run() -> dict:
-    """evals.record.record('golf', 'offset'): ~3 s of simulation, read by several modules (never changed by them)."""
-    from evals.record import record
-
-    return record("golf", "offset")
-
-
 def cold_clocks(seed: int = 3) -> list[tuple[float, float]]:
     """Six drives' (period, phase) clocks, a seeded draw: the firmware tests' plant (ABS0 is theirs)."""
     rng = np.random.default_rng(seed)

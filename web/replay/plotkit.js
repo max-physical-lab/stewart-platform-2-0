@@ -1,5 +1,4 @@
-// What the replay page's two canvas plots share (plot.js, imu.js): the gutter constants and the theme watcher.
-// A third module, not plot.js exporting to imu.js: plot.js already imports imu.js, so the reverse would be a cycle.
+// The replay canvas plot's gutter constants and theme watcher (imu.js).
 
 export const GUTTER = { L: 30, R: 6, T: 14, B: 16 }; // px: left gutter, right edge, the label row, the time labels
 

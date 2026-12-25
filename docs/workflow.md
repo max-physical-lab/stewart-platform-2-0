@@ -63,7 +63,6 @@
 - `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `<state>/balance/`（impact.json）。
 - **錄製（任一機器，經 hub）**：control 頁的 Recorder 視窗（Components → Monitor），或 `uv run python -m host.client --hub sim rec start [--name N]` … `rec end`（任何模式下的整段 session，≤ 120 s；實機驅動器 on 時沒有明確錄製就自動錄，每 120 s 一段，`rec start` 會接手），`runs list`／`runs delete NAME`；一包 = tape＋回放文件＋manifest（architecture〈Session 錄製與錄製目錄〉）。
 - **找紀錄**（在 felix；另一份拷貝加 `--root DIR`）：`SP2_STATE_DIR=~/sp2-state uv run python -m bench.catalog [--commit X] [--fw N] [--machine real|emu] [--who S] [--text 球或目的] [--since YYYY-MM-DD] [--json]`：每條 tape 與線路紀錄一列，目的與球取自 `windows.jsonl` 與 agentbench 索引，沒記的就是沒有。一筆都沒找到時，stderr 說明讀到的每份副本完整到幾點，之後的它不知道。
-- `uv run python -m evals.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → `<state>/runs/`（/replay.html 播放）。
 
 ## 伺服器、預覽、CAD 更新
 

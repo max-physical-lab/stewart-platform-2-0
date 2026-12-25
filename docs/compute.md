@@ -72,7 +72,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 ## RTF／計時量測
 
 - `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
-- 計時指令（`evals.fidelity` 取時間、`evals.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試不進預設層（負載下會失敗的界限不能擋正常測試，#507），只在計時 lane 經 `tools/rtf.sh` 跑（宣告任務 `jobdesk timing`，限 Mac；只給過／不過的判定，所以用 `--gate`：立刻量，紅了才等安靜機器再量一次，以那次為準——忙的時候守得住的界限，安靜時也守得住；要記錄的 RTF 數字也只在 Mac 量，照舊先等安靜）；伺服器指令永遠本機。
+- 計時指令（`evals.fidelity` 取時間）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試不進預設層（負載下會失敗的界限不能擋正常測試，#507），只在計時 lane 經 `tools/rtf.sh` 跑（宣告任務 `jobdesk timing`，限 Mac；只給過／不過的判定，所以用 `--gate`：立刻量，紅了才等安靜機器再量一次，以那次為準——忙的時候守得住的界限，安靜時也守得住；要記錄的 RTF 數字也只在 Mac 量，照舊先等安靜）；伺服器指令永遠本機。
 
 ## 認證走查（`space/walkcover.py`＋`space/walkbatch.py`，`SP2_WALK_THREADS`）
 
