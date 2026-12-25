@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+omega 31 1/s, w_cap 5415, a_cap 2289, 2/omega 0.0635 s
+new  laid at 12, target 0, leans -3 deg           tennis: rail  0, not there  0 of  8, past worst  26.7 | golf/pp: rail  0, not there  0 of  2, past worst  15.7 | rand: rail  0, not there  2 of 60, past worst  31.0
+new  laid at 12, target 0, leans 0 deg            tennis: rail  0, not there  0 of  8, past worst   8.6 | golf/pp: rail  0, not there  0 of  2, past worst   3.0 | rand: rail  0, not there  0 of 60, past worst  19.4
+new  laid at 12, target 0, leans 3 deg            tennis: rail  0, not there  0 of  8, past worst   3.9 | golf/pp: rail  0, not there  0 of  2, past worst   1.4 | rand: rail  0, not there 13 of 60, past worst  13.3
+new  laid at 20, target 0, leans -3 deg           tennis: rail  0, not there  0 of  8, past worst  30.3 | golf/pp: rail  0, not there  0 of  2, past worst  16.4 | rand: rail  0, not there  3 of 60, past worst  29.4
+new  laid at 20, target 0, leans 0 deg            tennis: rail  0, not there  0 of  8, past worst   8.5 | golf/pp: rail  0, not there  0 of  2, past worst   3.6 | rand: rail  0, not there  0 of 60, past worst  15.2
+new  laid at 20, target 0, leans 3 deg            tennis: rail  0, not there  0 of  8, past worst   0.1 | golf/pp: rail  0, not there  0 of  2, past worst   2.3 | rand: rail  0, not there 15 of 60, past worst  20.5
+new  laid at 70, target 85, leans -3 deg          tennis: rail  0, not there  0 of  8, past worst   0.2 | golf/pp: rail  0, not there  0 of  2, past worst   1.5 | rand: rail  0, not there  8 of 60, past worst   9.8
+new  laid at 70, target 85, leans 0 deg           tennis: rail  0, not there  0 of  8, past worst   8.8 | golf/pp: rail  0, not there  0 of  2, past worst   3.6 | rand: rail  0, not there  0 of 60, past worst  34.3
+new  laid at 70, target 85, leans 3 deg           tennis: rail  0, not there  0 of  8, past worst  16.4 | golf/pp: rail  0, not there  0 of  2, past worst  16.2 | rand: rail  0, not there  2 of 60, past worst  23.2
+new  laid at 75, target 100, leans -3 deg         tennis: rail  0, not there  0 of  8, past worst   2.3 | golf/pp: rail  0, not there  0 of  2, past worst   1.4 | rand: rail  0, not there  8 of 60, past worst  18.8
+new  laid at 75, target 100, leans 0 deg          tennis: rail  0, not there  0 of  8, past worst   9.6 | golf/pp: rail  0, not there  0 of  2, past worst   4.4 | rand: rail  0, not there  0 of 60, past worst  13.1
+new  laid at 75, target 100, leans 3 deg          tennis: rail  0, not there  0 of  8, past worst  17.5 | golf/pp: rail  0, not there  0 of  2, past worst  16.8 | rand: rail 11, not there  1 of 60, past worst  20.0
