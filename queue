@@ -78,3 +78,4 @@ hv1samp cmd heavy-side hv-c1samp sh tools/test-one.sh tests/test_ballsample.py
 hv2kf cmd heavy-side hv-c2kf sh tools/test-one.sh tests/test_kfkernel.py tests/test_ballfilter.py
 hv2push cmd heavy-side hv-c2push sh tools/test-one.sh tests/test_ball_push.py tests/test_balance_control.py
 hv2gate cmd heavy-side hv-c2gate sh tools/test-one.sh tests/test_ballgate.py tests/test_held_ball.py
+hvj1a cmd heavy-side hv-jnew-hvy-f uv run python -m evals.balltests F2 F4 F5 F6 --seeds 0-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
