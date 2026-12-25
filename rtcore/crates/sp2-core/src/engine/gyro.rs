@@ -27,7 +27,7 @@ use super::state::{AGE_MAX_S, solve_fk_seeded};
 pub const WINDOW_S: f64 = 0.5;
 /// The alarm: the summed step's norm above this (deg): the user's setting (#1692), about 3x the clean held-out maximum.
 pub const THRESHOLD_DEG: f64 = 5.0;
-/// A gap between two samples over this (s) blinds the detector (host/sense/motionwindow.py `MAX_SAMPLE_GAP`).
+/// A gap between two samples over this (s) blinds the detector.
 pub const MAX_GAP_S: f64 = 0.025;
 /// This many bit-identical samples in a row blind it (REAL samples repeat twice at most: result.json `telemetry.freeze_guard_samples`).
 pub const FREEZE_SAMPLES: usize = 3;

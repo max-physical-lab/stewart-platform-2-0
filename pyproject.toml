@@ -172,8 +172,6 @@ strict = [
     "host/rules/zeroswatch.py",
     "host/safety",
     "host/sense/__init__.py",
-    "host/sense/motionalarm.py",
-    "host/sense/motionwindow.py",
     "host/served/__init__.py",
     "host/served/cmdage.py",
     "host/served/livestate.py",
