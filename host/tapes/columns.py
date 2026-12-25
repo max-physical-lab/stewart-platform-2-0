@@ -87,11 +87,6 @@ def det_row(d_px: float | None, conf: float | None, det: dict | None) -> tuple[f
     return tuple(math.nan if v is None else float(v) for v in values)
 
 
-def det_columns(a: np.ndarray) -> np.ndarray:
-    """A saved run's detection rows as DET's columns: a file from before a column was added says nothing there (NaN)."""
-    return np.pad(a, ((0, 0), (0, len(DET) - a.shape[1])), constant_values=math.nan)
-
-
 class Frames:
     """The camera frames of a recording as columns: per frame the host time it arrived (`ready`), its exposure (`exp`), its pixels (rows of
     PX_COLS, or none) and its plate pose (POSE_LEN, or none). `add` takes what a frame carries, `view()` the run's pixels and poses."""
