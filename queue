@@ -483,6 +483,9 @@ m341-s2 cmd slip-341 m341-s2 uv run --frozen python -m probe4.slip stroke,tilt-f
 m341-s3 cmd slip-341 m341-s3 uv run --frozen python -m probe4.slip stroke park 012345 0/3 16
 m341-s4 cmd slip-341 m341-s4 uv run --frozen python -m probe4.slip stroke park 012345 1/3 16
 m341-s5 cmd slip-341 m341-s5 uv run --frozen python -m probe4.slip stroke park 012345 2/3 16
+m341-s6 cmd slip-341 m341-s6 uv run --frozen python -m probe4.slip stroke park 015 0/1 0.82:0.935:0.01
+m341-s7 cmd slip-341 m341-s7 uv run --frozen python -m probe4.slip stroke park 015 0/1 0.07:0.185:0.01
+m341-s8 cmd slip-341 m341-s8 uv run --frozen python -m probe4.slip tilt-fast,tilt4 home 04
 ipc1-lint cmd ipc-class ipc1-lint npm run lint
 ipc3-lint cmd ipc-class ipc3-lint npm run lint
 ipc3-py cmd ipc-class ipc3-py ls tests/test_rtclient_*.py tests/test_rtrun_*.py tests/test_threadqos_role.py tests/test_machine*.py | xargs -P4 -n4 uv run pytest -q -p no:cacheprovider -m \"not timing\"
