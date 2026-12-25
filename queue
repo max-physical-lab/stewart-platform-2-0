@@ -51,3 +51,9 @@ r1-k3 cmd cloud/r1-probe r1-k3 sh -c "uv run python r1mut.py tests/test_recalibr
 r1-k4 cmd cloud/r1-probe r1-k4 sh -c "uv run python r1mut.py tests/test_recalibrate.py 4 > $OUT/log.txt 2>&1"
 r1-k8 cmd cloud/r1-probe r1-k8 sh -c "uv run python r1mut.py tests/test_recalibrate.py 8 > $OUT/log.txt 2>&1"
 r1-k9 cmd cloud/r1-probe r1-k9 sh -c "uv run python r1mut.py tests/test_recalibrate.py 9 > $OUT/log.txt 2>&1"
+px-rec1 cmd prep-flow px-rec1 sh tools/test-one.sh tests/test_recalibrate.py
+px-prep1 cmd prep-flow px-prep1 sh tools/test-one.sh tests/test_prepfit.py
+px-mode1 cmd prep-flow px-mode1 sh tools/test-one.sh tests/test_modegate.py
+px-lint1 cmd prep-flow px-lint1 npm run lint
+px-rs1 cmd prep-flow px-rs1 sh tools/test-one.sh tests/test_real_scripts.py
+px-rr1 cmd prep-flow px-rr1 sh tools/test-one.sh tests/test_routinerun.py
