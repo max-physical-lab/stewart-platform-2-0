@@ -282,6 +282,10 @@ hb-c1h-4 cmd cloud/law-held-b-c1h hb-c1h-4 export SP2_NO_JOBDESK='cloud session:
 hb-c1-r-1 cmd cloud/law-held-b-c1 hb-c1-r-1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 0-19 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1-r-2 cmd cloud/law-held-b-c1 hb-c1-r-2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H 20-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 hb-c1-r-3 cmd cloud/law-held-b-c1 hb-c1-r-3 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main F 0-39 rand -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
+omg-f-1 cmd cloud/omg2 omg-f-1 sh lab/omg.sh 0.05 'main' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 40-79 tennis,rand
+omg-f-2 cmd cloud/omg2 omg-f-2 sh lab/omg.sh 0.05 'main|omega=18.5' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 40-79 tennis,rand
+omg-f-4 cmd cloud/omg2 omg-f-4 sh lab/omg.sh 0.05 'main|omega=26' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 40-79 tennis,rand
+omg-f-5 cmd cloud/omg2 omg-f-5 sh lab/omg.sh 0.05 'main|omega=37' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 40-79 tennis,rand
 omg-05-1 cmd cloud/omg omg-05-1 sh lab/omg.sh 0.05 'main' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
 omg-05-2 cmd cloud/omg omg-05-2 sh lab/omg.sh 0.05 'main|omega=18.5' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
 omg-05-3 cmd cloud/omg omg-05-3 sh lab/omg.sh 0.05 'main|omega=22' G1,G2,G4,G6,H1,H2,H3,H4,H5,H6,F3,F4,F5,F6,F8 0-39 tennis,rand
