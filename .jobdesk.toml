@@ -9,7 +9,7 @@ each = true
 [task.timing]           # the timing tests of one file, judged by tools/rtf.sh (#507, #736); the nightly (deploy/nightly.sh) sends each file after the default tier
 cmd = "sh tools/rtf.sh --gate uv run pytest -q -p no:cacheprovider -m timing"
 each = true
-needs = ["darwin"]      # timing is measured on a Mac, never a rented Linux node (tools/lane-pin.sh); not alone: rtf.sh runs it at once, once more on a quiet machine when it is red, and records the load
+needs = ["darwin"]      # timing is measured on a Mac, never on a cloud machine (tools/lane-pin.sh); not alone: rtf.sh runs it at once, once more on a quiet machine when it is red, and records the load
 
 [task.ci-mac]  # nightly Mac-only tests, with the JUnit report in the caller's checkout
 cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py tests/test_thread_qos.py tests/test_rtcore_stamp.py tests/test_cpuuse.py tests/test_fw_flash_cut.py tests/test_kfkernel.py tests/test_rawlog_golden.py tests/test_vision_detect.py"
@@ -39,14 +39,14 @@ cpu = 2
 [task.fw-test]          # the G474 core's C unit tests: a change under firmware/g474 needs them, no pytest file runs them
 cmd = "make -s -C firmware/g474 test"
 
-# cargo is on the Macs only: a rented Linux node has none and the task fails rc 127 there (#1338).
+# cargo is on the Macs only: a cloud machine has none and the task fails rc 127 there (#1338).
 [task.rust-test]        # the Rust hard-real-time core's unit tests (rtcore/), bounded: a run that stops making progress ends (#1394)
 cmd = "sh tools/rust-test.sh"
 needs = ["darwin"]
 
 [task.rust-lint]        # the Rust hard-real-time core's fmt + clippy gate (rtcore/): tools/rust_gate.sh, the one script lint runs too
 cmd = "sh tools/rust_gate.sh"
-needs = ["darwin"]      # cargo is not on a rented Linux node (#1338)
+needs = ["darwin"]      # cargo is not on a cloud machine (#1338)
 
 [task.heldout]          # the held-out ball-detection gate (#1168): verify the clips against bench/heldout/SHA256SUMS, score them with this checkout's detector, compare with bench/heldout/expected.txt (data: oscar ~/sp2-state/fixtures/detect-heldout)
 cmd = "uv run python -m bench.heldout check"
@@ -86,12 +86,6 @@ assets = false
 match = '^sh deploy/(deploy-felix|build-assets)\.sh [^&|;$`<\n]*$'
 needs = []
 assets = false
-
-[task.linux]            # jobdesk linux [--out path …] <command …>: a command on a rented Linux aarch64 node (tools/linux-run.sh): per-platform goldens, Linux-only failures
-cmd = "sh tools/linux-run.sh"
-needs = ["linux"]
-cpu = 1                # (its g474c runs on the nodes: one core, 0.3 GB at peak)
-gb = 1
 
 [task.deploy-prepare]   # jobdesk deploy-prepare <sha>: the slow half of a deploy (worktree, uv sync, assets), felix's own state
 cmd = "sh deploy/deploy-felix.sh --prepare-only"
@@ -176,7 +170,7 @@ over = "felix"
 serves = "bench"
 
 [[rule]]
-# rtf.sh around the timing tests is a pass/fail verdict: a rented node taken whole (--alone) judged the tier as felix did (#507). Around anything
+# rtf.sh around the timing tests is a pass/fail verdict: a cloud machine taken whole (--alone) judged the tier as felix did (#507). Around anything
 # else it records a number, comparable only on one machine.
 match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/fw-flash\.sh|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
 needs = ["hardware"]
@@ -185,7 +179,6 @@ needs = ["hardware"]
 [[rule]]
 # Every writer: the npm scripts, the stages and the modules behind them. tests/test_jobdesk_rules.py holds it to tools/stages.py's SPACE and assets.
 match = '''(?x)
-  ^(?!.*linux-run\.sh)   # a run on a Linux node: its product comes back by --out, not into this checkout
   .*?(?:
   npm\ run\ (bootstrap|build|assets|display|delivery|lag|limits|clearance|space|vendor:three|fw:build)(?![\w:-])
 | stages\.py\ (run|exec)\ (assets|space|build|delivery|lag|limits|clearance|fw-build)(?![\w-])
@@ -230,7 +223,7 @@ needs = ["darwin"]
 match = 'tests/test_(cpuuse|deploy_scripts|fw_flash_cut|kfkernel|lane_place|rawlog_golden|thread_qos|vision_detect)\.py'
 needs = ["darwin"]
 
-# Recordings of the real machine, and what is made from them, stay on our own machines: a command's named files go with it, to a rented node too.
+# Recordings of the real machine, and what is made from them, stay on our own machines: a command's named files go with it, to a cloud machine too.
 # What is made from a tape is kept in a directory called `recordings`, so that a command that reads it says so.
 [[rule]]
 match = '\.tape\.mcap|sp2-state/(tapes|runs|fixtures)|/recordings(/|\b)'

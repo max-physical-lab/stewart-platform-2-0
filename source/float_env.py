@@ -61,7 +61,7 @@ def fingerprint() -> dict:
 
 
 def key() -> str:
-    """A short slug of the float environment: darwin-arm64-accelerate, linux-aarch64-openblas."""
+    """A short slug of the float environment: darwin-arm64-accelerate, linux-x86_64-openblas."""
     f = fingerprint()
     return f"{f['os']}-{f['arch']}-{f['blas']}"
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# deploy/nightly.sh (#736): every test file, every night, placed by jobdesk (a Mac or a rented node, as it picks). Two lanes, in order:
+# deploy/nightly.sh (#736): every test file, every night, placed by jobdesk (a Mac or a cloud machine, as it picks). Two lanes, in order:
 #   default and slow tiers: `jobdesk test` ([task.test] in .jobdesk.toml) over groups of a third of $WINDOW files. At most $WINDOW of this
 #     run's jobs are queued or running at once (the test-audit cap: 30). A group is sent once its room is free, and a group makes at most
 #     one job per file, so the window is never exceeded and the cloud and the Macs stay full.

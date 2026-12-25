@@ -244,7 +244,7 @@ def _needs_saved_frames(rel: str, tree: ast.Module) -> bool:
 
 
 def test_every_test_file_that_needs_saved_frames_runs_on_a_mac():
-    """#2036/#2097: on a rented Linux node the saved frames are absent, the case skips, and the task counts as passed."""
+    """#2036/#2097: on a cloud machine the saved frames are absent, the case skips, and the task counts as passed."""
     needs = {n for n, saved in scan(__file__, TESTS, _needs_saved_frames).items() if saved}
     missing = sorted(needs - set(sent_to_a_mac()))
     assert needs and not missing, f"add to the Mac rule and to [task.ci-mac] in .jobdesk.toml: {missing}"
@@ -259,8 +259,8 @@ def test_every_test_file_that_needs_saved_frames_runs_on_a_mac():
         "uv run python fit.py /private/tmp/x/recordings/rests.npz",
     ],
 )
-def test_a_command_that_names_recordings_of_the_real_machine_never_goes_to_a_rented_node(cmd):
-    """A rented node is Linux; the files a command names go with it (12-25: derived recordings were copied to one)."""
+def test_a_command_that_names_recordings_of_the_real_machine_never_goes_to_a_cloud_machine(cmd):
+    """A cloud machine is not ours; the files a command names go with it (12-25: derived recordings were copied to one)."""
     assert any("darwin" in r.get("needs", []) for r in RULES if re.search(r["match"], cmd))
 
 
