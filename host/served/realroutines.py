@@ -157,7 +157,7 @@ class Registry:
 
     def build(self, gen: str, params: dict, progress=None) -> Built:
         """Generator `gen` with `params` compiled and walked in the certify worker about this hub's home, and stamped with this hub's conditions: the one
-        compile (the page's `compile` and the recorders' `saved`, host/calrun/calroutine.py). ValueError: the parameters, a worker that is stuck, or a Stop that
+        compile. ValueError: the parameters, a worker that is stuck, or a Stop that
         passed the call while it waited (`Interrupted`)."""
         s = self.live.session
         p = s.ready()[0]
