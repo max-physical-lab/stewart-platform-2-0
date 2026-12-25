@@ -110,6 +110,8 @@ def test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros(live
         g.consume(_row(SLIP))
     assert m.zeros_unverified is not None and "legs [2] slipped" in m.zeros_unverified
     assert m.doubts_seen == [False]
+    doc = CalStore(live.path, fullsync=False).read()  # (#2047: the slipped leg is data in the file, not only words)
+    assert doc["zeros"]["legs"] == [2] and "legs [2] slipped" in doc["zeros"]["reason"]
 
 
 def _driven(live, mode):
