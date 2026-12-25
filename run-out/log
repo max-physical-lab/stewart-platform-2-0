@@ -1,0 +1,35 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (8 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (2 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 271B  cpu 2s  writing  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 185 listed paths unchanged since their pass, not checked
+strict: tests/test_vision_detect.py has type errors (1):
+  201: Argument of type "tuple[Any, Any, float, float, float]" cannot be assigned to parameter "prior" of type "tuple[float, float, float] | None" in function "detect" (reportArgumentType)
+strict: vision/detect.py has type errors (1):
+  374: Object of type "None" cannot be used as iterable value (reportOptionalIterable)
+strict: vision/sensor.py has type errors (1):
+  214: Type "tuple[float, float, float, float, float]" is not assignable to return type "tuple[float, float, float] | None" (reportReturnType)
+strict: 185 listed paths, 0 of 10 candidates checked (failed)
+lint: basedpyright FAILED (22 s)
+lint: vulture ok (7 s)
+lint: rules ok (28 s)
+lint: write-guard ok (10 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 58s  (01-sh-tools-lint-sh.log)
