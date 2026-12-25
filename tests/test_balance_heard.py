@@ -211,10 +211,13 @@ def test_the_log_says_that_no_tick_told_a_frames_pose_and_how_far_the_nearest_wa
         s.silent()
         s.run(0.1)
     seen, age = s.frame(s.d.clock.now()), s.d.clock.now() - LAG - host.ticks[-1][0] if ticks else None
-    host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
-    runner.sensor = SimpleNamespace(poll=lambda: [seen], look=lambda frames, plate: None, fault=None)
-    runner.start()
+    runner.sensor = SimpleNamespace(
+        poll=lambda: [seen], look=lambda frames, plate: None, fault=None, wait_frame=lambda timeout: False
+    )
+    runner.start()  # (it begins holding, as at a session's open)
     try:
+        with runner.lock:
+            host.mode, host.unposed, host.unposed_s = s.bal, 0, 1.0  # (the age is another frame's)
         wait_until(lambda: any(what == "frames_unposed" for what, _ in s.d.rows), 2.0)
     finally:
         runner.stop()

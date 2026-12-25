@@ -62,6 +62,7 @@ class RemoteSensor:
         self.clock, self.px_map, self.stamp_lag = clock or time.monotonic, px_map, stamp_lag
         self.anchor, self.last_t = Anchor(), -np.inf
         self.queue: deque[Frame] = deque(maxlen=queue_max)
+        self.came = threading.Event()  # set while the queue holds a frame: who waits for the next one waits on it
         self.lock = threading.Lock()
         self.error: str | None = None
         self.stopped = False
@@ -169,7 +170,7 @@ class RemoteSensor:
         between would count on a connection about to be closed."""
         self.gen += 1
         sock, self.sock, self.rd, self.flowing = self.sock, None, None, False
-        self.queue.clear()
+        self._emptied()
         self.anchor, self.last_t, self.error = Anchor(), -np.inf, None
         return sock
 
@@ -229,6 +230,7 @@ class RemoteSensor:
             if len(self.queue) == self.queue.maxlen:
                 self.n["dropped_queue"] += 1
             self.queue.append(f)
+            self.came.set()
 
     # ---- the host's side (as VisionSensor's) ----
     def update(self) -> list[Frame]:
@@ -237,8 +239,12 @@ class RemoteSensor:
             raise RuntimeError(f"camera stopped: {self.error}")
         with self.lock:
             out = list(self.queue)
-            self.queue.clear()
+            self._emptied()
         return out
+
+    def _emptied(self) -> None:
+        self.queue.clear()
+        self.came.clear()
 
     def spot(self, px, d_px: float) -> None:
         """An outline the host proved the room's (vision/sensor.py VisionSensor.spot, which runs in camd): `px` in the host's pixels, sent in
