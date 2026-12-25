@@ -1,0 +1,23 @@
+# matrix n=4 seed=44: open, board stopped, off after 0.007644048000656767 s
+{"command": "config", "disorder": "none", "said": "refused", "words": "cal_pending: daemon calibration not confirmed (config: a working current is within 100-3000 mA)", "after_ms": 2.57, "done": false, "sent": 4, "verdict": "right", "end": {"link": true, "said": "off", "was": "off", "supply": ["on", "on"], "cfg_same": true, "daemon_holds": true}, "n": 1140, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0, "log": [], "way_out_s": null}
+{"command": "config", "disorder": "none", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "none", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "none", "verdict": "NOT READY", "state": "off", "lost": "handshake: connect probe unanswered: no MPWR_STATE for seq 30380", "fault": null}
+{"command": "config", "disorder": "lost", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "lost", "verdict": "NOT READY", "state": "off", "lost": "handshake: connect probe unanswered: no MPWR_STATE for seq 19316", "fault": null}
+{"command": "config", "disorder": "lost", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "lost", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "late200", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "late200", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "late200", "verdict": "NOT READY", "state": "off", "lost": "handshake: connect probe unanswered: no MPWR_STATE for seq 49141", "fault": null}
+{"command": "config", "disorder": "late200", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "late700", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "late700", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "late700", "verdict": "NOT READY", "state": "off", "lost": "handshake: connect probe unanswered: no MPWR_STATE for seq 46402", "fault": null}
+{"command": "config", "disorder": "late700", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "twice", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "twice", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "twice", "verdict": "NOT READY", "state": "off", "lost": "handshake: connect probe unanswered: no MPWR_STATE for seq 38627", "fault": null}
+{"command": "config", "disorder": "twice", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "stall40", "verdict": "NOT READY", "state": "off", "lost": "handshake: CONFIG refused: config: a working current is within 100-3000 mA", "fault": null}
+{"command": "config", "disorder": "stall40", "verdict": "NOT READY", "state": "off", "lost": "handshake: connect probe unanswered: no MPWR_STATE for seq 56479", "fault": null}

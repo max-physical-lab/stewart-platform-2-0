@@ -1,0 +1,67 @@
+matrix --n 4 --only resume --seed 43: rc 0
+matrix --n 4 --only fan --seed 45: rc 0
+matrix --n 4 --only light --seed 46: rc 0
+supply_race --n 12 --seed 47: rc 0
+matrix --n 4 --only supply_off --seed 41: rc 0
+shuffle --n 10 --seed 48: rc 0
+matrix --n 4 --only supply_on --seed 42: rc 124
+matrix --n 4 --only config --seed 44: rc 124
+# matrix n=4 seed=44: open, board stopped, off after 0.007644048000656767 s
+# matrix n=4 seed=45: open, board stopped, off after 0.007654476999960025 s
+# fan        none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.1]
+# fan        lost      n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 75.0 way out [0.11]
+# fan        late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 28.7 way out [0.11]
+# fan        late700   n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# fan        twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# fan        stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 56.2 way out [0.1]
+# fan        cut       n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 78.7 way out [0.1]
+# fan        hold600   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 620.0 way out [0.11]
+# fan        wrong_seq n=4 {'no answer, as a refusal, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# fan        forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# matrix: 56 s, frames up 43185, down 429
+# matrix n=4 seed=46: open, board stopped, off after 0.007555378999313689 s
+# light      none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.7 way out [0.11]
+# light      lost      n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 56.2 way out [0.11]
+# light      late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.11]
+# light      late700   n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# light      twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.7 way out [0.1]
+# light      stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 58.8 way out [0.11]
+# light      cut       n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 78.8 way out [0.11]
+# light      hold600   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 617.5 way out [0.11]
+# light      wrong_seq n=4 {'no answer, as a refusal, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# light      forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# matrix: 56 s, frames up 42923, down 150
+# matrix n=4 seed=43: open, board stopped, off after 0.0100312100003066 s
+# resume     none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.37]
+# resume     lost      n=4 {'ERROR RtRpcRefused: reply timeout': 4} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 28.7 way out [0.37]
+# resume     late700   n=4 {'ERROR RtRpcRefused: reply timeout': 4} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 30.0 way out [0.37]
+# resume     stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 61.2 way out [0.37]
+# resume     cut       n=4 {'ERROR RtRpcRefused: link lost: STATUS silence > 50 ms': 4} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     hold600   n=4 {'ERROR RtRpcRefused: link lost: STATUS too old to drive': 4} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     wrong_seq n=4 {'ERROR RtRpcRefused: reply timeout': 4} end wrong 0 cfg differs 0 shown older 0 lag max 0 way out []
+# resume     forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 28.8 way out [0.37]
+# matrix: 54 s, frames up 41530, down 25316
+# matrix n=4 seed=41: open, board stopped, off after 0.009511434998785262 s
+# supply_off none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [5.62]
+# supply_off lost      n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [5.62]
+# supply_off late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [5.63]
+# supply_off late700   n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [4.7]
+# supply_off twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [5.62]
+# supply_off stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 43.7 way out [5.65]
+# supply_off cut       n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 67.5 way out [4.71]
+# supply_off hold600   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 621.2 way out [4.71]
+# supply_off wrong_seq n=4 {'no answer, as a refusal, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# supply_off forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# matrix: 232 s, frames up 185782, down 493
+# matrix n=4 seed=42: open, board stopped, off after 0.007424202000038349 s
+# shuffle n=10 seed=48: open, board stopped, off after 0.007520205999753671 s
+# shuffle tau 0.0 ms: n=10 {'right': 10}; shown older 0 (max 0.0 ms); driven after a Stop 0
+# shuffle tau 2.0 ms: n=10 {'right': 10}; shown older 0 (max 0.0 ms); driven after a Stop 0
+# shuffle tau 10.0 ms: n=10 {'right': 10}; shown older 8 (max 32.5 ms); driven after a Stop 0
+# shuffle tau 30.0 ms: n=10 {'right': 10}; shown older 9 (max 275.0 ms); driven after a Stop 0
+# shuffle: 28 s, frames up 20941, down 3420
+# supply_race n=12 seed=47: open, board stopped, off after 0.008234904000346432 s
+# supply_race: 18 switches, 20364 questions: {'n': 44482, 'back': 0, 'back_ms': 0.0, 'lag_ms': 105.0, 'state_wrong_ms': 2.39, 'supply_wrong_ms': 6.14}
+# supply_race: 32 s, frames up 43825, down 20410
