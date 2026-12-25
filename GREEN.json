@@ -1,0 +1,696 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-2aa801",
+ "commit": "f885fd225b27c84fce01f05a66f9db9f3c3dbe95",
+ "ended": 1798234423,
+ "parts": [
+  {
+   "all": "a02e5997d3bb0102",
+   "file": "tests/test_motor_supply_emu.py",
+   "part": true,
+   "peak": 560,
+   "rc": 0,
+   "red": [],
+   "s": 50.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_motor_supply_emu.py::test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_gap_is_the_benchs": [
+     8.5
+    ],
+    "tests/test_motor_supply_emu.py::test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_deliberate_off_stays": [
+     14.12
+    ],
+    "tests/test_motor_supply_emu.py::test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them": [
+     9.28
+    ],
+    "tests/test_motor_supply_emu.py::test_the_origins_of_a_power_up_stand_and_the_machine_enables": [
+     15.53
+    ]
+   }
+  },
+  {
+   "all": "d27959f21913f718",
+   "file": "tests/test_real_safety.py",
+   "part": true,
+   "peak": 945,
+   "rc": 0,
+   "red": [],
+   "s": 49.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_safety.py::test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work": [
+     12.13
+    ],
+    "tests/test_real_safety.py::test_a_queued_command_is_checked_against_the_lease_when_it_runs": [
+     10.44
+    ],
+    "tests/test_real_safety.py::test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer": [
+     7.64
+    ],
+    "tests/test_real_safety.py::test_a_stop_with_the_drives_off_still_leaves_the_host_holding": [
+     7.51
+    ],
+    "tests/test_real_safety.py::test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop": [
+     7.01
+    ]
+   }
+  },
+  {
+   "all": "62a52f9567fea80d",
+   "file": "tests/test_real_scripts.py",
+   "part": true,
+   "peak": 1297,
+   "rc": 0,
+   "red": [],
+   "s": 33.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_scripts.py::test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_its_end_untripped": [
+     26.11
+    ],
+    "tests/test_real_scripts.py::test_record_name_refused_if_either_file_exists": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a992367ee021283a",
+   "file": "tests/test_emu_fifo.py",
+   "peak": 252,
+   "rc": 0,
+   "red": [],
+   "s": 13.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.3
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_fifo.py::test_the_core_as_built_never_starves_a_read_and_the_fifo_is_modelled": [
+     11.96,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "cf6dc2e702376f55",
+   "file": "tests/test_usb.py",
+   "peak": 359,
+   "rc": 0,
+   "red": [],
+   "s": 11.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_usb.py::test_a_pipe_keeps_order_and_is_late_or_loses_a_frame_now_and_then": [
+     0.85
+    ],
+    "tests/test_usb.py::test_the_pcs_tick_jitters_about_its_schedule_and_now_and_then_runs_late": [
+     0.09
+    ],
+    "tests/test_usb.py::test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before": [
+     7.99
+    ]
+   }
+  },
+  {
+   "all": "ce996c9eede9b540",
+   "file": "tests/test_whatif.py",
+   "peak": 273,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_whatif.py::test_the_delay_factor_delays_the_first_motion[clocked]": [
+     0.42
+    ],
+    "tests/test_whatif.py::test_the_delay_factor_delays_the_first_motion[lumped]": [
+     0.6
+    ]
+   }
+  },
+  {
+   "all": "f26eb9d4a3fa337b",
+   "file": "tests/test_drive.py",
+   "peak": 303,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_drive.py::test_0x3d_reenables_in_place_after_1_32_s_and_shifts_the_coordinates": [
+     0.01
+    ],
+    "tests/test_drive.py::test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped": [
+     0.01
+    ],
+    "tests/test_drive.py::test_a_disabled_drive_ignores_f5_and_gives_no_torque": [
+     0.0
+    ],
+    "tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it": [
+     0.03
+    ],
+    "tests/test_drive.py::test_an_f5_still_in_its_dead_time_does_not_undo_a_later_f7": [
+     0.01
+    ],
+    "tests/test_drive.py::test_an_f5_waits_out_the_drives_delay_and_others_act_when_served": [
+     0.05
+    ],
+    "tests/test_drive.py::test_an_unpowered_plant_starts_with_the_drives_disabled": [
+     0.22
+    ],
+    "tests/test_drive.py::test_deaf_after_0x3d_holds_requests_back_and_keeps_their_order": [
+     0.0
+    ],
+    "tests/test_drive.py::test_f3_0_is_refused_while_running_and_taken_at_rest": [
+     0.0
+    ],
+    "tests/test_drive.py::test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move[acc]": [
+     0.05
+    ],
+    "tests/test_drive.py::test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move[f7]": [
+     0.03
+    ],
+    "tests/test_drive.py::test_f3_1_before_0x3ds_reenable_takes_its_place_and_shifts_once": [
+     0.01
+    ],
+    "tests/test_drive.py::test_f3_off_on_at_rest_drops_the_lag_without_catching_up": [
+     0.0
+    ],
+    "tests/test_drive.py::test_f7_brakes_to_rest_in_about_a_tenth_of_a_second_and_holds_against_a_load": [
+     0.01
+    ],
+    "tests/test_drive.py::test_f7_in_a_slow_move_keeps_its_holding_torque_against_a_load": [
+     0.01
+    ],
+    "tests/test_drive.py::test_on_the_machine_f7_holds_on_numpy_state": [
+     0.68
+    ],
+    "tests/test_drive.py::test_reads_keep_the_drive_alive": [
+     0.01
+    ],
+    "tests/test_drive.py::test_reads_zero_and_the_absolute_angle": [
+     0.0
+    ],
+    "tests/test_drive.py::test_released_drives_give_no_torque_the_platform_falls_where_nothing_holds_it": [
+     0.44
+    ],
+    "tests/test_drive.py::test_silence_stops_the_drive_in_place_still_enabled": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "7773944208ecd917",
+   "file": "tests/test_modectx.py",
+   "peak": 300,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modectx.py::test_a_balance_keeps_its_filters_settings_and_the_level_after_the_ball_was_lost": [
+     0.05
+    ],
+    "tests/test_modectx.py::test_a_cone_is_about_a_level_home": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_it_on_by_the_setpoint_of_the_frames_time": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_the_level_off_its_input_too": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_level_balance_is_posed_as_before": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_levelled_balance_stays_in_the_certified_cone": [
+     0.48
+    ],
+    "tests/test_modectx.py::test_balance_takes_the_level_off_the_filters_input": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_from_real_reads_the_session_and_scales_the_certified_cap": [
+     0.57
+    ],
+    "tests/test_modectx.py::test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_never_fails_the_hello": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_level_pose_is_the_stored_base_level_while_fresh_and_base_adds_it": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[on its way to base]": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[plate with no lag]": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_tilt_cap_is_the_certified_cone_alone_and_swallows_runtimeerror_with_reason": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "af4ee1ecd172b030",
+   "file": "tests/test_move_end_verdict.py",
+   "peak": 269,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_move_end_verdict.py::test_a_move_that_ran_its_length_gives_no_reason": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[AssertionError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[OSError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[RuntimeError]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_an_unreadable_move_verdict_does_not_skip_the_rest_of_the_hold[ValueError]": [
+     0.01
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[G474 hold]": [
+     0.01
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[fault]": [
+     0.01
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[guard trip]": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared[leader left]": [
+     0.01
+    ],
+    "tests/test_move_end_verdict.py::test_the_reason_a_command_gave_stands_over_the_hold_that_follows_it": [
+     0.0
+    ],
+    "tests/test_move_end_verdict.py::test_what_the_pin_says_of_park_is_what_the_gate_refuses": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "08106d4cf056976f",
+   "file": "tests/test_reprobe.py",
+   "peak": 265,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_reprobe.py::test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_drive_heartbeat_has_only_the_legs_it_reports_back_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_that_reports_no_drive_back_is_sent_nothing": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_once_first": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_waited_for_it": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_its_stale_health_names_is_neither_sent_nor_rebooted_and_the_wait_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_left_unread_while_off_is_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_leg_named_before_the_release_whose_health_stops_with_it_is_neither_sent_nor_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_look_that_reboots_nothing_is_logged_once_not_at_every_look": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_failed_otherwise_stays_a_link_error": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_a_stop_the_g474_refuses_while_off_is_nothing_to_brake_not_a_failure": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_come_round_yet": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_another_legs_drive_on_does_not_hold_back_the_reboot_of_a_silent_leg_whose_own_drive_is_off": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_came_up_on_are_released_once_then_rebooted": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_drives_that_do_not_go_off_end_the_open_with_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_legs_given_up_on_with_the_drives_off_are_rebooted_once_each": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_no_health_since_open_holds_every_silent_leg_and_says_why": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_nothing_is_done_unless_the_g474_is_off_or_in_fault_with_a_leg_unread": [
+     0.0
+    ],
+    "tests/test_reprobe.py::test_the_q_ref_sent_after_a_release_is_the_whole_turn_of_the_camera_read_after_it": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "aa739349482e7f8a",
+   "file": "tests/test_relink_rtcore_gate.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_rtcore_gate.py::test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine": [
+     0.15
+    ]
+   }
+  },
+  {
+   "all": "d7d8dc3a9512826b",
+   "file": "tests/css_tokens.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/css_tokens.test.mjs::1 every var(--x) of the look sheets is defined: in tokens.css, in a look sheet, or by a script": [
+     0.03
+    ],
+    "tests/css_tokens.test.mjs::2 every token(--x) read by the shared modules is defined in tokens.css or a look sheet": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::3 the detector sees what it looks for": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::4 weights: tokens.css and the look sheets use 400 and 600 only": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::5 no hard-coded color in the look sheets outside tokens.css": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::6 shared/tokens.js: read, cache, and drop the cache on a theme change": [
+     0
+    ],
+    "tests/css_tokens.test.mjs::7 a button reads its --btn-* variables with a fallback and declares none of them": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "e955f8dba92b2df2",
+   "file": "tests/control_reason_slot.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_reason_slot.test.mjs::1 a window with four locked cards has one reason line in the DOM; the top-most lock says it": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::2 unlock the top: the next lock (in card order) says it; unlock all: the line is empty": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::3 a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::4 the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line": [
+     0.01
+    ],
+    "tests/control_reason_slot.test.mjs::5 a lane holding only an absent reason adds no line; a real reason on a lower lane still shows": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::6 reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)": [
+     0.01
+    ],
+    "tests/control_reason_slot.test.mjs::7 Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode": [
+     0
+    ],
+    "tests/control_reason_slot.test.mjs::8 reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "6f1dafeb8cd5196c",
+   "file": "tests/test_emu_constants.py",
+   "peak": 209,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_constants.py::test_bittime_defaults_to_the_cans_bit_rate": [
+     0.04,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_constants.py::test_the_crude_plants_start_cranks_scale_with_the_ratio": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "4604e677521dbcd2",
+   "file": "tests/control_power_motor.test.mjs",
+   "peak": 74,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_power_motor.test.mjs::1 motor off: one press of Motor on sends the verb and the card says the supply is off": [
+     0.02
+    ],
+    "tests/control_power_motor.test.mjs::2 motor on: Motor off takes two presses; no switch told or no verb: no button": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a4942ec188a913aa",
+   "file": "tests/control_fan_card.test.mjs",
+   "peak": 96,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_fan_card.test.mjs::1 the rows: fan.set takes a level 0-1 (any power state, the lease), fan.get is a free read; both are on the platform rig": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::2 the switch asks for the level on, and for 0 off; it is repainted from the answer only": [
+     0.01
+    ],
+    "tests/control_fan_card.test.mjs::3 the lamp follows the hand: the newest level each animation frame, none waiting for an answer; the one let go of is the one kept": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::4 the hand turns an output on from off, and off at 0; the switch then brings back a level": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::5 a drag that ends where it began is let go of like any other: its level is the one kept": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::6 the slider starts where the board is": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::7 each output is one line, a switch and its level in percent; a hello asks the board for both, and not while the gate says the fan waits": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::8 a refusal (the G474 did not answer, an old firmware) is said on the card and the board's state is unknown again": [
+     0
+    ],
+    "tests/control_fan_card.test.mjs::9 the lamp row: its switch and brightness ask light.set, and it shows the board's duty": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "421cc2f9108b6093",
+   "file": "tests/test_require_on_settle.py",
+   "peak": 476,
+   "rc": 0,
+   "red": [],
+   "s": 33.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_require_on_settle.py::test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_drives_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_dry_plan_does_not_wait_for_the_setpoint_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_a_host_that_never_takes_them_in_is_refused_after_the_settle_time": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[lost-pose is unknown]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[enabling-it is coming on]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_not_waited_for": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_heard_of_again_after_a_hole_is_not_known_to_have_stood_through_it": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_and_came_back_within_the_40_ms_does_not_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames a little late]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames lost]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_settled_install_is_never_dropped_on_the_emulator": [
+     28.59
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[balance]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[move]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[script]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[stream]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[3]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[4]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[5]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[balance]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[move]": [
+     0.04
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[script]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[stream]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[0]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_tick_that_took_them_in_has_finished_when_the_wait_returns": [
+     0.05
+    ],
+    "tests/test_require_on_settle.py::test_the_wait_for_the_setpoint_comes_after_the_wait_for_the_drives": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "06940244d76c6e3e",
+   "file": "tests/control_stop_set.test.mjs",
+   "peak": 82,
+   "rc": 0,
+   "red": [],
+   "s": 7.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_stop_set.test.mjs::1 the host marks its Stops, and the page's isStop agrees row by row": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::2 the confirm table's Stops are the host's Stops (one set, derived from the host)": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::3 each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout": [
+     0
+    ],
+    "tests/control_stop_set.test.mjs::4 no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)": [
+     0
+    ]
+   }
+  },
+  {
+   "file": "lint",
+   "peak": 2524,
+   "rc": 1,
+   "s": 34.8,
+   "tail": "warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nlint: ruff ok (1 s)\nlint: ruff-format ok (0 s)\nlint: baseline ok (0 s)\nlint: complexity ok (1 s)\nlint: allowances ok (0 s)\nlint: test_weaken ok (1 s)\nlint: step-trailer ok (1 s)\nlint: suppression ok (5 s)\nlint: regen ok (7 s)\nlint: imports ok (2 s)\nlint: depcruise ok (5 s)\nlint: depcruise-agent ok (3 s)\nlint: strict-js ok (14 s)\nlint: tsc ok (12 s)\nlint: knip ok (5 s)\nlint: eslint ok (5 s)\nlint: lizard ok (2 s)\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.\nstrict: 188 of 189 listed paths unchanged since their pass, not checked\nstrict: evals/simgap.py is listed but not strict-clean (28):\n  111: Type of \"x\" is partially unknown (reportUnknownVariableType)\n  111: Argument type is partially unknown (reportUnknownArgumentType)\n  112: Argument type is partially unknown (reportUnknownArgumentType)\n  115: Type of \"each\" is partially unknown (reportUnknownVariableType)\n  115: Argument type is partially unknown (reportUnknownArgumentType)\nstrict: tests/test_ball_ladder.py has type errors (6):\n  268: \"draw\" is not a known attribute of module \"evals.balltests\" (reportAttributeAccessIssue)\n  268: \"draw\" is not a known attribute of module \"evals.balltests\" (reportAttributeAccessIssue)\n  268: \"draw\" is not a known attribute of module \"evals.balltests\" (reportAttributeAccessIssue)\n  268: \"draw\" is not a known attribute of module \"evals.balltests\" (reportAttributeAccessIssue)\n  268: \"draw\" is not a known attribute of module \"evals.balltests\" (reportAttributeAccessIssue)\n  268: \"draw\" is not a known attribute of module \"evals.balltests\" (reportAttributeAccessIssue)\nstrict: 189 listed paths, 2 of 9 candidates checked (failed)\nlint: basedpyright FAILED (35 s)\nlint: vulture ok (19 s)\nlint: rules ok (24 s)\nlint: write-guard ok (25 s)\nlint: hub-imports ok (12 s)\nlint: real-imports ok (14 s)\nlint: failed: basedpyright\n"
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
