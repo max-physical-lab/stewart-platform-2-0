@@ -355,9 +355,10 @@ def _write(s, vc, row, truth, e_deg, plate, why, rev, z_rev, voided, near, epoch
     }
 
 
-def mark_unsafe(store: CalStore, e, why: str) -> dict:
-    """The zeros doubted by a slip (host/calrun/slipguard.py: a leg slipped past its encoder): every leg owed again (no legs named), the reason
-    kept, and the pose the zeros were taken at kept for the next camera still."""
+def mark_unsafe(store: CalStore, legs, why: str) -> dict:
+    """The zeros doubted by a slip (host/calrun/slipguard.py: a leg slipped past its encoder): the legs it named kept as data (`legs`),
+    the reason kept, and the pose the zeros were taken at kept for the next camera still. Every leg is still owed whatever this names
+    (`owed`): the remedy does not depend on them."""
 
     def fn(doc: dict) -> None:
         raw = doc.get("zeros")
@@ -366,6 +367,7 @@ def mark_unsafe(store: CalStore, e, why: str) -> dict:
         doc["zeros"] = zeros.Zeros(
             zeros.DOUBTED,
             reason=why,
+            legs=tuple(int(i) for i in legs),
             rev=z.get("rev", doc.get("rev")),
             pose_deg=None if pose is None else tuple(float(x) for x in pose),
         ).to_doc()

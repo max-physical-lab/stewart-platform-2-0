@@ -64,6 +64,29 @@ def test_a_dismissal_lets_the_machine_move_again_and_takes_the_reads_as_they_are
     assert k.held is None, "the next Enable finds the reads where the reference says"
 
 
+def test_a_restart_says_the_rotation_alarm_again_with_its_time(tmp_path):
+    """#2047: the doubt's reason and time ride beside `doubt` in last_pose.json; a fresh keeper says them again instead of
+    'leg N turn unknown' for every leg. An older file without them still opens, with the old words."""
+    k, m, path = _keeper(tmp_path)
+    k.trip_driven(TURNED, rotation=True)
+    k.housekeep()
+    last = c.read_last_pose(path, k.frame())
+    assert last is not None and last.doubt_why and ROTATION_ALARM in last.doubt_why and last.doubt_t
+    m.hold_enable = None  # (a fresh hub's machine carries no hold yet)
+    fresh = Keeper(m, path)
+    fresh.check()
+    assert fresh.held is not None and ROTATION_ALARM in fresh.held and "5.02 deg" in fresh.held, fresh.held
+    assert "turn unknown" not in fresh.held and fresh.doubted == tuple(range(6))
+    # (an older file: legs only, no reason kept)
+    c.write_last_pose(path, last.q, last.frame, last.seq + 1, last.t, last.rest, doubt=(2,))
+    old = c.read_last_pose(path, fresh.frame())
+    assert old is not None and old.doubt == (2,) and old.doubt_why is None
+    fresh2 = Keeper(m, path)
+    m.hold_enable = None
+    fresh2.check()
+    assert fresh2.held == "turn_doubt: continuity leg 2 turn unknown, re-zero it", fresh2.held
+
+
 def test_a_second_turn_is_a_new_warning_that_can_be_dismissed_too(tmp_path):
     k, m, _ = _keeper(tmp_path)
     k.trip_driven(TURNED, rotation=True)

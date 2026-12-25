@@ -90,7 +90,7 @@ class SlipGuard:
         self.live.hold(why)
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "slip_trip", f"slip guard: {why}")
         try:
-            zerocheck.adopt_rev(s, zerocheck.mark_unsafe(calreads.store(s), e, why))
+            zerocheck.adopt_rev(s, zerocheck.mark_unsafe(calreads.store(s), hit, why))
         except Exception as err:  # noqa: BLE001 the guard never takes the stream down: the flag holds in this session either way
             jsonlog.event(
                 logging.getLogger(__name__),
