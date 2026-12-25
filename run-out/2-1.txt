@@ -1,0 +1,117 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True] _____
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-50/test_through_the_hub_a_doubted0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f077c13bbb0>
+hung = True
+
+    @pytest.mark.usefixtures("patient_emulator")
+    @pytest.mark.parametrize("hung", [False, True])
+    def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+        """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
+        monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    
+        async def go():
+            async with emu_server(booted=True) as (c, hub, live):
+                pumping(c)
+                ws, _ = await claimed_ws(c, hub)
+                m, home = live.session.machine, live.session.ready()[0].home
+    
+                class Seen(Camera):
+                    def __getattr__(self, name):
+                        return getattr(real, name)
+    
+                    def recovery_evidence(self, epoch, max_age_s):
+                        return None
+    
+                    def recovery_deadline(self, epoch, max_age_s):
+                        return time.monotonic() + max_age_s
+    
+                real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+                cam = Seen(w, [])
+    
+                def at_pose(world, machine):
+                    w.pose = live.session.host.measured()
+                    w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+                    return trusted(world, machine)
+    
+                cam.looks = [turns, at_pose]
+                if hung:
+                    live.session.drive_power("release")
+                    await until(lambda: live.session.status().state == "off", 60)
+                    emulator = live.session.emulator
+                    assert emulator is not None
+                    emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                    await until(lambda: live.session.status().state == "fault", 60)
+                    assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
+                m.zeros_unverified, m.turns_proven = DOUBT, False
+                monkeypatch.setattr(live, "vision", cam)
+                since = time.perf_counter()
+                await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+                await until(lambda: live.recal.running, 30)
+                await ws.send_str(json.dumps({"type": "park"}))
+                assert "Stop ends it" in (await next_msg(ws, "refused", 60, re="park"))["message"]
+                f = await frame_where(ws, lambda f: fresh(f, since) and f["host"]["recalibrate"]["result"] is not None, 240)
+                got = f["host"]["recalibrate"]
+                assert got["result"]["ok"], got
+                assert not got["running"] and live.session.status().state == "on"
+                pose = await asyncio.to_thread(live.session.host.measured)
+                assert cam.calls == 2
+                assert np.linalg.norm(pose[:3] - home[:3]) < 1.0
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:499: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:482: in go
+    await until(lambda: live.session.status().state == "fault", 60)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted.<locals>.go.<locals>.<lambda> at 0x7f0768443380>
+timeout = 60, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T05:02:54.939+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+1 failed, 35 deselected in 78.14s (0:01:18)
