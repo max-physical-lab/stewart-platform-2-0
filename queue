@@ -249,6 +249,7 @@ hb-q8-base-0-19 cmd cloud/law-held-b-q8 hb-q8-base-0-19 export SP2_NO_JOBDESK='c
 hb-q8-forget-0-19 cmd cloud/law-held-b-q8 hb-q8-forget-0-19 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/vary.py 'H 0-19 rand' forget > $OUT/table.txt 2>&1
 hb-q8-base-20-39 cmd cloud/law-held-b-q8 hb-q8-base-20-39 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/vary.py 'H 20-39 rand' base > $OUT/table.txt 2>&1
 hb-q8-forget-20-39 cmd cloud/law-held-b-q8 hb-q8-forget-20-39 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/vary.py 'H 20-39 rand' forget > $OUT/table.txt 2>&1
+hb-mr-r157 cmd cloud/law-held-b-mr hb-mr-r157 export SP2_NO_JOBDESK='cloud session: no jobdesk'; export OUT; uv run python lab/fast.py main G,H,F 0-19 tennis:relief=0.0157 -j 4 --short -o $OUT/runs.jsonl > $OUT/table.txt 2>&1
 heldrev-m1 cmd cloud/heldrev heldrev-m1 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 1/3
 heldrev-m2 cmd cloud/heldrev heldrev-m2 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 2/3
 heldrev-m3 cmd cloud/heldrev heldrev-m3 uv run python review-scripts/heldrev/mutants.py $OUT/m.jsonl 3/3
