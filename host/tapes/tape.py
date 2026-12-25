@@ -216,7 +216,7 @@ def header_of(path: str) -> dict:
 def _finite_time(path: str, i: int, tick: dict) -> None:
     """A tick's time is a finite number, or the file is refused: a clock fault writes it as null (NaN once read), and a reader that takes it
     as an abscissa places the tick nowhere and misclassifies the run with no error (#1382). Refused here, in tape.read: the one reader of
-    tick lines that takes `t` (host/analysis/currentfrf.py reads through it too)."""
+    tick lines that takes `t`."""
     if "t" not in tick:  # no `t` at all (a wall-clock tick): this check is for a time that is present
         return
     t = tick["t"]

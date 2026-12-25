@@ -1,4 +1,4 @@
-"""The one rule for a campaign's name (imurec, currentsweep), applied before anything is claimed or powered: a clash found later has
+"""The one rule for a campaign's name (imurec), applied before anything is claimed or powered: a clash found later has
 already cost bench time. A campaign's name is its folder and the stem of every hub recording it makes.
 
 No name given: `<step>-<MMDD-HHMMSS>` (`-2`, `-3`... when that is taken). A name in use is refused with the ways out; `--overwrite` moves the old
