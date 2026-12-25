@@ -386,3 +386,4 @@ t7f-test_idlepark cmd tests7 t7f-test_idlepark sh tools/test-one.sh tests/test_i
 t7f-test_ballfilter cmd tests7 t7f-test_ballfilter sh tools/test-one.sh tests/test_ballfilter.py
 t7f-test_balancer cmd tests7 t7f-test_balancer sh tools/test-one.sh tests/test_balancer.py
 t7f-test_jobdesk_rules cmd tests7 t7f-test_jobdesk_rules sh tools/test-one.sh tests/test_jobdesk_rules.py
+hs-t70 cmd handshake hsLint3 npm run lint
