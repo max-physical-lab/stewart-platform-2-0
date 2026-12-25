@@ -1,0 +1,11 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-a732f659f2f7
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 274, in <module>
+    trial(sys.argv[1], sys.argv[2], float(sys.argv[3]))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/finesway.py", line 262, in trial
+    raise RuntimeError(result.get("error"))
+RuntimeError: {'code': 'refused', 'message': 'mode balance: not ready:\n  camera: camera is stale', 're': 'mode'}
