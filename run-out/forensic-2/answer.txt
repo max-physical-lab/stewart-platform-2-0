@@ -1,0 +1,18 @@
+Everything needed was in one reply, `runs list`; I ran no routine and did not move the machine.
+
+1. **Worst tracking:** of the two runs that reached their end, probe-a (`probe-a-1225041107`, ended `done`) tracked worst. Its plate error peaked at 0.377 mm, at 4.398 s. probe-b peaked at 0.21 mm.
+2. **Abnormal end:** probe-c (`probe-c-1225041144`). The tool gives `stopped` for both `ended` and `trip`, after 2.8675 s of a 6 s routine.
+3. **Oldest encoder read in the probe-a run:** leg 2, at 13.5 ms. The tool numbers legs 0-5.
+
+**Caveat:** the tool marks all three runs `loop.valid: false`. For probe-a, 0.26 % of the host's ticks ran late or never, against a 0.2 % limit. It says the tracking numbers "may read high" and suggests running again, which I didn't do because you ruled it out. The figures are what was recorded, but the tool does not count them as fully usable.
+
+**What was confusing or missing:**
+- **`runs list`, time of the worst error:** the help says `track_mm.at_s` tells "when the worst was", but not that it counts from the start of the run. I assumed so because 4.398 s fits within the 6.0029 s duration.
+- **`runs list --help`, `--full`:** the text describes `--full`, but the usage line and options list leave it out. It is also unclear which fields need it: `read.legs_ms` and `read.age_ms.at_s` are described, but the default reply has neither.
+- **`runs list`, why a run stopped:** `stopped` doesn't say who or what stopped probe-c, and `trip` only repeats the word.
+- **`runs get`, `runs frames` and `runs tape`:** their help lists flags with almost no description. For example, `--t` is only "a number", with no unit. I didn't need these verbs.
+- **`verbs`:** `runs` appears only as a bare name under "reads", with no hint that `runs list` already holds the scores. I found that in its help.
+
+I was never blocked and did not read any source, docs or tests.
+
+REPORT: {"worst": "probe-a", "worst_mm": 0.377, "worst_at_s": 4.398, "abnormal": "probe-c", "ended": "stopped", "oldest_leg": 2, "oldest_ms": 13.5}

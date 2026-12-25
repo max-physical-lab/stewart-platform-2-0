@@ -1,0 +1,40 @@
+{
+ "total": 71.2,
+ "of": 100,
+ "earned": {
+  "worst": 10.0,
+  "worst_mm": 8.0,
+  "worst_at": 5.0,
+  "abnormal": 10.0,
+  "ended": 5.0,
+  "oldest": 12.0,
+  "calls": 1.28,
+  "bytes": 4.93,
+  "failed": 15.0
+ },
+ "losses": [
+  {
+   "component": "calls",
+   "lost": 18.72,
+   "evidence": "7 calls; the oracle needs 1 (0 at 8 times that)",
+   "category": "?"
+  },
+  {
+   "component": "bytes",
+   "lost": 10.07,
+   "evidence": "23742 bytes; the oracle needs 2418 (0 at 30 times that)",
+   "category": "?"
+  }
+ ],
+ "notes": [],
+ "inconclusive": "",
+ "usage": {
+  "calls": 7,
+  "bytes": 23742,
+  "failed": 0,
+  "violations": 1,
+  "secs": 53.7,
+  "out_tokens": 3243
+ },
+ "kept": "/tmp/kept-forensic-1/forensic-s1-8841-1798171971"
+}

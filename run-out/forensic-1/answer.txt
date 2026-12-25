@@ -1,0 +1,21 @@
+**Answers**
+
+1. **Worst tracking:** `probe-a` tracked worst of the two runs that finished. Its worst plate error was 0.783 mm, at 4.055 s. `probe-c` also finished, with a worst error of 0.717 mm.
+2. **Abnormal end:** `probe-b` ended abnormally, and the tool's word is `stopped`. It ran 2.9084 s of a 6 s routine.
+3. **Oldest encoder read in `probe-a`:** leg 5, at 12.0 ms, with legs numbered 0-5.
+   - **The tool reports a tie:** it lists `oldest_legs: [2, 5]`, and both legs show a maximum of 12.0 ms.
+   - **Why I chose leg 5:** the tool puts the oldest read at 2.927 s. The raw sample at that time (2.92451 s on the recording clock, about 2.4 ms behind the routine's clock) shows leg 5 at 12.0 ms. Leg 2 reached 12.0 ms in other samples. This is my inference; the tool never names a single leg.
+
+The tool marks tracking numbers from all three runs as doubtful because the computer was loaded. For `probe-a`, 0.36% of ticks ran late against a 0.2% limit, so 0.783 mm may read high. The gap to `probe-c` is only 0.066 mm, so the ranking is not certain either.
+
+**What was hard or confusing**
+
+- **`runs list`:** this one command answered questions 1 and 2 directly. For question 3 it gave two tied legs and one age, with no way to tell them apart.
+- **`runs list --full`:** it gives per-leg ages and the time of the oldest read, but not which leg that time belongs to. Ages are rounded to 0.1 ms, which hides any difference between the legs. I had to match raw `read_age` rows to the `t` array by hand.
+- **`runs --help`, `runs get --help` and `runs frames --help`:** these are bare. They don't explain the fields, the 0-5 leg numbering or `ended`, and `--t` is described only as "a number". The useful text appears only in `runs list --help --full`.
+- **`runs get --full`:** it works and the output mentions it, but neither `runs get --help` nor `runs get --help --full` lists it. It prints about 1.2 MB on one line, with no option to select a field or time.
+- **Two clocks:** recording time and routine time differ by about 2.4 ms. `runs frames` shows both (`t` and `script_s`), but the help I read doesn't explain the difference.
+
+I was not blocked. I read no source files, ran no routine and did not move the machine.
+
+REPORT: {"worst": "probe-a", "worst_mm": 0.783, "worst_at_s": 4.055, "abnormal": "probe-b", "ended": "stopped", "oldest_leg": 5, "oldest_ms": 12.0}

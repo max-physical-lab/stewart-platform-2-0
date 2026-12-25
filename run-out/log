@@ -1,0 +1,3 @@
+forensic 2 rc=0 { "total": 87.7, "of": 100, "earned": { "worst": 10.0, "worst_mm": 8.0, "worst_at": 5.0, "abnormal": 10.0, "ended": 5.0, "oldest": 12.0, "calls": 13.33, "bytes"
+forensic 3 rc=0 { "total": 79.0, "of": 100, "earned": { "worst": 10.0, "worst_mm": 8.0, "worst_at": 5.0, "abnormal": 10.0, "ended": 5.0, "oldest": 12.0, "calls": 9.43, "bytes":
+forensic 1 rc=0 { "total": 71.2, "of": 100, "earned": { "worst": 10.0, "worst_mm": 8.0, "worst_at": 5.0, "abnormal": 10.0, "ended": 5.0, "oldest": 12.0, "calls": 1.28, "bytes":

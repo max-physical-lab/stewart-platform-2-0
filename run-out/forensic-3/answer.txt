@@ -1,0 +1,18 @@
+I answered all three questions with the CLI alone; nothing was run or moved.
+
+**Answers**
+1. **Worst tracking:** of the two runs that finished (`ended: done`), `probe-b` tracked worst. Its worst plate error was 0.68 mm, at 4.042 s into the run. `probe-c` reached 0.571 mm.
+2. **Abnormal end:** `probe-a`, which the tool reports as `stopped`, after 2.94 s.
+3. **Oldest encoder read in the `probe-b` run:** leg 2 (legs are numbered 0–5), at 12.3 ms.
+
+**Caveat:** the tool marks the tracking numbers of both finished runs as in doubt (`loop.valid: false`). The host computer was loaded, with 0.28 % of ticks late for `probe-b` and 0.32 % for `probe-c`, against a 0.2 % limit. It says the errors may read high, so the ranking of `probe-b` over `probe-c` carries that doubt too.
+
+**What was hard or confusing**
+- **Not blocked:** `verbs`, then `runs list --help`, then `runs list` was enough. The help explained `at_s`, the leg numbering and `oldest_legs`.
+- **`runs list --help`, missing flag:** the text describes `--full`, but neither the usage line nor the options list shows it. I had to guess where it goes: `runs list --full` works, while `--full` before the verb fails with a usage error. That error doesn't say where the flag belongs.
+- **`runs list`, `trip` field:** the help says `trip` is null when a run reached its end. The short output leaves the field out for those runs, and only `--full` shows the null.
+- **`runs list`, `ended` field:** the help gives "done, stopped, lost, ..." without the full list. The output also doesn't say who or what stopped `probe-a`.
+- **`runs list`, doubt warning:** it doesn't say whether two doubtful runs can still be compared. Its only advice is to run again, which was not allowed here.
+- **`runs get --help` and `runs tape --help`:** they list arguments but not what the commands return.
+
+REPORT: {"worst": "probe-b", "worst_mm": 0.68, "worst_at_s": 4.042, "abnormal": "probe-a", "ended": "stopped", "oldest_leg": 2, "oldest_ms": 12.3}
