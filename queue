@@ -489,6 +489,8 @@ m341-h34 cmd enable-proof-mutants m341-h34 npm run -s delivery > $OUT/delivery 2
 m341-h35 cmd enable-proof-mutants m341-h35 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 5/8
 m341-h36 cmd enable-proof-mutants m341-h36 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 6/8
 m341-h37 cmd enable-proof-mutants m341-h37 npm run -s delivery > $OUT/delivery 2>&1; uv run --frozen python probe4/mut_prove.py host 7/8
+m341-s9 cmd slip-341 m341-s9 uv run --frozen python -m probe4.slip stroke park 024 0/1 0.89:0.9005:0.001
+m341-s10 cmd slip-341 m341-s10 uv run --frozen python -m probe4.slip stroke park 135 0/1 0.10:0.1105:0.001
 r1ep-y0 cmd read1-enable-proof r1ep-y0 uv run --frozen python read1/mut.py py 0/3
 r1ep-y1 cmd read1-enable-proof r1ep-y1 uv run --frozen python read1/mut.py py 1/3
 r1ep-y2 cmd read1-enable-proof r1ep-y2 uv run --frozen python read1/mut.py py 2/3
