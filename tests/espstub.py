@@ -1,6 +1,5 @@
-"""The fake plate ESP behind the link's AUX side, shared by the IMU-stream share tests: a real
-`espaux.Heard` on a link whose stream flows while link time passes, so `espaux.streaming`, the gate
-and the listener are the production ones."""
+"""The fake plate ESP behind the link's AUX side (tests/test_imu_stream_share.py): a real `espaux.Heard` on a link whose stream flows while
+link time passes, so `espaux.flowing` and the listener are the production ones."""
 
 from __future__ import annotations
 
@@ -29,15 +28,15 @@ class _Meter:
 
 
 class Esp:
-    """The link's AUX side (the AuxLink the daemon's machine exposes) with the real Heard on it, and the ESP behind it: its plate IMU stream flows at `rate` Hz while link time passes (the clock's
-    `wall`, which `espaux.listen` waits on), `esp` answers a command as the ESP does and `sent` keeps what was sent."""
+    """The link's AUX side (the AuxLink the daemon's machine exposes) with the real Heard on it, and the ESP behind it: its plate IMU stream flows at 200 Hz while link time passes (the clock's
+    `wall`, which `espaux.listen` waits on), `sent` keeps what `esp` was sent."""
 
-    def __init__(self, counts, *, stream: bool = True, rate: int = 200, cfg: str | None = CFG):
+    def __init__(self, counts, *, cfg: str | None = CFG):
         self.cond = threading.Condition()
         self.aux_rx: deque = deque(maxlen=16384)
         self.t, self._next, self._seq = 100.0, 100.0, 0
-        self.counts, self.rate, self.stream = counts, rate, stream
-        self.dies_at: float | None = None  # link s the stream ends at (a recording's `imu 0`)
+        self.counts = counts
+        self.dies_at: float | None = None  # link s the stream ends at
         self.sent: list[str] = []
         self.clock = SimpleNamespace(now=lambda: self.t, wall=self._pass)
         self.on_aux = espaux.Heard(_Meter())
@@ -59,44 +58,24 @@ class Esp:
     def _pass(self, s: float) -> float:
         """`s` of link time pass, the stream's lines in them; nothing really waits."""
         end = self.t + s
-        while self.stream and self._next <= end and (self.dies_at is None or self._next < self.dies_at):
+        while self._next <= end and (self.dies_at is None or self._next < self.dies_at):
             self.t = self._next
             x, y, z = self.counts
             self.say(f"imu {x} {y} {z} 0 0 0 0 {int((self.t % 100.0) * 1e5):07d}")
-            self._next += 1.0 / self.rate
+            self._next += 1.0 / 200
         self.t = end
-        if not self.stream:
-            self._next = end
         return 0.0
 
     def run_for(self, s: float) -> None:
-        """The stream has been running for `s` (a recording's, already on)."""
-        self._pass(s)
-
-    def resume(self, s: float) -> None:
-        """A stalled stream (`stream` false, nothing sent) comes back and runs for `s`."""
-        self.stream, self._next = True, self.t
+        """The stream has been running for `s`."""
         self._pass(s)
 
     def esp(self, text: str, wait: float = 0.5) -> dict:
         """the machine's esp(): `text` to the ESP, its lines for up to `wait`."""
         self.sent.append(text)
-        t0, w = self.t, text.split()
-        if w[:2] == ["imu", "cfg"]:
-            self.say(CFG)
-        elif w[0] == "imu" and len(w) == 2 and w[1].isdigit():
-            self.stream, self._next = int(w[1]) > 0, self.t
-            self.rate = int(w[1]) or self.rate
-            self.say(f"ok imu rate={w[1]}")
-        return {"lines": espaux.listen(cast(AuxLink, self), t0, wait), "lost": 0}
+        return {"lines": espaux.listen(cast(AuxLink, self), self.t, wait), "lost": 0}
 
 
-def sends_to(monkeypatch, esp, refuse: str | None = None) -> None:
-    """recimu's sends (espaux.send) go to `esp` as the machine's esp() do; `refuse`: a line the G474 has no room for."""
-
-    def send(link, text, wait):
-        if text == refuse:
-            raise espaux.Full("esp: transmit buffer is full")
-        return esp.esp(text, wait)
-
-    monkeypatch.setattr(espaux, "send", send)
+def sends_to(monkeypatch, esp) -> None:
+    """espaux.send goes to `esp`."""
+    monkeypatch.setattr(espaux, "send", lambda link, text, wait: esp.esp(text, wait))

@@ -26,7 +26,7 @@ import numpy as np
 from core import paths
 from host.emu import geomread
 from host.machine.espaux import is_beat
-from host.served import recimu, recvideo, runbundle
+from host.served import recvideo, runbundle
 from host.served.autorecord import Motion
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
@@ -159,9 +159,6 @@ class ServedRecording:
         self._runner, self._mark, self._log = None, None, None
         self._end = None  # the runner's counters as the ticks' tap left this recording (`_tape_over`)
         self.gives_way = False  # over, and the next recording takes the streams' taps from it (`detach`)
-        self.imu: recimu.ImuStream | None = (
-            None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
-        )
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
         self.motion: Motion | None = None  # the automatic recording's: only what it spans is written
         self.await_kind: str | None = None  # a session recording's start marker: nothing before it is kept (#557)
@@ -275,7 +272,6 @@ class ServedRecording:
                 # the counters at the tap's switch, not a mark taken apart from it: the daemon's tape comes on a thread of its own (#1528)
                 self._runner, self._mark = runner, runner.set_recording(self.sent, self.tap, self._tape_over)
                 self.meta["rate"] = float(runner.rate)
-            self._start_imu(machine)
         except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
             self._unwind(host)
             raise
@@ -293,7 +289,6 @@ class ServedRecording:
         if self._runner is not None:
             self._runner.set_recording(None, None)
             self._runner, self._mark = None, None
-        self._stop_imu()
 
     def detach(self, follows: bool = False) -> None:
         """Off the host, under the tick's lock. The daemon's ticks, the ESP's lines and the camera's detections come on threads of their own, which do
@@ -308,7 +303,6 @@ class ServedRecording:
             self._log.observer = None
         self._stop_video()
         self.trim = None if host.trim is None else host.trim.copy()
-        self._stop_imu()  # (off the tick's lock: the stop's send waits on a thread of its own, recimu.py)
         if not follows:
             self.let_go()
 
@@ -345,23 +339,6 @@ class ServedRecording:
         if self._video is not None:
             self._video.stop()
             self._video = None
-
-    def _start_imu(self, machine) -> None:
-        """The ESP's IMU stream for this run (host/served/recimu.py): started on its own thread, never under the tick's lock. Its answers land in
-        meta.imu_stream as the ESP gives them (settle_imu before the meta is sent)."""
-        self.imu = recimu.begin(machine)
-        if self.imu is not None:
-            self.meta["imu_stream"] = self.imu.report
-
-    def _stop_imu(self) -> None:
-        """Restore the ESP's IMU stream as the recording found it (a stream it started is stopped; one that was on is left on)."""
-        if self.imu is not None:
-            self.imu.stop()
-
-    def settle_imu(self) -> None:
-        """The stream's answers are in (bounded wait): before the meta is sent to the planner (save_soon)."""
-        if self.imu is not None:
-            self.imu.settle()
 
     def simulated(self) -> bool:
         """The machine is the simulated one (its spec `emu`: host/session/machsel.py; its camera frames are the virtual camera's, not camd's)."""
