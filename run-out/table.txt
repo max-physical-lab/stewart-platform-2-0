@@ -1,0 +1,4 @@
+test_realmodes rc=0 18 passed in 1.06s
+test_modectx rc=0 15 passed in 20.99s
+test_balance_sensing rc=0 23 passed in 43.19s
+test_tickwarm rc=0 2 passed in 46.84s
