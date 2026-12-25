@@ -300,9 +300,39 @@ class Plug:
             if hung:
                 put({"t": name, "r": "h", "s": JOB.get("limit", 200)})
 
+    def warm(self, items):
+        """The tests of this job once without a fault, in a child that says which modules they import on the way; those are then imported here,
+        so that no later child pays for them (the caches the tests fill stay the child's own)."""
+        names = {t for run in JOB["runs"] for t in run["tests"]}
+        limit = {t: s for run in JOB["runs"] for t, s in zip(run["tests"], run["limits"], strict=True)}
+        todo = [i for i in items if i.nodeid.partition("::")[2] in names]
+        if not todo or os.environ.get("TV_FAULT"):
+            return
+        before, said = set(sys.modules), os.path.join(WORK, "modules")
+
+        def tell(n, item, v, why, s):
+            put({"m": "warm", "t": item.nodeid.partition("::")[2], "r": v, "s": s} | ({"why": why} if why else {}))
+
+        def after():
+            with open(said, "w") as h:
+                json.dump([m for m in sys.modules if m not in before and not m.startswith(("tests.test_", "__"))], h)
+
+        self.fork(todo, [limit[i.nodeid.partition("::")[2]] for i in todo], "warm", lambda: None, tell, after)
+        if os.path.exists(said):
+            import importlib
+
+            for m in json.load(open(said)):
+                try:
+                    importlib.import_module(m)
+                except Exception:  # noqa: S112 - one that only the test itself could import
+                    continue
+
     def mut(self, items):
         by = {i.nodeid.partition("::")[2]: i for i in items}
+        self.warm(items)
         known = functions()
+        gc.collect()
+        gc.freeze()
         for k, run in enumerate(JOB["runs"]):
             todo = [i for i in items if i.nodeid.partition("::")[2] in set(run["tests"])]
             if missing := set(run["tests"]) - set(by):

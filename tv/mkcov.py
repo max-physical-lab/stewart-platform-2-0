@@ -8,7 +8,7 @@ w = sorted(((sec.get(f, 10.0) * 1.3 + 6, f) for f in files), reverse=True)
 n = max(1, round(sum(s for s, _ in w) / (per * 4)))
 lines = [[0.0, []] for _ in range(n)]
 for s, f in w:
-    one = min(lines)
+    one = min(lines, key=lambda x: x[0])
     one[0] += s
     one[1].append({"file": f, "job": {"mode": "cov"}})
 (ROOT / "tv/rounds").mkdir(exist_ok=True)
