@@ -232,6 +232,27 @@ def test_every_test_file_that_says_it_needs_macos_runs_on_a_mac():
     assert needs and not missing, f"add to the Mac rule and to [task.ci-mac] in .jobdesk.toml: {missing}"
 
 
+def _needs_saved_frames(rel: str, tree: ast.Module) -> bool:
+    """Whether a test module reads frames kept outside the repo: a premise that says so, or a path under sp2-state/fixtures."""
+    if rel.endswith("test_jobdesk_rules.py"):  # this file names the phrases only to detect them
+        return False
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    said = [k.value for n in calls for k in n.keywords if k.arg == "premise"]
+    said += [n for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    return any(
+        "kept outside the repo" in ast.unparse(v).lower()
+        or "sp2-state/fixtures" in (v.value if isinstance(v, ast.Constant) else ast.unparse(v))
+        for v in said
+    )
+
+
+def test_every_test_file_that_needs_saved_frames_runs_on_a_mac():
+    """#2036/#2097: on a rented Linux node the saved frames are absent, the case skips, and the task counts as passed."""
+    needs = {n for n, saved in scan(__file__, TESTS, _needs_saved_frames).items() if saved}
+    missing = sorted(needs - set(sent_to_a_mac()))
+    assert needs and not missing, f"add to the Mac rule and to [task.ci-mac] in .jobdesk.toml: {missing}"
+
+
 @pytest.mark.parametrize(
     "cmd",
     [
