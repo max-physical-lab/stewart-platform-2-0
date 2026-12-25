@@ -1,0 +1,29 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........................................................................ [ 60%]
+..................................F............                          [100%]
+=================================== FAILURES ===================================
+__________ test_with_no_machine_connected_it_is_refused_at_the_start ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f6f638919b0>
+
+    def test_with_no_machine_connected_it_is_refused_at_the_start(monkeypatch):
+        w = World(monkeypatch)
+>       w.live.session = None
+        ^^^^^^^^^^^^^^
+
+tests/test_recalibrate.py:478: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.livestub.LiveDouble object at 0x7f6f2e8374d0>, value = None
+
+    @session.setter
+    def session(self, value: Session) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
+        self._active = (value, self._active[1])
+>       value.journal = self.jobs
+        ^^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'journal' and no __dict__ for setting new attributes
+
+host/served/reallive.py:243: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_with_no_machine_connected_it_is_refused_at_the_start
+1 failed, 118 passed, 2 deselected in 111.39s (0:01:51)
