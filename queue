@@ -157,6 +157,16 @@ shp-u5 cmd cloud/sharp-tab shp-u5 env SEL=table uv run python mut/run.py S86 S87
 shp-g0 cmd cloud/sharp-tab shp-g0 env SEL=wpg uv run python mut/run.py S01 S02 S03 S04 S05 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S24 S25 S26 S27 S30 S31 S32 S33 S34 S35 S36 S37 S40 S42 S43 S44 S46 S47 S48 S49 S51 S52 S53 
 shp-g1 cmd cloud/sharp-tab shp-g1 env SEL=wpg uv run python mut/run.py S54 S55 S56 S57 S58 S59 S60 S61 S62 S63 S64 S65 S66 S67 S68 S69 S70 S71 S72 S73 S74 S76 S77 S78 S79 S80 S81 S82 S83 S84 S85 S86 S87 S88 S89 S91 S92 S97 S98 S99 N1 N2 N3 
 shp-fl cmd cloud/sharp-tab shp-fl sh -c 'for i in 1 2 3 4 5 6 7 8; do SP2_NO_JOBDESK=cloud uv run python -m pytest -q -p no:cacheprovider -n 12 tests/test_stop_rule.py tests/test_stop_rule.py --tb=short 2>&1 | tail -30; done'
+shp-s0 cmd cloud/sharp-mut shp-s0 env SEL=slow uv run python mut/run.py S34
+shp-s1 cmd cloud/sharp-mut shp-s1 env SEL=slow uv run python mut/run.py S49
+shp-s2 cmd cloud/sharp-mut shp-s2 env SEL=slow uv run python mut/run.py S68
+shp-s3 cmd cloud/sharp-mut shp-s3 env SEL=slow uv run python mut/run.py S69
+shp-s4 cmd cloud/sharp-mut shp-s4 env SEL=slow uv run python mut/run.py S70
+shp-s5 cmd cloud/sharp-mut shp-s5 env SEL=slow uv run python mut/run.py S56 S11 S61
+shp-s6 cmd cloud/sharp-mut shp-s6 env SEL=slow uv run python mut/run.py S64 S77 S63
+shp-s7 cmd cloud/sharp-mut shp-s7 env SEL=slow uv run python mut/run.py S82 S86 S79
+shp-s8 cmd cloud/sharp-mut shp-s8 env SEL=slow uv run python mut/run.py S78 S74
+shp-s9 cmd cloud/sharp-mut shp-s9 env SEL=slow uv run python mut/run.py S81 S89 S70
 abench-end cmd agentbench-1225 abench-end i=0; for s in 0 1 2 3 4 5 6 7 8 9 10 11; do echo "$s $((8900+s))"; done | xargs -P2 -L1 uv run python -m run1225.ballend
 abench-new cmd agentbench-1225 abench-new sh tools/test-one.sh tests/test_agentbench_emu.py
 abench-lint cmd agentbench-1225 abench-lint npm run lint
