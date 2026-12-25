@@ -1,0 +1,51 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Downloading qdldl (1.4MiB)
+Downloading highspy (3.1MiB)
+Downloading cvxpy (4.3MiB)
+Downloading clarabel (1.1MiB)
+Downloading sparsediffpy (11.6MiB)
+Downloading scs (53.3MiB)
+ Downloaded qdldl
+ Downloaded clarabel
+ Downloaded highspy
+ Downloaded sparsediffpy
+ Downloaded scs
+ Downloaded cvxpy
+Installed 16 packages in 15ms
+level ball      pass  rail | reach%  kept% first50 kept50 kept90 end50 end90 past90 | rms50 rmsmax
+G4 rand       10/10      0 |     98     97    0.63   0.63   0.82     2     7      4 |   nan    nan  fast:share=0.7,force=0.7
+G4 rand       10/10      0 |     91     90    0.78   0.78   0.89     2    10      3 |   nan    nan  main
+G4 rand       10/10      0 |     95     94    0.61   0.61   0.81     3     8      5 |   nan    nan  fast:share=0.85,force=0.7
+G4 rand       10/10      0 |     96     95    0.61   0.62   0.81     2     7      5 |   nan    nan  fast:share=0.85,force=0.55
+G4 rand       10/10      0 |     95     93    0.60   0.63   0.84     2     8      8 |   nan    nan  fast:share=1.0,force=0.55
+G4 rand       10/10      0 |     93     92    0.61   0.61   0.73     2     8      5 |   nan    nan  fast:share=0.85,force=0.7,every=0.05,mix=0.3
+G4 tennis     10/10      0 |     98     93    0.61   0.62   0.80     4     9      7 |   nan    nan  fast:share=0.85,force=0.7
+G4 tennis      9/10      1 |     99     96    0.63   0.63   0.75     4     8      5 |   nan    nan  fast:share=0.7,force=0.7
+G4 tennis     10/10      0 |     96     95    0.79   0.79   0.92     4     8      2 |   nan    nan  main
+G4 tennis     10/10      0 |     99     94    0.62   0.62   0.77     4     9      6 |   nan    nan  fast:share=0.85,force=0.55
+G4 tennis     10/10      0 |     98     91    0.60   0.62   0.83     4    10     10 |   nan    nan  fast:share=1.0,force=0.55
+G4 tennis     10/10      0 |    100    100    0.60   0.60   0.72     2     6      7 |   nan    nan  fast:share=0.85,force=0.7,every=0.05,mix=0.3
+G5 rand       10/10      0 |      0      0    0.35   0.35   0.35    60    79    -23 |   nan    nan  main
+G5 rand       10/10      0 |      5      5    0.58   0.58   0.60    26    44    -13 |   nan    nan  fast:share=0.7,force=0.7
+G5 rand       10/10      0 |      9      9    0.59   0.59   0.60    20    38    -10 |   nan    nan  fast:share=0.85,force=0.7
+G5 rand       10/10      0 |      7      7    0.58   0.58   0.60    25    44    -10 |   nan    nan  fast:share=0.85,force=0.55
+G5 rand       10/10      0 |     11     11    0.58   0.58   0.60    21    42     -9 |   nan    nan  fast:share=1.0,force=0.55
+G5 rand       10/10      0 |     11     11    0.58   0.58   0.60    19    41     -9 |   nan    nan  fast:share=0.85,force=0.7,every=0.05,mix=0.3
+G5 tennis     10/10      0 |      0      0     nan    nan    nan    60    80    -24 |   nan    nan  main
+G5 tennis     10/10      0 |      4      4    0.57   0.57   0.59    24    41    -12 |   nan    nan  fast:share=0.7,force=0.7
+G5 tennis     10/10      0 |      8      8    0.58   0.58   0.60    18    32    -10 |   nan    nan  fast:share=0.85,force=0.7
+G5 tennis     10/10      0 |      7      7    0.58   0.58   0.60    23    42    -10 |   nan    nan  fast:share=0.85,force=0.55
+G5 tennis     10/10      0 |     11     11    0.59   0.59   0.60    20    38     -9 |   nan    nan  fast:share=1.0,force=0.55
+G5 tennis     10/10      0 |     12     12    0.58   0.58   0.60    17    28     -9 |   nan    nan  fast:share=0.85,force=0.7,every=0.05,mix=0.3
+G6 rand       10/10      0 |     20     19    0.22   0.22   0.36   141   173     -0 |   nan    nan  main
+G6 rand       10/10      0 |      9      9    0.18   0.21   0.39   136   187     -9 |   nan    nan  fast:share=0.7,force=0.7
+G6 rand       10/10      0 |      5      5    0.07   0.10   0.38   136   184    -18 |   nan    nan  fast:share=0.85,force=0.7
+G6 rand       10/10      0 |      3      3    0.05   0.08   0.39   134   190    -27 |   nan    nan  fast:share=0.85,force=0.55
+G6 rand        7/10      3 |      4      2    0.12   0.23   0.45   128   189    -17 |   nan    nan  fast:share=1.0,force=0.55
+G6 rand       10/10      0 |     11     10    0.18   0.19   0.42   146   192     -7 |   nan    nan  fast:share=0.85,force=0.7,every=0.05,mix=0.3
+G6 tennis     10/10      0 |     21     20    0.27   0.27   0.42   148   177     -1 |   nan    nan  main
+G6 tennis     10/10      0 |     10      8    0.17   0.20   0.38   141   187    -10 |   nan    nan  fast:share=0.7,force=0.7
+G6 tennis     10/10      0 |      7      6    0.08   0.09   0.25   138   186    -13 |   nan    nan  fast:share=0.85,force=0.7
+G6 tennis     10/10      0 |      2      2    0.30   0.32   0.41   128   185    -18 |   nan    nan  fast:share=0.85,force=0.55
+G6 tennis      8/10      2 |      2      1    0.16   0.37   0.42   128   185    -21 |   nan    nan  fast:share=1.0,force=0.55
+G6 tennis      9/10      1 |     10      9    0.14   0.18   0.41   147   193    -10 |   nan    nan  fast:share=0.85,force=0.7,every=0.05,mix=0.3
