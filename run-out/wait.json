@@ -1,0 +1,381 @@
+[
+ {
+  "sent": "power reboot 2",
+  "when": "silent, the turn wait holds",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: not while the wait holds legs [2] (no encoder read, or no camera confirmation of their turn yet: legs [2] (no valid encoder read: is the motor power on?)); the host looks again by itself, `power stop` is taken",
+   "re": "power",
+   "cause": "no_motor_power"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: silent, the turn wait holds",
+   "power": "fault",
+   "next": [],
+   "waiting": true,
+   "fault": null,
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted by itself",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: not while stopped",
+   "re": "power",
+   "cause": "state_not_allowed"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: the wait lifted by itself",
+   "power": "stopped",
+   "next": [
+    "power enable"
+   ],
+   "waiting": false,
+   "fault": null,
+   "board": {
+    "state": "fault",
+    "reads": true,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted, then off",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again",
+   "re": "power"
+  },
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=56, action='reboot', leg=2)",
+   "reply ok=False reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again",
+   "reply ok=True "
+  ],
+  "before": {
+   "what": "before: the wait lifted, then off",
+   "power": "off",
+   "next": [
+    "power enable"
+   ],
+   "waiting": false,
+   "fault": null,
+   "board": {
+    "state": "off",
+    "reads": true,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted, the leg silent again",
+  "named": true,
+  "ok": true,
+  "error": null,
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=67, action='reboot', leg=2)",
+   "reply ok=True "
+  ],
+  "before": {
+   "what": "before: the wait lifted, the leg silent again",
+   "power": "fault",
+   "next": [
+    "power reboot 2",
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "silent, the turn wait holds",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: not while the wait holds legs [2] (no encoder read, or no camera confirmation of their turn yet: legs [2] (no valid encoder read: is the motor power on?)); the host looks again by itself, `power stop` is taken",
+   "re": "power",
+   "cause": "no_motor_power"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: silent, the turn wait holds",
+   "power": "fault",
+   "next": [],
+   "waiting": true,
+   "fault": null,
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted by itself",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: not while stopped",
+   "re": "power",
+   "cause": "state_not_allowed"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: the wait lifted by itself",
+   "power": "stopped",
+   "next": [
+    "power enable"
+   ],
+   "waiting": false,
+   "fault": null,
+   "board": {
+    "state": "fault",
+    "reads": true,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted, then off",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again",
+   "re": "power"
+  },
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=55, action='reboot', leg=2)",
+   "reply ok=False reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again"
+  ],
+  "before": {
+   "what": "before: the wait lifted, then off",
+   "power": "off",
+   "next": [
+    "power enable"
+   ],
+   "waiting": false,
+   "fault": null,
+   "board": {
+    "state": "off",
+    "reads": true,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted, the leg silent again",
+  "named": true,
+  "ok": true,
+  "error": null,
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=65, action='reboot', leg=2)",
+   "reply ok=True "
+  ],
+  "before": {
+   "what": "before: the wait lifted, the leg silent again",
+   "power": "fault",
+   "next": [
+    "power reboot 2",
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "silent, the turn wait holds",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: not while the wait holds legs [2] (no encoder read, or no camera confirmation of their turn yet: legs [2] (no valid encoder read: is the motor power on?)); the host looks again by itself, `power stop` is taken",
+   "re": "power",
+   "cause": "no_motor_power"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: silent, the turn wait holds",
+   "power": "fault",
+   "next": [],
+   "waiting": true,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted by itself",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: not while stopped",
+   "re": "power",
+   "cause": "state_not_allowed"
+  },
+  "result": null,
+  "board got": [],
+  "before": {
+   "what": "before: the wait lifted by itself",
+   "power": "stopped",
+   "next": [
+    "power enable"
+   ],
+   "waiting": false,
+   "fault": null,
+   "board": {
+    "state": "stopped",
+    "reads": true,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted, then off",
+  "named": false,
+  "ok": false,
+  "error": {
+   "code": "refused",
+   "message": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again",
+   "re": "power"
+  },
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=52, action='reboot', leg=2)",
+   "reply ok=False reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again"
+  ],
+  "before": {
+   "what": "before: the wait lifted, then off",
+   "power": "off",
+   "next": [
+    "power enable"
+   ],
+   "waiting": false,
+   "fault": null,
+   "board": {
+    "state": "off",
+    "reads": true,
+    "answers": false
+   }
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "the wait lifted, the leg silent again",
+  "named": true,
+  "ok": true,
+  "error": null,
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=61, action='reboot', leg=2)",
+   "reply ok=True "
+  ],
+  "before": {
+   "what": "before: the wait lifted, the leg silent again",
+   "power": "fault",
+   "next": [
+    "power reboot 2",
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ }
+]

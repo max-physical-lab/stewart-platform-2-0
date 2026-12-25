@@ -1,0 +1,33 @@
+/tmp/run/rrserv1/served-nowait.txt:warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+/tmp/run/rrserv1/served-nowait.txt:== nowait 0
+/tmp/run/rrserv1/served-nowait.txt:{"sent": "power reboot 2", "when": "silent, no turn wait", "named": true, "ok": true, "error": null, "result": null, "board got": ["PowerCmd(seq=27, action='reboot', leg=2)", "reply ok=True "]}
+/tmp/run/rrserv1/served-nowait.txt:== nowait 1
+/tmp/run/rrserv1/served-nowait.txt:{"sent": "power reboot 2", "when": "silent, no turn wait", "named": true, "ok": true, "error": null, "result": null, "board got": ["PowerCmd(seq=72, action='reboot', leg=2)", "reply ok=True "]}
+/tmp/run/rrserv1/served-nowait.txt:== nowait 2
+/tmp/run/rrserv1/served-nowait.txt:{"sent": "power reboot 2", "when": "silent, no turn wait", "named": true, "ok": true, "error": null, "result": null, "board got": ["PowerCmd(seq=116, action='reboot', leg=2)", "reply ok=True "]}
+/tmp/run/rrserv1/served-wait.txt:warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+/tmp/run/rrserv1/served-wait.txt:== wait 0
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "silent, the turn wait holds", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: not while the wait holds legs [2] (no encoder read, or no camera confirmation of their turn yet: legs [2] (no valid encoder read: is the motor power on?)); the host looks again by itself, `power stop` is taken", "re": "power", "cause": "no_motor_power"}, "result": null, "board got": []}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted by itself", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: not while stopped", "re": "power", "cause": "state_not_allowed"}, "result": null, "board got": []}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted, then off", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again", "re": "power"}, "result": null, "board got": ["PowerCmd(seq=56, action='reboot', leg=2)", "reply ok=False reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again", "reply ok=True "]}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted, the leg silent again", "named": true, "ok": true, "error": null, "result": null, "board got": ["PowerCmd(seq=67, action='reboot', leg=2)", "reply ok=True "]}
+/tmp/run/rrserv1/served-wait.txt:== wait 1
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "silent, the turn wait holds", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: not while the wait holds legs [2] (no encoder read, or no camera confirmation of their turn yet: legs [2] (no valid encoder read: is the motor power on?)); the host looks again by itself, `power stop` is taken", "re": "power", "cause": "no_motor_power"}, "result": null, "board got": []}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted by itself", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: not while stopped", "re": "power", "cause": "state_not_allowed"}, "result": null, "board got": []}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted, then off", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again", "re": "power"}, "result": null, "board got": ["PowerCmd(seq=55, action='reboot', leg=2)", "reply ok=False reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again"]}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted, the leg silent again", "named": true, "ok": true, "error": null, "result": null, "board got": ["PowerCmd(seq=65, action='reboot', leg=2)", "reply ok=True "]}
+/tmp/run/rrserv1/served-wait.txt:== wait 2
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "silent, the turn wait holds", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: not while the wait holds legs [2] (no encoder read, or no camera confirmation of their turn yet: legs [2] (no valid encoder read: is the motor power on?)); the host looks again by itself, `power stop` is taken", "re": "power", "cause": "no_motor_power"}, "result": null, "board got": []}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted by itself", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: not while stopped", "re": "power", "cause": "state_not_allowed"}, "result": null, "board got": []}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted, then off", "named": false, "ok": false, "error": {"code": "refused", "message": "reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again", "re": "power"}, "result": null, "board got": ["PowerCmd(seq=52, action='reboot', leg=2)", "reply ok=False reboot: leg 2's crank angle is known (qok 1): it is not taken from the landing again"]}
+/tmp/run/rrserv1/served-wait.txt:{"sent": "power reboot 2", "when": "the wait lifted, the leg silent again", "named": true, "ok": true, "error": null, "result": null, "board got": ["PowerCmd(seq=61, action='reboot', leg=2)", "reply ok=True "]}
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+no wait inputs 1456
+no wait inputs that name a silent leg 1330
+no wait of them the hub lets through 2916
+no wait steps 5832
+no wait steps for a silent leg 2916
+wait inputs 1456
+wait inputs that name a silent leg 0
+wait steps 2916
+wait steps for a silent leg 0

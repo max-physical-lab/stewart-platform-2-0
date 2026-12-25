@@ -1,0 +1,209 @@
+[
+ {
+  "sent": "power reboot 2",
+  "when": "silent, no turn wait",
+  "named": true,
+  "ok": true,
+  "error": null,
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=27, action='reboot', leg=2)",
+   "reply ok=True "
+  ],
+  "before": {
+   "what": "before: silent, no turn wait",
+   "power": "fault",
+   "next": [
+    "power reboot 2",
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ },
+ {
+  "what": "the drive answers",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": true
+  }
+ },
+ {
+  "what": "on by `next`",
+  "power": "on",
+  "next": [],
+  "waiting": false,
+  "fault": null,
+  "board": {
+   "state": "on",
+   "reads": true,
+   "answers": false
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "silent, no turn wait",
+  "named": true,
+  "ok": true,
+  "error": null,
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=72, action='reboot', leg=2)",
+   "reply ok=True "
+  ],
+  "before": {
+   "what": "before: silent, no turn wait",
+   "power": "fault",
+   "next": [
+    "power reboot 2",
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ },
+ {
+  "what": "the drive answers",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": true
+  }
+ },
+ {
+  "what": "on by `next`",
+  "power": "on",
+  "next": [],
+  "waiting": false,
+  "fault": null,
+  "board": {
+   "state": "on",
+   "reads": true,
+   "answers": false
+  }
+ },
+ {
+  "sent": "power reboot 2",
+  "when": "silent, no turn wait",
+  "named": true,
+  "ok": true,
+  "error": null,
+  "result": null,
+  "board got": [
+   "PowerCmd(seq=116, action='reboot', leg=2)",
+   "reply ok=True "
+  ],
+  "before": {
+   "what": "before: silent, no turn wait",
+   "power": "fault",
+   "next": [
+    "power reboot 2",
+    "power release"
+   ],
+   "waiting": false,
+   "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+   "board": {
+    "state": "fault",
+    "reads": false,
+    "answers": false
+   }
+  }
+ },
+ {
+  "what": "3 s after it",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": false
+  }
+ },
+ {
+  "what": "the drive answers",
+  "power": "fault",
+  "next": [
+   "power reboot 2",
+   "power release"
+  ],
+  "waiting": false,
+  "fault": "legs [2]: no reply 3\u00d7 150 ms (\u00a76)",
+  "board": {
+   "state": "fault",
+   "reads": false,
+   "answers": true
+  }
+ },
+ {
+  "what": "on by `next`",
+  "power": "on",
+  "next": [],
+  "waiting": false,
+  "fault": null,
+  "board": {
+   "state": "on",
+   "reads": true,
+   "answers": false
+  }
+ }
+]
