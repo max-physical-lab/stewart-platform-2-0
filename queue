@@ -227,3 +227,5 @@ hvq072 cmd heavy-side hv-jnew-ra-f24-s0 uv run python -m evals.balltests F2 F4 -
 hvq073 cmd heavy-side hv-jnew-ra-f24-s5 uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
 hvq074 cmd heavy-side hv-jnew-ra-f56-s0 uv run python -m evals.balltests F5 F6 --seeds 0-4 --truth rand -j 4 > $OUT/r.jsonl
 hvq075 cmd heavy-side hv-jnew-ra-f56-s5 uv run python -m evals.balltests F5 F6 --seeds 5-9 --truth rand -j 4 > $OUT/r.jsonl
+fb2089g cmd fw-quiet-bus fb-2089-green make -C firmware/esp32c3-link test
+fb2089m cmd fb-mut-2089 fb-2089-mutant make -C firmware/esp32c3-link test
