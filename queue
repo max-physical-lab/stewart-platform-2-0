@@ -298,3 +298,4 @@ arm-land-2 cmd cloud/runner arm-land-2 rm -rf /tmp/arm-land-2; git clone -q http
 arm-next-t2 cmd one-next-step arm-next-t2 git checkout -q 0453fad9835938acbc34db8911ffe4541130c4e9 && { npm run bootstrap > /tmp/boot.log 2>&1 || { tail -20 /tmp/boot.log; exit 1; }; } && { uv run python -m source.affected d9fa56a84 --depth 2 > /tmp/files; wc -w /tmp/files; uv run pytest -q -n 4 $(cat /tmp/files); a=$?; sh tools/node-test.sh tests/*.test.mjs > /tmp/node.log 2>&1; b=$?; tail -15 /tmp/node.log; uv run python -I tools/regen.py --check; c=$?; echo "py=$a node=$b regen=$c"; [ $a -eq 0 ] && [ $b -eq 0 ] && [ $c -eq 0 ]; }
 c3c-m1 cmd cut-3c-mut c3c-m1 uv run --no-sync python mut.py control-stop no-freeze no-latch
 c3c-m2 cmd cut-3c-mut c3c-m2 uv run --no-sync python mut.py no-count no-token
+c3c-m3 cmd cut-3c-mut c3c-m3 uv run --no-sync python mut.py follow-first follow-last follow-run
