@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   the texts name another distance: rc=1
+     FAILED tests/test_enable_proof_emu.py::test_the_words_say_how_far_the_plate_goes
+     1 failed, 3 passed in 24.61s
+     1 failed, 3 passed in 24.61s
+ok   the page says it while a trip is cleared too: rc=1
+2 cases, not as they must be: 0
