@@ -8,19 +8,15 @@ from host.base.refused import Refused
 
 def behind(h: dict, since: list) -> str | None:
     """The host block's own word on a tick that ran late *during the motion* (`tick`: host/served/rtrun.py jitter, counted since the hub started, so
-    the count at the motion's start (`since`: the (t, overruns, skipped) row of the last frame before it, or none) is taken off); None: none did."""
+    the count at the motion's start (`since`: the (t, overruns) row of the last frame before it, or none) is taken off); None: none did."""
     t = h.get("tick") or {}
     if not since or "overruns" not in t:
         return None
     over = t["overruns"] - since[0][1]
-    skipped = (
-        None if t.get("skipped") is None or since[0][2] is None else t["skipped"] - since[0][2]
-    )  # (None: the daemon sends no skipped count; a frame from before it said None carries one)
-    if over <= 0 and (skipped is None or skipped <= 0):
+    if over <= 0:
         return None
-    said_skipped = "skipped ticks not measured by the daemon" if skipped is None else f"{skipped} skipped ticks"
     return (
-        f"no fault, loss, cancel or limit, but the host's tick ran late during it: {over} overruns and {said_skipped}, "
+        f"no fault, loss, cancel or limit, but the host's tick ran late during it: {over} overruns, "
         f"worst {t.get('max_ms', 0.0):.0f} ms late over its last ticks (the host behind real time drops late targets: `fw log`)"
     )
 
@@ -44,12 +40,7 @@ def counts_line(score: dict) -> str | None:
     """Whether a run's tracking numbers count, in one line, from its score's loop verdict (host/safety/ladder.py loop_health); None: it has none."""
     if not (loop := score.get("loop")):
         return None
-    if (
-        skipped := loop.get("skipped")
-    ) is None:  # (the daemon counts no skipped ticks: the line rests on the measured overruns)
-        late = f"{loop['overruns']} of {loop['ticks']} host ticks late (skipped ticks not measured), load1 {loop.get('load1')}"
-    else:
-        late = f"{loop['overruns'] + skipped} of {loop['ticks']} host ticks late or never, load1 {loop.get('load1')}"
+    late = f"{loop['overruns']} of {loop['ticks']} host ticks late, load1 {loop.get('load1')}"
     if loop["valid"]:
         return f"yes by the host loop's counts ({late}); a loaded computer can still raise a reading"
     return f"no ({late}): {loop['why']}"
@@ -87,7 +78,7 @@ def short_why(h: dict, score: dict, ticks: list, t_cmd: float, mm: float, deg: f
     return (
         h["power"]["fault"]
         or h["lost"]
-        or h["cancelled"]
+        or h.get("cancelled")
         or h.get("limit")
         or (None if h["power"]["state"] == "on" else f"the machine is {h['power']['state']}")
         or late_reads(score)
