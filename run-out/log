@@ -1,0 +1,44 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling crc32fast v1.5.3
+   Compiling libc v0.2.191
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling serde v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling syn v3.0.10
+   Compiling cfg-if v1.0.5
+   Compiling miniz_oxide v0.9.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling flate2 v1.1.10
+   Compiling serde_derive v1.0.230
+   Compiling rtrb v0.3.6
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.16s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 1 test
+test serial_handshake::connect::tests::the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe ... FAILED
+
+failures:
+
+---- serial_handshake::connect::tests::the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe stdout ----
+
+thread 'serial_handshake::connect::tests::the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe' (24197) panicked at crates/sp2-daemon/src/serial_handshake/connect.rs:259:9:
+assertion `left == right` failed: the board is On after the probe's answer: the startup stop must be written once
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    serial_handshake::connect::tests::the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 207 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-daemon --lib`
