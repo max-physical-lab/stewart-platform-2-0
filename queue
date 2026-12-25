@@ -528,3 +528,5 @@ ss5o21 cmd ss-mut ss-o5-21 sh mutx/runold.sh mutx/old10 S91 S92 S97 S98
 ss5o22 cmd ss-mut ss-o5-22 sh mutx/runold.sh mutx/old10 S99 X01 X02 X03
 ss5o23 cmd ss-mut ss-o5-23 sh mutx/runold.sh mutx/old10 X05 X08 X09 X10
 ss5o24 cmd ss-mut ss-o5-24 sh mutx/runold.sh mutx/old10 X11 X13 X14 X15
+rc-2046r cmd records-red2046 rc-2046r sh tools/test-one.sh tests/test_real_emu.py tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_recalibrate.py
+rc-2046 cmd records rc-2046 sh tools/test-one.sh tests/test_real_emu.py tests/test_move_jobs.py tests/test_power_verb.py tests/test_release_patience.py tests/test_recalibrate.py
