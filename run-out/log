@@ -1,0 +1,7 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    a
+    a stream's target is sent to a machine that is not on
+    FAILED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream]
+SURVIVED  b  a new connection starts with the last one's silent word
+missed: ['b']
