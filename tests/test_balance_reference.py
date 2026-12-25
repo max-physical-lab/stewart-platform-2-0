@@ -9,10 +9,16 @@ import math
 import numpy as np
 import pytest
 
+from control.balltests import OFF_MM, REACH_MM, program
 from control.balancer import Balancer, ControlSpec
-from control.reference import SHAPES, Infeasible, Path, asks, check, path
+from control.reference import SHAPES, Infeasible, Path, asks, check, path, smoothed
 from core.angle import DEG
 from core.units import G_MM
+from host.safety.accel import A_PLAN, V_BALANCE
+from hw.ball import BALLS
+from kin.crank import CrankIK
+from plant.ballbody import pivot
+from plant.plant import Plant
 from tests.estimates import ball_at, no_ball
 
 PIVOT = (0.0, 0.0, 60.0)
@@ -406,3 +412,66 @@ def test_the_law_is_led_by_one_way_and_following_has_no_switch():
     law = _law()
     law.set_path(of(), 0.0)
     assert law.way is law.path and not [name for name in vars(law) if name.startswith("ref")]
+
+
+@pytest.fixture(scope="module")
+def bound_law() -> Balancer:
+    """The law bound to a tennis machine's cranks, as the hub binds it (tests/test_balance_feasible.py setup)."""
+    p = Plant("tennis")
+    assert p.tilt_cap is not None
+    law = Balancer(BALLS["tennis"].k, pivot(p), p.tilt_cap)
+    law.bound(CrankIK(p.rig), p.home, A_PLAN, V_BALANCE)
+    return law
+
+
+@pytest.mark.parametrize("name", ["F6", "F7", "F12", "F14"])
+def test_a_path_within_its_rate_is_followed_as_it_is(name, bound_law):
+    """Within the bound the way led is the path itself, bit for bit (the levels past the bound are the next test's)."""
+    p = program(name, 0).path
+    assert p is not None
+    bound_law.set_path(p, 0.0)
+    assert bound_law.way is p and bound_law.path is p
+    t = np.linspace(0.0, p.duration, 241)
+    assert all(np.array_equal(a, b) for a, b in zip(bound_law.way.at(t), p.at(t), strict=True))
+    assert np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+
+
+@pytest.mark.parametrize("name", [f"F{n}" for n in range(1, 18)])
+def test_the_way_led_keeps_the_tilt_rate_the_path_asks_within_the_bound(name, bound_law):
+    """Every level of F, seed 0 (the levels turn about the centre: their rates do not depend on the seed): the jerk the way led asks, over the whole
+    time — grows, changes, stops, kicks and shrink included — stays within the bound at the tilt there; where the way is an average, no point of it
+    is further than the largest distance a followed path may be off the path asked."""
+    p = program(name, 0).path
+    assert p is not None and bound_law.limits is not None
+    bound_law.set_path(p, 0.0)
+    way = bound_law.way
+    assert way is not None and bound_law.path is p and np.array_equal(bound_law.goal(5.0), p.at(5.0)[0])
+    t = np.arange(0.0, p.duration + 0.001, 0.001)
+    r, _, a = way.at(t)
+    jerk = np.gradient(a, 0.001, axis=0)
+    rates = np.array([bound_law.rate_at(float(x), 0.0) for x in np.hypot(a[:, 0], a[:, 1])])
+    assert (np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max() <= 1.0
+    if way is not p:
+        assert np.hypot(*(r - p.at(t)[0]).T).max() <= OFF_MM[1]
+        one = way.at(5.123)
+        assert all(np.allclose(o, x[0], atol=1e-9) for o, x in zip(one, way.at(np.array([5.123])), strict=True))
+
+
+def test_the_way_led_is_worked_out_before_the_run(bound_law, monkeypatch):
+    """`check_path` runs before anything moves, `set_path` in the control tick: the search (0.1 s and more) is the first one's, and a law shaped anew
+    does not lead along what the old bound allowed."""
+    asked = []
+    monkeypatch.setattr("control.balancer.smoothed", lambda p, rate, off: asked.append(p) or smoothed(p, rate, off))
+    p = program("F11", 0).path
+    assert p is not None
+    bound_law.check_path(p, REACH_MM)
+    assert asked == [p]
+    bound_law.reset()
+    bound_law.set_path(p, 0.0)
+    assert asked == [p] and bound_law.way is not p
+    law = Balancer(bound_law.k, bound_law.c, bound_law.cone)
+    law.shape(bound_law.omega, 1e9)
+    law.check_path(p, REACH_MM)
+    law.shape(bound_law.omega, bound_law.w_cap)
+    law.set_path(p, 0.0)
+    assert asked == [p, p, p] and law.way is not p

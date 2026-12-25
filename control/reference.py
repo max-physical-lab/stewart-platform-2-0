@@ -17,14 +17,16 @@ the two at one place in the middle; `stop` into the point it is at, and from the
 fade, the sharper the turn. A `Kick` is a push: a run-up off the path that comes back through it at a speed of its own, and there the path goes on
 without it, so the ball leaves the path as if it had been pushed.
 
-`check` holds a path to what the plate can give, before the ball is sent along it."""
+`Averaged` is a path with every point averaged over a Gaussian window; `smoothed` finds the shortest window that keeps the tilt rate the path asks
+within a bound, never putting a point further from the path than a given distance. `check` holds a path to what the plate can give, before the ball is
+sent along it, and stays on the path as asked."""
 
 from __future__ import annotations
 
 import cmath
 import math
 import random
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import Any
@@ -168,6 +170,110 @@ class Path:
         return self.changes[-1] if self.changes else self
 
 
+def _gauss(sigma: float) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The offsets (s) and weights of the average over ±5·sigma: 21 taps a half-sigma apart, Gaussian weights summing to 1."""
+    k = np.arange(-10, 11) * sigma / 2
+    w = np.exp(-k * k / (2 * sigma * sigma))
+    return k, w / w.sum()
+
+
+@dataclass(frozen=True)
+class Averaged(Path):
+    """`source` with every point averaged over ±5·`sigma` s (`_gauss`): its speed and acceleration are the average of the source's, at the nodes and,
+    between them, of the cubic through the nodes' (r, ṙ) — so the three stay the derivatives of one curve. Outside its time it is at rest, like the
+    source. `kicked=False` averages the source without its kicks, as `Path.at` reads it (the table is built with them)."""
+
+    sigma: float = 0.0
+    source: Path | None = None
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not (self.sigma > 0 and self.source is not None):
+            raise ValueError(f"averaged path: sigma {self.sigma:g} s and a source path, please")
+
+    @cached_property
+    def _table(
+        self,
+    ) -> tuple[
+        NDArray[np.float64],
+        NDArray[np.float64],
+        NDArray[np.float64],
+        list[tuple[float, float]],
+        list[tuple[float, float]],
+    ]:
+        """(times, positions, velocities, positions, velocities) at the nodes: the exact average of the source at every GRID_S."""
+        t = np.arange(0.0, self.duration + GRID_S, GRID_S)
+        offs, w = _gauss(self.sigma)
+        assert self.source is not None
+        r, v, _ = tuple(np.einsum("k,...kj->...j", w, x) for x in self.source.at(np.add.outer(t, offs)))
+        return t, r, v, [tuple(x) for x in r], [tuple(x) for x in v]
+
+    def at(
+        self, tau: ArrayLike, kicked: bool = True
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+        """(r, ṙ, r̈) of the averaged path: the table's cubic, a scalar τ read from the nodes directly."""
+        if not kicked:
+            offs, w = _gauss(self.sigma)
+            assert self.source is not None
+            return tuple(np.einsum("k,...kj->...j", w, x) for x in self.source.at(np.add.outer(tau, offs), False))
+        t, ra, va, r, v = self._table
+        x = np.asarray(tau, float)
+        if x.ndim == 0:
+            return _one(float(x), self.duration, r, v)
+        i = np.clip((x / GRID_S).astype(int), 0, len(t) - 2)
+        u = (x - i * GRID_S) / GRID_S
+        return _hermite(u, ra[i], ra[i + 1], va[i], va[i + 1], x, self.duration)
+
+
+def _hermite(
+    u: NDArray[np.float64],
+    r0: NDArray[np.float64],
+    r1: NDArray[np.float64],
+    v0: NDArray[np.float64],
+    v1: NDArray[np.float64],
+    tau: NDArray[np.float64],
+    duration: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """(r, ṙ, r̈) of the cubic through (r0, v0) and (r1, v1) at u of the way from the first to the second (GRID_S apart); 0 outside [0, duration]."""
+    u2, u3 = u * u, u * u * u
+
+    def mix(
+        a: NDArray[np.float64], b: NDArray[np.float64], c: NDArray[np.float64], d: NDArray[np.float64]
+    ) -> NDArray[np.float64]:
+        return a[..., None] * r0 + b[..., None] * (GRID_S * v0) + c[..., None] * r1 + d[..., None] * (GRID_S * v1)
+
+    r = mix(2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2)
+    v = mix(6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, -6 * u2 + 6 * u, 3 * u2 - 2 * u) / GRID_S
+    a = mix(12 * u - 6, 6 * u - 4, -12 * u + 6, 6 * u - 2) / GRID_S**2
+    m = ((tau >= 0) & (tau <= duration))[..., None]
+    return np.where(m, r, 0.0), np.where(m, v, 0.0), np.where(m, a, 0.0)
+
+
+def _one(
+    tau: float, duration: float, pos: list[tuple[float, float]], vel: list[tuple[float, float]]
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """`_hermite` at one τ, from the nodes as python floats (the control tick reads a way a few times a tick, one τ at a time)."""
+    if not (0 <= tau <= duration):
+        z = np.zeros(2)
+        return z, z, z
+    i = min(int(tau / GRID_S), len(pos) - 2)
+    u = (tau - i * GRID_S) / GRID_S
+    u2, u3 = u * u, u * u * u
+
+    def mix(a: float, b: float, c: float, d: float, j: int) -> float:
+        return a * pos[i][j] + b * GRID_S * vel[i][j] + c * pos[i + 1][j] + d * GRID_S * vel[i + 1][j]
+
+    cs = (
+        (2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2),
+        (6 * u2 - 6 * u, 3 * u2 - 4 * u + 1, -6 * u2 + 6 * u, 3 * u2 - 2 * u),
+        (12 * u - 6, 6 * u - 4, -12 * u + 6, 6 * u - 2),
+    )
+    at = np.array([mix(*cs[0], j) for j in (0, 1)])
+    vt = np.array([mix(*cs[1], j) for j in (0, 1)]) / GRID_S
+    acc = np.array([mix(*cs[2], j) for j in (0, 1)]) / GRID_S**2
+    return at, vt, acc
+
+
 def _later(terms: Iterable[tuple[int, float, float]], lap: float, by: float) -> Terms:
     """The vectors of the curve that is at t where this one is at t + `by`."""
     turned = ((k, complex(x, y) * cmath.exp(2j * math.pi * k * by / lap)) for k, x, y in terms)
@@ -235,3 +341,88 @@ def check(p: Path, a_cap: float, reach: float) -> None:
         # (its vectors are rounded: a path of `reach` may come out a hair past it; one that is no number is past every cap)
         if not round(most[name], 2) <= cap:
             raise Infeasible(f"the path asks {most[name]:.4g} {unit} {what} ({cap:.4g})")
+
+
+def _shifted(vals: NDArray[np.float64], t: NDArray[np.float64], offs: NDArray[np.float64]) -> NDArray[np.float64]:
+    """`vals` (on `t`, from 0 every GRID_S, 0 at both ends) at t + offs, 0 outside: the average of a sampled curve, to the sample's own accuracy."""
+    pos = (t[:, None] + offs[None, :]) / GRID_S
+    idx = np.floor(pos).astype(int)
+    frac = pos - idx
+    ok = (idx >= 0) & (idx < len(t) - 1)
+    i = np.clip(idx, 0, len(t) - 2)
+    return ((1 - frac)[..., None] * vals[i] + frac[..., None] * vals[i + 1]) * ok[..., None]
+
+
+def smoothed(p: Path, rate: Callable[[NDArray[np.float64]], float | NDArray[np.float64]], off_mm: float) -> Path:
+    """`p` itself, the path object, where the jerk it asks stays within `rate` (|a| mm/s² → the bound on |ȧ| mm/s³ there) over its whole time; else
+    `p` averaged (`Averaged`) with the shortest window that keeps it within the bound, the window never putting a point more than `off_mm` from `p`'s
+    (where that bound cannot be met inside `off_mm`, the longest window inside it: the rate then stays as low as the distance allows). The search
+    reads the path on the GRID_S grid and is checked on the averaged path itself at half that step; it runs once, where it is asked for."""
+    t = np.arange(0.0, p.duration + GRID_S, GRID_S)
+    r, _, a = p.at(t)
+
+    def probe(sigma: float, dev: bool = True) -> tuple[float, float]:
+        """(the most of the jerk asked over the bound, the most mm off `p`) of `p` averaged over sigma, on the grid."""
+        if sigma <= 0:
+            sa, sr = a, r
+        else:
+            offs, w = _gauss(sigma)
+            sa = np.einsum("k,nkj->nj", w, _shifted(a, t, offs))
+            sr = np.einsum("k,nkj->nj", w, _shifted(r, t, offs)) if dev else r
+        am = np.hypot(sa[:, 0], sa[:, 1])
+        rates = np.asarray(rate(am), float)
+        rates = np.full(am.shape, float(rates)) if rates.ndim == 0 else rates
+        jerk = np.gradient(sa, GRID_S, axis=0)
+        return float((np.hypot(jerk[:, 0], jerk[:, 1]) / rates).max()), float(
+            np.hypot(*(sr - r).T).max()
+        ) if dev and sigma > 0 else 0.0
+
+    if probe(0.0)[0] <= 1.0 or off_mm <= 0:
+        return p
+    amax = float(np.hypot(a[:, 0], a[:, 1]).max())
+    lo, hi = (
+        0.0,
+        math.sqrt(2 * off_mm / amax),
+    )  # (averaging over ±5·hi puts a point at most hi²·amax/2 off: inside off_mm)
+    rhi, dhi = probe(hi)
+    while rhi > 1.0 and dhi <= off_mm and hi <= p.duration:
+        lo, hi, rhi, dhi = hi, hi * 2, *probe(hi * 2)
+    if rhi > 1.0:  # (the distance bound binds: the longest window inside it)
+        for _ in range(10):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if probe(mid)[1] <= off_mm else (lo, mid)
+        sigma = lo
+    else:
+        for _ in range(10):
+            mid = (lo + hi) / 2
+            lo, hi = (lo, mid) if probe(mid, dev=False)[0] <= 1.0 else (mid, hi)
+        sigma = hi
+    if sigma <= 0:
+        return p
+    return _checked(p, rate, off_mm, sigma)
+
+
+def _checked(
+    p: Path, rate: Callable[[NDArray[np.float64]], float | NDArray[np.float64]], off_mm: float, sigma: float
+) -> Path:
+    """`p` averaged over `sigma`, checked on the table itself at GRID_S/2: sigma walked by 2 % until the jerk it asks stays within `rate` and no point
+    is more than `off_mm` from `p`'s (where the walk does not settle, the last way inside `off_mm`; `p` where none was)."""
+    way = Averaged(p.terms, p.lap, p.ramp, p.duration, p.changes, p.kicks, sigma, p)
+    fine = np.arange(0.0, p.duration + GRID_S / 2, GRID_S / 2)
+    asked_fine = p.at(fine)[0]
+    best = p
+    for _ in range(10):
+        fr, _, fa = way.at(fine)
+        fam = np.hypot(fa[:, 0], fa[:, 1])
+        frates = np.asarray(rate(fam), float)
+        frates = np.full(fam.shape, float(frates)) if frates.ndim == 0 else frates
+        fjerk = np.gradient(fa, GRID_S / 2, axis=0)
+        ratio = float((np.hypot(fjerk[:, 0], fjerk[:, 1]) / frates).max())
+        dev = float(np.hypot(*(fr - asked_fine).T).max())
+        if dev <= off_mm:
+            best = way
+        if ratio <= 1.0 and dev <= off_mm:
+            return way
+        sigma *= 0.98 if dev > off_mm else 1.02
+        way = Averaged(p.terms, p.lap, p.ramp, p.duration, p.changes, p.kicks, sigma, p)
+    return best
