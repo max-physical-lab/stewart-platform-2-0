@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+control-rest | nothing planted | rc 0 | GREEN
+    68 passed in 21.53s
+no-camera | a hub without a camera may run Balance | rc 1 | 2 red
+    FAILED tests/test_modegate.py::test_balance_runs_on_a_ready_machine_and_never_without_its_camera
+    FAILED tests/test_modegate.py::test_p1_rules
+    2 failed, 20 passed in 1.06s
+old-pause | an older client's pause starts a run | rc 1 | 1 red
+    FAILED tests/test_script_verb.py::test_an_older_clients_pause_is_refused_by_name
+    1 failed, 2 passed in 6.89s
+ended | a trial that was stopped can pass | rc 1 | 1 red
+    FAILED tests/test_trialmeter.py::test_a_trial_stopped_late_or_too_short_fails_with_its_ball_held_throughout
+    1 failed, 42 passed in 1.61s
+ALL AS WANTED []

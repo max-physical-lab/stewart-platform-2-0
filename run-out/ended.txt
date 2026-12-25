@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F..........................................                              [100%]
+=================================== FAILURES ===================================
+__ test_a_trial_stopped_late_or_too_short_fails_with_its_ball_held_throughout __
+
+    def test_a_trial_stopped_late_or_too_short_fails_with_its_ball_held_throughout():
+        def ok(secs, ended="done", overrun=0.0):
+            m = Meter(trial(secs), np.zeros(6))
+            for t in np.arange(0.0, secs, 0.05):
+                m.see(t, (0.0, 0.0))
+            return verdict(m.summary(ended, overrun))[0]
+    
+        assert ok(12.0) and ok(10.0)
+>       assert not ok(12.0, ended="stop") and not ok(12.0, overrun=0.01) and not ok(9.5)
+E       AssertionError: assert (not True)
+E        +  where True = <function test_a_trial_stopped_late_or_too_short_fails_with_its_ball_held_throughout.<locals>.ok at 0x7f3f1edeccc0>(12.0, ended='stop')
+
+tests/test_trialmeter.py:25: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_trialmeter.py::test_a_trial_stopped_late_or_too_short_fails_with_its_ball_held_throughout
+1 failed, 42 passed in 1.61s
