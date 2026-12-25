@@ -1,0 +1,1 @@
+{"id": "W43", "rc": 1, "secs": 13.0, "n": 41, "red": ["tests/test_realsession_lifecycle.py::test_close_writes_the_rest_of_released_drives_before_the_keeper_stops"], "again": ["tests/test_realsession_lifecycle.py::test_close_writes_the_rest_of_released_drives_before_the_keeper_stops"]}

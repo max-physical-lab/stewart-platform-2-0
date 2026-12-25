@@ -1,0 +1,1 @@
+{"id": "W33", "rc": 1, "secs": 9.8, "n": 108, "red": ["tests/test_drive_label.py::test_a_stop_keeps_the_label_of_the_mode_it_replaces_and_takes_another_when_asked"], "again": ["tests/test_drive_label.py::test_a_stop_keeps_the_label_of_the_mode_it_replaces_and_takes_another_when_asked"]}
