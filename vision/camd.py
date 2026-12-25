@@ -10,6 +10,7 @@ consumer wants it (the head's next detection is due, a snap or a stream asks): i
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import logging
 import math
@@ -125,8 +126,11 @@ class Camd:
             0.0,
         )  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
         self.video: Video | None = None
+        self.balls = (
+            0  # who holds the ball stream (hold_ball; under profile_lock): above 0 the camera stays on the ball profile
+        )
         self.home: str | None = (
-            None  # "board", asked while recording (the last ball subscriber left): taken when the recording ends (#1180)
+            None  # "board", asked while recording (the last holder of the ball stream left): taken when the recording ends (#1180)
         )
         self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
         self.dets: deque[dict] = deque(
@@ -373,7 +377,8 @@ class Camd:
         with self.lock:
             home, self.home = (None, self.home) if self.recording() else (self.home, None)
         if home:
-            self.set_profile(home)
+            with contextlib.suppress(Busy):  # (somebody has the camera again: it goes home after them)
+                self.set_profile(home)
 
     def _stop_board(self, expected: dict | None = None) -> str | None:
         """An expired frame can only end the recording it belonged to."""
@@ -392,6 +397,25 @@ class Camd:
             self.settle()
         return {"ok": True, "msg": board or said or ("no video" if mode == "video" else "not recording")}
 
+    def hold_ball(self) -> None:
+        """One more reader of the ball stream: the camera is on the ball profile until the last one calls release_ball. Busy: something
+        else has the camera; Unavailable: it is gone."""
+        with self.profile_lock:
+            if self.rec is not None:
+                raise Busy("recording: stop it first")
+            if not self.dead:
+                self._set_profile("ball")
+            if self.dead:
+                raise Unavailable(self.dead)
+            self.balls += 1
+
+    def release_ball(self) -> None:
+        with self.profile_lock:
+            self.balls -= 1
+            if not self.balls:
+                with contextlib.suppress(Busy):  # (a recording has it: `home` is taken at its end)
+                    self._set_profile("board")
+
     def set_profile(self, name: str) -> dict:
         with self.profile_lock:
             return self._set_profile(name)
@@ -403,6 +427,8 @@ class Camd:
             if name == self.profile and not self.dead:
                 return {"ok": True, "msg": f"already {name}"}
             self._check_calibration_profile(name)
+            if self.balls:  # (nothing is kept for their end: the last one gives the camera back to the board)
+                raise Busy("a reader has the ball stream (sense, balance): stop the reads first")
             if self.recording():  # (#1180: a video too; board, asked by nobody waiting, is kept for the end: a refused ball asker asks again)
                 self.home = "board" if name == "board" else self.home
                 raise Busy("recording: stop it first")

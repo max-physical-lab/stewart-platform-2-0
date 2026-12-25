@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
@@ -99,13 +100,16 @@ class Bench:
 
     def ask(self, what: str, method: str = "GET") -> int:
         url = f"http://127.0.0.1:{self.http.server_address[1]}{what}"
-        with urllib.request.urlopen(urllib.request.Request(url, method=method), timeout=20) as answer:
-            answer.read()
-            return int(answer.status)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, method=method), timeout=20) as answer:
+                answer.read()
+                return int(answer.status)
+        except urllib.error.HTTPError as refused:
+            return refused.code
 
     def at_rest(self) -> bool:
         """Nobody has the ball stream, and the camera is the board's again."""
-        return self.socket.subs == 0 and self.camd.profile == "board" and self.device.now == 1
+        return self.camd.balls == 0 and self.camd.profile == "board" and self.device.now == 1
 
     def close(self) -> None:
         self.over.set()
@@ -154,20 +158,20 @@ def as_on_felix(patch: pytest.MonkeyPatch) -> None:
 def test_who_comes_as_the_last_one_leaves_gets_the_ball_stream(
     bench: Callable[[Device], Bench], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The one leaving has found itself the last, and is about to give the camera back to the board, when the next one subscribes."""
+    """The one leaving has found itself the last, and is giving the camera back to the board, when the next one subscribes."""
     b = bench(Device())
     first, second = b.hub(), b.hub()
     held = first.hold()
     assert first.wait_ready() is None
-    switch, leaving = b.camd.set_profile, threading.Event()
+    opens, leaving = b.camd.open_src, threading.Event()
 
-    def slowly(profile: str) -> object:
-        if profile == "board" and not leaving.is_set():
+    def slowly(profile: str) -> Source:
+        if profile == "board":
             leaving.set()
             time.sleep(0.5)
-        return switch(profile)
+        return opens(profile)
 
-    monkeypatch.setattr(b.camd, "set_profile", slowly)
+    monkeypatch.setattr(b.camd, "open_src", slowly)
     held.release()
     assert leaving.wait(5)
     held = second.hold()
@@ -178,19 +182,50 @@ def test_who_comes_as_the_last_one_leaves_gets_the_ball_stream(
     assert holds_within(b.at_rest) and b.device.most == 1
 
 
-@pytest.mark.parametrize("ask", ["/profile?name=board", "/record?name=c&mode=plate&seconds=1"])
-def test_nothing_asked_of_camd_opens_a_second_camera_or_records_one_that_is_away(
-    bench: Callable[[Device], Bench], ask: str
+@pytest.mark.parametrize(("ask", "code"), [("/profile?name=board", 409), ("/record?name=c&mode=plate&seconds=1", 201)])
+def test_nothing_asked_of_camd_opens_a_second_camera_or_records_one_that_is_away_or_takes_it_from_its_reader(
+    bench: Callable[[Device], Bench], ask: str, code: int
 ) -> None:
     b = bench(Device([True] * (uvc.REOPENS + 1)))
     sensor = b.hub()
     held = sensor.hold()
     assert holds_within(lambda: b.device.fast == 1)
-    assert b.ask(ask, "POST") in (200, 201)
+    assert b.ask(ask, "POST") == code
     assert b.device.fast == uvc.REOPENS + 1 and b.device.most == 1  # (it was answered when the openings were over)
+    assert sensor.wait_ready() is None
+    seen = sensor.frames
+    assert holds_within(lambda: sensor.frames > seen + 100) and b.camd.profile == "ball"
     held.release()
     b.ask("/stop", "POST")
     assert holds_within(b.at_rest) and b.device.most == 1
+
+
+def test_a_film_that_ends_under_the_next_trial_leaves_it_its_camera(bench: Callable[[Device], Bench]) -> None:
+    """#2016: the first trial leaves while its film still runs, and the next one has the camera when the film ends."""
+    b = bench(Device())
+    sensor = b.hub()
+    held = sensor.hold()
+    assert sensor.wait_ready() is None
+    assert b.ask("/record?name=v&mode=video&seconds=60", "POST") == 201
+    held.release()
+    assert holds_within(lambda: b.camd.home == "board")
+    held = sensor.hold()
+    assert sensor.wait_ready() is None
+    assert b.ask("/stop?mode=video", "POST") == 200
+    seen = sensor.frames
+    assert holds_within(lambda: sensor.frames > seen + 100) and sensor.fault is None
+    assert b.camd.profile == "ball" and b.device.fast == 1
+    held.release()
+    assert holds_within(b.at_rest)
+
+
+def test_who_subscribes_to_a_camera_that_does_not_open_is_told_why(bench: Callable[[Device], Bench]) -> None:
+    b = bench(Device(fails_at=2, why="no 1280x960 camera"))
+    for sensor in (b.hub(), b.hub()):  # (the one whose opening failed, and one that comes after)
+        held = sensor.hold()
+        assert "no 1280x960 camera" in (sensor.wait_ready() or "")
+        held.release()
+    assert b.camd.balls == 0 and b.device.openings == 2
 
 
 def test_camd_answers_while_it_opens_again_and_again(bench: Callable[[Device], Bench]) -> None:
