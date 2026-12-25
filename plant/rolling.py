@@ -62,7 +62,8 @@ FS, FK, ONCE, EL = 21, 22, 23, 24
 EASE = EL + 2 * len(GIVES)  # LAB share that eases, 1/s
 SEAM = EASE + 2  # LAB points of the seam, its steepest slope, its half width
 PITS = SEAM + 3  # LAB their number, their half width
-RELIEF = PITS + 2
+FAST = PITS + 2  # LAB share of the friction a fast ball loses, 1/(m/s)
+RELIEF = FAST + 2
 ROW = 5
 
 
@@ -96,7 +97,7 @@ def constants(ball: Ball) -> np.ndarray:
         rng = np.random.default_rng(int(ball.relief_seed))
         k, phase = rng.normal(0.0, 1.0 / ball.relief_len, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
         waves = np.column_stack([k, phase, np.full(WAVES, ball.relief * ball.relief_len * math.sqrt(2.0 / WAVES))])
-    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, ball.ease, 1.0 / ball.ease_s, len(points := seam_points(ball)), ball.seam, ball.seam_w, len(pits := pit_rows(ball)), ball.pits_w, *waves.ravel(), *points.ravel(), *pits.ravel()])
+    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, ball.ease, 1.0 / ball.ease_s, len(points := seam_points(ball)), ball.seam, ball.seam_w, len(pits := pit_rows(ball)), ball.pits_w, 1.0 - ball.roll_fast / ball.roll if ball.roll_fast else 0.0, 1.0 / ball.roll_v, *waves.ravel(), *points.ravel(), *pits.ravel()])
 
 
 def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> None:
@@ -228,7 +229,8 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
         for i in range(GIVE, EASED, 2):
             hits[i], hits[i + 1] = x, y
     N = B[MASS] * abs(grav[0] * R02 + grav[1] * R12 + grav[2] * R22)
-    fx, fy, given = _give(hits, B, N, x, y)
+    slip = 1.0 - B[FAST] * (1.0 - math.exp(-speed * B[FAST + 1]))
+    fx, fy, given = _give(hits, B, N * slip, x, y)
     hx, hy = _hold(hits, B, N, given, x, y, vx, vy, dt)
     fx, fy = fx + hx, fy + hy
     if len(B) > RELIEF:

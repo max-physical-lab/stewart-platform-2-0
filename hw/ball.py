@@ -63,6 +63,8 @@ class Ball:
     ease_s: float = 0.2  # LAB s
     seam: float = 0.0  # LAB steepest slope of the groove along a tennis ball's seam
     seam_w: float = 3e-3  # LAB m: from the groove's middle to there
+    roll_fast: float = 0.0  # LAB m: `roll` of a ball that rolls fast (0: as `roll`)
+    roll_v: float = 0.05  # LAB m/s: over which it goes there
     pits: float = 0.0  # LAB steepest slope of the pits and bumps on a part of the ball
     pits_w: float = 3.5e-3  # LAB m: from a pit's middle to there
     pits_share: float = 0.3  # LAB of the surface
