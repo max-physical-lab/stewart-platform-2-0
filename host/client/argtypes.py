@@ -35,10 +35,6 @@ def floats(n: int | None):
     return lambda text: _list(text, finite, None if n is None else (n,), f"{n} comma-separated numbers")
 
 
-def legs_arg(text: str):
-    return "all" if text == "all" else [int(x) for x in text.split(",")]
-
-
 def ma6(text: str) -> list:
     v = _list(text, int, (1, 6), "6 comma-separated integers, or one (every leg's)")
     return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
@@ -59,7 +55,6 @@ TYPES: dict[str, Any] = {
     "deg6": floats(6),
     "ma6": ma6,
     "xy": floats(2),
-    "legs": legs_arg,
 }
 
 

@@ -23,7 +23,7 @@ import numpy as np
 
 from host.link import calgeom, wire
 from host.emu import geomsim
-from host.calrun import reconcile, zerocheck, zerostate
+from host.calrun import reconcile, zerocheck
 from host.session import machsel
 from control.estimator import HISTORY
 from core import paths
@@ -342,7 +342,7 @@ class Session:
         """Session.open for `spec` as the hub's opening says (host/rules/opening.py; MachineRefused / LinkError: why not). Every hub runs
         the whole-turn continuity gate (#346): the SIM hub's Enable is judged as REAL's, from its own state dir (SP2_STATE_DIR)."""
         emu = spec.kind == "emu"
-        s = cls.open(
+        return cls.open(
             spec,
             o.scale if emu else 1.0,
             log_path=o.log_path,
@@ -356,9 +356,6 @@ class Session:
             continuity=True,
             boot_truth=emu,
         )
-        return zerostate.seed_doubted(
-            s, o.zeros_doubted
-        )  # the eval hook: emulator only (machsel refuses the flag otherwise)
 
     # ---- operator ----
     def status(self):

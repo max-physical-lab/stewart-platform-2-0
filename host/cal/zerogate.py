@@ -1,10 +1,8 @@
-"""The zeros gate, for MOTION only (#1559): a move, a stream, a script or a park is refused while the machine's zeros are doubted, by a real doubt
-(`zeros_unverified`) or an injected one (`zeros_injected`; host/machine/machine.py zeros_refusal). Enable is never gated by the zeros: an enabled
-machine holds where its cranks are, read off the encoders. Every driving verb reaches this through `drive_gate` (the one admission point for motion).
+"""The zeros gate, for MOTION only (#1559): a move, a stream, a script or a park is refused while the machine's zeros are doubted
+(`zeros_unverified`). Enable is never gated by the zeros: an enabled machine holds where its cranks are, read off the encoders. Every driving verb reaches this through `drive_gate` (the one admission point for motion).
 The camera is the authority for the zeros: a trusted still near home writes every leg's fraction from the camera and trusts them in the same commit,
 a still away from home writes whole turns only and proves them (host/calrun/zerocheck.py, host/calrun/rezero.py); no encoder agreement gates either
-write (#1690). Only a real doubt is lifted by a still: an injected one by calrun.zeros.clear alone. The check is asked for from the vision thread —
-from this gate itself on a refusal path only (`kick`, backed off: the motion was already refused, so nothing new can move while the check runs, and
+write (#1690). The check is asked for from the vision thread — from this gate itself on a refusal path only (`kick`, backed off: the motion was already refused, so nothing new can move while the check runs, and
 the check never stops a held machine — it refuses while `on`) — and the still's pose decides whether it trusts
 or only proves; with no camera still the plate IMU can refuse a zero but never trust one (camd down, the dark)."""
 
@@ -18,7 +16,6 @@ import numpy as np
 
 from host.base.fwcfg import const
 from host.base.refused import HOST_STALLED, Reason
-from host.machine.machine import zeros_refusal
 from host.rules.planning import NULL_MOVE
 from host.rules.zeros import (
     RECOVERY_EVIDENCE_MAX_S,
@@ -75,8 +72,8 @@ def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: fl
         if installing and action == "move_home":
             return home_refusal(rate_deg_s, home_cap_deg_s())
         return None
-    why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
-    if installing or m.zeros_injected is not None:
+    why = m.zeros_unverified
+    if installing:
         return why
     kick(live)
     if live.vision is None:

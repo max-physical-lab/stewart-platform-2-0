@@ -66,7 +66,6 @@ def watch_of(
         link=None,
         lost=None,
         zeros_unverified=None,
-        zeros_injected=None,
         motor_supply=lambda: "on" if powered else "off",
     )
     session = SimpleNamespace(

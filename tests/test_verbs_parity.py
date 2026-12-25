@@ -26,7 +26,6 @@ SAMPLE = {
     "deg6": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
     "ma6": ("300", [300] * 6),
     "xy": ("20,-10", [20.0, -10.0]),
-    "legs": ("0,4", [0, 4]),
     "json": (str(Path(__file__).parent / "fixtures" / "routine_params_sample.json"), {"secs": 6.0}),
     "blob": (str(_BLOB), base64.b64encode(_BLOB.read_bytes()).decode()),
 }

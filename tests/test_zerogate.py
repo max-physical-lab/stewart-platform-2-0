@@ -76,7 +76,6 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock, monkeypatc
 
     m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
     m.zeros_unverified = "zeros doubted (test)"
-    m.zeros_injected = None
     m.turns_proven = True
     monkeypatch.setattr(
         m, "status", lambda: Status(np.zeros(6), np.zeros(6), state="off")
@@ -114,7 +113,6 @@ def test_a_refused_drive_while_a_recovery_move_runs_ends_no_proof_and_asks_nothi
 
     m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
     m.zeros_unverified = "zeros doubted (test)"
-    m.zeros_injected = None
     m.turns_proven = True
     monkeypatch.setattr(
         m, "status", lambda: Status(np.zeros(6), np.zeros(6), state="on")
@@ -141,7 +139,6 @@ def test_install_after_admission_finds_the_proof_it_was_admitted_under(clock):
 
     m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
     m.zeros_unverified = "zeros doubted (test)"
-    m.zeros_injected = None
     m.turns_proven = True
     epoch = zeros.turns_epoch(m)
     v = Vision()

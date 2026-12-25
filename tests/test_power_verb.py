@@ -21,7 +21,7 @@ def platform_live(calls):
         drive_power=write,
         power_rules=lambda action, leg=None: None,
         send_power=write,
-        machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
+        machine=SimpleNamespace(zeros_unverified=None),
         host=host_stub(),
     )
     live = live_stub(session=session, hold=lambda: calls.append(("hold",)))
