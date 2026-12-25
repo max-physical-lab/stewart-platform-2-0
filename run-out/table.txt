@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+hold@dwell=0.1 golf    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.8 rmax 60/60 rest 0.1/0.5/1 swing 0.01/0.0 | level off: before 0.23/0.3, at 1.42/2.6, most 1.39/2.6, end 0.37/0.6 | tilt at 10.1/10.9 | pull most 395/547 drag 18>42 gain -0.02>-0.01
+hold@dwell=0.1 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.9 rmax 60/60 rest 0.6/0.8/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 2.06/2.9, most 1.46/2.8, end 0.38/0.6 | tilt at 10.2/11.0 | pull most 374/595 drag 17>39 gain -0.05>-0.04
+hold@dwell=0.3 golf    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.4 rmax 60/60 rest 0.1/0.2/0 swing 0.01/0.0 | level off: before 0.23/0.3, at 0.23/0.3, most 0.52/0.8, end 0.38/0.5 | tilt at 8.8/9.1 | pull most 464/569 drag 13>40 gain -0.01>-0.02
+hold@dwell=0.3 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.4 rmax 60/60 rest 0.6/0.8/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 0.49/0.6, most 0.61/1.1, end 0.37/0.6 | tilt at 9.1/9.5 | pull most 451/716 drag 21>42 gain -0.04>-0.04
+hold@dwell=0.6 golf    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.4 rmax 60/60 rest 0.1/0.2/1 swing 0.01/0.0 | level off: before 0.23/0.3, at 0.23/0.3, most 0.55/0.8, end 0.37/0.5 | tilt at 8.9/9.1 | pull most 464/569 drag 13>41 gain -0.01>-0.02
+hold@dwell=0.6 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.4 rmax 60/60 rest 0.6/0.8/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 0.49/0.6, most 0.61/1.1, end 0.37/0.6 | tilt at 9.1/9.4 | pull most 451/716 drag 21>42 gain -0.04>-0.04
+hold@dwell=1.5 golf    1.0 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.4 rmax 60/60 rest 0.1/0.2/0 swing 0.01/0.0 | level off: before 0.23/0.3, at 0.23/0.3, most 0.52/0.8, end 0.38/0.6 | tilt at 8.9/9.1 | pull most 464/569 drag 13>41 gain -0.01>-0.02
+hold@dwell=1.5 golf    2.1 new  n 30 runs with a hit  0 (0) out  0 never back  0 back 0.4/0.4 rmax 60/60 rest 0.6/0.8/1 swing 0.01/0.0 | level off: before 0.49/0.6, at 0.49/0.6, most 0.60/1.0, end 0.37/0.6 | tilt at 9.1/9.4 | pull most 451/716 drag 21>40 gain -0.04>-0.04
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+gapm           tennis  1.5 new  n 60 runs with a hit  0 (0) out  0 never back  1 back 1.4/1.7 rmax 69/79 rest 4.4/7.3/11 swing 0.00/0.0 | level off: before 0.46/1.6, at 0.46/1.6, most 0.58/1.7, end 0.41/1.1 | tilt at 1.1/6.0 | pull most 447/787 drag 136>134 gain -0.00>0.00
+gap            tennis  1.5 new  n 60 runs with a hit  0 (0) out  0 never back  0 back 0.8/1.2 rmax 71/85 rest 3.8/6.7/8 swing 0.00/0.0 | level off: before 0.46/1.6, at 0.46/1.6, most 0.50/1.6, end 0.33/1.0 | tilt at 1.1/7.1 | pull most 434/787 drag 136>142 gain -0.00>0.01
+tennis  main
+    G1 0/1  | rails 0
+    points 2/6 ok; stuck 3 (40 to 58 mm), late 1 (2.4 s), rocked 0 (0 mm)
+    rest mm (median of each: p50/p90/max) 8.32/48.95/57.95; worst of each 28.15/66.38/73.55; >5 mm 67% >10 mm 50%; plate rms deg 0.97/2.61/2.79, most 2.70/6.53/7.79
+    G1/G2 settle s p50/p90 0.78/2.05, never 3/6, later than 1.5: 4
+tennis  main
+    G1 0/1  | rails 0
+    points 5/6 ok; stuck 0 (0 to 0 mm), late 1 (2.9 s), rocked 0 (0 mm)
+    rest mm (median of each: p50/p90/max) 5.99/8.39/9.30; worst of each 6.98/19.39/29.54; >5 mm 50% >10 mm 0%; plate rms deg 0.54/2.58/4.25, most 1.23/5.76/7.64
+    G1/G2 settle s p50/p90 0.98/2.10, never 0/6, later than 1.5: 1
