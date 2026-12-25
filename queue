@@ -281,3 +281,4 @@ da2-m19 cmd cloud/da2-mut2 da2-m19 export SP2_NO_JOBDESK='cloud session: no jobd
 da2-m20 cmd cloud/da2-mut2 da2-m20 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py ctl1
 da2-m21 cmd cloud/da2-mut2 da2-m21 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python da_mut.py ctl2
 da2-rs cmd direct-ask da2-rs export SP2_NO_JOBDESK='cloud session: no jobdesk'; sh tools/rust-test.sh -p sp2-core && sh tools/rust-test.sh -p sp2-daemon
+t7-jobdesk cmd tests7 t7-jobdesk sh tools/test-one.sh tests/test_jobdesk_rules.py
