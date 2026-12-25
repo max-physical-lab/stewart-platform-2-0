@@ -122,6 +122,10 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+nc_n1 cmd cloud/fw-new nc-new1 for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_realturn_nocam_emu.py > $OUT/r$i.txt 2>&1; echo "$i rc=$?"; grep -E "^FAILED|passed|failed|AssertionError: legs" $OUT/r$i.txt | cut -c1-260; done
+nc_n2 cmd cloud/fw-new nc-new2 for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_realturn_nocam_emu.py > $OUT/r$i.txt 2>&1; echo "$i rc=$?"; grep -E "^FAILED|passed|failed|AssertionError: legs" $OUT/r$i.txt | cut -c1-260; done
+nc_o1 cmd cloud/fw-old nc-old1 for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_realturn_nocam_emu.py > $OUT/r$i.txt 2>&1; echo "$i rc=$?"; grep -E "^FAILED|passed|failed|AssertionError: legs" $OUT/r$i.txt | cut -c1-260; done
+nc_o2 cmd cloud/fw-old nc-old2 for i in 1 2 3 4 5; do sh tools/test-one.sh tests/test_realturn_nocam_emu.py > $OUT/r$i.txt 2>&1; echo "$i rc=$?"; grep -E "^FAILED|passed|failed|AssertionError: legs" $OUT/r$i.txt | cut -c1-260; done
 fwcl-app cmd cloud/fw-clean fwcl-app uv run pytest -q -p no:cacheprovider tests/test_g474c_app.py
 fwcl-scen cmd cloud/fw-clean fwcl-scen uv run pytest -q -p no:cacheprovider tests/test_g474c_scenarios.py
 fwcl-make cmd cloud/fw-clean fwcl-make make -s -C firmware/g474 test
