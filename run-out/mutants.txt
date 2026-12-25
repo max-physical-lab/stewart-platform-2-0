@@ -1,0 +1,45 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+SURVIVED  (none: this line must say SURVIVED)  <- ............ [ 35%]
+........................................................................ [ 70%]
+.............................................................            [100%]
+205 passed in 5.36s
+
+KILLED  too few frames are nobody's  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+KILLED  the failure is kept beside the void  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+KILLED  a passed run is asked too  <- FAILED tests/test_balljudge.py::test_a_run_that_passed_on_too_few_frames_has_passed[30.0]
+KILLED  half as many missing are too many  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera2-None]
+KILLED  twice as many missing are none  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera3-45 of 60 frames]
+KILLED  counted over the whole stretch  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+KILLED  counted from before the stretch  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None]
+KILLED  counted to the program's end  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera5-None]
+KILLED  counted from the program's start  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera4-None]
+KILLED  only the last half second is asked  <- FAILED tests/test_balljudge.py::test_a_contact_after_too_few_frames_is_the_cameras[camera1-the camera gave 34 of 60 frames in the 0.5 s to 8.8 s]
+KILLED  a stretch before the start has frames due  <- FAILED tests/test_balljudge.py::test_a_contact_just_after_the_start_is_not_the_cameras
+KILLED  a mark not kept is not asked of the camera  <- FAILED tests/test_balljudge.py::test_a_point_not_kept_is_the_cameras_only_from_its_order_to_the_next[hole0-True]
+KILLED  only the first missed mark is asked about  <- FAILED tests/test_balljudge.py::test_a_run_that_missed_two_marks_fails_on_the_one_the_camera_saw
+KILLED  the last missed mark speaks  <- FAILED tests/test_balljudge.py::test_only_the_first_levels_ask_the_ball_to_arrive[G1-False]
+KILLED  one thin stretch is enough  <- FAILED tests/test_balljudge.py::test_a_run_that_missed_two_marks_fails_on_the_one_the_camera_saw
+KILLED  the threshold is 12 frames at any rate  <- FAILED tests/test_balljudge.py::test_what_is_missing_is_counted_at_the_cameras_own_rate[hole0-22 of 30 frames]
+KILLED  the meter says 120 frames a second whatever the camera  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  a frame without the ball is none  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  a frame the gate did not take is none  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  a frame without the ball is an untaken sighting  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  the meter hands no frames over  <- FAILED tests/test_trialmeter.py::test_a_ball_test_that_failed_on_too_few_of_the_cameras_frames_is_void
+KILLED  a hole is over one frame time  <- FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps1]
+KILLED  a hole is over two frame times  <- FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps1]
+KILLED  a hole is over six frame times  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  one hole is a beat  <- FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps3]
+KILLED  three holes are a beat  <- FAILED tests/test_uvc.py::test_two_holes_in_the_look_are_enough - assert 0 == 1
+KILLED  the look is half as long  <- FAILED tests/test_uvc.py::test_two_holes_in_the_look_are_enough - assert 0 == 1
+KILLED  the look is a second  <- FAILED tests/test_uvc.py::test_an_even_stream_is_taken_at_once_a_late_frame_in_it_too[gaps3]
+KILLED  the look decodes  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  the board rate is looked at too  <- FAILED tests/test_uvc.py::test_open_source_on_macos_opens_with_none_then_sets_through_uvc
+KILLED  no stream is looked at  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  opened again for ever  <- FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+KILLED  once more than it says  <- FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+KILLED  more openings than a subscriber waits for  <- FAILED tests/test_uvc.py::test_every_reopening_fits_in_a_subscribers_wait - a...
+KILLED  the old stream is not closed first  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  the look is before the exposure is set  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  a reopening is not in the log  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
+KILLED  a beat that stays is not in the log  <- FAILED tests/test_uvc.py::test_a_camera_that_never_gets_even_is_used_as_it_is_and_the_log_says_so
+KILLED  how often it was opened again is not kept  <- FAILED tests/test_uvc.py::test_a_stream_whose_frames_come_in_bunches_is_opened_again_wherever_the_beat_stands[0]
