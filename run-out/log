@@ -1,0 +1,49 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T00:21:13.017+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+   2 s  at home
+  60 s  shaking 1 of 2 done, recorded as legcheck-1225-002120-0
+ 126 s  shaking 2 of 2 done, recorded as legcheck-1225-002120-1
+leg  spring  camera   verdict
+ 0    1.014    -      tight
+ 1    1.011    -      tight
+ 2    1.002    -      tight
+ 3    0.998    -      tight
+ 4    0.988    -      tight
+ 5    0.987    -      tight
+slide by the IMU: 0.02 deg of crank (bar 0.3); gains [0.945, 0.943, 0.934, 0.932, 0.922, 0.922]; swung/asked [[1.0, 1.0, 1.0, 1.0, 1.01, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]]; asked [[0.84, 0.93, 1.0, 0.93, 0.81, 0.7], [0.73, 0.81, 1.0, 0.96, 0.99, 0.78]]
+PASS every leg is tight (without the camera), 128 s
+
+   0 s  at home
+  67 s  shaking 1 of 2 done, recorded as legcheck-1225-002330-0
+ 128 s  shaking 2 of 2 done, recorded as legcheck-1225-002330-1
+leg  spring  camera   verdict
+ 0    1.019    -      tight
+ 1    1.013    -      tight
+ 2    1.008    -      LOOSE (slide)
+ 3    0.992    -      LOOSE (slide)
+ 4    0.987    -      tight
+ 5    0.980    -      tight
+slide by the IMU: 0.34 deg of crank (bar 0.3); gains [0.946, 0.94, 0.935, 0.928, 0.922, 0.917]; swung/asked [[1.0, 1.0, 1.0, 1.0, 1.01, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]]; asked [[0.89, 1.0, 0.85, 0.93, 0.77, 0.35], [0.84, 1.0, 0.97, 0.82, 0.88, 0.79]]
+ 131 s  drives released
+FAIL leg 2 or 3 (drive 3 or 4) is loose: slide 0.34 deg (PRETENDED: a test of the script) (without the camera), 131 s
+
+   1 s  at home
+  67 s  shaking 1 of 2 done, recorded as legcheck-1225-002542-0
+ 133 s  shaking 2 of 2 done, recorded as legcheck-1225-002542-1
+leg  spring  camera   verdict
+ 0    1.010    -      tight
+ 1    1.006    -      tight
+ 2    0.994    -      tight
+ 3    1.101    -      LOOSE (spring)
+ 4    0.985    -      tight
+ 5    0.976    -      tight
+slide by the IMU: 0.01 deg of crank (bar 0.3); gains [0.944, 0.94, 0.934, 1.028, 0.926, 0.918]; swung/asked [[1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]]; asked [[0.84, 0.73, 0.91, 0.7, 1.0, 0.73], [0.85, 0.9, 0.92, 0.74, 1.0, 0.76]]
+ 136 s  drives released
+FAIL leg 3 (drive 4) is loose: spring (PRETENDED: a test of the script) (without the camera), 136 s
+
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+....
+4 passed in 414.42s (0:06:54)
