@@ -26,7 +26,7 @@ def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = readiness_session("on")
-    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
+    live.spec, live.rig_kind = SimpleNamespace(kind="real"), "platform"
     thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
@@ -162,7 +162,7 @@ def test_a_hostile_exception_in_the_frame_loop_does_not_kill_the_session(monkeyp
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = readiness_session("on")
-    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
+    live.spec, live.rig_kind = SimpleNamespace(kind="real"), "platform"
     thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:

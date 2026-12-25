@@ -28,7 +28,7 @@ function refusalWords({ re, action = null, code = null }) {
 // what a mode still needs (hello.readiness missing[].code: host/session/modegate.py CODES)
 const NEEDS = Object.freeze({ power: 'Enable first', zeros: 'Calibrate first', pose: 'Calibrate first',
   busy: 'Still moving', camera: 'Camera offline', planner: 'Starting up', tilt_cap: 'Not set up for this ball',
-  delivery: 'Needs a rebuild', stage_max: 'Turned off on this machine', kind: 'Unknown machine', unreadable: 'Something went wrong' });
+  delivery: 'Needs a rebuild', kind: 'Unknown machine', unreadable: 'Something went wrong' });
 /** The words of the first thing a mode misses; `state` is the machine's power state (gate/powerstate.js): a stopped one is resumed, not enabled. */
 export function needWords(missing, state) {
   const code = missing?.[0]?.code;

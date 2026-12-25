@@ -424,7 +424,7 @@ def path_totals(each: list[dict[str, Any]]) -> dict[str, Any]:
     return {key: spread(key) for key in ("rms_mm", "max_mm", "lag_ms")}
 
 
-BALL_SHORT = (  # (plain `mode --help`; 20 is ladder.S2_BALL_MM, which tests/test_ball_score.py holds it to)
+BALL_SHORT = (  # (plain `mode --help`; 20 is ladder.BALL_MM, which tests/test_ball_score.py holds it to)
     "result.score of a ball trial (mm from the goal, whole trial): held_s = longest stretch within 20 mm, settle_s = s until within it for good, "
     "reach_s = s until first within it, ball_mm = {max, rms}, final_mm = at the last sighting. All fields: `--help --full`."
 )

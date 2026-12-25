@@ -3,14 +3,13 @@
 import pytest
 
 from control.balltests import SECS, program
-from host.safety.ladder import TOP
 from host.served.realmodes import parse
 from host.safety.trialmeter import TRIAL_MAX_S
 
 
 def test_a_mode_request_has_its_limits():
     r = parse({"mode": "balance", "secs": 20.0})
-    assert (r.mode, r.secs, r.scale, r.record, r.base) == ("balance", 20.0, TOP, None, "home")
+    assert (r.mode, r.secs, r.scale, r.record, r.base) == ("balance", 20.0, 1.0, None, "home")
     assert parse({"mode": "balance", "secs": 20.0, "scale": 0.4}).scale == pytest.approx(0.4)
 
 
@@ -20,7 +19,7 @@ def test_a_mode_request_has_its_limits():
         ({"mode": "nope", "secs": 5}, "mode"),
         ({"mode": "balance"}, "secs"),
         ({"mode": "balance", "secs": TRIAL_MAX_S + 1}, "secs"),
-        ({"mode": "balance", "secs": 5, "scale": 1.5}, "ladder allows"),
+        ({"mode": "balance", "secs": 5, "scale": 1.5}, "scale 1.5"),
         ({"mode": "balance", "secs": 5, "record": "a/b"}, "record"),
         ({"mode": "script", "secs": 5, "base": "home"}, None),
         ({"mode": "move", "secs": 5, "base": "plan"}, "base"),

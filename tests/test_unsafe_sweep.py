@@ -76,15 +76,13 @@ async def answer(ws, cmd: dict) -> str:
 )
 def test_no_verb_moves_the_plate_in_an_unsafe_state(make_unsafe):
     async def go():
-        async with emu_server(booted=True) as (c, hub, live):
+        async with emu_server(booted=True, camera="emu") as (c, hub, live):
             a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
             z = float(live.session.ready()[0].home[2])
             cases = commands(z)
-            live.stage_max = (
-                "S1"  # (a balance trial with no camera: else it is refused for the deploy's stage, not for this)
-            )
+            await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             make_unsafe(live)
             moved = {}
             for name, cmd in cases.items():

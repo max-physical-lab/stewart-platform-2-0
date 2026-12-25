@@ -74,7 +74,7 @@ def test_a_balance_refused_at_its_last_checks_leaves_the_move_running_with_no_re
             realmodes.zerogate, "drive_gate", lambda live, installing=False, **k: "doubted" if installing else None
         )
     elif last == "a target":
-        p = realmodes.Plan(realmodes.Request("balance", 20.0, 1.0, None, "home", at=(1.0, 2.0)), "s", 1.0)
+        p = realmodes.Request("balance", 20.0, 1.0, None, "home", at=(1.0, 2.0))
         monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
         monkeypatch.setattr(realmodes, "check_reach", lambda *a: None)  # (the stub plant has no plate)
     else:

@@ -3,9 +3,8 @@
 `report(live, revs)` is hello.readiness and the `{type: readiness}` message (host/served/readypush.py sends it when its content changes; the request's reply adds `to`).
 `snapshot(live)` reads what the rules need off the live session (read-only, and it never raises: a session that is not up is refused everything); `missing(snap, mode)` is the rule table,
 pure, one list per mode. A machine whose kind is unknown (missing, or not emu or real) is refused every mode (`kind`). The real
-machine and its emulator run the rules: idle holds, and nothing refuses it; stream, move and script (the S0 modes) need what every
-motion does; a mode with a ladder stage (host/safety/ladder.py stage_of) also needs its own things and the deploy's `stage_max` to reach
-it, and no stage waits for another's trial (#623).
+machine and its emulator run the rules: idle holds, and nothing refuses it; stream, move and script (modereg RUNS) need what every
+motion does; Balance also needs its own things.
 Every `missing[].code` is a key of CODES.
 """
 
@@ -24,7 +23,6 @@ if TYPE_CHECKING:
     from host.session.modectx import TiltPlant
 from host.base.rigdata import PLATFORM
 from host.cal.calstore import CalStore
-from host.safety.ladder import allowed, scale_ok, stage_of
 from host.rules.zeros import DOUBT, REMEDIES, ZeroTrust, trust_of
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
@@ -42,7 +40,6 @@ CODES = {
     "camera": "no camera, or a stale, dead or slow one",
     "tilt_cap": "motion_space.json has no Balance cone for this ball (npm run space)",
     "planner": "the planner process is not alive or not warm",
-    "stage_max": "past the stage this deploy opens",
     "unreadable": "a file or the session could not be read (the read error is the reason): the rule cannot be judged",
 }
 
@@ -53,19 +50,17 @@ class Missing(TypedDict):
     hint: str | None  # a host.client command line that resolves it (None: none yet)
 
 
-class StageView(TypedDict):
-    """One mode's readiness: ok, its stage, the largest scale it may run at (None when it has no stage or is refused), the tilt cap, and what is missing."""
+class ModeView(TypedDict):
+    """One mode's readiness: ok, the tilt cap (None when it has none or is refused), and what is missing."""
 
     ok: bool
-    stage: str | None
-    scale: float | None
     tiltCapDeg: float | None
     missing: list[Missing]
 
 
 class ZeroFact(TypedDict):
-    """Where the encoders' zero came from: the calibration store's rev it was written at, the writer (host/cal/calstore.py `host_writes`: host:rezero,
-    host:trim, ...) and when (ISO time). The camera's re-zero and the IMU's turn check write through the same record."""
+    """Where the encoders' zero came from: the calibration store's rev it was written at, the writer (host/cal/calstore.py `host_writes`:
+    host:rezero, ...) and when (ISO time). The camera's re-zero and the IMU's turn check write through the same record."""
 
     rev: int
     actor: str
@@ -79,7 +74,7 @@ class Readiness(TypedDict):
     rev: int
     kind: str | None
     rig: str
-    modes: dict[str, StageView]
+    modes: dict[str, ModeView]
     zero: ZeroFact | None
 
 
@@ -135,9 +130,6 @@ class Snapshot:
     busy: bool = False  # a script is running
     camera: str = "none"  # none | idle | opening | live | stale | dead | slow  (idle, opening: a camd camera a ball run opens, host/served/realsensor.py)
     camera_why: str | None = None  # why it is dead, None when it is not
-    stage_max: str | None = (
-        None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
-    )
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built
@@ -179,10 +171,6 @@ def _power_why(snap: Snapshot) -> str:
     )
 
 
-def _rank(stage: str | None) -> int:
-    return 0 if stage is None else int(stage[1:])
-
-
 def _motion_missing(snap: Snapshot, mode: str) -> list[Missing]:
     """What every motion is refused for, whatever its mode."""
     out: list[Missing] = [] if snap.delivery is None else [_missing("delivery", snap.delivery)]
@@ -212,34 +200,22 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     out = _motion_missing(snap, mode)
     if mode in RUNS:
         return out
-    camera_on = snap.camera != "none"
     spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
     if (
-        spec is not None and "camera" in spec.needs and camera_on and snap.camera not in ("live", "idle", "opening")
-    ):  # only a mode that uses it (modereg needs)
+        spec is not None and "camera" in spec.needs and snap.camera not in ("live", "idle", "opening")
+    ):  # only a mode that uses it (modereg needs): Stream never does
         why = f"camera is {snap.camera}" + ("" if snap.camera_why is None else f": {snap.camera_why}")
-        out.append(_missing("camera", why))  # Balance without one is S1; Stream never needs it
+        out.append(_missing("camera", "this hub has no camera" if snap.camera == "none" else why))
     if mode in TILT_MODES and snap.tilt_cap is None:
         out.append(_missing("tilt_cap", snap.tilt_why or None))
     if not snap.planner:
         out.append(_missing("planner"))
-    stage = stage_of(mode, camera_on)
-    if stage is None:
-        return out
-    if snap.stage_max is None:
-        out.append(_missing("stage_max", "no stage is open on this deploy"))
-    elif _rank(stage) > _rank(snap.stage_max):
-        out.append(_missing("stage_max", f"{stage} is past the stage this deploy opens ({snap.stage_max})"))
     return out
 
 
-def _stage_view(snap: Snapshot, mode: str, miss: list[Missing]) -> StageView:
-    stage = stage_of(mode, snap.camera != "none")
-    view: StageView = {"ok": not miss, "stage": stage, "scale": None, "tiltCapDeg": None, "missing": miss}
-    if stage is not None and not miss:
-        view["scale"] = allowed(stage)
-        view["tiltCapDeg"] = snap.tilt_cap
-    return view
+def _mode_view(snap: Snapshot, mode: str) -> ModeView:
+    miss = missing(snap, mode)
+    return {"ok": not miss, "tiltCapDeg": snap.tilt_cap if mode in TILT_MODES and not miss else None, "missing": miss}
 
 
 class SpecLike(Protocol):
@@ -247,10 +223,9 @@ class SpecLike(Protocol):
 
 
 class LiveLike(Protocol):
-    """The served session the readiness reads (host/served/reallive.py RealLive): its spec, its stage cap, its session (None: none up)."""
+    """The served session the readiness reads (host/served/reallive.py RealLive): its spec, its session (None: none up)."""
 
     spec: SpecLike
-    stage_max: str | None
     session: SessionLike | None
 
 
@@ -262,12 +237,7 @@ def snapshot(live: LiveLike) -> Snapshot:
     kind = kind if kind in ("emu", "real") else None
     if kind is None:
         return Snapshot(kind=None)
-    stage_max: str | None = live.stage_max
-    snap = Snapshot(
-        kind=kind,
-        stage_max=stage_max,
-        delivery=delivery_fault(),
-    )
+    snap = Snapshot(kind=kind, delivery=delivery_fault())
     s: SessionLike | None = live.session
     if s is None:
         return snap
@@ -387,26 +357,15 @@ class Revisions:
 
 
 def report(live: LiveLike, revs: Revisions) -> Readiness:
-    """The readiness document of `live`'s machine: every mode's ok, stage, scale, tilt cap and missing list, and the zero's provenance. Its rev is
+    """The readiness document of `live`'s machine: every mode's ok, tilt cap and missing list, and the zero's provenance. Its rev is
     `revs`'s: it moves only when the content does."""
     snap = snapshot(live)
-    modes = {m: _stage_view(snap, m, missing(snap, m)) for m in MODES}
+    modes = {m: _mode_view(snap, m) for m in MODES}
     content = {"kind": snap.kind, "rig": PLATFORM, "modes": modes, "zero": snap.zero}
     return {"rev": revs.stamp(content), "kind": snap.kind, "rig": PLATFORM, "modes": modes, "zero": snap.zero}
 
 
-def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, float | None]:
-    """(stage, scale) a start of `mode` runs at on this machine. ValueError naming EVERY missing item, one line each (nothing
-    changed); a mode with no stage (idle, stream, move, script) runs at (None, None). `msg.scale` (default: the allowance) is checked
-    against the ladder's allowance (ValueError: the allowance, so the page can say it)."""
-    view = _stage_view(snap, mode, missing(snap, mode))
-    if not view["ok"]:
-        raise ValueError(
-            f"mode {mode}: not ready:\n" + "\n".join(f"  {x['code']}: {x['why']}" for x in view["missing"])
-        )
-    if view["stage"] is None:
-        return None, None
-    granted = view["scale"]
-    assert granted is not None  # a stage that is not refused has its scale (_stage_view)
-    scale = scale_ok(msg.get("scale", granted), granted, f"mode {mode}", f" for {view['stage']} now")
-    return view["stage"], scale
+def require(snap: Snapshot, mode: str) -> None:
+    """ValueError naming EVERY item `mode` misses on this machine, one line each (nothing changed); none missing: it may start."""
+    if miss := missing(snap, mode):
+        raise ValueError(f"mode {mode}: not ready:\n" + "\n".join(f"  {x['code']}: {x['why']}" for x in miss))

@@ -122,7 +122,6 @@ REGISTRY: dict[str, str] = {
     "SP2_SERVICE": "the service a server runs as: sim, real or camd; dev when started by hand",
     "SP2_STAGED": "set by tools/stages.py for a job already under a runner, so only one watcher runs",
     "SP2_STAGES_DIR": "tools/stages.py's stage root (default <checkout>/design/out/stages); tests/test_lane.py points it at its tmp dir (#320)",
-    "SP2_STAGE_MAX": "the furthest ladder stage a hub opens, S1 or S2; unset: no stage mode runs (host.server --stage-max)",
     "SP2_STATE_DIR": "the state root, an absolute path (default design/out; felix: ~/sp2-state)",
     "SP2_STEP_CACHE": "root of the STEP-derived caches twin/gearbox.py keeps its spec in (default ~/.cache/sp2-steps)",
     "SP2_STOP_GRACE_S": "seconds sp2-host.sh waits after TERM before it KILLs its service (default 30; inside the plist's ExitTimeOut 60)",
