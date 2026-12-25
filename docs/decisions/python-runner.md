@@ -9,7 +9,7 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 ## 維護分工
 
 下表左欄為標籤中的舊模組名。Rust 檔名以 `rtcore/crates/sp2-daemon/src/` 為起點。
-舊有量測及事件已在遷移完成時對映驗證（清冊在 git 歷史中）；退役路徑由 `tests/test_python_runner_retired.py` 守護。
+舊有量測及事件已在遷移完成時對映驗證（清冊在 git 歷史中）。
 
 | 舊模組 | 現在的責任歸屬 |
 | --- | --- |
@@ -30,15 +30,3 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 
 Python 繼續負責規劃、視覺、操作介面、模擬器與通訊格式。離線研究用執行器另見
 [#1298](https://github.com/max-physical-lab/stewart-platform-2-0/issues/1298)。
-
-## 如何驗證
-
-在新工作樹完成 `npm run bootstrap` 後，從該目錄依序執行下列指令。
-
-```sh
-jobdesk test tests/test_python_runner_retired.py
-```
-
-它檢查舊切換開關、退役路徑和匯入是否重現。舊路徑已移除，仍須追蹤
-[#1561](https://github.com/max-physical-lab/stewart-platform-2-0/issues/1561) 的驗證缺口。
-這些檢查不包含實機驗收。

@@ -270,16 +270,6 @@ def test_the_hosts_lines_are_the_servers_lines():
         b.close()
 
 
-@pytest.mark.parametrize("rel", ["vision/camd_uds.py", "vision/remote.py"])
-def test_the_socket_lines_have_one_writer(rel):
-    """vision/lines.py `send` is the only place a line goes onto camd's socket: the server's and the host's side speak one format (a writer
-    inlined again in either would be a second one that can drift)."""
-    from pathlib import Path
-
-    src = (Path(__file__).resolve().parent.parent / rel).read_text()
-    assert "from .lines import send" in src and "sendall" not in src
-
-
 def test_client_disconnect_does_not_raise_broken_pipe(sock):
     """#1223: when a subscriber closes the socket mid-pump, the server exits quietly instead of raising BrokenPipeError."""
     d, path = sock

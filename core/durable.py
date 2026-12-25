@@ -10,7 +10,7 @@ end would lose the whole stream). They are not whole-document writes, and each k
   - vision/camd.py rows.jsonl: one row per frame, appended;
   - host/cal/calhist.py append_log: an append-only log with a torn-tail repair, an append plus fsync (a rename would rewrite the log per row):
     the calibration history's index, and the Move jobs' journal (host/served/jobs.py, jobs.jsonl).
-tests/test_durable.py scans production code for any rename over a file: none, in this repo, may.
+Nothing else in this repo renames over a file.
 
 stdlib only (plus hwc.ops, which is): the shell tools and the real-machine path both import it."""
 
