@@ -1,0 +1,65 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Installed 2 packages in 1ms
+14024 faults {'g474 B': 7614, 'g474 A': 5493, 'esp B': 487, 'esp A': 430}
+294 test functions in 43 files
+build 7 s
+whole run 49.9 s; 336 results; red without a fault [] slowest [(15.63, '*ut_fuzz'), (7.6128, '*ut_admit'), (3.9509, '*ut_follow_diag'), (3.7746, 'ut_admit.c::a_smooth_pose_in_f32_trips_only_on_tags_a_few_us_apart'), (3.2657, '*ut_prove'), (2.7639, '*ut_dblops'), (2.5312, '*ut_turnpick'), (2.1777, '*ut_powerup'), (2.047, '*ut_canbits'), (2.0074, '*ut_silent'), (1.939, 'ut_admit.c::tag_jitter_alone_does_not_cross_the_limit_up_to_500_us'), (1.5405, '*ut_powerup_legs')]
+1500 faults here, 148 passed by no test
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+*** buffer overflow detected ***: terminated
+fuzz seed 4 tick 46: ON with a leg of no finite target
+fuzz seed 4 tick 83: ON with a leg of no finite target
+fuzz seed 4 tick 83: ON with a leg of no finite target
+fuzz seed 4 tick 242: ON with a leg of no finite target
+fuzz seed 4 tick 242: ON with a leg of no finite target
+fuzz seed 4 tick 242: ON with a leg of no finite target
+fuzz seed 4 tick 242: ON with a leg of no finite target
+fuzz seed 4 tick 242: ON with a leg of no finite target
+malloc(): corrupted top size
+leg 0 worst age 1538.9 ms
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+leg 0 worst age 500.0 ms
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 16 tick 1: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 1: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+fuzz seed 1 tick 2: a leg's position is not finite
+199 faults run, 148 caught, at 453 s
