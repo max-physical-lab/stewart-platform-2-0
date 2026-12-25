@@ -57,7 +57,6 @@ def test_some_balls_are_smooth_some_round_and_some_softer_and_more_uneven_than_t
     assert (
         0.1 < sum(b.steep == 0 for b in balls) / len(balls) < 0.4 and max(b.steep for b in balls) > 1.2 * tennis.steep
     )
-    assert {0.0, 1.0} < {b.prompt for b in balls}
     assert min(b.relief_len for b in balls) < tennis.relief_len < max(b.relief_len for b in balls)
     assert len({b.relief_seed for b in balls}) == len(balls)
     assert all(b.give == b.relief == b.steep == 0 for b in (BALLS["golf"], BALLS["pingpong"]))
@@ -125,7 +124,6 @@ def test_a_ball_named_whole_is_the_same_in_every_run_of_a_study(spec: str):
         ("tennis:steep=-0.01", "steep"),
         ("tennis:steep_len=0", "steep_len"),
         ("tennis:steep_share=1.2", "steep_share"),
-        ("tennis:prompt=1.5", "prompt"),
         ("tennis:draw=1.5", "not a seed"),
         ("tennis:draw=-1", "not a seed"),
         ("golf:draw=1", "nothing of golf was measured"),

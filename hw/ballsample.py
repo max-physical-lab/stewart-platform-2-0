@@ -113,12 +113,6 @@ RANGES: dict[str, Range] = {
         6.1,
         "MEASURED, REAL tennis ball: 4.2 as one length, 2.7 and 6.1 as two (docs/simulation.md); another ball's is ASSUMED to lie between them",
     ),
-    "prompt": Range(
-        -0.5,
-        1.5,
-        "ASSUMED: from a hold that only grows with the time a ball lies (0; a draw below it too) to one that is all there after 0.1 s (1, as MEASURED for "
-        "the REAL tennis ball, docs/simulation.md; a draw above it too)",
-    ),
     "steep_deg": Range(
         -2.0,
         5.0,
@@ -183,7 +177,6 @@ def sample_ball(seed: int) -> Ball:
         relief=math.tan(math.radians(max(0.0, r["relief_deg"]))),
         relief_len=r["relief_mm"] * 1e-3,
         relief_seed=float(seed),
-        prompt=min(1.0, max(0.0, r["prompt"])),
         steep=math.tan(math.radians(max(0.0, r["steep_deg"]))),
         steep_share=r["steep_share"],
     )
@@ -212,8 +205,6 @@ def _bad_rolling(b: Ball) -> list[str]:
     bad: list[str] = []
     if not (b.roll >= 0 and (b.roll_s == 0 or b.roll_s >= b.roll)):
         bad.append(f"rolling resistance: roll {b.roll:g} must be at most the breakaway roll_s {b.roll_s:g}")
-    if not 0 <= b.prompt <= 1:
-        bad.append(f"prompt {b.prompt:g} is a share: 0 to 1")
     if not (b.give >= 0 and b.relief >= 0 and b.steep >= 0):
         bad.append(f"give {b.give:g}, relief {b.relief:g} and steep {b.steep:g} must not be negative")
     if not (b.relief_len > 0 and b.steep_len > 0 and 0 <= b.steep_share <= 1):

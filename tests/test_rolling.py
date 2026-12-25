@@ -1,7 +1,7 @@
 """The ball's breakaway and rolling resistance (plant/rolling.py): a ball laid on the plate stays put under a tilt its kinetic resistance
-alone would not hold, leaves at the breakaway slope, rolls on against the kinetic one; one that stops holds the harder the longer it has
-lain; one that turns back is pulled back at first (its give); its unevenness is a slope that belongs to the ball; and the kernel does it as
-the Python plant does. The plate stays level in the machine; the world's gravity tilts."""
+alone would not hold, leaves at the breakaway slope, rolls on against the kinetic one; one that stops holds its breakaway and no harder
+however long it has lain; one that turns back is pulled back at first (its give); its unevenness is a slope that belongs to the ball; and
+the kernel does it as the Python plant does. The plate stays level in the machine; the world's gravity tilts."""
 
 import math
 from dataclasses import replace
@@ -19,9 +19,8 @@ from tests.helpers import bits
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
 BALL = BALLS["tennis"]
-# a hold that grows, alone; its numbers are the tests' own, not the bench ball's
-STIFF = replace(BALL, name="stiff", give=0.0, relief=0.0, roll=6e-4, roll_s=4.2e-3, prompt=0.0)
-PROMPT = replace(STIFF, name="prompt", prompt=1.0)
+# alone, without give or relief; its numbers are the tests' own, not the bench ball's
+STIFF = replace(BALL, name="stiff", give=0.0, relief=0.0, roll=6e-4, roll_s=4.2e-3)
 ROUND = replace(BALL, name="round", relief=0.0)
 HOLDS = math.degrees(math.atan(STIFF.breakaway / STIFF.radius))
 ROLLS = math.degrees(math.atan(STIFF.roll / STIFF.radius))
@@ -96,33 +95,19 @@ def test_a_rolling_ball_is_resisted_by_the_kinetic_slope(deg, v0):
     assert (b - a) / 0.3 == pytest.approx(want, rel=0.03)
 
 
-@pytest.mark.parametrize("ball", [STIFF, PROMPT])
-def test_a_ball_that_turns_back_does_not_stay_where_it_turned(ball):
+def test_a_ball_that_turns_back_does_not_stay_where_it_turned():
     """REAL, hunting about its target on 12-24 (c to f): of 128 stops 124 went on within 0.1 s, the plate leaning 2 to 4 deg."""
-    p = held(ball)
+    p = held()
     tilt(p, 2.5)
     p.place_ball((0, 0), 0.0, (-40.0, 0, 0))
     turned = next(x for x in (along(p, 0.01) for _ in range(60)) if x[1] >= 0)[0]
     assert along(p, 0.3)[0] - turned > 3.0
 
 
-@pytest.mark.parametrize("lain,holds,leaves", [(0.3, 2.1, 2.9), (5.0, 3.8, 4.7)])
-def test_a_ball_that_stopped_holds_the_harder_the_longer_it_has_lain(lain, holds, leaves):
-    for deg, stays in ((holds, True), (leaves, False)):
-        p = held()
-        tilt(p, 0.0)
-        p.place_ball((0, 0), 0.0, (30.0, 0, 0))
-        while p.hits[AGE] < lain:
-            p.advance(p.t + 0.01)
-        x0 = along(p, 0.0)[0]
-        lean(p, deg)
-        assert (along(p, 0.3)[0] - x0 < 0.1) is stays, deg
-
-
 @pytest.mark.parametrize("lain", [0.15, 2.0])
-def test_the_hold_of_a_prompt_ball_does_not_grow(lain):
+def test_the_hold_does_not_grow_with_how_long_it_has_lain(lain):
     for deg, stays in ((HOLDS - 0.4, True), (HOLDS + 0.4, False)):
-        p = held(PROMPT)
+        p = held()
         p.place_ball((0, 0), 0.0, (30.0, 0, 0))
         while p.hits[AGE] < lain:
             p.advance(p.t + 0.01)
