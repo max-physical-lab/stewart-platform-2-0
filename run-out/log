@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F......                                                              [100%]
+=================================== FAILURES ===================================
+_ test_the_host_decodes_the_trim_drops_and_whether_the_engine_drives_without_it _
+
+    def test_the_host_decodes_the_trim_drops_and_whether_the_engine_drives_without_it():
+        """#1995: the drop count and the no-trim flag, the last fields both codecs hold to."""
+        t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"])), GOLDEN["fields"]
+>       assert (t.trim_drops, t.trim_without) == (f["trim_drops"], bool(f["trim_without"])) == (2, True)
+E       assert (2567055467, True) == (2, True)
+E         
+E         At index 0 diff: 2567055467 != 2
+E         Use -v to get more diff
+
+tests/test_rtclient_telemetry_golden.py:114: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rtclient_telemetry_golden.py::test_the_host_decodes_the_trim_drops_and_whether_the_engine_drives_without_it
+1 failed, 10 passed in 0.92s
