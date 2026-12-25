@@ -1,0 +1,562 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-e33f83",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798235004,
+ "parts": [
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 812,
+   "rc": 0,
+   "red": [],
+   "s": 35.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[again]": [
+     14.79
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[lost]": [
+     7.84
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[reach]": [
+     7.29
+    ]
+   }
+  },
+  {
+   "all": "c130f2a4bb975a8f",
+   "file": "tests/test_vision_detect.py",
+   "part": true,
+   "peak": 433,
+   "rc": 0,
+   "red": [],
+   "s": 52.2,
+   "shared": {
+    "rig_json": 0.2
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_vision_detect.py::test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade[bright]": [
+     0.51,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_a_ball_hardly_brighter_than_the_ceiling_is_tracked_through_a_lamps_reflection": [
+     0.6,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[20.0]": [
+     0.22,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[21.34]": [
+     0.25,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_a_detector_expecting_a_tennis_ball_finds_any_balls_size[33.5]": [
+     0.42,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-21.34]": [
+     15.84,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_a_smeared_ball_is_read_in_the_middle_of_its_smear[20.0-33.5]": [
+     26.13,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_a_spot_of_the_room_is_left_out_and_only_that_spot": [
+     0.12,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a thing 2.5 times as strong outside it]": [
+     0.31,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]": [
+     0.3,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_no_ball_is_no_detection_even_with_glare_and_markers": [
+     0.06,
+     "rig_json"
+    ],
+    "tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline": [
+     5.72,
+     "rig_json"
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 860,
+   "rc": 0,
+   "red": [],
+   "s": 59.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[hurried]": [
+     54.71
+    ]
+   }
+  },
+  {
+   "all": "990f7b8561de7c9a",
+   "file": "tests/test_camd_lazy.py",
+   "peak": 341,
+   "rc": 0,
+   "red": [],
+   "s": 9.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camd_lazy.py::test_a_camd_that_reads_at_the_cameras_full_rate_while_idle_is_caught": [
+     2.51
+    ],
+    "tests/test_camd_lazy.py::test_a_consumer_that_does_not_watch_leaves_detection_at_the_idle_rate": [
+     0.51
+    ],
+    "tests/test_camd_lazy.py::test_a_stream_tap_gets_every_frame_decoded": [
+     0.18
+    ],
+    "tests/test_camd_lazy.py::test_a_video_frame_nobody_wants_is_not_decoded_and_a_wanted_one_is_bit_equal_to_the_plain_read": [
+     0.06
+    ],
+    "tests/test_camd_lazy.py::test_an_emulated_machine_takes_the_cameras_full_rate_for_live_only_and_no_slip_verdict": [
+     0.0
+    ],
+    "tests/test_camd_lazy.py::test_idle_the_head_detects_at_the_idle_rate_and_decodes_only_the_frames_that_are_due": [
+     2.5
+    ],
+    "tests/test_camd_lazy.py::test_the_full_rate_is_asked_for_by_live_a_tap_power_or_a_pose_that_is_wanted": [
+     0.21
+    ],
+    "tests/test_camd_lazy.py::test_the_http_face_keeps_one_connection_for_many_requests": [
+     0.51
+    ],
+    "tests/test_camd_lazy.py::test_the_hub_client_reuses_one_connection_and_redoes_one_camd_closed_while_idle": [
+     0.05
+    ],
+    "tests/test_camd_lazy.py::test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it": [
+     0.04
+    ]
+   }
+  },
+  {
+   "all": "62619108d60d9c6c",
+   "file": "tests/test_real_hub_routes.py",
+   "peak": 844,
+   "rc": 0,
+   "red": [],
+   "s": 17.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_hub_routes.py::test_the_real_hub_predicts_in_a_low_child": [
+     14.62
+    ]
+   }
+  },
+  {
+   "all": "a4b112332cdbbe3d",
+   "file": "tests/test_enable_proof_emu.py",
+   "peak": 595,
+   "rc": 0,
+   "red": [],
+   "s": 35.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_enable_proof_emu.py::test_a_leg_that_comes_up_with_one_phase_is_enabled_again_and_the_machine_is_on": [
+     10.51
+    ],
+    "tests/test_enable_proof_emu.py::test_a_leg_that_never_comes_up_right_ends_the_enable_in_a_fault_that_names_it": [
+     12.63
+    ],
+    "tests/test_enable_proof_emu.py::test_a_sound_machine_moves_by_the_stroke_and_comes_back": [
+     9.44
+    ],
+    "tests/test_enable_proof_emu.py::test_the_words_say_how_far_the_plate_goes": [
+     0.05
+    ]
+   }
+  },
+  {
+   "all": "dbb859dc666c9f14",
+   "file": "tests/test_hold_finish_thread.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_hold_finish_thread.py::test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_the_holds_own_thread": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "f34c0d1b3122ae38",
+   "file": "tests/test_camera_lost.py",
+   "peak": 320,
+   "rc": 0,
+   "red": [],
+   "s": 4.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_camera_lost.py::test_a_broken_subscription_leaves_the_next_one_no_frame_and_no_spot": [
+     0.04
+    ],
+    "tests/test_camera_lost.py::test_a_camd_that_goes_before_a_frame_time_after_time_is_in_the_log_once_and_each_asker_is_told": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_is_dead_not_opening": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[False]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_breaks_before_its_first_frame_says_why_at_once[True]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[False]": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_is_gone_says_why_at_each_try[True]": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[False]": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once[True]": [
+     0.03
+    ],
+    "tests/test_camera_lost.py::test_a_frame_starts_the_loops_next_pass_and_a_camera_that_broke_does_not_keep_it_turning": [
+     0.45
+    ],
+    "tests/test_camera_lost.py::test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_pass": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_held_camera_that_breaks_during_the_ticks_read_is_whole_for_the_next_run": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run": [
+     0.02
+    ],
+    "tests/test_camera_lost.py::test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_a_new_one": [
+     0.26
+    ],
+    "tests/test_camera_lost.py::test_a_silent_camera_ends_its_trial_within_the_life_of_the_filters_estimate": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[False]": [
+     0.06
+    ],
+    "tests/test_camera_lost.py::test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_camera[True]": [
+     0.05
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but0-True]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but1-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but2-True]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but3-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but4-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_only_a_trial_stopped_for_its_lost_camera_ends_for_it[but5-False]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera": [
+     0.05
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped0-late0-dropped]": [
+     0.01
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped1-late1-late]": [
+     0.0
+    ],
+    "tests/test_camera_lost.py::test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_before_the_camera[dropped2-late2-the camera stopped: gone]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "73ffb7b863593534",
+   "file": "tests/test_host_server.py",
+   "peak": 346,
+   "rc": 0,
+   "red": [],
+   "s": 3.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_host_server.py::test_every_page_is_stamped_with_the_build_the_host_answers_and_is_never_taken_from_a_cache": [
+     0.5
+    ],
+    "tests/test_host_server.py::test_every_request_is_guarded_the_pages_files_and_runs_too": [
+     0.02
+    ],
+    "tests/test_host_server.py::test_pages_files_are_gzipped_and_decode_to_the_file_itself": [
+     0.08
+    ]
+   }
+  },
+  {
+   "all": "a0c5531f575e5945",
+   "file": "tests/test_envvars.py",
+   "peak": 241,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_envvars.py::test_entries_are_names_with_one_line_meanings": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_every_registered_name_is_used": [
+     0.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_every_used_name_is_registered": [
+     0.16,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_scan_sees_the_tree": [
+     0.18,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_envvars.py::test_selected_by_is_what_is_scanned": [
+     0.05,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "d69407d229bb7239",
+   "file": "tests/test_emu_relabel.py",
+   "peak": 210,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_relabel.py::test_bytes_with_no_status_pass_unchanged_and_a_waiting_relabel_waits_for_the_next[turns0]": [
+     0.0
+    ],
+    "tests/test_emu_relabel.py::test_bytes_with_no_status_pass_unchanged_and_a_waiting_relabel_waits_for_the_next[turns1]": [
+     0.05
+    ],
+    "tests/test_emu_relabel.py::test_the_first_status_has_the_leg_moved_whole_turns_and_every_other_byte_is_as_it_came": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "ba025a5bb48582e3",
+   "file": "tests/test_machsel_rig.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_rig.py::test_crank_rig_is_refused_by_name_at_start": [
+     0.0
+    ],
+    "tests/test_machsel_rig.py::test_platform_is_the_default_and_only_named_rig": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "4f906a99438274d9",
+   "file": "tests/control_ghost_power_off.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_off.test.mjs::1 built with the first hello power off, the ghost is not shown until the power comes on": [
+     0.36
+    ]
+   }
+  },
+  {
+   "all": "a2aacd4c32c67f79",
+   "file": "tests/look_kit_locks.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 1.2,
+   "skipped": [],
+   "tests": {
+    "tests/look_kit_locks.test.mjs::1 a locked tile in a paused dock is dimmed by the kit (the paused rule never lights it), an unlocked one is lit": [
+     0.02
+    ],
+    "tests/look_kit_locks.test.mjs::10 Move: no ancestor of a locked action dims it again (one dim, the kit one)": [
+     0.02
+    ],
+    "tests/look_kit_locks.test.mjs::11 reduced motion: the tile transform and transition are none, the hover included, in the prefers-reduced-motion block": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::12 every :disabled selector left in web/look is on the allow-list with its reason (a new one is reviewed here)": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::13 the palette: the highlighted row is accent and accent ink on hover; another row takes the kit hover tint": [
+     0.03
+    ],
+    "tests/look_kit_locks.test.mjs::14 no palette row rule keys on focus: a row is never focused (tabindex -1, its mousedown is prevented)": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::15 a legbars label is painted in the panel muted ink, the meter value and track are not": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::16 a drives meter label is painted in the panel muted ink, the meter value is not": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::2 a locked tile gets no hover scale; an open one does": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::3 a locked pitcher \u2715 gets no hover colour; an open one takes the bad ink": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::4 a locked console option shows the default cursor; an open one the pointer": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::5 the dock note is ink when the dock is inert (Move); the muted ink otherwise": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::6 the \u2715 keeps its 18 px on the phone: the kit phone rule (40 px for every window button) gives way to the page min-height 0": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::7 the phone rule leaves the action tiles their 44 px": [
+     0
+    ],
+    "tests/look_kit_locks.test.mjs::8 the pitcher rows: a 9ch label column (the longest caption, distance, is 8 characters), an 8ch value column, and the label font": [
+     0.01
+    ],
+    "tests/look_kit_locks.test.mjs::9 a launch row with its hidden label has no caption column: minmax(0, 1fr) 8ch": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "1171b848a22de13c",
+   "file": "tests/control_ask_hub.test.mjs",
+   "peak": 108,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_ask_hub.test.mjs::1 by default a question goes to the hub that served the page (a relative URL), a POST as JSON": [
+     0
+    ],
+    "tests/control_ask_hub.test.mjs::2 once the page names its line's hub, every question follows it at the next ask, a switch back included": [
+     0
+    ],
+    "tests/control_ask_hub.test.mjs::3 start.js hands the line's origin to ask before the page asks anything (shared/ does not import control/)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "915d677e41beffd4",
+   "file": "tests/control_link.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_link.test.mjs::1 silence while the session runs drops the line and dials anew; before the hello or paused, silence is expected": [
+     0
+    ],
+    "tests/control_link.test.mjs::2 a line that never was up says there is no host; one that was says it is reconnecting, on every failed redial": [
+     0
+    ],
+    "tests/control_link.test.mjs::3 a line lost hands on the frames it had sent before it reports it; a handler that throws costs one message": [
+     0.01
+    ],
+    "tests/control_link.test.mjs::4 the host's messages reach their handlers (hidden tab: as they come); send is refused while down, JSON while up": [
+     0
+    ],
+    "tests/control_link.test.mjs::5 a recording's end and its write reach their handlers, once each": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "f4f06b5a97f41f57",
+   "file": "tests/control_gate_table.test.mjs",
+   "peak": 73,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_gate_table.test.mjs::1 every host row and state gives the host\u2019s refusal in the host\u2019s order": [
+     0.01
+    ],
+    "tests/control_gate_table.test.mjs::10 the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::11 drift: gate.js reads only the row fields the host publishes (hello.verbs)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::12 a stop is the row's stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::13 every row declares a power need the host publishes; a row with none locks, never opens (#236)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::2 a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::3 the platform stream and script require power on": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::4 an unknown state need is locked, never open (fail closed), and the oracle says the same": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::5 the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::6 Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::7 A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::8 power: Enable is the power's own (any state), Release is taken paused": [
+     0
+    ],
+    "tests/control_gate_table.test.mjs::9 mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses": [
+     0
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
