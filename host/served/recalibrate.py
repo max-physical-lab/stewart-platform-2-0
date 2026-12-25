@@ -9,7 +9,8 @@
 
 `look` and `home` repeat until a look near home trusts the zeros (ROUNDS). It uses the same steps the single verbs do, all of them the one piece of
 work its command was admitted as (host/safety/certify.py Work), so any Stop, and the end of the bench hold it was asked for under, ends it where the
-machine stands. While it runs, `refusal` keeps every other driving verb out; Release and Motor off end it and go through. Every end is a `result` {ok, code, at, why}: `code` is one of CODES (what a page words), `why` the detail."""
+machine stands. While it runs, `refusal` keeps every other driving verb out; Release and Motor off end it and go through. Every end is a `result` {ok, code, at, why, slid}: `code` is one of CODES (what a page words), `why` the detail, `slid` the legs whose
+zeros it had to turn back by themselves (host/calrun/slipguard.py slid; empty unless done)."""
 
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import Unanswered
 from host.base.refused import CAL_LATE, PASSING as PASSING_CODES, Refused
 from host.cal import zerogate
-from host.calrun import consistency
+from host.calrun import consistency, slipguard
 from host.contract import verbs
 from host.link import stopnote
 from host.rules import zeros
@@ -78,6 +79,14 @@ def lets_go(msg: dict) -> bool:
     return key in (("power", "release"), ("fw", "settle")) or (key == ("power", "motor") and msg.get("state") == "off")
 
 
+def _slid_tail(slid: dict[int, float]) -> str:
+    """The done result's word on a leg that had turned on its motor: the zeros are right again, and what let it turn is not."""
+    return "".join(
+        f"; motor {leg + 1} (leg {leg}) had slipped {abs(deg):.1f}°: something between its motor and its crank is loose"
+        for leg, deg in slid.items()
+    )
+
+
 class _End(Exception):
     def __init__(self, code: str, why: str):
         super().__init__(why)
@@ -103,6 +112,7 @@ class Recalibrate:
         self._held_back = ""  # why the last move home did not start
         self._level_note = ""  # why the level step measured nothing (empty: it stored, or has not run)
         self._level_deg: list[float] | None = None  # the stored level (deg), for the done result's why
+        self._found: Any = None  # the zeros it began from (rad)
 
     @property
     def busy(self) -> bool:
@@ -154,6 +164,7 @@ class Recalibrate:
             self._by = leasing.by(live, page)
             self._held_back = ""
             self._level_note, self._level_deg = "", None
+            self._found = np.array(live.session.calib.zero, float)
             work.page, work.start = None, False  # (the hub's own: no page's leaving ends it, and no `mode idle`)
             self._page, self._issuer, self._work, self._session = page, issuer, work, live.session
         try:
@@ -163,10 +174,12 @@ class Recalibrate:
             raise
 
     def _run(self) -> None:
+        slid: dict[int, float] = {}
         try:
             with self.live.under(self._work):
                 self._recover()
-            code, why = "done", CODES["done"] + self._level_tail()
+            slid = slipguard.slid(self._found, self._session.calib.zero)
+            code, why = "done", CODES["done"] + self._level_tail() + _slid_tail(slid)
         except _End as e:
             code, why = e.code, str(e)
         except Exception as e:  # noqa: BLE001 a refusal or a bug on the way: the job's result, never the session's end
@@ -174,7 +187,13 @@ class Recalibrate:
         if code != "done" and isinstance(self._session.host.mode, realmove.Go):
             cut(self._session.host, f"recalibrate: {code}: {why}")
             self.live.hold()
-        self.result = {"ok": code == "done", "code": code, "at": time.time(), "why": why}
+        self.result = {
+            "ok": code == "done",
+            "code": code,
+            "at": time.time(),
+            "why": why,
+            "slid": {str(i): d for i, d in slid.items()},
+        }
         self.live.jobs.calibration(self.result, self._by)
         self.step, self.running = None, False
         jsonlog.event(

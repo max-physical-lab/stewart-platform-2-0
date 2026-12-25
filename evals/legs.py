@@ -5,7 +5,7 @@ A leg that comes loose turns against its motor. Its encoder is on the motor and 
 A still of the plate at rest (`cal vision-measure`, which turns no motor) says how far each crank is from its motor's reading.
 
 Every still is kept with the run it belongs to, and one that cannot tell says so (`judged`). A round ends at a leg LOOSE_DEG off, and at one that slid
-SLID_DEG since the round began: 12-25, leg index 2 slid on with each run, 1 deg by the eighth and 7 by the fourteenth, and nothing said so. Less is a
+slipguard.SLID_DEG since the round began: 12-25, leg index 2 slid on with each run, 1 deg by the eighth and 7 by the fourteenth, and nothing said so. Less is a
 record."""
 
 from __future__ import annotations
@@ -26,10 +26,9 @@ from host.client.api import Client
 # deg of crank: such a leg has come loose, or lost its zero. The gross fault an alarm is for, over one tooth of its belt (4.5, host/rules/zeros.py
 # TOOTH_CRANK_DEG).
 LOOSE_DEG = 5.0
-# deg of crank a leg may turn on its motor in one round. Between two stills of one round with the plate in the same place, sound legs read 0.6 apart at
-# the most (1972 pairs of REAL's, 12-14 to 12-25; 0.3 in 99 of 100). With the plate farther apart than SAME_POSE that was up to 3.1: such a pair says nothing.
-SLID_DEG = 1.0
-SAME_POSE = 0.2  # of the calibration box's half width: 8 mm, 3 deg of tilt
+# of the calibration box's half width: 8 mm, 3 deg of tilt. Two stills with the plate farther apart than this say nothing of a leg that slid (host/calrun/
+# slipguard.py SLID_DEG): sound legs read up to 3.1 deg apart there.
+SAME_POSE = 0.2
 WAIT_S = 20.0  # s: a still takes 0.6 to 4, its judging 2, and the hub's own zero check may have the camera first
 POLL_S = 0.1  # s from one question whether it is done to the next
 
@@ -98,7 +97,7 @@ def loose(now: Look, before: Sequence[Look] = ()) -> str | None:
         f"leg index {i} (motor ID {i + 1}) "
         + ("" if first is None else f"slid {slid[i]:.1f}° in this round and ")
         + f"stands {abs(off[i]):.1f}° off its motor"
-        for i in np.flatnonzero((np.abs(off) >= LOOSE_DEG) | (slid > SLID_DEG))
+        for i in np.flatnonzero((np.abs(off) >= LOOSE_DEG) | (slid > slipguard.SLID_DEG))
     ]
     if not legs:
         return None

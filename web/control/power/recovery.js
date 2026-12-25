@@ -27,6 +27,9 @@ export function failureOf(f) {
   return Object.hasOwn(ENDED, result.code) ? ENDED[result.code] : FAILED;
 }
 
+/** What the last calibration found of the legs that had turned on their motors, a sentence each: it put them right, and only a hand can tighten them. */
+export const slidOf = (f) => Object.entries(job(f)?.result?.slid ?? {}).map(([leg, deg]) => `Leg ${leg} had slipped ${Math.abs(deg).toFixed(1)}°: tighten it`);
+
 const alarmOf = (name, legs) => {
   const row = rowOf(name);
   return row?.alarm ? { text: withLegs(row.alarm, legs), fix: row.out === 'calibrate', dismiss: row.out === 'dismiss' } : null;
