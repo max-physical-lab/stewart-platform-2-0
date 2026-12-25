@@ -1,0 +1,357 @@
+{
+ "shown": [
+  {
+   "at": 17.075,
+   "move": "× ⤡ POSE CONTROL Press Go to move HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance x y z roll pitch yaw Rest 5 % Go",
+   "said": [
+    "No throw reaches the plate",
+    "ready"
+   ],
+   "heard": [],
+   "id": false
+  },
+  {
+   "at": 17.16,
+   "move": "× ⤡ POSE CONTROL Press Go to move HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance x y z roll pitch yaw Rest 5 % Planning… Planning",
+   "said": [
+    "No throw reaches the plate",
+    "ready"
+   ],
+   "heard": [],
+   "id": false
+  },
+  {
+   "at": 17.314,
+   "move": "× ⤡ POSE CONTROL Press Go to move HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance x y z roll pitch yaw Rest 5 % Planning… Planning",
+   "said": [
+    "No throw reaches the plate",
+    "ready"
+   ],
+   "heard": [
+    "Go: Planning…"
+   ],
+   "id": false
+  },
+  {
+   "at": 17.473,
+   "move": "× ⤡ POSE CONTROL Press Go to move HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance x y z roll pitch yaw Rest 5 % Planning… Planning 0 %",
+   "said": [
+    "No throw reaches the plate",
+    "ready"
+   ],
+   "heard": [
+    "Go: Planning…"
+   ],
+   "id": false
+  },
+  {
+   "at": 20.109,
+   "move": " POSE CONTROL Press Go to move HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance Not connected x y z roll pitch yaw Rest 5 % Planning… Planning 100 %",
+   "said": [
+    "Reconnecting…",
+    "Not connected"
+   ],
+   "heard": [
+    "Go: Planning…"
+   ],
+   "id": false
+  },
+  {
+   "at": 25.399,
+   "move": "SE CONTROL Press Go to move HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance Not possible now x y z roll pitch yaw Rest 5 % Planning… Planning 100 %",
+   "said": [
+    "Reconnecting…",
+    "Not possible now"
+   ],
+   "heard": [
+    "Go: Planning…"
+   ],
+   "id": false
+  },
+  {
+   "at": 32.286,
+   "move": "× ⤡ POSE CONTROL HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance Resume first Pick a mode to move",
+   "said": [
+    "Stopped"
+   ],
+   "heard": [],
+   "id": false
+  },
+  {
+   "at": 33.226,
+   "move": "× ⤡ POSE CONTROL HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance Resume first Pick a mode to move",
+   "said": [
+    "Stopped"
+   ],
+   "heard": [
+    "Go refused"
+   ],
+   "id": false
+  },
+  {
+   "at": 33.388,
+   "move": "× ⤡ POSE CONTROL HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance Resume first Pick a mode to move",
+   "said": [
+    "No throw reaches the plate",
+    "Stopped"
+   ],
+   "heard": [
+    "Go refused"
+   ],
+   "id": false
+  },
+  {
+   "at": 38.272,
+   "move": "× ⤡ POSE CONTROL HOLD Idle STREAMING Stream POSITION Move Script AUTO Balance Turned off on this machine Pick a mode to move",
+   "said": [
+    "No throw reaches the plate",
+    "ready"
+   ],
+   "heard": [
+    "Go refused"
+   ],
+   "id": false
+  }
+ ],
+ "sent": [
+  {
+   "at": 1.812,
+   "open": "/ws?progress=1&role=gui"
+  },
+  {
+   "at": 6.176,
+   "type": "fan",
+   "action": "get"
+  },
+  {
+   "at": 6.176,
+   "type": "light",
+   "action": "get"
+  },
+  {
+   "at": 6.176,
+   "type": "ranges"
+  },
+  {
+   "at": 6.176,
+   "type": "runs",
+   "action": "list"
+  },
+  {
+   "at": 8.011,
+   "type": "sim",
+   "action": "preview"
+  },
+  {
+   "at": 10.405,
+   "type": "ranges"
+  },
+  {
+   "at": 10.413,
+   "type": "ranges"
+  },
+  {
+   "at": 10.421,
+   "type": "ranges"
+  },
+  {
+   "at": 10.427,
+   "type": "ranges"
+  },
+  {
+   "at": 10.435,
+   "type": "ranges"
+  },
+  {
+   "at": 12.076,
+   "type": "ranges"
+  },
+  {
+   "at": 12.085,
+   "type": "ranges"
+  },
+  {
+   "at": 12.093,
+   "type": "ranges"
+  },
+  {
+   "at": 12.099,
+   "type": "ranges"
+  },
+  {
+   "at": 12.112,
+   "type": "ranges"
+  },
+  {
+   "at": 12.12,
+   "type": "ranges"
+  },
+  {
+   "at": 12.127,
+   "type": "ranges"
+  },
+  {
+   "at": 12.139,
+   "type": "ranges"
+  },
+  {
+   "at": 12.143,
+   "type": "ranges"
+  },
+  {
+   "at": 12.147,
+   "type": "ranges"
+  },
+  {
+   "at": 13.753,
+   "type": "ranges"
+  },
+  {
+   "at": 13.768,
+   "type": "ranges"
+  },
+  {
+   "at": 13.779,
+   "type": "ranges"
+  },
+  {
+   "at": 13.791,
+   "type": "ranges"
+  },
+  {
+   "at": 13.797,
+   "type": "ranges"
+  },
+  {
+   "at": 17.154,
+   "type": "move",
+   "target": [
+    0,
+    0,
+    42.55,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": 17.465,
+   "type": "claim"
+  },
+  {
+   "at": 19.177,
+   "type": "claim"
+  },
+  {
+   "at": 20.225,
+   "open": "/ws?progress=1&role=gui"
+  },
+  {
+   "at": 21.228,
+   "open": "/ws?progress=1&role=gui"
+  },
+  {
+   "at": 22.231,
+   "open": "/ws?progress=1&role=gui"
+  },
+  {
+   "at": 23.231,
+   "open": "/ws?progress=1&role=gui"
+  },
+  {
+   "at": 24.238,
+   "open": "/ws?progress=1&role=gui"
+  },
+  {
+   "at": 25.246,
+   "open": "/ws?progress=1&role=gui"
+  },
+  {
+   "at": 31.338,
+   "type": "fan",
+   "action": "get"
+  },
+  {
+   "at": 31.338,
+   "type": "light",
+   "action": "get"
+  },
+  {
+   "at": 31.338,
+   "type": "runs",
+   "action": "list"
+  },
+  {
+   "at": 32.293,
+   "type": "sim",
+   "action": "preview"
+  }
+ ],
+ "got": [
+  {
+   "at": 4.937,
+   "type": "hello"
+  },
+  {
+   "at": 8.229,
+   "type": "refused",
+   "message": "preview: the emulator runs without its camera, so it has no ball (--camera-fd)"
+  },
+  {
+   "at": 31.337,
+   "type": "hello"
+  },
+  {
+   "at": 32.305,
+   "type": "refused",
+   "message": "preview: the emulator runs without its camera, so it has no ball (--camera-fd)"
+  }
+ ],
+ "errors": [],
+ "sliders": {
+  "win": "win-target",
+  "sliders": [
+   {
+    "tag": "INPUT",
+    "name": "x",
+    "value": "-0.12"
+   },
+   {
+    "tag": "INPUT",
+    "name": "y",
+    "value": "0.25"
+   },
+   {
+    "tag": "INPUT",
+    "name": "z",
+    "value": "0.05"
+   },
+   {
+    "tag": "INPUT",
+    "name": "roll",
+    "value": "-0.1"
+   },
+   {
+    "tag": "INPUT",
+    "name": "pitch",
+    "value": "0.11"
+   },
+   {
+    "tag": "INPUT",
+    "name": "yaw",
+    "value": "-0.11"
+   },
+   {
+    "tag": "INPUT",
+    "name": "follow",
+    "value": "731"
+   },
+   {
+    "tag": "INPUT",
+    "name": "speed",
+    "value": "60"
+   }
+  ]
+ },
+ "end_text": "SIM\nnot running\nREAL\nnot running\n⤡\nMACHINE\nholding\nL0\nL1\nL2\nL3\nL4\nL5\nEnable\nRelease\nE-stop\nPark\nMotor off\n\n×\n⤢\nPITCHER\nping-pong\ngolf\ntennis\n×\npreset…\ndrop 0.1 m\ndrop 1 m\ndrop 5 m\ndrop 20 m\nterminal speed\nlob\nflat throw\nsmash\ndrops ≤ 1 m\ndrops ≤ 20 m\nthrows\nBalance's drops\n🎲\nBalance verified\nheight\n1.00 m\ndistance\n0 mm\nfrom rest\nspeed\nelevation\ntime\napex\nrelease –\nflight –\nimpact –\n–\nThrow\nFlick\nPush\nPlace\n\nNo throw reaches the plate\n\n×\n⤡\nPOSE CONTROL\nHOLD\nIdle\nSTREAMING\nStream\nPOSITION\nMove\nScript\nAUTO\nBalance\n\nTurned off on this machine\n\nPick a mode to move\n\n×\nDISTURB\nDRAG\nROTATE\nHIT\nMORE\n×\n⤢\nPose\nCranks\nfrom home · mm, °\ntarget\nactual\n\n▦\nComponents\nEMU\nStewart 2.0\nemulated machine\nt 11.8 s\nDRIVER\nnobody\nTIME\nPause\n1.0×\nmax 0.59×\nTOOL\nDrag\nDisturb\nready\nGhost\nView ▾\n⌘K\nTOP\nFRONT\nRIGHT\nBACK\nLEFT\nBOTTOM\nx\ny\nz\n⌂\nGo refused\nTurned off on this machineNot possible now"
+}
