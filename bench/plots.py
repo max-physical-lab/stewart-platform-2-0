@@ -1,5 +1,5 @@
 """學術格式圖表（~/files/desktop-misc/學術圖表格式規範.md）的共用工具：TAB、fig_ax、finish。
-單一 axes、固定物理版面、英文 + LaTeX 單位；evals/plots.py 的圖都經這裡出。"""
+單一 axes、固定物理版面、英文 + LaTeX 單位。"""
 
 from __future__ import annotations
 

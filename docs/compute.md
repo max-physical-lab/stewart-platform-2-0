@@ -5,7 +5,7 @@
 ## 分工
 
 - **兩台 Mac 各有一個佇列：`jobdesk`**（獨立 repo `max-physical-lab/jobdesk`，`~/project/max-physical-lab/jobdesk`；2026-12-12 取代本 repo 的槽位 lane、記憶體看門狗、`where.sh`、`labctl.py`）。放行看 CPU 與記憶體，記憶體不足時暫停最新工作的整棵行程樹、有空間再繼續，每件工作記下實際耗時與佔用。看兩台：`jobdesk board`（在跑什麼、為何跑、等什麼）。
-- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出、balance 蒙地卡羅）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定，主機目前是否收件看 `jobdesk board`；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
+- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定，主機目前是否收件看 `jobdesk board`；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
 - RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試不在預設層（pyproject addopts 排除，#507），只在計時 lane 跑：`jobdesk timing <檔>`（`.jobdesk.toml` 的 `[task.timing]` 宣告任務，限 Mac 量測、不用租用 Linux 節點，內部經 `tools/rtf.sh` 判）；伺服器指令永遠本機。
 
 ## `tools/lane.sh`
@@ -68,10 +68,6 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 ## 雲端
 
 租用運算只走 jobdesk 的雲端節點（AWS eu-north-1，`jobdesk node list`；花費規則在 jobdesk）。舊的 AWS Batch 路徑（`tools/cloud*.py`、`deploy/cloud/`）已於 #1011 退役，東京殘留 stack 見 #1010。
-
-## 分片：`evals.montecarlo --shard i/k`（`space/shard.py`）
-
-`evals.montecarlo --shard i/k`（0 ≤ i < k）只做工作清單的第 i、i+k、i+2k… 個試驗（試驗先抽完再分，k 個分片＝整個 run），寫 `montecarlo.i-of-k.json`（不畫圖、不寫 Markdown）。**合併步驟目前沒有對應工具**，分片結果要自己合。
 
 ## RTF／計時量測
 

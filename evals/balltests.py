@@ -74,6 +74,8 @@ MACHINE = {
     ),
 }
 VOIDS_MAX = 3  # void runs in one level: the camera, not the law, is what has to be looked at
+LEVEL = 1.5  # deg: a simulated run's hidden level error, each of roll and pitch within ±
+LATENCY_MS, NOISE_PX = (10.0, 40.0), (0.2, 1.0)  # the range of a simulated run's camera
 
 Verdict = dict[str, Any]
 Runs = Callable[[str, list[int], int], Iterable[Verdict]]  # (test, seeds, attempt) -> a verdict a seed, in order

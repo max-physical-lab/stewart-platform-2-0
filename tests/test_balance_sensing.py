@@ -1,4 +1,9 @@
-"""Camera model, sightline and Kalman filter (hw/camera.py, the sensor module, estimator.py)."""
+"""Camera model, sightline and Kalman filter (hw/camera.py, the sensor module, estimator.py), and how well the host knows the ball open loop (`check`).
+
+`check`: the plate wobbles under a ball let go off center; the host streams those poses and runs the sensor and estimator
+(host/session/simtrial.py), reading frames with its belief of the plate pose (host/session/host.py pose_at). Against the truth:
+frame: each frame's position against where the ball was at its exposure; estimate: the filter's position and velocity for now;
+latest: the newest frame taken as now (no latency compensation)."""
 
 import numpy as np
 import pytest
@@ -8,9 +13,48 @@ from control.estimator import BallKF, KFSpec
 from host.session.simtrial import Trial
 from kin.crank import pose_rotation
 from plant.plant import Plant
-from evals.sensing import check
-from hw.camera import CameraSpec
+from hw.camera import CameraSpec, ball_stream
 from plant.sensor import Sensor
+
+
+SETTLE = 0.4  # s before errors count (the filter's first frames)
+
+
+def wobble(amp_deg: float = 1.5):
+    def policy(t: float, _est: dict) -> np.ndarray:
+        return np.array([0, 0, 0, amp_deg * np.sin(2 * np.pi * 1.0 * t), amp_deg * np.sin(2 * np.pi * 0.8 * t + 1), 0])
+
+    return policy
+
+
+def check(ball: str = "golf", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None) -> dict:
+    p = Plant(ball)
+    camera = ball_stream() if camera is None else camera
+    trial = Trial(p, wobble(), camera=camera, seed=seed)
+    t0 = p.t  # the run's start: the machine's boot has taken plant time
+    p.place_ball((20, -10))
+    log = trial.run(duration)
+    keep = log["t"] > t0 + SETTLE
+    frames = [f for f in log["frames"] if f.t > t0 + SETTLE]
+    seen = [f for f in frames if f.xy is not None]
+    meas = np.array([f.xy - f.truth for f in seen])
+    est = (log["est_pos"] - log["pos"])[keep]
+    vel = (log["est_vel"] - log["vel"])[keep]
+    # the newest frame at each logged instant, taken as the present
+    ready = np.array([f.ready for f in seen])
+    latest = []
+    for t, truth in zip(log["t"][keep], log["pos"][keep], strict=True):
+        i = np.searchsorted(ready, t, side="right") - 1
+        if i >= 0:
+            latest.append(seen[i].xy - truth)
+    rms = lambda a: np.sqrt(np.mean(np.asarray(a) ** 2, axis=0)).tolist()
+    return {
+        "seen": len(seen) / max(1, len(frames)),
+        "frame_rms": rms(meas),
+        "est_rms": rms(est),
+        "vel_rms": rms(vel),
+        "latest_rms": rms(latest),
+    }
 
 
 @pytest.fixture(scope="module")
