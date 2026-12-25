@@ -1,0 +1,688 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-42a383",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234887,
+ "parts": [
+  {
+   "all": "87b99520528d5661",
+   "file": "tests/test_balance_plant.py",
+   "part": true,
+   "peak": 589,
+   "rc": 0,
+   "red": [],
+   "s": 29.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_plant.py::test_ball_bounces_near_its_restitution[pingpong]": [
+     0.88
+    ],
+    "tests/test_balance_plant.py::test_ball_rolls_at_the_analytic_rate[golf]": [
+     8.8
+    ],
+    "tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[golf]": [
+     2.66
+    ],
+    "tests/test_balance_plant.py::test_ball_stays_at_rest_on_the_level_plate[pingpong]": [
+     6.11
+    ],
+    "tests/test_balance_plant.py::test_plant_moves_as_the_rigid_model[fast]": [
+     8.74
+    ]
+   }
+  },
+  {
+   "all": "355a856efeb92f5d",
+   "file": "tests/test_espota.py",
+   "peak": 628,
+   "rc": 0,
+   "red": [],
+   "s": 29.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_espota.py::test_a_buffer_that_never_drains_fails_the_update_instead_of_waiting_forever": [
+     0.06
+    ],
+    "tests/test_espota.py::test_a_data_line_is_one_line_body": [
+     0.0
+    ],
+    "tests/test_espota.py::test_a_link_lost_mid_update_comes_back_and_the_update_goes_on_from_the_last_k": [
+     0.5
+    ],
+    "tests/test_espota.py::test_a_lost_line_is_sent_again_from_the_last_k": [
+     0.5
+    ],
+    "tests/test_espota.py::test_an_image_that_does_not_come_up_is_not_confirmed": [
+     0.5
+    ],
+    "tests/test_espota.py::test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream": [
+     21.97
+    ],
+    "tests/test_espota.py::test_many_lost_lines_far_apart_do_not_end_the_update_while_the_esp_keeps_advancing": [
+     0.53
+    ],
+    "tests/test_espota.py::test_nothing_is_sent_while_the_esp_writes_a_sector": [
+     0.5
+    ],
+    "tests/test_espota.py::test_rtmachine_carries_the_update_through_the_daemon_and_logs_it": [
+     0.5
+    ],
+    "tests/test_espota.py::test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update": [
+     0.52
+    ],
+    "tests/test_espota.py::test_the_whole_image_arrives_in_order_and_the_new_image_is_confirmed": [
+     0.5
+    ],
+    "tests/test_espota.py::test_what_is_not_an_esp_image_is_refused_before_anything_is_sent": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "9839d75a2b25177e",
+   "file": "tests/test_rtcore_contract.py",
+   "peak": 286,
+   "rc": 0,
+   "red": [],
+   "s": 12.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rtcore_contract.py::test_a_cached_daemon_for_the_key_is_used_and_not_marked": [
+     0.09
+    ],
+    "tests/test_rtcore_contract.py::test_a_cached_daemon_with_no_stamp_is_stale_and_still_runs": [
+     0.45
+    ],
+    "tests/test_rtcore_contract.py::test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key[firmware/g474/core/fw_cfg.h]": [
+     0.19
+    ],
+    "tests/test_rtcore_contract.py::test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key[rust-toolchain.toml]": [
+     0.17
+    ],
+    "tests/test_rtcore_contract.py::test_a_failed_lookup_is_asked_again_and_not_kept": [
+     0.2
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_stamped_for_another_key_is_stale_with_the_fix_and_is_not_refused": [
+     0.58
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_stamped_with_head_is_current": [
+     0.48
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_the_cache_lacks_names_the_miss": [
+     0.57
+    ],
+    "tests/test_rtcore_contract.py::test_a_local_build_with_no_stamp_is_stale_and_its_key_is_unknown": [
+     0.42
+    ],
+    "tests/test_rtcore_contract.py::test_a_lookup_that_runs_and_fails_names_its_cause": [
+     0.01
+    ],
+    "tests/test_rtcore_contract.py::test_a_missing_daemon_has_no_digest_and_a_checkout_outside_git_has_no_sha": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_a_real_start_asks_the_daemon_afresh_while_the_status_keeps_the_hubs_start_record": [
+     0.24
+    ],
+    "tests/test_rtcore_contract.py::test_a_refusal_names_a_failed_lookup": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_a_refusal_with_no_local_build_names_the_cache_miss": [
+     0.21
+    ],
+    "tests/test_rtcore_contract.py::test_a_session_launch_in_a_test_run_builds_a_missing_daemon": [
+     0.7
+    ],
+    "tests/test_rtcore_contract.py::test_a_session_launch_in_a_test_run_takes_a_current_daemon_as_resolved": [
+     0.45
+    ],
+    "tests/test_rtcore_contract.py::test_a_stamp_names_its_bytes_so_a_binary_replaced_after_its_build_has_no_key": [
+     0.31
+    ],
+    "tests/test_rtcore_contract.py::test_an_absent_hubs_status_reads_the_record_resolved_at_start_and_spawns_nothing": [
+     0.32
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_named_for_head_with_no_stamp_is_stale_by_rule_one": [
+     0.25
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_stamped_for_another_key_is_stale_and_names_both_keys": [
+     0.24
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_stamped_with_head_is_current_whatever_its_name": [
+     0.25
+    ],
+    "tests/test_rtcore_contract.py::test_an_env_daemon_with_no_head_key_is_stale_and_names_why": [
+     0.01
+    ],
+    "tests/test_rtcore_contract.py::test_an_uncommitted_change_to_an_input_file_is_refused_like_one_in_rtcore": [
+     0.13
+    ],
+    "tests/test_rtcore_contract.py::test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it": [
+     0.18
+    ],
+    "tests/test_rtcore_contract.py::test_daemon_bin_falls_back_to_the_local_build_and_names_the_cache_miss": [
+     0.48
+    ],
+    "tests/test_rtcore_contract.py::test_daemon_bin_falls_through_when_the_lookup_has_no_script": [
+     0.01
+    ],
+    "tests/test_rtcore_contract.py::test_each_hub_carries_the_runner_it_reports": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_the_build_script_reads_only_listed_files": [
+     0.04
+    ],
+    "tests/test_rtcore_contract.py::test_explicit_daemon_bin_wins_over_the_cache": [
+     0.09
+    ],
+    "tests/test_rtcore_contract.py::test_no_cached_daemon_leaves_no_daemon_for_the_refusal": [
+     0.07
+    ],
+    "tests/test_rtcore_contract.py::test_runner_names_the_cached_daemon_key": [
+     0.07
+    ],
+    "tests/test_rtcore_contract.py::test_runner_says_missing_when_the_named_daemon_is_not_there": [
+     0.04
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head": [
+     0.32
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_is_rebuilt_when_the_stamp_names_another_key": [
+     0.74
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_named_by_env_must_be_current_too": [
+     0.26
+    ],
+    "tests/test_rtcore_contract.py::test_the_e2e_daemon_of_a_dirty_rtcore_tree_is_refused_not_guessed": [
+     0.37
+    ],
+    "tests/test_rtcore_contract.py::test_the_launch_record_carries_the_sha_the_key_and_the_bytes_digest": [
+     0.3
+    ],
+    "tests/test_rtcore_contract.py::test_the_rtcore_workflow_runs_the_one_rust_gate_script": [
+     0.0
+    ],
+    "tests/test_rtcore_contract.py::test_the_status_reports_the_daemon_a_machine_launched_with": [
+     0.46
+    ],
+    "tests/test_rtcore_contract.py::test_the_status_reports_the_sha_and_key_a_machine_launched_for_after_head_moves": [
+     0.31
+    ]
+   }
+  },
+  {
+   "all": "25dc6979f40483cf",
+   "file": "tests/test_real_stop_batch.py",
+   "peak": 271,
+   "rc": 0,
+   "red": [],
+   "s": 6.1,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_batch.py::test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts": [
+     1.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound": [
+     1.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_power_stop_behind_a_script_stop_runs_too": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_refusal_of_a_power_stop_is_said_to_every_page_that_sent_one": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_script_stop_behind_a_power_stop_runs_too": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold": [
+     0.25
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_commanded_while_a_call_runs_waits_for_it_and_both_run": [
+     0.21
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once": [
+     0.02
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_that_lands_while_a_stop_of_its_kind_runs_gets_a_call_of_its_own": [
+     0.31
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_the_inbox_drops_at_its_cap_is_answered_once_by_its_own_call": [
+     0.01
+    ],
+    "tests/test_real_stop_batch.py::test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on": [
+     0.0
+    ],
+    "tests/test_real_stop_batch.py::test_a_submit_racing_a_returning_loop_never_runs_a_second_loop_beside_the_first": [
+     0.4
+    ]
+   }
+  },
+  {
+   "all": "3a634df57f2304ab",
+   "file": "tests/test_emucam.py",
+   "peak": 796,
+   "rc": 0,
+   "red": [],
+   "s": 20.4,
+   "shared": {
+    "rows": 17.67
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emucam.py::test_frames_at_the_cameras_rate": [
+     0.0,
+     "rows"
+    ],
+    "tests/test_emucam.py::test_pixels_back_project_to_the_true_ball": [
+     0.01,
+     "rows"
+    ],
+    "tests/test_emucam.py::test_ready_is_the_latency_after_the_exposure": [
+     0.03,
+     "rows"
+    ]
+   }
+  },
+  {
+   "all": "7cdbb0a84a89f136",
+   "file": "tests/test_pathlimits.py",
+   "peak": 322,
+   "rc": 0,
+   "red": [],
+   "s": 4.0,
+   "shared": {
+    "bench": 1.81
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_pathlimits.py::test_a_lap_at_a_bound_uses_all_of_it_and_a_quicker_one_more": [
+     0.11,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_our_own_bounds_end_a_circle_before_the_machine_does": [
+     0.1,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives": [
+     0.15,
+     "bench"
+    ],
+    "tests/test_pathlimits.py::test_the_fastest_crank_of_a_balance_is_the_daemons": [
+     0.04
+    ],
+    "tests/test_pathlimits.py::test_the_tilt_rate_that_ends_a_circle_is_the_one_the_law_keeps_to_at_its_tilt": [
+     0.1,
+     "bench"
+    ]
+   }
+  },
+  {
+   "all": "6007d47671ee6ab5",
+   "file": "tests/test_realbuild_notready.py",
+   "peak": 253,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realbuild_notready.py::test_a_device_not_ready_is_served_absent_and_its_port_let_go": [
+     0.25
+    ],
+    "tests/test_realbuild_notready.py::test_another_refusal_still_raises": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "ada6b13fd462d24d",
+   "file": "tests/test_balance_stamp.py",
+   "peak": 217,
+   "rc": 0,
+   "red": [],
+   "s": 1.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_stamp.py::test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it": [
+     0.04
+    ],
+    "tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it": [
+     0.17
+    ]
+   }
+  },
+  {
+   "all": "d3cbddbfa7d180c7",
+   "file": "tests/test_ident_extrinsics.py",
+   "part": true,
+   "peak": 742,
+   "rc": 0,
+   "red": [],
+   "s": 54.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[0-1.0-0.5]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[1-3.0-1.0]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_a_rim_camera_is_found_from_a_jig_on_the_plate[2-5.0-2.0]": [
+     0.01
+    ],
+    "tests/test_ident_extrinsics.py::test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_poses[0-3.0-1.0-0.005]": [
+     50.06
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[1-3.0-1.0-0.005-pp1]": [
+     1.47
+    ]
+   }
+  },
+  {
+   "all": "3d9d4b2562197b54",
+   "file": "tests/replay_compare.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/replay_compare.test.mjs::1 ?vs= is the second run, a plain name; anything else is no comparison": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::2 B is sampled at the time shown: linear between its samples, held at both ends, nested rows too": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::3 the statistics differ as B less A; a run too slow for a delay has no difference": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::4 a run whose stat failed has no difference, on either side": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::5 two runs of one command root are the same command; different roots warn; a sim run has no identity to compare": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::6 B is read and checked: a read failure or an unplayable file is reported, not played": [
+     0
+    ],
+    "tests/replay_compare.test.mjs::7 without an injected reader, B is read through the one HTTP wrapper (fetch.js), so its refusal is quoted the host way": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "290d84310b2b8bd2",
+   "file": "tests/test_stop_trim_freeze_writes.py",
+   "peak": 294,
+   "rc": 0,
+   "red": [],
+   "s": 3.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_trim_freeze_writes.py::test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_hold_that_is_not_a_stop_leaves_the_freeze_as_it_is": [
+     0.16
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[False-False]": [
+     0.01
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[False-True]": [
+     0.04
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[True-False]": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_start_leaves_the_freeze_as_it_was[True-True]": [
+     0.0
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held": [
+     0.58
+    ],
+    "tests/test_stop_trim_freeze_writes.py::test_an_adopt_hold_does_not_freeze_an_unfrozen_trim": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "205373584fcf15d4",
+   "file": "tests/control_pose_extent.test.mjs",
+   "peak": 123,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_extent.test.mjs::1 a hello whose reach lacks an axis keeps the last reach: no throw, and the ranges box stays finite": [
+     0.02
+    ],
+    "tests/control_pose_extent.test.mjs::2 a complete reach after a partial one moves the box": [
+     0.01
+    ],
+    "tests/control_pose_extent.test.mjs::3 a first hello with a partial, null-entry or NaN-end reach constructs without throwing": [
+     0.02
+    ],
+    "tests/control_pose_extent.test.mjs::4 a usable reach after an unusable first one moves the box": [
+     0.01
+    ],
+    "tests/control_pose_extent.test.mjs::5 a changed home with a usable reach moves the box; the same home with a partial one keeps the last reach": [
+     0.01
+    ],
+    "tests/control_pose_extent.test.mjs::6 a home that moves before any usable reach rebuilds the zero-width track: no throw, the box stays finite": [
+     0.01
+    ],
+    "tests/control_pose_extent.test.mjs::7 boot without a usable reach says so on the panel, and a usable reach clears it": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "7cfa0d4827be696e",
+   "file": "tests/test_strict_cache.py",
+   "peak": 227,
+   "rc": 0,
+   "red": [],
+   "s": 1.7,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.33
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_strict_cache.py::test_a_failing_file_under_a_listed_directory_fails_that_directory_again": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_a_file_edited_during_the_run_is_not_stored": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_a_listed_directory_is_keyed_by_every_file_under_it": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_a_package_init_on_the_way_is_part_of_the_key": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_a_pass_is_kept_until_something_it_reads_changes": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_a_pass_unused_for_long_is_dropped_and_a_used_one_is_kept": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_a_path_whose_closure_cannot_be_read_is_never_stored": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[.basedpyright/baseline.json]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[.python-version]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[pyproject.toml]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[source/closure.py]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[tools/strict_cache.py]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[tools/strict_gate.py]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[typings/x.pyi]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_input_outside_the_closure_checks_every_path[uv.lock]": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_an_unrelated_edit_checks_nothing_else": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_another_checkout_on_this_machine_finds_the_pass": [
+     0.01,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_check_types_checks_only_the_stale_paths_and_stores_only_passes": [
+     0.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_the_cache_is_not_inside_the_checkout": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_the_checker_version_checks_every_path": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_strict_cache.py::test_the_import_graph_is_read_fresh": [
+     0.0,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "52c26f04e77826a7",
+   "file": "tests/control_camera_panel.test.mjs",
+   "peak": 112,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_camera_panel.test.mjs::1 a real machine shows the camera stream and builds no model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::2 the sim and the emulator show the model view": [
+     0.01
+    ],
+    "tests/control_camera_panel.test.mjs::3 the real stream is held only while the panel is open and on screen": [
+     0
+    ],
+    "tests/control_camera_panel.test.mjs::4 a line moved to another machine shows that machine's picture, and the old stream is freed at once": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b157896fb2c31582",
+   "file": "tests/control_pose_hosts.test.mjs",
+   "peak": 95,
+   "rc": 0,
+   "red": [],
+   "s": 5.7,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_hosts.test.mjs::1 no answer from the host: said, and nothing decided": [
+     0.02
+    ],
+    "tests/control_pose_hosts.test.mjs::2 a dragged plate (follow): its standing at once; Stream sends none of its poses (the drag does), set() leads": [
+     0.01
+    ],
+    "tests/control_pose_hosts.test.mjs::3 a reconnect alone (home) already forgets: the next question walks from pose 0, not an old answer": [
+     0.01
+    ],
+    "tests/control_pose_hosts.test.mjs::4 the walls reply is read as whose the target was when they were asked (askedHosts), not whose it is now": [
+     0
+    ],
+    "tests/control_pose_hosts.test.mjs::5 a pose the host refused: neither the target nor pending when it comes again (follow or set)": [
+     0
+    ],
+    "tests/control_pose_hosts.test.mjs::6 a sure target refused after a host's own: back to it, streamed again (the host was sent the refused one)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "16e86c7e6fb3fc63",
+   "file": "tests/control_ranges_ask.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 5.5,
+   "skipped": [],
+   "tests": {
+    "tests/control_ranges_ask.test.mjs::1 an unpaused ask in a slider mode on a live link sends the ranges of the pose and box": [
+     0
+    ],
+    "tests/control_ranges_ask.test.mjs::2 a paused ask is not sent: it is marked, and Resume takes it once": [
+     0
+    ],
+    "tests/control_ranges_ask.test.mjs::3 nothing is asked outside a slider mode, on a dead link, or without the ranges verb": [
+     0
+    ],
+    "tests/control_ranges_ask.test.mjs::4 a ranges ask refused by the host reaches the refusal handler": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "a9ee4d26511a41d6",
+   "file": "tests/test_follow_diag_record.py",
+   "peak": 557,
+   "rc": 0,
+   "red": [],
+   "s": 72.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_follow_diag_record.py::test_every_register_read_at_a_follow_fault_is_in_the_link_log": [
+     10.64
+    ],
+    "tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released and configured]": [
+     28.83
+    ],
+    "tests/test_follow_diag_record.py::test_the_second_fault_has_its_row_too[released]": [
+     30.06
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
