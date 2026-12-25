@@ -183,7 +183,7 @@ static bool drives_running(const fw_t *f) {
 static bool power_clear(fw_t *f, double now, fw_state s, unsigned tripped) {
     if (s == FW_FAULT && !f->trip_only) {
         snprintf(f->err, sizeof f->err, "clear: not only stall trips (%s): Release, then Enable", f->fault);
-        return false;
+        return true;
     }
     f->clear_to = s == FW_FAULT && drives_running(f) ? FW_STOPPED : FW_OFF;
     f->trip_only = true; /* from off: only these trips are left */
