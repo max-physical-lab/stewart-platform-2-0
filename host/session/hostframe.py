@@ -123,7 +123,7 @@ def block(
         # what the host did to the frame it sends in (#627: a stuck SIM was not judgeable after the fact, these counters were nowhere): the trim
         # now (crank rad, sent = q - trim; null: the machine's own frame) and the holds it re-aimed after a loss
         "trim": None if h.trim is None else known(h.trim),
-        "trimDropped": h.trim_dropped,  # how many times the trim was dropped (#1995: on the served machine, the daemon's count)
+        "trimDropped": h.trim_dropped,  # how many times the trim was dropped (the daemon's count, #1995)
         "resynced": h.resynced,
         "unposed": h.unposed,  # camera frames whose plate pose no tick told (host/session/modes.py Balance)
     }

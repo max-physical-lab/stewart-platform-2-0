@@ -78,8 +78,6 @@ pub struct TelemetrySnapshot {
     /// How many times the engine dropped its trim since it was made (`ControlEngine::trim_drops`, #1995): a count nothing takes
     /// back, not a freeze at the dropped value either, so the host learns of every drop the daemon makes.
     pub trim_drops: u64,
-    /// Whether the engine now drives with no trim at all while one is owed (`ControlEngine::drives_without_trim`, #1995), as 0/1.
-    pub trim_without: u64,
 }
 
 pub const TELEMETRY_BYTES: usize = 8
@@ -107,7 +105,6 @@ pub const TELEMETRY_BYTES: usize = 8
     + 8
     + 8
     + 4
-    + 8
     + 8;
 
 #[cfg(test)]
@@ -153,7 +150,6 @@ impl TelemetrySnapshot {
             aim_age_ms: 0.0,
             fw: 0,
             trim_drops: 0,
-            trim_without: 0,
         }
     }
 }
@@ -232,7 +228,6 @@ impl TelemetrySnapshot {
         write_f64(&mut buf, &mut at, self.aim_age_ms);
         write_u32(&mut buf, &mut at, self.fw);
         write_u64(&mut buf, &mut at, self.trim_drops);
-        write_u64(&mut buf, &mut at, self.trim_without);
         buf
     }
 
@@ -317,7 +312,6 @@ impl TelemetrySnapshot {
         let aim_age_ms = read_f64(buf, &mut at);
         let fw = read_u32(buf, &mut at);
         let trim_drops = read_u64(buf, &mut at);
-        let trim_without = read_u64(buf, &mut at);
         Some(Self {
             t_s,
             state,
@@ -357,7 +351,6 @@ impl TelemetrySnapshot {
             aim_age_ms,
             fw,
             trim_drops,
-            trim_without,
         })
     }
 }

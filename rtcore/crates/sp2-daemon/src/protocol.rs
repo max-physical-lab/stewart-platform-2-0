@@ -46,7 +46,7 @@ pub use framing::{FrameReader, write_ipc_frame};
 /// plate is following (`aim_age_ms`), which every tape tick ends with too.
 /// 17 (#1860): the telemetry ends with the firmware id the board's latest STATUS reports (`fw`), after `aim_age_ms`.
 /// 18 (#2042): a path comes in pieces (`load_trajectory`'s `first` and `of`), and `start_trajectory` names the path it starts.
-/// 19 (#1995): the telemetry ends with the trim drops (`trim_drops`) and whether the engine drives without its trim (`trim_without`), after `fw`.
+/// 19 (#1995): the telemetry ends with the trim drops (`trim_drops`), after `fw`.
 pub const PROTOCOL: &str = "sp2.rt/19";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;

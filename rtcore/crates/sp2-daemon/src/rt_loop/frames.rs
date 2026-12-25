@@ -95,7 +95,6 @@ pub(super) fn telemetry(
         aim_age_ms: out.aim_age_s * 1e3,
         fw: status.map_or(0, |s| s.fw),
         trim_drops: engine.trim_drops(),
-        trim_without: u64::from(engine.drives_without_trim()),
     }
 }
 
@@ -154,19 +153,15 @@ mod tests {
         assert!(none.0.is_nan() && none.1.is_nan());
     }
 
-    /// The telemetry carries the trim drops and whether the engine drives without its trim (#1995): the host learns of a drop
-    /// the daemon made, and whether it is now driving with no trim at all (a freeze at the dropped value is not that).
+    /// The host learns of a trim the daemon dropped from its count alone (#1995).
     #[test]
-    fn a_ticks_telemetry_carries_the_trim_drops_and_whether_it_drives_without_it() {
+    fn a_ticks_telemetry_carries_the_trim_drops() {
         let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 16);
         let at = Stamps {
             wall_s: 0.0,
             link_s: 0.0,
         };
         let link = (&LinkFlags::default(), LinkCounts::default());
-        let frame = |eng: &ControlEngine, out: &TickOutput| {
-            telemetry(at, 1, out, eng, None, link, &mut JitterStats::new())
-        };
         let out = eng.step(TickInput {
             t: 0.0,
             link_t: 0.0,
@@ -174,16 +169,8 @@ mod tests {
             status: None,
             emergency_stop: false,
         });
-        let f = frame(&eng, &out);
-        assert_eq!((f.trim_drops, f.trim_without), (0, 0));
         eng.trim.dropped = 2;
-        eng.trim.cal = Some([0.1; LEGS]);
-        eng.trim.target = Some([0.1; LEGS]);
-        eng.trim.cur = None;
-        let f = frame(&eng, &out);
-        assert_eq!((f.trim_drops, f.trim_without), (2, 1));
-        eng.trim.cur = Some([0.1; LEGS]); // (frozen at the dropped value: counted, but not driving without it)
-        let f = frame(&eng, &out);
-        assert_eq!((f.trim_drops, f.trim_without), (2, 0));
+        let said = telemetry(at, 1, &out, &eng, None, link, &mut JitterStats::new());
+        assert_eq!(said.trim_drops, 2);
     }
 }

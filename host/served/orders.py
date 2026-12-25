@@ -82,7 +82,7 @@ class Owed:
         self.sent: RpcTicket | None = None  # the one whose answer is awaited
         self._late_at: deque[float] = (
             deque()
-        )  # monotonic s of the late answers in the window: what a taken answer does not clear
+        )  # monotonic s of the late answers in the window (an answer in time clears none)
 
     def send(self, client: RtClient, params: dict[str, Any] | None = None) -> None:
         self.sent = client.begin_rpc(self.cmd, params, ANSWER_S)
@@ -128,9 +128,6 @@ class Orders:
         self._driven_by: tuple[float, ...] | None = None
         self._told_cal: tuple[float, ...] | None = None
         self._telling: tuple[Any, Any] = (None, None)  # the same two of the zeros on their way
-        self._trim_seen = 0  # the daemon's trim-drop count as last told here (#1995)
-        self._trim_dropped = False  # it dropped the zeros since it took the ones on their way: they count as late until it takes them again
-        self._drop_seen_at_send = 0  # the count as it stood when the zeros on their way were sent
         self._expiry = 0.0  # until when a camera recovery is permitted, as the daemon was last told (monotonic s)
         self._renewal: RpcTicket | None = None
         self.trim_freeze_failed: str | None = None  # the last trim freeze the daemon did not confirm
@@ -315,47 +312,29 @@ class Orders:
         r = self._r
         if self._zeros.taken(r.log):
             self._driven_by, self._told_cal = self._telling
-            if self._trim_dropped and self._trim_seen == self._drop_seen_at_send:
-                self._trim_dropped = (
-                    False  # (taken again since the drop it answers: the daemon rides its zeros again, #1995)
-                )
         if self._zeros.sent is not None:
             return
         base, z, cal = r.host.trim_target(), r.z_geom(), self._calibration()
         cur = None
         if base is not None or np.any(z):
             cur = tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
-        if self._zeros.late is None and not self._trim_dropped and same_zeros(cur, self._driven_by):
+        if self._zeros.late is None and same_zeros(cur, self._driven_by):
             # (what was not told is not what the daemon has: zeros that creep are told once they have crept a change)
             self._told_cal = cal
             return
         if cal != self._told_cal:
             self._told_cal = ()
         self._telling = cur, cal
-        self._drop_seen_at_send = self._trim_seen
         self._zeros.send(client, {"cal": None if cur is None else list(cur)})
-
-    def note_trim(self, drops: int) -> None:
-        """What the daemon's telemetry says of its trim drops (#1995), told once per rise. A drop leaves the zeros counting as
-        late (`cal_late`) until the daemon takes the ones told again: the host's own value not changing is no longer a reason to
-        say nothing, as it was while the daemon could drop its zeros unseen. Under the runner's lock."""
-        if drops > self._trim_seen:
-            self._trim_seen = drops
-            self._trim_dropped = True
-            self._say("trim_dropped", drops=drops)
 
     def _calibration(self) -> tuple[float, ...] | None:
         return None if self._r.host.cal is None else tuple(map(float, self._r.host.cal))
 
     @property
     def cal_late(self) -> Reason | None:
-        """Why the zeros the daemon drives by are not known to be the host's: it did not take the last ones it was told, or it dropped
-        the ones it drives by and has yet to take them again (#1995); None: it did, or its answer may still come. Until it does no target is sent, and no
-        motion or Enable is let start (host/cal/zerogate.py drive_gate, `enable_late`). A path the daemon plays already runs on, by the zeros it began with."""
-        if self._trim_dropped:
-            return _late(
-                f"the daemon dropped the calibrated zeros {self._trim_seen} times and has not taken them again"
-            )
+        """Why the zeros the daemon drives by are not known to be the host's: it did not take the last ones it was told; None: it did, or its answer may still
+        come. Until it does no target is sent, and no motion or Enable is let start (host/cal/zerogate.py drive_gate, `enable_late`). A path the daemon
+        plays already runs on, by the zeros it began with."""
         return None if (why := self._zeros.late) is None else _late(why)
 
     @property

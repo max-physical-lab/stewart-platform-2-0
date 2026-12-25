@@ -37,7 +37,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 484
+    assert len(payload) == TELEMETRY_BYTES == 476
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -100,7 +100,7 @@ def test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
     t = decode_telemetry(payload)
     assert (t.aim_age_ms, t.stream_expired) == (f["aim_age_ms"], True) == (62.5, True)
-    none = decode_telemetry(payload[:-28] + struct.pack("<d", float("nan")) + payload[-20:])
+    none = decode_telemetry(payload[:-20] + struct.pack("<d", float("nan")) + payload[-12:])
     assert none.aim_age_ms is None and not replace(none, flags=f["flags"] & ~8).stream_expired
 
 
@@ -108,10 +108,9 @@ def test_the_host_decodes_the_boards_firmware_id():
     assert decode_telemetry(bytes.fromhex(GOLDEN["hex"])).fw == GOLDEN["fields"]["fw"] == 0x9902286B
 
 
-def test_the_host_decodes_the_trim_drops_and_whether_the_engine_drives_without_it():
-    """#1995: the drop count and the no-trim flag, the last fields both codecs hold to."""
+def test_the_host_decodes_the_trim_drops():
     t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"])), GOLDEN["fields"]
-    assert (t.trim_drops, t.trim_without) == (f["trim_drops"], bool(f["trim_without"])) == (2, True)
+    assert t.trim_drops == f["trim_drops"] == 2
 
 
 def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
@@ -119,15 +118,15 @@ def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_
     by its ping reply when the host opens (tests/test_rtclient_health.py); the length check is the second line: an old frame is no prefix
     of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=rf"length 468 != 484 \({re.escape(PROTOCOL)}\)"):
-        decode_telemetry(payload[:-16])
-    with pytest.raises(ValueError, match=r"length 464 != 484"):
-        decode_telemetry(payload[:-20])
-    with pytest.raises(ValueError, match=r"length 448 != 484"):
-        decode_telemetry(payload[:-36])
-    with pytest.raises(ValueError, match=r"length 312 != 484"):
-        decode_telemetry(payload[:-172])
-    with pytest.raises(ValueError, match=r"length 492 != 484"):
+    with pytest.raises(ValueError, match=rf"length 468 != 476 \({re.escape(PROTOCOL)}\)"):
+        decode_telemetry(payload[:-8])
+    with pytest.raises(ValueError, match=r"length 464 != 476"):
+        decode_telemetry(payload[:-12])
+    with pytest.raises(ValueError, match=r"length 448 != 476"):
+        decode_telemetry(payload[:-28])
+    with pytest.raises(ValueError, match=r"length 312 != 476"):
+        decode_telemetry(payload[:-164])
+    with pytest.raises(ValueError, match=r"length 484 != 476"):
         decode_telemetry(payload + bytes(8))
 
 

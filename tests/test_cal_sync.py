@@ -19,12 +19,17 @@ from host.cal import zerogate
 from host.cal.calibrate import HOME
 from host.link.calmodel import COUNT, same_zeros
 from host.rtclient.conn import RtError, RtRpcRefused
+from host.rtclient.protocol import FLAG_LINK_UP, TELEMETRY_BYTES, decode_telemetry
+from host.rules.scriptmath import Script
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
 from host.session.host import Follow, Hold
+from host.session.scriptrun import AtHome, ScriptRun
 from kin.lash import LashIK
+from space.error import ERR
 from tests.livestub import host_stub, live_stub, resting_machine, rt_runner_stub, session_stub, started
 from tests.machinestub import Answer, DaemonStub
+from tests.manualclock import ManualClock
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
 from tests.rtstub import sp2_daemon_binary
 from tests.test_real_stop_epoch import plan_stub
@@ -101,12 +106,6 @@ def test_a_wave_whose_zeros_answer_is_held_keeps_its_command_on_the_path():
     """#1998: while the loop waits for one `set_cal_zero` answer no pose went out, the daemon braked the plate, and the script's clock
     had run on by the wait: the next target lay far along the wave, and the straight command to it left the certified path. From the
     wire: every straight command between two sent targets stays within the certificate's ball of the whole path."""
-    from host.rules.scriptmath import Script
-    from host.session.scriptrun import AtHome, ScriptRun
-    from space.error import ERR
-
-    from tests.manualclock import ManualClock
-
     runner, daemon, _rows = _runner(Answer(), Answer(LATE), Answer())
     clock = ManualClock()
     runner.clock = clock
@@ -241,44 +240,29 @@ def test_the_fifth_late_answer_within_the_window_ends_the_host_even_if_none_were
     assert len(_told(daemon)) == 9
 
 
-def test_a_trim_drop_the_daemon_tells_is_logged_once_shown_and_the_zeros_count_as_late_until_taken_again():
-    """#1995: the daemon dropped its trim and said so in the telemetry. The rise is logged once, the frame shows the count, and
-    the zeros count as late (the refusal does not say a Stop froze the trim) until the daemon has taken them again: the host
-    tells them though its own value never changed."""
-    from host.rtclient.protocol import FLAG_LINK_UP, TELEMETRY_BYTES, decode_telemetry
-    from host.session import hostframe
-
+def test_a_trim_the_daemon_dropped_is_logged_once_and_shown():
+    """#1995: the daemon keeps the zeros and ramps them in again at the next motion, so the host says it and holds nothing back."""
     runner, daemon, rows = _runner()
-    runner.host.measured = lambda: np.zeros(
-        6
-    )  # (the stub's sync reads no local time: the frame here says the trim count)
-    runner.host.read_age_ms = lambda: None
     _passes(runner)
-    assert runner.orders.cal_late is None and len(_told(daemon)) == 1
+    before = _told(daemon)
+    runner.host.measured, runner.host.read_age_ms = lambda: np.zeros(6), lambda: None
+    at_rest = (0.0,) * 6
     snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
-        ticks=1,
-        trim_drops=1,
-        trim_without=True,
         flags=FLAG_LINK_UP,
         state="on",
         qok=0x3F,
         drives=("on",) * 6,
-        t_read=(0.0,) * 6,
-        q_read=(0.0,) * 6,
-        pose=(0.0,) * 6,
-        q_cmd=(0.0,) * 6,
+        t_read=at_rest,
+        q_read=at_rest,
+        pose=at_rest,
+        q_cmd=at_rest,
     )
-    runner.on_telemetry(snap)
-    runner.mirror_host()
-    assert rows == [("trim_dropped", {"drops": 1})]
-    late = runner.orders.cal_late
-    assert late is not None and "dropped the calibrated zeros 1 times" in str(late) and "Stop" not in str(late)
-    assert hostframe.block(runner.host, runner.machine.status(), silence=hostframe.NO_SILENCE)["trimDropped"] == 1
-    runner.on_telemetry(snap._replace(ticks=2))
-    runner.mirror_host()
-    assert rows == [("trim_dropped", {"drops": 1})]  # (the same count again is no new drop)
+    for ticks, drops in ((1, 0), (2, 1), (3, 1), (4, 3)):
+        runner.on_telemetry(snap._replace(ticks=ticks, trim_drops=drops))
+        runner.mirror_host()
+    assert rows == [("trim_dropped", {"drops": 1}), ("trim_dropped", {"drops": 3})] and runner.host.trim_dropped == 3
     _passes(runner)
-    assert runner.orders.cal_late is None and len(_told(daemon)) == 2  # (told again, and taken again)
+    assert runner.orders.cal_late is None and _told(daemon) == before
 
 
 def test_a_zero_back_at_what_the_daemon_last_took_is_sent_after_a_lost_one():

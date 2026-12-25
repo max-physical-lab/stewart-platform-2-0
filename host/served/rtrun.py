@@ -208,8 +208,9 @@ class RtRunner:
             self.host.freeze.value = (
                 snap.trim_frozen
             )  # the daemon's TrimState is the freeze's one owner; the host only reads it back (#1678)
-            self.host.trim_dropped = snap.trim_drops  # the daemon's own count, as the frame shows it (#1995)
-            self.orders.note_trim(snap.trim_drops)
+            if snap.trim_drops > self.host.trim_dropped and self.log is not None:
+                self.log.add("trim_dropped", drops=snap.trim_drops)
+            self.host.trim_dropped = snap.trim_drops
             self.host.setpoint = np.asarray(snap.pose, dtype=float)
             self._timed = math.isfinite(ts)
             if not self._timed:
