@@ -1,0 +1,117 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+nodrag      Traceback (most recent call last):
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/cases.py", line 3, in <module>
+nodrag          from loop import *
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/loop.py", line 14, in <module>
+nodrag          from plant.plant import Plant
+nodrag        File "/tmp/v-nodrag-krh1ffw7/plant/plant.py", line 58, in <module>
+nodrag          from hw.params import DETENT, DETENTS, HOLD, drive
+nodrag        File "/tmp/v-nodrag-krh1ffw7/hw/params.py", line 13, in <module>
+nodrag          from twin.massmodel import ASSUMED, gearbox
+nodrag        File "/tmp/v-nodrag-krh1ffw7/twin/massmodel.py", line 25, in <module>
+nodrag          PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
+nodrag                              ~~~~~~~~~^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/twin/materials.py", line 20, in materials
+nodrag          return json.loads(PATH.read_text())
+nodrag                            ~~~~~~~~~~~~~~^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+nodrag          return PathBase.read_text(self, encoding, errors, newline)
+nodrag                 ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+nodrag          with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+nodrag               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+nodrag          return io.open(self, mode, buffering, encoding, errors, newline)
+nodrag                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag      FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-nodrag-krh1ffw7/twin/materials.json'
+nodrag      Traceback (most recent call last):
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/round2.py", line 1, in <module>
+nodrag          import sys; import cases as c
+nodrag                      ^^^^^^^^^^^^^^^^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/cases.py", line 3, in <module>
+nodrag          from loop import *
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/loop.py", line 14, in <module>
+nodrag          from plant.plant import Plant
+nodrag        File "/tmp/v-nodrag-krh1ffw7/plant/plant.py", line 58, in <module>
+nodrag          from hw.params import DETENT, DETENTS, HOLD, drive
+nodrag        File "/tmp/v-nodrag-krh1ffw7/hw/params.py", line 13, in <module>
+nodrag          from twin.massmodel import ASSUMED, gearbox
+nodrag        File "/tmp/v-nodrag-krh1ffw7/twin/massmodel.py", line 25, in <module>
+nodrag          PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
+nodrag                              ~~~~~~~~~^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/twin/materials.py", line 20, in materials
+nodrag          return json.loads(PATH.read_text())
+nodrag                            ~~~~~~~~~~~~~~^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+nodrag          return PathBase.read_text(self, encoding, errors, newline)
+nodrag                 ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+nodrag          with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+nodrag               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+nodrag          return io.open(self, mode, buffering, encoding, errors, newline)
+nodrag                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag      FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-nodrag-krh1ffw7/twin/materials.json'
+nodrag      Traceback (most recent call last):
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/past.py", line 2, in <module>
+nodrag          import sys; import round2 as z; import cases as c
+nodrag                      ^^^^^^^^^^^^^^^^^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/round2.py", line 1, in <module>
+nodrag          import sys; import cases as c
+nodrag                      ^^^^^^^^^^^^^^^^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/cases.py", line 3, in <module>
+nodrag          from loop import *
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/rev/loop.py", line 14, in <module>
+nodrag          from plant.plant import Plant
+nodrag        File "/tmp/v-nodrag-krh1ffw7/plant/plant.py", line 58, in <module>
+nodrag          from hw.params import DETENT, DETENTS, HOLD, drive
+nodrag        File "/tmp/v-nodrag-krh1ffw7/hw/params.py", line 13, in <module>
+nodrag          from twin.massmodel import ASSUMED, gearbox
+nodrag        File "/tmp/v-nodrag-krh1ffw7/twin/massmodel.py", line 25, in <module>
+nodrag          PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
+nodrag                              ~~~~~~~~~^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/twin/materials.py", line 20, in materials
+nodrag          return json.loads(PATH.read_text())
+nodrag                            ~~~~~~~~~~~~~~^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+nodrag          return PathBase.read_text(self, encoding, errors, newline)
+nodrag                 ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+nodrag          with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+nodrag               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+nodrag          return io.open(self, mode, buffering, encoding, errors, newline)
+nodrag                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag      FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-nodrag-krh1ffw7/twin/materials.json'
+nodrag      Traceback (most recent call last):
+nodrag        File "/tmp/v-nodrag-krh1ffw7/lab/poison.py", line 15, in <module>
+nodrag          from host.session.modes import Balance
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/session/modes.py", line 54, in <module>
+nodrag          from host.session.modectx import KF
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/session/modectx.py", line 16, in <module>
+nodrag          from host.cal.calstore import CalStore
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/cal/calstore.py", line 23, in <module>
+nodrag          from ..link.calmodel import CalibrationError
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/link/calmodel.py", line 13, in <module>
+nodrag          from host.base.linkvocab import ConfigCmd
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/base/linkvocab.py", line 14, in <module>
+nodrag          from host.base.fwcfg import CORE, QOK_ALL, const, enum
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/base/fwcfg.py", line 89, in <module>
+nodrag          QOK_ALL = (1 << int(const("N"))) - 1  # STATUS.qok when every leg's q is valid (fw_config.c: (1u << FW_N) - 1)
+nodrag                              ~~~~~^^^^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/base/fwcfg.py", line 36, in const
+nodrag          return float(_eval(name, _defines(path), ()))
+nodrag                                   ~~~~~~~~^^^^^^
+nodrag        File "/tmp/v-nodrag-krh1ffw7/host/base/fwcfg.py", line 26, in _defines
+nodrag          text = re.sub(r"/\*.*?\*/", " ", path.read_text(), flags=re.S)
+nodrag                                           ~~~~~~~~~~~~~~^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 546, in read_text
+nodrag          return PathBase.read_text(self, encoding, errors, newline)
+nodrag                 ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+nodrag          with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+nodrag               ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag        File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+nodrag          return io.open(self, mode, buffering, encoding, errors, newline)
+nodrag                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+nodrag      FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-nodrag-krh1ffw7/firmware/g474/core/fw_cfg.h'
