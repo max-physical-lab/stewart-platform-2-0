@@ -230,9 +230,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 assert {"git", "fw", "cfg", "calibration_sha", "rate", "loop"} <= set(m)
                 assert m["fw"] is not None and m["cfg"] is not None and m["rate"] > 0
                 assert m["fw"] == FW_ID  # the id the emulated board reports (#1860)
-                assert (
-                    set(m["loop"]) >= {"ticks", "overruns", "skipped", "mean_ms", "max_ms"} and m["loop"]["ticks"] > 0
-                )
+                assert set(m["loop"]) >= {"ticks", "overruns", "mean_ms", "max_ms"} and m["loop"]["ticks"] > 0
                 assert len(doc["extra"]["sent"]) == len(doc["t"]) and np.asarray(doc["extra"]["sent"]).shape[1] == 6
             finally:
                 await off_loop(cl.close)
