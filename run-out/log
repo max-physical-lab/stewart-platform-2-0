@@ -1,0 +1,11 @@
+==> /tmp/run/sr-smp2-25/a.log <==
+TimeoutError: no answer from the hub within 120 s: e removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T00:42:13.245+00:00", "level": "INFO", "event": "runner", "logger": "__main__", "msg": "runner rtcore (daemon 17a6fee75b32): the rtcore daemon is the only runner (emu); the daemon is the cached build /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32 (key 17a6fee75b32)"}
+{"ts": "2026-12-25T00:42:13.245+00:00", "level": "INFO", "event": "serving", "logger": "__main__", "msg": "serving /home/user/stewart-platform-2-0/web at http://127.0.0.1:60277/ (control: /control.html, replay: /replay.html, routines: /script.html)"}
+
+
+==> /tmp/run/sr-smp2-25/b.log <==
+TimeoutError: no answer from the hub within 120 s: er", "logger": "__main__", "msg": "runner rtcore (daemon 17a6fee75b32): the rtcore daemon is the only runner (emu); the daemon is the cached build /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32 (key 17a6fee75b32)"}
+{"ts": "2026-12-25T00:42:23.574+00:00", "level": "INFO", "event": "serving", "logger": "__main__", "msg": "serving /home/user/stewart-platform-2-0/web at http://127.0.0.1:57235/ (control: /control.html, replay: /replay.html, routines: /script.html)"}
+{"ts": "2026-12-25T00:44:34.520+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+

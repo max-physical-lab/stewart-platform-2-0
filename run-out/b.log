@@ -1,0 +1,23 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/simreal.py", line 59, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/simreal.py", line 28, in main
+    with Hub(free_port(), a.scale, ("--truth-ball", a.ball)) as hub:
+         ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 161, in __enter__
+    return self.start()
+           ~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 82, in start
+    self._wait_up()
+    ~~~~~~~~~~~~~^^
+  File "/home/user/stewart-platform-2-0/evals/agentbench/hub.py", line 99, in _wait_up
+    raise TimeoutError(
+        f"no answer from the hub within {START_S:g} s: {(self.state_dir / 'hub.log').read_text()[-600:]}"
+    )
+TimeoutError: no answer from the hub within 120 s: er", "logger": "__main__", "msg": "runner rtcore (daemon 17a6fee75b32): the rtcore daemon is the only runner (emu); the daemon is the cached build /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32 (key 17a6fee75b32)"}
+{"ts": "2026-12-25T00:42:23.574+00:00", "level": "INFO", "event": "serving", "logger": "__main__", "msg": "serving /home/user/stewart-platform-2-0/web at http://127.0.0.1:57235/ (control: /control.html, replay: /replay.html, routines: /script.html)"}
+{"ts": "2026-12-25T00:44:34.520+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+
