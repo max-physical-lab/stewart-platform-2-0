@@ -370,3 +370,7 @@ hs-t62 cmd handshake hsT62 sh tools/test-one.sh tests/test_zerocheck_write.py
 hs-t63 cmd handshake hsT63 sh tools/test-one.sh tests/test_zeros_frame_log.py
 hs-t64 cmd handshake hsLint npm run lint
 hs-t65 cmd handshake hsRustFull sh tools/rust-test.sh -p sp2-daemon
+hs-t66 cmd handshake hsLint2 npm run lint
+hs-t67 cmd handshake hsT67 sh tools/test-one.sh tests/test_rezero_handshake.py
+hs-t68 cmd handshake hsT68 sh tools/test-one.sh tests/test_rezero.py
+hs-t69 cmd handshake hsRust2 sh tools/rust-test.sh -p sp2-daemon serial_handshake::connect::tests
