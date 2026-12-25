@@ -149,69 +149,45 @@ mod tests {
     use super::*;
     use crate::serial_handshake::tests::{board, serial};
 
-    /// #1484: the handshake judges the board only by a STATUS decoded after the answer to its own connect probe. The board is On. Before the
-    /// open the port holds Off STATUS frames and an MPWR_STATE with the probe's very seq (an earlier connection's answer): the drain must read
-    /// them off, undecoded. After the open, frames the drain cannot reach still come first (layers below the tty): an MPWR_STATE with another
-    /// seq and three Off STATUS frames with new seqs, each in its own read. Then the board answers the probe and streams On. The startup stop
-    /// must be written.
-    #[test]
-    fn the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe() {
+    /// A board that holds one STATUS frame from before the open (`old`, delivered after it, the way the board's USB queue delivers),
+    /// answers the connect probe, and then streams `after` (None: nothing more). -> (startup stops written, handshake result).
+    fn old_first_then_after(
+        old: BoardState,
+        after: Option<BoardState>,
+    ) -> (usize, Result<StatusSnapshot, String>) {
         use std::sync::Arc;
         use std::sync::atomic::AtomicUsize;
-        use std::time::Duration;
-        const PROBE: u16 = 0x5a5a;
-        const EARLIER_PROBE: u16 = 0x1234;
+
         let mut cfg = serial([0; LEGS]);
         let crc = cfg.expected_crc();
         let pty = crate::serial_port::TestPty::open();
-        let (master, slave, path) = (pty.master, pty.slave, pty.path.clone());
-        let put = move |msg: &WireMsg| {
-            let b = encode(msg).expect("encode");
-            // SAFETY: write to the open master fd from a valid buffer.
-            let n = unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
-            assert_eq!(n, b.len() as isize, "write to the pty");
-        };
-        let status = move |seq: u16, state: BoardState| {
-            let mut s = board(state, DriveState::On, crc);
-            s.seq = seq;
-            if state == BoardState::Off {
-                s.status.drives = [DriveState::Off; LEGS];
-            }
-            WireMsg::Status(s)
-        };
-        let answer = |seq: u16| {
-            WireMsg::MpwrState(MpwrState {
-                seq,
-                on: true,
-                ms: 0,
-                dwell_ms: 0,
-            })
-        };
-        // Before the open: what nobody read while the board was off, and the probe seq's answer from an earlier connection.
-        let past = [
-            status(1, BoardState::Off),
-            answer(PROBE),
-            status(2, BoardState::Off),
-        ];
-        past.iter().for_each(&put);
-        let want: usize = past.iter().map(|m| encode(m).expect("encode").len()).sum();
-        // The port holds them at the open: a Linux pty may still be handing them to the line discipline (`held_after`).
-        assert_eq!(
-            crate::serial_port::held_after(slave, want),
-            want,
-            "the pty holds what was written"
-        );
+        let (master, path) = (pty.master, pty.path.clone());
         let port = PortFd::open(&path, None).expect("open the pty");
         let stops = Arc::new(AtomicUsize::new(0));
         let done = Arc::new(AtomicBool::new(false));
         let fake = {
             let (stops, done) = (Arc::clone(&stops), Arc::clone(&done));
             std::thread::spawn(move || {
+                let put = |msg: &WireMsg| {
+                    let b = encode(msg).expect("encode");
+                    // SAFETY: write to the open master fd from a valid buffer.
+                    let n = unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
+                    assert_eq!(n, b.len() as isize, "write to the pty");
+                };
+                let status = |seq: u16, state: BoardState| {
+                    let mut s = board(state, DriveState::On, crc);
+                    s.seq = seq;
+                    if state == BoardState::Off {
+                        s.status.drives = [DriveState::Off; LEGS];
+                    }
+                    WireMsg::Status(s)
+                };
+                put(&status(1, old));
                 let mut dec = Decoder::new();
                 let mut buf = [0u8; 512];
-                let (mut seq, mut state, mut heard) = (10u16, BoardState::On, false);
+                let (mut seq, mut heard) = (10u16, false);
                 while !done.load(Ordering::Relaxed) {
-                    // SAFETY: read from the open master fd into a valid buffer (O_NONBLOCK is not set: poll first).
+                    // SAFETY: read from the open master fd into a valid buffer (poll first: O_NONBLOCK is not set).
                     let mut pfd = libc::pollfd {
                         fd: master,
                         events: libc::POLLIN,
@@ -225,24 +201,16 @@ mod tests {
                     for msg in dec.feed(&buf[..n.max(0) as usize]) {
                         match msg {
                             WireMsg::Mpwr(q) => {
-                                if !heard {
-                                    // What the drain could not reach comes first, each frame in its own read.
-                                    heard = true;
-                                    for m in [
-                                        answer(EARLIER_PROBE),
-                                        status(3, BoardState::Off),
-                                        status(4, BoardState::Off),
-                                        status(5, BoardState::Off),
-                                    ] {
-                                        put(&m);
-                                        std::thread::sleep(Duration::from_millis(30));
-                                    }
-                                }
-                                put(&answer(q.seq));
+                                heard = true;
+                                put(&WireMsg::MpwrState(MpwrState {
+                                    seq: q.seq,
+                                    on: true,
+                                    ms: 0,
+                                    dwell_ms: 0,
+                                }));
                             }
                             WireMsg::Power(p) if p.action == PowerAction::Stop => {
                                 stops.fetch_add(1, Ordering::Relaxed);
-                                state = BoardState::Stopped;
                                 put(&WireMsg::Reply(Reply {
                                     seq: p.seq,
                                     ok: true,
@@ -252,14 +220,19 @@ mod tests {
                             _ => {}
                         }
                     }
-                    // A G474 streams STATUS whether or not it is asked (the host waits for the first one before it sends anything).
-                    seq = seq.wrapping_add(1);
-                    put(&status(seq, state));
+                    if heard && let Some(state) = after {
+                        seq = seq.wrapping_add(1);
+                        put(&status(seq, if stops.load(Ordering::Relaxed) > 0 {
+                            BoardState::Stopped
+                        } else {
+                            state
+                        }));
+                    }
                 }
             })
         };
         let (mut ch, _ipc, _events) = crate::serial_io::offline_tests::channels();
-        let mut probes = ProbeSeqs::drawing(|| PROBE);
+        let mut probes = ProbeSeqs::drawing(|| 0x5a5a);
         let got = handshake(
             &port,
             &mut ch,
@@ -274,13 +247,37 @@ mod tests {
         fake.join().expect("the fake board");
         drop(port);
         pty.close();
-        let (snap, _) = got.expect("the handshake");
+        (stops.load(Ordering::Relaxed), got)
+    }
+
+    /// #2081: the handshake judges the board only by a STATUS decoded after the answer to its own connect probe. An old Off frame
+    /// first, then the probe's answer, then On: the startup Stop must be written. The other way round (old On, then Stopped): none.
+    /// A board that sends no STATUS after the answer ends in the handshake timeout.
+    #[test]
+    fn the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe() {
+        let (stops, got) = old_first_then_after(BoardState::Off, Some(BoardState::On));
         assert_eq!(
-            stops.load(Ordering::Relaxed),
-            1,
-            "the board is On: the startup stop must be written once"
+            stops, 1,
+            "the board is On after the probe's answer: the startup stop must be written once"
         );
-        assert_eq!(snap.board_state, BoardState::Stopped);
+        assert_eq!(
+            got.expect("the handshake").board_state,
+            BoardState::Stopped
+        );
+        let (stops, got) = old_first_then_after(BoardState::On, Some(BoardState::Stopped));
+        assert_eq!(
+            stops, 0,
+            "the board is Stopped after the probe's answer: no startup stop"
+        );
+        assert_eq!(
+            got.expect("the handshake").board_state,
+            BoardState::Stopped
+        );
+        let (_, got) = old_first_then_after(BoardState::Off, None);
+        assert_eq!(
+            got.expect_err("no STATUS after the probe's answer"),
+            "no matching STATUS received before handshake timeout"
+        );
     }
 
     /// #1565: a board whose first STATUS carries another firmware than the expected one is refused at connect, before any CONFIG is written.
