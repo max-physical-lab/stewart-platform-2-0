@@ -1,0 +1,6 @@
+tests/test_continuity_slowboot_emu.py 0
+tests/test_realpowerup_emu.py 0
+tests/test_continuity_emu.py 0
+tests/test_config_ref_reboot_emu.py 0
+tests/test_rtclient_e2e.py 0
+tests/test_fault_matrix_supply_emu.py 0
