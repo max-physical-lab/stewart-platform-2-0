@@ -224,9 +224,7 @@ class FakeHub(Client):
 
 
 def _run(monkeypatch, tmp_path, hub, resid=1.0, analyse_raises=None, sleep=lambda s: None):
-    from ident import step_homing
-
-    def analyse(ctx, npz):
+    def analyse(npz):
         if analyse_raises is not None:
             raise analyse_raises
         o = Outcome()
@@ -240,7 +238,7 @@ def _run(monkeypatch, tmp_path, hub, resid=1.0, analyse_raises=None, sleep=lambd
     monkeypatch.setattr(WM, "time", SimpleNamespace(sleep=sleep, monotonic=time.monotonic, strftime=time.strftime))
     monkeypatch.setattr(WM.legmap_pose, "probe_pose", lambda ik, home, s: np.asarray(home, float) + 1.0)
     monkeypatch.setattr(WM.calmarks, "collect_holds", lambda tape, dest: str(dest))
-    monkeypatch.setattr(step_homing, "analyse_legmap_probe", analyse)
+    monkeypatch.setattr(WM, "analyse_probe", analyse)
     return WM.run("http://fake", tmp_path)
 
 
