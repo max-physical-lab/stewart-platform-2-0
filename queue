@@ -877,3 +877,4 @@ pnear-5 cmd cloud/probe-near pnear-5 uv run python -m evals.balltests G1 --seeds
 pnear-10 cmd cloud/probe-near pnear-10 uv run python -m evals.balltests G1 --seeds 10-14 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 pnear-15 cmd cloud/probe-near pnear-15 uv run python -m evals.balltests G1 --seeds 15-19 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
 ppush-0 cmd cloud/probe-push ppush-0 uv run python -m evals.balltests G1 --seeds 0-4 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
+ppush-5 cmd cloud/probe-push ppush-5 uv run python -m evals.balltests G1 --seeds 5-9 -j 4 > "$OUT/r.jsonl" 2> "$OUT/r.err"
