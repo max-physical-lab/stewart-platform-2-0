@@ -45,3 +45,9 @@ r2-b cmd cloud/r2-mut r2-b uv run python tools/r2mut.py bar2 transA > $OUT/r.txt
 r2-c cmd cloud/r2-mut r2-c uv run python tools/r2mut.py nobias split3 > $OUT/r.txt 2>&1; cat $OUT/r.txt
 r2-d cmd cloud/r2-mut r2-d uv run python tools/r2mut.py noslip nowhy > $OUT/r.txt 2>&1; cat $OUT/r.txt
 r2-e cmd cloud/r2-mut r2-e uv run python tools/r2mut.py headwin > $OUT/r.txt 2>&1; cat $OUT/r.txt
+r1-k1 cmd cloud/r1-probe r1-k1 sh -c "uv run python r1mut.py tests/test_recalibrate.py 1 > $OUT/log.txt 2>&1"
+r1-k2 cmd cloud/r1-probe r1-k2 sh -c "uv run python r1mut.py tests/test_recalibrate.py 2 > $OUT/log.txt 2>&1"
+r1-k3 cmd cloud/r1-probe r1-k3 sh -c "uv run python r1mut.py tests/test_recalibrate.py 3 > $OUT/log.txt 2>&1"
+r1-k4 cmd cloud/r1-probe r1-k4 sh -c "uv run python r1mut.py tests/test_recalibrate.py 4 > $OUT/log.txt 2>&1"
+r1-k8 cmd cloud/r1-probe r1-k8 sh -c "uv run python r1mut.py tests/test_recalibrate.py 8 > $OUT/log.txt 2>&1"
+r1-k9 cmd cloud/r1-probe r1-k9 sh -c "uv run python r1mut.py tests/test_recalibrate.py 9 > $OUT/log.txt 2>&1"
