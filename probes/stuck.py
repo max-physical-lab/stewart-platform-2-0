@@ -25,9 +25,30 @@ else:
     LAY = (K, "        _unlearns(x, m, Z, t - STILL_S)  # (it stood all that time)\n", "")
     OWN = (K, "    if _not_its_own(x, a0, a1, was, s):", "    if False:")
     numbs.V.update({"none": [], "lay": [LAY], "own": [OWN], "both": [LAY, OWN], "frompull": [(B, 'net = u - push * e / d + est["level"]', 'net = u - push * e / d + est["pull"]'), (B, 'u = _clip(net, most) - est["level"]', 'u = _clip(net, most) - est["pull"]')]})
+    OPEN = (K, "@numba.njit(cache=True)\ndef _not_its_own(", """@numba.njit(cache=True)
+def _open(P, s):
+    u2, l2 = s.uneven * s.uneven, s.level0 * s.level0
+    P[4:] = 0.0
+    P[:, 4:] = 0.0
+    for i in range(2):
+        P[4 + i, 4 + i], P[6 + i, 6 + i] = l2 + u2, l2
+        P[4 + i, 6 + i] = P[6 + i, 4 + i] = l2
+        P[10 + 2 * i, 10 + 2 * i] = u2 / (s.uneven_mm * s.uneven_mm)
+    P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
+
+
+@numba.njit(cache=True)
+def _not_its_own(""")
+    AT_OWN = (K, "        _unlearns(x, m, Z, was[0])\n", "        _unlearns(x, m, Z, was[0])\n        _open(P, s)\n")
+    AT_LAY = (K, LAY[1], LAY[1] + "        _open(P, s)\n")
+    # what is unlearnt is unsure again, as of any ball: where it goes as none does, where it comes to lie, both
+    numbs.V.update({"openown": [OPEN, AT_OWN], "openlay": [OPEN, AT_LAY], "open": [OPEN, AT_OWN, AT_LAY]})
     out, t0 = sys.argv[2], time.time()
     for name in sys.argv[3].split(","):
         d = numbs.tree(name)
-        r = subprocess.run([sys.executable, "probes/poison.py", "brought@dwell=0+more=8,brought@dwell=0.3+more=8,brought@dwell=1+more=8,brought@dwell=3+more=8", "tennis", "1.5", "700-729", "-j", "4", "-o", f"{out}/{name}.jsonl"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
-        print(f"== {name} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:200] for l in (r.stdout.strip() or r.stderr[-1500:]).split("\n")), flush=True)
+        for what, args in (("brought", ["brought@dwell=0+more=8,brought@dwell=0.3+more=8,brought@dwell=2+more=8", "tennis", "1.5,2.1", "800-829"]), ("hold", ["hold@dwell=0.1,hold@dwell=0.3,hold@dwell=0.6,hold@dwell=1.5", "tennis,golf", "0.5,1.5", "600-619"])):
+            r = subprocess.run([sys.executable, "probes/poison.py", *args, "-j", "4", "-o", f"{out}/{name}-{what}.jsonl"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
+            print(f"== {name} {what} ({time.time() - t0:.0f} s)\n" + "\n".join(l[:200] for l in (r.stdout.strip() or r.stderr[-1500:]).split("\n")), flush=True)
+        r = subprocess.run([sys.executable, "probes/carry.py"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(d)})
+        print(f"== {name} carry ({time.time() - t0:.0f} s)\n" + (r.stdout or r.stderr[-1500:]), flush=True)
         shutil.rmtree(d)
