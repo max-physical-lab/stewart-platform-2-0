@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S58 92 passed in 11.86s
+== S59 92 passed in 11.56s
+== S60 1 failed, 91 passed in 11.59s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+== S61 1 failed, 91 passed in 12.60s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[calrun.current]
