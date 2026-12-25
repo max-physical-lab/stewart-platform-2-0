@@ -382,3 +382,4 @@ t7f-test_ball_ladder cmd tests7 t7f-test_ball_ladder sh tools/test-one.sh tests/
 t7f-test_drive cmd tests7 t7f-test_drive sh tools/test-one.sh tests/test_drive.py
 t7f-test_stepper cmd tests7 t7f-test_stepper sh tools/test-one.sh tests/test_stepper.py
 t7f-test_bank cmd tests7 t7f-test_bank sh tools/test-one.sh tests/test_bank.py
+t7f-test_idlepark cmd tests7 t7f-test_idlepark sh tools/test-one.sh tests/test_idlepark.py
