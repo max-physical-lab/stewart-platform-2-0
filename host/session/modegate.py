@@ -139,7 +139,9 @@ class Snapshot:
     zeros: str | None = (
         None  # the machine's zeros refusal (host/rules/zeros.py), the same text Enable gives; None: trusted
     )
-    level_stale: str | None = None  # why the stored IMU level no longer stands (imuid.DEPENDS), or None: it stands, or none is stored
+    level_stale: str | None = (
+        None  # why the stored IMU level no longer stands (imuid.DEPENDS), or None: it stands, or none is stored
+    )
     turns_proven: bool = (
         False  # doubted, but the whole turns are proven: a move home is let through (zeros.PROVEN_ACTIONS)
     )
@@ -189,6 +191,15 @@ def _motion_missing(snap: Snapshot, mode: str) -> list[Missing]:
     return out
 
 
+def _level_blocker(snap: Snapshot, mode: str) -> Missing | None:
+    """Balance's stale-level refusal: the stored level was fitted through zeros the store replaced (imuid.DEPENDS). Only Balance reads it."""
+    if mode != "balance" or snap.level_stale is None:
+        return None
+    stale = _missing("imu_level", snap.level_stale)
+    stale["hint"] = "uv run python -m host.client cal recalibrate"
+    return stale
+
+
 def missing(snap: Snapshot, mode: str) -> list[Missing]:
     """The codes a motion of this mode is refused for on this machine, in the order a page shows them (none: it may start). `delivery` refuses
     every mode that moves: their plans are budgeted on it (host/rules/plan.py)."""
@@ -201,9 +212,7 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     ):  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
         return [_missing("unreadable", snap.unread)]
     out = _motion_missing(snap, mode)
-    if mode == "balance" and snap.level_stale is not None:
-        stale = _missing("imu_level", snap.level_stale)
-        stale["hint"] = "uv run python -m host.client cal recalibrate"
+    if stale := _level_blocker(snap, mode):
         out.append(stale)
     if mode in RUNS:
         return out

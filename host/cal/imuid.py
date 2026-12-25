@@ -182,7 +182,9 @@ def _motion_reasons(rot_sd: np.ndarray, scatter: np.ndarray, n_runs: int, turns:
 
 
 TILT_GATE_DEG = 1.0  # deg: a still's tilt (IMU against encoders) past this keeps the level out (prepare motion, real machine: ≤ 0.53°)
-HALVES_GATE_DEG = 0.5  # deg: the two halves' levels differ past this (the same motion repeats to 0.05° sd, halves within 0.17°)
+HALVES_GATE_DEG = (
+    0.5  # deg: the two halves' levels differ past this (the same motion repeats to 0.05° sd, halves within 0.17°)
+)
 
 
 def level_from_stills(R: np.ndarray, f: np.ndarray, A: np.ndarray, k: np.ndarray, split: int | None = None) -> dict:
@@ -198,7 +200,10 @@ def level_from_stills(R: np.ndarray, f: np.ndarray, A: np.ndarray, k: np.ndarray
     if split is None:
         halves = [D.fit_static(R[i::2], f[i::2], A, given).level for i in (0, 1)]
     else:
-        halves = [D.fit_static(R[:split], f[:split], A, given).level, D.fit_static(R[split:], f[split:], A, given).level]
+        halves = [
+            D.fit_static(R[:split], f[:split], A, given).level,
+            D.fit_static(R[split:], f[split:], A, given).level,
+        ]
     tilt, gap = float(np.degrees(st.tilt.max())), float(np.degrees(np.abs(halves[0] - halves[1]).max()))
     why = [
         f"{what} {value:.2f}° (> {gate}°)"

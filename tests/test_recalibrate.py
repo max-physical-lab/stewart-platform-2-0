@@ -616,7 +616,9 @@ async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False)
         if stop_midway:
             await frame_where(ws, lambda f: (f["host"]["recalibrate"] or {}).get("step") == "level", 240)
             await ws.send_str(json.dumps({"type": "power", "action": "stop"}))
-        f = await frame_where(ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240)
+        f = await frame_where(
+            ws, lambda f: fresh(f, time.perf_counter() - 1) and f["host"]["recalibrate"]["result"] is not None, 240
+        )
         sec = store.read().get("imu") or {}
         return {
             "result": f["host"]["recalibrate"]["result"],

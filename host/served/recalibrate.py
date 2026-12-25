@@ -24,7 +24,7 @@ from host import jsonlog
 from host.base import tracking
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import Unanswered
-from host.base.refused import CAL_LATE, PASSING as PASSING_CODES, Refused
+from host.base.refused import CAL_LATE, LOOK_STALE, PASSING as PASSING_CODES, Refused
 from host.cal import zerogate
 from host.calrun import consistency
 from host.contract import verbs
@@ -220,11 +220,8 @@ class Recalibrate:
         not measured (`_level_note`), done as before. A slipped leg or a fit past the bars ends the job, storing nothing. The
         motion's recording is the tape every routine run keeps; the ESP's stream is the daemon's, tapped by that recording."""
         self.step = "level"
-        import json
-
-        from core import paths
         from host.cal import imucal, prepfit
-        from host.calrun import caladopt, calreads, calroutine
+        from host.calrun import calreads, calroutine
         from host.sense import imumount as IM
         from host.served import realmodes, realrecord, realscripts, realsessionrec, routinerun
         from host.session.scriptrun import ScriptRun
@@ -247,7 +244,9 @@ class Recalibrate:
         from host.rules.scriptmath import offsets as script_offsets
         from host.session.posehold import waypoints
 
-        _script = waypoints(prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES))
+        _script = waypoints(
+            prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES)
+        )
         _ts = np.arange(0.0, _script.duration + 1e-9, 0.01)
         routine = from_offsets(script_offsets(_script, _ts), 10_000)
         loaded = routinerun.Loaded(
@@ -277,38 +276,28 @@ class Recalibrate:
                 taken=taken,
             )
             realmodes.refuse_second_tap(live, rec)
-        realscripts.start(live, page, loaded, rec)
+
+        def start() -> None:
+            try:
+                realscripts.start(live, page, loaded, rec)
+            except ValueError as e:  # (the script's stale-look refusal, a passing reason the settle move retries too)
+                if "not freshly checked" in str(e):
+                    raise Refused(str(e), code=LOOK_STALE) from e
+                raise
+
+        self._again(start, PASSING_CODES, PASSING_S)
         mode = s.host.mode
         assert isinstance(mode, ScriptRun)
-        span = (mode.t0 + mode.home.T, mode.t0 + mode.progress.duration)
-        self._until(
-            lambda: not isinstance(s.host.mode, ScriptRun), LEVEL_S, "failed", "the level motion did not end"
-        )
+        self._until(lambda: not isinstance(s.host.mode, ScriptRun), LEVEL_S, "failed", "the level motion did not end")
         st = s.machine.status()
         if st.state != "on":
             raise _End("failed", f"the level motion: the machine is {st.state}" + (f": {st.fault}" if st.fault else ""))
-        if rec is not None:
-            self._until(
-                lambda: rec._heard is None and rec.ticks() > 0,
-                LEVEL_S,
-                "failed",
-                "the level recording's hand-over did not happen",
-            )
-            run, _sent, events = rec.kept()
-            trim, meta, simulated = rec.trim, rec.meta, rec.simulated()
-        else:
-            run, _sent, events = srec.kept()
-            end = mode.progress.last or span[1]
-            run = run.between(span[0], end)
-            events = [e for e in events if span[0] <= e["t"] <= end]
-            trim, meta, simulated = s.host.trim, srec.meta, srec.simulated()
+        run, events, trim, meta, simulated = self._level_take(mode, rec, srec)
         cfg = IM.parse_cfg(str(meta.get("imu_cfg") or ""))
         if cfg is None and not simulated:
             self._level_note = "the IMU ranges were never heard"
             return
-        rows = imutape.samples(
-            [(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET
-        )
+        rows = imutape.samples([(e["t"], e["seq"], e["text"]) for e in events if e["kind"] == "aux"], cfg or IM.RESET)
         got = prepfit.stills(
             run,
             np.array([r[5] for r in rows], float),
@@ -327,6 +316,38 @@ class Recalibrate:
         if out["why"]:
             raise _End("level", "; ".join(out["why"]))
         name = rec.name if rec is not None else routinerun.run_name(loaded.name, taken=live.recs.names())
+        self._level_store(store, doc, name, out)
+
+    def _level_take(self, mode, rec, srec):
+        """The motion's run and its aux events: the run's own recording once its tap is handed over, else the session
+        recording cut to the motion's span."""
+        s = self._session
+        if rec is not None:
+            self._until(
+                lambda: rec._heard is None and rec.ticks() > 0,
+                LEVEL_S,
+                "failed",
+                "the level recording's hand-over did not happen",
+            )
+            run, _sent, events = rec.kept()
+            return run, events, rec.trim, rec.meta, rec.simulated()
+        run, _sent, events = srec.kept()
+        begin, end = mode.t0 + mode.home.T, mode.progress.last or mode.t0 + mode.progress.duration
+        return (
+            run.between(begin, end),
+            [e for e in events if begin <= e["t"] <= end],
+            s.host.trim,
+            srec.meta,
+            srec.simulated(),
+        )
+
+    def _level_store(self, store, doc, name: str, out: dict) -> None:
+        """The fit's record beside its header (what it was fitted through), adopted by the one writer."""
+        import json
+
+        from core import paths
+        from host.calrun import caladopt
+
         d = paths.imu_dir(name)
         d.mkdir(parents=True, exist_ok=True)
         (d / "header.json").write_text(json.dumps({"store": doc}))
