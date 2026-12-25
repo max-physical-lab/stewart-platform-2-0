@@ -1,6 +1,6 @@
 """The environment a ball policy is trained in: one ball test on one drawn machine, through the same simulator and host path as the test itself.
 
-    env = BallEnv("G1", truth="tennis")            # `draw`: (ball name, seed) -> machines.Drawn
+    env = BallEnv("G1", truth="tennis")            # `draw`: (ball name, seed) -> machines.Drawn, default machines.training
     obs, info = env.reset(seed=7)
     obs, reward, terminated, truncated, info = env.step(action)   # action: (2,) in [-1, 1]
 
@@ -10,10 +10,14 @@ its acceleration units, inside the cone's disk, before the law's shaper — so t
 action is the law itself, tick for tick. The residual is bounded at RESIDUAL_FRAC of the cone's acceleration cap, per ball, so no bound is fitted to one.
 
 Observation (float32, OBS_DIM) is only what the host knows in time, oldest first: the last SIGHT_HIST gate-read sightings as (x mm, y mm, age s capped at
-AGE_CAP_S; padded 0, 0, AGE_CAP_S), the asked tilt at the last TILT_HIST decisions as (roll, pitch deg; padded with the oldest), the goal (mm), the
-program's elapsed and remaining s, and the last action taken. `info["privileged"]` (PRIVILEGED_DIM, for a critic, never the actor) is the true state
-(x, y mm, vx, vy mm/s, gap mm, plate roll, pitch deg) with the drawn machine's numbers: its level, camera latency and noise, its build (machines.BUILD
-in order) and its ball's numbers (evals/balltests.py describe).
+AGE_CAP_S; padded 0, 0, AGE_CAP_S), the asked tilt at the last TILT_HIST decisions as (roll, pitch deg; padded with the oldest), the goal and where it
+will be PREVIEW_S s ahead (mm, Balancer.goal at those times: on a path its course, told whole at the start; at a target the target told last, so a step
+not yet told is not in it), the tilt the law wants at this decision before the residual (roll, pitch deg), the program's elapsed and remaining s, and the
+last action taken. `info["privileged"]` (PRIVILEGED_DIM, for a critic, never the actor) is the true state (x, y mm, vx, vy mm/s, gap mm, plate roll,
+pitch deg) with every drawn machine number: the names machines.range_of knows (machines.WIDE and machines.BALL, the lean as its size lean_deg), sorted,
+each scaled to -1..1 by its range (in its logarithm where the range is log), then a flag per name: a name the draw does not have (measured draws no ball
+numbers) reads 0 with flag 0, so an absent number is not read as a mid-range one. The names come from machines.py itself, so a number added there joins
+by itself.
 
 Reward, per step and reported apart in `info["reward_terms"]` in its own unit: `off_mm`, the sightings' mean distance from the goal over the step (mm; the
 ball tests' own distance, host/base/ballmarks.py), scaled by the program's mark (arrive_mm, BACK_MM or the path's rms limit); `shake_deg_s`, tilt travelled
@@ -43,6 +47,7 @@ import numpy as np
 
 from control import balltests
 from control.balancer import Balancer, ControlSpec, _clip, overrides
+from control.ctlkernel import tilt_pose
 from control.estimator import KFSpec
 from evals import machines
 from evals.scenarios import run as _scenarios_run
@@ -59,23 +64,40 @@ TILT_HIST = 10  # asked tilts at past decisions in the observation
 AGE_CAP_S = 1.0  # s: a sighting older than this reads as this old (and as the padding)
 RESIDUAL_FRAC = 0.5  # of the cone's acceleration cap: the largest residual added to the law's tilt, per axis
 DECISION_S = 0.05  # s between actions: the host still ticks, filters and shapes at its own rates between them
-OBS_DIM = SIGHT_HIST * 3 + TILT_HIST * 2 + 2 + 2 + 2
-PRIVILEGED_DIM = (
-    7 + 2 + 2 + len(machines.BUILD) + 7
-)  # true state, level, camera, build, ball (evals.balltests.describe)
+PREVIEW_S = (
+    0.1,
+    0.2,
+    0.4,
+)  # s ahead of each decision: where the goal will be, in the observation after the goal itself
+OBS_DIM = (
+    SIGHT_HIST * 3 + TILT_HIST * 2 + (1 + len(PREVIEW_S)) * 2 + 2 + 2 + 2
+)  # sightings, tilts, goals, wanted tilt, secs, last action
+# the lean's two parts: numbers carry them as lean_roll_deg/lean_pitch_deg (machines._drawn); range_of knows their size, lean_deg
+_LEAN_PARTS = ("roll_deg", "pitch_deg")
 ACTION_DIM = 2
 _SLOW_HZ = 6.0  # host/base/steady.py FROM_HZ: what a tilt slower than this still does work on a ball
+
+
+def _privileged_names() -> tuple[str, ...]:
+    """Every name machines.range_of knows, sorted: machines.WIDE's and machines.BALL's, the lean as lean_deg (its parts dropped)."""
+    return tuple(sorted({"lean_deg"} | {n for n in machines.WIDE if n not in _LEAN_PARTS} | set(machines.BALL)))
+
+
+PRIVILEGED_NAMES = _privileged_names()
+PRIVILEGED_DIM = 7 + 2 * len(PRIVILEGED_NAMES)  # true state, then each number scaled and its flag
 
 
 def _observation(
     rel_t: float,
     sightings: list[tuple[float, float, float]],
     tilts: list[tuple[float, float]],
-    goal: tuple[float, float],
+    goals: list[tuple[float, float]],
+    want: tuple[float, float],
     secs: float,
     prev_action: np.ndarray,
 ) -> np.ndarray:
-    """The actor's observation from host-known history alone: sightings (rel t, x, y mm) the gate read, asked tilts (roll, pitch deg) at past decisions."""
+    """The actor's observation from host-known history alone: sightings (rel t, x, y mm) the gate read, asked tilts (roll, pitch deg) at past decisions,
+    the goal now and PREVIEW_S ahead (mm), and the tilt the law wants at this decision before the residual (deg)."""
     out = np.zeros(OBS_DIM, np.float32)
     seen = sightings[-SIGHT_HIST:]
     for i, (t, x, y) in enumerate(seen):
@@ -89,7 +111,10 @@ def _observation(
         at = SIGHT_HIST * 3 + i * 2
         out[at : at + 2] = asked[i - (TILT_HIST - len(asked))] if i >= TILT_HIST - len(asked) else first
     at = SIGHT_HIST * 3 + TILT_HIST * 2
-    out[at : at + 2] = goal
+    for goal in goals:
+        out[at : at + 2] = goal
+        at += 2
+    out[at : at + 2] = want
     out[at + 2 : at + 4] = (rel_t, max(secs - rel_t, 0.0))
     out[at + 4 : at + 6] = prev_action
     return out
@@ -108,26 +133,25 @@ def _rail_cost(limit_s: float, rel_s: float) -> float:
     return max(0.0, limit_s - rel_s)
 
 
-def _machine_vec(drawn: machines.Drawn) -> np.ndarray:
-    """The drawn machine's numbers in the privileged vector's order, from any draw (measured, wide, learned)."""
-    from evals.balltests import describe
+def _scaled(name: str, value: float) -> float:
+    """`value` of the number `name` scaled to -1..1 by its range (in its logarithm where the range is log)."""
+    r = machines.range_of(name)
+    lo, hi, x = (math.log(r.lo), math.log(r.hi), math.log(value)) if r.log else (r.lo, r.hi, value)
+    return 2.0 * (x - lo) / (hi - lo) - 1.0
 
-    b = describe(resolve(drawn.ball))
+
+def _machine_vec(drawn: machines.Drawn) -> np.ndarray:
+    """Every drawn number scaled to -1..1 by its range, then a flag per name (1: drawn, 0: the draw has no such number, reading 0).
+
+    The lean's parts join as lean_deg, their size: the one name range_of knows for them."""
+    names = _privileged_names()
+    nums = dict(drawn.numbers)
+    lean_roll = nums.pop("lean_" + _LEAN_PARTS[0], None)
+    lean_pitch = nums.pop("lean_" + _LEAN_PARTS[1], None)
+    if lean_roll is not None and lean_pitch is not None:
+        nums["lean_deg"] = math.hypot(lean_roll, lean_pitch)
     return np.array(
-        [
-            drawn.level[0],
-            drawn.level[1],
-            drawn.camera.latency,
-            drawn.camera.noise_px,
-            *[getattr(drawn.build, name) for name in machines.BUILD],
-            b["radius_mm"],
-            b["mass_g"],
-            b["k"],
-            b["breakaway_deg"],
-            b["uneven_deg"],
-            b["steep_deg"],
-            b["mu"],
-        ],
+        [_scaled(n, nums[n]) if n in nums else 0.0 for n in names] + [1.0 if n in nums else 0.0 for n in names],
         float,
     )
 
@@ -241,15 +265,15 @@ class _Residual(Balancer):
 
     def _want(self, t: float, dt: float, est: dict) -> np.ndarray:
         u = super()._want(t, dt, est)
-        self._decide(t)
+        self._decide(t, u)
         return _clip(u + self._residual, self.a_cap)
 
     def _rest(self, est: dict) -> np.ndarray:
         u = super()._rest(est)
-        self._decide(self.t if self.t is not None else 0.0)
+        self._decide(self.t if self.t is not None else 0.0, u)
         return _clip(u + self._residual, self.a_cap)
 
-    def _decide(self, t: float) -> None:
+    def _decide(self, t: float, want: np.ndarray) -> None:
         """At a decision tick: post what the host knows and the truth (for the critic), and take the next action. Before the program starts, nothing."""
         if self._chan.stop:
             raise _Stop
@@ -263,12 +287,14 @@ class _Residual(Balancer):
         sightings = [(s[0] - play.t0, *s[1:]) for s in self._rec.sightings if s[0] >= play.t0]
         _, contacts = _off(sightings, 0.0, rel)  # (the mean is the env's; here only the rail is read)
         b = self._plant.ball_state()
-        goal = self.goal(t)
+        pose = np.empty(6)
+        tilt_pose(float(want[0]), float(want[1]), float(self.k), self.cone, self.c, pose)
         snap = {
             "rel": rel,
             "sightings": sightings,
             "tilt": (float(self._rec.last_tilt[0]), float(self._rec.last_tilt[1])),
-            "goal": (float(goal[0]), float(goal[1])),
+            "goals": [(float(g[0]), float(g[1])) for g in (self.goal(t + lead) for lead in (0.0, *PREVIEW_S))],
+            "want": (float(pose[3]), float(pose[4])),
             "true": np.array(
                 [b["pos"][0], b["pos"][1], b["vel"][0], b["vel"][1], b["pos"][2], *self._plant.pose()[3:5]], float
             ),
@@ -284,10 +310,10 @@ class _Residual(Balancer):
 class BallEnv:
     """One ball test on drawn machines, stepped at DECISION_S through the test's own simulator and host path (evals/scenarios.py run).
 
-    `ball`: the ball the host believes in (hw/ball.py, as evals/balltests.py Machine.ball); `truth`: what `draw` is asked for (a ball name for wide and
-    learned, a spec or name for measured; default: `ball`); `draw`: (ball, seed) -> machines.Drawn (default measured; learned once its recordings are
-    learned from); `ctl`, `kf`: the law's and filter's settings as `k=v,…` (evals/balltests.py Machine). One env runs one episode at a time, from the
-    thread that calls it; `reset` starts a new one, stopping the old.
+    `ball`: the ball the host believes in (hw/ball.py, as evals/balltests.py Machine.ball); `truth`: what `draw` is asked for (a ball name for training,
+    wide and learned, a spec or name for measured; default: `ball`); `draw`: (ball, seed) -> machines.Drawn (default machines.training: learned, one
+    machine in five wide; it needs recordings learned for `truth`'s ball, else pass a draw); `ctl`, `kf`: the law's and filter's settings as `k=v,…`
+    (evals/balltests.py Machine). One env runs one episode at a time, from the thread that calls it; `reset` starts a new one, stopping the old.
     """
 
     def __init__(
@@ -296,7 +322,7 @@ class BallEnv:
         *,
         ball: str = BENCH,
         truth: str | None = None,
-        draw: Callable[[str, int], machines.Drawn] = machines.measured,
+        draw: Callable[[str, int], machines.Drawn] = machines.training,
         ctl: str = "",
         kf: str = "",
         episode_s: float | None = None,
@@ -444,7 +470,8 @@ class BallEnv:
             snap["rel"],
             [(s[0], s[1], s[2]) for s in snap["sightings"]],
             self._tilts,
-            snap["goal"],
+            snap["goals"],
+            snap["want"],
             self._program.secs,
             self._prev_action,
         )
@@ -462,6 +489,8 @@ class BallEnv:
             "elapsed_s": float(snap["rel"]),
             "cone_deg": float(snap["cone_deg"]),
             "asked_tilt_deg": list(snap["tilt"]),
+            "want_tilt_deg": list(snap["want"]),
+            "goals": [list(g) for g in snap["goals"]],  # now, then PREVIEW_S ahead (mm)
             "sightings": snap["sightings"],  # (rel t, x, y, goal x, goal y) mm: what the reward was read from
         }
 
