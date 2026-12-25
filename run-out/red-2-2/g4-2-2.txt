@@ -1,0 +1,72 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_a_silent_pc_is_a_hold_however_long_and_never_a_release __________
+
+rig = <test_g474c_real.Rig object at 0x7f9cb98fde80>
+
+    def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
+        """The firmware holds during a lost downlink and resumes only after an explicit MOTION."""
+        m = rig.m
+        assert rig.state("off", 20)
+        held = m.status().q.copy()
+        m.power("enable")
+        assert rig.state("on", 10)
+        assert rig.until(lambda: (q := _quiet(m)) is not None and q[1] == 0)
+        initial = _quiet(m)
+        assert initial is not None and initial[1] == 0
+        episodes = initial[0]
+        with rig.silence(signal.SIGUSR2):
+            rig.clock.sleep(0.6)
+            _held_where_it_stood(m, held)
+            assert rig.until(lambda: m.motion_hold() == episodes + 1, 1.0), _quiet(m)
+        retry = rig.clock.now()
+        rig.target_where_it_stands()
+        rig.clock.sleep(1.0)
+        _held_where_it_stood(m, held)
+        quiet = _quiet(m)
+        assert quiet is not None and quiet[:2] == (episodes + 1, 1), quiet
+        assert m.lost is None and m.stats["losses"] == 0 and not m.log.events("deaf")
+    
+        resume = rig.clock.now()
+        m.resume_motion()
+        assert rig.until(lambda: (q := _quiet(m)) is not None and q[1] == 0, 2.0)
+        _held_where_it_stood(m, held)
+        quiet = _quiet(m)
+        assert quiet is not None and quiet[0] == episodes + 1 and quiet[2] >= 1500, quiet
+        with rig.silence(signal.SIGUSR2):
+            rig.clock.sleep(9.0)
+            _held_where_it_stood(m, held)
+            assert rig.until(lambda: m.motion_hold() == episodes + 2, 2.0), _quiet(m)
+>       _check_explicit_resume(rig.wire_through_now(), retry, resume, episodes)
+
+tests/test_g474c_real.py:194: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+rows = [(2.405633893000413, 1, MpwrState(on=True, ms=0, dwell_ms=0, seq=1)), (2.405633893000413, 1, StatusMsg(seq=1, status=S...f'), fault=None, clearable=False, now=5.4113, off=nan, back=()), fw=49374, cfg=4237710244, tgt=0, ack=1, qok=63)), ...]
+retry = 4.589485363999067, resume = 5.589717122999241, episodes = 0
+
+    def _check_explicit_resume(rows: list[tuple[float, int, object]], retry: float, resume: float, episodes: int) -> None:
+        assert not any(retry <= t < resume and isinstance(msg, wire.Target) for t, _, msg in rows)
+        motions = [msg.epoch for t, _, msg in rows if t >= resume and isinstance(msg, wire.MotionCmd)]
+        assert motions == [episodes + 1], motions
+>       assert _power_actions(rows) == ["enable"]
+E       AssertionError: assert ['enable', 'stop'] == ['enable']
+E         
+E         Left contains one more item: 'stop'
+E         Use -v to get more diff
+
+tests/test_g474c_real.py:201: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T04:44:12.101+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+----------------------------- Captured stderr call -----------------------------
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+=========================== short test summary info ============================
+FAILED tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release
+1 failed in 17.98s
