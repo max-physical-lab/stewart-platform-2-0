@@ -1,0 +1,40 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+no-count | a Stop does not bump its count | rc 1 | 8 red
+    FAILED tests/test_real_stop_epoch.py::test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+    FAILED tests/test_stop_admission_commit.py::test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_completes
+    FAILED tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported
+    FAILED tests/test_stop_scenarios.py::test_a_drive_admitted_before_a_stop_is_voided_by_it
+    FAILED tests/test_stop_trim_freeze_writes.py::test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held
+    FAILED tests/test_stop_zero_consistency.py::test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consistent_state
+    FAILED tests/test_stop_zero_consistency.py::test_a_zero_admitted_before_a_stop_is_refused_before_it_moves
+    FAILED tests/test_stop_zero_consistency.py::test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros
+    8 failed, 177 passed, 1 deselected in 92.94s (0:01:32)
+no-token | a Stop takes no token | rc 1 | 13 red
+    FAILED tests/test_stop_admission_latency.py::test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile
+    FAILED tests/test_stop_install_window.py::test_a_stop_in_a_drives_install_window_holds_the_installed_mode
+    FAILED tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token
+    FAILED tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported
+    FAILED tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns
+    FAILED tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported
+    FAILED tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back
+    FAILED tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops
+    FAILED tests/test_stop_scenarios.py::test_a_drive_is_refused_while_a_stop_is_still_pending
+    FAILED tests/test_stopnote.py::test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply
+    FAILED tests/test_stopnote.py::test_waiting_stop_does_not_borrow_the_running_stops_board_result
+    FAILED tests/test_stopnote_busy.py::test_busy_runner_preserves_board_refusal_and_pending_hold
+    13 failed, 172 passed, 1 deselected in 83.99s (0:01:23)
+follow-first | Stop still closes Follow, before its count | rc 1 | 43 red
+    FAILED tests/test_real_stop_batch.py::test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts
+    FAILED tests/test_real_stop_batch.py::test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound
+    FAILED tests/test_real_stop_batch.py::test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once
+    FAILED tests/test_real_stop_batch.py::test_a_stop_the_inbox_drops_at_its_cap_is_answered_once_by_its_own_call
+    FAILED tests/test_real_stop_epoch.py::test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[balance]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[go]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_at_steady_state_holds_the_driving_mode[stream]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_holds_a_mode_installed_without_a_trial
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[balance]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[go]
+    FAILED tests/test_real_stop_modes.py::test_a_stop_just_after_the_install_holds_the_driving_mode[stream]
+    43 failed, 142 passed, 1 deselected, 200 warnings in 93.45s (0:01:33)
+ALL AS WANTED []
