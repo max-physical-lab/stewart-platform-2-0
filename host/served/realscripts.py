@@ -20,6 +20,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from host.base.refused import refused_for
 from host.cal import zerogate
 from host.routines import compiled
 from host.session.basicmodes import cut
@@ -118,7 +119,7 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
         if (
             why := zerogate.drive_gate(live)
         ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
-            raise ValueError(f"script: {why}")
+            raise refused_for("script", why)
         p = s.ready()[0]
         with s.runner.lock:
             since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
