@@ -1,0 +1,2188 @@
+TAP version 13
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/catch/pad.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/catch_pad.test.mjs
+not ok 1 - tests/catch_pad.test.mjs
+  ---
+  duration_ms: 319.793664
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/catch_pad.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/catch/range.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/catch_range.test.mjs
+not ok 2 - tests/catch_range.test.mjs
+  ---
+  duration_ms: 286.440757
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/catch_range.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_assertive_once.test.mjs
+not ok 3 - tests/control_assertive_once.test.mjs
+  ---
+  duration_ms: 318.975731
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_assertive_once.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: the Balance press builds the fixture message from its verb row
+ok 4 - the Balance press builds the fixture message from its verb row
+  ---
+  duration_ms: 2.099228
+  type: 'test'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_busy_announce.test.mjs
+not ok 5 - tests/control_busy_announce.test.mjs
+  ---
+  duration_ms: 286.432952
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_busy_announce.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_busy_commands.test.mjs
+not ok 6 - tests/control_busy_commands.test.mjs
+  ---
+  duration_ms: 235.074674
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_busy_commands.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_busy_outcome.test.mjs
+not ok 7 - tests/control_busy_outcome.test.mjs
+  ---
+  duration_ms: 256.540665
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_busy_outcome.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/card.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_card_skeleton.test.mjs
+not ok 8 - tests/control_card_skeleton.test.mjs
+  ---
+  duration_ms: 351.459841
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_card_skeleton.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_cards.test.mjs
+not ok 9 - tests/control_cards.test.mjs
+  ---
+  duration_ms: 239.639071
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_cards.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: the scan finds each form a hand-made message can take (an empty scan would pass everything else)
+ok 10 - the scan finds each form a hand-made message can take (an empty scan would pass everything else)
+  ---
+  duration_ms: 10.953253
+  type: 'test'
+  ...
+# Subtest: the scan reads each evasion of the type key as a message (a red test per form)
+ok 11 - the scan reads each evasion of the type key as a message (a red test per form)
+  ---
+  duration_ms: 4.166475
+  type: 'test'
+  ...
+# Subtest: the scan reads each dynamic-key form: a computed key, a member set by a variable, Reflect.set, a pair with a variable key
+ok 12 - the scan reads each dynamic-key form: a computed key, a member set by a variable, Reflect.set, a pair with a variable key
+  ---
+  duration_ms: 1.845283
+  type: 'test'
+  ...
+# Subtest: a dynamic key that is a literal (a number index, a quoted name) is not a dynamic form
+ok 13 - a dynamic key that is a literal (a number index, a quoted name) is not a dynamic form
+  ---
+  duration_ms: 3.0518
+  type: 'test'
+  ...
+# Subtest: a string built from pieces is read as one: the golden scan folds a constant concatenation, and a dynamic piece is a placeholder
+ok 14 - a string built from pieces is read as one: the golden scan folds a constant concatenation, and a dynamic piece is a placeholder
+  ---
+  duration_ms: 1.18699
+  type: 'test'
+  ...
+# Subtest: a dynamic type key is allowed only in the one message builder (TYPE_ALLOW), and a literal type never is
+ok 15 - a dynamic type key is allowed only in the one message builder (TYPE_ALLOW), and a literal type never is
+  ---
+  duration_ms: 0.770092
+  type: 'test'
+  ...
+# Subtest: the allowances have reasons of 40+ characters, and each TYPE_ALLOW module exists
+ok 16 - the allowances have reasons of 40+ characters, and each TYPE_ALLOW module exists
+  ---
+  duration_ms: 1.303239
+  type: 'test'
+  ...
+# Subtest: the scan ignores what is not a message: a string or comment that names a type, reading a member, a destructuring
+ok 17 - the scan ignores what is not a message: a string or comment that names a type, reading a member, a destructuring
+  ---
+  duration_ms: 1.853326
+  type: 'test'
+  ...
+# Subtest: the refusal scan finds a cmd.run with no handler, and not one with it (the guard below is only as good as this)
+ok 18 - the refusal scan finds a cmd.run with no handler, and not one with it (the guard below is only as good as this)
+  ---
+  duration_ms: 1.285489
+  type: 'test'
+  ...
+# Subtest: every page command names its refusal handler: a build refusal (no row, a bound) is said on the card, never thrown out of a handler
+ok 19 - every page command names its refusal handler: a build refusal (no row, a bound) is said on the card, never thrown out of a handler
+  ---
+  duration_ms: 282.210643
+  type: 'test'
+  ...
+# Subtest: no page module under web/control builds a host message by hand (every message is cmd.run / cmd.build of its verb row)
+ok 20 - no page module under web/control builds a host message by hand (every message is cmd.run / cmd.build of its verb row)
+  ---
+  duration_ms: 171.689343
+  type: 'test'
+  ...
+# Subtest: each dynamic-key allowance is used by a real form, so a stale or mistyped entry cannot hide a new one
+ok 21 - each dynamic-key allowance is used by a real form, so a stale or mistyped entry cannot hide a new one
+  ---
+  duration_ms: 105.997372
+  type: 'test'
+  ...
+# Subtest: the scan reads the evasions a page could use to hand-make a message: a class field, a destructuring target, a JSON text with a variable key, code from text
+ok 22 - the scan reads the evasions a page could use to hand-make a message: a class field, a destructuring target, a JSON text with a variable key, code from text
+  ---
+  duration_ms: 1.244633
+  type: 'test'
+  ...
+# Subtest: a literal JSON text, a folded JSON text that spells no key, and a destructuring that reads are not messages
+ok 23 - a literal JSON text, a folded JSON text that spells no key, and a destructuring that reads are not messages
+  ---
+  duration_ms: 0.991907
+  type: 'test'
+  ...
+# Subtest: the premise of the verbmsg allowance: the host verb table declares no arg named type or action (verb_rows.json and verbtable.py)
+ok 24 - the premise of the verbmsg allowance: the host verb table declares no arg named type or action (verb_rows.json and verbtable.py)
+  ---
+  duration_ms: 1.064756
+  type: 'test'
+  ...
+# Subtest: the scan reads the code-from-text evasions: an eval or Function by alias, computed member, sequence or Reflect; a timer given text
+ok 25 - the scan reads the code-from-text evasions: an eval or Function by alias, computed member, sequence or Reflect; a timer given text
+  ---
+  duration_ms: 0.547515
+  type: 'test'
+  ...
+# Subtest: a JSON key spelled by \\u escapes is a type key: the escapes decode before the key test
+ok 26 - a JSON key spelled by \\u escapes is a type key: the escapes decode before the key test
+  ---
+  duration_ms: 0.228526
+  type: 'test'
+  ...
+# Subtest: the three false-positive forms (a swap, a counter, JSON of storage) are dynamic-key forms: each allowance by its exact text
+ok 27 - the three false-positive forms (a swap, a counter, JSON of storage) are dynamic-key forms: each allowance by its exact text
+  ---
+  duration_ms: 0.31188
+  type: 'test'
+  ...
+# Subtest: the scan reads Function reached through any .constructor: a call, a new, a read, a computed name
+ok 28 - the scan reads Function reached through any .constructor: a call, a new, a read, a computed name
+  ---
+  duration_ms: 0.472474
+  type: 'test'
+  ...
+# Subtest: a timer given a concatenated text is read: its code is a string built at run time
+ok 29 - a timer given a concatenated text is read: its code is a string built at run time
+  ---
+  duration_ms: 0.192632
+  type: 'test'
+  ...
+# Subtest: an element's attributes are not a message: el(tag, { type }) (an <input type="range">) passes; a type key anywhere else is read
+ok 30 - an element's attributes are not a message: el(tag, { type }) (an <input type="range">) passes; a type key anywhere else is read
+  ---
+  duration_ms: 0.213876
+  type: 'test'
+  ...
+# refused calrun current: calrun.current: ma 100..3000, not 50
+# refused calrun current: calrun.current: ma 100..3000, not 99
+# refused calrun current: calrun.current: ma 100..3000, not 3001
+# refused calrun current: calrun.current: ma 100..3000, not 3001
+# refused calrun current: calrun.current: ma 100..3000, not 99
+# Subtest: a local refusal reaches the call's sink exactly once and nothing is sent; with no sink it throws
+ok 31 - a local refusal reaches the call's sink exactly once and nothing is sent; with no sink it throws
+  ---
+  duration_ms: 2.763725
+  type: 'test'
+  ...
+# Subtest: a bounded refusal has the page's shape: re and action, code bad_value, the message in plain words; the bounds phrase goes to the console
+ok 32 - a bounded refusal has the page's shape: re and action, code bad_value, the message in plain words; the bounds phrase goes to the console
+  ---
+  duration_ms: 0.986688
+  type: 'test'
+  ...
+# Subtest: a row without an action has no action key, and keeps its widget
+ok 33 - a row without an action has no action key, and keeps its widget
+  ---
+  duration_ms: 2.511352
+  type: 'test'
+  ...
+# Subtest: a row this machine lacks has its action when it has one, and no widget (the row names it)
+ok 34 - a row this machine lacks has its action when it has one, and no widget (the row names it)
+  ---
+  duration_ms: 0.334143
+  type: 'test'
+  ...
+# Subtest: a bound is inclusive at both ends, for a single value and for each element of a list
+ok 35 - a bound is inclusive at both ends, for a single value and for each element of a list
+  ---
+  duration_ms: 2.46823
+  type: 'test'
+  ...
+# Subtest: a null field of an open row (a sim world's) is refused, not sent; an absent field is left out
+ok 36 - a null field of an open row (a sim world's) is refused, not sent; an absent field is left out
+  ---
+  duration_ms: 0.54146
+  type: 'test'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_cmd_default.test.mjs
+not ok 12 - tests/control_cmd_default.test.mjs
+  ---
+  duration_ms: 250.995593
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_cmd_default.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# refused calrun lens.record: calrun.lens.record: seconds 1..600, not 0
+# refused nosuch act: not on this machine
+# refused nosuch act: not on this machine
+# refused calrun lens.record: Not connected
+# Subtest: a bounded value refused on the page reaches onRefused with the host-shaped refusal, and nothing is sent
+ok 38 - a bounded value refused on the page reaches onRefused with the host-shaped refusal, and nothing is sent
+  ---
+  duration_ms: 2.754295
+  type: 'test'
+  ...
+# Subtest: a command with no row on this machine is refused with its type, and its action when it has one
+ok 39 - a command with no row on this machine is refused with its type, and its action when it has one
+  ---
+  duration_ms: 1.954796
+  type: 'test'
+  ...
+# Subtest: after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown
+ok 40 - after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown
+  ---
+  duration_ms: 1.031648
+  type: 'test'
+  ...
+# Subtest: with no sink installed, a refused command with no onRefused throws (no silent drop)
+ok 41 - with no sink installed, a refused command with no onRefused throws (no silent drop)
+  ---
+  duration_ms: 0.447495
+  type: 'test'
+  ...
+# Subtest: a send that answers false is refused to onRefused and is not left asking
+ok 42 - a send that answers false is refused to onRefused and is not left asking
+  ---
+  duration_ms: 0.707394
+  type: 'test'
+  ...
+# Subtest: a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it
+ok 43 - a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it
+  ---
+  duration_ms: 0.398732
+  type: 'test'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_every_periodic.test.mjs
+not ok 14 - tests/control_every_periodic.test.mjs
+  ---
+  duration_ms: 306.60014
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_every_periodic.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/panels/fan.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_fan_card.test.mjs
+not ok 15 - tests/control_fan_card.test.mjs
+  ---
+  duration_ms: 299.903276
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_fan_card.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/follow.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_follow.test.mjs
+not ok 16 - tests/control_follow.test.mjs
+  ---
+  duration_ms: 281.32133
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_follow.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_gate.test.mjs
+not ok 17 - tests/control_gate.test.mjs
+  ---
+  duration_ms: 296.139686
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_gate.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_gate_bind.test.mjs
+not ok 18 - tests/control_gate_bind.test.mjs
+  ---
+  duration_ms: 288.229633
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_gate_bind.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: every host row and state gives the host’s refusal in the host’s order
+ok 49 - every host row and state gives the host’s refusal in the host’s order
+  ---
+  duration_ms: 7.536543
+  type: 'test'
+  ...
+# Subtest: a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk
+ok 50 - a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk
+  ---
+  duration_ms: 0.940631
+  type: 'test'
+  ...
+# Subtest: the platform stream and script require power on
+ok 51 - the platform stream and script require power on
+  ---
+  duration_ms: 0.160345
+  type: 'test'
+  ...
+# Subtest: an unknown state need is locked, never open (fail closed), and the oracle says the same
+ok 52 - an unknown state need is locked, never open (fail closed), and the oracle says the same
+  ---
+  duration_ms: 0.184741
+  type: 'test'
+  ...
+# Subtest: the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)
+ok 53 - the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)
+  ---
+  duration_ms: 0.367601
+  type: 'test'
+  ...
+# Subtest: Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on
+ok 54 - Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on
+  ---
+  duration_ms: 0.241048
+  type: 'test'
+  ...
+# Subtest: A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)
+ok 55 - A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)
+  ---
+  duration_ms: 0.108496
+  type: 'test'
+  ...
+# Subtest: power: Enable is the power's own (any state), Release is taken paused
+ok 56 - power: Enable is the power's own (any state), Release is taken paused
+  ---
+  duration_ms: 0.124364
+  type: 'test'
+  ...
+# Subtest: the vision Follow is locked by the pause and the lease, not by the power (the host stops an on machine itself)
+ok 57 - the vision Follow is locked by the pause and the lease, not by the power (the host stops an on machine itself)
+  ---
+  duration_ms: 0.272729
+  type: 'test'
+  ...
+# Subtest: mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses
+ok 58 - mode readiness: a mode waits for its row first (the machine on: a known over-lock for Idle), then for what the host says it misses
+  ---
+  duration_ms: 0.26056
+  type: 'test'
+  ...
+# Subtest: the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing
+ok 59 - the gate reads its facts fresh at each ask; subscribers hear changed(); an unsubscribed one hears nothing
+  ---
+  duration_ms: 0.176437
+  type: 'test'
+  ...
+# Subtest: drift: gate.js reads only the row fields the host publishes (hello.verbs)
+ok 60 - drift: gate.js reads only the row fields the host publishes (hello.verbs)
+  ---
+  duration_ms: 0.48727
+  type: 'test'
+  ...
+# Subtest: a stop is the row's stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)
+ok 61 - a stop is the row's stop field alone: a row with stop true and no stopNow or drives is never locked (the page reads the field, not a derivation)
+  ---
+  duration_ms: 0.116721
+  type: 'test'
+  ...
+# Subtest: every row declares a power need the host publishes; a row with none locks, never opens (\#236)
+ok 62 - every row declares a power need the host publishes; a row with none locks, never opens (\#236)
+  ---
+  duration_ms: 0.22914
+  type: 'test'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_gate_wiring.test.mjs
+not ok 20 - tests/control_gate_wiring.test.mjs
+  ---
+  duration_ms: 627.316085
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_gate_wiring.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_golden_messages.test.mjs
+not ok 21 - tests/control_golden_messages.test.mjs
+  ---
+  duration_ms: 261.862254
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_golden_messages.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# candidates 53 (excluded 19), rows with a hand-written site 0, distinct sites 42
+# Subtest: every row site is a code fragment on exactly one line of its file
+ok 65 - every row site is a code fragment on exactly one line of its file
+  ---
+  duration_ms: 143.130581
+  type: 'test'
+  ...
+# Subtest: every message-building line of web/control has a row, or an excluded entry with its reason
+ok 66 - every message-building line of web/control has a row, or an excluded entry with its reason
+  ---
+  duration_ms: 0.965568
+  type: 'test'
+  ...
+# Subtest: every excluded entry matches exactly one candidate, and says why in 40 characters or more, so a stale one fails
+ok 67 - every excluded entry matches exactly one candidate, and says why in 40 characters or more, so a stale one fails
+  ---
+  duration_ms: 0.278534
+  type: 'test'
+  ...
+# Subtest: a dead builder has no production caller (its name in web/control outside its definition)
+ok 68 - a dead builder has no production caller (its name in web/control outside its definition)
+  ---
+  duration_ms: 0.134074
+  type: 'test'
+  ...
+# Subtest: the checklist counts: candidates, rows, sites
+ok 69 - the checklist counts: candidates, rows, sites
+  ---
+  duration_ms: 0.629393
+  type: 'test'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/link.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_host_restart.test.mjs
+not ok 23 - tests/control_host_restart.test.mjs
+  ---
+  duration_ms: 312.204407
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_host_restart.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: every command the confirm table names has a case here, and the table names only real outcomes
+ok 71 - every command the confirm table names has a case here, and the table names only real outcomes
+  ---
+  duration_ms: 2.861565
+  type: 'test'
+  ...
+# Subtest: asking → shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking
+ok 72 - asking → shown by the frame that shows it (frame) or by the host reply (reply); a frame that does not show it leaves it asking
+  ---
+  duration_ms: 1.507045
+  type: 'test'
+  ...
+# Subtest: a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse
+ok 73 - a command with no observable confirmation is not confirmed by any frame or reply: it ends by a refusal or the lapse
+  ---
+  duration_ms: 0.386354
+  type: 'test'
+  ...
+# Subtest: asking → refused when the host refuses the command (refuse(type, action))
+ok 74 - asking → refused when the host refuses the command (refuse(type, action))
+  ---
+  duration_ms: 0.683005
+  type: 'test'
+  ...
+# Subtest: asking → timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse
+ok 75 - asking → timeout on the policy wait of its command (fake clock): the shown value reverts at the lapse
+  ---
+  duration_ms: 1.696173
+  type: 'test'
+  ...
+# Subtest: a re-press of a command still asking is a no-op (begin → false), unless the command declares rearm
+ok 76 - a re-press of a command still asking is a no-op (begin → false), unless the command declares rearm
+  ---
+  duration_ms: 0.601547
+  type: 'test'
+  ...
+# Subtest: subscribers hear each change of a command (begin, shown, refused, timeout, drop)
+ok 77 - subscribers hear each change of a command (begin, shown, refused, timeout, drop)
+  ---
+  duration_ms: 0.546815
+  type: 'test'
+  ...
+# Subtest: cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking
+ok 78 - cmd.run: one press sends once; a second press while it asks is not sent; a send that throws leaves nothing asking
+  ---
+  duration_ms: 1.617136
+  type: 'test'
+  ...
+# Subtest: the host's refusal ends the wait where its words are shown (refusals.js → inflight.refuse)
+ok 79 - the host's refusal ends the wait where its words are shown (refusals.js → inflight.refuse)
+  ---
+  duration_ms: 5.744456
+  type: 'test'
+  ...
+# Subtest: the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5–27 s first
+ok 80 - the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5–27 s first
+  ---
+  duration_ms: 0.27572
+  type: 'test'
+  ...
+# Subtest: a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again
+ok 81 - a burst of Stop presses (50 within 100 ms) sends once; a press at stopRepeat is sent again
+  ---
+  duration_ms: 0.232457
+  type: 'test'
+  ...
+# Subtest: stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once
+ok 82 - stopRepeat is 250 ms: a Stop 300 ms after the sent one is sent; a Stop answered before the next press is sent at once
+  ---
+  duration_ms: 0.136344
+  type: 'test'
+  ...
+# Subtest: Stop and E-stop are independent: each repeat window is its own
+ok 83 - Stop and E-stop are independent: each repeat window is its own
+  ---
+  duration_ms: 0.179365
+  type: 'test'
+  ...
+# Subtest: a Stop is never blocked by another command asking (a Run, a move, a mode change)
+ok 84 - a Stop is never blocked by another command asking (a Run, a move, a mode change)
+  ---
+  duration_ms: 0.121908
+  type: 'test'
+  ...
+# Subtest: a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)
+ok 85 - a refusal ends a Stop wait, so the next press sends at once (no collapse by a refused one)
+  ---
+  duration_ms: 0.125058
+  type: 'test'
+  ...
+# Subtest: calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running
+ok 86 - calrun.job.stop has a page sender (the Machine window's Stop) and its confirm entry: a Stop, shown by a frame whose job is no longer running
+  ---
+  duration_ms: 4.886263
+  type: 'test'
+  ...
+# Subtest: reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped
+ok 87 - reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped
+  ---
+  duration_ms: 0.25312
+  type: 'test'
+  ...
+# Subtest: a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect
+ok 88 - a stopped or off frame cannot answer this E-stop, even after a timeout or reconnect
+  ---
+  duration_ms: 0.169482
+  type: 'test'
+  ...
+# Subtest: a Script Stop can still be shown by a late frame
+ok 89 - a Script Stop can still be shown by a late frame
+  ---
+  duration_ms: 0.110717
+  type: 'test'
+  ...
+# Subtest: a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait
+ok 90 - a Stop whose certification the frame shows winding down waits up to the planning wait from its press, not the ask wait
+  ---
+  duration_ms: 0.270687
+  type: 'test'
+  ...
+# Subtest: E-stop matches only its own board reply and ignores older success and refusal
+ok 91 - E-stop matches only its own board reply and ignores older success and refusal
+  ---
+  duration_ms: 0.219677
+  type: 'test'
+  ...
+# Subtest: a delayed board refusal is reported after the wait, and does not become a success on an off frame
+ok 92 - a delayed board refusal is reported after the wait, and does not become a success on an off frame
+  ---
+  duration_ms: 0.277333
+  type: 'test'
+  ...
+# Subtest: a late refusal for the previous Stop cannot replace the new Stop timeout
+ok 93 - a late refusal for the previous Stop cannot replace the new Stop timeout
+  ---
+  duration_ms: 0.161835
+  type: 'test'
+  ...
+# Subtest: a success cannot overwrite the same Stop already refused
+ok 94 - a success cannot overwrite the same Stop already refused
+  ---
+  duration_ms: 0.177815
+  type: 'test'
+  ...
+# Subtest: duplicate replies cannot change an already confirmed Stop
+ok 95 - duplicate replies cannot change an already confirmed Stop
+  ---
+  duration_ms: 0.108576
+  type: 'test'
+  ...
+# Subtest: the stopped states are the host's enable guard, all firmware states
+ok 96 - the stopped states are the host's enable guard, all firmware states
+  ---
+  duration_ms: 0.771893
+  type: 'test'
+  ...
+# Subtest: power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 97 - power.stop timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.276522
+  type: 'test'
+  ...
+# Subtest: power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 98 - power.stop refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.172547
+  type: 'test'
+  ...
+# Subtest: power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 99 - power.stop dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.102364
+  type: 'test'
+  ...
+# Subtest: stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 100 - stopScript timeout: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.169391
+  type: 'test'
+  ...
+# Subtest: stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 101 - stopScript refused: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.089087
+  type: 'test'
+  ...
+# Subtest: stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+ok 102 - stopScript dropped: a sticky cue in its words; a re-press keeps it; a shown answer clears it
+  ---
+  duration_ms: 0.14149
+  type: 'test'
+  ...
+# Subtest: a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays
+ok 103 - a refusal never clears a cue that already stands: a re-press refused after a lapse replaces the words, the cue stays
+  ---
+  duration_ms: 0.115333
+  type: 'test'
+  ...
+# Subtest: a Stop refused with no reason still says it is refused (no empty words)
+ok 104 - a Stop refused with no reason still says it is refused (no empty words)
+  ---
+  duration_ms: 0.108644
+  type: 'test'
+  ...
+# Subtest: a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared
+ok 105 - a stopScript frame without host says nothing about the script: the ask stays, no cue is cleared
+  ---
+  duration_ms: 0.148821
+  type: 'test'
+  ...
+# Subtest: endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)
+ok 106 - endWord ignores a dropped Stop: nothing to say for it (the next outcome of the same control is the one said)
+  ---
+  duration_ms: 0.184445
+  type: 'test'
+  ...
+# Subtest: link down: a non-Stop ask ends now as dropped with the reason (its busy control says "not sent: link down", no wait for the lapse)
+ok 107 - link down: a non-Stop ask ends now as dropped with the reason (its busy control says "not sent: link down", no wait for the lapse)
+  ---
+  duration_ms: 3.079729
+  type: 'test'
+  ...
+# Subtest: link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame
+ok 108 - link down: a Stop asking ends as a timeout and its cue is not cleared by a stopped frame
+  ---
+  duration_ms: 0.300924
+  type: 'test'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_inflight_store.test.mjs
+not ok 25 - tests/control_inflight_store.test.mjs
+  ---
+  duration_ms: 275.964824
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_inflight_store.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_kit_inputs.test.mjs
+not ok 26 - tests/control_kit_inputs.test.mjs
+  ---
+  duration_ms: 246.416845
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_kit_inputs.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_lease.test.mjs
+not ok 27 - tests/control_lease.test.mjs
+  ---
+  duration_ms: 302.200852
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_lease.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/link.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_link.test.mjs
+not ok 28 - tests/control_link.test.mjs
+  ---
+  duration_ms: 55.653997
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_link.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/link.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_link_retarget.test.mjs
+not ok 29 - tests/control_link_retarget.test.mjs
+  ---
+  duration_ms: 70.459673
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_link_retarget.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/link.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_link_send.test.mjs
+not ok 30 - tests/control_link_send.test.mjs
+  ---
+  duration_ms: 59.081888
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_link_send.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_move.test.mjs
+not ok 31 - tests/control_move.test.mjs
+  ---
+  duration_ms: 294.781317
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_move.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_notice_live.test.mjs
+not ok 32 - tests/control_notice_live.test.mjs
+  ---
+  duration_ms: 256.737384
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_notice_live.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_pause.test.mjs
+not ok 33 - tests/control_pause.test.mjs
+  ---
+  duration_ms: 252.748381
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_pause.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_pose_extent.test.mjs
+not ok 34 - tests/control_pose_extent.test.mjs
+  ---
+  duration_ms: 246.429536
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_pose_extent.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_power_motor.test.mjs
+not ok 35 - tests/control_power_motor.test.mjs
+  ---
+  duration_ms: 299.604194
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_power_motor.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: gate property: the reason of a stop is always null (DV8), for every row and every fact
+ok 120 - gate property: the reason of a stop is always null (DV8), for every row and every fact
+  ---
+  duration_ms: 1.406347
+  type: 'test'
+  ...
+# Subtest: gate property: a non-stop row with no link waits for the link, first, whatever else holds
+ok 121 - gate property: a non-stop row with no link waits for the link, first, whatever else holds
+  ---
+  duration_ms: 0.986393
+  type: 'test'
+  ...
+# Subtest: gate property: with the link up, another page's lease (not free) is the reason before the pause
+ok 122 - gate property: with the link up, another page's lease (not free) is the reason before the pause
+  ---
+  duration_ms: 0.710958
+  type: 'test'
+  ...
+# Subtest: gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it
+ok 123 - gate property: a row that is not pausedOk waits for the pause when the link is up and no lease holds it
+  ---
+  duration_ms: 0.673382
+  type: 'test'
+  ...
+# Subtest: gate property: a row with a reason is never run: every non-stop row answers null only when nothing above it holds
+ok 124 - gate property: a row with a reason is never run: every non-stop row answers null only when nothing above it holds
+  ---
+  duration_ms: 0.852324
+  type: 'test'
+  ...
+# Subtest: registry property: every owned key is owned once (the module would throw otherwise), and the owned set is not empty
+ok 125 - registry property: every owned key is owned once (the module would throw otherwise), and the owned set is not empty
+  ---
+  duration_ms: 0.192181
+  type: 'test'
+  ...
+# Subtest: registry property: an owned exact key routes to its owner (type, or type.action)
+ok 126 - registry property: an owned exact key routes to its owner (type, or type.action)
+  ---
+  duration_ms: 0.516378
+  type: 'test'
+  ...
+# Subtest: registry property: a widget under an owned prefix routes to the prefix's owner, whatever the type is
+ok 127 - registry property: a widget under an owned prefix routes to the prefix's owner, whatever the type is
+  ---
+  duration_ms: 0.467099
+  type: 'test'
+  ...
+# Subtest: registry property: a binding missing one required member (gate or refused) throws; one with all members defines
+ok 128 - registry property: a binding missing one required member (gate or refused) throws; one with all members defines
+  ---
+  duration_ms: 1.112739
+  type: 'test'
+  ...
+# Subtest: registry property: an extra member the contract does not have throws, for every window
+ok 129 - registry property: an extra member the contract does not have throws, for every window
+  ---
+  duration_ms: 0.451699
+  type: 'test'
+  ...
+# Subtest: inflight property: a frame received before the press confirms no frame-confirmed command, for every key that the frame would show
+ok 130 - inflight property: a frame received before the press confirms no frame-confirmed command, for every key that the frame would show
+  ---
+  duration_ms: 0.6491
+  type: 'test'
+  ...
+# Subtest: inflight property: a command with no frame confirmation (by: none) is never ended by any frame
+ok 131 - inflight property: a command with no frame confirmation (by: none) is never ended by any frame
+  ---
+  duration_ms: 0.241876
+  type: 'test'
+  ...
+# Subtest: the key helper names an action and a bare type the way the table does (keyOf)
+ok 132 - the key helper names an action and a bare type the way the table does (keyOf)
+  ---
+  duration_ms: 0.115269
+  type: 'test'
+  ...
+# refused ranges: not on this machine
+# Subtest: an unpaused ask in a slider mode on a live link sends the ranges of the pose and box
+ok 133 - an unpaused ask in a slider mode on a live link sends the ranges of the pose and box
+  ---
+  duration_ms: 3.734271
+  type: 'test'
+  ...
+# Subtest: a paused ask is not sent: it is marked, and Resume takes it once
+ok 134 - a paused ask is not sent: it is marked, and Resume takes it once
+  ---
+  duration_ms: 0.276117
+  type: 'test'
+  ...
+# Subtest: nothing is asked outside a slider mode, on a dead link, or without the ranges verb
+ok 135 - nothing is asked outside a slider mode, on a dead link, or without the ranges verb
+  ---
+  duration_ms: 0.278184
+  type: 'test'
+  ...
+# Subtest: a ranges ask refused by the host reaches the refusal handler
+ok 136 - a ranges ask refused by the host reaches the refusal handler
+  ---
+  duration_ms: 0.769191
+  type: 'test'
+  ...
+# Subtest: a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload
+ok 137 - a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload
+  ---
+  duration_ms: 1.46493
+  type: 'test'
+  ...
+# Subtest: with the panels up a push goes straight to them
+ok 138 - with the panels up a push goes straight to them
+  ---
+  duration_ms: 0.18085
+  type: 'test'
+  ...
+# Subtest: the newest of several boot-window pushes is the one applied; an older one never wins
+ok 139 - the newest of several boot-window pushes is the one applied; an older one never wins
+  ---
+  duration_ms: 0.188802
+  type: 'test'
+  ...
+# Subtest: a new session's hello drops the old session's kept push (a stale page never replays it)
+ok 140 - a new session's hello drops the old session's kept push (a stale page never replays it)
+  ---
+  duration_ms: 0.123673
+  type: 'test'
+  ...
+# Subtest: after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)
+ok 141 - after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)
+  ---
+  duration_ms: 0.349927
+  type: 'test'
+  ...
+# Subtest: wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)
+ok 142 - wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)
+  ---
+  duration_ms: 16.735984
+  type: 'test'
+  ...
+# Subtest: wiring (main.js): the modes hello adopts the document (adoptHello), as a running statement of its handler
+ok 143 - wiring (main.js): the modes hello adopts the document (adoptHello), as a running statement of its handler
+  ---
+  duration_ms: 38.388545
+  type: 'test'
+  ...
+# Subtest: accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring
+ok 144 - accepted forms: a block-body onReadiness, a function-expression onHello and an optional call are wiring
+  ---
+  duration_ms: 0.996521
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: commented out
+ok 145 - the pins reject a trap: commented out
+  ---
+  duration_ms: 0.90802
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in an if (false)
+ok 146 - the pins reject a trap: in an if (false)
+  ---
+  duration_ms: 0.713618
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in an unused function
+ok 147 - the pins reject a trap: in an unused function
+  ---
+  duration_ms: 0.556018
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in a string
+ok 148 - the pins reject a trap: in a string
+  ---
+  duration_ms: 1.139744
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in a template copy
+ok 149 - the pins reject a trap: in a template copy
+  ---
+  duration_ms: 0.66688
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: in an unused object
+ok 150 - the pins reject a trap: in an unused object
+  ---
+  duration_ms: 0.527673
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: lazy span to an unused function
+ok 151 - the pins reject a trap: lazy span to an unused function
+  ---
+  duration_ms: 0.442224
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: after a return in the same block
+ok 152 - the pins reject a trap: after a return in the same block
+  ---
+  duration_ms: 0.507619
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: after a literal if (true) throw
+ok 153 - the pins reject a trap: after a literal if (true) throw
+  ---
+  duration_ms: 0.951398
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: inside a swallowing try
+ok 154 - the pins reject a trap: inside a swallowing try
+  ---
+  duration_ms: 0.916101
+  type: 'test'
+  ...
+# Subtest: the pins reject a trap: a local readiness shadowing the wiring
+ok 155 - the pins reject a trap: a local readiness shadowing the wiring
+  ---
+  duration_ms: 0.47066
+  type: 'test'
+  ...
+# Subtest: a second makeLink (a dummy first, the real one unwired) is no wiring at all
+ok 156 - a second makeLink (a dummy first, the real one unwired) is no wiring at all
+  ---
+  duration_ms: 0.547212
+  type: 'test'
+  ...
+# Subtest: page.js: a local `store` shadowing the page state fails the pin
+ok 157 - page.js: a local `store` shadowing the page state fails the pin
+  ---
+  duration_ms: 0.433182
+  type: 'test'
+  ...
+# Subtest: hello with the power off locks Balance with the host's words (the page's own gate is open)
+ok 158 - hello with the power off locks Balance with the host's words (the page's own gate is open)
+  ---
+  duration_ms: 1.119207
+  type: 'test'
+  ...
+# Subtest: a pushed readiness after the power comes on unlocks Balance, with no reload
+ok 159 - a pushed readiness after the power comes on unlocks Balance, with no reload
+  ---
+  duration_ms: 0.185768
+  type: 'test'
+  ...
+# Subtest: an older document never replaces a newer one; an equal revision (a repeat) is taken
+ok 160 - an older document never replaces a newer one; an equal revision (a repeat) is taken
+  ---
+  duration_ms: 1.014834
+  type: 'test'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_reason_line.test.mjs
+not ok 40 - tests/control_reason_line.test.mjs
+  ---
+  duration_ms: 243.870582
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_reason_line.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_reason_slot.test.mjs
+not ok 41 - tests/control_reason_slot.test.mjs
+  ---
+  duration_ms: 275.256904
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_reason_slot.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: after down and up, nothing that needs the machine on is open until the new hello says its power
+not ok 163 - after down and up, nothing that needs the machine on is open until the new hello says its power
+  ---
+  duration_ms: 32.829091
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_reconnect_power.test.mjs:9:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/shared/kin/plate.js"
+  code: 'ERR_MODULE_NOT_FOUND'
+  stack: |-
+    Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+    packageResolve (node:internal/modules/esm/resolve:772:81)
+    moduleResolve (node:internal/modules/esm/resolve:859:18)
+    defaultResolve (node:internal/modules/esm/resolve:989:11)
+    #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+    ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+    ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+    ModuleJob._link (node:internal/modules/esm/module_job:182:49)
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_recorder.test.mjs
+not ok 43 - tests/control_recorder.test.mjs
+  ---
+  duration_ms: 279.800444
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_recorder.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: the words of an absent control are the page's: "Not available"; isAbsent names exactly them
+ok 165 - the words of an absent control are the page's: "Not available"; isAbsent names exactly them
+  ---
+  duration_ms: 0.713241
+  type: 'test'
+  ...
+# Subtest: real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 166 - real page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 1.129685
+  type: 'test'
+  ...
+# Subtest: real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 167 - real page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 2.132161
+  type: 'test'
+  ...
+# Subtest: real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 168 - real page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.217634
+  type: 'test'
+  ...
+# Subtest: emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 169 - emu page x every control x free: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.21497
+  type: 'test'
+  ...
+# Subtest: emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 170 - emu page x every control x paused: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.223227
+  type: 'test'
+  ...
+# Subtest: emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+ok 171 - emu page x every control x leased: here is open or its own reason; not here is WHY.absent (a stop is open)
+  ---
+  duration_ms: 0.231355
+  type: 'test'
+  ...
+# Subtest: a key and its object form are one control: the stop check follows the name, not the spelling
+ok 172 - a key and its object form are one control: the stop check follows the name, not the spelling
+  ---
+  duration_ms: 2.382363
+  type: 'test'
+  ...
+# Subtest: a stop with no row on the page is still never locked; a non-stop with no row is not here
+ok 173 - a stop with no row on the page is still never locked; a non-stop with no row is not here
+  ---
+  duration_ms: 0.375984
+  type: 'test'
+  ...
+# Subtest: the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent
+ok 174 - the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent
+  ---
+  duration_ms: 0.470357
+  type: 'test'
+  ...
+# Subtest: a reason line bound to an absent row shows nothing; a present reason shows
+not ok 175 - a reason line bound to an absent row shows nothing; a present reason shows
+  ---
+  duration_ms: 2.386255
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_rig_rows.test.mjs:80:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js"
+  code: 'ERR_MODULE_NOT_FOUND'
+  stack: |-
+    Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+    packageResolve (node:internal/modules/esm/resolve:772:81)
+    moduleResolve (node:internal/modules/esm/resolve:859:18)
+    defaultResolve (node:internal/modules/esm/resolve:989:11)
+    #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+    ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+    ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+    ModuleJob._link (node:internal/modules/esm/module_job:182:49)
+  ...
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# refused power enable: enable: the drives are not zeroed
+# Subtest: each ask is stamped with its own positive sequence on the wire, and a message the page did not ask carries none
+ok 176 - each ask is stamped with its own positive sequence on the wire, and a message the page did not ask carries none
+  ---
+  duration_ms: 2.062638
+  type: 'test'
+  ...
+# Subtest: a late refusal of a lapsed ask does not end the ask asked again (the stale refusal of a new ask)
+ok 177 - a late refusal of a lapsed ask does not end the ask asked again (the stale refusal of a new ask)
+  ---
+  duration_ms: 3.208166
+  type: 'test'
+  ...
+# Subtest: after clear() (a new session), a stale refusal of the cleared ask ends nothing
+ok 178 - after clear() (a new session), a stale refusal of the cleared ask ends nothing
+  ---
+  duration_ms: 0.386596
+  type: 'test'
+  ...
+# Subtest: a refusal with no ask, or an ask the page never sent, ends nothing (the wait lapses)
+ok 179 - a refusal with no ask, or an ask the page never sent, ends nothing (the wait lapses)
+  ---
+  duration_ms: 0.320677
+  type: 'test'
+  ...
+# Subtest: the host fixture carries the ask it echoes (one for each refused command)
+ok 180 - the host fixture carries the ask it echoes (one for each refused command)
+  ---
+  duration_ms: 0.406652
+  type: 'test'
+  ...
+# Subtest: the host marks its Stops, and the page's isStop agrees row by row
+ok 181 - the host marks its Stops, and the page's isStop agrees row by row
+  ---
+  duration_ms: 1.054027
+  type: 'test'
+  ...
+# Subtest: the confirm table's Stops are the host's Stops (one set, derived from the host)
+ok 182 - the confirm table's Stops are the host's Stops (one set, derived from the host)
+  ---
+  duration_ms: 0.763854
+  type: 'test'
+  ...
+# Subtest: each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout
+ok 183 - each page Stop is confirmed like power.stop: asked, re-armed on a repeat, its own timeout
+  ---
+  duration_ms: 0.153304
+  type: 'test'
+  ...
+# Subtest: no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)
+ok 184 - no host Stop is ever locked: a paused or unlinked page still lets each through (DV8)
+  ---
+  duration_ms: 0.583817
+  type: 'test'
+  ...
+# Subtest: every calibration verb has a page sender or a summary that says none is sent
+ok 185 - every calibration verb has a page sender or a summary that says none is sent
+  ---
+  duration_ms: 9.09498
+  type: 'test'
+  ...
+# Subtest: the derivation finds the senders it should (a sanity check on the source reading)
+ok 186 - the derivation finds the senders it should (a sanity check on the source reading)
+  ---
+  duration_ms: 1.888579
+  type: 'test'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/shared/kin/plate.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/control_window_contract.test.mjs
+not ok 48 - tests/control_window_contract.test.mjs
+  ---
+  duration_ms: 379.659884
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/control_window_contract.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/card.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_card_refusal.test.mjs
+not ok 49 - tests/disturb_card_refusal.test.mjs
+  ---
+  duration_ms: 363.259553
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_card_refusal.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_dock.test.mjs
+not ok 50 - tests/disturb_dock.test.mjs
+  ---
+  duration_ms: 300.940599
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_dock.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_gesture.test.mjs
+not ok 51 - tests/disturb_gesture.test.mjs
+  ---
+  duration_ms: 40.433521
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_gesture.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_gesture_dispose.test.mjs
+not ok 52 - tests/disturb_gesture_dispose.test.mjs
+  ---
+  duration_ms: 283.410887
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_gesture_dispose.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_gesture_flow.test.mjs
+not ok 53 - tests/disturb_gesture_flow.test.mjs
+  ---
+  duration_ms: 290.301572
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_gesture_flow.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_gesture_refusal.test.mjs
+not ok 54 - tests/disturb_gesture_refusal.test.mjs
+  ---
+  duration_ms: 277.465382
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_gesture_refusal.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_gesture_scenarios.test.mjs
+not ok 55 - tests/disturb_gesture_scenarios.test.mjs
+  ---
+  duration_ms: 284.597372
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_gesture_scenarios.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_gpacer.test.mjs
+not ok 56 - tests/disturb_gpacer.test.mjs
+  ---
+  duration_ms: 250.345498
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_gpacer.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/disturb/gmodel.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/disturb_session.test.mjs
+not ok 57 - tests/disturb_session.test.mjs
+  ---
+  duration_ms: 38.688451
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/disturb_session.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/test_runner/harness:99
+#       throw err;
+#       ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/script_editor_draft.test.mjs
+not ok 58 - tests/script_editor_draft.test.mjs
+  ---
+  duration_ms: 318.417744
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/script_editor_draft.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 7
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# routines compiled: sweep: components: want at least 1 row
+# routines interrupted: a Stop passed it again
+# Subtest: an edit waits for the hands to rest, then asks once with a sequence
+ok 198 - an edit waits for the hands to rest, then asks once with a sequence
+  ---
+  duration_ms: 3.681876
+  type: 'test'
+  ...
+# Subtest: the newest ask's answer is shown with the parameters it was sent with, not the form's now
+ok 199 - the newest ask's answer is shown with the parameters it was sent with, not the form's now
+  ---
+  duration_ms: 0.551679
+  type: 'test'
+  ...
+# Subtest: a superseded ask is no answer; a progress word of an older ask is dropped; a newer one is shown
+ok 200 - a superseded ask is no answer; a progress word of an older ask is dropped; a newer one is shown
+  ---
+  duration_ms: 0.230474
+  type: 'test'
+  ...
+# Subtest: a refused compile is a failed form in the page's words, never the host's, and nothing to save
+ok 201 - a refused compile is a failed form in the page's words, never the host's, and nothing to save
+  ---
+  duration_ms: 0.882715
+  type: 'test'
+  ...
+# Subtest: an interrupted compile is asked again once; the second interruption is shown
+ok 202 - an interrupted compile is asked again once; the second interruption is shown
+  ---
+  duration_ms: 0.61599
+  type: 'test'
+  ...
+# Subtest: a reply of save or delete ends its ask whatever the form says
+ok 203 - a reply of save or delete ends its ask whatever the form says
+  ---
+  duration_ms: 0.262131
+  type: 'test'
+  ...
+# Subtest: a new session forgets what was asked: a late answer shows nothing
+ok 204 - a new session forgets what was asked: a late answer shows nothing
+  ---
+  duration_ms: 0.234314
+  type: 'test'
+  ...
+# node:internal/modules/package_json_reader:314
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hwc' imported from /home/user/stewart-platform-2-0/web/control/ui.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:314:9)
+#     at packageResolve (node:internal/modules/esm/resolve:772:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:859:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:989:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:747:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.24.0
+# Subtest: tests/script_rundata.test.mjs
+not ok 60 - tests/script_rundata.test.mjs
+  ---
+  duration_ms: 227.377404
+  type: 'test'
+  location: '/home/user/stewart-platform-2-0/tests/script_rundata.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..205
+# tests 205
+# suites 0
+# pass 160
+# fail 45
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5165.985322
