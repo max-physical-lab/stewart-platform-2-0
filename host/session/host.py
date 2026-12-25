@@ -184,7 +184,7 @@ class Host:
         self.trim: np.ndarray | None = (
             None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         )
-        self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
+        self.cal: np.ndarray | None = None  # the calibrated zero error (crank rad): the trim the host ramps to
         self.trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
         self.trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.freeze = FreezeCell()  # the trim's freeze (trim_frozen): served, the daemon's bit mirrored in; the served machine's cell is bound in (StopAdmission.bind)

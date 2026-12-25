@@ -2,7 +2,7 @@
 
 The crank sits at q + z when its encoder reads q (host/emu/cmachine.py CMachine.set_zero). The host commands q = IK(sp) -
 trim, so the plate stands at FK(IK(sp) + z - trim) for a setpoint sp: a pose the host does not know. `stands` is that pose; `residual_pose`
-and `residual_tilt` propagate a zero's covariance (the vision zero's: host/camera/visionzero.py, ident/step_zero.py) to the plate's pose at a
+and `residual_tilt` propagate a zero's covariance (the vision zero's: host/camera/visionzero.py) to the plate's pose at a
 setpoint, on the same FK/IK the host uses (kin/crank.py CrankIK).
 """
 

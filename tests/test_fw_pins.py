@@ -7,7 +7,6 @@ import re
 import shutil
 import subprocess
 
-import numpy as np
 
 from tests import built
 from host.base import currents
@@ -120,11 +119,6 @@ def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     copy, which the port cannot read at run time) and the host's RATIO are pinned to it, and every other copy in host/ reads the host's."""
     rig = built.rig()
     assert const("RATIO") == rig["gearbox"]["ratio"] == wiremsg.RATIO
-    from ident import tap
-
-    assert (
-        tap.RATIO is wiremsg.RATIO and tap.LSB == 2 * np.pi / 16384 / wiremsg.RATIO
-    )  # the tap's count scale reads the host's ratio
 
 
 def test_the_whole_turn_refusal_fraction_is_the_firmwares_and_the_hosts_continuity_constant():

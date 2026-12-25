@@ -61,16 +61,6 @@ def test_an_unknown_or_missing_kind_refuses_every_mode(kind):
     assert all([x["code"] for x in m["missing"]] == ["kind"] for m in doc["modes"].values())
 
 
-def test_every_hint_parses():
-    from host.client import cli
-
-    ap = cli.parser()
-    for hint in modegate.HINTS.values():
-        argv = hint.split()
-        assert argv[:5] == ["uv", "run", "python", "-m", "host.client"], hint
-        ap.parse_args(argv[5:])
-
-
 def test_p1_rules():
     ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}
     real = _rep(_live("real"))

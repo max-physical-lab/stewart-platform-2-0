@@ -54,8 +54,7 @@ def test_the_readiness_codes_have_no_ext():
     from host.session.modegate import CODES
 
     assert (
-        {"power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "planner", "stage_max", "lag"}
-        <= set(CODES)
+        {"power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max"} <= set(CODES)
         and "rig" not in CODES
         and "ext" not in CODES
         and "signoff" not in CODES

@@ -15,7 +15,7 @@ import json
 import threading
 from pathlib import Path
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
 from core import fileid, paths
@@ -31,7 +31,6 @@ from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
 from host.base.linkvocab import Status
 from host.contract.modereg import MODES, RUNS, TILT_MODES
-from hw.ball import BENCH
 
 # code -> what it means (the `why` a missing entry carries unless it says more).
 CODES = {
@@ -40,36 +39,19 @@ CODES = {
     "zeros": "the zeros are doubted (host/rules/zeros.py REMEDIES: the why names the remedy)",
     "power": "the machine is not on",
     "pose": "the pose is unknown",
-    "lease": "this page does not hold the lease",
     "busy": "a script is running",
-    "step": "a calibration step is not done",
     "camera": "no camera, or a stale, dead or slow one",
-    "ball": "not this mode's ball",
     "tilt_cap": "motion_space.json has no Balance cone for this ball (npm run space)",
     "planner": "the planner process is not alive or not warm",
     "stage_max": "past the stage this deploy opens",
-    "lag": "the ball's lag fit failed",
     "unreadable": "a file or the session could not be read (the read error is the reason): the rule cannot be judged",
 }
-HINTS: dict[
-    str, str
-] = {}  # code -> a host.client command line that resolves it (test_every_hint_parses checks each one); zeros' is its kind's (REMEDIES)
-STEP_NEEDS: dict[
-    str, tuple[str, ...]
-] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
-BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
 
 
-class _MissingCore(TypedDict):
+class Missing(TypedDict):
     code: str  # a key of CODES
     why: str
     hint: str | None  # a host.client command line that resolves it (None: none yet)
-
-
-class Missing(_MissingCore, total=False):
-    """One refusal; `step` is the calibration step's name, for a step refusal only."""
-
-    step: str
 
 
 class Scale(TypedDict):
@@ -100,7 +82,7 @@ class ZeroFact(TypedDict):
 
 class Readiness(TypedDict):
     """The readiness document (hello.readiness): every mode's view, under the machine's kind, and the zero's provenance (None: no host
-    writer has written it: a seed or a bring-up file)."""
+    writer has written it: a seed or a file made by hand)."""
 
     rev: int
     kind: str | None
@@ -143,12 +125,11 @@ class ZerosHolderLike(Protocol):
 
 
 class SessionLike(Protocol):
-    """The live session the readiness reads (host/served/realsession.py): its machine status, machine's zeros, host, runner, ball."""
+    """The live session the readiness reads (host/served/realsession.py): its machine status, machine's zeros, host, runner."""
 
     machine: ZerosHolderLike
     host: HostLike
     runner: RunnerLike
-    ball: str
     _twin: Sequence[TiltPlant] | None
 
     def status(self) -> Status: ...
@@ -163,10 +144,8 @@ class Snapshot:
     )
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
     busy: bool = False  # a script is running
-    steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
     camera: str = "none"  # none | idle | opening | live | stale | dead | slow  (idle, opening: a camd camera a ball run opens, host/served/realsensor.py)
     camera_why: str | None = None  # why it is dead, None when it is not
-    ball: str = BENCH
     stage_max: str | None = (
         None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
     )
@@ -193,12 +172,9 @@ class Snapshot:
     )
 
 
-def _missing(code: str, why: str | None = None, step: str | None = None) -> Missing:
+def _missing(code: str, why: str | None = None) -> Missing:
     assert code in CODES, code
-    out: Missing = {"code": code, "why": why or CODES[code], "hint": HINTS.get(code)}
-    if step is not None:
-        out["step"] = step
-    return out
+    return {"code": code, "why": why or CODES[code], "hint": None}
 
 
 def _zeros_blocker(snap: Snapshot) -> list[Missing]:
@@ -257,11 +233,6 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     out = _motion_missing(snap, mode)
     if mode in RUNS:
         return out
-    out += [
-        _missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st)
-        for st in STEP_NEEDS.get(mode, ())
-        if snap.steps.get(st) != "done"
-    ]
     camera_on = snap.camera != "none"
     spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
     if (
@@ -269,8 +240,6 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     ):  # only a mode that uses it (modereg needs)
         why = f"camera is {snap.camera}" + ("" if snap.camera_why is None else f": {snap.camera_why}")
         out.append(_missing("camera", why))  # Balance without one is S1; Stream never needs it
-    if mode in BALLS and snap.ball not in BALLS[mode]:
-        out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))
     if mode in TILT_MODES and snap.tilt_cap is None:
         out.append(_missing("tilt_cap", snap.tilt_why or None))
     if not snap.planner:
@@ -328,14 +297,14 @@ def snapshot(live: LiveLike) -> Snapshot:
     if s is None:
         return snap
     try:
-        return _session_snapshot(snap, s, kind)
+        return _session_snapshot(snap, s)
     except Exception as e:  # noqa: BLE001 a read that fails is the machine's refusal, with its error: never a default power (off) blamed
         return replace(snap, unread=f"{type(e).__name__}: {e}")
 
 
-def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
+def _session_snapshot(snap: Snapshot, s: SessionLike) -> Snapshot:
     """The session's facts and the calibration's (read by _calibration); raises on a read that fails (snapshot says why)."""
-    doc, steps = _calibration(kind)
+    doc = _calibration()
     twin: Sequence[TiltPlant] | None = s._twin  # the built twin; None before the first Balance, not a lazy build
     cap, why = _cap(twin)
     sensor = s.runner.sensor
@@ -347,10 +316,8 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
         else s.machine.motor_supply(),  # (a link that is down: the last word is stale)
         lost=_pose_lost(s.host),
         busy=_busy(s),
-        steps=steps,
         camera="none" if sensor is None else sensor.state,
         camera_why=None if sensor is None else sensor.fault,
-        ball=s.ball,
         planner=twin is not None,
         tilt_cap=cap,
         tilt_why=why,
@@ -395,29 +362,23 @@ def delivery_fault() -> str | None:
     return why
 
 
-_cal_memo: dict[
-    Path, tuple[object, tuple[dict, dict[str, str]]]
-] = {}  # the calibration's read, by its file's identity and the kind it was read as
+_cal_memo: dict[Path, tuple[object, dict]] = {}  # the calibration's read, by its file's identity
 _cal_lock = threading.Lock()
 
 
-def _calibration(kind: str) -> tuple[dict, dict[str, str]]:
-    """The calibration file (its object) and the bring-up steps' status in it, read again only when the file changed (core/fileid.py: the
-    readiness reads it every frame). Raises when it cannot be read."""
-    from host.cal.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
-
+def _calibration() -> dict:
+    """The calibration file (its object), read again only when the file changed (core/fileid.py: the readiness reads it every frame).
+    Raises when it cannot be read."""
     path = paths.calibration_path()
-    key = (fileid.identity(path), kind)
+    key = fileid.identity(path)
     with _cal_lock:
         hit = _cal_memo.get(path)
     if hit is not None and hit[0] == key:
         return hit[1]
     doc = CalStore(path).read()
-    cf = CalFile(path, kind=doc.get("kind", kind))
-    val = (doc, {st: cf.status(st) for st in STEPS})
     with _cal_lock:
-        _cal_memo[path] = (key, val)
-    return val
+        _cal_memo[path] = (key, doc)
+    return doc
 
 
 POSE_CAMERA = (
