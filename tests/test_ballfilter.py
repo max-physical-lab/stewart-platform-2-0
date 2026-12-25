@@ -7,6 +7,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
+from control.balancer import Balancer
 from control.estimator import HISTORY, BallKF, KFSpec
 from control.kfkernel import PULL_SD
 
@@ -33,12 +34,16 @@ class Ball:
         noise=0.15,
         seed=0,
         odd=0.0,
+        heavy=(0.0, 0.0, 0.0),
+        radius=20.0,
     ):
-        """`odd`: the share of its frames that saw something else, 20 mm off this way or that."""
-        self.kf, self.t = BallKF(0.55), 0.0
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that. `heavy`: its heavy side's pull
+        (mm/s², plate frame at the start), turned with the way rolled at `radius` mm, as a ball's own side is."""
+        self.kf, self.t = BallKF(0.55, radius_mm=radius), 0.0
         self.p, self.v = np.array(p, float), np.array(v, float)
         self.drag, self.hold, self.pull = drag, hold, pull or (lambda p: np.zeros(2))
         self.noise, self.rng, self.n, self.odd = noise, np.random.default_rng(seed), 0, odd
+        self.hv, self.radius = np.array(heavy, float), radius
 
     def seen(self, off=(0.0, 0.0)) -> None:
         self.kf.correct(self.t, self.p + off + self.rng.normal(0, self.noise, 2))
@@ -58,11 +63,20 @@ class Ball:
                 off = 20.0 * (self.rng.random() < self.odd)
                 self.seen((off * math.cos(way), off * math.sin(way)))
             self.kf.predict(self.t + DT, a)
-            f = a + self.pull(self.p)
+            f = a + self.pull(self.p) + self.hv[:2]
             if self.v.any() or np.hypot(*f) > self.hold:
                 v = self.v + f * DT
                 speed, slowed = float(np.hypot(*v)), self.drag * DT
                 self.v = v * (1 - slowed / speed) if speed > slowed else v * 0.0
+            speed = float(np.hypot(*self.v))
+            if speed > 0 and self.hv.any():  # (its heavy side turns with the way rolled: w = z x v / r)
+                u = np.array([-self.v[1], self.v[0], 0.0]) / speed
+                ang = speed * DT / self.radius
+                self.hv = (
+                    self.hv * math.cos(ang)
+                    + np.cross(u, self.hv) * math.sin(ang)
+                    + u * (u @ self.hv) * (1 - math.cos(ang))
+                )
             self.p = self.p + self.v * DT
             self.t, self.n = self.t + DT, self.n + 1
             look(self.kf.state())
@@ -90,6 +104,32 @@ def test_the_drag_turns_with_the_ball_and_the_level_does_not():
         b.run(6.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v)
         s = b.kf.state()
         assert s["drag"] == pytest.approx(drag, abs=30.0) and np.hypot(*(s["level"] - lean)) < 50.0, (drag, s)
+
+
+def test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under():
+    """mm/s² rms. A ball whose centre of mass is off its middle (113 mm/s² of pull, #2123) is told, `_late` ahead as the law
+    compensates it, the pull turned by the way rolled until then; a centred ball learns no heavy side to shake the plate with."""
+    lean = np.array([120.0, -90.0])
+    side = np.array([1.0, 0.4, 0.6])
+    for hv0, most_heavy in [(113.0 * side / np.linalg.norm(side), 45.0), (np.zeros(3), 20.0)]:
+        b = Ball(v=(120.0, 0.0), drag=10.0, pull=lambda p: lean, heavy=hv0, radius=20.0)
+        law = Balancer(0.55, (0.0, 0.0, 60.0), 19.5)
+        law.shape(18.6, 6900.0)
+        ahead, heavy = [], []
+
+        def look(s, b=b, law=law):
+            if b.t < 4.0:
+                return
+            v, speed = b.v, float(np.hypot(*b.v))
+            u = np.array([-v[1], v[0], 0.0]) / speed if speed > 0 else np.zeros(3)
+            ang = speed * law._late / b.radius
+            hv = b.hv * math.cos(ang) + np.cross(u, b.hv) * math.sin(ang) + u * (u @ b.hv) * (1 - math.cos(ang))
+            ahead.append(law._bias(s) - (lean + hv[:2] - (s["pull"] - s["bias"])))
+            heavy.append(s["heavy"] - b.hv)
+
+        b.run(7.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v, look)
+        assert math.sqrt(np.mean(np.square(ahead))) < 45.0, np.sqrt(np.mean(np.square(ahead)))
+        assert math.sqrt(np.mean(np.square(heavy))) < most_heavy, np.sqrt(np.mean(np.square(heavy)))
 
 
 @pytest.mark.parametrize("drag", [60.0, DRAG, 250.0])
@@ -272,7 +312,7 @@ def test_what_a_hand_holds_is_not_pulled_there():
     s = b.kf.state()
     assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6 and s["lies"] and np.hypot(*s["pull"]) < 300.0, s
     x = b.kf.x
-    assert x is not None and not x[10:].any(), x  # (#2086: the hand also forgets the slope of the place it learned)
+    assert x is not None and not x[10:13].any(), x  # (#2086: the hand also forgets the slope of the place it learned)
 
 
 def test_the_drag_is_open_again_after_a_hand():

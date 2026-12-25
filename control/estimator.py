@@ -13,6 +13,10 @@ balancer turns the plate about the point where its rotation leaves the ball alon
   in motion and reading noise at rest: one of 500 mm/s² per √s is off by as much as the whole pull while a tennis ball moves (tests/test_ballfilter.py).
 - f, the drag of its rolling, which turns with the way it goes: kept apart from g, since it turns at once when the ball does.
 - c, by how much the ball feels a tilt more than one of the host's k.
+- h, the pull of its heavy side (its centre of mass off its middle): three numbers in the plate frame (the plane part in
+  the pull, the normal part held for when it rolls down into the plane) that turn with the way rolled, w = z×v/r, r in mm
+  as the trial reads the ball with. Constant in the ball's own frame, so it is told apart from the place's pull, which
+  changes every few mm rolled, by that alone.
 
 **A ball that lies** says only that friction holds it: the tilt does not move it, so the frames say nothing about g, and a filter that goes on would take
 its hold for a pull. It is said to lie once its frames show no speed (control/kfkernel.py `_stands`), and that is the one time it tells of its pull: nothing
@@ -66,6 +70,10 @@ class KFSpec:
     gain_sd: float = 0.1  # initial uncertainty of c
     adapt: float = 0.02  # per frame: how fast the noise follows what four successive frames show (≥ meas_mm)
     adapt_scale: float = 1.5  # × the σ the frames show, for the gain: the loop wants more smoothing than the noise
+    heavy: float = 90.0  # mm/s², σ per axis of a heavy side's pull: the sampled balls' pull rms (hw/ballsample.py heavy 0-0.6 mm over r 20-34 mm: 76 rms, 174 at most; a component may carry the whole pull)
+    radius_mm: float = (
+        20.0  # mm: the ball's radius, as the trial reads it (a trial sets it: control/ballgate.py BallSize)
+    )
 
 
 _Numbers = namedtuple("_Numbers", [f.name for f in fields(KFSpec)])  # (what a kernel can be given)
@@ -82,9 +90,11 @@ def ball_accel(pose, k: float) -> np.ndarray:
 
 
 class BallKF:
-    def __init__(self, k: float, spec: KFSpec = KFSpec()):
+    def __init__(self, k: float, spec: KFSpec = KFSpec(), radius_mm: float | None = None):
         self.k, self.spec = k, spec
         self._s = _Numbers(*map(float, astuple(spec)))
+        if radius_mm is not None:
+            self.radius_mm = float(radius_mm)
         self.x: np.ndarray | None = None  # control/kfkernel.py's x, now
         self._hit = -np.inf  # until when x is a ball just hit, as one frame has it (kfkernel `_hit`), not _x taken on
         self.t = 0.0
@@ -97,6 +107,15 @@ class BallKF:
         self._m[kfkernel.NOISE] = (spec.meas_mm / spec.adapt_scale) ** 2  # (the gain starts at meas_mm's)
         self._in: deque[tuple[float, float, float, float]] = deque()  # (from, to, input) of each step since then
         self._level = np.array([0.0, 0.0, spec.level0**2])  # mm/s², and its variance: the plate's, of any ball
+
+    @property
+    def radius_mm(self) -> float:
+        """mm: the radius the heavy side is turned with (the trial keeps it as it reads the ball)."""
+        return float(self._s.radius_mm)
+
+    @radius_mm.setter
+    def radius_mm(self, mm: float) -> None:
+        self._s = self._s._replace(radius_mm=min(max(float(mm), 5.0), 100.0))
 
     @property
     def lies(self) -> bool:
@@ -173,7 +192,8 @@ class BallKF:
 
     def state(self) -> dict:
         """Now: `ok`, whether there is a ball; `level` (mm/s²; (2,)), the pull of the plate that the host takes for level. With a ball also its position and
-        velocity (mm, mm/s), whether it `lies`, the `pull` of the place it is at, its `gain` (by how much the
+        velocity (mm, mm/s), whether it `lies`, the `pull` it is under at its place (the place's pull, its heavy side's plane part in it),
+        its `heavy` side's pull (mm/s², plate frame: plane and normal) and the `radius` (mm) it is turned with, its `gain` (by how much the
         ball feels a tilt more than one of the host's k) and its `drag` (mm/s²), whether that is known to be enough
         that it `holds` the ball, `bias` (both together: what of its acceleration a
         ball rolling so does not owe to the tilt), how fast it rolls out of that place's pull (`fades`, 1/s), `sigma` (1σ of the position) and when it was `seen` last."""
@@ -185,6 +205,8 @@ class BallKF:
             "vel": x[2:4].copy(),
             "lies": self.lies,
             "pull": x[4:6].copy(),
+            "heavy": x[13:16].copy(),
+            "radius": float(self._s.radius_mm),
             "gain": float(x[9]),
             "drag": float(x[8]),
             "holds": bool(kfkernel.holds(x, self.P)),
