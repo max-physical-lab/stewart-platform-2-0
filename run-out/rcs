@@ -1,0 +1,3 @@
+tests/test_command_age_emu.py rc=0
+tests/test_real_emu.py rc=0
+tests/test_balance_still_emu.py rc=0
