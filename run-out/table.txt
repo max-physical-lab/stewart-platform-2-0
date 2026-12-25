@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tennis ok  63/80 v0 G63/80 rail  0 | rest 3.4/6.8/69 >5 25% >10  1% plate 0.00/0.48 | points 540/560 ok; stuck 4 (35 to 68 mm), late 8 (2.1 s), rocked 8 (11 mm) | F nan/nan | H away 0/0 | main
