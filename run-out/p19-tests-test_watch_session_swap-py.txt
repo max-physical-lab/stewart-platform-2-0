@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f643a3d9a70>
+
+    def test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back(monkeypatch):
+        """One stops every thread of the hub, also the one that sends a balance its targets. With the device gone no `off` is ever heard, and the
+        failed opens that follow are freed by that collection only (#398)."""
+        from host.served import realhold
+        from host.session.host import Hold
+    
+        monkeypatch.setattr(heap, "PROCESS", heap.Heap())  # a process of its own for this test
+        heap.enable()
+        was = gc.get_threshold()
+        s = session_stub(
+            host=SimpleNamespace(power="on", mode=Hold([0.0] * 6), t=1.0, lost=None), runner=runner_stub(lock=_Passed())
+        )
+        s.machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
+        live = live_stub(session=s, started_by=None, lease=LeaseStub(holder=None), current_trial=None, _finishing=None)
+        try:
+            realhold.watch(live)
+>           assert gc.get_threshold() == (was[0], was[1], heap.NEVER)
+E           assert (2000, 10, 10) == (2000, 10, 1073741824)
+E             
+E             At index 2 diff: 10 != 1073741824
+E             Use -v to get more diff
+
+tests/test_watch_session_swap.py:123: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_watch_session_swap.py::test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back
+1 failed, 2 passed in 1.16s

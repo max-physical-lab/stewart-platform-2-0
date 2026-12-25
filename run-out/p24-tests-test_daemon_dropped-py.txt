@@ -1,0 +1,39 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........F.                                                               [100%]
+=================================== FAILURES ===================================
+_ test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason[another move takes its place] _
+
+replaced = True
+
+    @pytest.mark.parametrize("replaced", [False, True], ids=["nothing else comes", "another move takes its place"])
+    def test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason(replaced):
+        """The pass itself (realhold.watch): a Go under way, not over, that the daemon dropped is held at once with the daemon's reason, and
+        the Go reads `dropped`; the next pass, with nothing new abandoned, holds nothing. A move that came in its place before the hold runs on."""
+        go, later = _go(), realmove.Go(plan_stub(), t0=0.0)
+        runner, machine = _runner(go), _machine("Trajectory")
+        host, runner.host.t = runner.host, 0.1
+    
+        def board():  # (read with the runner's lock let go, before the hold)
+            if replaced:
+                host.mode = later
+    
+        machine.motion_hold = board
+        said: list = []
+        live = live_stub(
+            session=session_stub(host=host, runner=runner, machine=machine),
+            started_by=1,
+            lease=LeaseStub(holder=1),
+            _out=said.append,
+        )
+        realhold.watch(live)
+        realhold.watch(live)
+        assert go.dropped == REASON
+        if replaced:
+>           assert host.mode is later and said == []
+E           assert (<host.session.basicmodes.Hold object at 0x7f536c31e300> is <host.served.realmove.Go object at 0x7f536c4cf390>)
+E            +  where <host.session.basicmodes.Hold object at 0x7f536c31e300> = <tests.livestub.host_stub.<locals>.Still object at 0x7f536c46a900>.mode
+
+tests/test_daemon_dropped.py:122: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_daemon_dropped.py::test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason[another move takes its place]
+1 failed, 9 passed in 1.30s

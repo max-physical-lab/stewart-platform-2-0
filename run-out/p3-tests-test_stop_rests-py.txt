@@ -1,0 +1,33 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..........F.......                                                       [100%]
+=================================== FAILURES ===================================
+___________ test_no_motion_is_told_once_a_stop_is_admitted[a stream] ___________
+
+mode = <host.session.basicmodes.Follow object at 0x7fdd334ce7b0>
+
+    @pytest.mark.parametrize("mode", [Go(plan_stub()), Follow(lambda t: np.zeros(6))], ids=["a move", "a stream"])
+    def test_no_motion_is_told_once_a_stop_is_admitted(mode):
+        """Its Hold may still be waiting for the runner's lock: the motion it is about to end is not started meanwhile, and a stream already under way is
+        sent no further target."""
+        runner, daemon, _rows = _runner()
+        runner.stop_pending = lambda: True
+        with pytest.raises(ValueError, match="a Stop is still being applied"):
+            started(runner, mode)
+        runner.orders.step()
+        assert isinstance(runner.host.mode, Hold) and daemon.sent in ([], ["load_trajectory"])
+        runner.stop_pending = lambda: False
+        started(runner, mode)
+        runner.orders.step()
+        assert daemon.sent[-1] == ("start_trajectory" if isinstance(mode, Go) else "target")
+        runner.stop_pending, sent = lambda: True, list(daemon.sent)
+        runner.orders.step()
+>       assert daemon.sent == sent
+E       AssertionError: assert ['target', 'target'] == ['target']
+E         
+E         Left contains one more item: 'target'
+E         Use -v to get more diff
+
+tests/test_stop_rests.py:244: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream]
+1 failed, 17 passed in 70.37s (0:01:10)

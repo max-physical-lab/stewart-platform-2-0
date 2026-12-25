@@ -1,0 +1,30 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............F...................                                         [100%]
+=================================== FAILURES ===================================
+_ test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it[once it runs] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0e6c534290>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-299/test_the_next_holders_own_star1')
+seen = 'once it runs'
+
+    @pytest.mark.parametrize("seen", ["as its intent is saved", "once it runs"])
+    def test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it(monkeypatch, tmp_path, seen):
+        """The watchdog looks 20 times a second: the next job may take the bench and send its Move before the pass that sees the last hold gone."""
+        monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+        live, _ = _hub(monkeypatch, tmp_path, *([] if seen == "once it runs" else [leasing.watch_hold]))
+        _named(live, 1, "job-2")
+        _held(live, "job-1")
+        leasing.watch_hold(live)
+        _let_go(live)
+        _held(live, "job-2")
+        assert _sent(live) is None
+        leasing.watch_hold(live)
+        go = live.session.host.mode
+>       assert isinstance(go, Go) and go.cut is None and live.idle.hold_id == "job-2"
+E       assert (False)
+E        +  where False = isinstance(<host.session.basicmodes.Hold object at 0x7f0e67dcd9d0>, Go)
+
+tests/test_move_save_window.py:170: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_move_save_window.py::test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it[once it runs]
+1 failed, 31 passed in 2.17s

@@ -1,0 +1,22 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    p3
+    a stream's target goes while a Stop is admitted and not yet run
+    FAILED tests/test_stop_rests.py::test_no_motion_is_told_once_a_stop_is_admitted[a stream]
+CAUGHT
+    p16
+    the board's hold a start ended is not remembered
+    FAILED tests/test_silence_hold_watchdog.py::test_a_start_during_a_hold_remembers_it_so_the_watchdog_leaves_its_run
+CAUGHT
+    p19
+    the heap's hold has no caller
+    FAILED tests/test_watch_session_swap.py::test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back
+CAUGHT
+    p23
+    the next holder's own motion is stopped for the end of the hold before it
+    FAILED tests/test_move_save_window.py::test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it[once it runs]
+CAUGHT
+    p24
+    what ends one run holds what took its place
+    FAILED tests/test_daemon_dropped.py::test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason[another move takes its place]
+missed: []
