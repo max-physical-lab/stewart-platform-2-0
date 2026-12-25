@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-ce919a13b282
+sim6-G1-9 True G1 seed 9: passed False 
+sim6-G2-9 True G2 seed 9: passed False 
+sim6-G1-10 True G1 seed 10: passed False 
