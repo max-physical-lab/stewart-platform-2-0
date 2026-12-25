@@ -689,3 +689,6 @@ ps-red1 cmd cloud/ps-red ps-red1 sh tools/test-one.sh tests/test_balance_referen
 ps-smoke1 cmd cloud/ps-after ps-smoke1 uv run python lab/fast.py main F11 200-203 tennis -j 4 --short -o $OUT/ps-smoke1.jsonl
 ps-ticka cmd cloud/ps-after ps-ticka uv run python lab/tickcost.py
 ps-tickb cmd cloud/ps-before ps-tickb uv run python lab/tickcost.py
+ps-lint2 cmd path-smooth ps-lint2 npm run lint
+ps-tref2 cmd path-smooth ps-tref2 sh tools/test-one.sh tests/test_balance_reference.py
+ps-smoke2 cmd cloud/ps-after ps-smoke2 uv run python lab/fast.py main F11 200-203 tennis -j 4 --short -o $OUT/ps-smoke2.jsonl
