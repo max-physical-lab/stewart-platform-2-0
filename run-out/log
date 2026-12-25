@@ -1,0 +1,31 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (1 s)
+lint: complexity ok (2 s)
+lint: allowances ok (0 s)
+lint: test_weaken ok (1 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (3 s)
+lint: imports ok (1 s)
+lint: lizard ok (1 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 271B  cpu 3s  writing  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 169 of 185 listed paths unchanged since their pass, not checked
+strict: host/safety/continuity.py is listed but not strict-clean (1):
+  175: Argument of type "str" cannot be assigned to parameter "value" of type "int | float | Frame | list[float] | bool | list[int]" in function "__setitem__" (reportArgumentType)
+strict: 185 listed paths, 2 of 22 candidates checked (failed)
+lint: basedpyright FAILED (28 s)
+lint: vulture ok (8 s)
+lint: rules ok (25 s)
+lint: write-guard ok (12 s)
+lint: hub-imports ok (4 s)
+lint: real-imports ok (5 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 56s  (01-sh-tools-lint-sh.log)
