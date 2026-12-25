@@ -1,0 +1,115 @@
+{
+ "record": {
+  "code": "91c9a33c1ab6cfee",
+  "commit": "deploy/20261225T075735Z-906fbe806641-13-gbd403f1cab80",
+  "inputs": {
+   "hw/servo.json": "j1:6332437144a91bb5",
+   "twin/materials.json": "j1:b38841b52553cd05",
+   "web/assets/rig.json": "j1:9fcb55ab4b6812f2",
+   "web/assets/stewart.xml": "20d1ab28b9303884"
+  },
+  "platform": "linux-x86_64-openblas",
+  "producer": "host.session.balllag",
+  "rerun": "npm run lag",
+  "roots": [
+   "host/session/balllag.py"
+  ],
+  "terms": {
+   "balls": {
+    "golf": {
+     "cd": 0.47,
+     "contact_w": 2000.0,
+     "ex": 0.1,
+     "give": 0.0,
+     "k": 0.4,
+     "mass": 0.04593,
+     "mu": 0.18,
+     "mu_s": 0.4,
+     "name": "golf",
+     "radius": 0.021336,
+     "relief": 0.0,
+     "relief_len": 0.004,
+     "relief_seed": 0.0,
+     "restitution": 0.8,
+     "roll": 2e-05,
+     "roll_s": 0.0,
+     "spin": 0.0001,
+     "steep": 0.0,
+     "steep_len": 0.0035,
+     "steep_share": 0.3,
+     "tau": 0.00045,
+     "tau_v": 40.0
+    },
+    "pingpong": {
+     "cd": 0.47,
+     "contact_w": 2000.0,
+     "ex": 0.0,
+     "give": 0.0,
+     "k": 0.6535111086926945,
+     "mass": 0.0027,
+     "mu": 0.25,
+     "mu_s": 0.4,
+     "name": "pingpong",
+     "radius": 0.02,
+     "relief": 0.0,
+     "relief_len": 0.004,
+     "relief_seed": 0.0,
+     "restitution": 0.87,
+     "roll": 2e-05,
+     "roll_s": 0.0,
+     "spin": 0.0001,
+     "steep": 0.0,
+     "steep_len": 0.0035,
+     "steep_share": 0.3,
+     "tau": 0.001,
+     "tau_v": 8.0
+    },
+    "tennis": {
+     "cd": 0.55,
+     "contact_w": 400.0,
+     "ex": 0.0,
+     "give": 0.001,
+     "k": 0.55,
+     "mass": 0.0577,
+     "mu": 0.5,
+     "mu_s": 0.6,
+     "name": "tennis",
+     "radius": 0.0335,
+     "relief": 0.0122,
+     "relief_len": 0.0042,
+     "relief_seed": 0.0,
+     "restitution": 0.75,
+     "roll": 0.00082,
+     "roll_s": 0.00125,
+     "spin": 0.0001,
+     "steep": 0.07,
+     "steep_len": 0.0035,
+     "steep_share": 0.3,
+     "tau": 0.005,
+     "tau_v": 10.0
+    }
+   },
+   "protocol": {
+    "amp": 3.0,
+    "cycles": 4,
+    "f": 4.0,
+    "rate": 800.0,
+    "seed": 0,
+    "settle": 0.5
+   },
+   "servo": {
+    "acc": 1.4500000000000004,
+    "amax": 30250.644505471293,
+    "dt": 0.0001,
+    "ff": 1.0,
+    "kp": 450.38590585143635,
+    "kv": 388.9553986384117,
+    "pacc": 1138975.1084230694,
+    "pbrk": 2405169.8520372584,
+    "td": 0.0008160291397767583
+   }
+  }
+ },
+ "sha256": "8ff5abc8fee8cb468fc30cdd8b64758a5c04183d29a52c9f376b0191f528225c",
+ "table": "{\n \"golf\": 0.005411391799255033,\n \"pingpong\": 0.005411391799255033,\n \"tennis\": 0.005411391799255033\n}\n"
+}
