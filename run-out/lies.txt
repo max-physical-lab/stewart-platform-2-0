@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sigma 0.15 tennis   wrongly lying: mean 6.73 % worst 9.04 %, longest 105 ms, 2.0 mm; off at the end worst 6.2 median 3.9
+sigma 0.15 golf/pp  wrongly lying: mean 0.14 % worst 0.65 %, longest 70 ms, 1.7 mm; off at the end worst 0.4 median 0.4
+sigma 0.15 rand     wrongly lying: mean 3.86 % worst 11.43 %, longest 110 ms, 1.9 mm; off at the end worst 7.5 median 1.6
+sigma 0.25 tennis   wrongly lying: mean 7.72 % worst 10.00 %, longest 110 ms, 2.3 mm; off at the end worst 6.2 median 4.3
+sigma 0.25 golf/pp  wrongly lying: mean 1.15 % worst 2.87 %, longest 90 ms, 2.7 mm; off at the end worst 3.5 median 2.0
+sigma 0.25 rand     wrongly lying: mean 5.00 % worst 16.87 %, longest 125 ms, 3.1 mm; off at the end worst 13.8 median 2.4
+sigma 0.4 tennis   wrongly lying: mean 11.96 % worst 14.04 %, longest 145 ms, 3.7 mm; off at the end worst 6.0 median 3.0
+sigma 0.4 golf/pp  wrongly lying: mean 1.48 % worst 2.91 %, longest 150 ms, 1.8 mm; off at the end worst 4.6 median 1.8
+sigma 0.4 rand     wrongly lying: mean 6.32 % worst 12.65 %, longest 150 ms, 3.2 mm; off at the end worst 10.8 median 2.5

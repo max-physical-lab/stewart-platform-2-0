@@ -1,0 +1,2 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+NaN in {} {'vel': 6840.0, 'pull': 2610.0, 'level': 240.0, 'pos': 8920.0, 'neg': 0.0, 'asym': 2.9e-12} 43 s

@@ -1,0 +1,8 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  stands 0.1 s once        tennis: rail 0/40 past 3 p90 10 max 15 | golfpp: rail 0/10 past 3 p90 5 max 5 | rand: rail 0/48 past 0 p90 7 max 26
+new  stands 0.2 s once        tennis: rail 0/40 past 10 p90 41 max 53 | golfpp: rail 0/10 past 5 p90 16 max 17 | rand: rail 0/48 past 3 p90 29 max 66
+new  stands 0.3 s once        tennis: rail 0/40 past 14 p90 79 max 107 | golfpp: rail 0/10 past 12 p90 31 max 39 | rand: rail 0/48 past 8 p90 63 max 115
+new  stands 0.5 s once        tennis: rail 10/40 past 33 p90 117 max 120 | golfpp: rail 0/10 past 25 p90 68 max 94 | rand: rail 8/48 past 22 p90 117 max 120
+new  stands 0.1 s each second tennis: rail 0/40 past 3 p90 10 max 15 | golfpp: rail 0/10 past 3 p90 5 max 5 | rand: rail 0/48 past 0 p90 7 max 26
+new  stands 0.2 s each second tennis: rail 0/40 past 12 p90 41 max 53 | golfpp: rail 0/10 past 5 p90 16 max 17 | rand: rail 0/48 past 3 p90 29 max 66
+new  stands 0.3 s each second tennis: rail 4/40 past 17 p90 79 max 107 | golfpp: rail 0/10 past 12 p90 31 max 39 | rand: rail 3/48 past 11 p90 63 max 115

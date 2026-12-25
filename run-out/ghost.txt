@@ -1,0 +1,14 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  finds others for 0.05 s, once      tennis: rail runs 0/8, worst    8.2, median   4.3 | golf/pp: rail runs 0/2, worst    0.3, median   0.2 | rand: rail runs 0/14, worst    4.6, median   1.8
+     sigma up to 1.2 s after: median 0.20 worst 0.21 mm
+new  finds others for 0.1 s, once       tennis: rail runs 0/8, worst    5.3, median   3.6 | golf/pp: rail runs 0/2, worst    0.4, median   0.4 | rand: rail runs 0/14, worst    5.6, median   1.6
+     sigma up to 1.2 s after: median 0.20 worst 0.21 mm
+new  finds others for 0.2 s, once       tennis: rail runs 0/8, worst    7.5, median   4.0 | golf/pp: rail runs 0/2, worst    0.4, median   0.3 | rand: rail runs 1/14, worst    7.3, median   1.9
+     sigma up to 1.2 s after: median 0.20 worst 0.22 mm
+new  finds others for 0.5 s, once       tennis: rail runs 4/8, worst    3.8, median   2.4 | golf/pp: rail runs 1/2, worst    0.5, median   0.3 | rand: rail runs 10/14, worst   10.9, median   1.0
+     sigma up to 1.2 s after: median 0.20 worst 0.28 mm
+new  finds others for 1.0 s, once       tennis: rail runs 7/8, worst    5.5, median   4.6 | golf/pp: rail runs 2/2, worst    1.0, median   0.7 | rand: rail runs 14/14, worst   31.2, median   2.7
+     sigma up to 1.2 s after: median 0.20 worst 0.22 mm
+new  finds others for 0.1 s of each second tennis: rail runs 0/8, worst   13.0, median   6.5 | golf/pp: rail runs 0/2, worst    3.3, median   2.0 | rand: rail runs 0/14, worst   12.2, median   2.3
+new  half the frames for 1 s            tennis: rail runs 0/8, worst    6.1, median   4.2 | golf/pp: rail runs 0/2, worst    0.5, median   0.4 | rand: rail runs 0/14, worst    6.2, median   1.9
+     sigma up to 1.2 s after: median 0.20 worst 0.30 mm

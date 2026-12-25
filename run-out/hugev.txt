@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+900.0 (60.0, 0.0) ok, way 1.16 s 8.0 ms
+900.0 (1500.0, 0.0) ok, way 2.95 s 11.6 ms
+900.0 (160000000.0, 0.0) ok, way None 6.8 ms
+1500.0 (60.0, 0.0) ok, way 1.16 s 11.9 ms
+1500.0 (1500.0, 0.0) ok, way 2.95 s 3.2 ms
+1500.0 (160000000.0, 0.0) ok, way None 1.6 ms
+3000.0 (60.0, 0.0) ok, way 1.16 s 8.2 ms
+3000.0 (1500.0, 0.0) ok, way 2.95 s 3.2 ms
+3000.0 (160000000.0, 0.0) ok, way None 1.6 ms
+30000.0 (60.0, 0.0) ok, way 1.16 s 7.8 ms
+30000.0 (1500.0, 0.0) ok, way 2.95 s 3.3 ms
+30000.0 (160000000.0, 0.0) ok, way None 1.6 ms
+300000.0 (60.0, 0.0) ok, way 1.16 s 8.0 ms
+300000.0 (1500.0, 0.0) ok, way 2.95 s 3.3 ms
+300000.0 (160000000.0, 0.0) ok, way None 1.6 ms
+300000000.0 (60.0, 0.0) ok, way 1.16 s 11.9 ms
+300000000.0 (1500.0, 0.0) ok, way 2.95 s 3.2 ms
+300000000.0 (160000000.0, 0.0) ok, way None 1.6 ms
