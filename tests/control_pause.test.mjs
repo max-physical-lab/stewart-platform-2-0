@@ -60,3 +60,13 @@ test('the Pause toggle follows the host\'s frames: aria-pressed with no click', 
   p.frame(confirmed({ paused: false, t: 2.5 }));
   assert.equal(p.button.getAttribute('aria-pressed'), 'false', 'host running again: not pressed');
 });
+
+test('pause: its changed() is called on each repaint (the gate reads paused from it)', async () => {
+  const { pauseControl } = await import('../web/control/pause.js');
+  let n = 0;
+  const pc = pauseControl(() => {}, { changed: () => { n += 1; } });
+  pc.hello({ paused: false, t: 0 });
+  const after = n;
+  pc.frame({ paused: true, t: 1 });
+  assert.ok(n > after, 'a frame that changes the pause repaints and tells the gate');
+});

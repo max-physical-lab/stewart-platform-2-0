@@ -16,8 +16,8 @@ const pct = (share) => `${num(share * 100, 0)} %`;
 const DEFAULT_LEVEL = 0.5;
 const LEVEL_STEP = 0.005; // finer than the slider's pixels: the level moves as smoothly as the hand
 
-/** One output's row: `kind` (named `type` inside) its verbs' and messages', `mark` its switch's tag (the verb is a literal at fanPanel, where the parity scan
- *  (tests/control_verbs.test.mjs) reads it), `on` whether the board's state is lit, `whileMoving` what a level sent mid-drag carries, `say` the card's one line. */
+/** One output's row: `kind` (named `type` inside) its verbs' and messages', `mark` its switch's tag (the verb is a literal at fanPanel),
+ *  `on` whether the board's state is lit, `whileMoving` what a level sent mid-drag carries, `say` the card's one line. */
 function outputRow(send, gate, say, { kind: type, mark, title, levelName, on, whileMoving = {} }) {
   let board = null; // the board's last answer (null: none yet, or it did not answer)
   // every level goes one way, the newest each animation frame (web/control/proto/hand.js); `moving`: the hand is still on the slider

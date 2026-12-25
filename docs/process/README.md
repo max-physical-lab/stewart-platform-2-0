@@ -419,11 +419,11 @@
 | 「可按但被拒」控件類 | 6 | 未量測 | 需執行期掃描，靜態無法計數；代理：`why(` 呼叫 18（之前 `whyNot(` 9） | **未量測** |
 | `main.js` 行數 | 294 | 9 | `wc -l web/control/main.js` | 達成（≤ 90） |
 | 模組層 `let` | 3 | 0 | `grep -rnE '^let ' web/control \| wc -l` | 達成 |
-| `build()` 頂層 `let` | 6 行（main.js） | 5 行（page.js） | `grep -cE '^  let '`；12 個名稱列於 `tests/control_lets_ast.test.mjs` `ALLOW_BUILD`，各附理由 | 達成（有理由者留）；「閉包變數 ≥ 10」的之前數字未逐一重量 |
+| `build()` 頂層 `let` | 6 行（main.js） | 5 行（page.js） | `grep -cE '^  let '`；12 個名稱各附理由（當時的清單 `tests/control_lets_ast.test.mjs`，2026-12-25 移除） | 達成（有理由者留）；「閉包變數 ≥ 10」的之前數字未逐一重量 |
 | 重複 verb 控件 | End loads 3 處；Hand 1；Move 工具 1 | End loads 1 處；Hand 0；Move 工具 0（工具改名 Drag） | `grep -rn "'End loads'" web/control`、`grep -rn "'Hand'"`、`grep -rn "'Move'"` | 達成 |
 | `fake_dom` 測試 | 43 檔參照 | 0（tests/fake_dom.mjs 已刪） | `grep -rl fake_dom tests \| wc -l` | 達成（計畫寫 41，量得 43） |
 | ≥ 150 行檔（js＋css，`wc -l`） | 13（js 11、css 2）；有 Size 說明 0 | 12（js 11、css 1）；有 Size 說明 12 | `find web/control -name '*.js'`、`find web/look -name '*.css'` 逐檔 `wc -l`；此列為 2026-12-03 歷史量測。12-16 起移除手填行數與固定檔案數，控制台 JS 由 ESLint 提示檔案長度（#1195） | **未達**：12 ＞ 目標 ≤ 4；12 個皆有 Size 說明 |
-| 螢幕閱讀器會播報的回饋 | 2 種（計畫盤點） | 拒絕全部播報；進度預設不播報（`web/control/notice/progress.js``:9` 的 `live = false`；全頁 0 處傳 `live: true`，里程碑無播報） | `grep -rnE 'progress\(\{ ?live' web/control`（僅定義，0 呼叫）；回饋 live region 的 role 只由 `web/control/notice/role.js` 寫（守門：`control_notice_ast.test.mjs`） | 部分達成（進度預設不播報，屬設計；無里程碑播報） |
+| 螢幕閱讀器會播報的回饋 | 2 種（計畫盤點） | 拒絕全部播報；進度預設不播報（`web/control/notice/progress.js``:9` 的 `live = false`；全頁 0 處傳 `live: true`，里程碑無播報） | `grep -rnE 'progress\(\{ ?live' web/control`（僅定義，0 呼叫）；回饋 live region 的 role 只由 `web/control/notice/role.js` 寫 | 部分達成（進度預設不播報，屬設計；無里程碑播報） |
 | 計時器呼叫（`setTimeout`／`setInterval`） | 17 | 2（皆在 `policy.js`） | `grep -rnE 'set(Timeout\|Interval)\(' web/control \| wc -l` | 達成（Phase 7） |
 | inline style 寫入（`.style.x =`） | 39 | 0（唯一寫入者 `style.js` 用 `setProperty`） | `grep -rnE '\.style\.[a-zA-Z]+ = ' web/control \| wc -l` | 達成（Phase 7） |
 | 色碼字面量（js） | 7 | 0 | `grep -rhoE '#[0-9a-fA-F]{6}\b\|#[0-9a-fA-F]{3}\b' web/control --include='*.js' \| wc -l` | 達成（Phase 7） |

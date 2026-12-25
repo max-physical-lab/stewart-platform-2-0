@@ -1,7 +1,6 @@
 import { laneFor } from './control_lane.mjs';
 // Every refusal on the page is a live region (Phase 3c), checked on the cards as the page builds them: a card's refused line is role=alert
-// while it shows the words. A progress row is not live by default (its words change per frame). The guard
-// (tests/control_notice_ast.test.mjs) keeps the roles in notice/; this file checks the nodes that carry them.
+// while it shows the words. A progress row is not live by default (its words change per frame).
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { install } from './dom.mjs';
