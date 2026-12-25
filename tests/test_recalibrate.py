@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -16,12 +17,12 @@ import pytest
 from host.base import rigdata
 from host.base.fwcfg import QOK_ALL, const
 from host.base.linkvocab import MOVING
-from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE, Refused
+from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE, Reason, Refused, refused_for
 from host.contract import verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
 from host.safety import certify
-from host.served import jobs, realmove, recalibrate
+from host.served import jobs, realmove, recalibrate, realrecord, realscripts
 from host.session import holding, leasing
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
@@ -194,6 +195,215 @@ def until_step(world, step):
     while world.job.step != step or (step == "home" and not world.moves):
         assert time.monotonic() < limit and world.job.running
         time.sleep(0.005)
+
+
+def _level_world(
+    monkeypatch,
+    tmp_path,
+    *,
+    fit_out=None,
+    stale=False,
+    section=True,
+    simulated=True,
+    over=True,
+    off_path=False,
+    swap_rec=False,
+    state_after=None,
+    end_in_fit=False,
+    start_refusals=(),
+):
+    """The job at home trusted, its level step played on a stub ScriptRun (its start installs it and ends it at once) over an
+    explicit session recording, the fit (prepfit) and the store (a real calibration file) at their seams; the level fitted
+    through is radians([0.02, 0.03])."""
+    from core.rig import rig_of
+    from host.cal import prepfit
+    from host.cal.calstore import CalStore
+    from host.session.posehold import waypoints
+    from host.session.scriptrun import AtHome, ScriptRun
+    from tests.calfixtures import write_cal_file
+
+    w = World(monkeypatch, looks=(trusted,), pose=HOME)
+    w.session.ready = lambda: (SimpleNamespace(home=HOME, rig=rig_of()),)
+    path = write_cal_file(tmp_path, monkeypatch)
+    w.session.calib_path = path
+    store = CalStore(path)
+    if section:
+        sec = {
+            "A": np.eye(3).tolist(),
+            "gyro": {"k": [1.0, 1.0, 1.0], "bias_rad_s": [0.0, 0.0, 0.0], "tau_s": 0.0},
+            "accel": {"k": [1.0, 1.0, 1.0], "bias_g": [0.0, 0.0, 0.0]},
+            "level_rad": [0.02, 0.03],
+            "r_mm": [0.0, 0.0, 0.0],
+        }
+        store.update("ident:imu", "test section", lambda d: d.__setitem__("imu", sec))
+    if stale:
+        store.update("host:rezero", "zero", lambda d: d.__setitem__("zero", [0.11, -0.02, 0.0, 0.003, 0.0, -0.1]))
+    taken = SimpleNamespace(between=lambda a, b: taken)
+    srec = SimpleNamespace(
+        name="level-sess",
+        meta={"machine": "emu"},
+        simulated=lambda: simulated,
+        snapshot=lambda: (taken, None, []),
+        kept=lambda: (taken, None, []),
+    )
+    w.live.recs.session_rec = srec
+    mode = ScriptRun(
+        "prep-level",
+        AtHome(HOME),
+        0.0,
+        script=waypoints(
+            prepfit.POSES,
+            [prepfit.MOVE_S] * len(prepfit.POSES),
+            [prepfit.DWELL_S] * len(prepfit.POSES),
+        ),
+    )
+    mode.progress.prog = mode.progress.duration if over else mode.progress.duration / 2
+    if off_path:
+        mode.followed.since, mode.followed.worst = 1.0, 5.0
+    starts, refusals = [], list(start_refusals)
+
+    def fake_start(live, page, loaded, rec):
+        starts.append(rec)
+        if refusals:
+            raise refused_for("script", Reason("the gate says no, for now", refusals.pop(0)))
+        if swap_rec:
+            live.recs.session_rec = None
+        if state_after is not None:
+            w.state = state_after
+        w.session.host.mode = mode
+        threading.Timer(0.25, lambda: setattr(w.session.host, "mode", None)).start()
+
+    def fake_fit(*_a, **_k):
+        if end_in_fit:
+            w.job.cancel("test stop")
+        return fit_out
+
+    monkeypatch.setattr(realscripts, "start", fake_start)
+    monkeypatch.setattr(prepfit, "stills", lambda *a, **k: {"why": []})
+    monkeypatch.setattr(prepfit, "fit", fake_fit)
+    return w, store, starts
+
+
+_PASSING_FIT = {
+    "level_deg": [0.4, -0.3],
+    "level_sd_deg": [0.05, 0.05],
+    "k": [1.0, 1.0, 1.0],
+    "bias_g": [0.0, 0.0, 0.0],
+    "why": [],
+    "slipped": False,
+}
+_STORED_LEVEL = [0.02, 0.03]  # rad, as seeded in _level_world
+
+
+def test_the_level_step_stores_a_passing_fit_over_the_session_recording(monkeypatch, tmp_path):
+    w, store, starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT))
+    got = w.run()
+    assert got["ok"] and "level +0.40° -0.30°" in got["why"], got
+    assert starts == [None]  # (the open session recording taps the motion: no recording of its own)
+    assert np.allclose(store.read()["imu"]["level_rad"], np.radians([0.4, -0.3]))
+
+
+@pytest.mark.parametrize(
+    ("fit_out", "code", "why"),
+    [
+        (
+            {
+                "slipped": True,
+                "why": ["a move's turn, gyro against encoders, 2.40° (> 1°): motor 3 slipped (+5.0° of crank)"],
+            },
+            "slipped",
+            "motor 3 slipped",
+        ),
+        (
+            {"slipped": False, "why": ["a still's tilt, IMU against encoders: 1.40° (> 1°)"]},
+            "level",
+            "a still's tilt",
+        ),
+    ],
+)
+def test_a_refused_level_fit_ends_the_job_and_stores_nothing(monkeypatch, tmp_path, fit_out, code, why):
+    w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=fit_out)
+    got = w.run()
+    assert got["code"] == code and why in got["why"], got
+    assert np.allclose(store.read()["imu"]["level_rad"], _STORED_LEVEL)
+
+
+@pytest.mark.parametrize(
+    ("kw", "why"),
+    [
+        ({"over": False}, "before its end"),
+        ({"off_path": True}, "off its path"),
+        ({"swap_rec": True}, "its session recording ended"),
+        ({"state_after": "fault"}, "the machine is fault"),
+    ],
+)
+def test_a_level_motion_that_did_not_run_to_done_stores_nothing(monkeypatch, tmp_path, kw, why):
+    w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+    got = w.run()
+    assert got["code"] == "failed" and why in got["why"], got
+    assert np.allclose(store.read()["imu"]["level_rad"], _STORED_LEVEL)
+
+
+def test_a_job_ended_during_the_level_fit_stores_nothing(monkeypatch, tmp_path):
+    w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), end_in_fit=True)
+    got = w.run()
+    assert got["code"] == "stopped", got
+    assert np.allclose(store.read()["imu"]["level_rad"], _STORED_LEVEL)
+
+
+@pytest.mark.parametrize(
+    ("kw", "ok", "why"),
+    [
+        ({"stale": True, "simulated": False}, False, "the IMU ranges were never heard"),
+        ({"stale": False, "simulated": False}, True, "the IMU ranges were never heard"),
+        ({"section": False}, True, "the store has no IMU section"),
+    ],
+)
+def test_level_not_measured_against_a_stale_stored_level_ends_level(monkeypatch, tmp_path, kw, ok, why):
+    """Not measured with the stored level stale: `level`, saying both (again would change nothing); still standing (or
+    none stored): done, with the why."""
+    w, store, _starts = _level_world(monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), **kw)
+    got = w.run()
+    assert got["ok"] is ok and why in got["why"], got
+    if ok:
+        assert "level not measured: " in got["why"], got
+    else:
+        assert got["code"] == "level" and "older than the zeros" in got["why"], got
+    if kw.get("section", True):
+        assert np.allclose(store.read()["imu"]["level_rad"], _STORED_LEVEL)
+
+
+def test_the_level_motion_is_asked_again_for_a_passing_refusal(monkeypatch, tmp_path):
+    w, _store, starts = _level_world(
+        monkeypatch, tmp_path, fit_out=dict(_PASSING_FIT), start_refusals=[HOST_STALLED, CAL_LATE]
+    )
+    got = w.run()
+    assert got["ok"] and len(starts) == 3, got
+
+
+@pytest.mark.parametrize("code", [LOOK_STALE, HOST_STALLED, CAL_LATE])
+def test_a_script_start_refuses_with_the_gates_code(monkeypatch, code):
+    """The gate's coded reason reaches the caller as its code (host/served/realscripts.py), so a passer-by (`_again`) can ask again."""
+    from host.cal import zerogate
+    from tests.livestub import host_stub, live_stub, session_stub
+
+    live = live_stub(session=session_stub(host=host_stub(mode=None, lost=None)))
+    live.session.require_on = lambda **_k: None
+    live.stops = SimpleNamespace(epoch=3)
+    monkeypatch.setattr(zerogate, "drive_gate", lambda _live: Reason("the gate says no", code))
+    loaded = SimpleNamespace(script=lambda: SimpleNamespace(label="prep"))
+    with pytest.raises(Refused) as e:
+        realscripts.start(live, PAGE, cast(Any, loaded), None)
+    assert e.value.code == code and str(e.value) == "script: the gate says no"
+
+
+def test_the_level_motion_opens_its_own_recording_over_the_automatic_one(monkeypatch):
+    """The automatic session recording (the real machine's default) gives the tap to the motion's own recording."""
+    w = World(monkeypatch, looks=(trusted,), pose=HOME)
+    auto = SimpleNamespace(name="auto-1", meta={"auto": True})
+    w.live.recs.session_rec = auto
+    _loaded, rec, srec = w.job._level_setup(None)
+    assert rec is not None and rec.name != auto.name and srec is auto
 
 
 def test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros(monkeypatch):
@@ -555,6 +765,125 @@ def test_every_code_it_ends_with_is_declared():
 def test_the_verb_drives_and_wants_the_lease():
     v = verbs.find({"type": "calrun", "action": "recalibrate"})
     assert v is not None and v.drives and v.lease and not v.stop
+
+
+def _imu_section() -> tuple[str, dict]:
+    """The emulator's IMU truth as a stored section (espwire's axes, its gyro fit, an ideal accelerometer)."""
+    from host.cal import imucal
+    from host.emu import espwire
+    from host.sense import imumount as IM
+
+    bias, gain = espwire.gyro_fit()
+    return imucal.ACTOR, {
+        "A": IM.sensor_axes().tolist(),
+        "gyro": {"k": gain.tolist(), "bias_rad_s": bias.tolist(), "tau_s": 0.0},
+        "accel": {"k": [1.0, 1.0, 1.0], "bias_g": [0.0, 0.0, 0.0]},
+        "level_rad": [0.0, 0.0],
+        "r_mm": IM.lever().tolist(),
+    }
+
+
+async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False, session_rec=False):
+    """Through the hub on the emulator: the job with the camera stood in for, its result and the live."""
+    from host.cal import imucal
+    from host.calrun import calreads
+
+    async with emu_server(booted=True) as (c, hub, live):
+        pumping(c)
+        ws, _ = await claimed_ws(c, hub)
+        m = live.session.machine
+        store = calreads.store(live.session)
+        if section:
+            actor, sec = _imu_section()
+            store.update(actor, "test section", lambda d: d.__setitem__(imucal.KEY, sec), create=True)
+        if silent:  # (the recording's aux tap swallows the lines: a silent IMU on the tape)
+            monkeypatch.setattr(realrecord.ServedRecording, "_aux", lambda self, now, m: None)
+        home = live.session.ready()[0].home
+
+        class Seen(Camera):
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+            def recovery_evidence(self, epoch, max_age_s):
+                return None
+
+            def recovery_deadline(self, epoch, max_age_s):
+                return time.monotonic() + max_age_s
+
+        real, w = live.vision, SimpleNamespace(machine=m, pose=None)
+        cam = Seen(w, [])
+
+        def at_pose(world, machine):
+            w.pose = live.session.host.measured()
+            w.pose = HOME if np.linalg.norm(w.pose - home) < 3 else w.pose
+            return trusted(world, machine)
+
+        cam.looks = [turns, at_pose]
+        m.zeros_unverified, m.turns_proven = DOUBT, False
+        monkeypatch.setattr(live, "vision", cam)
+        if (
+            session_rec
+        ):  # (an explicit session recording stays open under the level motion: the hub must live through its read)
+            await ws.send_str(json.dumps({"type": "rec", "action": "start", "name": "level-sess"}))
+            await until(lambda: live.recs.session_rec is not None, 30)
+        since = time.perf_counter()
+        await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))
+        await until(lambda: live.recal.running, 30)
+        if stop_midway:
+            await frame_where(ws, lambda f: (f["host"]["recalibrate"] or {}).get("step") == "level", 240)
+            await ws.send_str(json.dumps({"type": "power", "action": "stop"}))
+        f = await frame_where(
+            ws, lambda f: fresh(f, since) and (f["host"]["recalibrate"] or {}).get("result") is not None, 240
+        )
+        if stop_midway:  # (the Stop's trailing hold brakes the board just after the job's word)
+            await until(lambda: live.session.status().state == "stopped", 60)
+        sec = store.read().get("imu") or {}
+        return {
+            "result": f["host"]["recalibrate"]["result"],
+            "state": live.session.status().state,
+            "level_deg": np.degrees(sec["level_rad"]).tolist() if sec.get("level_rad") is not None else None,
+            "level_source": sec.get("level_source"),
+        }
+
+
+def test_through_the_hub_the_level_step_stores_the_level(monkeypatch):
+    async def go():
+        out = await _level_run(monkeypatch)
+        got = out["result"]
+        assert got["ok"] and "level not measured" not in got["why"], got
+        assert out["level_source"] and max(abs(x) for x in out["level_deg"]) < 0.5, out["level_deg"]
+        assert out["state"] == "on"  # (holding at home: never released)
+
+    run(go(), 300)
+
+
+def test_through_the_hub_the_level_step_reads_an_open_session_recording(monkeypatch):
+    async def go():
+        out = await _level_run(monkeypatch, session_rec=True)
+        got = out["result"]
+        assert got["ok"] and "level not measured" not in got["why"], got
+        assert out["level_source"] and out["state"] == "on", out
+
+    run(go(), 300)
+
+
+def test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped(monkeypatch):
+    async def go():
+        out = await _level_run(monkeypatch, stop_midway=True)
+        assert out["result"]["code"] == "stopped", out["result"]
+        assert out["state"] == "stopped"  # (braked and holding, not released)
+
+    run(go(), 300)
+
+
+def test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured(monkeypatch):
+    async def go():
+        out = await _level_run(monkeypatch, silent=True)
+        got = out["result"]
+        assert got["ok"] and "level not measured" in got["why"], got
+        assert out["state"] == "on"
+
+    run(go(), 300)
 
 
 @pytest.mark.parametrize("hung", [False, True])

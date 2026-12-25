@@ -6,9 +6,10 @@ import { busy, busyAnnounce, button, tag } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 import { endWord, inflight } from '../proto/inflight.js';
 
-const STEP = Object.freeze({ look: 'Taking photo', home: 'Going home', settle: 'Finishing' });
+const STEP = Object.freeze({ look: 'Taking photo', home: 'Going home', settle: 'Finishing', level: 'Measuring the level' });
 const ENDED = Object.freeze({ stopped: null, no_camera: 'Camera offline', no_view: 'Camera can\'t see the plate', no_power: 'Motors didn\'t turn on',
-  no_leg: 'A leg isn\'t responding', taken: 'Someone else took control', disconnected: 'Machine disconnected', not_settled: 'Couldn\'t confirm the position' });
+  no_leg: 'A leg isn\'t responding', taken: 'Someone else took control', disconnected: 'Machine disconnected', not_settled: 'Couldn\'t confirm the position',
+  slipped: 'A leg slipped', level: 'The level could not be measured' });
 const FAILED = 'Calibration failed';
 
 const job = (f) => f.host.recalibrate ?? null;

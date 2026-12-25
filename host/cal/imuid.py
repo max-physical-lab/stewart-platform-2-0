@@ -181,25 +181,37 @@ def _motion_reasons(rot_sd: np.ndarray, scatter: np.ndarray, n_runs: int, turns:
     return reasons
 
 
-LEVEL_GATE_DEG = 0.3  # deg: `level_from_stills`' fit: each still's tilt (IMU against encoders) and the two halves' levels agree this well
-# (REAL 12-13, 11 stills: 0.07° and 0.09°)
+TILT_GATE_DEG = 1.0  # deg: a still's tilt (IMU against encoders) past this keeps the level out (prepare motion, real machine: ≤ 0.53°)
+HALVES_GATE_DEG = (
+    0.5  # deg: the two halves' levels differ past this (the same motion repeats to 0.05° sd, halves within 0.17°)
+)
 
 
-def level_from_stills(R: np.ndarray, f: np.ndarray, A: np.ndarray, k: np.ndarray) -> dict:
+def level_from_stills(R: np.ndarray, f: np.ndarray, A: np.ndarray, k: np.ndarray, split: int | None = None) -> dict:
     """The base's level from stills alone, through the identified mount `A` and sensitivity `k` (both the sensor's: wide motion gave them);
     fitted here: the level (with the cranks' zeros of the day) and the accelerometer's bias (it drifts), told apart by the plate's yaw.
-    `why`: what keeps the result out of the store (empty: fit to store)."""
+    The halves whose levels must agree: stills `0:split` and `split:` when `split` is given (a motion designed in two halves), else the even
+    and odd stills. `why`: what keeps the result out of the store (empty: fit to store)."""
     f = np.asarray(f, float) / k  # (the fit's sensitivity is then about the identified one: its prior is about 1)
     if len(R) < MIN_STILLS:
         return {"stills": len(R), "why": [f"{len(R)} stills (< {MIN_STILLS})"]}
     given = 1e-6  # the sensitivity stays as identified: at these tilts it cannot be told from the bias
     st = D.fit_static(R, f, A, given)
-    halves = [D.fit_static(R[i::2], f[i::2], A, given).level for i in (0, 1)]
+    if split is None:
+        halves = [D.fit_static(R[i::2], f[i::2], A, given).level for i in (0, 1)]
+    else:
+        halves = [
+            D.fit_static(R[:split], f[:split], A, given).level,
+            D.fit_static(R[split:], f[split:], A, given).level,
+        ]
     tilt, gap = float(np.degrees(st.tilt.max())), float(np.degrees(np.abs(halves[0] - halves[1]).max()))
     why = [
-        f"{what} {value:.2f}° (> {LEVEL_GATE_DEG}°)"
-        for what, value in (("a still's tilt, IMU against encoders:", tilt), ("the two halves' levels differ by", gap))
-        if not value <= LEVEL_GATE_DEG
+        f"{what} {value:.2f}° (> {gate}°)"
+        for what, value, gate in (
+            ("a still's tilt, IMU against encoders:", tilt, TILT_GATE_DEG),
+            ("the two halves' levels differ by", gap, HALVES_GATE_DEG),
+        )
+        if not value <= gate
     ]
     return {
         "level_deg": np.degrees(st.level).tolist(),

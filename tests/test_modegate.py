@@ -10,7 +10,7 @@ import pytest
 from host.rules import zeros
 from host.session import modegate
 from host.contract.modereg import MODES
-from tests.livestub import live_stub
+from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
 JUDGE = modegate.delivery_fault
@@ -177,6 +177,37 @@ def test_doubted_zeros_are_named_before_power_with_the_one_next_step():
     assert [x["code"] for x in miss] == ["zeros", "power"]
     assert miss[0]["why"] == doubted and miss[0]["hint"] == zeros.REMEDIES[zeros.DOUBT][1]
     assert _codes(_ready(zeros=None), "balance") == []
+
+
+def test_a_stale_level_refuses_balance_only():
+    """A level measured through zeros the store has replaced (DEPENDS) refuses Balance, with recalibrate as the fix; no other mode reads it."""
+    why = "the IMU calibration (rev 1) is older than the zeros (rev 2 changed zero): measure it again (imurec level) first"
+    miss = modegate.missing(_ready(level_stale=why), "balance")
+    assert [x["code"] for x in miss] == ["imu_level"]
+    assert miss[0]["why"] == why and miss[0]["hint"] is not None and miss[0]["hint"].endswith("cal recalibrate")
+    assert _codes(_ready(level_stale=why), "move") == []
+
+
+def test_the_session_snapshot_reads_the_stored_levels_staleness_and_rereads_it_when_the_file_changes(
+    tmp_path, monkeypatch
+):
+    """Through the snapshot a page reads: the stored section stands until a later zero replaces what it was fitted through,
+    and the snapshot says so at once (the history is re-read when the calibration file changes)."""
+    from host.cal.calstore import CalStore
+    from tests.calfixtures import write_cal_file
+
+    path = write_cal_file(tmp_path, monkeypatch)
+    store = CalStore(path)
+    store.update("ident:imu", "imu section", lambda d: d.__setitem__("imu", {"level_rad": [0.0, 0.0]}))
+    live = live_stub(
+        spec=SimpleNamespace(kind="real"),
+        session=session_stub(machine=resting_machine(), host=host_stub(mode=None, lost=None)),
+    )
+    assert modegate.snapshot(live).level_stale is None
+    store.update("host:rezero", "zero", lambda d: d.__setitem__("zero", [0.11, -0.02, 0.0, 0.003, 0.0, -0.1]))
+    snap = modegate.snapshot(live)
+    assert snap.level_stale is not None and "older than the zeros" in snap.level_stale, snap
+    assert "imu_level" in _codes(snap, "balance") and "imu_level" not in _codes(snap, "move")
 
 
 def test_the_page_has_words_for_every_code():

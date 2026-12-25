@@ -361,6 +361,17 @@ class ServedRecording:
         cut = [{**e, "t": min(max(e["t"], t0), t1)} for e in events if t0 <= e["t"] <= t1 or e["kind"] in ends]
         return run.between(t0, t1), self.sent.between(t0, t1), cut
 
+    def snapshot(self) -> tuple[RunLog, SentLog, list[dict]]:
+        """`kept()` while still being written (a session recording a reader reads mid-run): copied under the
+        locks its writers hold (the tick's, the tape's, the camera's), so no array is resized under the copy."""
+        runner = self._runner
+        with contextlib.ExitStack() as locks:
+            if runner is not None:
+                locks.enter_context(runner.lock)
+                locks.enter_context(runner._rec_lock)
+            locks.enter_context(self._tee_lock)
+            return self.kept()
+
 
 def make(
     run: RunLog,
