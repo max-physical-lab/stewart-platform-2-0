@@ -396,3 +396,15 @@ ss1b cmd sharp-stop ss-kept sh tools/test-one.sh tests/test_real_stop_epoch.py t
 hs-t75 cmd handshake hsT75 sh tools/test-one.sh tests/test_rezero_handshake.py
 hs-t76 cmd handshake hsT76 sh tools/test-one.sh tests/test_rtclient_origin_row.py
 hs-t77 cmd handshake hsRustFull2 sh tools/rust-test.sh -p sp2-daemon
+ss2n01 cmd ss-mut ss-n01 sh mutx/run.sh mutx/kept10 NONE B01 B02 B03
+ss2n02 cmd ss-mut ss-n02 sh mutx/run.sh mutx/kept10 B04 B05 B06 B07
+ss2n03 cmd ss-mut ss-n03 sh mutx/run.sh mutx/kept10 B08 B09 B10 B11
+ss2n04 cmd ss-mut ss-n04 sh mutx/run.sh mutx/kept10 N1 N1r N2 N3
+ss2n05 cmd ss-mut ss-n05 sh mutx/run.sh mutx/kept10 S01 S02 S03 S04
+ss2n06 cmd ss-mut ss-n06 sh mutx/run.sh mutx/kept10 S05 S07 S08 S09
+ss2o01 cmd ss-mut ss-o01 sh mutx/runold.sh mutx/old10 NONE B01 B02 B03
+ss2o02 cmd ss-mut ss-o02 sh mutx/runold.sh mutx/old10 B04 B05 B06 B07
+ss2o03 cmd ss-mut ss-o03 sh mutx/runold.sh mutx/old10 B08 B09 B10 B11
+ss2o04 cmd ss-mut ss-o04 sh mutx/runold.sh mutx/old10 N1 N1r N2 N3
+ss2o05 cmd ss-mut ss-o05 sh mutx/runold.sh mutx/old10 S01 S02 S03 S04
+ss2o06 cmd ss-mut ss-o06 sh mutx/runold.sh mutx/old10 S05 S07 S08 S09
