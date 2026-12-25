@@ -16,7 +16,6 @@ import binascii
 
 from host.base.poseio import as_pose
 from host.calrun import calhandlers, calrecord, camdctl
-from host.camera import camproxy
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, scriptverb, settle, streamverb
 from host.contract import verbs
@@ -349,9 +348,9 @@ CAMERA_VERBS = frozenset(
 
 def camd_verb(live, page, msg: dict) -> dict:
     """`camd record|stop|profile`: camd's control, through the hub (#1212; reads of camd — /status,
-    /detections, /snap — stay direct, only control moved: a record or a profile switch reconfigures
-    the camera and must not land while the hub records or a reader is subscribed, never mid-motion
-    under another holder). Returns camd's answer; its refusal is the ValueError's words."""
+    /detections, /snap — stay direct, only control moved: a record must not land while the hub records).
+    Who has the camera is camd's to know (vision/camd.py: a recording, the ball stream's readers).
+    Returns camd's answer; its refusal is the ValueError's words."""
     action = msg.get("action")
     if action == "record":
         held = live.recs.recording or live.recs.session_rec
@@ -359,11 +358,6 @@ def camd_verb(live, page, msg: dict) -> dict:
             raise ValueError(f"camd record: the hub's recording {held.name} holds the camera: rec end it first")
         args = {"name": msg.get("name"), "mode": msg.get("mode"), "seconds": msg.get("seconds")}
     elif action == "profile":
-        health = camproxy.health()
-        if health.get("recording") or health.get("video"):
-            raise ValueError("camd profile: camd is recording: stop it first")
-        if health.get("subscribers"):
-            raise ValueError("camd profile: a reader is subscribed to camd (sense/balance): stop the reads first")
         args = {"name": msg.get("name")}
     elif action == "stop":
         args = {"mode": msg.get("mode")}
