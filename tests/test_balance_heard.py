@@ -138,7 +138,7 @@ def test_the_filter_makes_the_same_of_the_ticks_in_whatever_batches_they_come(ri
 
 def test_with_no_word_of_the_ticks_the_ball_is_followed_by_what_was_asked(rig_json):
     s = Rolling(rig_json)
-    s.run(0.5)
+    s.run(0.7)  # (it knows the ball by then)
     s.silent()
     s.run(0.3)
     assert len(s.read) > 30 and max(s.read) < 0.2, max(s.read)  # (asked every 6th tick)
