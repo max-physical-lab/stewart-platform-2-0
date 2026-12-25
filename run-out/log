@@ -1,0 +1,1228 @@
+warningwarning::  The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+...........................                                                                [100%]
+9 passed in 1.15s
+........FF...                                                               [100%]
+10 passed in 1.46s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                      [100%]
+19 passed in 1.53s
+F..FFwarning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F..FF                                                         [100%]
+=================================== FAILURES ===================================
+_____ test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474adbe8b0>
+
+    def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeypatch):
+        frames: list = []
+        live, worker = balance_live(monkeypatch, frames)
+        s = live.session
+>       realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+
+tests/test_balance_start.py:23: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:200: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:245: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:77: in start
+    sent = orders.install(ready, go_in)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/orders.py:180: in install
+    go_in()
+host/served/realstart.py:67: in go_in
+    trial()
+host/served/realmodes.py:245: in <lambda>
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realmodes.py:394: in begin_trial
+    tr = Trial(req.mode, p.stage, p.scale, s.host.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:13: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Trial(mode='balance', stage='s', scale=1.0, t0=0.0, secs=20.0, record=None, ctl='', test=None, start_s=None, asked=None)
+
+    def __post_init__(self) -> None:
+        if not 0 < self.secs <= TRIAL_MAX_S:
+            raise ValueError(f"trial secs {self.secs!r}: want 0 < secs <= {TRIAL_MAX_S:g}")
+        if not 0 < self.scale <= 1:
+            raise ValueError(f"trial scale {self.scale!r}: want 0 < scale <= 1")
+        if self.stage not in STAGES:
+>           raise ValueError(f"trial stage {self.stage!r}: one of {tuple(STAGES)}")
+E           ValueError: trial stage 's': one of ('S1', 'S2')
+
+host/safety/trialmeter.py:51: ValueError
+___________ test_a_move_a_balance_replaces_keeps_that_as_its_reason ____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474ac9c950>
+
+    def test_a_move_a_balance_replaces_keeps_that_as_its_reason(monkeypatch):
+        """A Go whose time is up is the host's until its plate has settled: a trial may be installed over it."""
+        live, _ = balance_live(monkeypatch, [])
+        s, go = live.session, realmove.Go(plan_stub())
+        s.host.mode = go
+>       realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+
+tests/test_balance_start.py:38: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:200: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:245: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:77: in start
+    sent = orders.install(ready, go_in)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/orders.py:180: in install
+    go_in()
+host/served/realstart.py:67: in go_in
+    trial()
+host/served/realmodes.py:245: in <lambda>
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realmodes.py:394: in begin_trial
+    tr = Trial(req.mode, p.stage, p.scale, s.host.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:13: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Trial(mode='balance', stage='s', scale=1.0, t0=0.0, secs=20.0, record=None, ctl='', test=None, start_s=None, asked=None)
+
+    def __post_init__(self) -> None:
+        if not 0 < self.secs <= TRIAL_MAX_S:
+            raise ValueError(f"trial secs {self.secs!r}: want 0 < secs <= {TRIAL_MAX_S:g}")
+        if not 0 < self.scale <= 1:
+            raise ValueError(f"trial scale {self.scale!r}: want 0 < scale <= 1")
+        if self.stage not in STAGES:
+>           raise ValueError(f"trial stage {self.stage!r}: one of {tuple(STAGES)}")
+E           ValueError: trial stage 's': one of ('S1', 'S2')
+
+host/safety/trialmeter.py:51: ValueError
+_ test_a_balance_that_fails_as_it_goes_in_leaves_no_move_running_in_the_journal _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474ac17650>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-57/test_a_balance_that_fails_as_i0')
+
+    def test_a_balance_that_fails_as_it_goes_in_leaves_no_move_running_in_the_journal(monkeypatch, tmp_path):
+        live, go, job = _over_a_move(monkeypatch, tmp_path)
+        monkeypatch.setattr("host.session.automodes.rebase", _refuse("no next tick"))
+        with pytest.raises(ValueError, match="no next tick"):
+            realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+        assert isinstance(live.session.host.mode, Hold), "a Balance with no trial drove on"
+        realhold.ended_unjudged(live)
+        record = live.jobs.record(job)
+>       assert record["status"] == "ended" and record["evidence"][-1]["why"] == "a balance trial took its place"
+E       AssertionError: assert ('ended' == 'ended'
+E         
+E           ended and 'a balance took its place' == 'a balance tr...ook its place'
+E         
+E         - a balance trial took its place
+E         ?           ------
+E         + a balance took its place)
+
+tests/test_balance_start.py:95: AssertionError
+__ test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474ace9470>
+
+    def test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed(monkeypatch):
+        import host.session.modectx as modectx
+    
+        live, worker = balance_live(monkeypatch, [])
+        s = live.session
+        seen: list = []
+        s.log = SimpleNamespace(add=lambda *a, **k: seen.append((a, k)))
+        monkeypatch.setattr(modectx, "level_why", lambda: "no base level")
+>       realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+
+tests/test_balance_start.py:142: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:200: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:245: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:77: in start
+    sent = orders.install(ready, go_in)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/orders.py:180: in install
+    go_in()
+host/served/realstart.py:67: in go_in
+    trial()
+host/served/realmodes.py:245: in <lambda>
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realmodes.py:394: in begin_trial
+    tr = Trial(req.mode, p.stage, p.scale, s.host.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:13: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Trial(mode='balance', stage='s', scale=1.0, t0=0.0, secs=20.0, record=None, ctl='', test=None, start_s=None, asked=None)
+
+    def __post_init__(self) -> None:
+        if not 0 < self.secs <= TRIAL_MAX_S:
+            raise ValueError(f"trial secs {self.secs!r}: want 0 < secs <= {TRIAL_MAX_S:g}")
+        if not 0 < self.scale <= 1:
+            raise ValueError(f"trial scale {self.scale!r}: want 0 < scale <= 1")
+        if self.stage not in STAGES:
+>           raise ValueError(f"trial stage {self.stage!r}: one of {tuple(STAGES)}")
+E           ValueError: trial stage 's': one of ('S1', 'S2')
+
+host/safety/trialmeter.py:51: ValueError
+_ test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474ac33690>
+
+    def test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after(monkeypatch):
+        """#550: camd's camera is open only for a ball run: its subscription starts at once (camd takes seconds to reopen it at the ball rate), while the
+        way home is certified, and the trial waits for its first frame before it installs. The trial keeps the hold: its end releases it."""
+        live, cam = _with_camera(monkeypatch)
+>       realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+
+tests/test_balance_start.py:189: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:200: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:245: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:77: in start
+    sent = orders.install(ready, go_in)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/orders.py:180: in install
+    go_in()
+host/served/realstart.py:67: in go_in
+    trial()
+host/served/realmodes.py:245: in <lambda>
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realmodes.py:394: in begin_trial
+    tr = Trial(req.mode, p.stage, p.scale, s.host.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:13: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Trial(mode='balance', stage='s', scale=1.0, t0=0.0, secs=20.0, record=None, ctl='', test=None, start_s=None, asked=None)
+
+    def __post_init__(self) -> None:
+        if not 0 < self.secs <= TRIAL_MAX_S:
+            raise ValueError(f"trial secs {self.secs!r}: want 0 < secs <= {TRIAL_MAX_S:g}")
+        if not 0 < self.scale <= 1:
+            raise ValueError(f"trial scale {self.scale!r}: want 0 < scale <= 1")
+        if self.stage not in STAGES:
+>           raise ValueError(f"trial stage {self.stage!r}: one of {tuple(STAGES)}")
+E           ValueError: trial stage 's': one of ('S1', 'S2')
+
+host/safety/trialmeter.py:51: ValueError
+_ test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the_next_one_runs _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474ac4b350>
+
+    def test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the_next_one_runs(monkeypatch):
+        """#1970: a camera that broke is this start's to refuse, with its reason, and no later one's."""
+        live, cam = _with_camera(monkeypatch)
+        plan = live.session.way_home
+    
+        def lost(f=None):
+            cam.sensor.error = "no line from camd for 0.5 s"
+            return plan(f)
+    
+        live.session.way_home = lost
+        with pytest.raises(ValueError, match="camera: no line from camd for 0.5 s: the trial is not run$"):
+            realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+        assert cam.events[-1] == "release" and live.trials.camera is None and isinstance(live.session.host.mode, Hold)
+        assert live.trials.trial is None and cam.state == "idle"
+    
+        live.session.way_home = plan
+>       realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+
+tests/test_balance_start.py:218: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:200: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:245: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:77: in start
+    sent = orders.install(ready, go_in)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/orders.py:180: in install
+    go_in()
+host/served/realstart.py:67: in go_in
+    trial()
+host/served/realmodes.py:245: in <lambda>
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realmodes.py:394: in begin_trial
+    tr = Trial(req.mode, p.stage, p.scale, s.host.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:13: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Trial(mode='balance', stage='s', scale=1.0, t0=0.0, secs=20.0, record=None, ctl='', test=None, start_s=None, asked=None)
+
+    def __post_init__(self) -> None:
+        if not 0 < self.secs <= TRIAL_MAX_S:
+            raise ValueError(f"trial secs {self.secs!r}: want 0 < secs <= {TRIAL_MAX_S:g}")
+        if not 0 < self.scale <= 1:
+            raise ValueError(f"trial scale {self.scale!r}: want 0 < scale <= 1")
+        if self.stage not in STAGES:
+>           raise ValueError(f"trial stage {self.stage!r}: one of {tuple(STAGES)}")
+E           ValueError: trial stage 's': one of ('S1', 'S2')
+
+host/safety/trialmeter.py:51: ValueError
+___ test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474a1d54f0>
+
+    def test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera(monkeypatch):
+        """The command is refused and the trial it installed balances on: without its camera it would do so blind, with no loss to end it."""
+        live, cam = _with_camera(monkeypatch)
+        live.session.log.add = _refuse("the disk is full")
+>       with pytest.raises(ValueError, match="the disk is full"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'the disk is full'
+E         Actual message: "trial stage 's': one of ('S1', 'S2')"
+
+tests/test_balance_start.py:243: AssertionError
+__________________ test_a_session_without_a_camera_holds_none __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f474a3722b0>
+
+    def test_a_session_without_a_camera_holds_none(monkeypatch):
+        live, worker = balance_live(monkeypatch, [])
+>       realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+
+tests/test_balance_start.py:250: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/realmodes.py:200: in start
+    _start(live, page, p, rec, snap, ctx, hold, watch)
+host/served/realmodes.py:245: in _start
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:77: in start
+    sent = orders.install(ready, go_in)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/orders.py:180: in install
+    go_in()
+host/served/realstart.py:67: in go_in
+    trial()
+host/served/realmodes.py:245: in <lambda>
+    live.drive(page, mode, rec, since, watch.work, trial=lambda: begin_trial(live, p, mode, snap.sig, hold))
+                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+host/served/realmodes.py:394: in begin_trial
+    tr = Trial(req.mode, p.stage, p.scale, s.host.t, secs, req.record, req.ctl, req.test, asked=req.asked)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<string>:13: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Trial(mode='balance', stage='s', scale=1.0, t0=0.0, secs=20.0, record=None, ctl='', test=None, start_s=None, asked=None)
+
+    def __post_init__(self) -> None:
+        if not 0 < self.secs <= TRIAL_MAX_S:
+            raise ValueError(f"trial secs {self.secs!r}: want 0 < secs <= {TRIAL_MAX_S:g}")
+        if not 0 < self.scale <= 1:
+            raise ValueError(f"trial scale {self.scale!r}: want 0 < scale <= 1")
+        if self.stage not in STAGES:
+>           raise ValueError(f"trial stage {self.stage!r}: one of {tuple(STAGES)}")
+E           ValueError: trial stage 's': one of ('S1', 'S2')
+
+host/safety/trialmeter.py:51: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_balance_start.py::test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance
+FAILED tests/test_balance_start.py::test_a_move_a_balance_replaces_keeps_that_as_its_reason
+FAILED tests/test_balance_start.py::test_a_balance_that_fails_as_it_goes_in_leaves_no_move_running_in_the_journal
+FAILED tests/test_balance_start.py::test_the_balance_is_logged_with_the_level_why_read_before_it_was_installed
+FAILED tests/test_balance_start.py::test_a_trials_camera_is_opened_before_its_way_home_is_certified_and_waited_for_after
+FAILED tests/test_balance_start.py::test_a_camera_lost_while_the_way_home_is_certified_refuses_the_trial_and_the_next_one_runs
+FAILED tests/test_balance_start.py::test_a_start_that_fails_once_its_trial_runs_leaves_the_trial_its_camera
+FAILED tests/test_balance_start.py::test_a_session_without_a_camera_holds_none
+8 failed, 8 passed in 2.28s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......................FFFF.FF.FF.F.FF.F...............................F......                                                                       [100%]
+2 passed in 2.31s
+...............                                          [100%]
+=================================== FAILURES ===================================
+___ test_a_drive_gate_that_closes_while_the_intent_is_saved_refuses_the_move ___
+
+name = 'host.served.reallive.zerogate', package = None
+
+    def import_module(name, package=None):
+        """Import a module.
+    
+        The 'package' argument is required when performing a relative import. It
+        specifies the package to use as the anchor point from which to resolve the
+        relative import to an absolute import.
+    
+        """
+        level = 0
+        if name.startswith('.'):
+            if not package:
+                raise TypeError("the 'package' argument is required to perform a "
+                                f"relative import for {name!r}")
+            for character in name:
+                if character != '.':
+                    break
+                level += 1
+>       return _bootstrap._gcd_import(name[level:], package, level)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       ModuleNotFoundError: No module named 'host.served.reallive.zerogate'; 'host.served.reallive' is not a package
+
+/usr/local/lib/python3.13/importlib/__init__.py:88: ModuleNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f181b563a10>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-59/test_a_drive_gate_that_closes_0')
+
+    def test_a_drive_gate_that_closes_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path):
+        shut: list[str] = []
+        live, told = _hub(monkeypatch, tmp_path, lambda live: shut.append("the zeros are doubted"))
+>       monkeypatch.setattr("host.served.reallive.zerogate.drive_gate", lambda *a, **k: shut[0] if shut else None)
+
+tests/test_move_save_window.py:188: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.13/site-packages/_pytest/monkeypatch.py:107: in derive_importpath
+    target = resolve(module)
+             ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'host.served.reallive.zerogate'
+
+    def resolve(name: str) -> object:
+        # Simplified from zope.dottedname.
+        parts = name.split(".")
+    
+        used = parts.pop(0)
+        found: object = importlib.import_module(used)
+        for part in parts:
+            used += "." + part
+            try:
+                found = getattr(found, part)
+            except AttributeError:
+                pass
+            else:
+                continue
+            # We use explicit un-nesting of the handling block in order
+            # to avoid nested exceptions.
+            try:
+                importlib.import_module(used)
+            except ImportError as ex:
+                expected = str(ex).split()[-1]
+                if expected == used:
+                    raise
+                else:
+>                   raise ImportError(f"import error in {used}: {ex}") from ex
+E                   ImportError: import error in host.served.reallive.zerogate: No module named 'host.served.reallive.zerogate'; 'host.served.reallive' is not a package
+
+.venv/lib/python3.13/site-packages/_pytest/monkeypatch.py:88: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_move_save_window.py::test_a_drive_gate_that_closes_while_the_intent_is_saved_refuses_the_move
+1 failed, 30 passed in 1.88s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                           [100%]
+=================================== FAILURES ===================================
+________ test_the_outcome_says_what_ended_the_move[False-a guard trip] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b49c59090>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end0')
+end = 'a guard trip', watchdog_first = False
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+________ test_the_outcome_says_what_ended_the_move[False-power release] ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b4adafdd0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end1')
+end = 'power release', watchdog_first = False
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+_______ test_the_outcome_says_what_ended_the_move[False-motor power off] _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b4adaf350>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end2')
+end = 'motor power off', watchdog_first = False
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+__________ test_the_outcome_says_what_ended_the_move[False-mode idle] __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b49c49910>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end3')
+end = 'mode idle', watchdog_first = False
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+__________ test_the_outcome_says_what_ended_the_move[False-mode move] __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b49c49b20>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end4')
+end = 'mode move', watchdog_first = False
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+__________ test_the_outcome_says_what_ended_the_move[False-a stream] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b48aef890>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end5')
+end = 'a stream', watchdog_first = False
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+_________ test_the_outcome_says_what_ended_the_move[True-a guard trip] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b48aefcf0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end6')
+end = 'a guard trip', watchdog_first = True
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+________ test_the_outcome_says_what_ended_the_move[True-power release] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b48af5d90>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end7')
+end = 'power release', watchdog_first = True
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+_______ test_the_outcome_says_what_ended_the_move[True-motor power off] ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b49c926d0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end8')
+end = 'motor power off', watchdog_first = True
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+__________ test_the_outcome_says_what_ended_the_move[True-mode idle] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b49c912d0>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end9')
+end = 'mode idle', watchdog_first = True
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+__________ test_the_outcome_says_what_ended_the_move[True-mode move] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b48b6de80>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end10')
+end = 'mode move', watchdog_first = True
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+___________ test_the_outcome_says_what_ended_the_move[True-a stream] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f7b48b6e190>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-58/test_the_outcome_says_what_end11')
+end = 'a stream', watchdog_first = True
+
+    @pytest.mark.parametrize("end", ENDS)
+    @pytest.mark.parametrize("watchdog_first", [False, True])
+    def test_the_outcome_says_what_ended_the_move(monkeypatch, tmp_path, end, watchdog_first):
+        """`watchdog_first`: the watchdog's pass comes between the command that takes the Go off the host and the hold that follows it."""
+        go, s, live = running(tmp_path)
+        s.require_on = lambda *a, **k: None
+        s.power_rules, s.machine.power = lambda *a: False, lambda *a: None  # (the rules let the release go)
+        live.lease.holder = 1
+        s.machine.motor_power = lambda level: SimpleNamespace(on=False, ms=0, dwell_ms=0)
+        monkeypatch.setattr(realcmd.modegate, "refusal", lambda *a: None)
+        monkeypatch.setattr(realcmd.modegate, "report", lambda *a: None)
+>       monkeypatch.setattr(reallive.zerogate, "drive_gate", lambda *a, **k: None)
+                            ^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'host.served.reallive' has no attribute 'zerogate'
+
+tests/test_move_jobs.py:421: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-a guard trip]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-power release]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-motor power off]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-mode idle]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-mode move]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[False-a stream]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-a guard trip]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-power release]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-motor power off]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-mode idle]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-mode move]
+FAILED tests/test_move_jobs.py::test_the_outcome_says_what_ended_the_move[True-a stream]
+12 failed, 34 passed in 2.29s
+.                                                         [100%]
+16 passed in 1.30s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.........................                                                          [100%]
+15 passed in 3.00s
+...warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                          [100%]
+15 passed in 3.94s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFFFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[resume_motion-sent0-refused] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f75f78c5220>
+asked = 'resume_motion', sent = []
+error = RtRpcRefused('trajectory refused: the machine is not on')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(
+        monkeypatch, asked, sent, error
+    ):
+        live, _said = make_live(monkeypatch, lambda live_: None)
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+>       with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'trajectory refused: the machine is not on'
+E         Actual message: 'not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment'
+
+tests/test_rtrun_traj_refused.py:45: AssertionError
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[resume_motion-sent0-unanswered] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f75f78e28d0>
+asked = 'resume_motion', sent = []
+error = RtError('timed out before its reply')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(
+        monkeypatch, asked, sent, error
+    ):
+        live, _said = make_live(monkeypatch, lambda live_: None)
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+        with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+>           live.drive(1, go)
+
+tests/test_rtrun_traj_refused.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:71: in start
+    check()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check() -> None:
+        live.check_install(s, page, work, since)
+        if (why := zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:45: Refused
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[load_trajectory-sent1-refused] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f75f7749590>
+asked = 'load_trajectory', sent = ['load_trajectory']
+error = RtRpcRefused('trajectory refused: the machine is not on')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(
+        monkeypatch, asked, sent, error
+    ):
+        live, _said = make_live(monkeypatch, lambda live_: None)
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+>       with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'trajectory refused: the machine is not on'
+E         Actual message: 'not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment'
+
+tests/test_rtrun_traj_refused.py:45: AssertionError
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[load_trajectory-sent1-unanswered] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f75f77497b0>
+asked = 'load_trajectory', sent = ['load_trajectory']
+error = RtError('timed out before its reply')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(
+        monkeypatch, asked, sent, error
+    ):
+        live, _said = make_live(monkeypatch, lambda live_: None)
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+        with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+>           live.drive(1, go)
+
+tests/test_rtrun_traj_refused.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:71: in start
+    check()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check() -> None:
+        live.check_install(s, page, work, since)
+        if (why := zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:45: Refused
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-refused] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f75f7701e50>
+asked = 'start_trajectory'
+sent = ['load_trajectory', 'start_trajectory', 'hold']
+error = RtRpcRefused('trajectory refused: the machine is not on')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(
+        monkeypatch, asked, sent, error
+    ):
+        live, _said = make_live(monkeypatch, lambda live_: None)
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+>       with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'trajectory refused: the machine is not on'
+E         Actual message: 'not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment'
+
+tests/test_rtrun_traj_refused.py:45: AssertionError
+_ test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-unanswered] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f75f7703050>
+asked = 'start_trajectory'
+sent = ['load_trajectory', 'start_trajectory', 'hold']
+error = RtError('timed out before its reply')
+
+    @pytest.mark.parametrize("error", [NO, SILENT], ids=["refused", "unanswered"])
+    @pytest.mark.parametrize(
+        ("asked", "sent"),
+        [
+            ("resume_motion", []),
+            ("load_trajectory", ["load_trajectory"]),
+            ("start_trajectory", ["load_trajectory", "start_trajectory", "hold"]),
+        ],
+    )
+    def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold(
+        monkeypatch, asked, sent, error
+    ):
+        live, _said = make_live(monkeypatch, lambda live_: None)
+        s, rows, go = live.session, [], realmove.Go(plan_stub())
+        s.runner.log = SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields)))
+        if asked == "resume_motion":
+    
+            def resume(cone=None):
+                raise error
+    
+            s.runner.machine.resume_motion = resume
+        else:
+            s.runner.machine.client.answers[asked] = [Answer(error)]
+        with pytest.raises(ValueError if error is NO else LinkError, match=str(error)):
+>           live.drive(1, go)
+
+tests/test_rtrun_traj_refused.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:71: in start
+    check()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check() -> None:
+        live.check_install(s, page, work, since)
+        if (why := zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:45: Refused
+_ test_a_stream_names_the_cone_it_is_certified_for_once_and_one_without_names_none _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f75f77da7b0>
+
+    def test_a_stream_names_the_cone_it_is_certified_for_once_and_one_without_names_none(monkeypatch):
+        live, _said = make_live(monkeypatch, lambda live_: None)
+        cones: list = []
+        live.session.runner.machine.resume_motion = cones.append
+        cone = object()
+        for mode in (SimpleNamespace(label="balance", cone=cone), SimpleNamespace(label="stream")):
+            mode.pose = lambda t, host: np.zeros(6)
+>           live.drive(1, mode)
+
+tests/test_rtrun_traj_refused.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+host/served/reallive.py:586: in drive
+    realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
+host/served/realstart.py:71: in start
+    check()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check() -> None:
+        live.check_install(s, page, work, since)
+        if (why := zerogate.drive_gate(live, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+>           raise refused_for("not run", why)
+E           host.base.refused.Refused: not run: the encoders, IMU and camera are not freshly checked (no watch has agreed yet, at most 30 s); a look is asked for: send it again in a moment
+
+host/served/realstart.py:45: Refused
+=========================== short test summary info ============================
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[resume_motion-sent0-refused]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[resume_motion-sent0-unanswered]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[load_trajectory-sent1-refused]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[load_trajectory-sent1-unanswered]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-refused]
+FAILED tests/test_rtrun_traj_refused.py::test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_leaves_a_hold[start_trajectory-sent2-unanswered]
+FAILED tests/test_rtrun_traj_refused.py::test_a_stream_names_the_cone_it_is_certified_for_once_and_one_without_names_none
+7 failed in 1.15s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                    [100%]
+5 passed in 1.01s
+.warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F.............                                                                    [100%].
+5 passed in 0.90s
+..............................................warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........       [100%]
+=================================== FAILURES ===================================
+_ test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it[stream] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0767ac0490>
+which = 'stream'
+
+    @pytest.mark.parametrize("which", ["script", "move", "stream", "balance"])
+    def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it(monkeypatch, which):
+        """The window the bug lived in: admitted, then a Stop, then the start's own snapshot (the epoch it is checked against). Each start's
+        window is placed where its code reads the epoch: script's build, Go's gate, the stream's and the Balance's require_on."""
+        live, said = make_live(monkeypatch, _stop_from_build if which == "script" else (lambda live_: None))
+        if which == "script":
+            msg = routine_cmd()
+        elif which == "move":
+            live.planning = None
+            monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_, *args, **kwargs: _stop_from_build(live_))
+            msg = GO
+        elif which == "stream":
+            live.session.require_on = lambda *a, **k: _stop_from_build(live)
+            monkeypatch.setattr(
+                streambudget,
+                "stream_filter",
+                lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)),
+            )
+            monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"__init__": lambda self, *a: None}))
+            msg = {"type": "stream", "target": [0.0] * 6}
+        else:
+            live.session.require_on = lambda *a, **k: _stop_from_build(live)
+            balance_fakes(monkeypatch, live)
+            msg = {"type": "mode", "mode": "balance", "secs": 1.0}
+        admit_and_serve(live, msg, 1)
+        refusals = [m for m in said if m.get("to") == 1]
+>       assert refusals and "a Stop came" in refusals[0]["why"], refusals
+E       AssertionError: [{'to': 1, 'why': "AttributeError: 'FakeStream' object has no attribute 'label'"}]
+E       assert ([{'to': 1, 'why': "AttributeError: 'FakeStream' object has no attribute 'label'"}] and 'a Stop came' in "AttributeError: 'FakeStream' object has no attribute 'label'")
+
+tests/test_real_stop_epoch.py:159: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it[stream]
+1 failed, 65 passed in 9.24s
+.                                                                        [100%]
+1 passed in 0.94s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..                                                                       [100%]
+2 passed in 1.04s
+.......warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........                                                                  [100%]
+7 passed in 1.16s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                [100%]
+9 passed in 1.61s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+............                                                              [100%]
+11 passed in 1.22s
+Traceback (most recent call last):
+  File "<string>", line 28, in <module>
+    filename = input_func().strip()
+               ~~~~~~~~~~^^
+EOFError: EOF when reading a line
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.....                                                                      [100%]
+3 passed in 1.80s
+.......                                                                    [100%]
+5 passed in 0.97s
+......                                                               [100%]
+10 passed in 6.11s
+........                                                                [100%]
+=============================== warnings summary ===============================
+tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives
+tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop
+tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 242, in _loop
+      self.mirror_host()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtrun_host_died.py", line 66, in boom
+      raise e
+  ZeroDivisionError: a bug in the sync loop
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 242, in _loop
+      self.mirror_host()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/test_rtrun_host_died.py", line 66, in boom
+      raise e
+  host.rtclient.conn.RtError: the daemon did not answer
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 250, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 239, in step
+      if self._hold.taken(r.log):
+         ~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 34, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/tests/machinestub.py", line 41, in wait
+      raise self.error
+  host.rtclient.conn.RtError: no answer to the hold
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 241, in _loop
+      raise RuntimeError(err)
+  RuntimeError: the telemetry reader died
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take
+tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 241, in _loop
+      raise RuntimeError(err)
+  RuntimeError: sp2-daemon exited unexpectedly with code -9
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+9 passed, 8 warnings in 82.94s (0:01:22)
