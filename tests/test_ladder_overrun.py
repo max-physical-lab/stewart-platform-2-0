@@ -13,13 +13,12 @@ REAL_RUNS = (
 
 def _summary(overrun: float) -> ladder.Summary:
     return {
-        "ended": "done", "secs": 30.0, "dev_mm": 0.5, "roll_deg": 0.1, "pitch_deg": 0.1,
-        "overrun": overrun, "lost": False, "seen_frac": 1.0, "lost_resets": 0, "held_s": 5.0,
+        "ended": "done", "secs": 30.0, "overrun": overrun, "lost": False, "seen_frac": 1.0, "lost_resets": 0, "held_s": 5.0,
     }  # fmt: skip
 
 
 def _overrun_ok(overrun: float) -> bool:
-    return next(c for c in ladder.s1_checks(_summary(overrun)) if c.name == "overrun").ok
+    return next(c for c in ladder.checks(_summary(overrun)) if c.name == "overrun").ok
 
 
 def test_every_healthy_real_run_passes_and_a_loop_twice_as_late_fails():

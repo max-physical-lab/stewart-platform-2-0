@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 from tests.machinestub import MachineStub
 
 
@@ -68,7 +68,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
 
     live = make_live(cast(Any, h), ready=ready)
     holder["live"] = live
-    p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
+    p = Request("balance", 1.0, 1.0, None, "home")
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, None)
     assert live.trials.trial is not None, "the trial did not start"
     assert h.trim_frozen is True, "a start that began before a Stop thawed the Stop's freeze"

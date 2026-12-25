@@ -148,7 +148,7 @@ MuJoCo 的軟接觸用 restitution 的阻尼 b = 2ζω 當摩擦列的參考加�
 | `world.py`、`pitch.py`、`launch.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop／throw／flick／push／remove，以及腳本的推力排程。投球是一次放手（世界座標的球心、速度、自轉），直接給或瞄準：落點、高度、方位、距離，加上速度（平飛／lob）、仰角、飛行時間、頂點其一，`launch.py` 用 `hw/flight.py` 的模型（阻力、Magnus）批次 Newton 解出（每次迭代一次 `fly`；速度夾在 80 m/s、殘差停滯或非有限即停，回傳實際飛過最好的那一投）。不問主機接不接得住：只拒絕非物理的輸入（非有限、> 80 m/s、> 30 m 高／遠、桌面下、在零件裡 > 1 mm、解不出）。DROP 只當標籤（`verified`）。投出時廣播 `{type: throw}`（含主機預測的自由飛行弧與落點），`preview` 只回給問的頁。球的底部到過桌面 5 mm 內就算離開機器（自上次看起的最低點 `hits[2]`，kernel 每步記：在兩塊 chunk 之間從桌面彈起的球也看得到；停放；Balance 時報 error） |
 | `disturb.py`、`kinds.py`、`dstream.py`、`response.py` | 世界的外力（實機上來自外面，主機只看到效果；下節）：`{type: sim, action: disturb, kind: drag|rotate|hit, …}`／`stream`。三個種類與欄位、上限、拒絕（`Refused`）在 `kinds.py`，球與串流在 `dstream.py`，每個事件的回應在 `response.py`，frame 的 `sim.disturb` 給頁面畫 |
 | `host/session/simtrial.py` | 平衡試驗的模擬側：`Trial` 與 `fit_lag`（平台的傾斜延遲，給 `Balance.lag`）。`Trial` 的細節見下方〈相機與估測〉表。與 `host/safety/trialmeter.py` 的 `Trial` 是兩個類別。 |
-| `host/safety/trialmeter.py` | 一次有界的模式運行（真機或模擬機，`Trial`：模式、階段、時限、記錄名）的取樣（`Meter`，只存摘要）與判定（`verdict`，依 `host/safety/ladder.py` 的階段檢查）；純函式，不做 I/O、不自帶時鐘。 |
+| `host/safety/trialmeter.py` | 一次有界的模式運行（真機或模擬機，`Trial`：模式、時限、記錄名）的取樣（`Meter`，只存摘要）與判定（`verdict`，依 `host/safety/ladder.py` 的檢查）；純函式，不做 I/O、不自帶時鐘。 |
 
 FK（`kin/crank.py` `forward`）：Newton，Jacobian 是解析式：隱式微分腿方程 a·cosθ + b·sinθ = k（`kin/crankkernel.py` `fill_jacobian`），與中央差分相對差 < 1e-7（`tests/test_crankkernel.py`）。無快取、無 chord：`forward` 只依 (q, guess)，同輸入同位元（`test_forward_is_a_function_of_q_and_guess_only`）。曲柄解、Jacobian、Newton 迭代是 numba 核心（`kin/crankkernel.py`）；曲柄解逐位元等於原 numpy（`tests/test_crankkernel.py`）。零點出發的 Newton 迭代次數 4.0 平均（FD 與解析式相同）。
 

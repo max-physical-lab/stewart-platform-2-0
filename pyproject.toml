@@ -533,5 +533,4 @@ ignore_imports = [
     "host.cal.zerogate -> host.safety.powerrules",
     "host.safety.admission -> host.rules.scriptmath",
     "host.safety.lastpose -> host.rules.zeros",
-    "host.safety.ladder -> host.contract.modereg",
 ]
