@@ -4,7 +4,6 @@ behind. The hub releases the drives, publishes the file's current again, and the
 import json
 import socket
 
-import pytest
 
 from tests.realws import emu_server, enable_on, next_msg, run, until
 

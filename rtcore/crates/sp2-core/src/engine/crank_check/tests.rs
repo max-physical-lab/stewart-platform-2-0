@@ -365,5 +365,8 @@ fn the_deep_brake_step_is_verified_at_a_g() {
         taken <= A_G * (1.0 + 1e-9),
         "steep {steep}: hardest {hardest} of A_G, taken {taken}"
     );
-    assert!(taken > 0.4 * A_G, "a verified step was taken: {taken} of {hardest}");
+    assert!(
+        taken > 0.4 * A_G,
+        "a verified step was taken: {taken} of {hardest}"
+    );
 }

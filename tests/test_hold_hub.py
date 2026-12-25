@@ -5,7 +5,6 @@ import asyncio
 import json
 import sys
 
-import pytest
 
 from host.served import idlepark
 from host.session import holding
