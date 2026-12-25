@@ -1,0 +1,49 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+unformatted: File would be reformatted
+  --> hw/ball.py:57:21
+   |
+56 |     )
+   -     relief: float = (
+   -         0.0  # not round: the slope it adds under itself as it turns, sd per axis (plant/rolling.py); 0: round, `steep` or not
+   -     )
+57 +     relief: float = 0.0  # not round: the slope it adds under itself as it turns, sd per axis (plant/rolling.py); 0: round, `steep` or not
+58 |     relief_len: float = 4e-3  # m: how far it rolls until that slope is another
+59 |     relief_seed: float = 0.0  # which one of the balls with this relief and these steep places
+   -     steep: float = 0.0  # pits and bumps at some places of its surface: the slope at their steepest (plant/rolling.py); 0: none
+60 +     steep: float = (
+61 +         0.0  # pits and bumps at some places of its surface: the slope at their steepest (plant/rolling.py); 0: none
+62 +     )
+63 |     steep_len: float = 3.5e-3  # m: from the middle of one to there
+   |
+
+unformatted: File would be reformatted
+  --> plant/rolling.py:87:21
+   |
+86 |         steep = np.column_stack([at, ball.steep * rng.choice([-1.0, 1.0], len(at))])
+   -     return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()])
+87 +     return np.array(
+88 +         [ball.breakaway / ball.radius, fk, ball.prompt, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()]
+89 +     )
+90 |
+   |
+
+2 files would be reformatted, 1787 files already formatted
+lint: ruff-format FAILED (2 s)
+lint: baseline ok (1 s)
+lint: complexity ok (12 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (1 s)
+lint: regression ok (1 s)
+lint: step-trailer ok (1 s)
+lint: suppression ok (3 s)
+lint: regen ok (4 s)
+lint: imports ok (2 s)
+lint: lizard ok (1 s)
+lint: failed: ruff-format (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 12s  (01-sh-tools-lint-sh.log)
