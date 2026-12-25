@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from host.base import rigdata
-from host.base.fwcfg import QOK_ALL
+from host.base.fwcfg import QOK_ALL, const
 from host.base.linkvocab import MOVING
 from host.base.refused import CAL_LATE, Refused
 from host.contract import verbs
@@ -80,12 +80,15 @@ class World:
         self.boots, self.answers = 0, True  # answers: a silent leg comes back when booted
         self.back: tuple[int, ...] | None = None  # the drives the G474 reports (None: a G474 without the heartbeat)
         self.powers: list[str] = []
+        self.says: list[str] = []  # the states the board tells next, one a read, before `state` holds
+        self.fault: str | None = None
+        self.reenable: str | None = None  # the next Enable switches a leg off and on, and ends in this state
         self.settling, self.unsettled = 0, "moving"  # Enables refused for now, and the refusal's code
         self.move_ends = lambda go: self.arrive()
         self.stopped_since = False
         world = self
         machine = resting_machine(
-            status=lambda: SimpleNamespace(state=world.state, back=world.back),
+            status=self._status,
             qok=QOK_ALL,
             power=self._power,
             motor_supply=lambda: "on",
@@ -116,7 +119,12 @@ class World:
         monkeypatch.setattr(recalibrate, "POWER_S", 1.0)
         self.job = self.live.recal
 
+    def _status(self):
+        self.told = self.says.pop(0) if self.says else self.state
+        return SimpleNamespace(state=self.told, back=self.back, fault=self.fault)
+
     def _power(self, action, *_):
+        assert action != "stop" or self.told not in ("enabling", "clearing"), "a Stop into an Enable"
         self.powers.append(action)
         self.state = "off" if action == "release" else "stopped"
 
@@ -129,6 +137,9 @@ class World:
             raise Refused("a drive tripped", code=code)
         self.powers.append(action)
         self.state = "off" if action == "clear" else "on"
+        if action == "enable" and self.reenable:
+            self.says = ["fault", *["enabling"] * 3]
+            self.reenable, self.state = None, self.reenable
 
     def _reprobe(self):
         assert self.state == "off"
@@ -381,6 +392,25 @@ def test_a_faulted_machine_is_brought_out_of_the_fault_first(monkeypatch, code, 
     assert w.powers[0] == lets_go
 
 
+def test_an_enable_that_switches_a_leg_off_and_on_is_over_before_the_stop(monkeypatch):
+    """#2030: a Stop between that leg's F3 0 and its F3 1 leaves it off, and every Enable after it is refused."""
+    w = World(monkeypatch, state="fault")
+    w.reenable = "on"
+    assert w.run()["ok"]
+    assert w.powers[:2] == ["enable", "stop"]
+
+
+@pytest.mark.parametrize("state", ["fault", "off"])
+def test_an_enable_that_ends_in_a_fault_ends_the_job_with_the_boards_words(monkeypatch, state):
+    """On the way out of a fault (even one of the same text) and on the way home, without waiting POWER_S out."""
+    monkeypatch.setattr(recalibrate, "POWER_S", 60.0)
+    w = World(monkeypatch, state=state)
+    w.reenable, w.fault = "fault", "leg 4: drive does not follow the check stroke of the Enable"
+    got = w.run()
+    assert (got["code"], got["why"]) == ("no_power", w.fault)
+    assert w.powers == ["enable"] and not w.moves
+
+
 def test_a_session_that_ends_under_it_ends_it(monkeypatch):
     w = World(monkeypatch)
     w.move_ends = lambda go: None
@@ -412,7 +442,9 @@ def test_the_verb_drives_and_wants_the_lease():
 
 
 @pytest.mark.usefixtures("patient_emulator")
-def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch):
+@pytest.mark.parametrize("hung", [False, True])
+def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
+    """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
     monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
 
     async def go():
@@ -440,6 +472,15 @@ def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, mo
                 return trusted(world, machine)
 
             cam.looks = [turns, at_pose]
+            if hung:
+                live.session.drive_power("release")
+                await until(lambda: live.session.status().state == "off", 60)
+                emulator = live.session.emulator
+                assert emulator is not None
+                emulator.command(f"fault 4 one_phase {1 + int(const('PROVE_TRIES'))}")
+                await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+                await until(lambda: live.session.status().state == "fault", 60)
+                assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
             m.zeros_unverified, m.turns_proven = DOUBT, False
             monkeypatch.setattr(live, "vision", cam)
             since = time.perf_counter()
