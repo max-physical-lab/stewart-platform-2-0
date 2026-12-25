@@ -1,0 +1,10 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+new  hand                               tennis: rail runs 0/8, worst    6.2, median   3.9 | golf/pp: rail runs 0/2, worst    7.5, median   7.2 | rand: rail runs 0/14, worst   10.9, median   2.6
+new  hand20                             tennis: rail runs 0/8, worst   36.4, median  33.9 | golf/pp: rail runs 0/2, worst   42.2, median  40.3 | rand: rail runs 0/14, worst   44.7, median  15.4
+new  start60                            tennis: rail runs 0/8, worst    4.5, median   1.5 | golf/pp: rail runs 0/2, worst    0.3, median   0.1 | rand: rail runs 0/14, worst    8.3, median   0.7
+new  start16                            tennis: rail runs 0/8, worst   16.8, median   2.9 | golf/pp: rail runs 0/2, worst    1.0, median   0.5 | rand: rail runs 0/14, worst   20.0, median   4.3
+new  flip                               tennis: rail runs 0/8, worst   22.0, median   0.1 | golf/pp: rail runs 0/2, worst    0.3, median   0.2 | rand: rail runs 0/14, worst    7.6, median   0.4
+new  loss                               tennis: rail runs 0/8, worst   13.4, median   7.0 | golf/pp: rail runs 0/2, worst   11.2, median   8.1 | rand: rail runs 0/14, worst   57.1, median  10.7
+new  loss1                              tennis: rail runs 0/8, worst   15.5, median   8.7 | golf/pp: rail runs 0/2, worst   65.4, median  50.9 | rand: rail runs 0/14, worst   80.6, median  20.4
+new  flicker                            tennis: rail runs 0/8, worst   22.8, median  14.0 | golf/pp: rail runs 0/2, worst    1.8, median   1.4 | rand: rail runs 0/14, worst   19.7, median   2.6
+57 s
