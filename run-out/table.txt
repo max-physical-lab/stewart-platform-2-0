@@ -1,0 +1,13 @@
+test_balljudge rc=0 126 passed in 2.39s
+test_ball_lag rc=0 6 passed in 1.62s
+test_camera_lost rc=0 26 passed in 2.01s
+test_balance_cone rc=0 3 passed in 8.68s
+test_loopmargin rc=0 10 passed in 0.99s
+test_perturb rc=0 6 passed in 0.80s
+test_real_stop_epoch rc=0 51 passed in 23.25s
+test_gate rc=0 10 passed in 36.20s
+test_through rc=0 5 passed in 15.73s
+test_vision_detect rc=0 23 passed, 2 skipped in 10.32s
+test_balance_plant rc=0 18 passed in 96.36s (0:01:36)
+test_rolling rc=0 20 passed in 136.62s (0:02:16)
+test_ident_servo rc=0 6 passed in 189.68s (0:03:09)
