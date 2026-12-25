@@ -1,0 +1,89 @@
+  one step trips above 0.00195 deg at a tag gap of 625 us
+  one step trips above 0.00781 deg at a tag gap of 1250 us
+  one step trips above 0.01758 deg at a tag gap of 1875 us
+  f32 pose at A_PLAN, one tag 3 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 7 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 20 us after the last: 6 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 100 us after the last: 2 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 300 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 625 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 750 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 3 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 7 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 20 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-100 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-300 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-500 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1000 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1200 us: 0 of 12 runs tripped
+dblops: 2874528 playout words, 201100 wire times, 3520256 tick residues; mismatches 0, 0, 0
+probe scenario: digest 3922077276 skips 11 frames 2050
+416093 checks, 0 failed
+FWTEST_RC=0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......F..........                                                       [100%]
+=================================== FAILURES ===================================
+____________________ test_commands_out_of_turn_are_refused _____________________
+
+golden = <function golden.<locals>.check at 0x7f3ff6bf8b80>
+
+    def test_commands_out_of_turn_are_refused(golden):
+        _, answers, seen, digest = run(
+            [
+                (0.05, "power", "enable"),
+                (0.06, "power", "clear"),
+                (0.2, "power", "clear"),
+                (0.21, "power", "stop"),
+                (0.22, "power", "enable"),
+                (0.45, "power", "enable"),
+                (0.46, "power", "release"),
+                (0.5, "power", "release"),
+                (0.8, "power", "enable"),
+            ],
+            1.2,
+        )
+        assert {"booting", "off", "enabling", "on"} <= seen and any(answers) and not all(answers)
+>       golden("out_of_turn", digest)
+
+tests/test_g474c_scenarios.py:221: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'out_of_turn'
+got = 'dd837e0df83f77fb3381035201a31508c57ed9388e3976751ec038da372a54e4'
+shared = False
+
+    def check(name: str, got, *, shared: bool = False) -> None:
+        got = json.loads(json.dumps(got))
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
+        if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
+            return
+        if not p.exists():
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
+                pytrace=False,
+            )
+>       assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
+E       AssertionError: differs from the linux-x86_64-openblas golden test_g474c_scenarios.out_of_turn.json
+E       assert 'dd837e0df83f...038da372a54e4' == 'aa60962027c5...f49fb78ff0004'
+E         
+E         - aa60962027c530c80634accbbae869d49d5c7fd74b76cd58552f49fb78ff0004
+E         + dd837e0df83f77fb3381035201a31508c57ed9388e3976751ec038da372a54e4
+
+tests/goldens.py:80: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_g474c_scenarios.py::test_commands_out_of_turn_are_refused
+1 failed, 17 passed in 23.61s
+PY_RC=1
