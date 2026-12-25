@@ -57,11 +57,11 @@ def tree(of: Path, variant: str) -> tuple[Path, int]:
     return d, salt
 
 
-def one(of: Path, variant: str, split: str, n: str, groups: str, out: Path) -> str:
+def one(of: Path, variant: str, split: str, n: str, groups: str, out: Path, lo: int = 0) -> str:
     t0 = time.time()
     d, salt = tree(of, variant)
     with open(out / f"{variant.replace(':', '-')}.jsonl", "w") as f:
-        r = subprocess.run([sys.executable, "tune/work.py", split, n, str(salt), groups], cwd=d, stdout=f, stderr=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": str(d), "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"})
+        r = subprocess.run([sys.executable, "tune/work.py", split, n, str(salt), groups, str(lo)], cwd=d, stdout=f, stderr=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": str(d), "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"})
     shutil.rmtree(d)
     return f"{variant}: {time.time() - t0:.0f} s" + (f" FAILED\n{r.stderr[-1500:]}" if r.returncode else "")
 
