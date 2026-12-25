@@ -76,8 +76,8 @@ fn drop_tick(
     );
     *q_sim = out.send_q.unwrap();
     assert!(
-        eng.trim.cal.is_none() && eng.trim.cur.is_none(),
-        "premise: the drop cleared cal and cur"
+        eng.trim.frozen && eng.trim.cur.is_none(),
+        "premise: the drop froze the trim at none"
     );
     assert!(
         matches!(eng.mode, ControlMode::CrankBrake { .. }),
@@ -261,8 +261,8 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
     q_sim = out.send_q.unwrap();
     let dropped_sent = q_sim;
     assert!(
-        eng.trim.cal.is_none() && eng.trim.cur.is_none(),
-        "premise: the drop cleared cal and cur"
+        eng.trim.frozen && eng.trim.cur.is_none(),
+        "premise: the drop froze the trim at none"
     );
     assert!(
         matches!(eng.mode, ControlMode::CrankHold { .. }),
@@ -382,8 +382,8 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
     q_sim = out.send_q.unwrap();
     hist.push(q_sim);
     assert!(
-        eng.trim.cal.is_none() && eng.trim.cur.is_none(),
-        "premise: the drop cleared cal and cur (fold arm, not the freeze arm)"
+        eng.trim.frozen && eng.trim.cur.is_none(),
+        "premise: the drop froze the trim at none (fold arm, not the freeze arm)"
     );
     assert!(
         matches!(eng.mode, ControlMode::PoseStream { .. }),
@@ -403,6 +403,56 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
     assert!(
         max_acc < 5000.0,
         "the trim drop stepped the sent command: {max_acc:.0} deg/s^2 over the guard"
+    );
+}
+
+/// The host tells the crank zeros once. A trim dropped where `sent + target` has no pose is back in the command after the motion that leaves that
+/// place, with nothing told again: forgotten there, the plate was driven by its encoders alone from then on (#2035).
+#[test]
+fn a_dropped_trim_is_back_after_the_motion_that_leaves_the_edge() {
+    let ik = symmetric_ik();
+    let high = [0.0, 0.0, z_edge(&ik) - 1.0, 0.0, 0.0, 0.0];
+    let low = [0.0, 0.0, high[2] - 20.0, 0.0, 0.0, 0.0];
+    let q_high = ik.solve(&high, None, None).unwrap();
+    let q_low = ik.solve(&low, None, None).unwrap();
+    let cal: [f64; LEGS] =
+        core::array::from_fn(|i| 2f64.to_radians().copysign(q_high[i] - q_low[i]));
+
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
+    let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_high);
+    assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
+    let mut hist = Vec::new();
+    let mut follow = |eng: &mut ControlEngine, pose, ticks| {
+        for k in 0..ticks {
+            if k % 8 == 0 {
+                assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                    pose,
+                    expires_at: t + 1.0,
+                }));
+            }
+            let out = tick(eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(out.tripped.is_none(), "tripped: {:?}", out.tripped);
+            q_sim = out.send_q.unwrap();
+            hist.push(q_sim);
+        }
+    };
+    follow(&mut eng, high, 40);
+    assert!(
+        eng.trim.dropped > 0 && eng.trim.cur.is_none(),
+        "premise: the edge drops the trim"
+    );
+    follow(&mut eng, low, 4000);
+    let cur = eng.trim.cur.unwrap_or([0.0; LEGS]);
+    assert!(
+        (0..LEGS).all(|i| (cur[i] - cal[i]).abs() < 1e-9),
+        "driven by {cur:?}, not by the zeros {cal:?}"
+    );
+    let off = eng.setpoint[2] - low[2];
+    assert!(off.abs() < 1e-3, "{off} mm from the target");
+    let max_acc = max_accel_deg(&hist);
+    assert!(
+        max_acc < 5000.0,
+        "the command stepped: {max_acc:.0} deg/s^2"
     );
 }
 

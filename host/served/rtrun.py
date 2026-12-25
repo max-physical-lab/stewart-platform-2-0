@@ -19,6 +19,7 @@ from host.base.policyhooks import Coned
 from host.base.rate import HOST_HZ
 from host.base.refused import CAL_LATE, Reason
 from host.base.threadguard import guarded
+from host.link.calmodel import same_zeros
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import CMD_FREEZE_TRIM, TapeSample, Telemetry
@@ -304,6 +305,8 @@ class RtRunner:
             self.host.freeze.value = True  # the daemon confirmed: mirror it now, ahead of the telemetry bit's next tick
 
     def _sync_cal_if_changed(self) -> None:
+        """Tell the daemon the crank zeros it drives by when they have changed, and wait for its answer: no target goes out meanwhile. The backlash's
+        part is worked out anew at each setpoint and stands still but for its last bits: that is no change (`same_zeros`, #2035)."""
         if (client := self.machine.client) is None or not client.connected:
             return
         with self.lock:
@@ -314,11 +317,12 @@ class RtRunner:
                 else tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
             )
             # (after a lost answer the daemon may hold either zero: it is told again, though the host's be back at what it last took)
-            tell = cur != self._last_cal or CAL_ZERO in self._unheard
+            tell = not same_zeros(cur, self._last_cal) or CAL_ZERO in self._unheard
             if tell and cal != self._told_cal:
                 self._told_cal = ()
         if not tell or self._tell(client, CAL_ZERO, "cal_sync_late", {"cal": None if cur is None else list(cur)}):
-            self._last_cal, self._told_cal = cur, cal
+            # (what was not told is not what the daemon has: zeros that creep are told once they have crept a change)
+            self._last_cal, self._told_cal = cur if tell else self._last_cal, cal
 
     def _calibration(self) -> tuple[float, ...] | None:
         return None if self.host.cal is None else tuple(map(float, self.host.cal))

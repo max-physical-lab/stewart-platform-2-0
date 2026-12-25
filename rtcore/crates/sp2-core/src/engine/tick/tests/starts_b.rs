@@ -65,8 +65,8 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
     q_sim = out.send_q.unwrap();
     sent_hist.push(q_sim);
     assert!(
-        eng.trim.cal.is_none() && eng.trim.cur.is_none(),
-        "premise: the drop cleared cal and cur"
+        eng.trim.frozen && eng.trim.cur.is_none(),
+        "premise: the drop froze the trim at none"
     );
     // The drop's intake window: the held cranks changed to the dropped sent cranks, whose
     // pose nothing has judged yet, so the window must read as held without a pose and a
@@ -179,7 +179,7 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
     q_sim = out.send_q.unwrap();
     hist.push(q_sim);
     assert!(
-        eng.trim.cur.is_some() && eng.trim.cal.is_none(),
+        eng.trim.cur.is_some() && eng.trim.frozen,
         "premise: the Trajectory arm must have frozen the trim at the dropped cur"
     );
     assert!(

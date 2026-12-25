@@ -110,13 +110,12 @@ impl ControlEngine {
         true
     }
 
-    /// Re-seats the active mode after a trim drop (`trim.rs` cleared `cur` and `cal` with the
+    /// Re-seats the active mode after a trim drop (`trim.rs` `apply` froze it at none with the
     /// check `FK(sent + target)` failing): the dropped offset is folded into what the mode
     /// commands next, so the next tick sends what the drop tick sent instead of stepping by
-    /// `|cur|`. `cal` stays cleared (the host re-sends `SetCalZero` to re-trim; the ramp makes
-    /// that continuous). A trajectory's samples are poses, so no crank offset can fold into
-    /// them: there the trim freezes at the dropped value instead of dropping. A stream whose
-    /// sent cranks have no pose freezes the same way.
+    /// `|cur|`. A trajectory's samples are poses, so no crank offset can fold into them: there
+    /// the trim is frozen at the dropped value instead. A stream whose sent cranks have no pose
+    /// freezes the same way.
     ///
     /// An arm that folds also shifts `last_raw_q` by the dropped offset (`shift_raw_tracker`):
     /// the tracker was updated this tick, before the drop, in the pre-drop crank space, so a
@@ -179,7 +178,7 @@ impl ControlEngine {
         self.last_raw_q = core::array::from_fn(|i| self.last_raw_q[i] - cur[i]);
     }
 
-    /// Undoes a trim drop by freezing the trim at the dropped value: the sent command keeps
+    /// Freezes a dropped trim at the value it had instead of at none: the sent command keeps
     /// subtracting the same `cur`, so it does not step, and the ramp resumes smoothly when the
     /// next motion command clears `frozen`. `q` goes back to the raw cranks (`sent + cur`):
     /// the drop tick left it in sent space, and `sent_cranks_now` would subtract `cur` twice
@@ -187,8 +186,6 @@ impl ControlEngine {
     fn freeze_trim_at(&mut self, cur: [f64; LEGS], sent: [f64; LEGS]) {
         self.q = core::array::from_fn(|i| sent[i] + cur[i]);
         self.trim.cur = Some(cur);
-        self.trim.vel = None;
-        self.trim.frozen = true;
         self.trim.dropped = self.trim.dropped.saturating_sub(1);
     }
 
