@@ -47,8 +47,8 @@ class ModeContext:
 
 
 def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
-    """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, camera, lag and the
-    filter's measurement noise are the calibration's where it has fitted them (host/rules/applied.py), the nominal model where not; the tilt cap is scale × the certified one
+    """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, the lag, the
+    calibration's camera (host/rules/applied.py; the rig's where it has none); the tilt cap is scale × the certified one
     (`tilt_cap`, the readiness gate's own reading). ValueError when the cap cannot be read: nothing is built. Starting the mode is
     host/served/realmodes.py's; the pieces are automodes.build's, read off this context."""
     from dataclasses import replace
@@ -79,10 +79,7 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
         )  # the drives' (the build product's; the camera's latency is already in the frames' stamps)
     except RuntimeError as e:
         raise ValueError(f"ball lag: {e}") from e  # Balance is refused with the reason (nothing started)
-    noise = (
-        None if applied is None else applied.kf_noise(cam)
-    )  # the camera step's measured noise, or None: the nominal filter
-    kf = replace(KF if noise is None else replace(KF, meas_mm=noise.meas_mm), **filt)
+    kf = replace(KF, **filt)
     level, certified = level_pose(), TiltCone(plant.home, pivot(plant), cap)
     return ModeContext(
         kind="real",

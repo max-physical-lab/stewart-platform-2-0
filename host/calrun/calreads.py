@@ -12,7 +12,6 @@ from pathlib import Path
 
 from host.cal import calib as _calib
 from host.cal import calhist, imucal, imuid
-from host.cal.bringup_steps import BY_ID, PRODUCES, STEPS
 from host.cal.calstore import CalStore
 from host.link import calmodel as _calmodel
 from host.rules.applied import APPLY_NEXT
@@ -60,17 +59,8 @@ def imu_lean(doc: dict, history: list | None = None) -> dict | None:
 
 
 def missing(doc: dict) -> list[dict]:
-    """The calibration parts the file lacks: what the real machine's start needs (host/link/calmodel.py FIELDS), each with the bring-up step
-    that makes it (the first step in order that PRODUCES it) and that step's title. [] when every part is present."""
-    made_by: dict[str, str] = {}
-    for s in STEPS:
-        for part in PRODUCES.get(s.id, ()):
-            made_by.setdefault(part, s.id)
-    return [
-        {"part": p, "step": made_by[p], "title": BY_ID[made_by[p]].title}
-        for p in _calmodel.FIELDS
-        if doc.get(p) is None
-    ]
+    """The calibration parts the file lacks: what the real machine's start needs, each with what makes it (host/link/calmodel.py FIELDS)."""
+    return [{"part": p, "made_by": how} for p, how in _calmodel.FIELDS.items() if doc.get(p) is None]
 
 
 def status(kind: str | None = None) -> dict:

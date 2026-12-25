@@ -65,13 +65,6 @@ class Trial:
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
     host_ball: Ball | None = None  # the ball the host plans with (None: the plant's; evals/perturb.py)
     host_cam: Camera | None = None  # the camera the host reads frames with (None: the sensor's)
-    zero: np.ndarray | None = (
-        None  # crank rad: the encoders' zero error hidden from the host (host/session/siminproc.py assemble)
-    )
-    cam_off: np.ndarray | None = None  # the sensor's hidden offset from the rig's (host/session/siminproc.py assemble)
-    host_cal: np.ndarray | None = (
-        None  # the host's calibration (None: the machine's own, host/session/siminproc.py assemble)
-    )
     host_ik: Any = (
         None  # the legs the host drives (Host.use_ik; None: the nominal), set before the law is bound to them
     )
@@ -95,9 +88,6 @@ class Trial:
             rate=self.rate,
             sensor=self.sensor,
             events=self.events,
-            zero=self.zero,
-            cam_off=self.cam_off,
-            host_cal=self.host_cal,
         )
         self.machine, self.host = sim.machine, sim.host
         sim.machine.boot()  # before any time is read below: the boot takes seconds of plant time (the motor supply's dwell)

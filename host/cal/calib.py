@@ -1,14 +1,14 @@
 """The real machine's calibration file: what the host must know before it drives hardware.
 
-One JSON file, written by the bring-up flow (docs/bringup.md §1-2; the orchestrator, ident/), read here.
+One JSON file (docs/bringup.md §1.2: the first by hand, then only through host/cal/calstore.py), read here.
 The host refuses to start the real machine without it (host/session/machsel.py): a wrong leg map or sign drives
 the wrong leg or the right one the wrong way, and a wrong turn count swings a crank 22.5° (§1.1).
 
     {"version": 1,
-     "legmap": [1, 2, 3, 4, 5, 6],        # legmap[i]: the CAN address (1-6) of leg i      (§1: ident/legmap.py)
+     "legmap": [1, 2, 3, 4, 5, 6],        # legmap[i]: the CAN address (1-6) of leg i      (§1)
      "sign":   [1, -1, 1, -1, 1, -1],     # sign[i]: +1 if +q (crank rad) turns leg i's motor forward, else -1
-     "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1: ident/turns.py)
-     "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: host/cal/homing.py -> Host.cal)
+     "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1)
+     "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2 -> Host.cal)
      "current_ma": [3000, 3000, 3000, 3000, 3000, 3000],  # optional, default 3000: leg i's drive working current, mA (100-3000)
      "meta":   {...}}                     # optional: who/when/how it was measured. Read: `fw` (the firmware hash
                                           # the G474 must report: an int or "0x…"; another is refused)
@@ -43,9 +43,9 @@ def load(path: str | Path | None = None, *, data: bytes | None = None) -> Calib:
     bytes when the caller has read them already (the gate checks the geometry stamp on the same read, not a second one)."""
     path = Path(path) if path else default_path()
     if not path.is_file():
-        steps = "\n".join(f"  - {k}: {v}" for k, v in FIELDS.items())
+        parts = "\n".join(f"  - {k}: {v}" for k, v in FIELDS.items())
         raise CalibrationError(
-            f"no calibration at {path}. The real machine is not driven without one: run the bring-up flow that writes it (its steps, in order):\n{steps}"
+            f"no calibration at {path}. The real machine is not driven without one. docs/bringup.md §1.2 says how to make it; it needs:\n{parts}"
         )
     try:
         blob = path.read_bytes() if data is None else data

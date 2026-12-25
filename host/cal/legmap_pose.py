@@ -7,7 +7,7 @@ change to the physical crank change that the camera's pose implies (a permutatio
 - `assign`: the permutation of the least total |dq_cmd_i − dq_obs_j|, with the best and second-best (a transposition of the best) gap as
   its margin; a margin under MARGIN_MIN is a refusal, not a guess.
 
-Pure: the IK (kin/crank.py CrankIK) and the arrays. The recorder and the camera's pose are host/calrun/calrecord.py and ident/step_homing.py."""
+Pure: the IK (kin/crank.py CrankIK) and the arrays. The recording and the camera's pose are ident/wiring_motion.py's."""
 
 from __future__ import annotations
 

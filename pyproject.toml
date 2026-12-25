@@ -186,7 +186,6 @@ strict = [
     "hw/ball.py",
     "hw/ballsample.py",
     "ident/__init__.py",
-    "ident/steps.py",
     "kin/__init__.py",
     "mech/__init__.py",
     "plant/__init__.py",

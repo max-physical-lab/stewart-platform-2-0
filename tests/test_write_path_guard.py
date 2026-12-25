@@ -65,11 +65,6 @@ EXEMPT = {
         "host/calrun/rezero.py",
         "_undo_failed",
     ): "rezero's failure path for a non-Stop failure before its commit: undoes ORIGIN under the caller's lock; reached only from rezero (see rezero), never on a Stop",
-    (
-        "host/cal/calfile.py",
-        "record",
-    ): "the bring-up tool's own file writer (host/cal/calfile.py, run by hand): not the served machine",
-    ("host/cal/calfile.py", "set_section"): "the bring-up tool's own file writer (as record)",
     ("host/tools/calcli.py", "main"): "the operator CLI's dispatch (its writes are the cmd_* functions above)",
     (
         "host/calrun/rezero.py",
@@ -108,7 +103,6 @@ EXEMPT = {
         "host/cal/calib.py",
         "store_write",
     ): "the store write helper: its host/ callers are calcurrent's two, each in a guarded writer",
-    ("host/cal/calfile.py", "_write"): "the bringup file's store write (a bring-up tool, not the served machine)",
     (
         "host/tools/calcli.py",
         "cmd_restore",
@@ -143,10 +137,6 @@ EXEMPT = {
         "host/rtclient/machine.py",
         "set_calib",
     ): "the RPC backend is called only by guarded restore and proven current publication",
-    (
-        "host/rules/applied.py",
-        "trim",
-    ): "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it (#214: a def named as a primitive is a writer)",
 }
 
 
@@ -183,13 +173,6 @@ PROVEN = {
 PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirms each cited unit (a def, or a module constant) exists in its file
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
     # an insertion above must not turn the guard red. PENDING may only shrink.
-    ("host/rules/applied.py", "trim"): (
-        "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it",
-        (
-            ("host/rules/applied.py", "trim", "def trim("),
-            ("host/rules/applied.py", "trim", "host.cal = self.zero.copy()"),
-        ),
-    ),
     ("host/calrun/rezero.py", "_hold"): (
         "journal hold after an unknown outcome: reached from rezero (rezero.py:246) and from reconcile at startup (rezero.py:462)",
         (
@@ -201,25 +184,6 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     ("host/calrun/reconcile.py", "reconcile"): (
         "startup recovery: realsession.py:112 runs it before anything else may move the machine",
         (("host/served/realsession.py", "open", "reconcile.reconcile("),),
-    ),
-    ("host/cal/calfile.py", "record"): (
-        "bring-up writer: no host/ call of record or set_section (grep), run by hand",
-        (("host/cal/calfile.py", "record", "def record("), ("host/cal/calfile.py", "record", "self._write(")),
-    ),
-    ("host/cal/calfile.py", "set_section"): (
-        "bring-up writer: no host/ call (grep), run by hand",
-        (
-            ("host/cal/calfile.py", "set_section", "def set_section("),
-            ("host/cal/calfile.py", "set_section", "self._write("),
-        ),
-    ),
-    ("host/cal/calfile.py", "_write"): (
-        "the bring-up file's store path, reached only from record and set_section",
-        (
-            ("host/cal/calfile.py", "_write", "def _write("),
-            ("host/cal/calfile.py", "record", "self._write("),
-            ("host/cal/calfile.py", "set_section", "self._write("),
-        ),
     ),
     ("host/cal/calib.py", "store_write"): (
         "the store helper: its host/ callers are the guarded working-current writer",
