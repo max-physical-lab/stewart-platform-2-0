@@ -1,5 +1,7 @@
 //! Control modes and pre-allocated trajectory player for the 800 Hz tick loop.
 
+use std::ops::Range;
+
 use crate::LEGS;
 use crate::kin::CrankIK;
 use crate::tag_grid::{FILTER_DT_MAX_S, PD_SUBSTEP_S};
@@ -173,15 +175,24 @@ impl TrajectoryStore {
         (out, false)
     }
 
-    /// The first tick, on the engine's tick grid (`rate_hz`, from the plan's start), at which `eval`'s pose is outside the crank model's
-    /// reach: its time (s) and the stored sample nearest to it. The trajectory mode sends `eval`'s poses, so the samples alone do not
-    /// decide what it plays. `None` for an empty store, or a grid that is not positive and finite.
-    pub fn first_unreachable_tick(&self, ik: &CrankIK, rate_hz: f64) -> Option<(f64, usize)> {
+    /// How many ticks of the engine's grid (`rate_hz`, from the plan's start) the plan plays; 0 for an empty store, or a grid that is not positive
+    /// and finite.
+    pub fn ticks(&self, rate_hz: f64) -> u64 {
         if self.len == 0 || !(rate_hz > 0.0 && rate_hz.is_finite()) {
-            return None;
+            return 0;
         }
-        let ticks = ((self.len - 1) as f64 * self.dt * rate_hz).floor() as u64;
-        (0..=ticks).find_map(|k| {
+        (((self.len - 1) as f64 * self.dt * rate_hz).floor() as u64).saturating_add(1)
+    }
+
+    /// The first of `ticks` (`Self::ticks`) at which `eval`'s pose is outside the crank model's reach: its time (s) and the stored sample nearest to
+    /// it. The trajectory mode sends `eval`'s poses, so the samples alone do not decide what it plays.
+    pub fn first_unreachable_tick(
+        &self,
+        ik: &CrankIK,
+        rate_hz: f64,
+        mut ticks: Range<u64>,
+    ) -> Option<(f64, usize)> {
+        ticks.find_map(|k| {
             let t = k as f64 / rate_hz;
             let (pose, _) = self.eval(t);
             (!ik.reachable(&pose)).then(|| {

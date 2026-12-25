@@ -279,8 +279,10 @@ class Hub:
         return [r for r in self.taps() if r["cmd"] in STARTS]
 
     def sent_targets(self) -> list[list[float]]:
-        """The last pose of every trajectory the daemon was given (load_trajectory), in order."""
-        return [r["last"] for r in self.taps() if r["cmd"] == "load_trajectory"]
+        """The last pose of every trajectory the daemon was given whole, in order. Each came in pieces: a Stop sent meanwhile waits for one (#2042)."""
+        loads = [r for r in self.taps() if r["cmd"] == "load_trajectory"]
+        assert all(r["n"] <= 300 for r in loads), [(r["traj_id"], r["n"]) for r in loads]
+        return [r["last"] for r in loads if r["first"] + r["n"] == r["of"]]
 
     def journal(self) -> list[dict]:
         """The rows of `<state>/jobs.jsonl` as a reader finds them (a torn last line left out); [] when there is no file."""

@@ -199,12 +199,13 @@ impl ControlEngine {
                 self.brake_or_hold();
                 true
             }
-            EngineCmd::StartTrajectory { start_t } => {
+            EngineCmd::StartTrajectory { id, start_t } => {
                 // `trajectory_starts_at_command` is also what keeps a first point at the
                 // stale setpoint from stepping the command while the held cranks have no
                 // pose (`held_without_pose`): the gap is the brake tail, past the tolerance.
                 if !self.state.allows_motion_command()
                     || self.traj.is_empty()
+                    || self.traj.id() != id
                     || self.lost_pose
                     || !start_t.is_finite()
                     || matches!(self.mode, ControlMode::CrankBrake { .. })
@@ -220,7 +221,7 @@ impl ControlEngine {
                     start_t,
                     dt: self.traj.dt(),
                     len: self.traj.len(),
-                    id: self.traj.id(),
+                    id,
                 };
                 true
             }

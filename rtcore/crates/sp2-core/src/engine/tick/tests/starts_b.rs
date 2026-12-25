@@ -151,7 +151,10 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
             .load(1, DT, &still, &crate::engine::spline_curvature(&still))
     );
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "premise: the still start must be accepted"
     );
     eng.trim.cur = Some(cur0);
@@ -194,7 +197,10 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
         "a start in the trim-drop window must be judged at the sent cranks, not displaced by cur"
     );
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a start in the trim-drop window at the held pose must be accepted"
     );
     for _ in 0..3 {
@@ -243,7 +249,10 @@ fn a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone() {
             .load(1, DT, &poses, &crate::engine::spline_curvature(&poses))
     );
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "premise: the start from rest must be accepted"
     );
     for _ in 0..100 {
@@ -265,7 +274,10 @@ fn a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone() {
         "premise: the first point is position-continuous"
     );
     assert!(
-        !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        !eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a start discarding a guard-tick of velocity must be refused on velocity alone"
     );
     // Braked to rest, the same-shaped start (first point at the held pose) is taken again.
@@ -294,7 +306,10 @@ fn a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone() {
     let held = eng.setpoint;
     stage_still_trajectory(&mut eng, 3, held);
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a start from the braked-to-rest cranks must be accepted"
     );
     for _ in 0..3 {
@@ -333,7 +348,10 @@ fn a_trajectory_may_start_while_the_trim_is_mid_ramp() {
         "premise: mid-ramp, cur cancels on both sides of the check"
     );
     assert!(
-        eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+        eng.apply_cmd(EngineCmd::StartTrajectory {
+            id: eng.traj.id(),
+            start_t: t
+        }),
         "a start with the trim mid-ramp must be accepted"
     );
     let mut hist = Vec::new();
@@ -390,7 +408,10 @@ fn a_pose_stream_mid_trajectory_is_refused_until_rest() {
         eng.traj
             .load(1, DT, &poses, &crate::engine::spline_curvature(&poses))
     );
-    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }));
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory {
+        id: eng.traj.id(),
+        start_t: t
+    }));
     for _ in 0..100 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
         assert!(out.tripped.is_none(), "the move tripped: {:?}", out.tripped);

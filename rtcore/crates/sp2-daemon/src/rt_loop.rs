@@ -16,7 +16,6 @@ use sp2_core::engine::{
     Abandon, ControlEngine, ControlMode, EngineCmd, ImuFeed, MachineState, StatusSnapshot,
     TickInput, TickOutput, TrajectoryStore,
 };
-use sp2_core::kin::CrankIK;
 use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
 use crate::link_clock::{LinkTime, monotonic_s};
@@ -68,18 +67,17 @@ impl StagedTrajectory {
         }
     }
 
-    pub fn poses(&self) -> &[[f64; LEGS]] {
-        &self.poses
+    /// The request the RT loop's answer goes to.
+    pub fn ipc_id(&self) -> u64 {
+        self.ipc_id
     }
 
-    /// The first tick of this plan, as the RT loop stores it, that the crank model cannot reach (`TrajectoryStore::first_unreachable_tick`).
-    /// `None` when the store refuses the plan: the RT loop then reports it invalid.
-    pub fn first_unreachable_tick(&self, ik: &CrankIK, rate_hz: f64) -> Option<(f64, usize)> {
+    /// This plan as the RT loop will store it, to judge what it plays; `None` for one the store refuses.
+    pub fn stored(&self) -> Option<TrajectoryStore> {
         let mut store = TrajectoryStore::with_capacity(self.poses.len());
-        if !store.load(self.traj_id, self.dt, &self.poses, &self.curv) {
-            return None;
-        }
-        store.first_unreachable_tick(ik, rate_hz)
+        store
+            .load(self.traj_id, self.dt, &self.poses, &self.curv)
+            .then_some(store)
     }
 }
 
@@ -263,10 +261,13 @@ fn intake(
         let (ok, code) = match req.action {
             RtAction::Engine(cmd) => {
                 let ok = match cmd {
-                    EngineCmd::StartTrajectory { .. } => {
+                    EngineCmd::StartTrajectory { id, .. } => {
                         driving_allowed
                             && flags.recovery.is_none()
-                            && engine.apply_cmd(EngineCmd::StartTrajectory { start_t: time.tag })
+                            && engine.apply_cmd(EngineCmd::StartTrajectory {
+                                id,
+                                start_t: time.tag,
+                            })
                     }
                     EngineCmd::SetPoseTarget { .. } => {
                         let recovering = flags
@@ -294,7 +295,7 @@ fn intake(
             } => {
                 let ok = driving_allowed
                     && recovery_command(engine, flags, time, traj_id, expires_at, true);
-                (ok, recovery::recovery_reply_code(engine, ok))
+                (ok, recovery::recovery_reply_code(engine, traj_id, ok))
             }
             RtAction::RenewRecovery {
                 traj_id,
@@ -914,7 +915,13 @@ mod tests {
         let mut t = 0.0;
         bench.bring_on(q, &mut t);
         bench.load_plan(41, true);
-        bench.cmd(42, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.cmd(
+            42,
+            EngineCmd::StartTrajectory {
+                id: 41,
+                start_t: 0.0,
+            },
+        );
         bench.action(
             43,
             RtAction::StartRecovery {
@@ -1210,7 +1217,13 @@ mod tests {
         // refused, not acked and then discarded by the stall.
         t += 0.3;
         bench.load(8);
-        bench.cmd(7, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.cmd(
+            7,
+            EngineCmd::StartTrajectory {
+                id: 8,
+                start_t: 0.0,
+            },
+        );
         bench.tick(t, None);
         assert!(matches!(
             bench.replies().as_slice(),
@@ -1230,10 +1243,23 @@ mod tests {
         assert!(!matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
         assert_eq!(bench.engine.state, MachineState::On);
 
-        // The next tick runs: a fresh load and start are both applied, and the trajectory runs.
+        // The next tick runs: a fresh load is applied, and the start that names it; one that names another path is refused.
         t += DT;
         bench.load(9);
-        bench.cmd(10, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.cmd(
+            11,
+            EngineCmd::StartTrajectory {
+                id: 42,
+                start_t: 0.0,
+            },
+        );
+        bench.cmd(
+            10,
+            EngineCmd::StartTrajectory {
+                id: 9,
+                start_t: 0.0,
+            },
+        );
         bench.tick(t, Some(status(11, BoardState::On, t, q0)));
         assert!(matches!(
             bench.replies().as_slice(),
@@ -1242,6 +1268,11 @@ mod tests {
                     id: 9,
                     ok: true,
                     ..
+                },
+                RtEvent::CmdReply {
+                    id: 11,
+                    ok: false,
+                    code: "another trajectory is staged",
                 },
                 RtEvent::CmdReply {
                     id: 10,
@@ -1269,7 +1300,13 @@ mod tests {
         let _ = bench.tick_at(t, link, Some(status(10, BoardState::On, link, q0)));
         let _ = bench.replies();
         bench.load(8);
-        bench.cmd(7, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.cmd(
+            7,
+            EngineCmd::StartTrajectory {
+                id: 8,
+                start_t: 0.0,
+            },
+        );
         let _ = bench.tick_at(t + d_t, link + d_link, None);
         let running = matches!(bench.engine.mode, ControlMode::Trajectory { .. });
         (bench.replies(), running)
@@ -1446,7 +1483,10 @@ mod tests {
         assert!(
             cmds.push(RtCommand {
                 ipc_id: Some(2),
-                action: RtAction::Engine(EngineCmd::StartTrajectory { start_t: 0.0 }),
+                action: RtAction::Engine(EngineCmd::StartTrajectory {
+                    id: 1,
+                    start_t: 0.0
+                }),
             })
             .is_ok()
         );
@@ -1492,7 +1532,13 @@ mod tests {
         bench.bring_on(q0, &mut t);
         t += DT;
         bench.load(1);
-        bench.cmd(2, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.cmd(
+            2,
+            EngineCmd::StartTrajectory {
+                id: 1,
+                start_t: 0.0,
+            },
+        );
         bench.tick(t, Some(status(10, BoardState::On, t, q0)));
         let _ = bench.replies();
         assert!(matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
@@ -1503,7 +1549,13 @@ mod tests {
         assert!(!matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
         t += DT;
         bench.load(3);
-        bench.cmd(4, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.cmd(
+            4,
+            EngineCmd::StartTrajectory {
+                id: 3,
+                start_t: 0.0,
+            },
+        );
         bench.tick_held(t, Some(status(12, BoardState::On, t, q0)), true);
         assert!(matches!(
             bench.replies().as_slice(),
@@ -1526,7 +1578,13 @@ mod tests {
         // The hold ended (a MOTION): a fresh load and start run.
         t += DT;
         bench.load(5);
-        bench.cmd(6, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.cmd(
+            6,
+            EngineCmd::StartTrajectory {
+                id: 5,
+                start_t: 0.0,
+            },
+        );
         bench.tick(t, Some(status(13, BoardState::On, t, q0)));
         assert!(matches!(
             bench.replies().as_slice(),
@@ -1980,7 +2038,13 @@ mod tests {
         bench.load(42);
         bench.tick(t, Some(status(10, BoardState::On, t, q0)));
         let _ = bench.replies();
-        bench.cmd(7, EngineCmd::StartTrajectory { start_t: 1.0e9 });
+        bench.cmd(
+            7,
+            EngineCmd::StartTrajectory {
+                id: 42,
+                start_t: 1.0e9,
+            },
+        );
         t += DT;
         bench.tick(t, Some(status(11, BoardState::On, t, q0)));
         match bench.engine.mode {
