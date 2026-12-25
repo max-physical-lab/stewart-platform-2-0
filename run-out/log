@@ -1,0 +1,51 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== S01 19 failed, 73 passed in 33.40s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+== S02 1 failed, 91 passed in 22.28s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+== S03 17 failed, 75 passed in 21.07s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[power.enable]
+test_nothing_a_command_does_comes_after_a_stop[power.clear]
+test_nothing_a_command_does_comes_after_a_stop[power.reboot]
+test_nothing_a_command_does_comes_after_a_stop[power.motor]
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== S04 3 failed, 89 passed in 21.72s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
