@@ -34,6 +34,8 @@ ARMS = (
     "poll",
     "evenlate",
     "wirebuf",
+    "wirelimit",
+    "wirejitter",
     "steps",
 )
 
@@ -57,6 +59,7 @@ def camera(arm, scale):
             self.pending = deque()
             self.delay = deque()
             self.grid = None
+            self.due = None
             self.n = 0
             self.jitter = random.Random(49)
             self.drop = random.Random(27)
@@ -70,12 +73,14 @@ def camera(arm, scale):
         def wait(self, timeout):
             # The private hub runs slower than wall time. Deadlines are on its link clock.
             now = self.now()
-            if arm == "fast" and self.grid is not None and self.grid >= now - 0.010:
+            if arm == "fast":
+                if self.grid is None or self.grid < now - 0.010:
+                    self.grid = now
                 self.grid += 1 / 200
                 if (left := self.grid - now) > 0:
                     time.sleep(left / scale)
                 return
-            deadline = now + (timeout if arm == "timeout" else 0.050)
+            deadline = now + (timeout if arm in ("timeout", "wirelimit", "wirejitter") else 0.050)
             while not self.pending:
                 self.pending.extend(super().update())
                 if self.pending or self.now() >= deadline:
@@ -85,10 +90,14 @@ def camera(arm, scale):
                 return
             f = self.pending[0]
             due = f.t + latency + BUFFER
-            if arm == "fast":
-                self.grid = due
             if arm == "wirebuf":
                 due = f.ready + BUFFER
+            if arm in ("wirelimit", "wirejitter"):
+                if self.due is None:
+                    self.due = f.ready + BUFFER
+                    if arm == "wirejitter":
+                        self.due += self.jitter.uniform(-0.002, 0.002)
+                due = min(deadline, self.due)
             if arm in ("jitter", "small"):
                 due += self.jitter.uniform(-1, 1) * (0.003 if arm == "jitter" else 0.001)
             if arm == "evenlate":
@@ -104,7 +113,12 @@ def camera(arm, scale):
             if arm in ("wire", "timeout"):
                 got = list(self.pending)
                 self.pending.clear()
-            elif self.pending and (arm != "fast" or self.pending[0].t + latency + BUFFER - 0.0025 <= now):
+            elif arm in ("wirelimit", "wirejitter") and self.due is not None and now < self.due:
+                got = []
+            elif self.pending and (
+                arm != "fast" or self.grid is None or self.pending[0].t + latency + BUFFER - 0.0025 <= now
+            ):
+                self.due = None
                 f = self.pending.popleft()
                 self.n += 1
                 if arm == "lost" and self.drop.random() < 0.2:
@@ -254,6 +268,7 @@ def trial(arm, test, scale):
     with hub:
         hub.do("power", "enable")
         hub.do("move", "--target", ",".join(f"{v:g}" for v in PARK_POSE))
+        time.sleep(0.5 / scale)
         hub.do("sim", "place", "xy=0,0")
         ctl = ("--ctl", "plan=0") if arm == "steps" else ()
         result = hub.cli("mode", "balance", "--test", test, "--seed", "0", "--record", name, *ctl, timeout=250)
