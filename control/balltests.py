@@ -56,8 +56,8 @@ class Pushes:
 @dataclass(frozen=True)
 class Follow:
     """A level of F: a path of `shape` (control/reference.py SHAPES; `irregular`: the one `drawn` draws), `size` mm at its farthest from the centre, gone
-    round once every `lap` s. The run's seed turns it about the centre. On the way, every HANDLE_EVERY_S, the ball is handled as `do` says, each time
-    over `over` s (the shorter, the sharper):
+    round once every `lap` s. It grows from the centre to that size in `ramp` s, and shrinks back to it at the end. The run's seed turns it about the
+    centre. On the way, every HANDLE_EVERY_S, the ball is handled as `do` says, each time over `over` s (the shorter, the sharper):
 
         back    it goes back the way it came
         stop    it stops where it is for REST_ON_WAY_S
@@ -73,6 +73,7 @@ class Follow:
     over: float = 0.0
     to: tuple[Follow, ...] = ()
     speed: float = 0.0
+    ramp: float = 3.0
 
 
 ARRIVE_S, ARRIVE_MM = 1.5, 10.0  # G: a point is reached within this long, and kept, to this distance
@@ -81,7 +82,7 @@ PUSH_EVERY_S = 6.0  # H: s from one push to the next
 PUSH_FROM_MM = 90.0  # its run-up: from a point this far before CENTRE (at 300 mm/s the ball needs 88 to come to speed: control/pointplan.py `throw`)
 PUSH_AT_S = 1.8  # s from the order to that point to the push
 PUSH_WAIT_S = 0.6  # s the push then waits for the ball to rest there
-RAMP_S = 3.0  # s in which F's path grows from the centre to its size, and shrinks back to it at the end
+FULL_RAMP_S = 6.0  # F, the levels that find the limit: grown in this, a path asks the plate to turn 2 % faster than a full lap does; in 3 s, 14 %
 HANDLE_EVERY_S = 4.0  # F: s from one handling of the ball to the next: four in a run
 REST_ON_WAY_S = 1.5  # F: s from the stop to the start again
 OFF_MM = (15.0, 40.0)  # F: the ball's distance from where it is to be, in the whole program: rms and largest
@@ -116,11 +117,11 @@ LEVELS: dict[str, tuple[Goals | Pushes | Follow, ...]] = {
         Follow("circle", 80.0, 2.5, do="stop", over=0.8),
         Follow("circle", 80.0, 3.0, do="back", over=0.8),
         Follow("circle", 60.0, 2.5, do="push", over=1.2, speed=150.0),
-        Follow("figure8", 100.0, 2.6),  # 342, all but the fastest the law may turn the plate (evals/pathlimits.py)
-        Follow("circle", 100.0, 1.7),  # 370, as fast as it may
-        Follow("circle", 100.0, 1.6),  # 393, a quarter faster than it may
-        Follow("circle", 100.0, 1.5),  # 419
-        Follow("circle", 100.0, 1.35),  # 465, all but the whole cone
+        Follow("figure8", 100.0, 2.6),  # 342
+        Follow("circle", 100.0, 1.7, ramp=FULL_RAMP_S),  # 370
+        Follow("circle", 100.0, 1.6, ramp=FULL_RAMP_S),  # 393, all but the law's fastest (evals/pathlimits.py)
+        Follow("circle", 100.0, 1.5, ramp=FULL_RAMP_S),  # 419, past it
+        Follow("circle", 100.0, 1.35, ramp=FULL_RAMP_S),  # 465, all but the whole cone
     ),
 }
 TESTS = tuple(f"{mode}{n}" for mode, levels in LEVELS.items() for n in range(1, len(levels) + 1))
@@ -188,10 +189,10 @@ def _way(rng: random.Random, level: Follow) -> Path:
     turn = rng.uniform(0, 2 * math.pi)
 
     def curve(c: Follow) -> Path:
-        return path(c.shape, c.size, c.lap, RAMP_S, SECS, c.drawn, turn)
+        return path(c.shape, c.size, c.lap, c.ramp, SECS, c.drawn, turn)
 
     out = curve(level)
-    times = [RAMP_S + HANDLE_EVERY_S * (n + 0.5) for n in range(int((SECS - 2 * RAMP_S) / HANDLE_EVERY_S))]
+    times = [level.ramp + HANDLE_EVERY_S * (n + 0.5) for n in range(int((SECS - 2 * level.ramp) / HANDLE_EVERY_S))]
     for n, at in enumerate(times if level.do else ()):
         if level.do == "back":
             out = out.back(at, level.over)
