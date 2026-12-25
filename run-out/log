@@ -1,0 +1,378 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T06:56:11.527+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"stall": ["move", "while the path loads", 0.15], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "on", "fault": null, "failed": null, "trips": 0, "seq": ["light", "resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "light"], "rows": [], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:56:22.694+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "while the path loads", 0.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["light", "resume_motion", "load_trajectory", "light", "q_ref", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:56:34.389+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "while the path loads", 1.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["light", "resume_motion", "load_trajectory", "light", "q_ref", "aux", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:56:46.034+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "while the path loads", 4.0], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "load_trajectory", "light", "aux", "q_ref", "light", "q_ref", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:56:59.128+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"stall": ["move", "last check passed", 0.15], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "on", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "light"], "rows": [], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:57:12.686+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"stall": ["stream", "last check passed", 0.15], "mode": "Stream", "started_by": 2, "moved deg after": 0.0, "mode then": "Stream", "state": "on", "fault": null, "failed": null, "trips": 0, "seq": ["light", "target", "light", "target", "light", "target", "light", "target"], "rows": [], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:57:24.768+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "last check passed", 0.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "light", "q_ref", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}, {"kind": "t
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:57:37.337+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["stream", "last check passed", 0.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "target", "light", "target", "hold", "light", "q_ref", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:57:48.795+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "last check passed", 1.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["load_trajectory", "start_trajectory", "light", "hold", "q_ref", "light", "q_ref", "aux"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}, {"kind": "trajectory_
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:58:01.527+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["stream", "last check passed", 1.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["target", "light", "target", "hold", "light", "q_ref", "aux", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}, {"kind": "hold_unanswered", "why": "IP
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:58:13.066+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"stall": ["move", "last check passed", 4.0], "mode": "Hold", "started_by": null, "moved deg after": null, "mode then": "Hold", "state": "fault", "fault": "closed", "failed": "RtError: IPC RPC 'hold' (id=20) timed out before its reply", "trips": 0, "seq": ["resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "aux", "stop", "shutdown"], "rows": [{"kind": "daemon_silent", "why": 
+{"ts": "2026-12-25T06:58:39.157+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"stall": ["stream", "last check passed", 4.0], "mode": "Hold", "started_by": null, "moved deg after": null, "mode then": "Hold", "state": "fault", "fault": "closed", "failed": "RtError: IPC RPC 'hold' (id=17) timed out before its reply", "trips": 0, "seq": ["resume_motion", "target", "light", "target", "hold", "aux", "stop", "shutdown"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has s
+{"ts": "2026-12-25T06:59:01.330+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"stall": ["move", "start sent, lock held", 0.15], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "on", "fault": null, "failed": null, "trips": 0, "seq": ["light", "resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "light"], "rows": [], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:59:13.776+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"stall": ["stream", "start sent, lock held", 0.15], "mode": "Stream", "started_by": 2, "moved deg after": 0.0, "mode then": "Stream", "state": "on", "fault": null, "failed": null, "trips": 0, "seq": ["light", "target", "light", "target", "light", "target", "light", "target"], "rows": [], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:59:24.679+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "start sent, lock held", 0.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["load_trajectory", "start_trajectory", "light", "hold", "q_ref", "light", "q_ref", "light"], "rows": [{"kind": "motion_abandoned", "why": "the link went down or the G474 held after a host silence"},
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:59:35.807+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["stream", "start sent, lock held", 0.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["target", "light", "target", "hold", "q_ref", "light", "q_ref", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T06:59:48.861+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "start sent, lock held", 1.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["load_trajectory", "start_trajectory", "light", "hold", "light", "q_ref", "light", "aux"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}, {"kind": "traject
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:00:02.261+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["stream", "start sent, lock held", 1.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "target", "light", "target", "hold", "light", "q_ref", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:00:15.846+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"stall": ["move", "start sent, lock held", 4.0], "mode": "Hold", "started_by": null, "moved deg after": null, "mode then": "Hold", "state": "fault", "fault": "closed", "failed": "RtError: IPC RPC 'hold' (id=20) timed out before its reply", "trips": 0, "seq": ["resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "aux", "stop", "shutdown"], "rows": [{"kind": "daemon_silent", "wh
+{"ts": "2026-12-25T07:00:39.163+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"stall": ["stream", "start sent, lock held", 4.0], "mode": "Hold", "started_by": null, "moved deg after": null, "mode then": "Hold", "state": "fault", "fault": "closed", "failed": "RtError: IPC RPC 'hold' (id=18) timed out before its reply", "trips": 0, "seq": ["target", "light", "target", "hold", "stop", "aux", "stop", "shutdown"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said n
+{"ts": "2026-12-25T07:01:01.584+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"stall": ["move", "lock let go, answer awaited", 0.15], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "on", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "light"], "rows": [], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:01:15.318+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+{"stall": ["stream", "lock let go, answer awaited", 0.15], "mode": "Stream", "started_by": 2, "moved deg after": 0.0, "mode then": "Stream", "state": "on", "fault": null, "failed": null, "trips": 0, "seq": ["light", "target", "light", "target", "light", "target", "light", "target"], "rows": [], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:01:27.173+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "lock let go, answer awaited", 0.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "q_ref", "light", "q_ref"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}, {
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:01:38.655+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["stream", "lock let go, answer awaited", 0.6], "mode": "Brake", "started_by": null, "moved deg after": 0.0, "mode then": "Brake", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["target", "light", "target", "hold", "q_ref", "light", "q_ref", "light"], "rows": [{"kind": "motion_abandoned", "why": "the link went down or the G474 held after a host silence"}], "ok": t
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:01:54.297+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["move", "lock let go, answer awaited", 1.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["load_trajectory", "start_trajectory", "light", "hold", "light", "q_ref", "light", "aux"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}, {"kind": "t
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:02:09.104+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+{"stall": ["stream", "lock let go, answer awaited", 1.6], "mode": "Hold", "started_by": null, "moved deg after": 0.0, "mode then": "Hold", "state": "stopped", "fault": null, "failed": null, "trips": 0, "seq": ["resume_motion", "target", "light", "target", "hold", "light", "q_ref", "light"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has said nothing for over 0.27 s"}], "ok": true}
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"ts": "2026-12-25T07:02:24.474+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"stall": ["move", "lock let go, answer awaited", 4.0], "mode": "Hold", "started_by": null, "moved deg after": null, "mode then": "Hold", "state": "fault", "fault": "closed", "failed": "RtError: IPC RPC 'hold' (id=20) timed out before its reply", "trips": 0, "seq": ["resume_motion", "load_trajectory", "start_trajectory", "light", "hold", "aux", "stop", "shutdown"], "rows": [{"kind": "daemon_silent
+{"ts": "2026-12-25T07:02:46.575+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 512 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+{"stall": ["stream", "lock let go, answer awaited", 4.0], "mode": "Hold", "started_by": null, "moved deg after": null, "mode then": "Hold", "state": "fault", "fault": "closed", "failed": "RtError: IPC RPC 'hold' (id=18) timed out before its reply", "trips": 0, "seq": ["target", "light", "target", "hold", "stop", "aux", "stop", "shutdown"], "rows": [{"kind": "daemon_silent", "why": "sp2-daemon has 
+.
+=============================== warnings summary ===============================
+tests/test_darace_emu.py::test_probe
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 256, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 240, in step
+      if self._hold.taken(r.log):
+         ~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 162, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 168, in wait
+      raise RtError(f"IPC RPC {self.cmd!r} (id={self.req_id}) timed out before its reply")
+  host.rtclient.conn.RtError: IPC RPC 'hold' (id=18) timed out before its reply
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_darace_emu.py::test_probe
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 256, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 240, in step
+      if self._hold.taken(r.log):
+         ~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 162, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 168, in wait
+      raise RtError(f"IPC RPC {self.cmd!r} (id={self.req_id}) timed out before its reply")
+  host.rtclient.conn.RtError: IPC RPC 'hold' (id=20) timed out before its reply
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_darace_emu.py::test_probe
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread rt-sync
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/base/threadguard.py", line 19, in run
+      fn()
+      ~~^^
+    File "/home/user/stewart-platform-2-0/host/served/rtrun.py", line 256, in _loop
+      self.orders.step()
+      ~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 240, in step
+      if self._hold.taken(r.log):
+         ~~~~~~~~~~~~~~~~^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/orders.py", line 86, in taken
+      if not self.sent.answered():
+             ~~~~~~~~~~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 162, in answered
+      self.wait()
+      ~~~~~~~~~^^
+    File "/home/user/stewart-platform-2-0/host/rtclient/conn.py", line 168, in wait
+      raise RtError(f"IPC RPC {self.cmd!r} (id={self.req_id}) timed out before its reply")
+  host.rtclient.conn.RtError: IPC RPC 'hold' (id=17) timed out before its reply
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 3 warnings in 423.07s (0:07:03)
