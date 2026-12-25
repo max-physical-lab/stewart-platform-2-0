@@ -27,7 +27,7 @@ def loop_margin(gains: Iterable[float], omega: float, calm: float, lag: float) -
     """The margin of the law with `gains` K (control/balancer.py gains) at the shaper's corner `omega` and the feedback's `calm` (rad/s), on drives that
     lag by `lag` s."""
     delay, turn = _without_lag(tuple(float(k) for k in gains), float(omega), float(calm))
-    return LoopMargin(delay - lag, turn)
+    return LoopMargin(float(delay - lag), float(turn))
 
 
 @functools.lru_cache(maxsize=8)
