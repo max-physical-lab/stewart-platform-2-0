@@ -89,8 +89,7 @@ void fw_drives_silent(fw_t *f, unsigned mask, const char *m) {
  *        (fw_q_forget). Until it is on again nothing is asked of a drive or sent to one (fw_slots.c, fw_ping.c), and the machine is in fault saying so.
  *   on   every drive is powering up: the boot again, each leg by itself (fw_boot.c: wait until its drive's power-up is over, disable it, boot it). The state is
  *        booting from now, so no power command is taken meanwhile (fw_power.c), and it ends off with every qok, or in fault naming the leg and why. */
-void fw_supply(fw_t *f, double now, bool on) {
-    f->now = now;
+void fw_supply(fw_t *f, double now, bool on) { /* mutant: f->now left stale */
     f->ndue = f->nctl = 0;
     f->booted_mask = f->adopted_mask = 0;
     f->stop_settles = f->braked = f->relapse = f->trip_only = false;
