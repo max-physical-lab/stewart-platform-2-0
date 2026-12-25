@@ -1,0 +1,82 @@
+# low_seqs n=12 seed=37: open, board stopped, off after 0.008071982999979355 s
+# low_seqs done
+# low_seqs: 13 s, frames up 8009, down 86
+# matrix n=4 seed=31: open, board stopped, off after 0.007659345000035955 s
+# enable     none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 48.7 way out [0.37]
+# enable     lost      n=4 {'no answer said, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.36]
+# enable     late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.37]
+# enable     late700   n=4 {'no answer said, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 28.8 way out [0.37]
+# enable     twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 28.8 way out [0.37]
+# enable     stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 45.0 way out [0.37]
+# enable     cut       n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 473.7 way out [0.06]
+# enable     hold600   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 620.0 way out [0.06]
+# enable     wrong_seq n=4 {'no answer said, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# enable     forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.11]
+# matrix: 71 s, frames up 55206, down 18266
+# matrix n=4 seed=36: open, board stopped, off after 0.0077030969999896115 s
+# origin     none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.11]
+# origin     lost      n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 98.8 way out [0.1]
+# origin     late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# origin     late700   n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 4 shown older 0 lag max 22.5 way out [0.11]
+# origin     twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# origin     stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 57.5 way out [0.1]
+# origin     cut       n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 65.1 way out [0.1]
+# origin     hold600   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 621.2 way out [0.11]
+# origin     wrong_seq n=4 {'no answer, as a refusal, was not done': 4} end wrong 0 cfg differs 1 shown older 0 lag max 22.5 way out [0.11]
+# origin     forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# matrix: 56 s, frames up 42772, down 171
+# matrix n=4 seed=35: open, board stopped, off after 0.007717904999992697 s
+# reboot     none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# reboot     lost      n=4 {'no answer said, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# reboot     late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# reboot     late700   n=4 {'no answer said, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.11]
+# reboot     twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# reboot     stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 55.0 way out [0.11]
+# reboot     cut       n=4 {'no answer, as a refusal, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 73.7 way out [0.11]
+# reboot     hold600   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 620.0 way out [0.11]
+# reboot     wrong_seq n=4 {'no answer said, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.7 way out [0.1]
+# reboot     forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# matrix: 56 s, frames up 42810, down 144
+# matrix n=4 seed=34: open, board stopped, off after 0.008647994999989805 s
+# release    none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 57.5 way out [0.11]
+# release    lost      n=4 {'no answer said, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# release    late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.11]
+# release    late700   n=4 {'no answer said, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.11]
+# release    twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.1]
+# release    stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 42.5 way out [0.11]
+# release    cut       n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 77.5 way out [0.11]
+# release    hold600   n=4 {'no answer, as a refusal, was done': 3, 'right': 1} end wrong 0 cfg differs 0 shown older 0 lag max 623.7 way out [0.11]
+# release    wrong_seq n=4 {'no answer said, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.7 way out [0.06]
+# release    forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.07]
+# matrix: 66 s, frames up 50616, down 5486
+# matrix n=4 seed=32: open, board stopped, off after 0.009960655999975643 s
+# stop       none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.06]
+# stop       lost      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.07]
+# stop       late200   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 78.8 way out [0.06]
+# stop       late700   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop       stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 58.7 way out [0.07]
+# stop       cut       n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 230.0 way out [0.07]
+# stop       hold600   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 617.5 way out [0.06]
+# stop       wrong_seq n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 28.7 way out [0.37]
+# stop       forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.36]
+# matrix: 50 s, frames up 37790, down 1312
+# matrix n=4 seed=33: open, board stopped, off after 0.007776366000030066 s
+# stop_said  none      n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 22.5 way out [0.06]
+# stop_said  lost      n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 96.2 way out [0.06]
+# stop_said  late200   n=4 {'no answer, as a refusal, was done': 1, 'right': 3} end wrong 0 cfg differs 0 shown older 0 lag max 93.8 way out [0.06]
+# stop_said  late700   n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.7 way out [0.06]
+# stop_said  twice     n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 23.8 way out [0.06]
+# stop_said  stall40   n=4 {'right': 4} end wrong 0 cfg differs 0 shown older 0 lag max 63.8 way out [0.06]
+# stop_said  cut       n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 223.7 way out [0.06]
+# stop_said  hold600   n=4 {'no answer, as a refusal, was done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 621.3 way out [0.07]
+# stop_said  wrong_seq n=4 {'no answer, as a refusal, was not done': 4} end wrong 0 cfg differs 0 shown older 0 lag max 28.7 way out [0.36]
+# stop_said  forged    n=4 {'SAID DONE, WAS NOT': 4} end wrong 0 cfg differs 0 shown older 0 lag max 25.0 way out [0.37]
+# matrix: 50 s, frames up 38148, down 1767
+# old_frame n=12 seed=38: open, board stopped, off after 0.007803293999984362 s
+# old_frame off put into on: n=12 board afterwards {'on': 11, 'stopped': 1}, link lost 0, shown older 2, state wrong ms max 1.87, supply wrong ms max 0.0
+# old_frame stopped put into on: n=12 board afterwards {'on': 12}, link lost 0, shown older 1, state wrong ms max 1.84, supply wrong ms max 0.0
+# old_frame on put into off: n=12 board afterwards {'off': 12}, link lost 0, shown older 3, state wrong ms max 1.49, supply wrong ms max 0.0
+# old_frame on put into stopped: n=12 board afterwards {'stopped': 12}, link lost 0, shown older 1, state wrong ms max 1.25, supply wrong ms max 0.0
+# old_frame health put into on: n=12 board afterwards {'on': 12}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 97.15
+# old_frame: 44 s, frames up 33409, down 18500

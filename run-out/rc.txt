@@ -1,0 +1,8 @@
+matrix --n 4 --only stop --seed 32: rc 0
+matrix --n 4 --only stop_said --seed 33: rc 0
+matrix --n 4 --only release --seed 34: rc 0
+matrix --n 4 --only enable --seed 31: rc 0
+low_seqs --n 12 --seed 37: rc 0
+matrix --n 4 --only reboot --seed 35: rc 0
+matrix --n 4 --only origin --seed 36: rc 0
+old_frame --n 12 --seed 38: rc 0

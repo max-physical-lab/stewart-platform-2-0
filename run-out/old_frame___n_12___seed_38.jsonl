@@ -1,0 +1,67 @@
+# old_frame n=12 seed=38: open, board stopped, off after 0.007803293999984362 s
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 911, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 894, "back": 0, "back_ms": 0.0, "lag_ms": 23.8, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 906, "back": 0, "back_ms": 0.0, "lag_ms": 22.6, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 905, "back": 0, "back_ms": 0.0, "lag_ms": 27.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 913, "back": 0, "back_ms": 0.0, "lag_ms": 26.2, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 923, "back": 1, "back_ms": 3326.3, "lag_ms": 3340.0, "state_wrong_ms": 1.21, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 905, "back": 0, "back_ms": 0.0, "lag_ms": 23.8, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 932, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "stopped", "host": "fault", "lost": [], "n": 958, "back": 0, "back_ms": 0.0, "lag_ms": 0.0, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 952, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 944, "back": 0, "back_ms": 0.0, "lag_ms": 23.8, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "off", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 937, "back": 1, "back_ms": 7907.5, "lag_ms": 7931.3, "state_wrong_ms": 1.87, "supply_wrong_ms": 0.0}
+# old_frame off put into on: n=12 board afterwards {'on': 11, 'stopped': 1}, link lost 0, shown older 2, state wrong ms max 1.87, supply wrong ms max 0.0
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 948, "back": 0, "back_ms": 0.0, "lag_ms": 25.0, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 955, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 945, "back": 0, "back_ms": 0.0, "lag_ms": 26.3, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 947, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 953, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 948, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 948, "back": 1, "back_ms": 12416.3, "lag_ms": 12437.6, "state_wrong_ms": 1.84, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 962, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 957, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 932, "back": 0, "back_ms": 0.0, "lag_ms": 25.0, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 940, "back": 0, "back_ms": 0.0, "lag_ms": 25.0, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "on", "put": "stopped", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 935, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# old_frame stopped put into on: n=12 board afterwards {'on': 12}, link lost 0, shown older 1, state wrong ms max 1.84, supply wrong ms max 0.0
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 945, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 967, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 838, "back": 0, "back_ms": 0.0, "lag_ms": 31.2, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 952, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 956, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 958, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 965, "back": 1, "back_ms": 20893.7, "lag_ms": 20907.5, "state_wrong_ms": 0.62, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 963, "back": 1, "back_ms": 21555.0, "lag_ms": 21560.0, "state_wrong_ms": 1.49, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 965, "back": 1, "back_ms": 22193.7, "lag_ms": 22215.0, "state_wrong_ms": 1.3, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 954, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 959, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "off", "put": "on", "stops": 0, "board": "off", "host": "off", "lost": [], "n": 952, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# old_frame on put into off: n=12 board afterwards {'off': 12}, link lost 0, shown older 3, state wrong ms max 1.49, supply wrong ms max 0.0
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 962, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 952, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 942, "back": 0, "back_ms": 0.0, "lag_ms": 25.0, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 954, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 949, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 952, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 947, "back": 1, "back_ms": 29355.0, "lag_ms": 29376.2, "state_wrong_ms": 1.25, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 958, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 951, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 950, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 958, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+{"case": "old_frame", "in": "stopped", "put": "on", "stops": 0, "board": "stopped", "host": "stopped", "lost": [], "n": 965, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 0.0}
+# old_frame on put into stopped: n=12 board afterwards {'stopped': 12}, link lost 0, shown older 1, state wrong ms max 1.25, supply wrong ms max 0.0
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 931, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 5.86}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 952, "back": 0, "back_ms": 0.0, "lag_ms": 25.0, "state_wrong_ms": 0.0, "supply_wrong_ms": 50.33}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 930, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 97.15}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 948, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 42.32}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 961, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 89.35}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 970, "back": 0, "back_ms": 0.0, "lag_ms": 21.2, "state_wrong_ms": 0.0, "supply_wrong_ms": 37.95}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 959, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 81.74}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 954, "back": 0, "back_ms": 0.0, "lag_ms": 23.7, "state_wrong_ms": 0.0, "supply_wrong_ms": 26.61}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 974, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 73.37}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 979, "back": 0, "back_ms": 0.0, "lag_ms": 22.5, "state_wrong_ms": 0.0, "supply_wrong_ms": 16.54}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 974, "back": 0, "back_ms": 0.0, "lag_ms": 21.2, "state_wrong_ms": 0.0, "supply_wrong_ms": 64.75}
+{"case": "old_frame", "in": "on", "put": "health", "stops": 0, "board": "on", "host": "on", "lost": [], "n": 967, "back": 0, "back_ms": 0.0, "lag_ms": 23.8, "state_wrong_ms": 0.0, "supply_wrong_ms": 7.97}
+# old_frame health put into on: n=12 board afterwards {'on': 12}, link lost 0, shown older 0, state wrong ms max 0.0, supply wrong ms max 97.15
+# old_frame: 44 s, frames up 33409, down 18500
