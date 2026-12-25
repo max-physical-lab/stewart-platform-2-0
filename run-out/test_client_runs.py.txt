@@ -1,0 +1,57 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.......F.....                                                            [100%]
+=================================== FAILURES ===================================
+____ test_ctrl_c_a_surprise_and_a_lost_hello_each_end_with_the_one_document ____
+
+self = <tests.client_box.Fake object at 0x7fbcfbeec410>
+msg = {'type': 'mode', 'mode': 'idle'}, until = None, timeout = 5.0
+
+    def command(self, msg, until=None, timeout=5.0):
+>       raise exc
+E       KeyboardInterrupt
+
+tests/test_client_runs.py:135: KeyboardInterrupt
+
+During handling of the above exception, another exception occurred:
+
+fake = <class 'tests.client_box.Fake'>
+capsys = <_pytest.capture.CaptureFixture object at 0x7fbcfbe9b950>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fbcf50c95b0>
+
+    def test_ctrl_c_a_surprise_and_a_lost_hello_each_end_with_the_one_document(fake, capsys, monkeypatch):
+        def boom(exc):
+            def command(self, msg, until=None, timeout=5.0):
+                raise exc
+    
+            return command
+    
+        monkeypatch.setattr(fake, "command", boom(KeyboardInterrupt()))
+>       doc = ended_with(capsys, ["mode", "idle"], 130)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_client_runs.py:140: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/client_box.py:85: in ended_with
+    cli.main(argv)
+host/client/cli.py:627: in main
+    envelope.emit(failure_doc(label, e, c))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'mode', e = KeyboardInterrupt()
+c = <tests.client_box.Fake object at 0x7fbcfbeec410>
+
+    def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
+        """The failed document of an exception that ended a command (host/client/envelope.py says which code). One cut off with a Move under way names
+        its job: what became of it is the hub's record to say, not this command's."""
+        state = _state(c)
+>       job = None if c is None else c.job
+                                     ^^^^^
+E       AttributeError: 'Fake' object has no attribute 'job'
+
+host/client/cli.py:574: AttributeError
+----------------------------- Captured stderr call -----------------------------
+[EMU - rig=platform sha=0123456789ab]
+=========================== short test summary info ============================
+FAILED tests/test_client_runs.py::test_ctrl_c_a_surprise_and_a_lost_hello_each_end_with_the_one_document
+1 failed, 12 passed in 0.74s

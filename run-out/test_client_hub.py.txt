@@ -1,0 +1,102 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F......................                                                  [100%]
+=================================== FAILURES ===================================
+______________________ test_client_never_defaults_to_real ______________________
+
+argv = ['power', 'enable']
+
+    def main(argv=None) -> None:
+        heads = {ws[0] for ws, _ in commands()} | {u.split()[0] for u in BUILTIN_USAGE}
+        argv = joined(unsplit(sys.argv[1:] if argv is None else list(argv), heads))
+        envelope.begin()
+        ap = parser("--full" in argv)
+        ns = ap.parse_args(argv)
+        row = vars(ns).get("row")  # watch and wait are subcommands without a verb row
+        envelope.keep_full(bool(vars(ns).get("full")))
+        try:
+            url = hub_url(ns.hub)
+        except ValueError as e:
+            ap.error(str(e))
+        label = _label(ns, row)
+        try:
+            msg = message(ns) if isinstance(row, verbs.Verb) else None
+        except (argparse.ArgumentTypeError, ValueError) as e:
+            ap.error(str(e))
+        c: Client | None = None
+        try:
+            if isinstance(row, Route):
+                return _route(url, row, ns, ns.timeout)
+            with Client(
+                url,
+                ns.timeout,
+                who=ns.who or os.environ.get("SP2_WHO") or os.environ.get("CLAUDE_CODE_SESSION_ID", "")[:8] or None,
+            ) as c:
+>               _run(c, ns, row, msg, label)
+
+host/client/cli.py:623: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+c = <tests.client_box.Fake object at 0x7fa05d15d450>
+ns = Namespace(hub='dev', timeout=30.0, who=None, cmd='power', sub='enable', full=False, row=Verb(type='power', action='ena...open_args=False, scope='motion', summary='the drives on, holding where they stand (also resumes a `stopped` machine)'))
+row = Verb(type='power', action='enable', kinds=frozenset({'real', 'emu'}), lease='lease', urgent=False, stop_now=False, sto... open_args=False, scope='motion', summary='the drives on, holding where they stand (also resumes a `stopped` machine)')
+msg = {'type': 'power', 'action': 'enable'}, label = 'power enable'
+
+    def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -> None:
+        """One command on a connected client: the claim a lease verb needs, the verb, and its document."""
+        print(banner(c.hello()), file=sys.stderr, flush=True)
+        if msg is None or not isinstance(row, verbs.Verb):
+            result = _builtin(c, ns)
+            if ns.cmd not in ("hello", "frame", "verbs"):
+                envelope.emit(envelope.success(label, result, _state(c)))
+            return
+        kind = kind_of(c.hello())[0]
+        if why := verbs.allowed(row, kind):
+            raise Fail("refused", why)
+        if row.lease == "lease":
+            if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)
+>               raise Fail("refused", "this hub is the real machine: say `--hub real` to command it")
+E               host.client.envelope.Fail: this hub is the real machine: say `--hub real` to command it
+
+host/client/cli.py:558: Fail
+
+During handling of the above exception, another exception occurred:
+
+fake = <class 'tests.client_box.Fake'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fa0645a9810>
+capsys = <_pytest.capture.CaptureFixture object at 0x7fa0645f0590>
+
+    def test_client_never_defaults_to_real(fake, monkeypatch, capsys):
+        monkeypatch.setenv("SP2_HUB", "real")  # not a default: only --hub says where
+        cli.main(["power", "enable"])
+        assert fake.made[-1].url == cli.hub_url("dev") == "http://127.0.0.1:8710"
+        fake.machine = "real:/dev/ttyACM0"  # a dev port that turns out to be the real machine
+>       assert refused(capsys, ["power", "enable"]) and fake.made[-1].sent == [] and fake.made[-1].claims == 0
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_client_hub.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/client_box.py:74: in refused
+    cli.main(argv)
+host/client/cli.py:627: in main
+    envelope.emit(failure_doc(label, e, c))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+label = 'power enable'
+e = Fail('this hub is the real machine: say `--hub real` to command it')
+c = <tests.client_box.Fake object at 0x7fa05d15d450>
+
+    def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
+        """The failed document of an exception that ended a command (host/client/envelope.py says which code). One cut off with a Move under way names
+        its job: what became of it is the hub's record to say, not this command's."""
+        state = _state(c)
+>       job = None if c is None else c.job
+                                     ^^^^^
+E       AttributeError: 'Fake' object has no attribute 'job'
+
+host/client/cli.py:574: AttributeError
+----------------------------- Captured stderr call -----------------------------
+[REAL /dev/ttyACM0 rig=platform sha=0123456789ab]
+=========================== short test summary info ============================
+FAILED tests/test_client_hub.py::test_client_never_defaults_to_real - Attribu...
+1 failed, 22 passed in 1.00s
