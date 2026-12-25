@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+tests/test_zero_lock_hold.py 60.6 s rc=0 12 records
+tests/test_wiring_emu.py 76.8 s rc=0 7 records
+tests/test_zerocheck.py 87.0 s rc=0 28 records
+tests/test_move_jobs_emu.py 92.7 s rc=0 6 records
+tests/test_turn_recovery_emu.py 34.6 s rc=0 2 records
+tests/test_continuity_slowboot_emu.py 11.0 s rc=0 2 records
+tests/test_caljobs_stop_real_child.py 3.1 s rc=0 2 records
+tests/test_calwrites.py 3.6 s rc=0 4 records
+tests/test_zero_writes_end_the_state.py 6.2 s rc=0 12 records
+tests/test_paths.py 11.2 s rc=0 15 records
+tests/test_stickerfit.py 34.3 s rc=0 12 records
+tests/test_camera_authority.py 4.3 s rc=0 9 records
+tests/test_zero_commit_guard.py 4.0 s rc=0 4 records
+tests/test_ident_homing.py 2.8 s rc=0 4 records
+tests/test_recvideo.py 4.5 s rc=0 5 records
+tests/test_imucal.py 3.3 s rc=0 5 records
+tests/test_consistency.py 2.7 s rc=0 5 records
+tests/test_imudyn_gains.py 30.5 s rc=0 5 records
+units 18 undone 0 seconds 123
