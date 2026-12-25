@@ -1,0 +1,21 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+heldb0 H1 0 True None ok 41
+heldb0 H1 1 True None ok 41
+heldb0 H1 2 True None ok 41
+heldb0 H1 3 False push 3 gave the ball 15 mm/s of the 50 asked ok 41
+heldb0 H1 4 True None ok 71
+heldb0 H1 5 True None ok 73
+heldb0 H1 6 True None ok 73
+heldb0 H1 7 True None ok 73
+heldb0 H1 8 True None ok 103
+heldb0 H1 9 False push 2 gave the ball 36 mm/s of the 50 asked ok 103
+heldb0 H1 10 True None ok 104
+heldb0 H1 11 True None ok 104
+heldb0 H1 12 True None ok 134
+heldb0 H1 13 True None ok 135
+heldb0 H1 14 False push 4 gave the ball 35 mm/s of the 50 asked ok 136
+heldb0 H1 15 False push 2 gave the ball None mm/s of the 50 asked ok 137
+heldb0 H1 16 True None ok 166
+heldb0 H1 17 True None ok 167
+heldb0 H1 18 False push 2 gave the ball None mm/s of the 50 asked ok 167
+heldb0 H1 19 False push 3 gave the ball None mm/s of the 50 asked ok 168
