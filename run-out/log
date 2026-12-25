@@ -1,0 +1,50 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== X05 3 failed, 89 passed in 190.86s (0:03:10)
+LOGgrep     read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
+LOGgrep     read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
+LOGgrep     read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== X08 7 failed, 85 passed in 13.95s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E   AssertionError: the runner lock was not taken before S: []
+LOGgrep E   AssertionError: after a Stop
+LOGgrep WARNING  host.served.recalibrate:jsonlog.py:44 recalibrate: stopped: the realtime daemon refused it: start_trajectory: the drives are stopped
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_the_admission_lock_is_never_held_over_another_lock
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]
+== X09 10 failed, 82 passed in 14.40s
+LOGgrep E   AssertionError: after a Stop
+LOGgrep E     stop, just before ("behind a start's last check",): ['a Stop refused while something drove']
+LOGgrep E     stop, just before (('served/orders.py', 186), ('served/realstart.py', 80), ('served/reallive.py', 576), ('served/realmove.py', 213)): ['a Stop refused while something drove']
+LOGgrep E     stop, just before (('served/orders.py', 198), ('served/realstart.py', 88), ('served/reallive.py', 576), ('served/realmove.py', 213)): ['move drives', 'a Stop refused while something drove']
+LOGgrep E     stop, just before (('served/rtrun.py', 201), ('served/rtrun.py', 190)): ['move drives', 'a Stop refused while something drove']
+test_nothing_a_command_does_comes_after_a_stop[move]
+test_nothing_a_command_does_comes_after_a_stop[stream, the next target]
+test_nothing_a_command_does_comes_after_a_stop[park]
+test_nothing_a_command_does_comes_after_a_stop[park, by itself]
+test_nothing_a_command_does_comes_after_a_stop[script]
+test_nothing_a_command_does_comes_after_a_stop[park, out of a stream]
+test_nothing_a_command_does_comes_after_a_stop[mode]
+test_nothing_a_command_does_comes_after_a_stop[target]
+test_nothing_a_command_does_comes_after_a_stop[stream]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+== X10 9 failed, 83 passed in 385.72s (0:06:25)
+LOGgrep E   AssertionError: E-stop: admission waited 1450.1 ms behind the platform write
+LOGgrep E   AssertionError: power stop: admission waited 1450.3 ms behind the platform write
+LOGgrep E   AssertionError: stopScript: admission waited 1450.1 ms behind the platform write
+test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocked[E-stop]
+test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocked[power stop]
+test_platform_stop_is_admitted_within_50_ms_while_the_commit_write_is_blocked[stopScript]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.check]
+test_nothing_a_command_does_comes_after_a_stop[calrun.vision.apply]
+test_nothing_a_command_does_comes_after_a_stop[calrun.recalibrate]
+test_nothing_a_command_does_comes_after_a_stop[calrun.restore]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current]
+test_nothing_a_command_does_comes_after_a_stop[calrun.current, a trial]
