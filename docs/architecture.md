@@ -374,7 +374,7 @@ host 回應
   - **斷線判定**：`LINK_TIMEOUT` 50 ms（STATUS 固定 800 Hz，任何狀態）沒有 STATUS、讀寫錯誤（`WRITE_TIMEOUT` 5 ms）、串流無法解析、讀取執行緒例外、`trouble`（deaf、foreign firmware）= 斷線。判定在把管子讀乾淨之後、用新的 `now`。
   - **deaf**：STATUS 帶 `tgt`（G474 已套用的 TARGET 數）與 `ack`（最後處理的 POWER/CONFIG seq）。寫了 TARGET 而 `tgt` 停住 → deaf，視同斷線。
   - **斷線處置**：(1) 管子還能寫就送 `stop`（F7 煞停保持；**絕不 `release`**，會讓平台掉下去）；(2) `state=fault, fault="link lost: …"`，`Host` 不再驅動、改跟編碼器；(3) 斷線、STATUS 過期或 `cfg` 不符期間不寫任何 TARGET；(4) 關管子，退避（0.25 → 2 s）重連；(5) **絕不自己 enable**。
-  - **qok**：STATUS 的 `qok`（bit i = 第 i 腿的 q 有效）不全為 1 時，無效腿的 q 是 NaN，不寫任何 TARGET；`power enable` 被拒，點名哪幾腿；`power reboot <leg>`（只在 off／fault）重啟那顆驅動器。
+  - **qok**：STATUS 的 `qok`（bit i = 第 i 腿的 q 有效）不全為 1 時，無效腿的 q 是 NaN，不寫任何 TARGET；`power enable` 被拒，點名哪幾腿；`power reboot <leg>`（只在 off／fault，而且那顆驅動器要有回應：沒回應的重啟了也沒用，主機直接拒絕）重啟那顆驅動器。
   - **記錄**：`EventLog`（環 + JSONL）；有 `--log` 時另寫原始位元組分段檔 `<log>.raw.<n>.gz`（寫入中為 `.part`）（寫入端 `rtcore/crates/sp2-daemon/src/rawlog.rs`；`host/base/eventlog.py` `read_raw` 讀回）。
 - **校正閘**（`host/cal/calib.py`、`host/session/machsel.py`、`host/cal/calstore.py`）：`real:` 沒有合法的 `calibration.json`（路徑規則見 `workflow.md`〈球平衡與錄製〉）就拒絕啟動；幾何戳記與 rig.json 不符也拒絕（`host/link/calgeom.py`）。檔案欄位：`legmap`（每腿 CAN 位址）、`sign`（±1）、`turns`（整圈數）、`zero`（編碼器零位誤差，曲柄 rad）；前三者在連線時以 CONFIG 送 G474（它回報持有的 CRC，不符不驅動），`zero` 進 `Host.cal`。`emu` 不需檔案（identity）。寫入一律經 `host/cal/calstore.py`（flock、新 rev、gzip 快照）。
 - **emulator**（`host/emu/emulator.py`）：子行程，pty 上說 wire；`host/emu/world.py` 的 `World` 是 C 核心 + plant 轉接（`MujocoPlant`／`CrudePlant`）+ 驅動器故障轉接 + CAN 匯流排（`hw/can.py`）。故障注入：SIGUSR1 靜音上行、SIGUSR2 聾掉下行；stdin 指令 `fault <leg> mute|frozen_f5|trip|lose_enable`、`reboot <cause>`。不建模 USB 匯流排的延遲或掉幀。**與實機的差異**：模擬器停住時，它的時間與主機共用的時鐘一起停在上限（見上節「主機端時間」）；實機的 G474 不會凍結。
