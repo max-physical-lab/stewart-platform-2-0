@@ -1,5 +1,4 @@
-"""A recorded Balance run read back: the verdict of its ball test, how far the ball was from its target, each goal step, each push and how it came
-back, what was pushed from outside, where the host stalled, and (with camd's video of the run) the video with those numbers on it.
+"""A recorded Balance run read back: the verdict of its ball test, how far the ball was from its target, each goal step, what was pushed from outside, where the host stalled, and (with camd's video of the run) the video with those numbers on it.
 
     uv run python -m bench.ballrun TAPE... [-o DIR] [--video BOARD_DIR] [--rig FILE] [--calib FILE] [--ball tennis]
     SP2_STATE_DIR=~/sp2-state uv run python -m bench.ballrun 'bal-12131839-*' -o DIR     # a whole session, in one call
@@ -8,8 +7,7 @@ TAPE: a tape file, a record name of this state dir, or a pattern of record names
 (host/base/tracking.py rail_score; each is a dropped ball). `test`: a run of a ball test (control/balltests.py) judged again from this tape's
 sightings by the one judge (host/base/balljudge.py), `hub_said` what the hub had said of it. Distances are from the target in force (the centre until the
 tape's first `target` line, and from its `put_down` on, when the ball is taken home and left), or from where the path a test follows had the ball be.
-A push: the ball, having rested inside BALL_REST mm of it, goes past FAR mm with no target move between; it is back
-when it next rests inside BALL_REST. Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
+Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
 Lag: how old the command the plate was following was (the tape's `aim_age_ms`), against the most the law allows (the tape's `law`).
 Stalls and faults come from the link log of the hub that ran the tape. Figures: bench/ballplots.py. The video's frames are joined to the tape's
 by the one constant between camd's `mono` and the tape's `t_exp`."""
@@ -40,7 +38,7 @@ from hw.camera import Camera, camera_fps
 from kin.crank import pose_rotation
 from kin.tilt import lean
 
-BALL_REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s (the ball's rest radius: REST is the crank's, rad/s, powerrules.py)
+BALL_REST, HOLD = 20.0, 0.3  # mm, s (the ball's rest radius: REST is the crank's, rad/s, powerrules.py)
 KICK, KICK_S, RIM_S = (
     0.05,
     0.15,
@@ -84,22 +82,6 @@ def rests(t: np.ndarray, r: np.ndarray, i: int) -> bool:
     """From sample i the ball stays inside BALL_REST for HOLD s (seen throughout, not a gap that hides it)."""
     j = int(np.searchsorted(t, t[i] + HOLD))
     return j < len(t) and j - i > 10 and bool(r[i:j].max() < BALL_REST) and t[j - 1] - t[i] > 0.8 * HOLD
-
-
-def pushes(t: np.ndarray, r: np.ndarray) -> list[tuple[int, int]]:
-    """(first sample past FAR, sample it rests again) of each push, in the seen samples' t and distance r; the start's approach is none."""
-    i = next((k for k in range(len(t)) if rests(t, r, k)), len(t))
-    out: list[tuple[int, int]] = []
-    while i < len(t):
-        if r[i] <= FAR:
-            i += 1
-            continue
-        k = i
-        while k < len(t) - 1 and not rests(t, r, k):
-            k += 1
-        out.append((i, k))
-        i = k + 1
-    return out
 
 
 def goals_at(t: np.ndarray, marks: list[tuple[float, float, float]]) -> np.ndarray:
@@ -226,52 +208,19 @@ def summary(t: np.ndarray, off: np.ndarray, pose: np.ndarray, cuts: list[float] 
     """The run from the ball's offset to its target (`off`, mm), `cuts` the target moves (s since t[0])."""
     ok = np.isfinite(off[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
-    tilt = _tilt(pose)
-    start, spans, found = None, [], []
+    start = None
     for a, b in between(ts, cuts or []):
         rest = next((k for k in range(a, b) if rests(ts[:b], r[:b], k)), None)
-        if rest is None:
-            continue
-        start = float(ts[rest]) if start is None else start
-        ev = [(a + i, a + k, rests(ts[a:b], r[a:b], k)) for i, k in pushes(ts[a:b], r[a:b])]
-        found += ev
-        spans += zip([rest, *(k for _, k, _ in ev)], [*(i for i, _, _ in ev), b], strict=False)
+        if rest is not None:
+            start = float(ts[rest])
+            break
     return {
         "secs": round(float(t[-1] - t[0]), 2),
         "seen_pct": round(float(ok.mean()) * 100, 1),
         "start_r_mm": round(float(r[0])) if len(r) else None,
         "centred_after_s": None if start is None else round(start, 2),
-        "quiet": _quiet(ts, r, spans),
-        "max_tilt_deg": round(float(np.nanmax(tilt)), 2),
+        "max_tilt_deg": round(float(np.nanmax(_tilt(pose))), 2),
         "detector_jumps": _jumps(ts, off[ok], cuts or []),
-        "pushes": [_push(t - t[0], tilt, ts, r, *one) for one in found],
-    }
-
-
-def _quiet(ts: np.ndarray, r: np.ndarray, spans: list[tuple[int, int]]) -> dict[str, float]:
-    """The longest stretch between a rest and the next push or target move, less its first second (which still settles)."""
-    a, b = max(spans, key=lambda ab: ts[ab[1] - 1] - ts[ab[0]] if ab[1] > ab[0] else 0.0, default=(0, 0))
-    a = int(np.searchsorted(ts, ts[a] + 1.0)) if b > a else a
-    if b <= a:
-        return {}
-    return {
-        "from_s": round(float(ts[a]), 2),
-        "to_s": round(float(ts[b - 1]), 2),
-        "median_mm": round(float(np.median(r[a:b])), 1),
-        "max_mm": round(float(r[a:b].max()), 1),
-    }
-
-
-def _push(
-    since: np.ndarray, tilt: np.ndarray, ts: np.ndarray, r: np.ndarray, i: int, k: int, back: bool
-) -> dict[str, Any]:
-    """One push's row: from the sighting `i` past FAR to `k` where it rests again (`back`; not: back_s is None)."""
-    w = (since >= ts[i]) & (since <= ts[k])
-    return {
-        "t_s": round(float(ts[i]), 2),
-        "peak_mm": round(float(r[i : k + 1].max())),
-        "back_s": round(float(ts[k] - ts[i]), 2) if back else None,
-        "max_tilt_deg": round(float(tilt[w].max()), 1),
     }
 
 
@@ -289,19 +238,6 @@ def placed(t: np.ndarray, xy: np.ndarray) -> np.ndarray:
     for axis in (0, 1):
         out[fill, axis] = np.interp(t[fill], t[ok], xy[ok, axis])
     return out
-
-
-def _spread(values: list[float]) -> dict[str, float]:
-    a = np.array(values)
-    return (
-        {}
-        if not len(a)
-        else {
-            "median": round(float(np.median(a)), 2),
-            "p90": round(float(np.percentile(a, 90)), 2),
-            "max": float(a.max()),
-        }
-    )
 
 
 def lag(run: RunLog, law: dict[str, Any], t0: float, t1: float) -> tuple[ballplots.Lag | None, dict[str, Any] | None]:
@@ -338,11 +274,6 @@ def _every(docs: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
     return out
 
 
-def _known(rows: list[dict[str, Any]], key: str) -> list[float]:
-    """The rows' numbers at `key`, those that have one."""
-    return [r[key] for r in rows if r[key] is not None]
-
-
 def _oldest(doc: dict[str, Any]) -> float | None:
     """The oldest command one run's plate followed (ms); None: its tape kept no age."""
     return (doc.get("lag") or {}).get("max_ms")
@@ -361,10 +292,9 @@ def _tests(verdicts: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
-    """Several runs' tests, pushes, goal steps and stalls as one set."""
-    ev, moves, held = _every(docs, "pushes"), _every(docs, "steps", "each"), _every(docs, "stalls")
+    """Several runs' tests, goal steps and stalls as one set."""
+    moves, held = _every(docs, "steps", "each"), _every(docs, "stalls")
     clean = [s for s in moves if s["outside_at_s"] is None]
-    rested = _known(ev, "back_s")
     verdicts = [d["test"] for d in docs if "test" in d]
     return {
         "runs": len(docs),
@@ -374,7 +304,6 @@ def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
         "seen_pct": [d["seen_pct"] for d in docs],
         "detector_jumps": sum(d["detector_jumps"] for d in docs),
         "lag_max_ms": [_oldest(d) for d in docs],
-        "pushes": {"n": len(ev), "rested": len(rested), "back_s": _spread(rested)},
         "steps": {"n": len(moves), **tracking.step_totals(moves)},
         "steps_undisturbed": {"n": len(clean), **tracking.step_totals(clean)},
         "stalls": {k: sum(s["kind"] == k for s in held) for k in sorted({s["kind"] for s in held})},
@@ -437,8 +366,6 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     kicks = outside_force(t, xy, pose, rig["platform"]["radius"] - radius_mm) - t[0]
     kicks = kicks[kicks >= 0.5]  # (at the start the ball may be rolling in and the plate leaving home)
     doc["outside_s"] = episodes(kicks)
-    for p in doc["pushes"]:
-        p["outside"] = bool(((kicks > p["t_s"] - 0.5) & (kicks < p["t_s"] + 0.3)).any())
     throws = pushed(read.document.events)
     # (a point the ball is thrown through is none it is to stop at: the test's own marks read those)
     if marks and not throws:
@@ -533,13 +460,11 @@ def write_run(run: ballplots.Run, data: Samples, out: Path, video: Path | None) 
 def write_session(
     runs: list[ballplots.Run], seen: list[tuple[np.ndarray, np.ndarray]], radius_mm: float, out: Path
 ) -> None:
-    """The figures over all the runs: every goal step, every push and, for several runs, the session, where the detector missed and the pooled numbers."""
+    """The figures over all the runs: every goal step and, for several runs, the session, where the detector missed and the pooled numbers."""
     docs = [r.doc for r in runs]
     out.mkdir(parents=True, exist_ok=True)
     if _every(docs, "steps", "each"):
         ballplots.steps(runs, tracking.STEP_TOL_MM, out / "steps.png")
-    if _every(docs, "pushes"):
-        ballplots.recoveries(runs, BALL_REST, out / "pushes.png")
     if len(docs) > 1:
         (out / "all.json").write_text(json.dumps(pooled(docs), indent=1) + "\n")
         logs = {d.get("link_log") for d in docs}

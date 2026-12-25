@@ -1,5 +1,5 @@
 """The figures of bench/ballrun.py: what one run was asked and what the ball did, its distance to its target, where the detector misses, and, over several runs, the whole session with
-the host's stalls, every goal step and every push. A `Run` is what they are drawn from."""
+the host's stalls and every goal step. A `Run` is what they are drawn from."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ class Lag(NamedTuple):
 @dataclass
 class Run:
     """One run's analysed samples (seen frames only): `t0` the first frame's host time (s), `ts` s since it, `r` mm from the target in force;
-    `doc` bench/ballrun.py's report of it (pushes, steps, outside_s, stalls); `lag`, where the tape kept it."""
+    `doc` bench/ballrun.py's report of it (steps, outside_s, stalls); `lag`, where the tape kept it."""
 
     name: str
     t0: float
@@ -140,7 +140,7 @@ def followed(xy: np.ndarray, goals: np.ndarray, path: Path) -> None:
 
 
 def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Path, lag: Lag | None = None) -> None:
-    """One run: the ball's distance from its target and the plate's tilt; a number at each push, a dotted line where the target moved. Below, on the
+    """One run: the ball's distance from its target and the plate's tilt; a dotted line where the target moved. Below, on the
     same time, the age of the command the plate was following and the most the law allows (`lag`; None: the tape kept none, and no panel)."""
     plt = _plt()
     ts = t - t[0]
@@ -152,8 +152,6 @@ def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Pa
         ax = fig.add_axes((0.08, 0.44, 0.84, 0.51))
         _lag_panel(fig.add_axes((0.08, 0.11, 0.84, 0.24)), lag, float(ts[-1]))
     ax.plot(ts, r, color="#1f4e79", lw=1.4, label="ball distance from target")
-    for n, p in enumerate(doc["pushes"], 1):
-        ax.annotate(f"{n}", (p["t_s"] + 0.3, min(p["peak_mm"] + 6, 150)), ha="center", fontsize=10)
     for move in doc.get("steps", {}).get("each", []):
         ax.axvline(move["t_s"], color="0.45", lw=0.7, ls=":")
     if doc.get("outside_s"):
@@ -275,30 +273,6 @@ def steps(runs: list[Run], tol_mm: float, path: Path) -> None:
 def _part(ax: Any, x: np.ndarray, y: np.ndarray, mask: np.ndarray, **style: Any) -> None:
     if mask.any():
         ax.plot(*gapped(x[mask], y[mask]), **style)
-
-
-def recoveries(runs: list[Run], rest_mm: float, path: Path) -> None:
-    """Every push aligned at its start, each up to the next push or target move; red where no frame saw the ball for over 0.1 s of it."""
-    fig, ax = _sheet()
-    for run in runs:
-        cuts = [e["t_s"] for e in run.doc["pushes"] + run.doc.get("steps", {}).get("each", [])]
-        for p in run.doc["pushes"]:
-            end = min([c for c in cuts if c > p["t_s"]] + [p["t_s"] + 2.0])
-            m = (run.ts >= p["t_s"] - 0.2) & (run.ts < end)
-            x = run.ts[m] - p["t_s"]
-            lost = float(np.diff(x[x >= 0]).max(initial=0.0)) > 0.1
-            ax.plot(*gapped(x, run.r[m]), color="tab:red" if lost else "tab:blue", lw=1.0, alpha=0.7)
-    ax.axhline(rest_mm, color="0.3", ls="--", lw=1.0)
-    ax.set_xlim(-0.2, 2.0)
-    ax.set_ylim(0, 160)
-    keys: list[tuple[str, dict[str, Any]]] = [
-        ("seen throughout", {"color": "tab:blue"}),
-        ("camera lost the ball", {"color": "tab:red"}),
-        (f"{rest_mm:.0f} mm", {"color": "0.3", "ls": "--"}),
-    ]
-    _finish(
-        fig, ax, "time since the push passed the far mark (s)", "ball to target (mm)", keys, path, loc="upper right"
-    )
 
 
 def miss_map(seen: list[tuple[np.ndarray, np.ndarray]], path: Path, radius_mm: float) -> None:
