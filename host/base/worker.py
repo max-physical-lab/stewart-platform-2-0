@@ -55,7 +55,6 @@ import queue
 import threading
 import time
 import traceback
-import weakref
 from concurrent.futures import Future
 from multiprocessing.reduction import ForkingPickler
 from typing import Any, Protocol, runtime_checkable
@@ -69,7 +68,6 @@ UTILITY = 0x11  # QOS_CLASS_UTILITY: below DEFAULT; on Apple silicon it takes th
 POLL = 0.02  # s between a held child's looks at its gate
 WAIT_VS_HOLD = 60.0  # s of a held child that one second of an operator's wait is worth (idle_after)
 MIN_IDLE_S = 30.0  # s: no child ends sooner than this after its last word (a restart this soon after an end is a thrash, whatever its build costs)
-LIVE: weakref.WeakSet[Worker] = weakref.WeakSet()  # the workers of this process (`children`)
 
 
 def idle_after(start_s: float) -> float:
@@ -79,13 +77,6 @@ def idle_after(start_s: float) -> float:
     a stall at a slider release), so the child is kept for `WAIT_VS_HOLD * start_s`, at least MIN_IDLE_S. An operator who comes back inside
     it never waits; one who stays away longer than that has paid for the memory he left held no more than twice what an ideal choice would."""
     return max(MIN_IDLE_S, WAIT_VS_HOLD * start_s)
-
-
-def children() -> dict[int, str]:
-    """The live children of this process's workers: pid -> factory (host/tools/footprint.py names each process by it)."""
-    return {
-        w.proc.pid: w.factory for w in list(LIVE) if w.proc is not None and w.proc.pid is not None and w.proc.is_alive()
-    }
 
 
 class CallFuture(Future[Any]):
@@ -168,7 +159,6 @@ class Worker:
         self.ready, self.running, self.ended = False, None, False
         self.retired = False  # the idle thread ended the child: the next call starts another
         self.touched = time.monotonic()  # the last call or word of the child (the idle thread's clock)
-        LIVE.add(self)
         if idle is None:
             with self.lock:
                 self._start()
