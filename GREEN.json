@@ -1,0 +1,882 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-188f70",
+ "commit": "79fe4b84a2e524850c3e2aa62fe50d713b5fdc44",
+ "ended": 1798236519,
+ "parts": [
+  {
+   "all": "6bab842518e88bdf",
+   "file": "tests/test_emu_hang.py",
+   "peak": 871,
+   "rc": 0,
+   "red": [],
+   "s": 26.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[5]": [
+     13.77
+    ],
+    "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers[7]": [
+     11.05
+    ]
+   }
+  },
+  {
+   "all": "67a8442e1e2612b5",
+   "file": "tests/test_real_move.py",
+   "part": true,
+   "peak": 1080,
+   "rc": 0,
+   "red": [],
+   "s": 32.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_move.py::test_a_go_that_waits_for_the_setpoint_never_starts_once_it_is_ended[release]": [
+     8.67
+    ],
+    "tests/test_real_move.py::test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there": [
+     13.06
+    ],
+    "tests/test_real_move.py::test_a_stop_from_another_page_while_the_idle_park_waits_for_the_setpoint_ends_that_park": [
+     8.77
+    ]
+   }
+  },
+  {
+   "all": "565a8db485218080",
+   "file": "tests/test_rolling.py",
+   "part": true,
+   "peak": 1030,
+   "rc": 0,
+   "red": [],
+   "s": 35.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rolling.py::test_a_ball_loses_the_hold_of_its_rest_as_it_rolls_not_at_the_first_slip[3.0-False-8.14606549546147]": [
+     3.68
+    ],
+    "tests/test_rolling.py::test_a_ball_that_leaves_the_plate_forgets_where_it_stuck": [
+     1.43
+    ],
+    "tests/test_rolling.py::test_a_ball_that_turns_back_does_not_stay_where_it_turned": [
+     1.29
+    ],
+    "tests/test_rolling.py::test_a_resting_ball_does_not_move_or_creep_below_the_breakaway_slope": [
+     5.66
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[0.0-240.0]": [
+     1.36
+    ],
+    "tests/test_rolling.py::test_a_rolling_ball_is_resisted_by_the_kinetic_slope[6.54606549546147-40.0]": [
+     1.37
+    ],
+    "tests/test_rolling.py::test_a_slow_tilt_breaks_it_loose_at_the_breakaway_slope[ball0-0.25]": [
+     3.14
+    ],
+    "tests/test_rolling.py::test_the_give_pulls_a_ball_that_stops_back[60.0]": [
+     6.22
+    ],
+    "tests/test_rolling.py::test_the_kernel_breaks_loose_and_rolls_as_the_python_step_does": [
+     2.94
+    ],
+    "tests/test_rolling.py::test_the_relief_gives_back_what_it_takes_and_turns_with_the_ball[0.07]": [
+     4.47
+    ]
+   }
+  },
+  {
+   "all": "a992367ee021283a",
+   "file": "tests/test_emu_fifo.py",
+   "peak": 282,
+   "rc": 0,
+   "red": [],
+   "s": 11.3,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.22
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_fifo.py::test_the_core_as_built_never_starves_a_read_and_the_fifo_is_modelled": [
+     10.11,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "ebd785158c7184b5",
+   "file": "tests/test_emu_parent_gone.py",
+   "peak": 520,
+   "rc": 0,
+   "red": [],
+   "s": 5.9,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.22
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_parent_gone.py::test_a_dead_emulators_device_name_is_not_the_next_ones": [
+     1.47,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_parent_gone.py::test_a_fault_is_in_place_when_its_command_returns": [
+     1.81,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_emu_parent_gone.py::test_emulator_exits_when_its_parent_closes_stdin": [
+     1.59,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "c0cf6941fead7e0f",
+   "file": "tests/test_g474c_scenarios.py",
+   "peak": 293,
+   "rc": 0,
+   "red": [],
+   "s": 20.8,
+   "shared": {
+    "_a_launched_daemon_is_built": 0.25
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_g474c_scenarios.py::test_a_blocked_drive_follow_faults_and_enable_recovers_it": [
+     1.7,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_a_boot_with_a_mute_drive_fails": [
+     0.96,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_a_drive_that_loses_its_enable_is_a_fault": [
+     1.06,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_a_drive_that_loses_its_enable_while_stopped_is_a_fault": [
+     0.9,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_a_mute_drive_faults_and_one_release_lets_its_leg_go": [
+     0.94,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_a_short_blip_that_restarts_a_drive_while_off_is_a_fault": [
+     1.4,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_a_silent_host_is_a_hold_for_ever_never_a_release": [
+     3.19,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_cold_boot_and_enable_and_the_locked_stream": [
+     0.98,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_commands_out_of_turn_are_refused": [
+     0.6,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_estop_resume_and_release[5]": [
+     0.85,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_estop_resume_and_release[9]": [
+     0.85,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_other_clocks_other_calibrations_the_same_stream[11]": [
+     0.77,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_other_clocks_other_calibrations_the_same_stream[12]": [
+     0.75,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_other_clocks_other_calibrations_the_same_stream[13]": [
+     0.75,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_the_other_patterns[pattern0]": [
+     0.88,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_the_other_patterns[pattern1]": [
+     0.89,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_the_other_patterns[pattern2]": [
+     0.91,
+     "_a_launched_daemon_is_built"
+    ],
+    "tests/test_g474c_scenarios.py::test_the_other_patterns[pattern3]": [
+     0.86,
+     "_a_launched_daemon_is_built"
+    ]
+   }
+  },
+  {
+   "all": "a80d9c47201a16a0",
+   "file": "tests/test_pitch.py",
+   "peak": 339,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {
+    "plant": 0.26
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_pitch.py::test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused": [
+     0.07,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_aimed_releases_and_the_verified_label": [
+     0.01,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_an_unreachable_aim_is_refused_quickly[golf-elevation-89.9-H0-kw0]": [
+     0.31
+    ],
+    "tests/test_pitch.py::test_an_unreachable_aim_is_refused_quickly[pingpong-speed-8.0-H1-kw1]": [
+     0.09
+    ],
+    "tests/test_pitch.py::test_an_unreachable_aim_is_refused_quickly[pingpong-time-10.0-H2-kw2]": [
+     0.38
+    ],
+    "tests/test_pitch.py::test_describe_predicts_the_arc_down_to_the_table": [
+     0.03,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_drag_matters_and_a_lob_flies_longer": [
+     0.07
+    ],
+    "tests/test_pitch.py::test_no_launch_is_refused[apex-0.3-H2-apex]": [
+     0.0
+    ],
+    "tests/test_pitch.py::test_no_launch_is_refused[elevation--60.0-H1-out of reach]": [
+     0.0
+    ],
+    "tests/test_pitch.py::test_no_launch_is_refused[elevation-30.0-H3-straight above]": [
+     0.0
+    ],
+    "tests/test_pitch.py::test_no_launch_is_refused[nope-1.0-H4-one of]": [
+     0.0
+    ],
+    "tests/test_pitch.py::test_no_launch_is_refused[speed-2.0-H0-out of reach]": [
+     0.0
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg0-3 numbers]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg1-3 numbers]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg10-height]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg11-height]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg12-edge]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg13-speed]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg14-time]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg15-arc]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg16-give p and v]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg2-3 numbers]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg3-above 80]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg4-30 m]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg5-30 m]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg6-under the table]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg7-spin]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg8-one of]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_non_physical_input_is_refused[msg9-from the side]": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_pitch.py::test_refusing_every_speed_fails_the_check": [
+     0.03
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[apex-3.0-H8-kw8-golf]": [
+     0.07
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[apex-3.0-H8-kw8-pingpong]": [
+     0.08
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[elevation--30.0-H4-kw4-golf]": [
+     0.01
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[elevation--30.0-H4-kw4-pingpong]": [
+     0.01
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[elevation-45.0-H5-kw5-golf]": [
+     0.05
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[elevation-45.0-H5-kw5-pingpong]": [
+     0.05
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-10.0-H0-kw0-golf]": [
+     0.05
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-10.0-H0-kw0-pingpong]": [
+     0.02
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-10.0-H1-kw1-golf]": [
+     0.1
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-10.0-H1-kw1-pingpong]": [
+     0.09
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-30.0-H2-kw2-golf]": [
+     0.01
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-30.0-H2-kw2-pingpong]": [
+     0.03
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-5.0-H3-kw3-golf]": [
+     0.02
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-5.0-H3-kw3-pingpong]": [
+     0.03
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-8.0-H9-kw9-golf]": [
+     0.05
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[speed-8.0-H9-kw9-pingpong]": [
+     0.11
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[time-0.5-H7-kw7-golf]": [
+     0.02
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[time-0.5-H7-kw7-pingpong]": [
+     0.02
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[time-1.0-H6-kw6-golf]": [
+     0.04
+    ],
+    "tests/test_pitch.py::test_the_launch_lands_on_its_aim_with_drag[time-1.0-H6-kw6-pingpong]": [
+     0.05
+    ],
+    "tests/test_pitch.py::test_the_miss_returned_is_the_flown_one_near_the_longest_reach": [
+     0.14
+    ]
+   }
+  },
+  {
+   "all": "f833f038ebae0a0b",
+   "file": "tests/test_livestate.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 3.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_livestate.py::test_a_write_that_never_ends_holds_the_shutdown_no_longer_than_its_bound": [
+     0.05
+    ],
+    "tests/test_livestate.py::test_port_claim_state_queues_refused_release_and_retries_once": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_port_claim_state_retry_is_single_flight": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_port_claim_state_retry_requeues_unattempted_tokens_on_error": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_reallive_exposes_grouped_state_with_compatible_properties": [
+     0.0
+    ],
+    "tests/test_livestate.py::test_the_shutdown_waits_for_the_writes_still_running_and_starts_no_thread_after": [
+     0.3
+    ],
+    "tests/test_livestate.py::test_writes_that_begin_at_once_are_all_waited_for_and_one_that_cannot_is_none_to_wait_for": [
+     0.8
+    ]
+   }
+  },
+  {
+   "all": "88caea9379848230",
+   "file": "tests/disturb_gesture.test.mjs",
+   "peak": 114,
+   "rc": 0,
+   "red": [],
+   "s": 0.4,
+   "skipped": [],
+   "tests": {
+    "tests/disturb_gesture.test.mjs::1 a drag\u2019s magnitude: its length over the plate\u2019s radius on the screen, held to the cap": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::2 a hit: the impulse is linear in the charge, to the cap at CHARGE_S, never zero": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::3 the stream and its end are the host verb, rounded for the wire": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::4 each action is a host command: a drag or a rotate starts a stream, a hit is one impulse": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::5 a drag: its direction is the hand\u2019s, its level the magnitude times the cap, saturated at the cap": [
+     0
+    ],
+    "tests/disturb_gesture.test.mjs::6 a rotate: the angle swept about the centre, signed, a quarter turn the full cap": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b92b800ab810b4f3",
+   "file": "tests/control_lease.test.mjs",
+   "peak": 94,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_lease.test.mjs::1 the chip: nobody, you, an agent live (its lead names it), a lapsed holder reads nobody": [
+     0
+    ],
+    "tests/control_lease.test.mjs::2 a hold on the bench: an agent has the machine whoever leads, this page too, and two presses take it (#1886)": [
+     0.01
+    ],
+    "tests/control_lease.test.mjs::3 Take control: two presses within ARM_MS hand it over; one press claims a lapsed lease": [
+     0
+    ],
+    "tests/control_lease.test.mjs::4 the renewal: a claim each leaseRenewS while this page drives and is visible; none hidden, free, another's or down": [
+     0
+    ],
+    "tests/control_lease.test.mjs::5 no arming: the chip has no Arm agents button, whatever a hello says (user 11-30: agents drive under the lease, the user is told aloud)": [
+     0
+    ],
+    "tests/control_lease.test.mjs::6 the renewal is due each leaseRenewS and at most a quarter late: a claim just before its due time does not wait a whole interval": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "c9a46210c8e87619",
+   "file": "tests/test_calverbs_pure.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 2.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_calverbs_pure.py::test_a_read_answers_the_page_with_its_id_and_ok": [
+     0.02
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[None]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[config]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_daemon_calibration_is_published_only_after_both_replies[origin]": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_diff_gives_the_old_and_new_of_each_changed_key": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_diff_of_a_rev_that_is_not_there_says_which_revs_are": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_disconnected_daemon_rolls_back_current_and_refuses_restore": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_failed_restore_never_rolls_back_a_newer_revision": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_history_lists_the_revs_and_refuses_a_limit_out_of_range": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_history_of_one_key_finds_its_revs_and_shows_a_long_value_whole": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_restore_is_off_only_and_at_the_rev_the_page_saw": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_restore_sends_the_restored_config_to_the_off_board": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_status_gives_no_count_of_history_entries_to_be_read_as_a_rev": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_status_has_the_golden_keys": [
+     0.0
+    ],
+    "tests/test_calverbs_pure.py::test_status_shows_how_crooked_the_stored_imu_sits": [
+     0.01
+    ],
+    "tests/test_calverbs_pure.py::test_the_reads_are_free_and_there_is_no_sign_off": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "38ec343ab7c2ce13",
+   "file": "tests/test_real_stop_epoch.py",
+   "peak": 257,
+   "rc": 0,
+   "red": [],
+   "s": 2.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_real_stop_epoch.py::test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_install[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_setpoint_that_moved_since_the_start_was_certified_refuses_its_install[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_has_it_back[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where_that_wait_left_the_setpoint[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[balance-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[balance-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[move-left]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[move-taken over]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[script-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[script-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[stream-left]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_start_whose_page_lost_the_machine_while_it_was_certified_installs_nothing[stream-taken over]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_a_way_home_the_worker_never_answers_is_refused_with_its_wording": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs_nothing[started]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs_nothing[taken]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[balance]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[move]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[script]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages[stream]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-certified-_idles-superseded by mode idle]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[balance-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-certified-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.02
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[move-not begun-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_idles-superseded by mode idle]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-not begun-_idles-superseded by mode idle]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-certified-_idles-superseded by mode idle]": [
+     0.0
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_hold_ran_out-the hold on the bench ran out]": [
+     0.01
+    ],
+    "tests/test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[stream-not begun-_idles-superseded by mode idle]": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "aa739349482e7f8a",
+   "file": "tests/test_relink_rtcore_gate.py",
+   "peak": 312,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_rtcore_gate.py::test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine": [
+     0.21
+    ]
+   }
+  },
+  {
+   "all": "50d9bdaa1779985d",
+   "file": "tests/control_ghost_power_on.test.mjs",
+   "peak": 154,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_ghost_power_on.test.mjs::1 built with the first hello power on, the ghost is shown": [
+     0.26
+    ]
+   }
+  },
+  {
+   "all": "9dc9a1b6fffd422b",
+   "file": "tests/control_modebar.test.mjs",
+   "peak": 86,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_modebar.test.mjs::1 modeList: the host's modes, in its order, as the bar takes them": [
+     0
+    ],
+    "tests/control_modebar.test.mjs::2 gate: ok, or the missing words joined; a mode the document lacks may not run": [
+     0
+    ],
+    "tests/control_modebar.test.mjs::3 a mode not ready is disabled with the host's words; the gate's reason comes first; ready ones keep their own title": [
+     0.01
+    ],
+    "tests/control_modebar.test.mjs::4 newer: a readiness message replaces the hello's unless older": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "d69407d229bb7239",
+   "file": "tests/test_emu_relabel.py",
+   "peak": 203,
+   "rc": 0,
+   "red": [],
+   "s": 1.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emu_relabel.py::test_bytes_with_no_status_pass_unchanged_and_a_waiting_relabel_waits_for_the_next[turns0]": [
+     0.0
+    ],
+    "tests/test_emu_relabel.py::test_bytes_with_no_status_pass_unchanged_and_a_waiting_relabel_waits_for_the_next[turns1]": [
+     0.03
+    ],
+    "tests/test_emu_relabel.py::test_the_first_status_has_the_leg_moved_whole_turns_and_every_other_byte_is_as_it_came": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "5f763e8434c232a2",
+   "file": "tests/script_rundata.test.mjs",
+   "peak": 90,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/script_rundata.test.mjs::1 the hubs to read: this page's own first, the others that are up in their plain view; a page no hub lists is its own hub's only": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::2 each hub is read at its own origin and carries its kind; one that does not answer says so and the others are still read": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::3 when /api/hubs does not answer, this hub is still read and the failure is an error row of its own": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::4 a run's pose series is at most 600 points, keeps the last sample and the run's length": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::5 runs of both machines are listed newest first, each labelled emu or real": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::6 Delete of this hub's run is two presses then the runs.delete verb (no lease, no power); the other hub's run has a link to that hub's page instead": [
+     0
+    ],
+    "tests/script_rundata.test.mjs::7 forget (the line down) clears the list and the open detail, like the Recorder": [
+     0.01
+    ],
+    "tests/script_rundata.test.mjs::8 inspecting a run says what it is and reads its document from the hub that recorded it": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "7183d874e720f420",
+   "file": "tests/test_routine_emu.py",
+   "part": true,
+   "peak": 1423,
+   "rc": 0,
+   "red": [],
+   "s": 41.9,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed": [
+     18.51
+    ],
+    "tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run": [
+     17.29
+    ]
+   }
+  },
+  {
+   "all": "f8852b597867b6ff",
+   "file": "tests/unveil.test.mjs",
+   "peak": 0,
+   "rc": 0,
+   "red": [],
+   "s": 6.8,
+   "skipped": [],
+   "tests": {
+    "tests/unveil.test.mjs::1 the canvas is hidden until place() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::2 the canvas is hidden until show() has drawn a pose, and the call goes through": [
+     0
+    ],
+    "tests/unveil.test.mjs::3 a pose that cannot be drawn leaves the canvas hidden": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1167,
+   "rc": 0,
+   "red": [],
+   "s": 77.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured": [
+     75.11
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
