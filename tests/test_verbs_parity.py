@@ -104,8 +104,7 @@ def test_every_cli_round_trips():
 
 def test_no_handwritten_subcommands():
     """host/client/cli.py is the only module of the host that builds subcommands of the hub (rl/'s research CLIs are not the
-    host's). host/tools/calcli.py, host/calrun/skipwatch.py, host/analysis/currentsweep.py and
-    host/analysis/followfault.py are the others: offline tools, never hub verbs."""
+    host's). host/tools/calcli.py, host/calrun/skipwatch.py and host/analysis/followfault.py are the others: offline tools, never hub verbs."""
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
@@ -114,7 +113,6 @@ def test_no_handwritten_subcommands():
         [
             "host/tools/calcli.py",
             "host/calrun/skipwatch.py",
-            "host/analysis/currentsweep.py",
             "host/analysis/followfault.py",
             "host/client/cli.py",
         ]

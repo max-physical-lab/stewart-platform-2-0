@@ -1,5 +1,1 @@
-"""The legs bench's offline analysis and identification tools (the control is
-host.server's, the one verb table). Each module is a CLI over recorded runs (host/tapes/tape.py, host/tapes/tapestat.py) or a client of the served machine:
-
-    uv run python -m host.analysis.gap RUN_A RUN_B ... one table of the runs' delay/error, each minus the first
-"""
+"""Offline analysis tools (the control is host.server's, the one verb table). Each module is a CLI over recordings of the served machine or a client of it."""

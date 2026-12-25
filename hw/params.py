@@ -19,7 +19,7 @@ DETENT, DETENTS = 0.0, 200
 # A disabled drive's gearbox holds (mechanics.md E5, #297): dry friction at the
 # crank, MuJoCo's own (dof frictionloss: it holds a static load, sticks and
 # slips, Coulomb), on a released drive's crank only (a powered one's losses are
-# in the servo fit and η). 12-05 e5-1205b (REAL, host/analysis/e5rec.py): at 10
+# in the servo fit and η). 12-05 e5-1205b (REAL): at 10
 # poses every released leg stopped after its backlash's step (≤ 4.9°, over in
 # 0.3 s) and then crept ≤ 7e-4 °/s; the largest gravity torque a held leg carried
 # was 0.3463 N·m (yaw +15°), so the hold is at least that: HOLD 0.35 is that
