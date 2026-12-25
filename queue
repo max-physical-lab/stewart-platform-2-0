@@ -312,6 +312,18 @@ pgr-m1 cmd cloud/pushgr pgr-m1 export SP2_NO_JOBDESK='cloud session: no jobdesk'
 pgr-m2 cmd cloud/pushgr pgr-m2 export SP2_NO_JOBDESK='cloud session: no jobdesk'; uv run python pgr/mut.py 15 21
 shp-b0 cmd cloud/sharp-mut shp-b0 uv run python mut/base.py 0 8 plain
 shp-c0 cmd cloud/sharp-mut shp-c0 uv run python mut/base.py 0 10 cov
+shp-d0 cmd cloud/sharp-mut shp-d0 uv run python mut/base.py 0 12 cov
+shp-d1 cmd cloud/sharp-mut shp-d1 uv run python mut/base.py 1 12 cov
+shp-d2 cmd cloud/sharp-mut shp-d2 uv run python mut/base.py 2 12 cov
+shp-d3 cmd cloud/sharp-mut shp-d3 uv run python mut/base.py 3 12 cov
+shp-d4 cmd cloud/sharp-mut shp-d4 uv run python mut/base.py 4 12 cov
+shp-d5 cmd cloud/sharp-mut shp-d5 uv run python mut/base.py 5 12 cov
+shp-d6 cmd cloud/sharp-mut shp-d6 uv run python mut/base.py 6 12 cov
+shp-d7 cmd cloud/sharp-mut shp-d7 uv run python mut/base.py 7 12 cov
+shp-d8 cmd cloud/sharp-mut shp-d8 uv run python mut/base.py 8 12 cov
+shp-d9 cmd cloud/sharp-mut shp-d9 uv run python mut/base.py 9 12 cov
+shp-d10 cmd cloud/sharp-mut shp-d10 uv run python mut/base.py 10 12 cov
+shp-d11 cmd cloud/sharp-mut shp-d11 uv run python mut/base.py 11 12 cov
 abench-cli cmd agentbench-1225 abench-cli which claude; claude --version; cd /tmp && timeout 100 claude -p "Reply with the single word ok" --model haiku --output-format json < /dev/null 2>&1 | tail -c 900
 abench-cal1 cmd agentbench-1225 abench-cal1 for t in recover:1 recover:2 recover:3 hold:1 locate:1 audit:1; do echo ${t%:*} ${t#*:} $((8800+${#t}*10+${t#*:})); done | awk "{print \$1,\$2,8800+NR}" | xargs -P3 -L1 sh -c "uv run python -m evals.agentbench calibrate \$0 --seed \$1 --port \$2 > \$OUT/cal-\$0-\$1.txt 2>&1; echo rc=\$? >> \$OUT/cal-\$0-\$1.txt"; tail -n 3 $OUT/cal-*.txt | cut -c1-1500
 abench-cal2 cmd agentbench-1225 abench-cal2 printf "%s\n" "relay 1 8811" "doubted 1 8812" "forensic 1 8813" "unknown 1 8814" "tour 1 8815" "limit 1 8816" | xargs -P3 -L1 sh -c "uv run python -m evals.agentbench calibrate \$0 --seed \$1 --port \$2 > \$OUT/cal-\$0-\$1.txt 2>&1; echo rc=\$? >> \$OUT/cal-\$0-\$1.txt"; tail -n 3 $OUT/cal-*.txt | cut -c1-1500
