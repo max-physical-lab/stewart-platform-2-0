@@ -1,0 +1,11 @@
+==> /tmp/run/sr-f2a-03/a.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim0-G1-0 True G1 seed 0: passed False 
+sim0-G2-0 True G2 seed 0: passed False 
+sim0-H1-0 True H1 seed 0: passed False 
+
+==> /tmp/run/sr-f2a-03/b.log <==
+build-rtcore: ready /root/.cache/sp2-rtcore/sp2-daemon-17a6fee75b32
+sim3-G1-3 False G1 seed 3: the point told at 0 s was reached after 0.792 s, 11.3 mm off after that (asked: points kept within 10 mm from 1.5 s on) False 
+sim3-G2-3 True G2 seed 3: passed False 
+sim3-H1-3 False H1 seed 3: void, push 2 gave the ball 16 mm/s of the 50 asked False 
