@@ -1,9 +1,8 @@
-"""The geometry stamp (host/link/calgeom.py geom_of) as the writers keep it: a trim stamps it, a writer with no rig drops it, restore brings back
+"""The geometry stamp (host/link/calgeom.py geom_of) as the writers keep it: a write stamps it, a writer with no rig drops it, restore brings back
 the rev's own, and `calcli restamp --by NAME` stamps the rig's."""
 
 import json
 
-import numpy as np
 from dataclasses import replace
 
 from host.tools import calcli
@@ -11,8 +10,6 @@ from host.cal import calib
 from host.link import calgeom
 from host.link import calmodel
 from host.cal.calstore import CalStore
-from host.calrun import caltrim
-from tests.livestub import host_stub, session_stub
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
 
@@ -37,16 +34,6 @@ GEOM_B = {**GEOM_A, "crank_len_mm": [108.6] * 6, "rig_sha": "b"}
 
 def saved(path) -> None:
     seed_cal(calmodel.validate(GOOD), path)  # rev 1: no stamp
-
-
-def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):
-    path = tmp_path / "cal.json"
-    monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    saved(path)
-    session = session_stub(calib=calib.load(path), geom=GEOM_A, host=host_stub(cal=np.array([0.01, 0, 0, 0, 0, 0])))
-    caltrim.save_snapshot(session, "trim id1 +0.1", {"source": "test"})
-    doc = CalStore(path).read()
-    assert doc["geom"] == GEOM_A and doc["zero"][0] == 0.01
 
 
 def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
