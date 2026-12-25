@@ -123,6 +123,30 @@ def _polar(turn: np.ndarray, a: float, b: float) -> np.ndarray:
     return 1 / np.hypot(np.cos(turn) / a, np.sin(turn) / b)
 
 
+def _mid_radius(e: tuple[float, float, float, float, float], s: np.ndarray, ang: np.ndarray) -> np.ndarray:
+    """The radius at angle `ang` (from `e`'s center) where a ball swept by `s` over the exposure covers half:
+    the measure of the swept positions covering the point is 1/2. A sharp edge's gradient peaks there; a smeared
+    edge's gradient is a plateau whose midpoint it is, so it is where a centroid of that plateau falls."""
+    _, _, a, b, phi = e
+    c, sn = np.cos(phi), np.sin(phi)
+    wx, wy = np.cos(ang) * c + np.sin(ang) * sn, -np.cos(ang) * sn + np.sin(ang) * c  # the ray, in the ellipse's frame
+    sx, sy = s[0] * c + s[1] * sn, -s[0] * sn + s[1] * c  # the smear, likewise
+    A = (sx / a) ** 2 + (sy / b) ** 2
+    D = wx * sx / a**2 + wy * sy / b**2
+    E = (wx / a) ** 2 + (wy / b) ** 2
+    P = 4 * (D * D - A * E)  # (discriminant of At² + Bt + C ≤ 0 at radius r: 4A + P·r²)
+    lo, hi = np.zeros_like(E), 1.5 / np.sqrt(E)
+    for _ in range(12):  # (a tenth of a px on a ball-sized bracket)
+        r = 0.5 * (lo + hi)
+        sq = np.sqrt(np.maximum(4 * A + P * r * r, 0.0))
+        cov = np.clip(
+            np.minimum((2 * r * D + sq) / (2 * A), 0.5) - np.maximum((2 * r * D - sq) / (2 * A), -0.5), 0, None
+        )
+        lo = np.where(cov > 0.5, r, lo)
+        hi = np.where(cov > 0.5, hi, r)
+    return 0.5 * (lo + hi)
+
+
 def _ransac_circle(
     pts: np.ndarray, strength: np.ndarray, cx: float, cy: float, r0: float, unstretch: np.ndarray
 ) -> np.ndarray | None:
@@ -185,7 +209,8 @@ class Detector:
         spots=(),
         inside=None,
     ) -> Detection | None:
-        """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now) tracks instead of searching.
+        """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now; optional su, sv px: how far
+        it moves while the shutter is open, so a smeared ball is fitted as the swept outline it is) tracks instead of searching.
         `decoys` (k × 3: u, v, d px): things known not to be the ball (the plate's printed markers where the host believes
         the plate is): a candidate centered on one (within half its diameter) and of its size (within 30 %) is dropped,
         which a dark ball against a lit ceiling needs (a marker is as round and as dark as it). `spots` ((u, v, …) px): where the
@@ -194,7 +219,8 @@ class Detector:
         plate restriction, #1170); a track is not asked (the ball was already told)."""
         pols = ("bright", "dark") if self.spec.polarity == "either" else (self.spec.polarity,)
         if prior is not None:
-            det = self._refine(gray, prior[0] - 0.5, prior[1] - 0.5, prior[2], "track", self.spec.track_margin)
+            smear = np.asarray(prior[3:5], float) if len(prior) > 4 else None
+            det = self._refine(gray, prior[0] - 0.5, prior[1] - 0.5, prior[2], "track", self.spec.track_margin, smear)
             if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys, spots):
                 return det
         passes = pols if self.spec.d_min < HOUGH_D else pols[:1]  # (Hough seeds take either polarity at once)
@@ -294,7 +320,9 @@ class Detector:
         dx, dy = cx + 0.5 - self.c0[0], cy + 0.5 - self.c0[1]
         return float(np.hypot(self.f, np.hypot(dx, dy)) / self.f), float(np.arctan2(dy, dx))
 
-    def _refine(self, gray: np.ndarray, cx: float, cy: float, d0: float, mode: str, tol: float) -> Detection | None:
+    def _refine(
+        self, gray: np.ndarray, cx: float, cy: float, d0: float, mode: str, tol: float, smear: np.ndarray | None = None
+    ) -> Detection | None:
         sp = self.spec
         H, W = gray.shape
         r0 = d0 / 2
@@ -309,7 +337,7 @@ class Detector:
         best = None
         strong = max(4 * sig, sp.min_contrast / 8)  # gray levels per px
         for floor in (strong, FAINT_SIGMAS * sig) if mode == "track" else (strong,):
-            det = self._outline(grad, (x0, y0), (cx, cy), d0, sig, floor, mode, tol, gray.shape)
+            det = self._outline(grad, (x0, y0), (cx, cy), d0, sig, floor, mode, tol, gray.shape, smear)
             if det is not None and (best is None or det.conf > best.conf):
                 best = det
             if best is not None and best.conf >= sp.min_conf:
@@ -327,19 +355,26 @@ class Detector:
         mode: str,
         tol: float,
         shape: tuple[int, ...],
+        smear: np.ndarray | None = None,
     ) -> Detection | None:
-        """The sphere's outline among the edges over `floor` (grad: the patch at `origin` of a frame of `shape`), around `seed` of diameter `d0`."""
+        """The sphere's outline among the edges over `floor` (grad: the patch at `origin` of a frame of `shape`), around `seed` of diameter `d0`.
+        `smear` (px, how far the ball moves over the exposure; None or under 2 px: read as today): the edge on each ray is
+        the plateau's centroid, and the fitted outline is the swept ball's, so its middle is the one answer."""
         sp = self.spec
         H, W = shape
         (x0, y0), (cx, cy) = origin, seed
         r0 = d0 / 2
+        swept = smear is not None and float(np.hypot(*smear)) >= 2.0
         first = self._first_fit(grad, cx - x0, cy - y0, r0, floor, self._shape(cx, cy))
         if first is None:
             return None
         ex, ey, a, b, phi = first  # once more, close around the ellipse found
         rad = _polar(self._ang - phi, a, b).astype(np.float32)
+        pad = (
+            min(0.55, max(0.12, float(np.hypot(*smear)) / (2 * b) + 0.08)) if swept else 0.12
+        )  # (hold the whole smear)
         pts, strength = self._edges(
-            grad, ex, ey, rad, (0.88, 1.12), 0.07, floor * 0.6, 1
+            grad, ex, ey, rad, (1 - pad, 1 + pad), 0.07, floor * 0.6, 1, swept
         )  # (a narrow window: fainter counts)
         pts, strength = pts[:, 0], strength[:, 0]
         ok = (
@@ -355,6 +390,15 @@ class Detector:
         if fit is None or keep.sum() < max(8, sp.rays // 3):
             return None
         on = pts[ok][keep]
+        if swept:
+            assert smear is not None
+            base = pts[ok]  # (move each plateau centroid from the swept outline onto the ellipse it came from)
+            ang = np.arctan2(base[:, 1] - fit[1], base[:, 0] - fit[0])
+            shift = _polar(ang - fit[4], fit[2], fit[3]) - _mid_radius(fit, smear, ang)
+            moved = base + shift[:, None] * np.column_stack([np.cos(ang), np.sin(ang)])
+            fitted, kept = ellipse.robust(moved, iters=2)
+            if fitted is not None and kept.sum() >= max(8, sp.rays // 3):
+                fit, keep, on = fitted, kept, moved[kept]
         at = (fit[0] + x0, fit[1] + y0, fit[2] + sp.edge_bias, fit[3] + sp.edge_bias, fit[4])  # in the frame
         if not self._spheres_outline(at, on + (x0, y0), d0, tol):
             return None
@@ -447,11 +491,13 @@ class Detector:
         width: float,
         floor: float,
         best: int,
+        centroid: bool = False,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Per ray, the `best` likeliest places of the outline's edge within `span` × rad (rays,) of (cx, cy): (points,
         rays × best × 2; strength, rays × best, NaN where there is none). Either sign of step, along the ray, and not the halo
         of a stronger edge; strong enough is strong enough (a background edge is not preferred for being brighter),
-        then the nearer to rad the better (`width`: a fraction of it)."""
+        then the nearer to rad the better (`width`: a fraction of it). `centroid` (a smeared ball): the place is the
+        centroid of the gradient's plateau about the peak, not the peak: on a plateau the peak is anywhere along it."""
         u = np.linspace(*span, int(np.ceil((span[1] - span[0]) * float(rad.max()) / 0.5)) + 2, dtype=np.float32)
         radial, size = self._radial(grad, cx, cy, rad[:, None] * u)
         s = np.abs(radial)
@@ -462,6 +508,7 @@ class Detector:
         edge = (mid >= s[:, :-2]) & (mid > s[:, 2:]) & (mid >= ALIGN * size[:, 1:-1]) & (mid > floor) & ~halo[:, 1:-1]
         score = np.where(edge, np.minimum(mid / (4 * floor), 1) * np.exp(-0.5 * ((u[1:-1] - 1) / width) ** 2), 0)
         rows = np.arange(len(rad))
+        rsamp = rad[:, None] * u[None, :] if centroid else None
         pts = np.empty((len(rad), best, 2))
         strength = np.full((len(rad), best), np.nan)
         for k in range(best):
@@ -471,6 +518,15 @@ class Detector:
             den = a - 2 * b + c
             off = np.where(den < -1e-9, 0.5 * (a - c) / np.where(den < -1e-9, den, -1), 0.0)
             r = rad * (u[j] + np.clip(off, -1, 1) * (u[1] - u[0]))
+            if centroid:
+                b = s[rows, j]
+                w = np.maximum(s - 0.5 * b[:, None], 0)
+                idx = np.arange(s.shape[1])[None, :]
+                left = np.where((w <= 0) & (idx <= j[:, None]), idx, -1).max(1)
+                right = np.where((w <= 0) & (idx >= j[:, None]), idx, s.shape[1]).min(1)
+                w = np.where((idx > left[:, None]) & (idx < right[:, None]), w, 0)
+                cen = (rsamp * w).sum(1) / np.maximum(w.sum(1), 1e-12)
+                r = np.where(found & (w.sum(1) > 0), cen, r)
             pts[:, k] = np.column_stack([cx + r * self._cos, cy + r * self._sin])
             strength[found, k] = b[found]
             score[rows, j - 1] = 0  # (a local maximum: the next one is another edge)

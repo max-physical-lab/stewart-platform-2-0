@@ -172,4 +172,6 @@ def sensor(
     src = open_source(spec, clock, **o)
     o = {**DEFAULTS, **o}
     det = Detector(_spec(o), cam.f, (cam.cx, cam.cy))
-    return VisionSensor(src, cam, det, clock=clock, stamp_lag=o["stamp_lag"], decoys=decoys)
+    return VisionSensor(
+        src, cam, det, clock=clock, stamp_lag=o["stamp_lag"], decoys=decoys, exposure_s=(o["exposure_ms"] or 0.0) / 1000
+    )

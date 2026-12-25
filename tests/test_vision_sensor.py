@@ -517,6 +517,47 @@ def test_the_camera_option_is_validated_at_start_up():
     assert (o["width"], o["height"], o["exposure_ms"], o["fps"], o["fourcc"]) == (640, 480, 1.5, 120.0, "MJPG")
 
 
+def test_a_fast_ball_is_read_in_the_middle_of_its_smear_once_its_speed_is_known(cam):
+    """#2063 through the sensor: at 120 fps a ball smeared 16 px by a 4 ms exposure is searched, then tracked;
+    from the third frame the sensor tells the detector the smear its last two places imply, and the place is
+    the middle of the smear, not either side of it."""
+    from vision.detect import Detector, DetectorSpec
+
+    radius, expo, rate = 33.5, 0.004, 120.0
+    R, x = synth.level_plate(cam)
+    ball0 = x + np.array([-70.0, 50.0, cam.plate_top + radius])
+    px0, d0 = synth.truth(cam, R, ball0, radius)
+    toward = np.array([cam.cx, cam.cy]) - px0
+    axis = toward / np.hypot(*toward)
+    dirw = cam.right * axis[0] - cam.up * axis[1]  # (image v down is -up)
+    v = dirw * (16.0 / expo / (d0 / (2 * radius)))
+    im = synth.Imaging(
+        markers=False,
+        glare=False,
+        ball_albedo=0.6,
+        ambient=0.95,
+        read_noise=1.6,
+        shot_gain=0.0,
+        sharpen=1.05,
+        exposure=expo,
+    )
+    grabs, truth = [], []
+    for k in range(6):
+        ball = ball0 + v * (k / rate)
+        px, _ = synth.truth(cam, R, ball, radius)
+        truth.append(px)
+        grabs.append(
+            Grab(synth.render(cam, R, x, ball, radius, im, np.random.default_rng(k), velocity=v), 1 + k / rate, None, k)
+        )
+    det = Detector(DetectorSpec(**cli.ball_gate(cam, radius)), cam.f, (cam.cx, cam.cy))
+    s = VisionSensor(ListSource(grabs), cam, det, exposure_s=expo)
+    frames = drain(s, 6)
+    s.stop()
+    assert len(frames) == 6
+    for f, px in zip(frames[3:], truth[3:], strict=True):
+        assert f.px is not None and np.hypot(*(f.px - px)) < 0.75, (f.px, px)
+
+
 def test_threads_do_not_outlive_their_sensor(cam, clip):
     before = threading.active_count()
     s = VisionSensor(
