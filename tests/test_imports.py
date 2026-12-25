@@ -49,9 +49,6 @@ NOT_PACKAGES = (
     "docs",
     "conftest.py",
 )  # tracked .py files outside PACKAGES: pytest's own (tests/; the root conftest.py, which carries the jobdesk gate and pytest loads from the checkout root, is no package module); tools/ and design/ scripts run by path; docs/process/*.raw/ keeps the script that made a raw record, run by path; firmware/g474/extra.py is a PlatformIO SCons script (needs its Import)
-RECORDS = (
-    "bench/results",
-)  # a dated record directory keeps the script that made it, run by path (a hyphenated date is no module name), as docs/process/*.raw/ does
 
 
 def _walk_failed(name: str) -> None:
@@ -101,7 +98,7 @@ def test_every_tracked_module_is_walked() -> None:
     )
     missed = []
     for f in files:
-        if f.parts[0] in NOT_PACKAGES or any(f.as_posix().startswith(r + "/") for r in RECORDS):
+        if f.parts[0] in NOT_PACKAGES:
             continue
         parts = f.with_suffix("").parts
         name = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
