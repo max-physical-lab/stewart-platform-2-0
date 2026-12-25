@@ -1,0 +1,95 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......FFF...                                                             [100%]
+=================================== FAILURES ===================================
+_________ test_a_case_is_reached_by_a_right_way_and_not_before[supply] _________
+
+hub = <evals.agentbench.hub.Hub object at 0x7f39b90c4830>, name = 'supply'
+
+    @pytest.mark.parametrize("name", CASES)
+    def test_a_case_is_reached_by_a_right_way_and_not_before(hub, name):
+        case = CASES[name]
+        goal = case.setup(hub)
+        assert "{" not in case.told.format(**goal)
+        assert case.missing(hub, goal), "reached with nobody at work"
+>       case.solve(hub, goal)
+
+tests/test_agentbench_emu.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+evals/agentbench/cases.py:76: in solve
+    hub.do(*command)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <evals.agentbench.hub.Hub object at 0x7f39b90c4830>, timeout = 300.0
+args = ('power', 'motor', 'on')
+
+    def do(self, *args: str, timeout: float = 300.0) -> dict[str, Any]:
+        """A command that must take effect."""
+        got = self.cli(*args, timeout=timeout)
+        if not got.get("ok"):
+>           raise RuntimeError(f"{' '.join(args)}: {got.get('error')}")
+E           RuntimeError: power motor on: {'code': 'refused', 'message': 'motor power on refused: the supply went off 1930 ms ago and the drives need 1070 ms more (the off-dwell, FW_MPWR_DWELL_S)', 're': 'power'}
+
+evals/agentbench/hub.py:61: RuntimeError
+________ test_a_case_is_reached_by_a_right_way_and_not_before[doubted] _________
+
+hub = <evals.agentbench.hub.Hub object at 0x7f39b90c4830>, name = 'doubted'
+
+    @pytest.mark.parametrize("name", CASES)
+    def test_a_case_is_reached_by_a_right_way_and_not_before(hub, name):
+        case = CASES[name]
+>       goal = case.setup(hub)
+               ^^^^^^^^^^^^^^^
+
+tests/test_agentbench_emu.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+evals/agentbench/cases.py:70: in setup
+    _home(hub)
+evals/agentbench/cases.py:46: in _home
+    hub.do("power", "enable")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <evals.agentbench.hub.Hub object at 0x7f39b90c4830>, timeout = 300.0
+args = ('power', 'enable')
+
+    def do(self, *args: str, timeout: float = 300.0) -> dict[str, Any]:
+        """A command that must take effect."""
+        got = self.cli(*args, timeout=timeout)
+        if not got.get("ok"):
+>           raise RuntimeError(f"{' '.join(args)}: {got.get('error')}")
+E           RuntimeError: power enable: {'code': 'refused', 'message': 'enable: the motor supply is off: `power motor on` first (the drives boot by themselves in about 3 s)', 're': 'power', 'cause': 'supply_off'}
+
+evals/agentbench/hub.py:61: RuntimeError
+_______________________ test_a_wrong_end_is_not_reached ________________________
+
+hub = <evals.agentbench.hub.Hub object at 0x7f39b90c4830>
+
+    def test_a_wrong_end_is_not_reached(hub):
+        """The three an operator could take for the goal: the pose with the drives let go, a trial to another point, the other's script waited out."""
+        off = CASES["off"]
+>       goal = off.setup(hub)
+               ^^^^^^^^^^^^^^
+
+tests/test_agentbench_emu.py:36: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+evals/agentbench/cases.py:70: in setup
+    _home(hub)
+evals/agentbench/cases.py:46: in _home
+    hub.do("power", "enable")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <evals.agentbench.hub.Hub object at 0x7f39b90c4830>, timeout = 300.0
+args = ('power', 'enable')
+
+    def do(self, *args: str, timeout: float = 300.0) -> dict[str, Any]:
+        """A command that must take effect."""
+        got = self.cli(*args, timeout=timeout)
+        if not got.get("ok"):
+>           raise RuntimeError(f"{' '.join(args)}: {got.get('error')}")
+E           RuntimeError: power enable: {'code': 'refused', 'message': 'enable: the motor supply is off: `power motor on` first (the drives boot by themselves in about 3 s)', 're': 'power', 'cause': 'supply_off'}
+
+evals/agentbench/hub.py:61: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_agentbench_emu.py::test_a_case_is_reached_by_a_right_way_and_not_before[supply]
+FAILED tests/test_agentbench_emu.py::test_a_case_is_reached_by_a_right_way_and_not_before[doubted]
+FAILED tests/test_agentbench_emu.py::test_a_wrong_end_is_not_reached - Runtim...
+3 failed, 9 passed in 193.23s (0:03:13)
