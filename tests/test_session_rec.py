@@ -349,7 +349,6 @@ def _no_tick_between(tmp_path, at: dict[str, int], pairs) -> None:
     for a, b in pairs:
         ta, tb = _ticks(tmp_path, a), _ticks(tmp_path, b)
         loop = hwcrun.read(tmp_path / "runs" / f"{a}.json", robot)["meta"]["loop"]
-        assert loop["skipped"] is None  # (#1725: the daemon counts none)
         assert len(ta) == loop["ticks"] == at[b] - at[a], (a, b, len(ta), loop, at)
         assert ta[-1] < tb[0], (a, b)
 

@@ -1,4 +1,4 @@
-"""`ServedMachine` adapter backed by `sp2-daemon` over Unix domain socket IPC."""
+"""The machine a hub serves (the G474, or the emulator behind its pipe), through `sp2-daemon` over Unix domain socket IPC."""
 
 from __future__ import annotations
 
@@ -505,9 +505,6 @@ class RtMachine:
             "telem_dropped": self.daemon_telem_dropped,
             "tube_overflow": self.daemon_tube_overflow,
         }
-
-    def holds(self, cfg: int) -> bool:
-        return self.lost is None and cfg == self.expect
 
     def hear(self, meter: Any) -> None:
         """The ESP's lines into `meter` from here on. The hub asks for the IMU's ranges once itself: the daemon asks as it connects to the board
