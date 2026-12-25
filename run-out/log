@@ -1,0 +1,9 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+caught   | the Stop is asked after the Work | 1 | test_certify_watch.py::test_work_is_refused_for_what_ended_it_first_and_for_a_stop_whenever_one_came
+caught   | the keeper's `park --after 0` is ended with its hold | 4 | test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none, test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[none, test_queued_lease.py::test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and_not_under_anothers[another's-mode
+caught   | the recalibration hears a Stop only (#1952) | 2 | test_recalibrate.py::test_what_ends_it_mid_move_ends_it_where_the_machine_stands[cancel], test_recalibrate.py::test_what_ends_it_mid_move_ends_it_where_the_machine_stands[its
+caught   | a command's Work cannot be ended before its start is under way (#1965) | 16 | test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_idles-superseded, test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-certified-_hold_ran_out-the, test_real_stop_epoch.py::test_what_ends_a_start_before_its_install_installs_nothing[script-not
+caught   | a stream's re-target does not ask | 1 | test_real_stop_modes.py::test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_stream_runs
+caught   | another page's free command ends the driver's work | 1 | test_queued_lease.py::test_a_free_command_in_the_queue_runs_for_a_page_that_never_led
+caught   | a hold does not look at whose end it is (the race of a late park) | 1 | test_real_move.py::test_a_stop_or_a_move_that_comes_while_a_park_judges_its_end_is_not_ended_by_it[a
+SURVIVED | the end of a trial's move names no move | 0 | 
