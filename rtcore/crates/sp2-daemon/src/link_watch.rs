@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use crate::event_tx::EventTx;
 use crate::link_clock::LinkTime;
 
-use crate::os_rt::elapsed_s;
+use crate::os_rt::{HubClass, elapsed_s};
 use crate::process_usage::{Counters, Meter, Usage};
 use crate::protocol::IpcEvent;
 use crate::reader_history::{Event, Phase, Stream};
@@ -213,6 +213,7 @@ impl Watch {
 /// monotone time as every other reader of the file. Its first read, which may wait for the file's lock, is on the watch's thread, not
 /// the caller's.
 pub fn spawn(
+    hub: HubClass,
     origin: Instant,
     mut link: LinkTime,
     mut stream: Stream,
@@ -222,42 +223,40 @@ pub fn spawn(
 ) -> io::Result<JoinHandle<()>> {
     let meter = Meter::default();
     let mut watch = Watch::started(elapsed_s(origin), meter.read());
-    thread::Builder::new()
-        .name("link-watch".to_string())
-        .spawn(move || {
-            let mut target_watch = Watch::started(link.tick_s(), meter.read());
-            let mut gap = RunGap {
-                last: elapsed_s(origin),
-                usage: meter.read(),
-            };
-            let mut batch = Vec::new();
-            while !shutdown.load(Ordering::Relaxed) {
-                let (wall, link_now) = (elapsed_s(origin), link.tick_s());
-                let usage = meter.read();
-                if let Some((ms, c)) = gap.look(wall, usage) {
-                    let _ = events.push(IpcEvent::ProcessStall {
-                        ms,
-                        majflt: c.majflt,
-                        csw: c.csw,
-                        core_wait_ms: c.core_wait_ms,
-                    });
-                }
-                let phase = stream.phase();
-                for (watch, history, thread, now) in [
-                    (&mut watch, &mut stream, report::READER, wall),
-                    (&mut target_watch, &mut target, report::TARGET, link_now),
-                ] {
-                    batch.clear();
-                    history.drain_into(&mut batch);
-                    // The events drained all lie before a hole, if there is one: it follows the last of them.
-                    let hole = history.take_overflowed();
-                    for report in watch.look(now, &batch, phase, usage, hole) {
-                        let _ = events.push(report.event(thread));
-                    }
-                }
-                thread::sleep(PERIOD);
+    hub.spawn("link-watch", move || {
+        let mut target_watch = Watch::started(link.tick_s(), meter.read());
+        let mut gap = RunGap {
+            last: elapsed_s(origin),
+            usage: meter.read(),
+        };
+        let mut batch = Vec::new();
+        while !shutdown.load(Ordering::Relaxed) {
+            let (wall, link_now) = (elapsed_s(origin), link.tick_s());
+            let usage = meter.read();
+            if let Some((ms, c)) = gap.look(wall, usage) {
+                let _ = events.push(IpcEvent::ProcessStall {
+                    ms,
+                    majflt: c.majflt,
+                    csw: c.csw,
+                    core_wait_ms: c.core_wait_ms,
+                });
             }
-        })
+            let phase = stream.phase();
+            for (watch, history, thread, now) in [
+                (&mut watch, &mut stream, report::READER, wall),
+                (&mut target_watch, &mut target, report::TARGET, link_now),
+            ] {
+                batch.clear();
+                history.drain_into(&mut batch);
+                // The events drained all lie before a hole, if there is one: it follows the last of them.
+                let hole = history.take_overflowed();
+                for report in watch.look(now, &batch, phase, usage, hole) {
+                    let _ = events.push(report.event(thread));
+                }
+            }
+            thread::sleep(PERIOD);
+        }
+    })
 }
 
 #[cfg(test)]
