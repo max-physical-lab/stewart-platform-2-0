@@ -1,0 +1,1177 @@
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-04gt5qbe --boo
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/clock.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/clockfile.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/currents.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/eventlog.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/fwcfg.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/linkvocab.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/policyhooks.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/rate.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/refused.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/base/rigdata.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/boardfit.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/boardstore.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/bringup_steps.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/calfile.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/calhist.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/calrules.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/calstore.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/geomstore.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/heldmarker.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/imucal.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/imudyn.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/cal/imuid.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/clock/latency.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/clock/model.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/clock/registry.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/applib.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/board.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/cmachine.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/drivelink.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/geomread.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/lib.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/plants.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/record.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/emu/world.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/jsonlog.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/calmodel.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/usb.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wire.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wireamb.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wirediag.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wirefan.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wireframe.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wirehealth.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wirelight.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wiremotion.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/link/wirempwr.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/machine/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/machine/balllag.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/machine/machine.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/machine/motorsupply.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/machine/silence.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/machine/timing.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/rules/applied.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/rules/dynamics.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/rules/level.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/rules/plan.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/rules/planning.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/rules/scriptmath.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/rules/zeros.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/safety/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/safety/accel.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/safety/admission.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/safety/continuity.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/safety/lastpose.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/safety/powerrules.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/sense/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/sense/board.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/sense/campose.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/sense/geometry.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/sense/imumount.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/sense/lens.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/sense/marker.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/__init__.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/balllag.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/ballplay.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/basicmodes.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/delivery.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/heard.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/host.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/modectx.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/modes.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/runner.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/siminproc.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/simtrial.py
+tests/test_balance_score_emu.py::test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_again	read	host/session/switch.py
+tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_opens.py
+tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature -j 2
+tests/test_cloudgreen.py::test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen ask
+tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen status
+tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen work feature --again /tmp/pytest-of-root/pytest-5/popen-gw2/test_a_commit_that_was_red_by_0
+tests/test_cloudgreen.py::test_a_commit_that_was_red_by_chance_can_be_asked_again	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_long.py
+tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature --shard 1/2
+tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature --shard 2/2
+tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_divided_file_is_green_only_when_all_its_tests_ran_on_the_commit	proc	git push -q origin HEAD:refs/heads/cloud/gate
+tests/test_cloudgreen.py::test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c import sys from source import cloudgreen, cloudwork cloudwork.WAITS = (0, 0) sys.exit(cloudgreen.main(sys.arg
+tests/test_cloudgreen.py::test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen ask
+tests/test_cloudgreen.py::test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen status
+tests/test_cloudgreen.py::test_a_fetch_that_lost_to_another_one_is_tried_again_and_an_origin_that_stays_away_is_said_in_a_line	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen ask
+tests/test_cloudgreen.py::test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen work feature --again /tmp/pytest-of-root/pytest-5/popen-gw2/test_a_gone_branchs_verdicts_a0
+tests/test_cloudgreen.py::test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_gone_branchs_verdicts_are_removed_and_its_seconds_kept	proc	git push -q origin --delete feature
+tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen note feature tests/test_a.py tests/test_b.py
+tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen note feature tests/test_b.py
+tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen note old tests/test_a.py
+tests/test_cloudgreen.py::test_a_later_ships_verdict_replaces_the_kept_one_and_a_gone_branchs_is_dropped	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_red_run_voids_the_green_ones_before_it_on_any_commit	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_a_red_run_voids_the_green_ones_before_it_on_any_commit	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen note feature tests/test_b.py
+tests/test_cloudgreen.py::test_a_red_run_voids_the_green_ones_before_it_on_any_commit	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature
+tests/test_cloudgreen.py::test_a_red_run_voids_the_green_ones_before_it_on_any_commit	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_test_the_cloud_skips_does_not_run_here_again_once_ship_ran_it	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_a_test_the_cloud_skips_does_not_run_here_again_once_ship_ran_it	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen note feature tests/test_part.py
+tests/test_cloudgreen.py::test_a_test_the_cloud_skips_does_not_run_here_again_once_ship_ran_it	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature
+tests/test_cloudgreen.py::test_a_test_the_cloud_skips_does_not_run_here_again_once_ship_ran_it	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_verdict_of_an_older_version_is_not_counted_and_said	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_a_verdict_of_an_older_version_is_not_counted_and_said	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_a_verdict_that_names_another_commit_is_refused	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_a_verdict_that_names_another_commit_is_refused	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature -j 2
+tests/test_cloudgreen.py::test_a_verdict_that_names_another_commit_is_refused	proc	git push -q --force origin HEAD:refs/heads/cloud/green-feature-db1534f41-1of1
+tests/test_cloudgreen.py::test_a_verdict_that_names_another_commit_is_refused	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_after_a_rebase_only_what_main_changed_runs_again	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_after_a_rebase_only_what_main_changed_runs_again	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature -j 2
+tests/test_cloudgreen.py::test_after_a_rebase_only_what_main_changed_runs_again	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_after_a_rebase_only_what_main_changed_runs_again	proc	git push -q origin main
+tests/test_cloudgreen.py::test_ask_pushes_rewritten_commits_but_not_over_someone_elses	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen ask
+tests/test_cloudgreen.py::test_ask_pushes_rewritten_commits_but_not_over_someone_elses	proc	git commit -q --amend -m feature, said otherwise
+tests/test_cloudgreen.py::test_ask_pushes_rewritten_commits_but_not_over_someone_elses	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_ask_pushes_rewritten_commits_but_not_over_someone_elses	proc	git push -q origin HEAD:feature
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen ask
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen ask --machines 2
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen lint feature
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen status
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen work feature --again /tmp/pytest-of-root/pytest-5/popen-gw2/test_ask_work_status_left0/m1.a
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen work feature --again /tmp/pytest-of-root/pytest-5/popen-gw2/test_ask_work_status_left0/m2.a
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_ask_work_status_left	proc	git push -q origin HEAD:refs/heads/cloud/gate
+tests/test_cloudgreen.py::test_only_what_the_session_vouches_for_is_taken_off_the_gate	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_only_what_the_session_vouches_for_is_taken_off_the_gate	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature -j 2
+tests/test_cloudgreen.py::test_only_what_the_session_vouches_for_is_taken_off_the_gate	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen ask
+tests/test_cloudgreen.py::test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/alone.test.mjs tests/doc.test.mjs tests/named.test.mjs tests/helped.test
+tests/test_cloudgreen.py::test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen work feature --again /tmp/pytest-of-root/pytest-5/popen-gw2/test_page_tests_are_judged_too0
+tests/test_cloudgreen.py::test_page_tests_are_judged_too_and_run_again_when_what_they_read_changes	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_the_push_gate_speaks_for_the_derived_files_of_the_tree_it_ran_on_only	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen lint feature --tree
+tests/test_cloudgreen.py::test_the_push_gate_speaks_for_the_derived_files_of_the_tree_it_ran_on_only	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature --shard lint
+tests/test_cloudgreen.py::test_the_push_gate_speaks_for_the_derived_files_of_the_tree_it_ran_on_only	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_the_push_gate_speaks_for_the_derived_files_of_the_tree_it_ran_on_only	proc	git push -q origin main
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen lint feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature --shard lint
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	git commit -q --amend -m feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	git commit -q --amend -m feature, said otherwise
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	git commit -qa --amend -m feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_the_push_gates_verdict_holds_for_the_same_commits_on_a_newer_main_only	proc	git push -q origin main
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen lint feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature --shard lint
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	git commit -q --allow-empty -m only words
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	git commit-tree 11addfa59ee2626815b85c05de30860f261005e0 -p 22247a982e0dd89649d4eb8509d0bebf90e59bf9 -m feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	git commit-tree 11addfa59ee2626815b85c05de30860f261005e0 -p 687193c09b2519eb79bd0bb932098d8fb999b9b5 -m only words
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	git commit-tree origin/main^{tree} -p origin/main -m feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	git commit-tree origin/main^{tree} -p origin/main -m only words
+tests/test_cloudgreen.py::test_the_push_gates_verdict_is_about_every_commit_of_the_branch_and_its_own_patch	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen lint feature
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen run feature --shard lint
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	git commit --amend -q -m changed
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	git commit -q --allow-empty -m another
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	git commit -q --allow-empty -m never judged
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	git commit -q --allow-empty -m one more
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	git push -q --force origin HEAD:main
+tests/test_cloudgreen.py::test_the_push_gates_verdict_on_a_stacked_branch_holds_once_the_lower_one_has_landed_as_it_was	proc	git push -q -u origin main
+tests/test_cloudgreen.py::test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen left feature tests/test_a.py tests/test_b.py tests/test_part.py tests/test_red.py
+tests/test_cloudgreen.py::test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m source.cloudgreen note feature tests/test_a.py tests/test_b.py
+tests/test_cloudgreen.py::test_what_the_gate_ran_green_is_kept_for_the_next_ship_until_a_change_reaches_it	proc	git push -q -u origin main
+tests/test_espaux.py::test_the_emulated_esp_answers_through_the_whole_path	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-0n6gz5h4 --pow
+tests/test_espaux.py::test_the_emulated_esp_answers_through_the_whole_path	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_espaux.py::test_the_emulated_esp_answers_through_the_whole_path	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-6j2g8v8w --pow
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-9mdgsg99 --pow
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-hoziefv6 --pow
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-u1n6_eg2 --pow
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/clock.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/clockfile.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/currents.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/eventlog.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/fwcfg.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/linkvocab.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/policyhooks.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/rate.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/refused.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/base/rigdata.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/boardfit.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/boardstore.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/bringup_steps.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/calfile.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/calhist.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/calrules.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/calstore.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/geomstore.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/heldmarker.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/imucal.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/imudyn.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/cal/imuid.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/clock/latency.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/clock/model.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/clock/registry.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/applib.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/board.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/cmachine.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/drivelink.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/geomread.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/lib.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/plants.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/record.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/emu/world.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/jsonlog.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/calmodel.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/usb.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wire.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wireamb.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wirediag.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wirefan.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wireframe.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wirehealth.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wirelight.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wiremotion.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/link/wirempwr.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/machine/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/machine/balllag.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/machine/machine.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/machine/motorsupply.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/machine/silence.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/machine/timing.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/rules/applied.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/rules/dynamics.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/rules/level.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/rules/plan.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/rules/planning.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/rules/scriptmath.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/rules/zeros.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/safety/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/safety/accel.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/safety/admission.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/safety/continuity.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/safety/lastpose.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/safety/powerrules.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/sense/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/sense/board.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/sense/campose.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/sense/geometry.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/sense/imumount.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/sense/lens.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/sense/marker.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/__init__.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/balllag.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/ballplay.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/basicmodes.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/delivery.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/heard.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/host.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/modectx.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/modes.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/runner.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/siminproc.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/simtrial.py
+tests/test_fault_pairs_emu.py::test_two_faults_at_once_leave_a_way_back	read	host/session/switch.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-_4rsva5t --boo
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/clock.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/clockfile.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/currents.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/eventlog.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/fwcfg.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/linkvocab.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/policyhooks.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/rate.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/refused.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/base/rigdata.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/boardfit.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/boardstore.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/bringup_steps.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/calfile.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/calhist.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/calrules.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/calstore.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/geomstore.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/heldmarker.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/imucal.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/imudyn.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/cal/imuid.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/clock/latency.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/clock/model.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/clock/registry.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/applib.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/board.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/cmachine.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/drivelink.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/geomread.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/lib.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/plants.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/record.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/emu/world.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/jsonlog.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/calmodel.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/usb.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wire.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wireamb.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wirediag.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wirefan.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wireframe.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wirehealth.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wirelight.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wiremotion.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/link/wirempwr.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/machine/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/machine/balllag.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/machine/machine.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/machine/motorsupply.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/machine/silence.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/machine/timing.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/rules/applied.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/rules/dynamics.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/rules/level.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/rules/plan.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/rules/planning.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/rules/scriptmath.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/rules/zeros.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/safety/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/safety/accel.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/safety/admission.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/safety/continuity.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/safety/lastpose.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/safety/powerrules.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/sense/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/sense/board.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/sense/campose.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/sense/geometry.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/sense/imumount.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/sense/lens.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/sense/marker.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/__init__.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/balllag.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/ballplay.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/basicmodes.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/delivery.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/heard.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/host.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/modectx.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/modes.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/runner.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/siminproc.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/simtrial.py
+tests/test_queued_lease.py::test_emu_a_mode_idle_whose_page_left_stops_the_go_it_was_sent_to_stop	read	host/session/switch.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-5lrwrag6 --boo
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/clock.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/clockfile.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/currents.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/eventlog.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/fwcfg.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/linkvocab.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/policyhooks.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/rate.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/refused.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/base/rigdata.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/boardfit.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/boardstore.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/bringup_steps.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/calfile.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/calhist.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/calrules.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/calstore.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/geomstore.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/heldmarker.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/imucal.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/imudyn.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/cal/imuid.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/clock/latency.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/clock/model.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/clock/registry.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/applib.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/board.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/cmachine.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/drivelink.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/geomread.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/lib.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/plants.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/record.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/emu/world.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/jsonlog.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/calmodel.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/usb.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wire.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wireamb.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wirediag.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wirefan.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wireframe.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wirehealth.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wirelight.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wiremotion.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/link/wirempwr.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/machine/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/machine/balllag.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/machine/machine.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/machine/motorsupply.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/machine/silence.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/machine/timing.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/rules/applied.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/rules/dynamics.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/rules/level.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/rules/plan.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/rules/planning.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/rules/scriptmath.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/rules/zeros.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/safety/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/safety/accel.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/safety/admission.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/safety/continuity.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/safety/lastpose.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/safety/powerrules.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/sense/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/sense/board.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/sense/campose.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/sense/geometry.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/sense/imumount.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/sense/lens.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/sense/marker.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/__init__.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/balllag.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/ballplay.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/basicmodes.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/delivery.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/heard.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/host.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/modectx.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/modes.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/runner.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/siminproc.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/simtrial.py
+tests/test_queued_lease.py::test_emu_a_stop_from_anyone_goes_at_once_and_a_release_goes_with_its_page_gone	read	host/session/switch.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-yiriupst --boo
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/clock.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/clockfile.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/currents.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/eventlog.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/fwcfg.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/linkvocab.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/policyhooks.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/rate.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/refused.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/base/rigdata.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/boardfit.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/boardstore.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/bringup_steps.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/calfile.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/calhist.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/calrules.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/calstore.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/geomstore.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/heldmarker.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/imucal.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/imudyn.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/cal/imuid.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/clock/latency.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/clock/model.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/clock/registry.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/applib.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/board.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/cmachine.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/drivelink.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/geomread.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/lib.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/plants.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/record.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/emu/world.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/jsonlog.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/calmodel.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/usb.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wire.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wireamb.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wirediag.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wirefan.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wireframe.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wirehealth.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wirelight.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wiremotion.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/link/wirempwr.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/machine/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/machine/balllag.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/machine/machine.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/machine/motorsupply.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/machine/silence.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/machine/timing.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/rules/applied.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/rules/dynamics.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/rules/level.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/rules/plan.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/rules/planning.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/rules/scriptmath.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/rules/zeros.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/safety/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/safety/accel.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/safety/admission.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/safety/continuity.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/safety/lastpose.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/safety/powerrules.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/sense/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/sense/board.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/sense/campose.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/sense/geometry.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/sense/imumount.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/sense/lens.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/sense/marker.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/balllag.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/ballplay.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/basicmodes.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/delivery.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/heard.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/host.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/modectx.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/modes.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/runner.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/siminproc.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/simtrial.py
+tests/test_queued_lease.py::test_emu_an_enable_is_refused_to_its_page_once_another_client_took_over	read	host/session/switch.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-liefykrw --boo
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/clock.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/clockfile.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/currents.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/eventlog.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/fwcfg.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/linkvocab.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/policyhooks.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/rate.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/refused.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/base/rigdata.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/boardfit.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/boardstore.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/bringup_steps.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/calfile.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/calhist.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/calrules.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/calstore.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/geomstore.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/heldmarker.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/imucal.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/imudyn.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/cal/imuid.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/clock/latency.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/clock/model.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/clock/registry.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/applib.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/board.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/cmachine.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/drivelink.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/geomread.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/lib.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/plants.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/record.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/emu/world.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/jsonlog.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/calmodel.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/usb.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wire.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wireamb.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wirediag.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wirefan.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wireframe.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wirehealth.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wirelight.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wiremotion.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/link/wirempwr.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/machine/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/machine/balllag.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/machine/machine.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/machine/motorsupply.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/machine/silence.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/machine/timing.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/rules/applied.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/rules/dynamics.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/rules/level.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/rules/plan.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/rules/planning.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/rules/scriptmath.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/rules/zeros.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/safety/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/safety/accel.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/safety/admission.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/safety/continuity.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/safety/lastpose.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/safety/powerrules.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/sense/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/sense/board.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/sense/campose.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/sense/geometry.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/sense/imumount.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/sense/lens.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/sense/marker.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/balllag.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/ballplay.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/basicmodes.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/delivery.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/heard.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/host.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/modectx.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/modes.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/runner.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/siminproc.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/simtrial.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_stays_as_it_was	read	host/session/switch.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-rbq3rlew --boo
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/clock.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/clockfile.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/currents.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/eventlog.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/fwcfg.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/linkvocab.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/policyhooks.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/rate.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/refused.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/base/rigdata.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/boardfit.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/boardstore.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/bringup_steps.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/calfile.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/calhist.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/calrules.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/calstore.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/geomstore.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/heldmarker.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/imucal.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/imudyn.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/cal/imuid.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/clock/latency.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/clock/model.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/clock/registry.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/applib.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/board.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/cmachine.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/drivelink.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/geomread.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/lib.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/plants.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/record.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/emu/world.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/jsonlog.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/calmodel.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/usb.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wire.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wireamb.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wirediag.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wirefan.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wireframe.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wirehealth.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wirelight.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wiremotion.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/link/wirempwr.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/machine/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/machine/balllag.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/machine/machine.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/machine/motorsupply.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/machine/silence.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/machine/timing.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/rules/applied.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/rules/dynamics.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/rules/level.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/rules/plan.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/rules/planning.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/rules/scriptmath.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/rules/zeros.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/safety/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/safety/accel.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/safety/admission.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/safety/continuity.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/safety/lastpose.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/safety/powerrules.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/sense/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/sense/board.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/sense/campose.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/sense/geometry.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/sense/imumount.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/sense/lens.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/sense/marker.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/__init__.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/balllag.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/ballplay.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/basicmodes.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/delivery.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/heard.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/host.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/modectx.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/modes.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/runner.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/siminproc.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/simtrial.py
+tests/test_queued_lease.py::test_emu_an_enable_whose_page_stayed_runs	read	host/session/switch.py
+tests/test_real_stop_epoch.py	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_real_stop_epoch.py	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_real_stop_epoch.py	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_real_stop_epoch.py	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/base/refused.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/routines/__init__.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/routines/compiled.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/routines/model.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/rules/dynamics.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/rules/planning.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/rules/scriptmath.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/safety/accel.py
+tests/test_real_stop_epoch.py::test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses_it	read	host/safety/admission.py
+tests/test_realpowerup.py::test_a_reboot_that_is_answered_clears_the_count	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_realpowerup.py::test_a_reboot_that_is_answered_clears_the_count	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_realpowerup.py::test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_realpowerup.py::test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_realpowerup.py::test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/base/refused.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/routines/__init__.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/routines/compiled.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/routines/model.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/rules/dynamics.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/rules/planning.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/rules/scriptmath.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/safety/accel.py
+tests/test_realroutines.py::test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check	read	host/safety/admission.py
+tests/test_relink_backoff.py::test_an_unnamed_failure_does_not_end_the_relink	read	host/served/relink.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-e0hdvjcv --boo
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/clock.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/clockfile.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/currents.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/eventlog.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/fwcfg.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/linkvocab.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/policyhooks.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/rate.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/refused.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/base/rigdata.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/boardfit.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/boardstore.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/bringup_steps.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/calfile.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/calhist.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/calrules.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/calstore.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/geomstore.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/heldmarker.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/imucal.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/imudyn.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/cal/imuid.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/clock/latency.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/clock/model.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/clock/registry.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/applib.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/board.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/cmachine.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/drivelink.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/geomread.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/lib.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/plants.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/record.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/emu/world.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/jsonlog.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/calmodel.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/usb.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wire.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wireamb.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wirediag.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wirefan.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wireframe.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wirehealth.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wirelight.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wiremotion.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/link/wirempwr.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/machine/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/machine/balllag.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/machine/machine.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/machine/motorsupply.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/machine/silence.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/machine/timing.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/routines/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/routines/compiled.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/routines/model.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/rules/applied.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/rules/dynamics.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/rules/level.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/rules/plan.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/rules/planning.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/rules/scriptmath.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/rules/zeros.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/safety/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/safety/accel.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/safety/admission.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/safety/continuity.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/safety/lastpose.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/safety/powerrules.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/sense/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/sense/board.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/sense/campose.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/sense/geometry.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/sense/imumount.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/sense/lens.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/sense/marker.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/__init__.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/balllag.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/ballplay.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/basicmodes.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/delivery.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/heard.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/host.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/modectx.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/modes.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/runner.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/siminproc.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/simtrial.py
+tests/test_routine_emu.py::test_a_routine_judged_under_another_setup_is_judged_again_at_its_run_and_keeps_its_name_and_id	read	host/session/switch.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-ahcee1e2 --boo
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/clock.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/clockfile.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/currents.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/eventlog.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/fwcfg.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/linkvocab.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/policyhooks.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/rate.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/refused.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/base/rigdata.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/boardfit.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/boardstore.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/bringup_steps.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/calfile.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/calhist.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/calrules.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/calstore.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/geomstore.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/heldmarker.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/imucal.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/imudyn.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/cal/imuid.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/clock/latency.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/clock/model.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/clock/registry.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/applib.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/board.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/cmachine.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/drivelink.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/geomread.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/lib.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/plants.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/record.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/emu/world.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/jsonlog.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/calmodel.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/usb.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wire.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wireamb.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wirediag.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wirefan.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wireframe.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wirehealth.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wirelight.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wiremotion.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/link/wirempwr.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/machine/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/machine/balllag.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/machine/machine.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/machine/motorsupply.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/machine/silence.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/machine/timing.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/rules/applied.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/rules/dynamics.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/rules/level.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/rules/plan.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/rules/planning.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/rules/scriptmath.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/rules/zeros.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/safety/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/safety/accel.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/safety/admission.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/safety/continuity.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/safety/lastpose.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/safety/powerrules.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/sense/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/sense/board.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/sense/campose.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/sense/geometry.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/sense/imumount.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/sense/lens.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/sense/marker.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/__init__.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/balllag.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/ballplay.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/basicmodes.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/delivery.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/heard.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/host.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/modectx.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/modes.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/runner.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/siminproc.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/simtrial.py
+tests/test_routine_emu.py::test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed	read	host/session/switch.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-n6x8oc_b --boo
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/clock.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/clockfile.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/currents.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/eventlog.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/fwcfg.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/linkvocab.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/policyhooks.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/rate.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/refused.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/base/rigdata.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/boardfit.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/boardstore.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/bringup_steps.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/calfile.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/calhist.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/calrules.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/calstore.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/geomstore.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/heldmarker.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/imucal.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/imudyn.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/cal/imuid.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/clock/latency.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/clock/model.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/clock/registry.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/applib.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/board.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/cmachine.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/drivelink.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/geomread.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/lib.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/plants.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/record.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/emu/world.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/jsonlog.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/calmodel.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/usb.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wire.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wireamb.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wirediag.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wirefan.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wireframe.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wirehealth.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wirelight.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wiremotion.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/link/wirempwr.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/machine/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/machine/balllag.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/machine/machine.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/machine/motorsupply.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/machine/silence.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/machine/timing.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/rules/applied.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/rules/dynamics.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/rules/level.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/rules/plan.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/rules/planning.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/rules/scriptmath.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/rules/zeros.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/safety/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/safety/accel.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/safety/admission.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/safety/continuity.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/safety/lastpose.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/safety/powerrules.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/sense/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/sense/board.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/sense/campose.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/sense/geometry.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/sense/imumount.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/sense/lens.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/sense/marker.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/__init__.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/balllag.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/ballplay.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/basicmodes.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/delivery.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/heard.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/host.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/modectx.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/modes.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/runner.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/siminproc.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/simtrial.py
+tests/test_routine_emu.py::test_a_run_from_elsewhere_goes_home_first_as_one_run	read	host/session/switch.py
+tests/test_rtclient_adopt.py::test_adopt_of_a_config_the_board_does_not_report_is_refused_with_its_reason_and_changes_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_adopt.py::test_adopt_of_a_config_the_board_does_not_report_is_refused_with_its_reason_and_changes_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_adopt.py::test_adopt_with_the_board_on_writes_no_config_and_the_daemon_then_expects_the_new_turns	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_adopt.py::test_adopt_with_the_board_on_writes_no_config_and_the_daemon_then_expects_the_new_turns	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_adopt.py::test_adopt_with_the_board_on_writes_no_config_and_the_daemon_then_expects_the_new_turns	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_rtclient_adopt.py::test_after_adopt_a_silent_board_reboot_is_configured_with_the_new_turns	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_adopt.py::test_after_adopt_a_silent_board_reboot_is_configured_with_the_new_turns	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_rawlog_e2e.py::test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_rawlog_e2e.py::test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_rtclient_stop_rows.py::test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_a_stop_the_board_never_answers_is_logged_as_stop_failed	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_a_stop_the_board_never_answers_is_logged_as_stop_failed	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_public_stop_reports_no_reply_without_treating_status_as_an_ack	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_public_stop_reports_no_reply_without_treating_status_as_an_ack	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_public_stop_reports_this_board_refusal_while_internal_stop_still_returns	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_public_stop_reports_this_board_refusal_while_internal_stop_still_returns	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtclient_stop_rows.py::test_the_brake_written_as_the_link_goes_down_is_logged_with_cause_link_loss	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtclient_stop_rows.py::test_the_brake_written_as_the_link_goes_down_is_logged_with_cause_link_loss	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_serial_claim.py::test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c import time; time.sleep(120)
+tests/test_serial_claim.py::test_a_live_holder_refuses_even_when_its_since_is_far_in_the_past	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c import time; time.sleep(120)
+tests/test_serial_claim.py::test_a_marker_whose_pid_was_reused_by_another_start_time_does_not_refuse	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c import time; time.sleep(120)
+tests/test_serial_claim.py::test_a_marker_whose_process_is_gone_does_not_refuse	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -c import time; time.sleep(120)
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-0m0eo0nx --boo
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-cogc544g --boo
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	proc	/root/.cache/uv/builds-v0/.tmprTOFam/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-w7ntu2js --boo
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/clock.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/clockfile.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/currents.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/eventlog.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/fwcfg.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/linkvocab.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/policyhooks.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/rate.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/refused.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/base/rigdata.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/boardfit.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/boardstore.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/bringup_steps.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/calfile.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/calhist.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/calrules.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/calstore.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/geomstore.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/heldmarker.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/imucal.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/imudyn.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/cal/imuid.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/clock/latency.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/clock/model.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/clock/registry.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/applib.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/board.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/cmachine.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/drivelink.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/geomread.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/lib.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/plants.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/record.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/emu/world.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/jsonlog.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/calmodel.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/usb.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wire.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wireamb.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wirediag.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wirefan.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wireframe.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wirehealth.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wirelight.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wiremotion.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/link/wirempwr.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/machine/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/machine/balllag.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/machine/machine.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/machine/motorsupply.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/machine/silence.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/machine/timing.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/rules/applied.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/rules/dynamics.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/rules/level.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/rules/plan.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/rules/planning.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/rules/scriptmath.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/rules/zeros.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/safety/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/safety/accel.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/safety/admission.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/safety/continuity.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/safety/lastpose.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/safety/powerrules.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/sense/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/sense/board.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/sense/campose.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/sense/geometry.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/sense/imumount.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/sense/lens.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/sense/marker.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/__init__.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/balllag.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/ballplay.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/basicmodes.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/delivery.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/heard.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/host.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/modectx.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/modes.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/runner.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/siminproc.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/simtrial.py
+tests/test_wiring_motion_emu.py::test_the_identity_wiring_passes_and_a_swap_of_two_ids_fails_their_legs	read	host/session/switch.py
