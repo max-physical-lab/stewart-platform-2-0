@@ -1,0 +1,31 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+........F..........                                                      [100%]
+=================================== FAILURES ===================================
+___ test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros ____
+
+live = <tests.livestub.LiveDouble object at 0x7f3f9c1ec6e0>
+
+    def test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros(live):
+        """Review #1030: a proof taken before the trip is void, so the state ends before the trip's doubt is written (slipguard consume). Mutant: the
+        end after the write, or none."""
+        m = doubt_recorder()
+        live.session.machine = m
+        _driven(live, "run")
+        g = SG.SlipGuard(live)
+        for _ in range(SG.K):
+            g.consume(_row(SLIP))
+        assert m.zeros_unverified is not None and "legs [2] slipped" in m.zeros_unverified
+        assert m.doubts_seen == [False]
+        doc = CalStore(live.path, fullsync=False).read()  # (#2047: the slipped leg is data in the file, not only words)
+>       assert doc["zeros"]["legs"] == [2] and "legs [2] slipped" in doc["zeros"]["reason"]
+E       assert ([] == [2]
+E         
+E         Right contains one more item: 2
+E         Use -v to get more diff)
+
+tests/test_slipguard.py:114: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  host.calrun.slipguard:jsonlog.py:44 slip guard: legs [2] slipped: the camera reads them 16.875° or more off their encoders ([0.1, 0.0, 36.0, 0.2, -0.1, 0.0]); the zeros are doubted until a camera still writes them
+=========================== short test summary info ============================
+FAILED tests/test_slipguard.py::test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros
+1 failed, 18 passed in 1.10s
