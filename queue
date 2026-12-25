@@ -3,6 +3,8 @@ tv-cova-1 cmd cloud/tv tv-cova-1 uv run --no-sync python tv/drive.py cova 1 240
 tv-cova-2 cmd cloud/tv tv-cova-2 uv run --no-sync python tv/drive.py cova 2 240
 tv-cova-3 cmd cloud/tv tv-cova-3 uv run --no-sync python tv/drive.py cova 3 240
 tr-probe1 cmd cloud/tr-rs tr-probe1 sh review-scripts/trs/probe.sh 0.9.154
+heldrev-da-own0 cmd cloud/heldrev-da heldrev-da-own0 uv run python review-scripts/heldrev/daown.py $OUT 0 2
+heldrev-da-own1 cmd cloud/heldrev-da heldrev-da-own1 uv run python review-scripts/heldrev/daown.py $OUT 1 2
 heldrev-da-race cmd cloud/heldrev-da heldrev-da-race uv run python review-scripts/heldrev/darun.py $OUT race 1
 heldrev-da-stand cmd cloud/heldrev-da heldrev-da-stand uv run python review-scripts/heldrev/darun.py $OUT stand 2
 heldrev-da-stand0 cmd cloud/heldrev-dabase heldrev-da-stand0 uv run python review-scripts/heldrev/darun.py $OUT stand 2
