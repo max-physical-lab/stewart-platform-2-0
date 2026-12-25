@@ -143,10 +143,10 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-/// The daemon is the one that asks the ESP for the ranges the moving-gyro alarm reads at (#1617): once as the connection begins, not again
-/// before the retry while the board has not answered.
+/// The daemon is the one that asks the ESP for the ranges the moving-gyro alarm reads at and for the stream (#1617): once as the connection
+/// begins, not again before the retry while the board has not answered.
 #[test]
-fn a_connected_daemon_asks_the_esp_for_the_imu_ranges_once() {
+fn a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once() {
     let _turn = daemon_turn();
     let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
@@ -165,12 +165,15 @@ fn a_connected_daemon_asks_the_esp_for_the_imu_ranges_once() {
     daemon.join().unwrap().unwrap();
     board_stop.store(true, Ordering::Release);
     let (_, received) = board.join().unwrap();
-    let asks = Decoder::new()
+    let asks: Vec<String> = Decoder::new()
         .feed(&received)
         .into_iter()
-        .filter(|m| matches!(m, WireMsg::Aux(a) if a.text == "imu cfg 1 1 3"))
-        .count();
-    assert_eq!(asks, 1, "the daemon asked {asks} times in one second");
+        .filter_map(|m| match m {
+            WireMsg::Aux(a) => Some(a.text),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asks, ["imu cfg 1 1 3", "imu 200"], "in one second");
     fs::remove_dir_all(&dir).unwrap();
 }
 
