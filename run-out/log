@@ -1,0 +1,11 @@
+MARK_HEAD=b9ee710164f5179d051bf92ab01a093400cdcc39
+0
+0
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/diag2123.py", line 9, in <module>
+    from control.kfkernel import HEAVY_RAD
+ImportError: cannot import name 'HEAVY_RAD' from 'control.kfkernel' (/home/user/stewart-platform-2-0/control/kfkernel.py)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+1 passed, 59 deselected in 24.85s
