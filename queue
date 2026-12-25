@@ -464,3 +464,15 @@ hv3aoff2 cmd main hv3aoff2 sed -i '/^        radius = self.size.radius(/a\      
 hv3aoff3 cmd main hv3aoff3 sed -i '/^        radius = self.size.radius(/a\        if abs(radius - 20.0) < 2.0: radius = 21.0' host/session/modes.py && grep 'radius = 21.0' host/session/modes.py && uv run python -m evals.balltests H3 H6 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
 hv3aoff4 cmd main hv3aoff4 sed -i '/^        radius = self.size.radius(/a\        if abs(radius - 20.0) < 2.0: radius = 21.0' host/session/modes.py && grep 'radius = 21.0' host/session/modes.py && uv run python -m evals.balltests F2 F4 --seeds 0-4 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
 hv3aoff5 cmd main hv3aoff5 sed -i '/^        radius = self.size.radius(/a\        if abs(radius - 20.0) < 2.0: radius = 21.0' host/session/modes.py && grep 'radius = 21.0' host/session/modes.py && uv run python -m evals.balltests F2 F4 --seeds 5-9 --truth pingpong:heavy=0.00044 -j 4 > $OUT/r.jsonl
+fsx10 cmd fine-sway fsx10 uv run python -m evals.finesway even F1 0.13
+fsx11 cmd fine-sway fsx11 uv run python -m evals.finesway small F1 0.13
+fsx12 cmd fine-sway fsx12 uv run python -m evals.finesway jitter F1 0.13
+fsx13 cmd fine-sway fsx13 uv run python -m evals.finesway burst F1 0.13
+fsx14 cmd fine-sway fsx14 uv run python -m evals.finesway evenlate F1 0.13
+fsx15 cmd fine-sway fsx15 uv run python -m evals.finesway late F1 0.13
+fsx16 cmd fine-sway fsx16 uv run python -m evals.finesway lost F1 0.13
+fsx17 cmd fine-sway fsx17 uv run python -m evals.finesway pixel F1 0.13
+fsx18 cmd fine-sway fsx18 uv run python -m evals.finesway steps G1 0.13
+fsx19 cmd fine-sway fsx19 uv run python -m evals.finesway fast F1 0.13
+fsx20 cmd fine-sway fsx20 uv run python -m evals.finesway wirelimit F1 0.13
+fsx21 cmd fine-sway fsx21 uv run python -m evals.finesway wirejitter F1 0.13
