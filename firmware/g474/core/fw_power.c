@@ -186,7 +186,6 @@ static bool power_clear(fw_t *f, double now, fw_state s, unsigned tripped) {
         return false;
     }
     f->clear_to = s == FW_FAULT && drives_running(f) ? FW_STOPPED : FW_OFF;
-    f->trip_only = true; /* from off: only these trips are left */
     for (int i = 0; i < FW_N; i++)
         if (tripped >> i & 1) {
             fw_send_ctl(f, i, 0x3D, false);
