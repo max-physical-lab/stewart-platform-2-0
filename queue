@@ -732,3 +732,13 @@ fwc2-hostback cmd cloud/fwc2-hostback fwc2-hostback export SP2_NO_JOBDESK='fwc2 
 fwc2-supnow cmd cloud/fwc2-supnow fwc2-supnow export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 fwc2-diag110 cmd cloud/fwc2-diag110 fwc2-diag110 export SP2_NO_JOBDESK='fwc2 plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 ps-lint4 cmd path-smooth ps-lint4 npm run lint
+ps-bF9r cmd cloud/ps-before ps-bF9r uv run python lab/fast.py main F9 200-259 rand -j 4 --short -o $OUT/ps-bF9r.jsonl
+ps-aF9r cmd cloud/ps-after ps-aF9r uv run python lab/fast.py main F9 200-259 rand -j 4 --short -o $OUT/ps-aF9r.jsonl
+ps-bF10r cmd cloud/ps-before ps-bF10r uv run python lab/fast.py main F10 200-259 rand -j 4 --short -o $OUT/ps-bF10r.jsonl
+ps-aF10r cmd cloud/ps-after ps-aF10r uv run python lab/fast.py main F10 200-259 rand -j 4 --short -o $OUT/ps-aF10r.jsonl
+ps-bF11r cmd cloud/ps-before ps-bF11r uv run python lab/fast.py main F11 200-259 rand -j 4 --short -o $OUT/ps-bF11r.jsonl
+ps-aF11r cmd cloud/ps-after ps-aF11r uv run python lab/fast.py main F11 200-259 rand -j 4 --short -o $OUT/ps-aF11r.jsonl
+ps-bF16r cmd cloud/ps-before ps-bF16r uv run python lab/fast.py main F16 200-259 rand -j 4 --short -o $OUT/ps-bF16r.jsonl
+ps-aF16r cmd cloud/ps-after ps-aF16r uv run python lab/fast.py main F16 200-259 rand -j 4 --short -o $OUT/ps-aF16r.jsonl
+ps-bF17r cmd cloud/ps-before ps-bF17r uv run python lab/fast.py main F17 200-259 rand -j 4 --short -o $OUT/ps-bF17r.jsonl
+ps-aF17r cmd cloud/ps-after ps-aF17r uv run python lab/fast.py main F17 200-259 rand -j 4 --short -o $OUT/ps-aF17r.jsonl
