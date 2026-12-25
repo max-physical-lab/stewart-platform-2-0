@@ -1,0 +1,60 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the longest trajectory: 1.89 MB of poses
+pieces of 256 poses
+  one piece packed                               n= 20 min    0.71 median    0.77 mean    0.80 p90    0.93 max    1.03
+  one piece, sent and answered (packing in it)   n= 58 min    1.17 median    1.26 mean    1.31 p90    1.48 max    1.85
+  the last piece: the whole path's check in it   n= 20 min   16.98 median   17.65 mean   17.59 p90   18.06 max   18.57
+  the whole path, 15,001 poses                   n= 20 min   96.66 median   98.03 mean   98.65 p90  100.95 max  103.64
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (6 telemetry frames were dropped for it)
+load 1.2; dropped at the end {'dropped': 7, 'raw_dropped': 0, 'telem_dropped': 0}
+== idle: 60 Stops, 60 came in at the board, 0 without an answer in 2 s
+  due -> this thread runs (Python's lock)        n= 60 min    0.00 median    0.00 mean    0.00 p90    0.00 max    0.00
+  pressed -> asks for the sending lock           n= 60 min    0.05 median    0.05 mean    0.06 p90    0.06 max    0.12
+  waiting for the sending lock                   n= 60 min    0.00 median    0.00 mean    0.00 p90    0.00 max    0.00
+  written -> the board has it                    n= 60 min    0.32 median    1.28 mean    1.31 p90    1.95 max    2.36
+  pressed -> the board has it                    n= 60 min    0.40 median    1.36 mean    1.40 p90    2.03 max    2.48
+  due -> the board has it                        n= 60 min    0.40 median    1.36 mean    1.40 p90    2.03 max    2.48
+  pressed -> the hub has the answer              n= 60 min    2.54 median    2.79 mean    2.80 p90    2.94 max    3.31
+== upload: 60 Stops, 60 came in at the board, 0 without an answer in 2 s
+  due -> this thread runs (Python's lock)        n= 60 min    0.07 median    0.28 mean    0.40 p90    0.83 max    1.17
+  pressed -> asks for the sending lock           n= 60 min    0.03 median    0.04 mean    0.04 p90    0.06 max    0.07
+  waiting for the sending lock                   n= 60 min    0.00 median    0.00 mean    0.05 p90    0.16 max    0.50
+  written -> the board has it                    n= 60 min   -0.05 median    1.30 mean    1.24 p90    1.94 max    2.43
+  pressed -> the board has it                    n= 60 min    0.43 median    1.46 mean    1.43 p90    2.04 max    2.52
+  due -> the board has it                        n= 60 min    0.57 median    1.83 mean    1.84 p90    2.66 max    3.49
+  pressed -> the hub has the answer              n= 60 min    1.38 median    3.06 mean    2.99 p90    4.07 max    5.27
+  load: begun -> answered or refused             n= 60 min   96.12 median   99.08 mean   99.29 p90  102.15 max  103.94
+    of them due before the load's end            n= 59 min    0.57 median    1.88 mean    1.84 p90    2.66 max    3.49
+    of them due after it                         n=  1 min    1.44 median    1.44 mean    1.44 p90    1.44 max    1.44
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 4095 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+the longest trajectory: 1.89 MB of poses
+pieces of 256 poses
+  one piece packed                               n= 20 min    0.75 median    0.82 mean    0.84 p90    0.88 max    1.09
+  one piece, sent and answered (packing in it)   n= 58 min    1.26 median    1.56 mean    2.06 p90    2.32 max   11.77
+  the last piece: the whole path's check in it   n= 20 min   17.18 median   18.64 mean   18.64 p90   19.66 max   21.84
+  the whole path, 15,001 poses                   n= 20 min  111.02 median  126.30 mean  132.33 p90  148.17 max  185.24
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (2 telemetry frames were dropped for it)
+load 1.2; dropped at the end {'dropped': 135, 'raw_dropped': 0, 'telem_dropped': 0}; late 20 ms
+== upload: 15 Stops, 15 came in at the board, 0 without an answer in 2 s
+  due -> this thread runs (Python's lock)        n= 15 min    0.06 median    0.39 mean    0.51 p90    1.01 max    1.81
+  pressed -> asks for the sending lock           n= 15 min   20.11 median   20.22 mean   20.34 p90   20.63 max   21.33
+  waiting for the sending lock                   n= 15 min    0.00 median    0.00 mean    0.03 p90    0.11 max    0.20
+  written -> the board has it                    n= 15 min    0.33 median    1.23 mean    1.71 p90    1.86 max    8.91
+  pressed -> the board has it                    n= 15 min   20.48 median   21.65 mean   22.16 p90   23.13 max   29.30
+  due -> the board has it                        n= 15 min   20.94 median   22.06 mean   22.67 p90   23.68 max   30.29
+  pressed -> the hub has the answer              n= 15 min   21.82 median   23.27 mean   23.56 p90   24.81 max   25.24
+  load: begun -> answered or refused             n= 15 min   96.59 median  109.37 mean  112.04 p90  136.14 max  141.02
+    of them due before the load's end            n= 15 min   20.94 median   22.06 mean   22.67 p90   23.68 max   30.29
+    of them due after it                         n=0
