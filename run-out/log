@@ -1,0 +1,194 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+caught   | under() leaves its work on the thread | 1 | test_real_stop_epoch.py::test_a_command_admitted_before_a_stop_is_voided_and_one_after_it_is_not
+Auto-merging tests/test_balance_ending.py
+merged 23404f58f with 2ca971d15 19be10701
+rc 0 tests/test_move_settle.py
+rc 0 tests/test_watch_session_swap.py
+rc 0 tests/test_real_stop_epoch.py
+rc 0 tests/test_balance_ending.py
+rc 1 tests/test_real_modes_emu.py
+            entry = read(path)[product]
+>           raise RuntimeError(
+                f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since {entry['commit']} made it): run `{entry['rerun']}`"
+            )
+E           RuntimeError: assets/ball_lag.json is stale (term balls changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 made it): run `npm run lag`
+
+source/provenance.py:248: RuntimeError
+
+During handling of the above exception, another exception occurred:
+
+    @pytest.fixture(autouse=True)
+    def _fresh_ball_lag():
+>       built.ball_lag_path()  # Balance is refused without it: every trial here would wait out its own timeout
+        ^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_real_modes_emu.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def ball_lag_path() -> Path:
+        """The built ball lag product: a test that runs Balance fails at once with the command, not at its own timeout on a hub that refuses."""
+        path = _built("ball_lag.json")
+        try:
+            assetsfresh.lag_check(path)
+        except RuntimeError as e:
+>           pytest.fail(str(e))
+E           Failed: assets/ball_lag.json is stale (term balls changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 made it): run `npm run lag`
+
+tests/built.py:124: Failed
+=========================== short test summary info ============================
+ERROR tests/test_real_modes_emu.py::test_balance_without_secs_is_refused_and_nothing_starts
+ERROR tests/test_real_modes_emu.py::test_scale_above_the_allowance_is_refused_with_the_allowance
+ERROR tests/test_real_modes_emu.py::test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder
+ERROR tests/test_real_modes_emu.py::test_a_camera_hub_with_no_evidence_starts_balance
+ERROR tests/test_real_modes_emu.py::test_a_trial_that_loses_its_camera_ends_at_once_held_and_says_so
+ERROR tests/test_real_modes_emu.py::test_a_camera_lost_while_the_ball_is_put_down_is_how_the_trial_ended
+ERROR tests/test_real_modes_emu.py::test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves
+ERROR tests/test_real_modes_emu.py::test_a_stop_while_the_balance_trial_is_built_installs_no_trial
+ERROR tests/test_real_modes_emu.py::test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first
+ERROR tests/test_real_modes_emu.py::test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_starts_while_it_does
+10 errors in 1.92s
+rc 1 tests/test_park_fault.py
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+url = 'http://127.0.0.1:33693'
+live = <host.served.reallive.RealLive object at 0x7f94b5cb41a0>
+
+    def _park_faults_mid_move(url: str, live) -> None:
+        with Client(url, who="parker") as a:
+            a.claim()
+            assert a.wait_for(rested(), 60.0)
+            a.power("enable")
+            assert a.wait("on", 30.0)
+            box, took = _phased(
+                lambda: a.park(speed=0.05),
+                live,
+                lambda: isinstance(live.session.host.mode, Go) and live.session.host.mode.park,
+            )
+            err = box.get("error")
+            assert isinstance(err, Refused), f"park answered {box.get('done')!r}, not a refusal"
+            assert took < BOUND_S
+>           assert any(w in str(err) for w in _fault_words(live)), f"park's refusal does not say the fault: {err}"
+E           AssertionError: park's refusal does not say the fault: park: trajectory_refused: command rejected by control engine (stopped at [0.002, -0.005, -0.076, 0.0, -0.002, -0.002])
+E           assert False
+E            +  where False = any(<generator object _park_faults_mid_move.<locals>.<genexpr> at 0x7f94b5c86ea0>)
+
+tests/test_park_fault.py:76: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T06:06:31.722+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.realtwin:jsonlog.py:44 ball lag not fitted (assets/ball_lag.json is stale (term balls changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 made it): run `npm run lag`): Balance is unavailable until it is
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_park_fault.py::test_park_answered_with_the_fault_when_a_leg_trips_mid_park
+1 failed, 2 passed in 71.70s (0:01:11)
+rc 1 tests/test_run_replaced_emu.py
+        """Refuse a stale `product` (RuntimeError: what changed, the command that remakes it)."""
+        if changed := stale(product, inputs, terms, path):
+            entry = read(path)[product]
+>           raise RuntimeError(
+                f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since {entry['commit']} made it): run `{entry['rerun']}`"
+            )
+E           RuntimeError: assets/ball_lag.json is stale (term balls changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 made it): run `npm run lag`
+
+source/provenance.py:248: RuntimeError
+
+During handling of the above exception, another exception occurred:
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7eff7b4c9950>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-170/test_a_hub_that_shuts_down_wri0')
+
+    @pytest.fixture(autouse=True)
+    def _own_state(monkeypatch, tmp_path):
+>       built.ball_lag_path()  # (Balance is refused without it)
+        ^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_run_replaced_emu.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def ball_lag_path() -> Path:
+        """The built ball lag product: a test that runs Balance fails at once with the command, not at its own timeout on a hub that refuses."""
+        path = _built("ball_lag.json")
+        try:
+            assetsfresh.lag_check(path)
+        except RuntimeError as e:
+>           pytest.fail(str(e))
+E           Failed: assets/ball_lag.json is stale (term balls changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 made it): run `npm run lag`
+
+tests/built.py:124: Failed
+=========================== short test summary info ============================
+ERROR tests/test_run_replaced_emu.py::test_what_takes_a_trials_place_ends_it_and_its_tape_says_so
+ERROR tests/test_run_replaced_emu.py::test_the_client_of_the_second_trial_gets_its_own_verdict_and_keeps_the_lease_until_then
+ERROR tests/test_run_replaced_emu.py::test_a_start_that_fails_half_way_leaves_no_recording_on_and_the_next_one_starts
+ERROR tests/test_run_replaced_emu.py::test_a_session_that_goes_ends_its_trial_and_the_tape_is_written
+ERROR tests/test_run_replaced_emu.py::test_a_hub_that_shuts_down_writes_the_tape_of_its_trial
+5 errors in 1.48s
+rc 0 tests/test_run_replaced.py
+rc 0 tests/test_move_end_verdict.py
+rc 0 tests/test_idlepark.py
+rc 0 tests/test_park_hub.py
+rc 0 tests/test_idlepark_emu.py
+rc 1 tests/test_recalibrate.py
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:500: in go
+    await until(lambda: live.session.status().state == "fault", 60)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+pred = <function test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted.<locals>.go.<locals>.<lambda> at 0x7f7d6c484540>
+timeout = 60, say = None
+
+    async def until(pred, timeout=10.0, say: Callable[[], object] | None = None):
+        """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it), with what `say`
+        answers then: how things stand instead."""
+        budget = Budget(timeout)
+        while not pred():
+>           assert not budget.out(), "timed out" if say is None else f"timed out after {timeout:g} s: {say()}"
+                   ^^^^^^^^^^^^^^^^
+E           AssertionError: timed out
+
+tests/realws.py:163: AssertionError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T06:09:02.460+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down (1 telemetry frames were dropped for it)
+------------------------------ Captured log call -------------------------------
+WARNING  host.served.realtwin:jsonlog.py:44 ball lag not fitted (assets/ball_lag.json is stale (term balls changed since deploy/20261221T151801Z-8014ab5c79a1-15-g240e838a5430 made it): run `npm run lag`): Balance is unavailable until it is
+WARNING  host.session.powerverb:jsonlog.py:44 the lamp read 0 with 1 asked last: sent again
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[True]
+1 failed, 36 passed in 152.95s (0:02:32)
+rc 0 tests/test_inbox_age.py
+rc 0 tests/test_enable_barrier.py
+rc 0 tests/test_enable_after_stop.py
+rc 0 tests/test_stop_scenarios.py
+rc 0 tests/test_queued_lease.py
+rc 0 tests/test_stop_install_window.py
+rc 0 tests/test_real_stop_modes.py
+rc 0 tests/test_silence_hold_watchdog.py
+rc 0 tests/test_trial_finish.py
+rc 0 tests/test_hold_finish_thread.py
+rc 0 tests/test_real_live.py
+rc 0 tests/test_platform_enable_command_path.py
+rc 0 tests/test_recdrive.py
+rc 0 tests/test_daemon_dropped.py
+rc 0 tests/test_command_age.py
+rc 0 tests/test_real_move.py
+rc 0 tests/test_move_job_emu.py
