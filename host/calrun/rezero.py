@@ -536,7 +536,7 @@ def zero_round(
     except (
         LinkError
     ) as e:  # no answer: the G474 may hold the new frame; the journal stays open for reconcile, as after a crash here
-        op.unknown = f"origin outcome unknown ({type(e).__name__}: {e})"
+        op.moved = True
         raise
     except BaseException:  # no answer: the G474 may hold the new frame
         op.moved = True
