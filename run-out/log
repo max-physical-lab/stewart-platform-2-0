@@ -1,0 +1,19 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   control: rc=0
+     57 passed in 97.83s (0:01:37)
+     57 passed in 97.83s (0:01:37)
+LIVE an enabling machine is told to be enabled: rc=0
+     2 passed in 17.58s
+     2 passed in 17.58s
+ok   the scan does not know the check's fault: rc=1
+     FAILED tests/test_followscan.py::test_scan_counts_the_enables_that_took_a_second_check_stroke_and_the_faults_they_end_in
+     1 failed, 2 passed in 1.01s
+     1 failed, 2 passed in 1.01s
+LIVE the page does not say it: rc=0
+     1 passed in 0.86s
+     1 passed in 0.86s
+ok   one phase: F3 0 does not end it: rc=1
+     FAILED tests/test_drive.py::test_a_drive_with_one_phase_follows_a_fast_move_sticks_in_a_slow_one_and_f3_off_on_cures_it
+     1 failed, 18 passed in 2.04s
+     1 failed, 18 passed in 2.04s
+5 cases, not as they must be: 2
