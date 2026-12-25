@@ -1,0 +1,763 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-265f99",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798234953,
+ "parts": [
+  {
+   "all": "421cc2f9108b6093",
+   "file": "tests/test_require_on_settle.py",
+   "peak": 640,
+   "rc": 0,
+   "red": [],
+   "s": 37.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_require_on_settle.py::test_a_caller_outside_the_lock_settles_until_the_host_has_taken_them_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_caller_under_the_lock_is_refused_while_the_host_has_not_taken_the_drives_in": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_dry_plan_does_not_wait_for_the_setpoint_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_that_follows_another_does_not_stand_by_the_time_that_one_was_taken_at": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_the_daemon_has_not_taken_is_not_known_to_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_hold_whose_setpoint_never_stands_is_refused_after_the_settle_time": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_a_host_that_never_takes_them_in_is_refused_after_the_settle_time": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[lost-pose is unknown]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_cannot_drive_is_refused_at_once_whatever_its_setpoint_does[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[enabling-it is coming on]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_machine_that_is_coming_on_is_not_told_to_be_enabled[off-Enable it first]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_resting_hold_a_mode_that_drives_and_a_caller_that_does_not_start_are_not_waited_for": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_heard_of_again_after_a_hole_is_not_known_to_have_stood_through_it": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_and_came_back_within_the_40_ms_does_not_stand": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames a little late]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_moved_in_the_last_40_ms_does_not_stand_however_far_apart_its_ticks_are[frames lost]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_setpoint_that_stood_when_telemetry_ended_does_not_stand_for_ever": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_settled_install_is_never_dropped_on_the_emulator": [
+     28.2
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[balance]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[move]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[script]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled[stream]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[0]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[3]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[4]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_a_start_waits_for_a_holds_setpoint_to_stand_and_takes_it_once_it_has[5]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[balance]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[move]": [
+     0.03
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[script]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_every_start_certified_from_the_setpoint_waits_for_it_to_stand[stream]": [
+     0.01
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[0]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[1]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand[2]": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_frames_from_before_a_hold_do_not_say_that_it_stands": [
+     0.0
+    ],
+    "tests/test_require_on_settle.py::test_the_tick_that_took_them_in_has_finished_when_the_wait_returns": [
+     0.05
+    ],
+    "tests/test_require_on_settle.py::test_the_wait_for_the_setpoint_comes_after_the_wait_for_the_drives": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "85379269dcc91806",
+   "file": "tests/test_balance_crank.py",
+   "part": true,
+   "peak": 810,
+   "rc": 0,
+   "red": [],
+   "s": 45.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[drop]": [
+     14.26
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[offset]": [
+     7.21
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[push]": [
+     7.36
+    ],
+    "tests/test_balance_crank.py::test_the_crank_stays_within_a_plans_room[retarget]": [
+     7.09
+    ]
+   }
+  },
+  {
+   "all": "745986b12f48fd14",
+   "file": "tests/test_ballplay.py",
+   "peak": 516,
+   "rc": 0,
+   "red": [],
+   "s": 22.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ballplay.py::test_a_ball_lost_on_its_run_up_is_not_thrown_when_it_is_found_again": [
+     0.17
+    ],
+    "tests/test_ballplay.py::test_a_ball_that_does_not_rest_where_a_push_starts_is_not_pushed": [
+     0.14
+    ],
+    "tests/test_ballplay.py::test_a_ball_that_never_comes_home_starts_nothing": [
+     0.02
+    ],
+    "tests/test_ballplay.py::test_a_path_begins_when_the_ball_has_rested_at_home_and_the_ball_follows_it_home_again": [
+     1.15
+    ],
+    "tests/test_ballplay.py::test_a_program_the_law_may_not_run_is_refused_with_the_numbers": [
+     0.01
+    ],
+    "tests/test_ballplay.py::test_a_push_called_off_before_the_law_begins_it_is_not_made[another target]": [
+     0.1
+    ],
+    "tests/test_ballplay.py::test_a_push_called_off_before_the_law_begins_it_is_not_made[the ball lost]": [
+     0.09
+    ],
+    "tests/test_ballplay.py::test_a_push_off_the_path_is_told_as_the_ball_leaves_it_and_the_law_brings_it_back": [
+     1.53
+    ],
+    "tests/test_ballplay.py::test_a_push_off_the_path_is_told_once_at_its_time_whether_a_tick_comes_late_or_the_ball_is_lost": [
+     0.0
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-40 ms late]": [
+     0.21
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H1-prompt]": [
+     0.2
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-40 ms late]": [
+     0.2
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H3-prompt]": [
+     0.19
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H6-40 ms late]": [
+     0.2
+    ],
+    "tests/test_ballplay.py::test_a_push_sends_the_ball_through_the_centre_at_its_speed_and_the_law_brings_it_back[H6-prompt]": [
+     0.2
+    ],
+    "tests/test_ballplay.py::test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts[elsewhere]": [
+     0.0
+    ],
+    "tests/test_ballplay.py::test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts[not seen]": [
+     0.0
+    ],
+    "tests/test_ballplay.py::test_a_push_that_is_due_waits_for_the_ball_to_rest_where_it_starts[rolling]": [
+     0.0
+    ],
+    "tests/test_ballplay.py::test_a_target_told_after_a_push_is_gone_to_from_the_ball_not_from_the_push": [
+     0.2
+    ],
+    "tests/test_ballplay.py::test_the_end_on_a_run_up_stops_the_ball": [
+     0.22
+    ],
+    "tests/test_ballplay.py::test_the_orders_come_at_their_times_once_the_ball_has_rested_at_home": [
+     0.39
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-a target]": [
+     0.59
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-not]": [
+     0.6
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the ball lost]": [
+     0.63
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the ball on the far side]": [
+     0.62
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[back-the end]": [
+     0.61
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-a target]": [
+     0.71
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-not]": [
+     0.73
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the ball lost]": [
+     0.73
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the ball on the far side]": [
+     0.71
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[change-the end]": [
+     0.71
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-a target]": [
+     0.39
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-not]": [
+     0.44
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the ball lost]": [
+     0.45
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the ball on the far side]": [
+     0.43
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[push-the end]": [
+     0.38
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-a target]": [
+     0.69
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-not]": [
+     0.69
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the ball lost]": [
+     0.74
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the ball on the far side]": [
+     0.73
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[stop-the end]": [
+     0.71
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-a target]": [
+     0.48
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-not]": [
+     0.49
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the ball lost]": [
+     0.5
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the ball on the far side]": [
+     0.49
+    ],
+    "tests/test_ballplay.py::test_the_plate_is_told_nothing_past_the_laws_bounds_however_a_path_is_cut[the fastest-the end]": [
+     0.49
+    ]
+   }
+  },
+  {
+   "all": "d3cbddbfa7d180c7",
+   "file": "tests/test_ident_extrinsics.py",
+   "part": true,
+   "peak": 278,
+   "rc": 0,
+   "red": [],
+   "s": 5.2,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_ident_extrinsics.py::test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor": [
+     0.02
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[0-1.0-0.5-0.002-pp0]": [
+     1.17
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[2-5.0-2.0--0.008-pp2]": [
+     1.21
+    ],
+    "tests/test_ident_extrinsics.py::test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses[3-3.0-2.0-0.01-pp3]": [
+     1.22
+    ]
+   }
+  },
+  {
+   "all": "7773944208ecd917",
+   "file": "tests/test_modectx.py",
+   "peak": 347,
+   "rc": 0,
+   "red": [],
+   "s": 3.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_modectx.py::test_a_balance_keeps_its_filters_settings_and_the_level_after_the_ball_was_lost": [
+     0.05
+    ],
+    "tests/test_modectx.py::test_a_cone_is_about_a_level_home": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_it_on_by_the_setpoint_of_the_frames_time": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_frame_ahead_of_the_filter_takes_the_level_off_its_input_too": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_level_balance_is_posed_as_before": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_a_levelled_balance_stays_in_the_certified_cone": [
+     0.44
+    ],
+    "tests/test_modectx.py::test_balance_takes_the_level_off_the_filters_input": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_from_real_reads_the_session_and_scales_the_certified_cap": [
+     0.59
+    ],
+    "tests/test_modectx.py::test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_never_fails_the_hello": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_level_pose_is_the_stored_base_level_while_fresh_and_base_adds_it": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_balance_is_built_on_the_certified_cone": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[on its way to base]": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_the_filters_input_is_the_newest_tick_not_the_telemetrys_setpoint[plate with no lag]": [
+     0.0
+    ],
+    "tests/test_modectx.py::test_tilt_cap_is_the_certified_cone_alone_and_swallows_runtimeerror_with_reason": [
+     0.03
+    ]
+   }
+  },
+  {
+   "all": "456b8637788007ab",
+   "file": "tests/test_certify_warm.py",
+   "peak": 267,
+   "rc": 0,
+   "red": [],
+   "s": 2.8,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_certify_warm.py::test_a_failed_warm_up_is_printed_and_does_not_stop_the_session": [
+     0.0
+    ],
+    "tests/test_certify_warm.py::test_an_absent_machine_warms_nothing": [
+     0.1
+    ],
+    "tests/test_certify_warm.py::test_the_first_certification_gets_the_warmed_worker": [
+     0.0
+    ],
+    "tests/test_certify_warm.py::test_the_session_start_does_not_wait_for_the_worker_to_be_started": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "715243e4ac7b245c",
+   "file": "tests/test_rezero_handshake.py",
+   "peak": 300,
+   "rc": 0,
+   "red": [],
+   "s": 3.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_rezero_handshake.py::test_a_journaled_new_config_is_accepted_at_the_handshake_and_not_overwritten": [
+     0.4
+    ],
+    "tests/test_rezero_handshake.py::test_an_open_journal_accepts_either_config_at_the_handshake": [
+     0.3
+    ],
+    "tests/test_rezero_handshake.py::test_without_the_journal_a_stopped_g474_with_another_config_is_refused": [
+     0.48
+    ]
+   }
+  },
+  {
+   "all": "66991c654340fb00",
+   "file": "tests/test_relink_freeze.py",
+   "peak": 317,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_go": [
+     0.02
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_and_detach_both_raise_still_saves_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_demote_whose_recording_log_add_raises_saves_it_and_tells_the_page": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_nothing": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze": [
+     0.01
+    ],
+    "tests/test_relink_freeze.py::test_a_stop_freeze_survives_a_demote_and_an_adopt": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "d9b0c8dbbd95a431",
+   "file": "tests/control_refusal_route.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_refusal_route.test.mjs::1 a refused mode is announced once: on Now, not on the bar": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::2 a rate (timescale) refusal is said on the bar only": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::3 a refused pause is said on the bar and shown on the pause control": [
+     0
+    ],
+    "tests/control_refusal_route.test.mjs::4 through the router: a refused mode reaches the console owner and is announced once (not also by the fallback)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "230d6db02010639a",
+   "file": "tests/test_machsel_serial.py",
+   "peak": 268,
+   "rc": 0,
+   "red": [],
+   "s": 1.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_machsel_serial.py::test_a_device_path_is_not_looked_up_by_serial": [
+     0.04
+    ],
+    "tests/test_machsel_serial.py::test_a_renamed_port_with_the_same_serial_is_the_one_that_opens": [
+     0.0
+    ],
+    "tests/test_machsel_serial.py::test_the_old_name_is_not_needed_and_another_device_is_never_taken": [
+     0.0
+    ],
+    "tests/test_machsel_serial.py::test_the_spec_names_the_g474_by_its_serial_not_a_path": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "3b4eb15b71d4a004",
+   "file": "tests/control_livecam.test.mjs",
+   "peak": 104,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_livecam.test.mjs::1 frames are drawn as they arrive, split by Content-Length, even across chunk edges, and each decoded picture is closed": [
+     0.02
+    ],
+    "tests/control_livecam.test.mjs::10 a failure of a stream that was shut and opened again does not touch the new one": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::11 a failure after the panel was shut is not retried": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::12 a status that never answers does not end the retries": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::13 shut while the retry is waiting: the retry does not fire": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::14 a frame decoded for a stream that was shut and opened again is not drawn on the new one": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::15 the frame is drawn at the canvas size, and the connecting note is gone once a frame is shown": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::16 show(true) again on a live stream asks for nothing and keeps the picture": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::17 the status of an old failed stream, arriving late, does not touch the new stream's picture": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::18 overlay draws the live ball sighting on the stacked overlay canvas and clears on null": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::2 no picture is shown before a frame has come, nor after the panel was shut and opened again": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::3 a frame that was being decoded when the panel was shut is not drawn": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::4 every frame re-arms the stall watch: a healthy stream is not cut after policy.camera.stall": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::5 a stream that cannot be read is let go, not left holding a slot": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::6 shut: the stream is aborted (the proxy slot freed) and nothing is retried": [
+     0.01
+    ],
+    "tests/control_livecam.test.mjs::7 a refused stream says why, asks again after policy.camera.retry, and recovers": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::8 the words: offline when camd is down or the hub does not answer, busy when another tab holds the stream": [
+     0
+    ],
+    "tests/control_livecam.test.mjs::9 a stream that ends, or sends no frame for policy.camera.stall, leaves the words, not the last frame": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "7ad72257236bf600",
+   "file": "tests/catch.test.mjs",
+   "peak": 104,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/catch.test.mjs::1 onPlate: at home, rolled by hand, and anywhere back to where it was put": [
+     0
+    ],
+    "tests/catch.test.mjs::10 arcPoints: the host rows [t, x, y, z] as the line points, flat": [
+     0
+    ],
+    "tests/catch.test.mjs::11 aim: the host's world points are drawn as they are, so Balance about home (z 30) puts the ring on the plate": [
+     0.01
+    ],
+    "tests/catch.test.mjs::12 command: the aimed form host/world/pitch.py takes, one launch setter, backspin lifting": [
+     0
+    ],
+    "tests/catch.test.mjs::13 presets and random throws are complete shots; the log sliders invert": [
+     0
+    ],
+    "tests/catch.test.mjs::14 tracker: a throw from the side is falling while it is in the air beyond the edge": [
+     0
+    ],
+    "tests/catch.test.mjs::15 trail keeps the last second": [
+     0
+    ],
+    "tests/catch.test.mjs::16 tracker: r is from the balancer target; the edge from the plate center": [
+     0
+    ],
+    "tests/catch.test.mjs::17 tracker: a drop that never shows is given up after a second; speed in every phase": [
+     0
+    ],
+    "tests/catch.test.mjs::18 tracker: a bounce between frames at impact speed lands it; caught, then moved on, ends the follow": [
+     0
+    ],
+    "tests/catch.test.mjs::19 every catch module loads (the DOM ones too: no DOM is touched at import)": [
+     0.01
+    ],
+    "tests/catch.test.mjs::2 the judge is hello's: no threshold in hello, no catch judged, the speed still read": [
+     0
+    ],
+    "tests/catch.test.mjs::20 tracker: a caught ball taken away is the follow over, not lost": [
+     0
+    ],
+    "tests/catch.test.mjs::3 the judge comes from hello.judge alone: a hello with no sim judges a catch; none in hello judges nothing": [
+     0
+    ],
+    "tests/catch.test.mjs::4 the catch thresholds come from hello.judge alone: a host bounce limit changes what a rise is": [
+     0
+    ],
+    "tests/catch.test.mjs::5 tracker: stale frames, fall, landing, catching, settling, caught": [
+     0
+    ],
+    "tests/catch.test.mjs::6 tracker: a bounce lands it; leaving the settle radius restarts the dwell": [
+     0
+    ],
+    "tests/catch.test.mjs::7 tracker: lost when the ball goes or rolls off the edge; a new ball or reset is ready again": [
+     0
+    ],
+    "tests/catch.test.mjs::8 catchStatus: text and tone for every phase, nothing when nothing is followed": [
+     0
+    ],
+    "tests/catch.test.mjs::9 clampDisc: inside unchanged; the moved axis gives way": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "5105eef608d27f06",
+   "file": "tests/control_modeswitch.test.mjs",
+   "peak": 85,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_modeswitch.test.mjs::1 the host's groups, in its order: Position holds Move and Script": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::2 no modes: an empty row with the same API, and nothing to press": [
+     0
+    ],
+    "tests/control_modeswitch.test.mjs::3 a locked pill says why; unlocked, its own title back; a retitle while locked keeps the reason": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::4 Pose control shows one template a mode": [
+     0.01
+    ],
+    "tests/control_modeswitch.test.mjs::5 a readiness-locked mode pill has its words on Pose control (rank 4): the first in the host's order, for all 5 modes x 32 lock combinations": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "24aac652c6494b7a",
+   "file": "tests/control_pagestate.test.mjs",
+   "peak": 79,
+   "rc": 0,
+   "red": [],
+   "s": 0.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_pagestate.test.mjs::1 a subscriber hears its selector only when the value changes (not on an equal set)": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::2 a selector that returns an object is compared field by field (a fresh equal object is no change)": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::3 session counts the hellos: a subscriber on it hears every session, equal or not": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::4 the named setters write one field each and nothing else": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::5 fields are the declared set, and the store reads no other": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::6 an unsubscribed callback is not called again": [
+     0
+    ],
+    "tests/control_pagestate.test.mjs::7 the gate subscriber hears a fact change, a session, and nothing else": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "3de3556676dd1bc1",
+   "file": "tests/test_report_next.py",
+   "peak": 1023,
+   "rc": 0,
+   "red": [],
+   "s": 45.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_report_next.py::test_a_booted_machines_report_names_enable_and_the_enable_goes_through": [
+     1.79
+    ],
+    "tests/test_report_next.py::test_the_frames_next_and_the_reports_next_are_one_answer": [
+     39.85
+    ]
+   }
+  },
+  {
+   "all": "d6f0d147ba8ace4f",
+   "file": "tests/test_trip_doubt_daemon_emu.py",
+   "peak": 719,
+   "rc": 0,
+   "red": [],
+   "s": 132.0,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_calls_the_doubt_seam_once": [
+     13.92
+    ],
+    "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it": [
+     13.46
+    ]
+   }
+  },
+  {
+   "all": "a1c34e4393f367f4",
+   "file": "tests/test_balance_ending_emu.py",
+   "part": true,
+   "peak": 1862,
+   "rc": 0,
+   "red": [],
+   "s": 224.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_ending_emu.py::test_a_page_that_leaves_in_the_ending_does_not_undo_a_finished_trial": [
+     74.32
+    ],
+    "tests/test_balance_ending_emu.py::test_a_release_in_the_ending_lets_the_drives_go": [
+     45.45
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
