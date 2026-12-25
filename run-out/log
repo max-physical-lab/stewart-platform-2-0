@@ -1,0 +1,31 @@
+fuzz seed 53 tick 892: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 96 tick 919: an F5 left a braked machine that is off/stopped/booting
+fuzz seed 100 tick 798: an F5 left a braked machine that is off/stopped/booting
+  one step trips above 0.00195 deg at a tag gap of 625 us
+  one step trips above 0.00781 deg at a tag gap of 1250 us
+  one step trips above 0.01758 deg at a tag gap of 1875 us
+  f32 pose at A_PLAN, one tag 3 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 7 us after the last: 12 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 20 us after the last: 6 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 100 us after the last: 2 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 300 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 625 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, one tag 750 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 3 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 7 us after the last: 0 of 12 runs tripped
+  double pose at A_PLAN, one tag 20 us after the last: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-100 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-300 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-500 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1000 us: 0 of 12 runs tripped
+  f32 pose at A_PLAN, tag jitter +-1200 us: 0 of 12 runs tripped
+test/ut_fuzz.c:70: CHECK(bad == 0) failed
+test/ut_held.c:266: CHECK(w.f.state == FW_FAULT && w.f.relapse && w.f.leg[2].drive == DV_OFF && w.f.leg[0].drive == DV_TRIPPED) failed
+dblops: 2874528 playout words, 201100 wire times, 3520256 tick residues; mismatches 0, 0, 0
+probe scenario: digest 3922077276 skips 11 frames 2050
+416093 checks, 2 failed
+FWTEST_RC=1
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+..................                                                       [100%]
+18 passed in 17.96s
+PY_RC=0
