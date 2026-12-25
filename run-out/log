@@ -1,0 +1,45 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+   Compiling sp2-daemon v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.78s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-daemon/79617d3f06eefe7b/out/sp2_daemon-79617d3f06eefe7b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 209 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (rtcore/target/debug/build/sp2-daemon/28858e4b15a165c0/out/sp2_daemon-28858e4b15a165c0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/daemon_e2e.rs (rtcore/target/debug/build/sp2-daemon/538bed8de0bd9f51/out/daemon_e2e-538bed8de0bd9f51)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+     Running tests/gyro_replay.rs (rtcore/target/debug/build/sp2-daemon/0af08b1a6e9cd795/out/gyro_replay-0af08b1a6e9cd795)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/link_clock_golden.rs (rtcore/target/debug/build/sp2-daemon/62692561b9c51a3c/out/link_clock_golden-62692561b9c51a3c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/telemetry_golden.rs (rtcore/target/debug/build/sp2-daemon/eeb407fcd19afc50/out/telemetry_golden-eeb407fcd19afc50)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/turnjump_replay_1109.rs (rtcore/target/debug/build/sp2-daemon/b85e7c198e33af92/out/turnjump_replay_1109-b85e7c198e33af92)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
