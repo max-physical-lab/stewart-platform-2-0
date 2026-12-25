@@ -452,3 +452,4 @@ t7f-test_keeper_winddown cmd tests7 t7f-test_keeper_winddown sh tools/test-one.s
 t7f-test_park_hub cmd tests7 t7f-test_park_hub sh tools/test-one.sh tests/test_park_hub.py
 t7f-test_real_emu cmd tests7 t7f-test_real_emu sh tools/test-one.sh tests/test_real_emu.py
 t7f-test_real_scripts cmd tests7 t7f-test_real_scripts sh tools/test-one.sh tests/test_real_scripts.py
+t7f-test_real_server cmd tests7 t7f-test_real_server sh tools/test-one.sh tests/test_real_server.py
