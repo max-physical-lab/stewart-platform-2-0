@@ -1,0 +1,1072 @@
+tests/test_applied.py::test_module_imports_without_mujoco	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -I -c import sys; sys.path.insert(0, '/home/user/stewart-platform-2-0') import host.rules.applied print(sorted(m
+tests/test_balance_feasible.py	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_balance_feasible.py	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_balance_feasible.py	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_balance_feasible.py	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -c  import sys import ctypes  def get_version(library_handle):     """     Queries and returns the library versi
+tests/test_balance_feasible.py::test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m plant.model /root/.cache/sp2-mjb/1019b595f7d6ad6001ece0c7d314a79a 1019b595f7d6ad6001ece0c7d314a79a
+tests/test_cmachine.py::test_the_c_machine_boots_on_at_pose_0_and_holds_it	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m plant.model /root/.cache/sp2-mjb/af41a5b94adb86f9bc20f263fe4e983c af41a5b94adb86f9bc20f263fe4e983c
+tests/test_enable_after_stop.py::test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474	read	host/served/realhold.py
+tests/test_enable_after_stop.py::test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474	read	host/served/reallive.py
+tests/test_enable_after_stop.py::test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474	read	host/session/brake.py
+tests/test_enable_after_stop.py::test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474	read	host/session/powerverb.py
+tests/test_g474c_real.py::test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-k5ybve_t --powe
+tests/test_g474c_real.py::test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_g474c_real.py::test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_g474c_real.py::test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-coe_hj89 --powe
+tests/test_g474c_real.py::test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_g474c_real.py::test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-_nlaz066 --powe
+tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_g474c_real.py::test_a_silent_pc_is_a_hold_however_long_and_never_a_release	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_g474c_real.py::test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-zt95xt_p --powe
+tests/test_g474c_real.py::test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_g474c_real.py::test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_g474c_real.py::test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-xutu9_0s --powe
+tests/test_g474c_real.py::test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_g474c_real.py::test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-6ou_um23 --boo
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/clock.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/clockfile.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/currents.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/eventlog.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/fwcfg.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/linkvocab.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/policyhooks.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/rate.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/refused.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/base/rigdata.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/boardfit.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/boardstore.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/bringup_steps.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/calfile.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/calhist.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/calrules.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/calstore.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/geomstore.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/heldmarker.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/imucal.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/imudyn.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/cal/imuid.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/clock/latency.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/clock/model.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/clock/registry.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/applib.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/board.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/cmachine.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/drivelink.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/geomread.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/lib.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/plants.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/record.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/emu/world.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/jsonlog.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/calmodel.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/usb.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wire.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wireamb.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wirediag.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wirefan.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wireframe.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wirehealth.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wirelight.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wiremotion.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/link/wirempwr.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/machine/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/machine/balllag.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/machine/machine.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/machine/motorsupply.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/machine/silence.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/machine/timing.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/rules/applied.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/rules/dynamics.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/rules/level.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/rules/plan.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/rules/planning.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/rules/scriptmath.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/rules/zeros.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/safety/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/safety/accel.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/safety/admission.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/safety/continuity.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/safety/lastpose.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/safety/powerrules.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/sense/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/sense/board.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/sense/campose.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/sense/geometry.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/sense/imumount.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/sense/lens.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/sense/marker.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/balllag.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/ballplay.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/basicmodes.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/delivery.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/heard.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/host.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/modectx.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/modes.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/runner.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/siminproc.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/simtrial.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds	read	host/session/switch.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-nhihduo0 --boo
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/clock.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/clockfile.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/currents.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/eventlog.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/fwcfg.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/linkvocab.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/policyhooks.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/rate.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/refused.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/base/rigdata.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/boardfit.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/boardstore.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/bringup_steps.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/calfile.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/calhist.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/calrules.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/calstore.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/geomstore.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/heldmarker.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/imucal.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/imudyn.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/cal/imuid.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/clock/latency.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/clock/model.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/clock/registry.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/applib.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/board.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/cmachine.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/drivelink.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/geomread.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/lib.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/plants.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/record.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/emu/world.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/jsonlog.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/calmodel.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/usb.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wire.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wireamb.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wirediag.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wirefan.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wireframe.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wirehealth.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wirelight.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wiremotion.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/link/wirempwr.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/machine/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/machine/balllag.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/machine/machine.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/machine/motorsupply.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/machine/silence.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/machine/timing.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/routines/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/routines/compiled.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/routines/model.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/rules/applied.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/rules/dynamics.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/rules/level.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/rules/plan.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/rules/planning.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/rules/scriptmath.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/rules/zeros.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/safety/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/safety/accel.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/safety/admission.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/safety/continuity.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/safety/lastpose.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/safety/powerrules.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/sense/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/sense/board.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/sense/campose.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/sense/geometry.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/sense/imumount.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/sense/lens.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/sense/marker.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/__init__.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/balllag.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/ballplay.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/basicmodes.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/delivery.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/heard.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/host.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/modectx.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/modes.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/runner.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/siminproc.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/simtrial.py
+tests/test_idlepark_emu.py::test_through_the_hub_a_script_paused_by_a_page_that_left_is_parked_and_released	read	host/session/switch.py
+tests/test_real_fatal_exit.py::test_a_fatal_session_tells_the_pages_and_exits_75	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -c import sys from host.served import realframe from host import server def boom(live):     raise RuntimeError("
+tests/test_real_fatal_exit.py::test_a_fatal_session_tells_the_pages_and_exits_75	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_real_fatal_exit.py::test_a_fatal_session_tells_the_pages_and_exits_75	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_real_start_runner.py::test_a_real_start_on_the_daemon_goes_on_to_its_first_step	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_real_start_runner.py::test_a_real_start_on_the_daemon_goes_on_to_its_first_step	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /tmp/pytest-of-root/pytest-1/popen-gw0/test_a_real_start_on_the_daemo0/sp2-daemon-abc
+tests/test_real_start_runner.py::test_a_real_start_without_the_daemon_is_refused_before_anything_opens	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_real_start_runner.py::test_real_refusal_is_none_on_the_daemon_else_names_runner_daemon_and_fix	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_real_start_runner.py::test_real_refusal_is_none_on_the_daemon_else_names_runner_daemon_and_fix	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /tmp/pytest-of-root/pytest-1/popen-gw0/test_real_refusal_is_none_on_t0/sp2-daemon-abc
+tests/test_recovery_held_emu.py::test_a_recovery_the_host_holds_stops_the_board_under_a_cause_of_its_own	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_recovery_held_emu.py::test_a_recovery_the_host_holds_stops_the_board_under_a_cause_of_its_own	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-y9n3ltz2 --boo
+tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-uvn3gqjb --boo
+tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-t7z6rmiv --boo
+tests/test_rtrun_host_died.py::test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-14g8ngs1 --boo
+tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_a_machine_whose_daemon_died_is_never_opened_again	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-xg5417y0 --boo
+tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-qeecu_60 --boo
+tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-h3_f2nk_ --boo
+tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	read	host/base/threadguard.py
+tests/test_rtrun_host_died.py::test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drives	read	host/served/rtrun.py
+tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-6aq61x5_ --boo
+tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_two_holds_in_a_row_without_an_answer_log_host_died_and_stop_the_drives	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-vs8zwsza --boo
+tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_rtrun_host_died.py::test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_check_emu_ok_without_serial	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_check_emu_ok_without_serial	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_check_real_gates_the_geometry_stamp_against_the_rig	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_check_real_gates_the_geometry_stamp_against_the_rig	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_check_real_refuses_missing_calibration	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_check_real_refuses_missing_calibration	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_check_refuses_a_camera_the_machine_cannot_have	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_check_refuses_a_camera_the_machine_cannot_have	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_check_refuses_an_unknown_rig	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_check_refuses_an_unknown_rig	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_check_reports_an_unwritable_state_dir	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_check_reports_an_unwritable_state_dir	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_check_reports_stale_assets	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_check_reports_stale_assets	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_server_check.py::test_cli_exit_status	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.server --check --machine real:/dev/null
+tests/test_server_check.py::test_cli_exit_status	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_server_check.py::test_cli_exit_status	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_session_ready.py::test_a_first_status_that_is_not_ready_makes_open_wait	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-6e2wpj6a --pow
+tests/test_session_ready.py::test_a_first_status_that_is_not_ready_makes_open_wait	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_session_ready.py::test_a_first_status_that_is_not_ready_makes_open_wait	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_session_ready.py::test_a_hub_on_a_dark_machine_is_up_without_waiting_for_reads_that_cannot_come	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-79ksn0zo
+tests/test_session_ready.py::test_a_hub_on_a_dark_machine_is_up_without_waiting_for_reads_that_cannot_come	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_session_ready.py::test_a_hub_on_a_dark_machine_is_up_without_waiting_for_reads_that_cannot_come	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_session_ready.py::test_a_release_is_asked_again_while_the_machine_refuses_it	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-c47l4ko0 --pow
+tests/test_session_ready.py::test_a_release_is_asked_again_while_the_machine_refuses_it	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_session_ready.py::test_a_release_is_asked_again_while_the_machine_refuses_it	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_session_ready.py::test_open_names_the_legs_that_never_read	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-g_c3o_6p --pow
+tests/test_session_ready.py::test_open_names_the_legs_that_never_read	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_session_ready.py::test_open_names_the_legs_that_never_read	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_session_ready.py::test_open_returns_when_every_leg_reads_and_the_clock_is_mapped	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-_uxwn0gs --pow
+tests/test_session_ready.py::test_open_returns_when_every_leg_reads_and_the_clock_is_mapped	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_session_ready.py::test_open_returns_when_every_leg_reads_and_the_clock_is_mapped	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_session_ready.py::test_open_returns_when_every_leg_reads_and_the_clock_is_mapped	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 0 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-t6iqz7a9 --pow
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/clock.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/clockfile.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/currents.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/eventlog.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/fwcfg.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/linkvocab.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/policyhooks.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/rate.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/refused.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/base/rigdata.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/boardfit.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/boardstore.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/bringup_steps.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/calfile.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/calhist.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/calrules.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/calstore.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/geomstore.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/heldmarker.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/imucal.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/imudyn.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/cal/imuid.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/clock/latency.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/clock/model.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/clock/registry.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/applib.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/board.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/cmachine.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/drivelink.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/geomread.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/lib.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/plants.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/record.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/emu/world.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/jsonlog.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/calmodel.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/usb.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wire.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wireamb.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wirediag.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wirefan.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wireframe.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wirehealth.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wirelight.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wiremotion.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/link/wirempwr.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/machine/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/machine/balllag.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/machine/machine.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/machine/motorsupply.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/machine/silence.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/machine/timing.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/rules/applied.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/rules/dynamics.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/rules/level.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/rules/plan.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/rules/planning.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/rules/scriptmath.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/rules/zeros.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/safety/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/safety/accel.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/safety/admission.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/safety/continuity.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/safety/lastpose.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/safety/powerrules.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/sense/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/sense/board.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/sense/campose.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/sense/geometry.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/sense/imumount.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/sense/lens.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/sense/marker.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/__init__.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/balllag.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/ballplay.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/basicmodes.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/delivery.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/heard.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/host.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/modectx.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/modes.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/runner.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/siminproc.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/simtrial.py
+tests/test_stopnote.py::test_status_names_the_client_that_pressed_stop_on_the_emulated_machine	read	host/session/switch.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-1x00eln2 --boo
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/clock.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/clockfile.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/currents.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/eventlog.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/fwcfg.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/linkvocab.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/policyhooks.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/rate.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/refused.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/base/rigdata.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/boardfit.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/boardstore.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/bringup_steps.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/calfile.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/calhist.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/calrules.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/calstore.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/geomstore.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/heldmarker.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/imucal.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/imudyn.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/cal/imuid.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/clock/latency.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/clock/model.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/clock/registry.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/applib.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/board.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/cmachine.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/drivelink.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/geomread.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/lib.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/plants.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/record.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/emu/world.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/jsonlog.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/calmodel.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/usb.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wire.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wireamb.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wirediag.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wirefan.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wireframe.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wirehealth.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wirelight.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wiremotion.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/link/wirempwr.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/machine/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/machine/balllag.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/machine/machine.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/machine/motorsupply.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/machine/silence.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/machine/timing.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/rules/applied.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/rules/dynamics.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/rules/level.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/rules/plan.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/rules/planning.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/rules/scriptmath.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/rules/zeros.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/safety/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/safety/accel.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/safety/admission.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/safety/continuity.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/safety/lastpose.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/safety/powerrules.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/sense/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/sense/board.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/sense/campose.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/sense/geometry.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/sense/imumount.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/sense/lens.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/sense/marker.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/__init__.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/balllag.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/ballplay.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/basicmodes.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/delivery.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/heard.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/host.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/modectx.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/modes.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/runner.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/siminproc.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/simtrial.py
+tests/test_tickwarm.py::test_a_balance_trial_loads_nothing_once_it_is_commanded	read	host/session/switch.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant mujoco --clock /tmp/sp2-clock-cw5kl8r6 --boo
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/clock.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/clockfile.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/currents.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/eventlog.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/fwcfg.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/linkvocab.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/policyhooks.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/rate.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/refused.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/base/rigdata.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/boardfit.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/boardstore.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/bringup_steps.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/calfile.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/calhist.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/calrules.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/calstore.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/geomstore.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/heldmarker.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/imucal.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/imudyn.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/cal/imuid.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/clock/latency.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/clock/model.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/clock/registry.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/applib.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/board.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/cmachine.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/drivelink.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/geomread.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/lib.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/plants.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/record.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/emu/world.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/jsonlog.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/calmodel.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/usb.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wire.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wireamb.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wirediag.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wirefan.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wireframe.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wirehealth.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wirelight.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wiremotion.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/link/wirempwr.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/machine/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/machine/balllag.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/machine/machine.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/machine/motorsupply.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/machine/silence.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/machine/timing.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/rules/applied.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/rules/dynamics.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/rules/level.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/rules/plan.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/rules/planning.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/rules/scriptmath.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/rules/zeros.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/safety/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/safety/accel.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/safety/admission.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/safety/continuity.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/safety/lastpose.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/safety/powerrules.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/sense/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/sense/board.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/sense/campose.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/sense/geometry.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/sense/imumount.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/sense/lens.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/sense/marker.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/__init__.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/balllag.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/ballplay.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/basicmodes.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/delivery.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/heard.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/host.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/modectx.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/modes.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/runner.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/siminproc.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/simtrial.py
+tests/test_tiltwatch.py::test_the_watch_looks_at_the_plate_a_finished_move_holds	read	host/session/switch.py
+tests/test_unknown_ball_emu.py::test_two_extreme_balls_are_two_different_balls_on_the_hub	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis:radius=0.02,roll=1e-5,roll_s=1e-5 --seed 3 --timescale 0.25 --plant mujoco --
+tests/test_unknown_ball_emu.py::test_two_extreme_balls_are_two_different_balls_on_the_hub	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis:roll=6e-3,roll_s=6e-3 --seed 3 --timescale 0.25 --plant mujoco --clock /tmp/s
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/camtrack.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/currentfrf.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/currentplot.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/currentsweep.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/e5rec.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/followfault.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/followscan.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/gap.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/gyroreplay.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/imuana.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/imurec.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/linkstall.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/recdrive.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/runname.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/streamana.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/analysis/streamreplay.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/aim.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/balljudge.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/ballmarks.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/buildid.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/clock.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/clockfile.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/currents.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/eventlog.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/fdwrite.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/fwcfg.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/heap.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/linkvocab.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/lowthread.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/policyhooks.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/poseio.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/progress.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/rate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/refused.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/rigdata.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/stallctx.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/stallwatch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/stopthread.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/threadguard.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/tracking.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/base/worker.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/boardfit.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/boardhome.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/boardstore.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/bringup_steps.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/calfile.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/calhist.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/calib.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/calibrate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/calrules.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/calstore.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/camnoise.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/extrinsics.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/fwpin.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/geomjudge.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/geomsolve.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/geomstore.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/heldmarker.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/homing.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/imucal.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/imudyn.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/imuid.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/imureport.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/legmap_pose.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/stickerfit.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/stills.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/visionlimits.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/cal/zerogate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/boardcal.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/caladopt.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calcurrent.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calhandlers.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calhoming.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/caljobs.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calmarks.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calreads.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calrecord.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calroutine.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/caltrim.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/calwrites.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/camdctl.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/canpoll.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/consistency.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/imuturn.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/imuwindow.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/motionprobe.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/reconcile.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/restwindow.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/rezero.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/runfiles.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/skipwatch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/slipguard.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/slipsolve.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/tiltwatch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/trusted.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/wiring.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/zerocheck.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/calrun/zerostate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/camdfeed.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/camproxy.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/visionacquire.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/visioncal.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/visiondelay.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/visionstream.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/visiontrim.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/visionwork.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/camera/visionzero.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/__main__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/api.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/argtypes.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/asks.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/brief.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/cli.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/digest.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/envelope.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/fwirq.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/help.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/keeper.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/powerwait.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/prediction.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/reasons.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/client/trials.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/clock/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/clock/latency.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/clock/model.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/clock/registry.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/contract/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/contract/calrows.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/contract/modereg.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/contract/routinerows.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/contract/verbs.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/contract/verbtable.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/applib.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/board.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/camwire.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/cmachine.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/drivelink.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/emucam.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/emulator.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/emumarkcam.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/emureset.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/emutime.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/emuworld.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/espwire.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/geomread.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/geomsim.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/imusim.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/lib.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/markersensor.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/markwire.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/plants.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/process.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/ptyio.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/record.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/timing.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/world.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/emu/worldwire.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/jsonlog.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/calgeom.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/calmodel.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/fwdiag.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/linkwatch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/readhist.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/reads.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/stopnote.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/usb.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wire.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wireamb.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wirediag.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wirefan.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wireframe.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wirehealth.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wirelight.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wiremotion.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/link/wirempwr.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/absent.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/balllag.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/espaux.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/espota.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/fan.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/light.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/machine.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/motorsupply.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/silence.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/machine/timing.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/compile.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/compiled.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/generators/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/generators/brown.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/generators/excite.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/generators/shape.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/generators/sweep.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/generators/wave.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/generators/waypoints.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/model.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/predict.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/schema.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/routines/store.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rtclient/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rtclient/conn.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rtclient/env.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rtclient/machine.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rtclient/protocol.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rtclient/rises.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/applied.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/dynamics.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/excite.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/level.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/opening.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/place.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/plan.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/planning.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/playout.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/rigmap.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/robotjson.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/scriptmath.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/setpoint.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/setpoint_kernel.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/streamband.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/streambudget.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/streamparts.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/zeros.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/rules/zeroswatch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/accel.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/admission.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/boardstate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/certify.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/continuity.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/crankway.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/escape.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/guard.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/ladder.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/lampwant.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/lastpose.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/planner.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/powerrules.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/powerview.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/supplywant.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/trialmeter.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/turnres.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/wallgate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/safety/wayout.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/board.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/campose.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/geometry.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/imumount.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/lens.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/marker.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/motionalarm.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/motionpairs.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/sense/motionwindow.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/autorecord.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/certjobs.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/cmdage.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/driveimu.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/emuadmit.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/emurate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/idlepark.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/inboxage.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/jobs.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/livestate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/loopstats.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/playframe.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/readypush.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realball.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realbuild.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realcmd.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realend.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realframe.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realhold.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/reallive.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realmodes.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realmove.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realpark.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realpowerup.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realreads.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realrecord.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realreport.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realreprobe.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realroutines.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realruns.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realscripts.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realsense.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realsensor.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realsession.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realsessionrec.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realstops.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realtarget.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realturn.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realtwin.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realwall.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/realwarm.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/reboots.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/recalibrate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/recimu.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/recvideo.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/relink.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/routinebook.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/routinerun.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/rtrun.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/runbundle.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/runfiles.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/runlocations.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/seenball.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/simcam.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/stopadmission.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/tape_export.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/served/tickwarm.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/server.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/automodes.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/balllag.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/ballplay.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/basicmodes.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/brake.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/delivery.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/heard.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/holding.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/homeplan.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/host.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/hostframe.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/leasing.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/machsel.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/modectx.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/modegate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/modes.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/policy.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/posehold.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/powerverb.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/ready.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/runner.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/scenarios.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/scriptrun.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/scriptverb.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/settle.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/siminproc.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/simtrial.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/simulate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/streammode.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/streamverb.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/session/switch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/shadow/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/shadow/anchor.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/shadow/engine.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/shadow/events.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/shadow/machine.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/shadow/metrics.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/shadow/replay.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/columns.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/imutape.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/jsonsafe.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/lineio.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/mcaptape.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/pins.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/runlog.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/sources.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/tape.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/tapename.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/tapeout.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tapes/tapestat.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/assetspair.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/busload.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/calcli.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/deploygate.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/deployinfo.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/footprint.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/hubs.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/inspect.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/inspectchild.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/latencyinfo.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/preflight.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/routetable.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/tools/runsinfo.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/__init__.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/actions.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/ballcaps.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/disturb.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/dstream.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/kinds.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/launch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/pitch.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/readout.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/response.py
+tests/test_zero_writes_end_the_state.py::test_every_zero_changing_write_in_host_ends_the_state_first	read	host/world/world.py
+tests/test_zero_writes_end_the_state.py::test_removing_the_rollback_end_in_reconcile_is_flagged	read	host/calrun/reconcile.py
+tests/test_zerocheck.py::test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_with_no_board	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-wrnonlhe --powe
+tests/test_zerocheck.py::test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_with_no_board	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_with_no_board	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_camera_still_3_46_off_at_home_is_written_and_trusted	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-dl9z4s46 --powe
+tests/test_zerocheck.py::test_a_camera_still_3_46_off_at_home_is_written_and_trusted	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_camera_still_3_46_off_at_home_is_written_and_trusted	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-bbik09nd --powe
+tests/test_zerocheck.py::test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_camera_still_clears_a_tilt_doubt_without_an_imu_read	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_camera_still_from_a_later_pose_trusts_the_zeros	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-lipr8nej --powe
+tests/test_zerocheck.py::test_a_camera_still_from_a_later_pose_trusts_the_zeros	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_camera_still_from_a_later_pose_trusts_the_zeros	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-r_py1fqz --powe
+tests/test_zerocheck.py::test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_camera_twenty_degrees_off_the_encoder_relabels_the_leg_and_trusts_it	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_correct_zero_off_home_writes_whole_turns_only_and_proves_them	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-jutqnpgv --powe
+tests/test_zerocheck.py::test_a_correct_zero_off_home_writes_whole_turns_only_and_proves_them	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_correct_zero_off_home_writes_whole_turns_only_and_proves_them	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_near_home_check_after_a_turns_only_check_completes_the_trust	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-r1anx4zm --powe
+tests/test_zerocheck.py::test_a_near_home_check_after_a_turns_only_check_completes_the_trust	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_near_home_check_after_a_turns_only_check_completes_the_trust	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-k0lx6w6a --powe
+tests/test_zerocheck.py::test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-5x0m4dkh --powe
+tests/test_zerocheck.py::test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_restore_that_changes_the_zeros_owes_every_leg_whatever_marker_it_brings_back	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_camera_write	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-33r7o61w --powe
+tests/test_zerocheck.py::test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_camera_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_camera_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-nyw5zjg2 --powe
+tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-kezbhi7r --powe
+tests/test_zerocheck.py::test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_slip_refusal_is_not_cleared_by_a_check_with_no_still	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_still_at_the_re_zeros_own_pose_is_written_and_trusted_too	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-ubkxviap --powe
+tests/test_zerocheck.py::test_a_still_at_the_re_zeros_own_pose_is_written_and_trusted_too	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_still_at_the_re_zeros_own_pose_is_written_and_trusted_too	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_stop_while_the_checks_still_is_taken_voids_its_write	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-98akc6jt --powe
+tests/test_zerocheck.py::test_a_stop_while_the_checks_still_is_taken_voids_its_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_stop_while_the_checks_still_is_taken_voids_its_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-6dhil593 --powe
+tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-zfgb5ndn --powe
+tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_a_write_that_leaves_the_reads_keeps_their_verdict	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-ie9m3o74 --powe
+tests/test_zerocheck.py::test_a_write_that_leaves_the_reads_keeps_their_verdict	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_a_write_that_leaves_the_reads_keeps_their_verdict	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_gate_names_camd_when_it_is_not_running	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-ju5mejmu --powe
+tests/test_zerocheck.py::test_gate_names_camd_when_it_is_not_running	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_gate_names_camd_when_it_is_not_running	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_no_plate_pose_at_the_park_cranks_writes_turns_only	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-5jo3wj61 --powe
+tests/test_zerocheck.py::test_no_plate_pose_at_the_park_cranks_writes_turns_only	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_no_plate_pose_at_the_park_cranks_writes_turns_only	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_rezero_leaves_the_zeros_doubted_in_file_and_machine	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-gw2s9xmt --powe
+tests/test_zerocheck.py::test_rezero_leaves_the_zeros_doubted_in_file_and_machine	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_rezero_leaves_the_zeros_doubted_in_file_and_machine	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_rezero_leaves_the_zeros_doubted_in_file_and_machine	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --key-of /root/.cache/sp2-rtcore/sp2-daemon-172ed7c18a77
+tests/test_zerocheck.py::test_right_zeros_read_at_the_park_pose_keep_every_turn	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-gqtiz_d1 --powe
+tests/test_zerocheck.py::test_right_zeros_read_at_the_park_pose_keep_every_turn	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_right_zeros_read_at_the_park_pose_keep_every_turn	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_the_camera_write_moves_the_sessions_rev_with_the_files	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-b18g9jt7 --powe
+tests/test_zerocheck.py::test_the_camera_write_moves_the_sessions_rev_with_the_files	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_the_camera_write_moves_the_sessions_rev_with_the_files	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_the_check_reads_the_sessions_own_store_not_the_environment_default	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-yd_wvwba --powe
+tests/test_zerocheck.py::test_the_check_reads_the_sessions_own_store_not_the_environment_default	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_the_check_reads_the_sessions_own_store_not_the_environment_default	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck.py::test_without_a_still_the_zeros_stay_doubted_and_refused_and_the_check_never_clears_them	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-fv5nu8zv --powe
+tests/test_zerocheck.py::test_without_a_still_the_zeros_stay_doubted_and_refused_and_the_check_never_clears_them	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck.py::test_without_a_still_the_zeros_stay_doubted_and_refused_and_the_check_never_clears_them	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_still	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-h8lj87na --powe
+tests/test_zerocheck_write.py::test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_still	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_still	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_a_check_while_held_on_is_refused_and_stops_nothing	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-cavrbswq --powe
+tests/test_zerocheck_write.py::test_a_check_while_held_on_is_refused_and_stops_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_a_check_while_held_on_is_refused_and_stops_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_a_still_older_than_the_write_latency_budget_writes_nothing	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-9y9d_v5l --powe
+tests/test_zerocheck_write.py::test_a_still_older_than_the_write_latency_budget_writes_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_a_still_older_than_the_write_latency_budget_writes_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_an_end_during_the_still_voids_the_proof_but_not_the_turns_write	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-0nbcryxs --powe
+tests/test_zerocheck_write.py::test_an_end_during_the_still_voids_the_proof_but_not_the_turns_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_an_end_during_the_still_voids_the_proof_but_not_the_turns_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_an_end_during_the_write_voids_the_proof_but_not_the_turns_write	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-vsd520kc --powe
+tests/test_zerocheck_write.py::test_an_end_during_the_write_voids_the_proof_but_not_the_turns_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_an_end_during_the_write_voids_the_proof_but_not_the_turns_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_an_off_home_still_while_held_on_proves_nothing	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-1ege5mns --powe
+tests/test_zerocheck_write.py::test_an_off_home_still_while_held_on_proves_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_an_off_home_still_while_held_on_proves_nothing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_an_off_home_still_whose_turns_already_match_proves_without_writing	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-zhf0sixo --powe
+tests/test_zerocheck_write.py::test_an_off_home_still_whose_turns_already_match_proves_without_writing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_an_off_home_still_whose_turns_already_match_proves_without_writing	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_calwrites_refuses_while_on_without_naming_camera_kinds	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-qoj3d34a --powe
+tests/test_zerocheck_write.py::test_calwrites_refuses_while_on_without_naming_camera_kinds	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_calwrites_refuses_while_on_without_naming_camera_kinds	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_motion_between_the_still_and_the_write_refuses_the_write	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-bl1svr8j --powe
+tests/test_zerocheck_write.py::test_motion_between_the_still_and_the_write_refuses_the_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_motion_between_the_still_and_the_write_refuses_the_write	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_the_write_match_bound_is_a_quarter_degree_on_both_sides	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-9miaelah --powe
+tests/test_zerocheck_write.py::test_the_write_match_bound_is_a_quarter_degree_on_both_sides	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-n4n96p7d --powe
+tests/test_zerocheck_write.py::test_the_write_match_bound_is_a_quarter_degree_on_both_sides	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_the_write_match_bound_is_a_quarter_degree_on_both_sides	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash
+tests/test_zerocheck_write.py::test_zero_from_truth_names_its_kind_or_it_is_not_called	proc	/root/.cache/uv/builds-v0/.tmp157PSe/bin/python -m host.emu.emulator --ball tennis --seed 3 --timescale 1.0 --plant crude --clock /tmp/sp2-clock-5b51yh53 --powe
+tests/test_zerocheck_write.py::test_zero_from_truth_names_its_kind_or_it_is_not_called	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --bin
+tests/test_zerocheck_write.py::test_zero_from_truth_names_its_kind_or_it_is_not_called	proc	sh /home/user/stewart-platform-2-0/deploy/build-rtcore.sh --hash

@@ -1,0 +1,26 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lambda>
+      target=live.end.guarded(lambda: _platform_stop_hold(live, s, sp, completed), "platform-stop-hold"),
+                                      ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/session/powerverb.py", line 98, in _platform_stop_hold
+      result = _try_stop_hold(live, s, sp)
+    File "/home/user/stewart-platform-2-0/host/session/powerverb.py", line 86, in _try_stop_hold
+      end = live.hold_locked(None, True, session=s, spec=sp)
+    File "/home/user/stewart-platform-2-0/host/served/reallive.py", line 656, in hold_locked
+      return realhold.locked(self, why, stopped, session=session, label=label, spec=spec)
+             ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/realhold.py", line 53, in locked
+      stop_mode(s.host, label),
+      ~~~~~~~~~^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/session/brake.py", line 56, in stop_mode
+      if len(host.ticks) < 2:
+             ^^^^^^^^^^
+  AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+428 passed, 10 warnings in 198.61s (0:03:18)
+
