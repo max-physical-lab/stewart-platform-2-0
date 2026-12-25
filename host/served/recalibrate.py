@@ -255,9 +255,6 @@ class Recalibrate:
             raise _End("failed", f"the level motion was held before its end ({mode.outcome()})")
         if (outcome := mode.outcome()) != "done":
             raise _End("failed", f"the level motion ended {outcome}")
-        st = s.machine.status()
-        if st.state != "on":
-            raise _End("failed", f"the level motion: the machine is {st.state}" + (f": {st.fault}" if st.fault else ""))
         run, events, trim, meta, simulated = self._level_take(mode, rec, srec)
         if (out := self._level_measure(cal, ik, p.home, run, events, trim, meta, simulated)) is None:
             self._level_unmeasured(store, doc)
