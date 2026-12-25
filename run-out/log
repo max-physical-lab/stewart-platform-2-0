@@ -1,0 +1,275 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+FFF..                                                                    [100%]
+=================================== FAILURES ===================================
+_____________ test_through_the_hub_the_level_step_stores_the_level _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fee58be83e0>
+
+    def test_through_the_hub_the_level_step_stores_the_level(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch)
+            got = out["result"]
+            assert got["ok"] and "level not measured" not in got["why"], got
+            assert out["level_source"] and max(abs(x) for x in out["level_deg"]) < 0.5, out["level_deg"]
+            assert out["state"] == "on"  # (holding at home: never released)
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:637: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:631: in go
+    out = await _level_run(monkeypatch)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_recalibrate.py:588: in _level_run
+    store.update(actor, "test section", lambda d: d.__setitem__(imucal.KEY, sec))
+host/cal/calstore.py:246: in update
+    return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.cal.calstore.CalStore object at 0x7fee440f8770>
+actor = 'ident:imu', reason = 'test section'
+fn = <function _level_run.<locals>.<lambda> at 0x7fee58bbe3e0>
+expect_rev = None, guard = (), create = False, accept_foreign = False
+expect_digest = None, origin = None
+
+    def _update(
+        self,
+        actor: str,
+        reason: str,
+        fn: Callable[[dict], None],
+        *,
+        expect_rev: int | None = None,
+        guard: Iterable[str] = (),
+        create: bool = False,
+        accept_foreign: bool = False,
+        expect_digest: str | None = None,
+        origin: dict | None = None,
+    ) -> dict:
+        prefix, allowed = rule(actor)
+        org = origin_of(actor) if origin is None else origin
+        with self._lock(actor):
+            self._refuse_if_held()
+            raw = self._bytes()
+            if expect_digest is not None and (calhist.digest(raw) if raw is not None else None) != expect_digest:
+                raise Conflict(
+                    f"{self.path} changed since it was reviewed: look again with `calcli diff`, then `calcli adopt`",
+                    "rev",
+                )
+            before = self._parse(raw)
+            if not before and not create:
+>               raise _error(f"no calibration at {self.path}")
+E               host.link.calmodel.CalibrationError: no calibration at /tmp/sp2-test-state-ntbzfcxz/calibration.json
+
+host/cal/calstore.py:279: CalibrationError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:44:04.678+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+____ test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fee6bcbca70>
+
+    def test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch, stop_midway=True)
+            assert out["result"]["code"] == "stopped", out["result"]
+            assert out["state"] == "stopped"  # (braked and holding, not released)
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:646: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:642: in go
+    out = await _level_run(monkeypatch, stop_midway=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_recalibrate.py:588: in _level_run
+    store.update(actor, "test section", lambda d: d.__setitem__(imucal.KEY, sec))
+host/cal/calstore.py:246: in update
+    return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.cal.calstore.CalStore object at 0x7fee58b91370>
+actor = 'ident:imu', reason = 'test section'
+fn = <function _level_run.<locals>.<lambda> at 0x7fee4406ca40>
+expect_rev = None, guard = (), create = False, accept_foreign = False
+expect_digest = None, origin = None
+
+    def _update(
+        self,
+        actor: str,
+        reason: str,
+        fn: Callable[[dict], None],
+        *,
+        expect_rev: int | None = None,
+        guard: Iterable[str] = (),
+        create: bool = False,
+        accept_foreign: bool = False,
+        expect_digest: str | None = None,
+        origin: dict | None = None,
+    ) -> dict:
+        prefix, allowed = rule(actor)
+        org = origin_of(actor) if origin is None else origin
+        with self._lock(actor):
+            self._refuse_if_held()
+            raw = self._bytes()
+            if expect_digest is not None and (calhist.digest(raw) if raw is not None else None) != expect_digest:
+                raise Conflict(
+                    f"{self.path} changed since it was reviewed: look again with `calcli diff`, then `calcli adopt`",
+                    "rev",
+                )
+            before = self._parse(raw)
+            if not before and not create:
+>               raise _error(f"no calibration at {self.path}")
+E               host.link.calmodel.CalibrationError: no calibration at /tmp/sp2-test-state-ntbzfcxz/calibration.json
+
+host/cal/calstore.py:279: CalibrationError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:44:14.925+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+_____ test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fee440b7f00>
+
+    def test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured(monkeypatch):
+        async def go():
+            out = await _level_run(monkeypatch, silent=True)
+            got = out["result"]
+            assert got["ok"] and "level not measured" in got["why"], got
+            assert out["state"] == "on"
+    
+>       run(go(), 300)
+
+tests/test_recalibrate.py:656: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/realws.py:155: in run
+    return asyncio.run(bounded())
+           ^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/realws.py:153: in bounded
+    return await patient(coro, loaded(timeout))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/waiting.py:59: in patient
+    return task.result()
+           ^^^^^^^^^^^^^
+tests/test_recalibrate.py:651: in go
+    out = await _level_run(monkeypatch, silent=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_recalibrate.py:588: in _level_run
+    store.update(actor, "test section", lambda d: d.__setitem__(imucal.KEY, sec))
+host/cal/calstore.py:246: in update
+    return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <host.cal.calstore.CalStore object at 0x7fee540dcc00>
+actor = 'ident:imu', reason = 'test section'
+fn = <function _level_run.<locals>.<lambda> at 0x7fee2c61e5c0>
+expect_rev = None, guard = (), create = False, accept_foreign = False
+expect_digest = None, origin = None
+
+    def _update(
+        self,
+        actor: str,
+        reason: str,
+        fn: Callable[[dict], None],
+        *,
+        expect_rev: int | None = None,
+        guard: Iterable[str] = (),
+        create: bool = False,
+        accept_foreign: bool = False,
+        expect_digest: str | None = None,
+        origin: dict | None = None,
+    ) -> dict:
+        prefix, allowed = rule(actor)
+        org = origin_of(actor) if origin is None else origin
+        with self._lock(actor):
+            self._refuse_if_held()
+            raw = self._bytes()
+            if expect_digest is not None and (calhist.digest(raw) if raw is not None else None) != expect_digest:
+                raise Conflict(
+                    f"{self.path} changed since it was reviewed: look again with `calcli diff`, then `calcli adopt`",
+                    "rev",
+                )
+            before = self._parse(raw)
+            if not before and not create:
+>               raise _error(f"no calibration at {self.path}")
+E               host.link.calmodel.CalibrationError: no calibration at /tmp/sp2-test-state-ntbzfcxz/calibration.json
+
+host/cal/calstore.py:279: CalibrationError
+----------------------------- Captured stderr call -----------------------------
+{"ts": "2026-12-25T18:44:25.425+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+------------------------------ Captured log call -------------------------------
+WARNING  host.rtclient.machine:jsonlog.py:44 sp2-daemon: stop_refused (operator): the board refused it: stop: not while stopped
+=========================== short test summary info ============================
+FAILED tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped
+FAILED tests/test_recalibrate.py::test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured
+3 failed, 2 passed, 47 deselected in 135.05s (0:02:15)
