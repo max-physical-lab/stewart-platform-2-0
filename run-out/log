@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+CAUGHT
+    r5
+    a path staged before its last tick is judged
+    test ipc::upload::tests::a_path_is_staged_whole_after_its_last_slice_and_no_other_piece_gets_into_it ... FAILED
+missed: []
