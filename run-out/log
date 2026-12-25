@@ -1,0 +1,9 @@
+cam:300 rc=0
+camgap:240 rc=0
+cam:135 rc=0
+camgap:260 rc=0
+camgap:440 rc=0
+camgap:520 rc=0
+delay:55:keep rc=1
+delay:45:keep rc=0
+delay:45:cut rc=0
