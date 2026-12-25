@@ -1,0 +1,17 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.                                                                        [100%]
+==================================== PASSES ====================================
+_ test_a_leg_that_never_comes_up_right_ends_the_enable_in_a_fault_that_names_it _
+---------------------------- Captured stderr setup -----------------------------
+{"ts": "2026-12-25T05:56:09.468+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon sig-watch: at the default class, as its hub
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 482 bytes held from before the open: in the raw log, not decoded
+sp2-daemon ipc-bridge: at the default class, as its hub
+sp2-daemon link-watch: at the default class, as its hub
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+----------------------------- Captured stdout call -----------------------------
+DIAG fault ['f3 6.7966 False False 0 enabled True next False takes True', 'f3 7.0934 True False 4 enabled False next False takes True', {'from': 7.2233, 'to': 7.4724, 'max_lag': 0.3834, 'one_phase_now': {'True'}, 'left': '3'}, 'f3 7.4729 False True 3 enabled True next False takes True', 'f3 7.523 True False 3 enabled False next False takes True', {'from': 7.6139, 'to': 7.9034, 'max_lag': 0.2358, 'one_phase_now': {'True'}, 'left': '2'}, 'f3 7.9037 False True 2 enabled True next False takes True', 'f3 7.9537 True False 2 enabled False next False takes True', {'from': 8.0437, 'to': 8.3421, 'max_lag': 0.1946, 'one_phase_now': {'True'}, 'left': '1'}, 'f3 8.3426 False True 1 enabled True next False takes True', 'f3 8.3927 True False 1 enabled False next False takes True', {'from': 8.4827, 'to': 8.7889, 'max_lag': 0.3261, 'one_phase_now': {'True'}, 'left': '0'}]
+--------------------------- Captured stderr teardown ---------------------------
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+1 passed, 3 deselected in 16.83s
