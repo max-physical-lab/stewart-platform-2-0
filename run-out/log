@@ -1,0 +1,77 @@
+84d756102 The ball's outline no longer takes the halo of the camera's sharpening for its edge
+##### old
+ 1 file changed, 3 insertions(+), 13 deletions(-)
+     +  and   7.550506591796875 = abs((202.44949340820312 - (2 * 105.0)))
+     +    where 202.44949340820312 = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).d_px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:192: AssertionError: (0, Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([...820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+2 failed, 2 passed, 25 deselected in 6.93s
+##### new
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....                                                                     [100%]
+4 passed, 25 deselected in 7.10s
+##### inwardonly
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +    and   array([700.51190186, 450.50521851]) = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).px
+     +  and   7.550506591796875 = abs((202.44949340820312 - (2 * 105.0)))
+     +    where 202.44949340820312 = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).d_px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:192: AssertionError: (0, Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([...820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+1 failed, 3 passed, 25 deselected in 6.88s
+##### outwardonly
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+             6.5, 6.5]))
+    assert (np.float64(0.4775096389421657) < 0.1)
+     +  where np.float64(0.4775096389421657) = max([np.float64(0.002473322331847559), np.float64(0.002768425855287037), np.float64(0.0015191435922264826), np.float64(0.005330174145359571), np.float64(0.4775096389421657), np.float64(0.47034083148192113), ...])
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:168: AssertionError: (array([0.  , 0.  , 0.  , 0.01, 0.48, 0.47, 0.47, 0.47, 0.44, 0.45, 0.45,
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+1 failed, 3 passed, 25 deselected in 7.04s
+##### ratio0.5
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +  where np.float64(2.545962381757922) = <ufunc 'hypot'>(*(array([700.51304626, 453.04592896]) - (array([700., 450.]) + 0.5)))
+     +    where <ufunc 'hypot'> = np.hypot
+     +    and   array([700.51304626, 453.04592896]) = Detection(px=array([700.51304626, 453.04592896]), d_px=213.88311767578125, conf=0.9796878889424796, center=array([700....767578125), inliers=64, rays=64, snr=91.43912573041273, rms=0.8699252972408418, mode='track', angle=182.83380126953128).px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:192: AssertionError: (0, Detection(px=array([700.51304626, 453.04592896]), d_px=213.88311767578125, conf=0.9796878889424796, center=array([...67578125), inliers=64, rays=64, snr=91.43912573041273, rms=0.8699252972408418, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a thing 2.5 times as strong outside it]
+1 failed, 3 passed, 25 deselected in 6.77s
+##### ratio1.2
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +    where <ufunc 'hypot'> = np.hypot
+     +    and   array([700.76602173, 454.88105774]) = Detection(px=array([700.76602173, 454.88105774]), d_px=212.2303009033203, conf=0.5151715220392321, center=array([700.7...03009033203), inliers=33, rays=64, snr=106.34772988428794, rms=0.3015774734090229, mode='track', angle=266.01611328125).px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:192: AssertionError: (0, Detection(px=array([700.76602173, 454.88105774]), d_px=212.2303009033203, conf=0.5151715220392321, center=array([7...3009033203), inliers=33, rays=64, snr=106.34772988428794, rms=0.3015774734090229, mode='track', an
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a thing 2.5 times as strong outside it]
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[a print as strong inside it]
+2 failed, 2 passed, 25 deselected in 6.81s
+##### ratio0.1
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +  and   7.550506591796875 = abs((202.44949340820312 - (2 * 105.0)))
+     +    where 202.44949340820312 = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).d_px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:192: AssertionError: (0, Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([...820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+2 failed, 2 passed, 25 deselected in 6.89s
+##### reach0.5
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +  and   7.550506591796875 = abs((202.44949340820312 - (2 * 105.0)))
+     +    where 202.44949340820312 = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).d_px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:192: AssertionError: (0, Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([...820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+2 failed, 2 passed, 25 deselected in 6.81s
+##### samesign
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+     +  and   7.550506591796875 = abs((202.44949340820312 - (2 * 105.0)))
+     +    where 202.44949340820312 = Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([700....0820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle=162.24054718017578).d_px
+/home/user/stewart-platform-2-0/tests/test_vision_detect.py:192: AssertionError: (0, Detection(px=array([700.51190186, 450.50521851]), d_px=202.44949340820312, conf=0.9997414149359041, center=array([...820312), inliers=64, rays=64, snr=18.263145574046533, rms=0.19301645452262606, mode='track', angle
+=========================== short test summary info ============================
+FAILED tests/test_vision_detect.py::test_the_halo_of_the_cameras_sharpening_is_no_part_of_the_outline
+FAILED tests/test_vision_detect.py::test_an_edge_close_to_the_balls_own_is_not_read_for_it[the halo's brighter side inside it]
+2 failed, 2 passed, 25 deselected in 6.82s
