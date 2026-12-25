@@ -1,0 +1,8 @@
+matrix --n 4 --only supply_off --seed 41
+matrix --n 4 --only supply_on --seed 42
+matrix --n 4 --only resume --seed 43
+matrix --n 4 --only config --seed 44
+matrix --n 4 --only fan --seed 45
+matrix --n 4 --only light --seed 46
+supply_race --n 12 --seed 47
+shuffle --n 10 --seed 48
