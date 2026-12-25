@@ -1,0 +1,24 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.78s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 1 test
+test engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks ... FAILED
+
+failures:
+
+---- engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks stdout ----
+
+thread 'engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks' (10283) panicked at crates/sp2-core/src/engine/tick/tests/starts_b.rs:188:5:
+assertion `left == right` failed: the freeze at the dropped value must not take the drop back (#1995: a Go in Trajectory hid its own drop)
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    engine::tick::tests::starts_b::a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 128 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
