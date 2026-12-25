@@ -109,7 +109,7 @@ static void cleared(fw_t *f, unsigned which, double until) {
             l->drive = DV_ON;
         }
     }
-    if (bad || unknown || nopos || f->relapse) {
+    if ((bad && unknown) || nopos || f->relapse) {
         char m[96], l[24];
         if (bad) {
             fw_legs_str(l, sizeof l, bad);
