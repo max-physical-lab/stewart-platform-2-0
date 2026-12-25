@@ -60,8 +60,19 @@ KI = 17  # B slot: plant/impact.py's k
 # elements; the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase, height (m); none for a round ball
 FS, FK, ONCE, EL = 21, 22, 23, 24
 EASE = EL + 2 * len(GIVES)  # LAB share that eases, 1/s
-RELIEF = EASE + 2
+SEAM = EASE + 2  # LAB points of the seam, its steepest slope, its half width
+RELIEF = SEAM + 3
 ROW = 5
+
+
+def seam_points(ball: Ball, n: int = 300) -> np.ndarray:
+    """LAB (n, 3) m: a tennis ball's seam in the ball's frame, turned at random by relief_seed"""
+    if not ball.seam:
+        return np.zeros((0, 3))
+    u, b = np.linspace(0.0, 2.0 * math.pi, n, endpoint=False), 0.25
+    s = np.column_stack([(1 - b) * np.cos(u) + b * np.cos(3 * u), (1 - b) * np.sin(u) - b * np.sin(3 * u), 2 * math.sqrt(b * (1 - b)) * np.sin(2 * u)])
+    q, _ = np.linalg.qr(np.random.default_rng([int(ball.relief_seed), 1]).normal(size=(3, 3)))
+    return ball.radius * (s / np.linalg.norm(s, axis=1)[:, None]) @ (q * np.linalg.det(q)).T
 
 
 def constants(ball: Ball) -> np.ndarray:
@@ -76,7 +87,7 @@ def constants(ball: Ball) -> np.ndarray:
         rng = np.random.default_rng(int(ball.relief_seed))
         k, phase = rng.normal(0.0, 1.0 / ball.relief_len, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
         waves = np.column_stack([k, phase, np.full(WAVES, ball.relief * ball.relief_len * math.sqrt(2.0 / WAVES))])
-    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, ball.ease, 1.0 / ball.ease_s, *waves.ravel()])
+    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, ball.ease, 1.0 / ball.ease_s, len(points := seam_points(ball)), ball.seam, ball.seam_w, *waves.ravel(), *points.ravel()])
 
 
 def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> None:
@@ -148,7 +159,22 @@ def _downhill(B, qpos, a, r, n0, n1, n2):
     p1 = -r * (S01 * n0 + S11 * n1 + S21 * n2)
     p2 = -r * (S02 * n0 + S12 * n1 + S22 * n2)
     g0 = g1 = g2 = 0.0  # −∇h
-    for i in range(RELIEF, len(B), ROW):
+    n = int(B[SEAM])
+    at = len(B) - 3 * n
+    if n:
+        near, best = 0, 1e9
+        for i in range(n):
+            d = (p0 - B[at + 3 * i]) ** 2 + (p1 - B[at + 3 * i + 1]) ** 2 + (p2 - B[at + 3 * i + 2]) ** 2
+            if d < best:
+                near, best = i, d
+        a0, b0, m0 = at + 3 * ((near + 1) % n), at + 3 * ((near - 1) % n), at + 3 * near
+        t0, t1, t2 = B[a0] - B[b0], B[a0 + 1] - B[b0 + 1], B[a0 + 2] - B[b0 + 2]
+        d0, d1, d2 = p0 - B[m0], p1 - B[m0 + 1], p2 - B[m0 + 2]
+        c = (d0 * t0 + d1 * t1 + d2 * t2) / (t0 * t0 + t1 * t1 + t2 * t2)
+        d0, d1, d2 = d0 - c * t0, d1 - c * t1, d2 - c * t2
+        c = -B[SEAM + 1] / B[SEAM + 2] * math.exp(0.5 - 0.5 * (d0 * d0 + d1 * d1 + d2 * d2) / (B[SEAM + 2] * B[SEAM + 2]))
+        g0, g1, g2 = c * d0, c * d1, c * d2
+    for i in range(RELIEF, at, ROW):
         c = B[i + 4] * math.sin(B[i] * p0 + B[i + 1] * p1 + B[i + 2] * p2 + B[i + 3])
         g0, g1, g2 = g0 + c * B[i], g1 + c * B[i + 1], g2 + c * B[i + 2]
     return S00 * g0 + S01 * g1 + S02 * g2, S10 * g0 + S11 * g1 + S12 * g2, S20 * g0 + S21 * g1 + S22 * g2

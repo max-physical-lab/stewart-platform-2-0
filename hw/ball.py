@@ -61,6 +61,8 @@ class Ball:
     relief_seed: float = 0.0  # which one of the balls with this relief
     ease: float = 0.0  # LAB share of the relief's slope that is gone once the ball stays
     ease_s: float = 0.2  # LAB s
+    seam: float = 0.0  # LAB steepest slope of the groove along a tennis ball's seam
+    seam_w: float = 3e-3  # LAB m: from the groove's middle to there
     spin: float = 1e-4  # m
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; plant/hit.py)
