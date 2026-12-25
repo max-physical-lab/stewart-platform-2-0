@@ -680,3 +680,9 @@ fwc-ping58 cmd cloud/fwc-ping58 fwc-ping58 export SP2_NO_JOBDESK='fwc plant'; ma
 fwc-ping114 cmd cloud/fwc-ping114 fwc-ping114 export SP2_NO_JOBDESK='fwc plant'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?; sh tools/test-one.sh tests/test_motor_supply_emu.py tests/test_g474c_release_silence.py; echo PY_RC=$?
 fwc-green1 cmd fw-clear fwc-green1 export SP2_NO_JOBDESK='fwc green'; make -C firmware/g474 build/fwtest >/dev/null 2>&1; firmware/g474/build/fwtest; echo FWTEST_RC=$?
 fwc-lint1 cmd fw-clear fwc-lint1 npm run lint; echo LINT_RC=$?
+ps-lint1 cmd path-smooth ps-lint1 npm run lint
+ps-tref cmd path-smooth ps-tref sh tools/test-one.sh tests/test_balance_reference.py
+ps-tfeas cmd path-smooth ps-tfeas sh tools/test-one.sh tests/test_balance_feasible.py
+ps-tplay cmd path-smooth ps-tplay sh tools/test-one.sh tests/test_ballplay.py
+ps-tpoint cmd path-smooth ps-tpoint sh tools/test-one.sh tests/test_pointplan.py
+ps-red1 cmd cloud/ps-red ps-red1 sh tools/test-one.sh tests/test_balance_reference.py
