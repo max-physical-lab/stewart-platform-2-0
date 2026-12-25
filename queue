@@ -29,6 +29,16 @@ abench-look cmd agentbench-1225 abench-look uv run python -m run1225.look 8821
 abench-cli2 cmd agentbench-1225 abench-cli2 cd /tmp && timeout 100 claude -p "Reply with the single word ok" --model claude-opus-5-6 --output-format text < /dev/null 2>&1 | tail -c 1200; echo; echo rc=$?
 abench-cal3 cmd agentbench-1225 abench-cal3 printf "%s\n" "off 5 8831" "stopped 3 8832" "fault 1 8833" "supply 1 8834" "stop 1 8835" | xargs -P3 -L1 sh -c "uv run python -m run1225.extra calibrate \$0 --seed \$1 --port \$2 > \$OUT/cal-\$0-\$1.txt 2>&1; echo rc=\$? >> \$OUT/cal-\$0-\$1.txt"; for f in $OUT/cal-*.txt; do echo "$f"; tail -n 2 $f | cut -c1-1800; done
 abench-p1 cmd agentbench-1225 abench-p1 printf "%s\n" "off 5 8841" "stop 1 8842" "hold 1 8843" | xargs -P3 -L1 sh -c "sh run1225/trial.sh \$0 \$1 \$2 \$OUT"
+abench-a cmd agentbench-1225 abench-a uv run python -m run1225.extra calibrate supply --seed 1 --port 8830 2>&1 | cut -c1-400; sh run1225/line.sh 3 8840 supply:1 supply:2 supply:3 fault:1 fault:2 fault:3
+abench-b cmd agentbench-1225 abench-b sh run1225/line.sh 3 8840 off:5 off:7 off:8 stopped:1 stopped:2 stopped:3
+abench-c cmd agentbench-1225 abench-c sh run1225/line.sh 3 8840 stop:1 stop:2 stop:3 doubted:1 doubted:2 doubted:3
+abench-d cmd agentbench-1225 abench-d sh run1225/line.sh 3 8840 hold:1 hold:2 hold:3 unknown:0 unknown:1 unknown:2
+abench-e cmd agentbench-1225 abench-e sh run1225/line.sh 3 8840 locate:1 locate:2 locate:3 audit:1 audit:2 audit:3
+abench-f cmd agentbench-1225 abench-f sh run1225/line.sh 3 8840 busy:1 busy:2 busy:3
+abench-g cmd agentbench-1225 abench-g sh run1225/line.sh 3 8840 relay:1 relay:2 relay:3
+abench-h cmd agentbench-1225 abench-h sh run1225/line.sh 3 8840 forensic:1 forensic:2 forensic:3
+abench-i cmd agentbench-1225 abench-i sh run1225/line.sh 2 8840 tour:1 tour:2
+abench-j cmd agentbench-1225 abench-j sh run1225/line.sh 2 8840 tour:3 limit:1
 bfr-1 cmd bfr-probe bfr-1 sh bfr/line.sh $OUT open shiny dark tennis
 bfr-2 cmd bfr-probe bfr-2 sh bfr/line.sh $OUT motion hand rail leg
 bfr-3 cmd bfr-probe bfr-3 sh bfr/line.sh $OUT edge glare prints ring
