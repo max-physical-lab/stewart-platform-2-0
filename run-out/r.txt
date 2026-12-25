@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+base tests/test_prepfit.py rc 0 ['6 passed in 8.40s']
+base tests/test_recalibrate.py rc 0 ['3 passed, 49 deselected in 206.58s (0:03:26)']
+trimsign tests/test_prepfit.py rc 0 ['6 passed in 8.77s']
+trimsign tests/test_recalibrate.py rc 1 ['1 failed, 2 passed, 49 deselected in 206.28s (0:03:26)']
+    FAILED tests/test_recalibrate.py::test_through_the_hub_the_level_step_stores_the_level
