@@ -1,0 +1,489 @@
+{
+ "base": "25d9ee4880012f5025ec91f934f3f9bb7abbcb42",
+ "by": "vm-e33f83",
+ "commit": "8691db806cf3fbfc925aeace75053b9e4ef69121",
+ "ended": 1798235019,
+ "parts": [
+  {
+   "all": "5513cdf5292d929f",
+   "file": "tests/test_turn_recovery_emu.py",
+   "peak": 630,
+   "rc": 0,
+   "red": [],
+   "s": 35.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_turn_recovery_emu.py::test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and_a_restart": [
+     33.09
+    ]
+   }
+  },
+  {
+   "all": "08f962ed41b2c670",
+   "file": "tests/test_balance_target.py",
+   "part": true,
+   "peak": 904,
+   "rc": 0,
+   "red": [],
+   "s": 46.8,
+   "shared": {
+    "plant": 0.45
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_balance_target.py::test_a_balance_that_puts_its_ball_down_takes_no_target": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_a_ball_test_takes_no_target_but_its_own": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_a_target_at_the_reach_settles_inside_the_edge_margin": [
+     17.24,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_a_target_told_while_the_ball_rolls_on_a_leaning_plate_never_sends_it_to_the_rail[again]": [
+     13.01,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_targets_told_before_the_ball_arrives_keep_it_off_the_rail_on_the_bench_too": [
+     10.32,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach": [
+     0.0,
+     "plant"
+    ],
+    "tests/test_balance_target.py::test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot": [
+     0.01,
+     "plant"
+    ]
+   }
+  },
+  {
+   "all": "bcf4f3ad04279bfb",
+   "file": "tests/test_realpowerup_emu.py",
+   "peak": 552,
+   "rc": 0,
+   "red": [],
+   "s": 21.4,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realpowerup_emu.py::test_the_host_asks_no_drive_while_dark_and_reboots_none_when_the_supply_comes": [
+     7.69
+    ],
+    "tests/test_realpowerup_emu.py::test_the_looks_stop_with_the_companion_and_the_session_is_not_reopened_by_them": [
+     1.46
+    ],
+    "tests/test_realpowerup_emu.py::test_the_power_makes_the_waiting_session_drivable_with_no_reopen": [
+     9.44
+    ]
+   }
+  },
+  {
+   "all": "aa5701d10ecf2d50",
+   "file": "tests/test_reads_pickle.py",
+   "peak": 269,
+   "rc": 0,
+   "red": [],
+   "s": 2.0,
+   "shared": {
+    "plant": 0.37
+   },
+   "skipped": [],
+   "tests": {
+    "tests/test_reads_pickle.py::test_scratch_is_left_out_of_the_state_and_made_again": [
+     0.09,
+     "plant"
+    ]
+   }
+  },
+  {
+   "all": "d27dfb4aad003615",
+   "file": "tests/test_current_trial.py",
+   "peak": 316,
+   "rc": 0,
+   "red": [],
+   "s": 2.6,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_current_trial.py::test_a_refused_trial_changes_neither_session_nor_trial": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_a_second_trial_still_brings_back_the_first_current": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_a_stop_during_the_files_write_rolls_it_back": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_a_swapped_session_is_not_given_the_old_trials_current": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_a_trial_a_stop_voided_publishes_nothing": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_a_trial_ends_when_its_page_no_longer_leads_and_only_once_off": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_a_trial_is_published_and_not_written": [
+     0.21
+    ],
+    "tests/test_current_trial.py::test_a_trial_out_of_range_or_under_power_is_refused": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_a_written_current_drops_the_trial": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_cal_status_says_what_the_drives_are_booted_with": [
+     0.0
+    ],
+    "tests/test_current_trial.py::test_end_is_refused_under_power_and_publishes_the_file_current_once_off": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "40f9bbb439829160",
+   "file": "tests/test_replug.py",
+   "peak": 647,
+   "rc": 0,
+   "red": [],
+   "s": 5.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_replug.py::test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes": [
+     2.44
+    ],
+    "tests/test_replug.py::test_a_link_down_whose_serial_resolves_to_another_port_is_taken_down_as_a_missing_device": [
+     0.0
+    ],
+    "tests/test_replug.py::test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_held": [
+     0.03
+    ],
+    "tests/test_replug.py::test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "844860551ae635b0",
+   "file": "tests/test_emutime.py",
+   "peak": 873,
+   "rc": 0,
+   "red": [],
+   "s": 16.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_emutime.py::test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a_paused_sim_does": [
+     0.14
+    ],
+    "tests/test_emutime.py::test_the_emulators_world_stops_with_the_hosts_clock": [
+     13.1
+    ],
+    "tests/test_emutime.py::test_the_row_is_on_the_emulator_and_not_on_the_real_machine": [
+     0.0
+    ],
+    "tests/test_emutime.py::test_the_timescale_is_bounded_like_the_sims": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "ae27484e114bdefc",
+   "file": "tests/test_trial_finish.py",
+   "peak": 267,
+   "rc": 0,
+   "red": [],
+   "s": 3.5,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_trial_finish.py::test_a_ball_tests_verdict_is_the_trials": [
+     0.02
+    ],
+    "tests/test_trial_finish.py::test_an_error_while_the_trial_is_judged_is_said_to_the_page_and_the_trial_still_ends": [
+     0.01
+    ],
+    "tests/test_trial_finish.py::test_the_ball_size_seen_is_there_for_the_next_trial": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_machines_kind_is_read_under_the_lock": [
+     0.0
+    ],
+    "tests/test_trial_finish.py::test_the_meter_a_ball_tests_program_starts_with_knows_the_rigs_frame_rate": [
+     0.0
+    ]
+   }
+  },
+  {
+   "all": "a22edd5b17d0ff4b",
+   "file": "tests/viewcube_input.test.mjs",
+   "peak": 76,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/viewcube_input.test.mjs::1 the DOM: six faces of nine cells, a triad of three axes, the Home button, the group is focusable": [
+     0.01
+    ],
+    "tests/viewcube_input.test.mjs::2 the sync: the cube takes the camera\u2019s matrix at once, and again on each orbit change; the triad follows the axes": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::3 a click on a cell turns to the view its direction names (the press\u2019s view is the start; the orbit stops first)": [
+     0.02
+    ],
+    "tests/viewcube_input.test.mjs::4 a drag orbits from the view the press started at, past 5 px; the release of a drag does not turn to a cell": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::5 the elevation of a drag is clamped to the pole (89.9\u00b0)": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::6 a cancel or a lost capture ends the press without a turn; a right button does not press at all": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::7 the keyboard: arrows step the 26 views from where the turn ends (aim), Home goes home; a modifier or a child target is ignored": [
+     0
+    ],
+    "tests/viewcube_input.test.mjs::8 a held arrow key steps once per turn: a repeat while the turn is under way does nothing; a repeat after it ended steps": [
+     0.01
+    ],
+    "tests/viewcube_input.test.mjs::9 a lost pointer capture ends the press without a turn: the release after it turns nowhere; a drag\u2019s class goes": [
+     0.02
+    ]
+   }
+  },
+  {
+   "all": "a4c6c46f2c67d652",
+   "file": "tests/control_phone_more.test.mjs",
+   "peak": 80,
+   "rc": 0,
+   "red": [],
+   "s": 0.8,
+   "skipped": [],
+   "tests": {
+    "tests/control_phone_more.test.mjs::1 the more button opens the bar and says so (aria-expanded true); a second press shuts it": [
+     0.01
+    ],
+    "tests/control_phone_more.test.mjs::2 an outside pointerdown shuts the menu and aria-expanded follows": [
+     0
+    ],
+    "tests/control_phone_more.test.mjs::3 Escape shuts the menu and aria-expanded follows": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "b05eb37912434e24",
+   "file": "tests/test_stop_never_lost.py",
+   "peak": 315,
+   "rc": 0,
+   "red": [],
+   "s": 2.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_submits_the_stop_before_it_answers_the_page": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_admission_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_returns": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back": [
+     0.01
+    ],
+    "tests/test_stop_never_lost.py::test_a_stop_whose_thread_cannot_start_still_stops": [
+     0.0
+    ],
+    "tests/test_stop_never_lost.py::test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "a8e07b8cdd2b5ec5",
+   "file": "tests/control_busy_announce.test.mjs",
+   "peak": 75,
+   "rc": 0,
+   "red": [],
+   "s": 1.0,
+   "skipped": [],
+   "tests": {
+    "tests/control_busy_announce.test.mjs::1 busyAnnounce: the start is said once with its first text, updates are not, the end is said once": [
+     0.01
+    ],
+    "tests/control_busy_announce.test.mjs::2 the lease take announces its wait through the page region: the start once, the end once (shown)": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "4bd9d44d183aa41f",
+   "file": "tests/test_realsession_safety.py",
+   "peak": 221,
+   "rc": 0,
+   "red": [],
+   "s": 2.3,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_realsession_safety.py::test_a_leg_reaches_the_machine": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[None-sent3]": [
+     0.11
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back0-sent0]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back1-sent1]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_a_reboot_is_sent_only_to_a_drive_that_answers_with_no_wait_standing[back2-sent2]": [
+     0.0
+    ],
+    "tests/test_realsession_safety.py::test_release_is_taken_whatever_the_pose": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "2ffcc266a4c857d3",
+   "file": "tests/control_pose_collapsed.test.mjs",
+   "peak": 115,
+   "rc": 0,
+   "red": [],
+   "s": 6.6,
+   "skipped": [],
+   "tests": {
+    "tests/control_pose_collapsed.test.mjs::1 a zero-width axis builds without a throw and shows its value": [
+     0.02
+    ],
+    "tests/control_pose_collapsed.test.mjs::2 re-homing with a flat and with an open reach keeps the zero-width axis without a throw": [
+     0.01
+    ]
+   }
+  },
+  {
+   "all": "f87551923ad1ed92",
+   "file": "tests/control_powerstate.test.mjs",
+   "peak": 78,
+   "rc": 0,
+   "red": [],
+   "s": 6.2,
+   "skipped": [],
+   "tests": {
+    "tests/control_powerstate.test.mjs::1 the page's copy is the host's: its states in the firmware order, its Stop set is the enable guard": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::10 the machine is on only when the frame says on: no power block, or a state the page does not know, is not on": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::11 status: a frame with no power state says unknown, never the mode driving": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::12 the open gate has no default power state: unknown": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::2 stateValue: a host state is itself; garbage and a missing value are unknown, never stopped": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::3 stateOf(frame): the frame's host.power.state through the same vocabulary; a frame with no power is unknown": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::4 needKnown: any and the four needs the host names; a need the page does not know is not known (fail closed)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::5 the gate, every host state x every need: the need admits the states it names; unknown, garbage and missing admit only any": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::6 an unknown state locks off-or-stopped and on-or-stopped (it is never read as stopped)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::7 no power state, garbage or missing frame can confirm a power.stop": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::8 the page reads the power state from the frame and the hello, never a default of on (wiring pin)": [
+     0
+    ],
+    "tests/control_powerstate.test.mjs::9 a gate whose facts carry no power state at all locks a constrained need (no default of on)": [
+     0
+    ]
+   }
+  },
+  {
+   "all": "ac801e03e61f0843",
+   "file": "tests/test_recalibrate.py",
+   "part": true,
+   "peak": 1154,
+   "rc": 0,
+   "red": [],
+   "s": 164.7,
+   "shared": {},
+   "skipped": [],
+   "tests": {
+    "tests/test_recalibrate.py::test_a_camera_that_does_not_see_the_plate_ends_it_before_anything_moves[camd is down-no_camera]": [
+     0.02
+    ],
+    "tests/test_recalibrate.py::test_a_failed_calibration_is_still_said_by_a_fresh_hub_from_the_journal": [
+     0.02
+    ],
+    "tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[drives_off-release]": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_a_faulted_machine_is_brought_out_of_the_fault_first[tripped-clear]": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw1-off its path]": [
+     0.28
+    ],
+    "tests/test_recalibrate.py::test_a_level_motion_that_did_not_run_to_done_stores_nothing[kw3-the machine is fault]": [
+     0.28
+    ],
+    "tests/test_recalibrate.py::test_a_look_at_home_that_was_only_coarse_is_looked_at_again": [
+     0.0
+    ],
+    "tests/test_recalibrate.py::test_a_move_the_machine_dropped_is_looked_at_and_asked_again": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_a_refused_level_fit_ends_the_job_and_stores_nothing[fit_out0-slipped-motor 3 slipped]": [
+     0.29
+    ],
+    "tests/test_recalibrate.py::test_from_the_park_pose_it_ends_holding_at_home_on_trusted_zeros": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_the_level_motion_opens_its_own_recording_over_the_automatic_one": [
+     0.04
+    ],
+    "tests/test_recalibrate.py::test_the_page_may_leave_and_the_job_goes_on_with_no_lease": [
+     0.01
+    ],
+    "tests/test_recalibrate.py::test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted[False]": [
+     105.77
+    ],
+    "tests/test_recalibrate.py::test_through_the_hub_a_stop_in_the_level_motion_holds_where_it_stopped": [
+     54.8
+    ],
+    "tests/test_recalibrate.py::test_what_ends_it_ends_it_where_the_machine_stands[stop-as its last move is certified]": [
+     0.02
+    ]
+   }
+  }
+ ],
+ "schema": "sp2.cloudgreen/2"
+}
