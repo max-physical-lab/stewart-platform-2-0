@@ -271,6 +271,25 @@ def test_what_a_hand_holds_is_not_pulled_there():
         b.run(0.5, lambda t: np.array([-1500.0, 300.0]), lambda s: pulls.append(np.hypot(*(s["pull"] - s["level"]))))
     s = b.kf.state()
     assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6 and s["lies"] and np.hypot(*s["pull"]) < 300.0, s
+    assert not b.kf.x[10:].any(), b.kf.x[10:]  # (#2086: the hand also forgets the slope of the place it learned)
+
+
+def test_the_drag_is_open_again_after_a_hand():
+    """#2086: when a hand shows itself the drag's certainty is opened again (P[8, 8] to drag_sd²): the ball taken up under a hard tilt
+    and put down with a drag of 250 is told by the way it slows after the hand, where a certainty kept from before it would leave the
+    drag where the first ball taught it."""
+    b = Ball(v=(100.0, 0.0), drag=DRAG, seed=2)
+    b.run(2.0)
+    learned = b.kf.state()["drag"]
+    b.hold = 1e9
+    for i in range(4):
+        b.p = b.p + np.array([2.0 if i % 2 else -2.0, 0.0])
+        b.run(0.5, lambda t: np.array([-1500.0, 0.0]))
+    b.hold, b.drag = 0.0, 250.0
+    for _ in range(3):
+        b.v = np.array([100.0, 0.0])
+        b.run(1.5)
+    assert b.kf.state()["drag"] > learned + 5.0, (learned, b.kf.state())
 
 
 def test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does():

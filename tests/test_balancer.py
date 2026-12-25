@@ -272,6 +272,22 @@ def test_the_next_way_starts_as_fast_as_the_ball_kept_up_with_the_last(behind: f
     assert asked[0] > 100.0 and np.allclose(starts, at) and speed[0] == pytest.approx(share * asked[0], abs=1.0)
 
 
+def test_the_next_way_after_a_run_up_starts_from_where_the_ball_was_left() -> None:
+    """#2086: a run-up's own point is on its line, at the speed the run-up asks: a ball a hand held 15 mm off that line, going at 80 mm/s,
+    is left there. The next way goes on from where the ball was left, not from the run-up's point (30, 0) at 127 mm/s."""
+    law = Balancer(0.55, PIVOT, 19.5)
+    law.shape(18.5, 4700.0)
+    law.throw((100.0, 0.0), (150.0, 0.0))
+    law(0.0, ball_at((0.0, 0.0), (0.0, 0.0)))
+    assert law.way is not None and law.way.thrown
+    law(0.3, ball_at((30.0, 15.0), (80.0, 0.0)))
+    law.set_target((150.0, 0.0))
+    law(0.301, ball_at((30.0, 15.0), (80.0, 0.0)))
+    assert law.way is not None
+    starts, speed, _ = law.way.at(0.0)
+    assert np.allclose(starts, [30.0, 15.0]) and np.allclose(speed, [80.0, 0.0])
+
+
 def test_a_trial_may_set_the_law_and_the_estimator_and_nothing_else() -> None:
     assert trial_overrides("plan=0,uneven=100") == {"plan": 0.0, "uneven": 100.0}
     assert trial_overrides("adapt_scale=2") == {"adapt_scale": 2.0}
