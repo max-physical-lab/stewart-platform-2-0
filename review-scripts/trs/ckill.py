@@ -1,5 +1,5 @@
 """Throw-away: which G474 unit-test functions go red for which fault. Repo root: python ckill.py OUTDIR DROP K N [regex on `set kind file fn`]; SAN=1: with ASan and UBSan."""
-import collections, json, os, pathlib, random, re, subprocess, sys, time
+import collections, gzip, json, os, pathlib, random, re, subprocess, sys, time
 OUT, DROP, K, N = pathlib.Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); PICK = re.compile(sys.argv[5]) if len(sys.argv) > 5 else None
 H = pathlib.Path(__file__).resolve().parent; t0 = time.time(); J = int(os.environ.get("J", 4)); end = t0 + float(os.environ.get('BUDGET', 280))
 G = pathlib.Path('firmware/g474')
@@ -34,7 +34,9 @@ for l in open(rf):
     p, b = l.split()
     if int(p) in pid and base[pid[int(p)]][0] == '0': reach[int(b)].add(pid[int(p)])
 json.dump({n: v[:2] for n, v in base.items()}, open(OUT / 'base.json', 'w'), indent=0)
-if K == 0: json.dump({b: sorted(v) for b, v in reach.items()}, open(OUT / 'reach.json', 'w'))
+if K == 0:
+    ix = {n: i for i, n in enumerate(sorted(base))}
+    with gzip.open(OUT / 'reach.json.gz', 'wt') as f: json.dump({'tests': sorted(base), 'reach': {b: sorted(ix[t] for t in v) for b, v in reach.items()}}, f)
 (T / 'limits').write_text(''.join(f' {n} {v[1]:.3f}' for n, v in base.items()) + ' ')
 wrap = {}   # the ut_x a test function runs in: ut_x is entered for its functions
 txt = {p.name: p.read_text() for p in (G / 'test').glob('ut_*.c')}
@@ -45,7 +47,7 @@ for n, s in txt.items():
 wrap2 = lambda x: [wrap[x]] + (['*ut_app'] if wrap[x] == '*ut_app_health' else []) if x in wrap else []
 rows = [json.loads(l) for l in open(OUT / 'ctable.jsonl')]; rows = [x for x in rows if 'g474' in x['file'] or 'common' in x['file']]
 if PICK: rows = [x for x in rows if PICK.search(f"{x['set']} {x['kind']} {x['file']} {x['fn']}")]
-random.Random(7).shuffle(rows); rows = rows[K::N]; jobs = [[] for _ in range(J)]; none = 0
+random.Random(7).shuffle(rows); at = K * len(rows) // N; rows = (rows[at:] + rows[:at])[:1500]; jobs = [[] for _ in range(J)]; none = 0
 for k, x in enumerate(rows):
     ts = reach.get(x['base'], ())
     if ts: jobs[k % J].append(f"{x['id']} " + ' '.join(sorted(set(ts) | {w for t in ts for w in wrap2(t)})) + '\n')
@@ -64,3 +66,5 @@ with open(OUT / 'ckill.jsonl', 'w') as out:
                 if s != '0': k[t] = 'T' if s == 'sig14' else 'F' if s == '1' else 'H' if s == 'H' else 'C'
             out.write(json.dumps({'id': i, 'k': k}) + '\n'); n += 1; c += bool(k)
 print(f'{n} faults run, {c} caught, at {time.time() - t0:.0f} s')
+if K: (OUT / 'ctable.jsonl').unlink()
+for f in OUT.glob('*.regions'): f.unlink()

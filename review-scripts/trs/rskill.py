@@ -1,6 +1,6 @@
 """Throw-away: which tests go red for which fault. Repo root, after rsmut.py: python rskill.py OUTDIR K N [regex on the table's `set kind file fn`]
 Shard K of N of the faults (in a fixed random order); BUDGET s of runs; TESTS regex on `binary::test` (NOT: regex left out). Writes OUTDIR/kill.jsonl, reach.json, base.json."""
-import collections, concurrent.futures as cf, json, os, pathlib, random, re, resource, signal, subprocess, sys, tempfile, time
+import collections, concurrent.futures as cf, gzip, json, os, pathlib, random, re, resource, signal, subprocess, sys, tempfile, time
 OUT, K, N = pathlib.Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); PICK = re.compile(sys.argv[4]) if len(sys.argv) > 4 else None
 TESTS, NOT = re.compile(os.environ.get('TESTS', '')), re.compile(os.environ.get('NOT', '^$')); J = int(os.environ.get('J', 4))
 t0 = time.time()
@@ -37,12 +37,12 @@ for n, s, d, ids in B:
     if not s:
         for i in ids: reach[i].append(n)
 json.dump({'bad': bad, 'dur': dur}, open(OUT / 'base.json', 'w'), indent=0)
-if K == 0: json.dump({n: ids for n, s, _, ids in B}, open(OUT / 'reach.json', 'w'))
+if K == 0:
+    with gzip.open(OUT / 'reach.json.gz', 'wt') as f: json.dump({n: ids for n, s, _, ids in B}, f)
 print(f'{len(names)} tests, red without a fault {bad}, {sum(dur.values()):.1f} s of runs, at {time.time() - t0:.0f} s; slowest', sorted(((round(d, 2), n) for n, d in dur.items()), reverse=True)[:12], flush=True)
 rows = [json.loads(l) for l in open(OUT / 'table.jsonl')] if (OUT / 'table.jsonl').exists() else [json.loads(l) for l in open(os.environ['TABLE'])]
 if PICK: rows = [x for x in rows if PICK.search(f"{x['set']} {x['kind']} {x['file']} {x['fn']}")]
-random.Random(7).shuffle(rows); rows = rows[K::N]
-if len(sys.argv) > 5: rows = rows[int(sys.argv[5]):]
+random.Random(7).shuffle(rows); at = K * len(rows) // N; rows = rows[at:] + rows[:at]   # a shard goes on from its place until its time ends
 end = t0 + float(os.environ.get('BUDGET', 280)); out = open(OUT / 'kill.jsonl', 'w'); n = c = 0
 def one(x):
     if time.time() > end: return None

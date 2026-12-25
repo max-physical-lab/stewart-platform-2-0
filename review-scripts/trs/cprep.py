@@ -2,6 +2,7 @@
 TR(name, call) forks, runs f under a time limit and prints `T <file>::<name> <0 | 1 | sigN> <s> <pid>`. A file in WHOLE is one test."""
 import pathlib, re, sys
 WHOLE = {'ut_dblops', 'ut_playout', 'ut_fuzz', 'ut_dcmp', 'ut_bootloop', 'ut_isr', 'ut_canbits', 'ut_accel_spacing'}
+SETUP = {'ten_digit_counters'}   # fills the log the runner's own checks read
 T = pathlib.Path('test')
 names = {}
 for p in sorted(T.glob('ut_*.c')):
@@ -11,7 +12,7 @@ for p in sorted(T.glob('ut_*.c')):
         body, runs = m[2], []
         if m[1] not in WHOLE:
             def rep(c):
-                if not re.search(r'(?m)^static (?:inline )?void\s+%s\(' % c[2], s): return c[0]
+                if c[2] in SETUP or not re.search(r'(?m)^static (?:inline )?void\s+%s\(' % c[2], s): return c[0]
                 runs.append(c[2]); return '%sTR("%s::%s", %s(%s));' % (c[1], p.name, c[2], c[2], c[3])
             body = re.sub(r'(?m)^(\s*)RUN\((\w+)\);', lambda c: runs.append(c[2]) or '%sTR("%s::%s", RUN(%s));' % (c[1], p.name, c[2], c[2]), body)
             body = re.sub(r'(?m)(^\s*|\) |\{ )([a-z_]\w*)\(([^;{}]*)\);', rep, body)
