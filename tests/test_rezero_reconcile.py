@@ -213,20 +213,3 @@ def test_a_second_round_updates_the_same_pending(tmp_path):
         "rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc"
     )
     assert doc["pending"]["round"] == 2 and doc["pending"]["id"] == "abc"
-
-
-def test_commit_clears_trim_pending_for_the_folded_legs(tmp_path):
-    path = tmp_path / "cal.json"
-    seed_cal(BASE, path)
-    store = CalStore(path, fullsync=False)
-    store.update(
-        "host:trim",
-        "trimmed beyond MAX_ZERO",
-        lambda d: d.__setitem__("trim_pending", {"zero": [0.3] * 6, "legs": [0, 2], "at": "t", "base_rev": 1}),
-    )
-    rev = store.rev()
-    store.begin("rezero", "host:rezero", {"legs": [0]}, expect_rev=rev, op_id="abc")
-    assert store.commit("abc", "host:rezero", lambda d: None, "fold leg 0")["trim_pending"]["legs"] == [2]
-    rev = store.rev()
-    store.begin("rezero", "host:rezero", {"legs": [2]}, expect_rev=rev, op_id="def")
-    assert "trim_pending" not in store.commit("def", "host:rezero", lambda d: None, "fold leg 2")

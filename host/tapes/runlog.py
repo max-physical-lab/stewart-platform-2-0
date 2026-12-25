@@ -120,7 +120,7 @@ class RunLog:
 
     def host_reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """`reads` in the host's frame (read_q + trim: what the hub drives, judges and shows; host/session/host.py tick). The trim is the run's
-        end one: a trim that moved during the run (vision Follow's increments, ≤ a few tenths of a degree) is not on the tape."""
+        end one: a trim that moved during the run is not on the tape."""
         t, q = self.reads(leg)
         return t, q + (0.0 if self.trim is None else float(self.trim[leg]))
 

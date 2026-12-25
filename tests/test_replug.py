@@ -114,10 +114,11 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     assert held and "held" in held[-1]  # held: nothing moves until a page releases and enables
 
 
-def _calcli_trim_discard(path) -> subprocess.CompletedProcess:
+def _calcli_restore(path) -> subprocess.CompletedProcess:
     """calcli as an operator's shell runs it: a process of its own (not this one, whose note would be allowed)."""
+    asked = ("restore", "1", "--by", "agent", "--reason", "back", "--expect-rev", "1")
     return subprocess.run(
-        [sys.executable, "-m", "host.tools.calcli", "--path", str(path), "trim-discard", "--by", "agent"],
+        [sys.executable, "-m", "host.tools.calcli", "--path", str(path), *asked],
         cwd=paths.ROOT,
         capture_output=True,
         text=True,
@@ -131,13 +132,12 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     refused; after the demote, the same write passes (a note left behind would refuse it until the device came back)."""
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))  # rev 2
     closed: list = []
     live = connected_live(FakeMachine(), closed)
     live.port.serial_token = CalStore(path).claim_serial(
         "/dev/cu.usbmodem11301", "host.server real:D6B0C1"
     )  # the hub's claim, as realbuild makes it
-    assert _calcli_trim_discard(path).returncode == 2  # held while connected
+    assert _calcli_restore(path).returncode == 2  # held while connected
     assert owner.read() is not None and CalStore(path).held_path().exists()
 
     live.session.machine.lost = "no status for 300 ms"
@@ -155,10 +155,9 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
         owner.read() is None and not CalStore(path).held_path().exists()
     )  # the note and the marker went with the session
 
-    done = _calcli_trim_discard(path)
+    done = _calcli_restore(path)
     assert done.returncode == 0, done.stderr  # the write passes while absent
-    assert "trim_pending" not in CalStore(path).read()
-    assert json.loads(path.read_text(encoding="utf-8"))["rev"] == 3
+    assert json.loads(path.read_text(encoding="utf-8"))["rev"] == 2
 
 
 def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path, monkeypatch):

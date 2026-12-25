@@ -1004,7 +1004,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the calibration file now: rev, zero (the encoder zeros), zeros (whether they are trusted), turns, trims, current_ma (the file's; current_live_ma is what the drives run, applied_rev the rev the hub loaded)"
+    "summary": "the calibration file now: rev, zero (the encoder zeros), zeros (whether they are trusted), turns, current_ma (the file's; current_live_ma is what the drives run, applied_rev the rev the hub loaded)"
   },
   {
     "type": "cal",

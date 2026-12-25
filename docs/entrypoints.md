@@ -11,14 +11,14 @@
 | 規劃、存動作（Routine） | `/script.html`（只規劃、編譯、存動作，並管理兩台 hub 錄下的 run 資料（標 emu／real：列表、看、下載、刪）；不下令給任何機器，不用租約、不看電源狀態；兩個 hub 共用一份動作目錄）；`host.client routines compile\|get\|save\|delete`。跑它：control.html 的 Script 卡（選已存的動作、Run／Stop；沒有任何參數）或 `host.client` 的 `script` 動詞（`name=routine`、`routine`；不在 home 時主機先回 home） | 一個動作＝一份**已編譯的可執行檔**：生成器＋參數編譯出的取樣表，加上編譯時的條件戳記（動作空間簽章、rig／驅動擬合、tick 率、home、速度與加速度上限、judge）與走過一遍的判定；id 涵蓋表與戳記，存下後不可改（另一個幅度、另一台機器＝重新編譯成另一個動作），存於 `SP2_ROUTINES_DIR`（預設 `<state>/routines`）；每個動作列出它的條件（頁面與 `host.client routines list`）；跑它一律錄製，run 的 manifest 帶 `routine` |
 | 錄製、管理、回放 | `/control.html` 的 Recorder 視窗（Components → Monitor；Play＝頁內回放，3D 場景與開著的 Monitor 面板顯示該時刻的錄製狀態，唯讀；`?play=NAME` 直接開啟）；`/replay.html`（只剩獨有用途：`?vs=` 比較、evals 試驗、legs-run、離線檔）；`host.client rec start\|end`、`runs list\|delete\|frames NAME [--t T]`、`routines list`、`run --routine NAME` | 一個 run 是一包：`<state>/tapes/<name>.tape.mcap`（舊 `.tape.jsonl.gz` 只讀、永不寫入）＋`<state>/runs/<name>.json`（`/runs/*.json`）＋manifest；細節見 architecture〈Session 錄製與錄製目錄〉 |
 | 無頭 bring-up | `host.client` | `host.client` 與頁面共用租約 |
-| 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.tools.calcli status\|history\|diff\|restore\|restamp\|adopt\|trim-discard` | 只碰檔案、不碰序列埠；寫入規則見 `workflow.md`〈校準模組 CLI〉 |
+| 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.tools.calcli status\|history\|diff\|restore\|restamp\|adopt` | 只碰檔案、不碰序列埠；寫入規則見 `workflow.md`〈校準模組 CLI〉 |
 
 ## 埠
 
 | 埠 | 誰 | 位置 |
 |---|---|---|
 | 8710 | `host.server` 預設（127.0.0.1；felix 上綁其 Tailscale IP）；登錄為 `dev` | 任何機器 |
-| 8730 | sim hub：launchd `com.stewart2.sim`，服務 `~/deploy/sim`（`deploy-felix.sh sim`）；狀態 `~/sp2-state/sim/`（校正、last pose、視覺紀錄、tapes、runs 是模擬機自己的；12-01 前與 REAL 共用 `~/sp2-state`，SIM 上的 trim／Follow 會寫實機的 calibration.json） | felix，tailnet |
+| 8730 | sim hub：launchd `com.stewart2.sim`，服務 `~/deploy/sim`（`deploy-felix.sh sim`）；狀態 `~/sp2-state/sim/`（校正、last pose、視覺紀錄、tapes、runs 是模擬機自己的；12-01 前與 REAL 共用 `~/sp2-state`，SIM 上的校準寫入會寫到實機的 calibration.json） | felix，tailnet |
 | 8731 | real hub：launchd `com.stewart2.real`，服務 `~/deploy/real`（`deploy-felix.sh real`）；machine 與序列埠由 `~/sp2-state/env/real.env` 的 `SP2_MACHINE` 指定；hub 開放到哪一階（Ladder stage）由同檔的 `SP2_STAGE_MAX`（S1／S2，即 `host.server --stage-max`）指定，未設＝不開任何階段模式（Mode 列的 `stage_max` 提示）；Balance 的相機與球由同檔的 `SP2_CAMERA`（`camd`）、`SP2_BALL`（`hw/ball.py BALLS`；服務未設＝`hw/ball.py BENCH`，檯上的球，SIM、REAL、ident、重播同一個預設）指定；校正 `~/sp2-state/calibration.json`；頁面正上方 SIM｜REAL 切換 | felix，tailnet |
 | 8751 | `vision.camd`（登錄為 `camd`，loopback：別台經 hub 的 `/api/camera/*` 與動詞，#1207）；由 Terminal 跑 `deploy/camd.command`，見下 | felix，loopback |
 | 8711／8739 | `scratch1`／`scratch2`：登錄於 `deploy/ops.json`，無預設服務 | felix，tailnet |
