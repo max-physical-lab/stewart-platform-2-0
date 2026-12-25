@@ -304,8 +304,6 @@ class Recalibrate:
             self._level_note = "; ".join(got["why"])
             return None
         out = prepfit.fit(got, cal.A, cal.ka, cal.kg, ik, home)
-        if out.get("slipped"):
-            raise _End("slipped", next(w for w in out["why"] if "slipped" in w))
         if out["why"]:
             raise _End("level", "; ".join(out["why"]))
         return out
