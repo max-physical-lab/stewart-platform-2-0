@@ -585,7 +585,7 @@ async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False)
         store = calreads.store(live.session)
         if section:
             actor, sec = _imu_section()
-            store.update(actor, "test section", lambda d: d.__setitem__(imucal.KEY, sec))
+            store.update(actor, "test section", lambda d: d.__setitem__(imucal.KEY, sec), create=True)
         if silent:  # (the recording's aux tap swallows the lines: a silent IMU on the tape)
             monkeypatch.setattr(realrecord.ServedRecording, "_aux", lambda self, now, m: None)
         home = live.session.ready()[0].home

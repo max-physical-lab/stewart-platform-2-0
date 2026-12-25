@@ -243,7 +243,13 @@ class Recalibrate:
             return
         p = s.ready()[0]
         ik = CrankIK(p.rig)
-        routine = prepfit.routine()
+        from host.routines.model import from_offsets
+        from host.rules.scriptmath import offsets as script_offsets
+        from host.session.posehold import waypoints
+
+        _script = waypoints(prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES))
+        _ts = np.arange(0.0, _script.duration + 1e-9, 0.01)
+        routine = from_offsets(script_offsets(_script, _ts), 10_000)
         loaded = routinerun.Loaded(
             "prep-level",
             routine.id,
