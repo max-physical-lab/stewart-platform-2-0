@@ -1,0 +1,18 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== N1 130 passed, 2 warnings in 11.63s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+The text leading up to this was:
+--------------------------
+|--- a/tests/test_stop_rule.py
+|+++ b/tests/test_stop_rule.py
+--------------------------
+File to patch: 
+Skip this patch? [y] 
+1 out of 1 hunk ignored
+N1r: patch failed
+== N1r 130 passed, 2 warnings in 11.78s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== N2 130 passed, 2 warnings in 12.62s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+== N3 130 passed, 2 warnings in 12.19s
+LOGgrep   AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
