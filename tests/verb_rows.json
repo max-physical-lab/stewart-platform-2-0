@@ -262,7 +262,7 @@
     "args": {
       "leg": "leg"
     },
-    "summary": "boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off)"
+    "summary": "boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off and answering)"
   },
   {
     "type": "power",
