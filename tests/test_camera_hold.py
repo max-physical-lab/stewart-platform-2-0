@@ -366,7 +366,7 @@ def test_a_hold_that_ends_the_trial_releases_the_camera(monkeypatch):
         mode="trial",
     )
     live.spec = SimpleNamespace(kind="real")
-    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+    live.trials.trial = SimpleNamespace(over=lambda t: False, mode="balance", record=None)
     live.trials.mark = 0
     live.trials.camera = Hold(SimpleNamespace(release=lambda: freed.append(1)))
     reallive.RealLive.hold(cast(Any, live), why="stopped by the page")

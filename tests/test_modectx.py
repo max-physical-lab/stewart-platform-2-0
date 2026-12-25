@@ -72,7 +72,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     ctx = modectx.from_real(live, 0.25)
     assert ctx.kind == "real"
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
-    assert ctx.cone == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
+    assert ctx.cone == pytest.approx(0.25 * 3.0)  # the scale's share of the certified cap
     assert (ctx.certified.cap_deg, list(ctx.certified.home)) == (3.0, [0.0] * 6)
     assert list(ctx.certified.pivot) == [0.0, 0.0, 94.925]
     assert ctx.next_tick() == 7.5 and ctx.ik == "ik"  # (the crank the law is held to)
@@ -81,8 +81,8 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     assert levelled.cone == pytest.approx(3.0 - 1.0)  # what the level leaves of the cap
     lean = levelled.certified.place([0.0, 0, 0, 0.6, -0.8, 0])
     assert np.abs(lean[:3]).max() > 1.0 and np.allclose(levelled.base, lean)  # home at that lean, on the cone
-    assert modectx.from_real(live, 0.25).cone == pytest.approx(0.25 * 3.0)  # (the rung's share, where that is less)
-    tuned = modectx.from_real(live, 0.25, {"e": 1.5, "plan_v": 400.0})  # (a trial's `ctl`, the tilt cap the rung's)
+    assert modectx.from_real(live, 0.25).cone == pytest.approx(0.25 * 3.0)  # (the scale's share, where that is less)
+    tuned = modectx.from_real(live, 0.25, {"e": 1.5, "plan_v": 400.0})  # (a trial's `ctl`, the tilt cap the scale's)
     assert (tuned.spec.e, tuned.spec.plan_v, tuned.cone) == (1.5, 400.0, pytest.approx(0.25 * 3.0))
     assert modectx.from_real(live, 0.25, {"uneven": 200.0}).kf == replace(modectx.KF, uneven=200.0)
 

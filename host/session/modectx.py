@@ -35,7 +35,7 @@ class ModeContext:
     certified: (
         TiltCone  # the cone the plant certifies about home for this ball (tilt_cap), where every pose of Balance lies
     )
-    cone: float  # deg: the tilt the law may use about `base`: the rung's share of the certified cap, and no more than the level leaves of it
+    cone: float  # deg: the tilt the law may use about `base`: the scale's share of the certified cap, and no more than the level leaves of it
     ik: Any  # the host's IK (host/session/host.py Host.ik: the identified legs where applied): the crank the law is held to (control/feasible.py)
     planner: Any  # host/rules/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)

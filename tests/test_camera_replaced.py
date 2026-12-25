@@ -13,7 +13,7 @@ from typing import Any, cast
 import pytest
 
 from host.served import realhold, realmodes, realsensor
-from host.served.realmodes import Plan, Request
+from host.served.realmodes import Request
 from host.served.realsensor import RealSensor
 from host.session import automodes, modegate
 from host.session.host import Hold, Host
@@ -66,7 +66,7 @@ class Hub(Served):
         def plan(snap, msg):
             if why := [m["why"] for m in modegate.missing(snap, "balance") if m["code"] == "camera"]:
                 raise ValueError(why[0])
-            return Plan(Request("balance", 60.0, 0.25, name, "home"), "S1", 0.25)
+            return Request("balance", 60.0, 0.25, name, "home")
 
         mode = Balancing()
         self.patch.setattr(realmodes, "plan", plan)

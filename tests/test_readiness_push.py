@@ -43,7 +43,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
         modegate,
         "snapshot",
         lambda readiness_live: modegate.Snapshot(
-            kind="real", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1"
+            kind="real", power=state["power"], tilt_cap=2.4, planner=True, camera="live"
         ),
     )
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
@@ -51,7 +51,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = session_stub()
-    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
+    live.spec, live.rig_kind = SimpleNamespace(kind="real"), "platform"
     thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
@@ -175,7 +175,7 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, caplog
     live: Any = double_live(emit, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = readiness_session("on")
-    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
+    live.spec, live.rig_kind = SimpleNamespace(kind="real"), "platform"
     thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:

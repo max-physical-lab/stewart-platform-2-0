@@ -2,8 +2,7 @@
 
 The same Host as the live session's (host/session/host.py), on the wall clock (host/served/rtrun.py), over host/rtclient/machine.py.
 It is what bring-up needs before the pages do: connect (the calibration refused if absent: host/session/machsel.py), power (enable, release,
-stop, clear), hold, a certified way home and Balance, a status report, the event log. The real machine
-has no ball or camera here (the camera pipeline is its own), so Balance levels the plate about home.
+stop, clear), hold, a certified way home and Balance, a status report, the event log.
 
 Safety: a release is not guarded on the pose (host/safety/powerrules.py: 2.0's gearbox holds a released plate by its friction). Enable is
 refused while the pose is unknown; a way to home is certified in the motion space
