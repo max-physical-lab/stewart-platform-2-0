@@ -30,7 +30,7 @@ N = [Number(*x) for x in (
     ("level", B, "ControlSpec.level", "deg/s", "guessed", "how fast the plate goes level without a ball", "taken, end", False),
     ("plan", B, "ControlSpec.plan", "of the cap", "tuned 12-24", "acceleration a way asks of the ball", "G, H start"),
     ("plan_jerk", B, "ControlSpec.plan_jerk", "of the rate bound", "tuned (sweep, balance-limits.md)", "tilt rate a way asks", "G, H start"),
-    ("plan_v", B, "ControlSpec.plan_v", "mm/s", "guessed", "speed limit of a way (200 mm at 0.5 of the cap reach about 700)", "G"),
+    ("plan_v", B, "ControlSpec.plan_v", "mm/s", "guessed", "speed limit of a way (the longest, 200 mm, reaches 279)", "G"),
     ("REST_DEG", B, "REST_DEG", "deg", "guessed", "plate counts as level", "end", False),
     ("ON_WAY_MM", B, "ON_WAY_MM", "mm", "guessed", "ball this near its way: the next way goes on from the way, else from the ball", "G, step"),
     ("BEHIND_0", B, "BEHIND_MM[0]", "mm", "tuned 12-25", "the way begins to wait; and the push begins", "G, held ball"),
@@ -106,7 +106,7 @@ N = [Number(*x) for x in (
     ("creep_v", K, "_rolls(x, P, m, on, R, «5.0»)", "mm/s", "guessed", "σ of the speed it then starts with", "creeping ball"),
     ("lie_gain", K, "m[AT] += «0.05» * (z0;m[AT + 1] += «0.05» * (z1", "a frame", "guessed", "how fast the place of a lying ball follows the frames", "held ball"),
     ("PULL_SD", K, "PULL_SD", "σ", "tuned 12-25 (recordings: 1.94)", "a pull this far off the level is a hand", "hands"),
-    ("elsewhere", K, "> «2» * s.uneven_mm", "× uneven_mm", "derived (95 % forgotten: 3)", "a ball that stops this far from where it last lay tells the level anew", "rest", True),
+    ("elsewhere", K, "> «2» * s.uneven_mm", "× uneven_mm", "guessed", "a ball that stops this far from where it last lay tells the level anew", "rest", True),
     ("line_n", K, "if c < «3» or", "frames", "derived (a line and its σ)", "least frames of a line", "gaps", False),
     ("line_half", K, "(t1 - t0) / «2»", "of the time", "guessed", "and the share of the time they reach over", "gaps", False),
 )]
