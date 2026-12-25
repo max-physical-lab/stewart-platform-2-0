@@ -646,6 +646,13 @@ ct-mut1 cmd chain-turn-search ct-mut1 env SP2_NO_JOBDESK=cloud python3 -I review
 ct-mut0 cmd chain-turn-search ct-mut0 env SP2_NO_JOBDESK=cloud python3 -I review/chain_mutants.py 0/2
 ct-lint cmd chain-turn ct-lint env SP2_LINT_KEEP_GOING=1 npm run lint
 ct-suite cmd chain-turn ct-suite env SP2_NO_JOBDESK=cloud sh tools/rust-test.sh --no-fail-fast
+ct-r1a cmd cloud/read-ct1 ct-r1a for s in ee845e625 9dbb15a16; do echo == $s; sh review/ct1/ct1.sh $s known; sh review/ct1/ct1.sh $s line 0.02; done
+ct-r1b cmd cloud/read-ct1 ct-r1b sh review/ct1/ct1.sh ee845e625 evo off gh4 130 1; sh review/ct1/ct1.sh ee845e625 evo off ghw4 130 2
+ct-r1m0 cmd cloud/read-ct1 ct-r1m0 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 0/4
+ct-r1m1 cmd cloud/read-ct1 ct-r1m1 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 1/4
+ct-r1m2 cmd cloud/read-ct1 ct-r1m2 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 2/4
+ct-r1m3 cmd cloud/read-ct1 ct-r1m3 env SP2_NO_JOBDESK=cloud python3 -I review/ct1/mutants.py 3/4
+ct-r1law cmd cloud/read-ct1 ct-r1law sh review/ct1/law.sh cloud/law-held-b-w9 2 G1,G2,G4,G6,H2,H4,H6,F3,F8,F14 tennis,rand 1.0
 tz-hop3-hb cmd cloud/rest-cmp2-hb tz-hop3-hb export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1; for h in 0 1; do HOPS=$h uv run python lab/tilt.py 'main' G1,G2,H1,F1,F6,R 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/h$h.jsonl >> $OUT/log.txt 2>&1; done
 tz-hop3-mn cmd cloud/rest-cmp2 tz-hop3-mn export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1; for h in 0 1; do HOPS=$h uv run python lab/tilt.py 'main;main|omega=18.6,rate=0.859' G1,G2,H1,F1,F6,R 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/h$h.jsonl >> $OUT/log.txt 2>&1; done
 tz-hop2-hb cmd cloud/rest-cmp-hb tz-hop2-hb export SP2_NO_JOBDESK='cloud session: no jobdesk' OPENBLAS_NUM_THREADS=1 NOISE_PX=0.08,0.08; for h in 0,0,0 0.10,0.6,0.3; do HOP=$h uv run python lab/tilt.py 'main' G1,H1,R,F1,F6 0-19 tennis:relief=0.0157,tennis:relief=0.0175,tennis:relief=0.0203 -j 4 -o $OUT/h$h.jsonl >> $OUT/log.txt 2>&1; done
