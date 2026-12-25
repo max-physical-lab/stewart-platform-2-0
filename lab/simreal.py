@@ -28,7 +28,7 @@ def main():
         told(hub, "power", "enable")
         # nobody holds the plate until the first test begins: it lies level in truth (at home: the park pose has no room to lean), or the ball rolls off
         off = [float(v) for v in os.environ.get("LAB_LEVEL", "0,0").split(",")]
-        told(hub, "move", "--target", ",".join(f"{v:g}" for v in (0, 0, 0, -off[0], -off[1], 0)))
+        told(hub, "move", "--target", ",".join(f"{v:g}" for v in (0, 0, 0, off[1], -off[0], 0)))
         for one in a.tests.split(","):
             test, seed = one.split(":")
             name = f"sim{a.hub}-{test}-{seed}"
