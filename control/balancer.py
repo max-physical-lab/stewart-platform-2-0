@@ -351,7 +351,8 @@ class Balancer:
         if not held or (self.way is not None and self.way.thrown):
             self.push = 0.0
         elif (d := math.hypot(e[0], e[1])) > 0:
-            most, push = self._most(d, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
+            far = d if isinstance(self.way, Path) else math.dist(est["pos"], self.r)  # (a way waits: the ball is behind it, however far it has to go)
+            most, push = self._most(far, age, est), self.push + PUSH * _between(d, *BEHIND_MM) * dt
             net = u - push * e / d + est["level"]
             if math.hypot(net[0], net[1]) <= most:
                 self.push = push

@@ -119,6 +119,34 @@ def test_a_ball_held_elsewhere_is_pushed_harder_and_harder_but_never_past_what_t
     assert x - 60.0 == pytest.approx(PAST_MM, abs=1.0)
 
 
+def test_a_push_that_is_held_back_does_not_grow_behind_it() -> None:
+    """After however long: what has grown behind the bound would be there still when the bound has long let go."""
+    law = law_at((60.0, 0.0))
+    streamed(law, ball_at(drag=113.0, lies=True), 1.0)
+    first = law.push
+    for i in range(800, 4800):
+        law(i / 800, ball_at(drag=113.0, lies=True))
+    assert law.push == pytest.approx(first, abs=20.0)
+
+
+def test_a_ball_that_is_held_is_never_pushed_off_the_plates_level_by_more_than_that_whatever_its_pull_is_taken_for() -> None:
+    level = np.array([80.0, 30.0])
+    most, wrong = (
+        np.hypot(*(streamed(law_at((60.0, 0.0)), ball_at(drag=113.0, lies=True, pull=pull, level=level), 3.0)[-1] + level))
+        for pull in (level, (-900.0, 0.0))
+    )
+    assert wrong == pytest.approx(most, abs=1.0)
+
+
+def test_a_way_that_waits_for_a_ball_does_not_make_the_push_on_it_smaller() -> None:
+    """The ball is as far from where it is to rest, though the point it is led by stands close ahead of it."""
+    led, told = Balancer(0.55, PIVOT, 19.5), law_at((60.0, 0.0))
+    led.shape(18.5, 4700.0)
+    led.set_target((60.0, 0.0))
+    waits, steps = (streamed(law, ball_at(drag=113.0, lies=True), 4.0)[-1, 0] for law in (led, told))
+    assert led.way is not None and waits == pytest.approx(steps, rel=0.02)
+
+
 def test_the_push_starts_anew_with_each_ball_that_is_held() -> None:
     law = law_at((25.0, 0.0))
     streamed(law, ball_at(drag=113.0, lies=True), 0.2)

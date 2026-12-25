@@ -22,7 +22,7 @@ fresh(__file__)
 N = 13
 # m: 1 while it lies; where (mm); the frames' noise (mm²); how many; since when it lies; how many frames in a row (2 at most) had the ball where it
 # cannot be, and the last two of those: (t, x, y) each, the older first
-LIES, AT, NOISE, COUNT, SINCE, ODD, ODDS, M = 0, 1, 3, 4, 5, 6, 7, 13
+LIES, AT, NOISE, COUNT, SINCE, ODD, ODDS, MISS, M = 0, 1, 3, 4, 5, 6, 7, 13, 14
 FRAMES = 64  # kept: CREEP_S of them at 200 a second
 
 SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
@@ -34,6 +34,7 @@ LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
 NOISE_GAP = 0.06  # s: four frames within this long tell the noise; over a gap they do not
 HALF = math.log(2.0)  # × σ²: half of the frames of a Gaussian noise miss by less, mean of the two axes
 
+MISS_MIN = 0.01  # σ²: 
 ODD_SD = 5.0  # σ: a frame this far from where the ball should be did not see it there
 
 STILL_S, STILL_V = 0.1, 8.0  # s, mm/s: a ball whose frames of so long show no more speed than this lies
@@ -204,7 +205,7 @@ def begin(x, P, m, Z, t, z0, z1, blur, level, s):
         P[4 + i, 6 + i] = P[6 + i, 4 + i] = level[2]
         P[10 + 2 * i, 10 + 2 * i] = uneven2 / (s.uneven_mm * s.uneven_mm)
     P[8, 8], P[9, 9], P[11, 11] = s.drag_sd * s.drag_sd, s.gain_sd * s.gain_sd, P[10, 10] / 2
-    m[LIES], m[ODD], m[COUNT] = 0.0, 0.0, 0.0
+    m[LIES], m[ODD], m[COUNT], m[MISS] = 0.0, 0.0, 0.0, 1.0
     _keep(m, Z, t, z0, z1)
 
 
@@ -276,18 +277,24 @@ def _lay(x, P, m, Z, t, z0, z1, blur, a0, a1, R, s):
 
 @numba.njit(cache=True)
 def _odd(x, P, m, Z, t, z0, z1, R, s):
-    """Whether a frame has the ball where nothing that is known of it can have brought it. Such a frame is the camera's, and says nothing; but where three in a
-    row lie on one line (two always do) the ball was hit: it is where they say, and as fast as the time they span can tell, against `v0`."""
-    dx, dy, far2, n = z0 - x[0], z1 - x[1], ODD_SD * ODD_SD * R, m[ODD]
-    if dx * dx + dy * dy <= far2 + ODD_SD * ODD_SD * (P[0, 0] + P[1, 1]) / 2:
-        m[ODD] = 0.0
-        return False
+    """Whether a frame says nothing of the ball: it has it farther from the forecast than ODD_SD of what the frames before missed theirs by (a ball that lay: than
+    ODD_SD of what is known). The camera finds a ball beside itself now and then, and back a frame or two later; so the third such frame in a row is taken.
+    One where nothing that is known of the ball can have brought it is never taken; but where three of those lie on one line (two always do) the ball was hit:
+    it is where they say, and as fast as the time they span can tell, against `v0`."""
+    dx, dy, n = z0 - x[0], z1 - x[1], m[ODD]
+    miss = (dx * dx + dy * dy) / ((P[0, 0] + P[1, 1]) / 2 + R)
+    far = miss > ODD_SD * ODD_SD
+    if not far:
+        m[MISS] = max(m[MISS] * (1 - s.adapt if miss < 2 * HALF * m[MISS] else 1 + s.adapt), MISS_MIN)
+        if miss <= ODD_SD * ODD_SD * (1.0 if m[LIES] > 0 else m[MISS]):
+            m[ODD] = 0.0
+            return False
     a, b = m[ODDS : ODDS + 3], m[ODDS + 3 : ODDS + 6]
-    if n == 2:
+    if far and n == 2:
         span = t - a[0]
         vx, vy, w = (z0 - a[1]) / span, (z1 - a[2]) / span, (b[0] - a[0]) / span
         dx, dy = b[1] - (1 - w) * a[1] - w * z0, b[2] - (1 - w) * a[2] - w * z1
-        if dx * dx + dy * dy <= far2 * (1 + w * w + (1 - w) * (1 - w)):
+        if dx * dx + dy * dy <= ODD_SD * ODD_SD * R * (1 + w * w + (1 - w) * (1 - w)):
             _keep(m, Z, a[0], a[1], a[2])
             _keep(m, Z, b[0], b[1], b[2])
             _keep(m, Z, t, z0, z1)
@@ -299,7 +306,7 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
     a[:] = b
     b[0], b[1], b[2] = t, z0, z1
     m[ODD] = min(n + 1, 2.0)
-    return True
+    return far or n < 2
 
 
 @numba.njit(cache=True)

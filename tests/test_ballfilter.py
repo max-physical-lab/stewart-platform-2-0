@@ -7,7 +7,8 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from control.estimator import HISTORY, BallKF
+from control.estimator import HISTORY, BallKF, KFSpec
+from control.kfkernel import PULL_SD
 
 DT, FRAME = 1 / 800, 7  # s a host tick, ticks a frame (114 a second)
 DRAG = 113.0  # mm/s², a tennis ball's
@@ -31,11 +32,13 @@ class Ball:
         pull: Callable[[Vec], Vec] | None = None,
         noise=0.15,
         seed=0,
+        odd=0.0,
     ):
+        """`odd`: the share of its frames that saw something else, 20 mm off this way or that."""
         self.kf, self.t = BallKF(0.55), 0.0
         self.p, self.v = np.array(p, float), np.array(v, float)
         self.drag, self.hold, self.pull = drag, hold, pull or (lambda p: np.zeros(2))
-        self.noise, self.rng, self.n = noise, np.random.default_rng(seed), 0
+        self.noise, self.rng, self.n, self.odd = noise, np.random.default_rng(seed), 0, odd
 
     def seen(self, off=(0.0, 0.0)) -> None:
         self.kf.correct(self.t, self.p + off + self.rng.normal(0, self.noise, 2))
@@ -51,7 +54,9 @@ class Ball:
             a = tilt(self.t)
             self.kf.predict(self.t, a)
             if self.n % FRAME == 0 and not blind:
-                self.seen()
+                way = self.rng.uniform(0, 2 * math.pi)
+                off = 20.0 * (self.rng.random() < self.odd)
+                self.seen((off * math.cos(way), off * math.sin(way)))
             self.kf.predict(self.t + DT, a)
             f = a + self.pull(self.p)
             if self.v.any() or np.hypot(*f) > self.hold:
@@ -152,6 +157,40 @@ def test_one_frame_that_saw_something_else_changes_nothing(mm, v):
     was, now = after((0.0, 0.0)), after((mm, 0.0))
     assert np.hypot(*(now["pos"] - was["pos"])) < 0.2 and np.hypot(*(now["vel"] - was["vel"])) < 5.0
     assert now["lies"] == was["lies"] and np.hypot(*(now["pull"] - was["pull"])) < 40.0
+
+
+@pytest.mark.parametrize("share", [0.1, 0.3])
+@pytest.mark.parametrize("v", [0.0, 80.0], ids=["lies", "rolls"])
+def test_frames_that_saw_something_else_are_not_noise_and_do_not_move_the_ball(share, v):
+    """However many they are, short of most of them. A mean of what they scatter grows without end from one in 16 on, and with it what the filter calls still."""
+    b, off, noise = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0, odd=share), [], []
+    b.run(4.0, look=lambda s: (off.append(math.dist(s["pos"], b.p) if s["ok"] else 0.0), noise.append(b.kf.noise)))
+    assert max(noise[800:]) < 0.3**2 and max(off[800:]) < 1.5
+    assert b.kf.state()["lies"] == (v == 0)
+
+
+@pytest.mark.parametrize("apart", [1e-6, 1e-4, 1e-3])
+@pytest.mark.parametrize("v", [0.0, 40.0], ids=["lies", "rolls"])
+def test_frames_of_nearly_one_instant_tell_no_speed(apart, v):
+    """A stall of the host has several frames arrive at once, their exposures clamped to it: what they are apart is noise, not a speed."""
+    b = Ball(v=(v, 0.0), drag=DRAG if v == 0 else 0.0)
+    b.run(1.0)
+    for i in range(3):
+        b.kf.predict(b.t + (i + 1) * apart, np.zeros(2))
+        b.t += apart
+        b.seen((6.0, 0.0))
+    assert np.hypot(*(b.kf.state()["vel"] - b.v)) < 150.0
+
+
+def test_what_a_hand_holds_is_not_pulled_there():
+    """A ball in a hand stands under any tilt: that is no pull of the place, and once the hand is gone the plate would lean by it."""
+    b, pulls = Ball(drag=DRAG, hold=1e9), []
+    b.run(0.5)
+    for i in range(6):  # (it trembles: the ball lies, and rolls, and lies)
+        b.p = b.p + (2.0 if i % 2 else -2.0)
+        b.run(0.5, lambda t: np.array([-1500.0, 300.0]), lambda s: pulls.append(np.hypot(*(s["pull"] - s["level"]))))
+    s = b.kf.state()
+    assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6 and s["lies"] and np.hypot(*s["pull"]) < 300.0, s
 
 
 @pytest.mark.parametrize("v", [0.0, 80.0], ids=["lay", "rolled"])

@@ -29,9 +29,9 @@ def _slowed(v, dv):
     return v * (1 - dv / n) if n > dv else v * 0.0
 
 
-def _run(duration, load=lambda t: np.zeros(2), held=lambda t: False, start=(0.0, 0.0), targets=(), late=LATE):
+def _run(duration, load=lambda t: np.zeros(2), held=lambda t: False, start=(0.0, 0.0), targets=(), late=LATE, roll=ROLL):
     """The ball's path (n, 2), the pull the filter has at its place (n, 2) and the tilt (n, 2) a tick, the ball at rest at `start`, told each
-    target (s, (x, y)) in turn: the centre until the first."""
+    target (s, (x, y)) in turn: the centre until the first. While it is `held` it stands, or goes as fast (mm/s) as `held` says."""
     kf, law = BallKF(K), Balancer(K, (0.0, 0.0, 60.0), 19.5)
     law.shape(OMEGA, RATE)
     p, v, rng = np.array(start, float), np.zeros(2), np.random.default_rng(0)
@@ -48,7 +48,11 @@ def _run(duration, load=lambda t: np.zeros(2), held=lambda t: False, start=(0.0,
             law.set_target(told.popleft()[1])
         law(t, kf.state())
         plate.append(law.a.copy())
-        v = np.zeros(2) if held(t) else _slowed(v + (plate[0] + load(t)) * DT, ROLL * DT)
+        hand = held(t)
+        if hand is False:
+            v = _slowed(v + (plate[0] + load(t)) * DT, roll * DT)
+        else:
+            v = np.zeros(2) if hand is True else np.array(hand, float)
         p = p + v * DT
         rows.append((p, kf.state().get("pull", np.zeros(2)), law.a))
     return (np.array(c) for c in zip(*rows, strict=True))
@@ -70,6 +74,19 @@ def test_a_ball_held_for_a_second_and_let_go_comes_back(mm, late):
     r = np.hypot(*path.T)
     assert r.max() < mm + 1.0  # (never farther out than the hand held it)
     assert r[-400:].max() < 20.0
+
+
+@pytest.mark.parametrize("roll", [ROLL, 4.0], ids=["tennis", "golf"])
+@pytest.mark.parametrize("held_s", [0.6, 3.0])
+def test_a_ball_carried_off_by_a_hand_and_let_go_stays_off_the_rail(held_s, roll):
+    """A hand takes the ball from its target 60 mm out against the tilt, holds it there and lets go: the plate leans only as far as it can take back."""
+
+    def held(t):
+        return (120.0, 0.0) if 1.0 <= t < 1.5 else 1.5 <= t < 1.5 + held_s
+
+    path, _, tilt = _run(5.5 + held_s, lambda t: np.array([60.0, 0.0]), held=held, roll=roll)
+    r = np.hypot(*path.T)
+    assert r.max() < 80.0 and r[-400:].max() < 20.0, (r.max(), r[-400:].max(), np.hypot(*tilt.T).max())
 
 
 @pytest.mark.parametrize(
