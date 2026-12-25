@@ -61,7 +61,7 @@ class Fake:
             stops=NS(epoch=0),
             started_by=None,
             _out=self.answers.append,
-            hold=lambda why=None: self.held_still.append(why),  # (leasing.watch_hold)
+            hold=lambda why=None, ends=None: self.held_still.append(why),  # (leasing.watch_hold)
             hold_locked=self.hold_locked,
             hold_after=lambda end, why, session=None: self.held_still.append(why),
             end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
