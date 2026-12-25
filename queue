@@ -67,6 +67,8 @@ law20-hb cmd main law20-hb sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.ba
 law20-fa cmd main law20-fa sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 --truth tennis --seeds 0-9 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 law20-fb cmd main law20-fb sh -c "SP2_NO_JOBDESK=cloud uv run python -m evals.balltests F1 F2 F3 F4 F5 F6 F7 F8 --truth tennis --seeds 10-19 -j 4 > $OUT/l.jsonl 2> $OUT/err"
 sr-rgl2 cmd cloud/replay-gone sr-rgl2 export SP2_NO_JOBDESK='cloud session: no jobdesk' SP2_LINT_KEEP_GOING=1; git fetch -q origin main; BASE=$(git merge-base HEAD origin/main) npm run lint
+abench-new3 cmd agentbench-1225 abench-new3 sh tools/test-one.sh tests/test_agentbench_emu.py
+abench-lint3 cmd agentbench-1225 abench-lint3 npm run lint
 abench-new cmd agentbench-1225 abench-new sh tools/test-one.sh tests/test_agentbench_emu.py
 abench-lint cmd agentbench-1225 abench-lint npm run lint
 abench-round cmd agentbench-1225 abench-round unset UV_NATIVE_TLS; export UV_SYSTEM_CERTS=1 OUT; echo 'unset UV_NATIVE_TLS; export UV_SYSTEM_CERTS=1' > /tmp/env.sh; export CLAUDE_ENV_FILE=/tmp/env.sh; uv run python -m evals.agentbench --out $OUT/round; echo H4sICD76LWsCA2FiZW5jaC1yb3VuZC5weQBdUMFqwzAMvecrjE8OxCalt47eN+hhsO0UynBSpTE4tpHlNv372cnoYAaj5yfp6clmDh6JxdQH9APE2LD4iFW+KmialHERkETbMK54XY3oZwY3baPSV3DUgxsmNaWemU3oNfUNGxHguzyru6GpcOJJibphsBDqo+BSEiaaZK+t5XkCanc57HldMx1ZFj1ULJ8M1MULHvwdsJSB070FXr88U9HMJRGsHqCA5XHct43ctdlykfhbT2FyoivrwQJDoqKUG+Ta/3+xwmVv2m2qkXwo0Y9jCVLm8RkUEwntyvhEfP1BpfF663bn82YgoHEk+Nc7+/h8O51+uyJpAlF3fAU81/4A0wSAD48BAAA= | base64 -d | gunzip > up.py; uv run python up.py $OUT/up
