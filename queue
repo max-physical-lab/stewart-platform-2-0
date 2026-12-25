@@ -416,3 +416,4 @@ hs-m5 cmd handshake-m5 hsM5 sh tools/test-one.sh tests/test_rtclient_origin_row.
 hs-m6 cmd handshake-m6 hsM6 sh tools/test-one.sh tests/test_rezero.py -k was_lost
 hs-m7 cmd handshake-m7 hsM7 sh tools/test-one.sh tests/test_realpowerup.py
 hs-m8 cmd handshake-m8 hsM8 sh tools/test-one.sh tests/test_rezero_settle.py
+t7f2-zerocheck_write cmd tests7 t7f2-zerocheck_write sh tools/test-one.sh tests/test_zerocheck_write.py
