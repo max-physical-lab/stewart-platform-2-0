@@ -578,6 +578,9 @@ legstick-b cmd probe-legstick legstick-b npm run lint > $OUT/lint 2>&1; tail -3 
 rrsmoke cmd cloud/restart-recovery rrsmoke sh rr/smoke.sh
 rrstale1 cmd cloud/restart-recovery rrstale1 sh rr/recovery.sh
 rrpage1 cmd cloud/restart-recovery rrpage1 sh rr/page.sh midway none
+rrrep1 cmd cloud/restart-recovery rrrep1 sh rr/run.sh $OUT asked:2 intent:2 sent:2 sent1:2 midway:2 end:2 asked:3 intent:3 sent:3 sent1:3 midway:3 end:3
+rrrep2 cmd cloud/restart-recovery rrrep2 sh rr/run.sh $OUT asked:4 intent:4 sent:4 sent1:4 midway:4 end:4 asked:5 intent:5 sent:5 sent1:5 midway:5 end:5
+rrctl1 cmd cloud/restart-recovery rrctl1 sh rr/run.sh $OUT none:2 none:3 none:4 none:5 end1:2 end1:3 twice:2 twice:3 resend:2 resend:3 pagelies:2 pagelies:3
 ss-t1 cmd evidence/stream-stop ss-t1 uv run --frozen python -B lab/streamstop/emu_delay.py base $OUT/base.npz --secs 15 2>&1 | tail -60
 ss-t2 cmd evidence/stream-stop ss-t2 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/emu_stop.py move $OUT/move.npz --n 3 > $OUT/move.txt 2>&1 & uv run --frozen python -B lab/streamstop/emu_stop.py upload $OUT/upload.npz --n 3 > $OUT/upload.txt 2>&1; wait); tail -30 $OUT/move.txt $OUT/upload.txt
 ss-q1 cmd evidence/stream-stop ss-q1 export SP2_NO_JOBDESK=cloud; (uv run --frozen python -B lab/streamstop/storage.py daemon $OUT/daemon.npz > $OUT/daemon.txt 2>&1 & uv run --frozen python -B lab/streamstop/storage.py none $OUT/none.npz > $OUT/none.txt 2>&1; wait); tail -30 $OUT/none.txt $OUT/daemon.txt
