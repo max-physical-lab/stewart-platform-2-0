@@ -1,0 +1,6 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+c  asked every 20 ms  |  unit  rc  101  |  test imu_range::tests::a_stream_that_fell_silent_is_asked_for_after_the_retry_and_again_until_it_is_back ... FAILED  test imu_range::tests::other_lines_change_nothing ... FAILED
+c  asked every 20 ms  |  e2e  rc  101  |  test rawlog::a_connected_daemon_asks_the_esp_for_the_imu_ranges_and_the_stream_once ... FAILED
+c  asked every 20 ms  |  alarm  rc  1  |  E            +    and   <host.rtclient.machine.RtMachine object at 0x7fa9a4867390> = <host.served.realsession.Session object at 0x7fa9a4867d90>.machine  E            +    where <function flowing at 0x7fa9accadd00> = espaux.flowing  E            +  where True = <function flowing at 0x7fa9accadd00>(<host.rtclient.machine.RtMachine object at 0x7fa9a4867390>)  E           assert not True  FAILED tests/test_gyro_alarm_emu.py::test_the_daemon_keeps_the_stream_on_with_nobody_asking
+c  asked every 20 ms  |  update  rc  0  |
+CAUGHT by c asked every 20 ms ['unit', 'e2e', 'alarm']
