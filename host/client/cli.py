@@ -568,23 +568,27 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
 
 
 def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
-    """The failed document of an exception that ended a command (host/client/envelope.py says which code)."""
+    """The failed document of an exception that ended a command (host/client/envelope.py says which code). One cut off with a Move under way names
+    its job: what became of it is the hub's record to say, not this command's."""
     state = _state(c)
+    job = None if c is None else c.job
+    ask = "" if job is None else f"; `job {job}` says what became of the move"
     if isinstance(e, Fail):
         return envelope.failure(label, e.code, e.message, state, result=e.result, **e.extra)
     if isinstance(e, Refused):
         return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code, job=e.job)
     if isinstance(e, TimeoutError):
-        return envelope.failure(label, "timeout", str(e), state)
+        return envelope.failure(label, "timeout", f"{e}{ask}", state, job=job)
     if isinstance(e, KeyboardInterrupt):
         return envelope.failure(
             label,
             "interrupted",
-            "interrupted (Ctrl-C) before it ended: the lease is let go and the hub holds the machine where it is (see state)",
+            f"interrupted (Ctrl-C) before it ended: the lease is let go and the hub holds the machine where it is (see state){ask}",
             state,
+            job=job,
         )
     if isinstance(e, (ConnectionError, RuntimeError, OSError, aiohttp.ClientError)):
-        return envelope.failure(label, "connection", f"{type(e).__name__}: {e}", state)
+        return envelope.failure(label, "connection", f"{type(e).__name__}: {e}{ask}", state, job=job)
     return envelope.failure(
         label, "internal", f"{type(e).__name__}: {e}", state
     )  # (not foreseen: still the one document, naming what it was)

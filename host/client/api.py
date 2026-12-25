@@ -226,6 +226,12 @@ class Client:
         return True
 
     # ---- what the machine says ----
+    @property
+    def job(self) -> str | None:
+        """The id of the Move the hub planned last for this client (`job <id>` looks it up, after a restart of the hub too); None: none planned,
+        or a dry one."""
+        return self.planned[-1].get("job") if self.planned else None
+
     def hello(self) -> dict:
         if self.hello_msg is None:
             raise ConnectionError("the hub sent no hello")

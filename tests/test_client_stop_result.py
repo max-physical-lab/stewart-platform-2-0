@@ -23,6 +23,10 @@ class OfflineClient(Client):
     def _call(self, coro, timeout=5.0):
         return asyncio.run(coro)
 
+    def cut(self):
+        """The connection is gone: every wait ends, and what the hub said before stays."""
+        self._closed = True
+
 
 def test_old_stopped_frame_and_another_stops_refusal_cannot_answer_this_stop():
     client = cast(OfflineClient, OfflineClient.offline())
@@ -102,3 +106,21 @@ def test_a_refused_moves_job_reaches_the_script_and_the_command_lines_document()
     assert e.value.job == "b-7"
     assert failure_doc("move", e.value, None)["error"]["job"] == "b-7"
     assert "job" not in failure_doc("move", Refused("no lease", re="move"), None)["error"]
+
+
+@pytest.mark.parametrize("ends", [ConnectionError, TimeoutError, KeyboardInterrupt])
+def test_a_move_cut_off_after_its_plan_came_names_its_job_in_the_command_lines_document(ends):
+    """#2025: the hub gave the Move its id with the plan; a command that ends before the Move does (the hub is gone, too long, Ctrl-C) names it, so
+    `job <id>` is the next command and not a search of the newest ones. Before the plan there is no id to name."""
+    client = cast(OfflineClient, OfflineClient.offline())
+    client.connect_test_sender([])
+    client.cut()
+    before = failure_doc("move", ends("x"), client)["error"]
+    assert "job" not in before and "job" not in before["message"]
+    for job in ("b-6", "b-7"):
+        client.hear({"type": "planned", "T": 1.0, "job": job})
+    error = failure_doc("move", ends("x"), client)["error"]
+    assert error["job"] == "b-7" and error["message"].endswith("; `job b-7` says what became of the move")
+    assert error["code"] == before["code"]
+    client.hear({"type": "planned", "T": 1.0, "dry": True})
+    assert "job" not in failure_doc("move", ends("x"), client)["error"], "a dry plan is no job"
