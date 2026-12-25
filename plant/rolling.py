@@ -19,6 +19,8 @@ generalized Maxwell-slip model: Lampaert, Al-Bender, Swevers, ACC 2003; IEEE TAC
   the ball's own surface at the point it stands on. It gives back what it takes.
 - The steep places (hw/ball.py `steep`): more of the same h, in pits and bumps that take a part of the surface, each ±exp(−s²/2·steep_len²)
   of the distance s to its middle.
+- The heavy side (hw/ball.py `heavy`): more of the same h again, h = heavy·(its side·up): the centre of mass off the middle,
+  toward a side drawn from `relief_seed`. Its pull is at most N·heavy/r, a rolling ball's acceleration g·heavy/(r(1+k)).
 N = m·|g·n| (the quasi-static load: the plate's own acceleration is not in it). f = roll/r, the resistance as a slope: rolling, the ball
 decelerates by g·f_k·cosθ/(1+k) and one that has lain holds on a tilt up to about atan(f_s), both give or take the relief's slope there. Off
 the plate (flying, past the rim) nothing acts and the anchors are forgotten. State: `hits[STATE:NH]`, kept through snapshot/restore; cleared
@@ -58,9 +60,11 @@ KI = 17  # B slot: plant/impact.py's k
 # B slots after plant/impact.py's (`constants`): the breakaway and the kinetic slope (roll/r); a (slope, length m) of each of the give's
 # elements; how many steep places there are and their length (m); the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase,
 # height (m); the steep places, a row each: the middle (3, m, the ball's frame), the slope at its steepest (a pit's over 0). None for a round ball
+# after the steep rows, when the HEAVY slot says so: the heavy side's −∇h in the ball's frame (heavy/r toward its side, dimensionless)
 FS, FK, EL = 21, 22, 23
 STEEPS = EL + 2 * len(GIVES)
-RELIEF = STEEPS + 2
+HEAVY = STEEPS + 2
+RELIEF = HEAVY + 1
 ROW, SROW = 5, 4
 
 
@@ -82,7 +86,23 @@ def constants(ball: Ball) -> np.ndarray:
         at = rng.normal(size=(round(ball.steep_share * 4.0 * math.pi / 12.0 * (ball.radius / ball.steep_len) ** 2), 3))
         at *= ball.radius / np.linalg.norm(at, axis=1)[:, None]
         steep = np.column_stack([at, ball.steep * rng.choice([-1.0, 1.0], len(at))])
-    return np.array([ball.breakaway / ball.radius, fk, *el, len(steep), ball.steep_len, *waves.ravel(), *steep.ravel()])
+    heavy = np.zeros(0)
+    if ball.heavy:  # −∇h of h = heavy·(side·up): heavy/r toward the side, drawn as the relief is (from relief_seed)
+        side = np.random.default_rng([int(ball.relief_seed), 2]).normal(size=3)
+        heavy = ball.heavy / ball.radius * side / np.linalg.norm(side)
+    return np.array(
+        [
+            ball.breakaway / ball.radius,
+            fk,
+            *el,
+            len(steep),
+            ball.steep_len,
+            1.0 if ball.heavy else 0.0,
+            *waves.ravel(),
+            *steep.ravel(),
+            *heavy,
+        ]
+    )
 
 
 @numba.njit(cache=True)
@@ -141,8 +161,8 @@ def _downhill(B, qpos, a, r, n0, n1, n2):
     p1 = -r * (S01 * n0 + S11 * n1 + S21 * n2)
     p2 = -r * (S02 * n0 + S12 * n1 + S22 * n2)
     g0 = g1 = g2 = 0.0  # −∇h
-    end = len(B) - SROW * int(B[STEEPS])
-    for i in range(end, len(B), SROW):
+    end = len(B) - SROW * int(B[STEEPS]) - (3 if B[HEAVY] else 0)
+    for i in range(end, end + SROW * int(B[STEEPS]), SROW):
         d0, d1, d2 = p0 - B[i], p1 - B[i + 1], p2 - B[i + 2]
         far = (d0 * d0 + d1 * d1 + d2 * d2) / (B[STEEPS + 1] * B[STEEPS + 1])
         c = -B[i + 3] / B[STEEPS + 1] * math.exp(0.5 - 0.5 * far)
@@ -150,6 +170,8 @@ def _downhill(B, qpos, a, r, n0, n1, n2):
     for i in range(RELIEF, end, ROW):
         c = B[i + 4] * math.sin(B[i] * p0 + B[i + 1] * p1 + B[i + 2] * p2 + B[i + 3])
         g0, g1, g2 = g0 + c * B[i], g1 + c * B[i + 1], g2 + c * B[i + 2]
+    if B[HEAVY]:  # −∇h of h = heavy·(side·up) is heavy/r toward the side, in the ball's frame
+        g0, g1, g2 = g0 + B[len(B) - 3], g1 + B[len(B) - 2], g2 + B[len(B) - 1]
     return S00 * g0 + S01 * g1 + S02 * g2, S10 * g0 + S11 * g1 + S12 * g2, S20 * g0 + S21 * g1 + S22 * g2
 
 

@@ -57,6 +57,9 @@ class Ball:
     steep: float = 0.0  # pits and bumps at some places of its surface: the slope at their steepest (0: none)
     steep_len: float = 3.5e-3  # m: from the middle of one to there
     steep_share: float = 0.3  # of its surface that they take
+    heavy: float = (
+        0.0  # m: its centre of mass is this far off its middle, toward a side the relief_seed draws (0: centred)
+    )
     spin: float = 1e-4  # m
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; plant/hit.py)
