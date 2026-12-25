@@ -94,8 +94,10 @@ emu = cold_fixture("emu")
 def test_the_emulated_esp_answers_through_the_whole_path(emu):
     """host/emu/espwire.py behind the firmware's own AUX tunnel: a line goes down, its answer comes up, the machine unchanged."""
     got = emu.machine.esp("ping", 0.2)
-    assert [ln["text"].split()[0] for ln in got["lines"] if not ln["text"].startswith("ESP,")][:1] == ["pong"], got
-    assert emu.machine.esp("imu cfg 1 1 3", 0.2)["lines"][0]["text"] == "ok imu accel=4g gyro=500dps dlpf=3"
+    said = [ln["text"] for ln in got["lines"] if not ln["text"].startswith(("ESP,", "imu "))]  # (the stream runs)
+    assert [x.split()[0] for x in said][:1] == ["pong"], got
+    got = emu.machine.esp("imu cfg 1 1 3", 0.2)["lines"]
+    assert "ok imu accel=4g gyro=500dps dlpf=3" in [ln["text"] for ln in got]
     assert emu.machine.status().state in ("off", "stopped", "booting", "fault")  # (the lines changed nothing)
 
 
