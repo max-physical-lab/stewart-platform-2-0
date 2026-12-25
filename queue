@@ -387,6 +387,16 @@ sr-smheldq41F1 cmd cloud/sr-heldq4 sr-smheldq41F1 uv run python lab/scan.py -o $
 sr-smheldq42G1 cmd cloud/sr-heldq4 sr-smheldq42G1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G1 --seeds 0-19 --base 2000 'heldq42=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smheldq42G2 cmd cloud/sr-heldq4 sr-smheldq42G2 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G2 --seeds 0-19 --base 2000 'heldq42=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 sr-smheldq42F1 cmd cloud/sr-heldq4 sr-smheldq42F1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests F1 --seeds 0-19 --base 2000 'heldq42=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain1G1 cmd cloud/sr-main sr-smmain1G1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G1 --seeds 0-19 --base 1000 'main1=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain1G2 cmd cloud/sr-main sr-smmain1G2 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G2 --seeds 0-19 --base 1000 'main1=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain1H1 cmd cloud/sr-main sr-smmain1H1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests H1 --seeds 0-19 --base 1000 'main1=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smheldb1H1 cmd cloud/sr-heldb sr-smheldb1H1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests H1 --seeds 0-19 --base 1000 'heldb1=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain1F1 cmd cloud/sr-main sr-smmain1F1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests F1 --seeds 0-19 --base 1000 'main1=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain2G1 cmd cloud/sr-main sr-smmain2G1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G1 --seeds 0-19 --base 2000 'main2=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain2G2 cmd cloud/sr-main sr-smmain2G2 uv run python lab/scan.py -o $OUT -j $(nproc) --tests G2 --seeds 0-19 --base 2000 'main2=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain2H1 cmd cloud/sr-main sr-smmain2H1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests H1 --seeds 0-19 --base 2000 'main2=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smheldb2H1 cmd cloud/sr-heldb sr-smheldb2H1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests H1 --seeds 0-19 --base 2000 'heldb2=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
+sr-smmain2F1 cmd cloud/sr-main sr-smmain2F1 uv run python lab/scan.py -o $OUT -j $(nproc) --tests F1 --seeds 0-19 --base 2000 'main2=tennis' > $OUT/scan.log 2>&1; tail -n 3 $OUT/scan.log
 pg-lint cmd push-given pg-lint export SP2_NO_JOBDESK='cloud session: no jobdesk'; npm run lint
 pg-red cmd cloud/pg-red pg-red export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
 pg-t1 cmd push-given pg-t1 export SP2_NO_JOBDESK='cloud session: no jobdesk'; echo ballthrow pointplan balltests ballplay balljudge ball_ladder ballrun balancer trialmeter one_implementation getattr_ratchet | xargs -n1 -P4 sh -c 'sh tools/test-one.sh tests/test_$0.py > "$OUT/$0.txt" 2>&1; r=$?; echo "$0 $r"; exit $r'
