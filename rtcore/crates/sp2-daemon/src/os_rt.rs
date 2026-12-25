@@ -1,16 +1,29 @@
 //! OS-level real-time thread scheduling and monotonic clock helpers.
 //!
-//! The calling thread is promoted: `rt-tick` (800 Hz control) and
-//! `serial-io` (the link thread whose stall ages STATUS past the drive
-//! limit, #1699). Each promotion returns the class actually obtained, or
-//! what was obtained before the failure, so the startup log names it.
+//! A thread asks for its class as it starts. That the class was accepted
+//! says nothing about the priority it gives, so the startup log says what
+//! the thread runs at, and when that is less than the class stands for:
+//!
+//! - real-time, a period to keep: `rt-tick` (800 Hz control) and
+//!   `serial-io` (the link thread whose stall ages STATUS past the drive
+//!   limit, #1699);
+//! - the class of the hub that started the daemon (`HubClass`): the IPC
+//!   thread (the pose targets and a Stop), `sig-watch` (the stop of a
+//!   shutdown) and `link-watch` (it tells how long the daemon's threads
+//!   stood still, so it stands where they do). Below the hub they waited
+//!   for a core behind every job of a loaded machine (#1990);
+//! - the default class, asked for by nobody: `raw-log`, `raw-seal`.
 //!
 //! macOS refuses `SCHED_FIFO` to unprivileged processes; the real-time
 //! class such a process can obtain is the Mach time-constraint policy
 //! (`thread_policy_set`, TN2169), entered at `QOS_CLASS_USER_INTERACTIVE`.
-//! Linux: best-effort `SCHED_FIFO` + `mlockall`.
+//! Linux: best-effort `SCHED_FIFO` + `mlockall`; nothing for the hub's class.
 
+use std::io;
+use std::thread::{self, JoinHandle};
 use std::time::Instant;
+
+use crate::diag::warn;
 
 /// Monotonic seconds elapsed since `origin`.
 #[inline]
@@ -18,17 +31,104 @@ pub fn elapsed_s(origin: Instant) -> f64 {
     origin.elapsed().as_secs_f64()
 }
 
+/// What macOS schedules a raised thread and one with a time constraint at;
+/// a default thread runs at 31.
+const RAISED: i32 = 37;
+const REAL_TIME: i32 = 97;
+
 /// Promote the calling thread (`rt-tick`, periodic at `rate_hz`).
-/// `Ok(class)` names the scheduling class obtained; `Err` names what was
-/// obtained before the failure.
-pub fn promote_rt_tick(rate_hz: f64) -> Result<String, String> {
+pub fn promote_rt_tick(rate_hz: f64) {
     let period_s = 1.0 / rate_hz.max(1.0);
-    promote_platform(period_s, 0.5 * period_s, period_s)
+    tell(
+        "rt-tick",
+        REAL_TIME,
+        promote_platform(period_s, 0.5 * period_s, period_s),
+    );
 }
 
 /// Promote the calling thread (`serial-io`, paced by its 1 ms poll).
-pub fn promote_serial_io() -> Result<String, String> {
+pub fn promote_serial_io() {
+    tell("serial-io", REAL_TIME, serial_io_class());
+}
+
+fn serial_io_class() -> Result<String, String> {
     promote_platform(0.001, 0.0005, 0.001)
+}
+
+/// What the threads of the hub that started the daemon run at: those of a
+/// REAL hub are raised above the machine's other work, a SIM hub's stay
+/// below them at the default class (`core/threadqos.py`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HubClass {
+    Raised,
+    Default,
+}
+
+impl HubClass {
+    /// Puts the calling thread, `name`, in it.
+    pub fn join(self, name: &str) {
+        match self {
+            Self::Raised => tell(name, RAISED, raised()),
+            Self::Default => warn(&format!(
+                "sp2-daemon {name}: at the default class, as its hub"
+            )),
+        }
+    }
+
+    /// A thread `name` that is in it from its first line on.
+    pub fn spawn(
+        self,
+        name: &'static str,
+        run: impl FnOnce() + Send + 'static,
+    ) -> io::Result<JoinHandle<()>> {
+        thread::Builder::new()
+            .name(name.to_string())
+            .spawn(move || {
+                self.join(name);
+                run();
+            })
+    }
+}
+
+/// `Ok(class)` names the scheduling class accepted; `Err` names what was
+/// obtained before the failure. The thread runs on either way.
+fn tell(name: &str, least: i32, got: Result<String, String>) {
+    match got.and_then(|class| runs_at(class, least)) {
+        Ok(class) => warn(&format!("sp2-daemon {name}: scheduling class {class}")),
+        Err(msg) => warn(&format!(
+            "sp2-daemon {name}: {msg} (continuing without the class it asked for)"
+        )),
+    }
+}
+
+/// Whether the calling thread, whose `class` was accepted, runs at `least`:
+/// a process that an application started stays at 31 whatever it asks for,
+/// and one in the background band at 4 (#1971).
+#[cfg(target_os = "macos")]
+fn runs_at(class: String, least: i32) -> Result<String, String> {
+    // SAFETY: the calling thread's own port, a local buffer and its size;
+    // all zeros is a valid `thread_extended_info`.
+    let got = unsafe {
+        let mut info: libc::thread_extended_info = std::mem::zeroed();
+        let mut count = libc::THREAD_EXTENDED_INFO_COUNT;
+        let me = libc::pthread_mach_thread_np(libc::pthread_self());
+        let out = (&raw mut info).cast();
+        match libc::thread_info(me, libc::THREAD_EXTENDED_INFO as u32, out, &mut count) {
+            libc::KERN_SUCCESS => info.pth_priority,
+            rc => return Err(format!("{class}, but thread_info failed ({rc})")),
+        }
+    };
+    if got < least {
+        return Err(format!(
+            "{class}, but it runs at priority {got}, not {least}"
+        ));
+    }
+    Ok(format!("{class}, priority {got}"))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn runs_at(class: String, _least: i32) -> Result<String, String> {
+    Ok(class)
 }
 
 /// Seconds to Mach absolute-time units under a `mach_timebase_info` ratio.
@@ -38,6 +138,25 @@ fn mach_units(secs: f64, numer: u32, denom: u32) -> u32 {
         return 0;
     }
     (secs * f64::from(denom) / f64::from(numer) * 1e9 + 0.5) as u32
+}
+
+#[cfg(target_os = "macos")]
+fn raised() -> Result<String, String> {
+    enter(libc::qos_class_t::QOS_CLASS_USER_INITIATED)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn raised() -> Result<String, String> {
+    Ok("default scheduler class (no promotion on this platform)".to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn enter(class: libc::qos_class_t) -> Result<String, String> {
+    // SAFETY: a call on the calling thread itself, no pointers.
+    match unsafe { libc::pthread_set_qos_class_self_np(class, 0) } {
+        0 => Ok(format!("{class:?}")),
+        rc => Err(format!("pthread_set_qos_class_self_np failed ({rc})")),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -60,11 +179,9 @@ fn promote_platform(
         preemptible: i32,
     }
 
-    const QOS_CLASS_USER_INTERACTIVE: u32 = 0x21;
     const THREAD_TIME_CONSTRAINT_POLICY: u32 = 2;
 
     unsafe extern "C" {
-        fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
         fn mach_timebase_info(info: *mut MachTimebaseInfo) -> i32;
         fn pthread_mach_thread_np(thread: libc::pthread_t) -> u32;
         fn thread_policy_set(
@@ -75,18 +192,15 @@ fn promote_platform(
         ) -> i32;
     }
 
+    let entered = enter(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE)?;
     // SAFETY: POSIX/Mach thread-self calls with valid stack pointers.
     // `pthread_mach_thread_np` borrows the thread port without incrementing send rights.
     unsafe {
-        let rc = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-        if rc != 0 {
-            return Err(format!("pthread_set_qos_class_self_np failed ({rc})"));
-        }
         let mut tb = MachTimebaseInfo { numer: 1, denom: 1 };
         let rc_tb = mach_timebase_info(&mut tb);
         if rc_tb != 0 || tb.numer == 0 {
             return Err(format!(
-                "got QOS_CLASS_USER_INTERACTIVE; mach_timebase_info failed ({rc_tb})"
+                "got {entered}; mach_timebase_info failed ({rc_tb})"
             ));
         }
         let pol = ThreadTimeConstraintPolicy {
@@ -99,12 +213,12 @@ fn promote_platform(
         let kr = thread_policy_set(mach_tid, THREAD_TIME_CONSTRAINT_POLICY, &pol, 4);
         if kr != 0 {
             return Err(format!(
-                "got QOS_CLASS_USER_INTERACTIVE; thread_policy_set(time_constraint) failed ({kr})"
+                "got {entered}; thread_policy_set(time_constraint) failed ({kr})"
             ));
         }
     }
     Ok(format!(
-        "QOS_CLASS_USER_INTERACTIVE + THREAD_TIME_CONSTRAINT_POLICY (period {:.3} ms)",
+        "{entered} + THREAD_TIME_CONSTRAINT_POLICY (period {:.3} ms)",
         period_s * 1e3
     ))
 }
@@ -171,7 +285,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn serial_io_promotion_obtains_the_time_constraint_class() {
-        let promoted = promote_serial_io();
+        let promoted = serial_io_class();
         assert!(promoted.is_ok(), "{promoted:?}");
 
         #[repr(C)]

@@ -10,6 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use sp2_core::LEGS;
+use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::rawlog::{DOWN, HEADER_LEN, SEGMENT_BYTES, UP};
 use sp2_daemon::serial_io::SerialConfig;
 use sp2_daemon::{DaemonOptions, run_daemon};
@@ -340,6 +341,7 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
         clock: None,
         raw_base: Some(blocker.join("link.jsonl.raw")),
         raw_segment_bytes: SEGMENT_BYTES,
+        hub: HubClass::Default,
     };
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {

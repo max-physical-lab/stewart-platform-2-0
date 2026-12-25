@@ -55,6 +55,11 @@ def priority() -> int | None:
     return None if lib.thread_info(me, THREAD_EXTENDED_INFO, info, ctypes.byref(n)) else info[PRIORITY_AT]
 
 
+def raised() -> bool:
+    """Whether the calling thread is in the raised class: sp2-daemon, which no hook here reaches, is started to go with it (host/rtclient/conn.py)."""
+    return sys.platform == "darwin" and ctypes.CDLL("/usr/lib/libSystem.dylib").qos_class_self() == USER_INITIATED
+
+
 def _raise() -> None:
     """The process gets an application's role, so that its threads get the class they ask for, and the calling thread asks. What it got is read back."""
     lib = ctypes.CDLL("/usr/lib/libSystem.dylib")

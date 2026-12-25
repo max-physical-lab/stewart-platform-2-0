@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use sp2_core::wire::CURRENT_DEFAULT;
 use sp2_daemon::diag::warn;
+use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::rig::{DaemonConfigFile, load_rig};
 use sp2_daemon::serial_io::{LINK_TIMEOUT_S, SerialConfig};
 use sp2_daemon::{DaemonOptions, run_daemon};
@@ -83,6 +84,7 @@ fn run(args: &[String]) -> ExitCode {
     let mut link_timeout_s = LINK_TIMEOUT_S;
     let mut clock: Option<PathBuf> = None;
     let mut raw_base: Option<PathBuf> = None;
+    let mut hub = HubClass::Default;
 
     let mut i = 0;
     while i < args.len() {
@@ -112,6 +114,10 @@ fn run(args: &[String]) -> ExitCode {
             ("--raw-base", Some(v)) => {
                 raw_base = Some(PathBuf::from(v));
                 i += 2;
+            }
+            ("--raised", _) => {
+                hub = HubClass::Raised;
+                i += 1;
             }
             ("--rate", Some(v)) => match parse_pos_finite("--rate", v) {
                 Ok(r) => {
@@ -144,7 +150,7 @@ fn run(args: &[String]) -> ExitCode {
 
     let (Some(sock_path), Some(device), Some(rig_file)) = (sock, serial, rig_path) else {
         warn(
-            "usage: sp2-daemon --sock PATH --serial DEV --rig RIG.JSON [--config CFG.JSON] [--rate 800] [--clock SHARED_CLOCK_FILE] [--raw-base LOG.raw]",
+            "usage: sp2-daemon --sock PATH --serial DEV --rig RIG.JSON [--config CFG.JSON] [--rate 800] [--clock SHARED_CLOCK_FILE] [--raw-base LOG.raw] [--raised]",
         );
         return ExitCode::from(2);
     };
@@ -173,26 +179,26 @@ fn run(args: &[String]) -> ExitCode {
     let owner = unsafe { libc::getppid() };
     let shutdown = Arc::new(AtomicBool::new(false));
     let sh_watch = Arc::clone(&shutdown);
-    let sig_poller = std::thread::Builder::new()
-        .name("sig-watch".to_string())
-        .spawn(move || {
-            while !sh_watch.load(Ordering::Relaxed) {
-                // The owner's death is a SIGTERM: the same flag, so the same shutdown (the brake-and-hold stop, then the port let go). A
-                // daemon outliving its owner held the serial port (flock + TIOCEXCL) from the owner's successor, and a test's stdout (#1393).
-                // SAFETY: as above.
-                let now = unsafe { libc::getppid() };
-                let lost = owner_gone(owner, now) && !SHUTDOWN_SIGNAL.swap(true, Ordering::AcqRel);
-                if SHUTDOWN_SIGNAL.load(Ordering::Acquire) {
-                    // the shutdown first, the line after: a stderr that blocks (full, its reader alive) must not hold it back
-                    sh_watch.store(true, Ordering::Release);
-                    if lost {
-                        warn(&format!("sp2-daemon: its owner (pid {owner}) is gone (parent now pid {now}): shutting down as on SIGTERM"));
-                    }
-                    break;
+    let sig_poller = hub.spawn("sig-watch", move || {
+        while !sh_watch.load(Ordering::Relaxed) {
+            // The owner's death is a SIGTERM: the same flag, so the same shutdown (the brake-and-hold stop, then the port let go). A
+            // daemon outliving its owner held the serial port (flock + TIOCEXCL) from the owner's successor, and a test's stdout (#1393).
+            // SAFETY: as above.
+            let now = unsafe { libc::getppid() };
+            let lost = owner_gone(owner, now) && !SHUTDOWN_SIGNAL.swap(true, Ordering::AcqRel);
+            if SHUTDOWN_SIGNAL.load(Ordering::Acquire) {
+                // the shutdown first, the line after: a stderr that blocks (full, its reader alive) must not hold it back
+                sh_watch.store(true, Ordering::Release);
+                if lost {
+                    warn(&format!(
+                        "sp2-daemon: its owner (pid {owner}) is gone (parent now pid {now}): shutting down as on SIGTERM"
+                    ));
                 }
-                std::thread::sleep(std::time::Duration::from_millis(20));
+                break;
             }
-        });
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    });
     // Without the watch a daemon outlives its owner holding the serial port: refuse to run rather than run unwatched.
     let sig_poller = match sig_poller {
         Ok(h) => h,
@@ -235,6 +241,7 @@ fn run(args: &[String]) -> ExitCode {
         clock,
         raw_base,
         raw_segment_bytes: sp2_daemon::rawlog::SEGMENT_BYTES,
+        hub,
     };
 
     let res = run_daemon(opts, Arc::clone(&shutdown));

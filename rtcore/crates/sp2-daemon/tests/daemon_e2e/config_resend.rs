@@ -1,6 +1,7 @@
 use sp2_core::LEGS;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
+use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::protocol::*;
 use sp2_daemon::rawlog::SEGMENT_BYTES;
 use sp2_daemon::serial_io::SerialConfig;
@@ -185,6 +186,7 @@ impl SteadyRig {
                     clock: None,
                     raw_base,
                     raw_segment_bytes: SEGMENT_BYTES,
+                    hub: HubClass::Default,
                 },
                 d_sh,
             );

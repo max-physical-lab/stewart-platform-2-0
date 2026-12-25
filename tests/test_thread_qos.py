@@ -1,14 +1,19 @@
 """Every thread a REAL hub or the camera daemon starts is user-initiated unless it asks for less; a SIM hub's stay at the default class (core/threadqos.py; #1111: a GIL holder at the default class stalls the link reader).
+Of sp2-daemon's threads, those that carry motion or a Stop are real-time or go with the hub that starts it (rtcore's os_rt.rs, #1990).
 The class a thread asked for is not yet the priority it gets: in a process an application started, macOS takes the class back (#1971)."""
 
 import ctypes
+import errno
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -17,8 +22,11 @@ from hwc.serve.qos import set_class
 
 from core import threadqos
 from host.base import lowthread
+from host.rtclient.conn import RtDaemonProcess
+from tests import built
 from tests.allowance import allowed
 from tests.camd_fakes import LiveSrc
+from tests.rtstub import sp2_daemon_binary
 from tests.test_camd_uds import subscribe
 from tests.waiting import holds_within
 from vision import camd, camd_http
@@ -29,6 +37,7 @@ pytestmark = [pytestmark, allowed(premise="QoS classes are macOS's: this host is
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIO_DARWIN_PROCESS = 4  # (setpriority's, in macOS's own header; 0 takes the process out of the background band)
+PRIO_DARWIN_ROLE, ROLE_UI = 6, 2  # (there too; an application's role, which threadqos takes for a hub)
 
 
 def _class(t: threading.Thread) -> int:
@@ -163,3 +172,97 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
     # with them in hand, and the detector would wait for it)
     names = {"MainThread", "grab", "work", "png", "watch", "uds-serve", "uds", "vision", "ball-seconds"}
     assert got == dict.fromkeys(names, 0x19)
+
+
+class _ThreadInfo(ctypes.Structure):
+    """What proc_pidinfo tells of one thread of another process (libproc's PROC_PIDTHREADINFO)."""
+
+    _fields_ = [("times", ctypes.c_uint64 * 2), ("state", ctypes.c_int32 * 6)]
+    _fields_ += [("priority", ctypes.c_int32), ("max_priority", ctypes.c_int32), ("name", ctypes.c_char * 64)]
+
+
+def _priorities(pid: int) -> dict[str, int]:
+    """The priority the kernel schedules each thread of `pid` at, by the thread's name."""
+    lib, handles, got = ctypes.CDLL("/usr/lib/libproc.dylib"), (ctypes.c_uint64 * 64)(), {}
+    n = lib.proc_pidinfo(pid, 6, ctypes.c_uint64(0), handles, ctypes.sizeof(handles)) // 8
+    for handle in handles[:n]:
+        info = _ThreadInfo()
+        if lib.proc_pidinfo(pid, 5, ctypes.c_uint64(handle), ctypes.byref(info), ctypes.sizeof(info)):
+            got[info.name.decode()] = info.priority
+    return got
+
+
+@contextmanager
+def _daemon(program: Path, tmp_path: Path):
+    """The pid of `program`, started as the hub starts sp2-daemon. Nobody answers at the board's end: the daemon's threads run without one."""
+    board, device = os.openpty()
+    proc = RtDaemonProcess(program, os.ttyname(device), built.rig_path(), raw_base=tmp_path / "log.raw")
+    try:
+        yield proc.proc.pid
+    finally:
+        proc.close()
+        os.close(board)
+        os.close(device)
+
+
+@pytest.fixture
+def as_hub():
+    """Puts the test's thread in the class the server's loop of a hub of that kind has; afterwards it is as it was."""
+    main = _mine()
+    yield threadqos.install
+    set_class(main)
+    threading.setprofile(None)
+
+
+def _let_up(pid: int) -> None:
+    """Takes process `pid` out of what it has from where the test was started: the background band (a job queued behind the bench is put there again
+    and again) and the 31 no thread gets past in an application's process. One that launchd's jobs started has no such ceiling, and no role to take."""
+    os.setpriority(PRIO_DARWIN_PROCESS, pid, 0)
+    try:
+        os.setpriority(PRIO_DARWIN_ROLE, pid, ROLE_UI)
+    except OSError as e:
+        if e.errno != errno.ENOTSUP:
+            raise
+
+
+@pytest.mark.parametrize("kind, hub", [("real", threadqos.PRIORITY), ("emu", 31)])
+def test_the_daemons_threads_that_carry_motion_or_a_stop_go_with_the_hub_that_starts_it(tmp_path, as_hub, kind, hub):
+    """#1990: the IPC thread (`main`: the pose targets, a Stop) stayed at the default class below a REAL hub's and waited for a core behind felix's
+    jobs: REAL's plate followed targets up to 124 ms old (12-25), a dry run beside busy loops up to 481 ms, and at 37 none over 15 ms beside the
+    same loops. `sig-watch` writes the stop of a shutdown; `link-watch` tells how long the others stood still. The raw log gives way to them. A SIM
+    hub's daemon stays below a REAL hub, as that hub does."""
+    want = {
+        "main": hub,
+        "sig-watch": hub,
+        "link-watch": hub,
+        "serial-io": 97,
+        "rt-tick": 97,
+        "raw-log": 31,
+        "raw-seal": 31,
+    }
+    as_hub(kind)
+    with _daemon(sp2_daemon_binary(), tmp_path) as pid:
+        until = time.monotonic() + 5.0  # (each thread asks for its class when it starts)
+        while (got := _priorities(pid)) != want and time.monotonic() < until:
+            _let_up(pid)
+            time.sleep(0.02)
+    assert got == want
+
+
+def test_a_thread_of_the_daemon_that_does_not_get_its_class_says_so(tmp_path, as_hub, capfd):
+    """An accepted class says nothing about the priority it gave (#1971): in the background band every thread runs at 4, a real-time one too."""
+    held_back = tmp_path / "sp2-daemon"
+    held_back.write_text(f'#!/bin/sh\nexec taskpolicy -b "{sp2_daemon_binary()}" "$@"\n')
+    held_back.chmod(0o755)
+    want = {"ipc-bridge": 37, "sig-watch": 37, "link-watch": 37, "serial-io": 97, "rt-tick": 97}
+    said = []
+
+    def all_told():
+        said.append(capfd.readouterr().err)
+        return "".join(said).count(" runs at priority ") >= len(want)
+
+    as_hub("real")
+    with _daemon(held_back, tmp_path):
+        assert holds_within(all_told), said
+    lines = re.findall(r"sp2-daemon (\S+): .* runs at priority (\d+), not (\d+) \(continuing without", "".join(said))
+    assert sorted(lines) == sorted((name, "4", str(asked)) for name, asked in want.items())
