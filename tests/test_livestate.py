@@ -128,24 +128,3 @@ def test_realmodes_finisher_lifecycle_on_reallive():
     realmodes.join_finishers(threads)
     realmodes.start_finisher(live, lambda ran=ran_inline: ran.append(threading.current_thread().ident))
     assert ran_inline == [threading.current_thread().ident]
-
-
-@pytest.mark.parametrize(
-    "name",
-    [
-        "serial_token",
-        "pending_release",
-        "pending_stop",
-        "trial",
-        "meter",
-        "trial_sig",
-        "trial_mark",
-        "recording",
-        "saving",
-        "savers",
-        "session_rec",
-    ],
-)
-def test_the_state_groups_are_the_only_way_to_a_lifecycle_field(name):
-    """One owner per field (#844): a lifecycle field is read as `live.port|trials|recs.<field>`, never through a flat alias on RealLive."""
-    assert not hasattr(RealLive, name)

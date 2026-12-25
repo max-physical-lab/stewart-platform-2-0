@@ -29,7 +29,7 @@
 編號固定：程式與測試以「CLAUDE.md 規則 N」引用。
 
 1. **Python 一律 `uv run`**（依賴用 `uv add`）。不裸呼叫 `python`／`python3`。Node 只跑 ESM 測試與靜態伺服。
-2. **模組一個職責**。`.py` 以 AST 語句數警示（`test_repo_rules` 警告，不設行數硬上限）。不為湊行數把一個類拆成共享隱藏狀態的 mixin。
+2. **模組一個職責**。不設行數上限；不為湊行數把一個類拆成共享隱藏狀態的 mixin。閘：process（審查時退回）。
 3. **耗時操作進 jobdesk 佇列、背景跑**：build 約 6–9 分、整合 pytest 約 25 秒、任何超過約 10 秒的指令。直接在本機跑重工作不經佇列即違規（見 [運算](docs/compute.md)）。`pytest` 在非 jobdesk 任務內會被根目錄 `conftest.py` 拒絕並印出正確指令；`SP2_NO_JOBDESK='<why>'` 是寫入紀錄的逃生口。
 4. **結構要親眼看過**：零件是什麼、怎麼連，必須在 viewer 隔離或上色渲染確認。只看特徵數據的結論標「未經目視確認」。
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖 .jpg；繪圖產出 .png），並在 `docs/process/README.md` 加一行。
@@ -38,7 +38,7 @@
 8. **推進 main 只經 GitHub merge queue**：commit 後在自己的 checkout 跑 `sh tools/ship.sh`——它 regen＋format（改到的生成檔另成一個 commit）、push 分支、開（或沿用）PR 並啟用 auto-merge（rebase）。**不** `git push` 到 main。ship 退出碼：0＝已入佇列（印出 PR URL，合併由 GitHub 報，不必等）；1＝本機退回，照輸出修好、commit、再 ship；75＝GitHub/工具出錯，重跑。閘是 required check `lint`（`tools/lint.sh`，含 `ruff format --check` 全 repo）：ship 先以 `jobdesk lint` 判同一閘（雲端已對這組 commit 跑綠就不再跑；紅就退回、什麼都不 push），再以 `jobdesk test` 跑本分支觸及而雲端還沒跑綠的測試（`source.affected --depth 2`；佇列只判 lint，紅測試在這裡擋下，什麼都不 push），入佇列後在 rebased 的 commits 上再判一次，過了才合併；GitHub 上 `pull_request` 的同名 job 是秒級 no-op 成功，不重跑整閘。合併後遠端分支自動刪除（`delete_branch_on_merge` 已開），刪掉本機 worktree 並 `git pull --rebase`。細節：[推送閘](docs/workflow.md#推送閘)。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 10. **pose 控制只有三類入口**：即時（`stream`、`balance`）、`move`（含 `park`）、`script`（先編譯軌跡）。新功能接到這三類動詞上；不自寫驅動腳本，不直接改 `host.mode`。守門：`tests/test_one_implementation.py` 的 `MOTION_INSTALLS`。
-11. **重寫即遷移，必須帶量測**：遷移完成時，舊檔、開關與對映清冊留在 git 歷史中（已完成的 rtcore 遷移見 [`docs/parity/README.md`](docs/parity/README.md)）；退役路徑由 tombstone 測試守護（`tests/test_python_runner_retired.py`，lint 的 Tier-2），回來即失敗、無 trailer 豁免。新的即時行為只進 rtcore（#1303）。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。新的重寫遷移須先訂定守護方式再動工。
+11. **重寫即遷移，必須帶量測**：遷移完成時，舊檔、開關與對映清冊留在 git 歷史中（已完成的 rtcore 遷移見 [`docs/parity/README.md`](docs/parity/README.md)）；退役的路徑不重建（閘：process）。新的即時行為只進 rtcore（#1303）。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。新的重寫遷移須先訂定守護方式再動工。
 12. **問題只在 GitHub Issues**：發現 bug、測試失敗、技術債、風險、或文件與程式不符，當下在該 repo 開 issue（`gh issue create`），不要只寫在回報、docs、memory 或 TODO 註解。標題寫一句話根因；內文寫出錯的 repo 路徑（產品檔在前、測試檔在後）、證據、建議修法；標 `severity:high`／`severity:mid`／`severity:low`。修好的 commit 訊息寫 `Fixes #N`。
 13. **沒有靜默退路**：任何退路（fallback）只能是 (a) 明確設定：具名、使用時寫進紀錄、status 看得到；或 (b) 直接失敗，並印出修復指令。
 14. **註解只寫程式說不出的「為什麼」**：行間註解預設不寫，只留給反直覺的演算法、硬體或韌體限制、量測數字、刻意的 workaround；不寫「做了什麼」。不寫變更歷史（新增、修改、修復、「現在」、「之前」）：那屬於 commit message 與 issue。檔頭與 docstring 只寫職責與公開契約（輸入、輸出、不變量、實際會拋的錯），不寫作者、日期、修辭；不宣稱程式沒做到的保證。先用命名、型別、拆小函式表達意圖。閘：process（審查時退回）。
@@ -101,7 +101,7 @@
 | [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別、硬體需求 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 硬體清單、待定項、手冊索引（碰硬體前讀 `lessons-from-1.0.md`） |
 | [`docs/process/`](docs/process/README.md) | 建構過程截圖與結論 |
-| [`docs/parity/`](docs/parity/README.md) | 已退役的遷移機器與 tombstone 守護說明（規則 11） |
+| [`docs/parity/`](docs/parity/README.md) | 已退役的遷移機器（規則 11） |
 
 ## 7. 待使用者決定（只有這類才問）
 

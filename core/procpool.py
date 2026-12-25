@@ -3,8 +3,7 @@
 Every pool in the repo is built here: spawn context (no forked state), and each worker chains die_with_parent before the
 caller's initializer. A pool's workers otherwise outlive a SIGKILLed or timed-out parent until their task ends (re-parented to
 init), and a long task spins on beside the next run (19 such on oscar, 2026-10-21). core/ holds it because twin/ (below
-space/) builds a pool too, and every layer above may import core/. Only this module constructs ProcessPoolExecutor
-(tests/test_repo_rules.py enforces it).
+space/) builds a pool too, and every layer above may import core/. Only this module constructs ProcessPoolExecutor.
 
 A job's cores are shared by its pool's workers: tools/lane.sh and jobdesk hand the whole count to every library's thread pool
 (NUMBA_NUM_THREADS and its kin), which a spawned worker inherits, so n workers ran n × n threads on n cores; each worker is told its share.

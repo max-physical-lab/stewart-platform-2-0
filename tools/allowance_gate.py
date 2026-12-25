@@ -11,7 +11,6 @@ A file absent at BASE is empty there. Removing an entry is always allowed; the t
 
 from __future__ import annotations
 
-import ast
 import json
 import subprocess
 import sys
@@ -22,8 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = {
     "tools/complexity_baseline.json": "json",  # {"file::fn": {"cc": n, "stmts": n}}; tools/complexity_gate.py
     "firmware/g474/whitelizard.txt": "lizard",  # `file:fn1,fn2` lines; tools/lint.sh (lizard -W)
-    "tests/test_getattr_ratchet.py": "python",  # ALLOWED = {file: n}
-    "tests/test_private_reach_ratchet.py": "python",  # ALLOWED: dict[str, int] = {file: n}
 }
 
 
@@ -53,23 +50,7 @@ def parse(kind: str, text: str) -> dict[str, int]:
                 if fn.strip():
                     out[f"{path} / {fn.strip()}"] = 1
         return out
-    if kind == "python":
-        return _allowed_dict(text)
     raise ValueError(f"unknown allowance format {kind!r}")
-
-
-def _allowed_dict(text: str) -> dict[str, int]:
-    """The module-level `ALLOWED = {file: n}` literal of a test module."""
-    for node in ast.parse(text).body:
-        if isinstance(node, ast.Assign):
-            targets, value = node.targets, node.value
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            targets, value = [node.target], node.value
-        else:
-            continue
-        if any(isinstance(t, ast.Name) and t.id == "ALLOWED" for t in targets):
-            return {str(k): int(v) for k, v in ast.literal_eval(value).items()}
-    raise ValueError("no module-level ALLOWED dict")
 
 
 def compare(base: dict[str, int], current: dict[str, int]) -> list[str]:

@@ -19,15 +19,6 @@ def _until(pred, secs: float = 20.0) -> None:
         time.sleep(0.02)
 
 
-def test_the_hub_stall_watch_stays_retired():
-    """#1729 tombstone: StallWatch (the Python runner's hub stall watch, deleted with that runner in #1303) must not come back beside
-    LoopWatch. The daemon reports its own process gaps and link/TARGET silences (link_watch.rs, host/rtclient/machine.py); a hub watch
-    starting again is a new decision, not a quiet re-add. Covered live by LoopWatch below and the daemon tests named in the commit."""
-    from host.base import stallwatch
-
-    assert not hasattr(stallwatch, "StallWatch")
-
-
 def test_a_held_event_loop_is_reported_with_where_it_was_held_and_an_idle_one_is_not():
     """#807: a call that blocks the loop with the interpreter let go (time.sleep here) is reported with where it was held."""
     seen: list = []

@@ -1,7 +1,6 @@
 """The declared skips and xfails: `@allowed(premise="…")` or `@allowed(gap=<issue>, why="…")` on the test that skips or xfails.
 
-The marker is the only declaration. tests/test_skip_rules.py checks that every skip or xfail site in tests/ carries it and that every marked
-test is such a site, so a stale mark fails. This hook judges every run, with no switch: a skip or xfail without the marker fails and says
+The marker is the only declaration. This hook judges every run, with no switch: a skip or xfail without the marker fails and says
 both ways to declare it. A declared one stays a skip or an xfail, and the run prints both lists: premises (no issue: this host cannot test
 it, e.g. a root process cannot be denied a write, or a darwin-only syscall) and gaps (an issue: it should run and cannot yet). The coordinator
 audits the premises; the gaps are the issues' own list.
