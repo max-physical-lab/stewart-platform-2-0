@@ -8,6 +8,7 @@ from collections import deque
 import numpy as np
 
 from host.rules.scriptmath import Script
+from host.served.orders import POSE_TTL_S
 from host.session.scenarios import SCENARIOS
 
 
@@ -20,7 +21,9 @@ class Progress:
         self.last = None
 
     def advance(self, now: float) -> float:
-        dt = 0.0 if self.last is None else max(0.0, now - self.last)
+        # At most one target's life per pose sent (#1998): time the host spent waiting for the daemon is not streamed, and the daemon
+        # braked the plate in it, so the run goes on from where it stopped instead of cutting to a later point of the path.
+        dt = 0.0 if self.last is None else min(max(0.0, now - self.last), POSE_TTL_S)
         self.last = now
         self.prog = min(self.duration, self.prog + dt)
         return self.prog
