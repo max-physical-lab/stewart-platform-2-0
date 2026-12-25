@@ -318,3 +318,15 @@ t7-rust2015 cmd tests7 t7-rust2015 sh tools/rust-test.sh -p sp2-core traverse_ti
 t7-rollpre cmd tests7 t7-rollpre sh -c 'printf "import hashlib\nimport numpy as np\nfrom plant.plant import Plant\np = Plant(\"tennis\", fast=False)\np.place_ball((0, 0), 0.0, (80.0, 20.0, 0))\np.advance(3.0)\np.m.opt.gravity[:] = [9.81 * 0.05, 0, -9.81]\np.advance(5.0)\nh = hashlib.sha256()\nfor a in (p.d.qpos.copy(), p.d.qvel.copy(), p.hits.copy()):\n    h.update(np.ascontiguousarray(a).tobytes())\nprint(\"digest\", h.hexdigest())\nprint(p.ball_state())\n" > $OUT/probe.py; uv run python $OUT/probe.py'
 da3-c cmd da3-c da3-c sh tools/test-one.sh tests/test_rtrun_traj_refused.py
 da3-ok cmd direct-ask da3-ok sh tools/test-one.sh tests/test_rtrun_traj_refused.py
+hs-t25 cmd handshake hsT25 sh tools/test-one.sh tests/test_config_ref_reboot_emu.py
+hs-t26 cmd handshake hsT26 sh tools/test-one.sh tests/test_continuity_emu.py
+hs-t27 cmd handshake hsT27 sh tools/test-one.sh tests/test_continuity_slowboot_emu.py
+hs-t28 cmd handshake hsT28 sh tools/test-one.sh tests/test_g474c_real.py
+hs-t29 cmd handshake hsT29 sh tools/test-one.sh tests/test_park_hub.py
+hs-t30 cmd handshake hsT30 sh tools/test-one.sh tests/test_real_emu.py
+hs-t31 cmd handshake hsT31 sh tools/test-one.sh tests/test_real_path_characterization.py
+hs-t32 cmd handshake hsT32 sh tools/test-one.sh tests/test_recovery_held_emu.py
+hs-t33 cmd handshake hsT33 sh tools/test-one.sh tests/test_relabel_reach_emu.py
+hs-t34 cmd handshake hsT34 sh tools/test-one.sh tests/test_rezero_settle.py
+hs-t35 cmd handshake hsT35 sh tools/test-one.sh tests/test_rezero_still.py
+hs-t36 cmd handshake hsT36 sh tools/test-one.sh tests/test_rtclient_board_fw.py
