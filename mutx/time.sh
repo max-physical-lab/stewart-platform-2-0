@@ -5,5 +5,5 @@ for v in new old new old; do
   D=$(cd "$(mktemp -d)" && pwd -P)
   for e in *; do case $e in web|cad|docs|bench|firmware|rtcore|node_modules) ln -s "$W/$e" "$D/$e" ;; mutx) ;; *) cp -R "$e" "$D/$e" ;; esac; done
   T="$K tests/test_stop_rule.py"; [ $v = new ] || { (cd $D && patch -s -p1) < mutx/OLD.patch; T="$K $G"; }
-  (cd $D && PYTHONDONTWRITEBYTECODE=1 $PY -m pytest -q -p no:cacheprovider $T | tail -1 | sed "s/^/== $v /"); rm -rf $D
+  (cd $D && PYTHONDONTWRITEBYTECODE=1 SP2_NO_JOBDESK='mutx planted-fault proof on a throw-away copy' $PY -m pytest -q -p no:cacheprovider $T | tail -1 | sed "s/^/== $v /"); rm -rf $D
 done
