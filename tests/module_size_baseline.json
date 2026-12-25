@@ -1,6 +1,5 @@
 {
  "firmware/g474/test/ut_follow_diag.c": 529,
- "host/analysis/followfault.py": 504,
  "host/camera/visioncal.py": 454,
  "host/rtclient/machine.py": 725,
  "rtcore/crates/sp2-core/src/engine/gyro.rs": 581,
