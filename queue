@@ -59,3 +59,13 @@ px-rs1 cmd prep-flow px-rs1 sh tools/test-one.sh tests/test_real_scripts.py
 px-rr1 cmd prep-flow px-rr1 sh tools/test-one.sh tests/test_routinerun.py
 px-rec2 cmd prep-flow px-rec2 sh tools/test-one.sh tests/test_recalibrate.py
 px-lint2 cmd prep-flow px-lint2 npm run lint
+px-ma1 cmd cloud/px-muta px-ma1 sh tools/test-one.sh tests/test_recalibrate.py -k test_a_refused_level_fit
+px-mb1 cmd cloud/px-mutb px-mb1 sh tools/test-one.sh tests/test_recalibrate.py -k test_a_refused_level_fit
+px-mc1 cmd cloud/px-mutc px-mc1 sh tools/test-one.sh tests/test_recalibrate.py -k test_a_level_motion_that_did_not_run_to_done
+px-md1 cmd cloud/px-mutd px-md1 sh tools/test-one.sh tests/test_recalibrate.py -k test_the_level_motion_opens_its_own_recording
+px-me1 cmd cloud/px-mute px-me1 sh tools/test-one.sh tests/test_modegate.py -k test_the_session_snapshot
+px-mf1 cmd cloud/px-mutf px-mf1 sh tools/test-one.sh tests/test_modegate.py -k test_the_session_snapshot
+px-mg1 cmd cloud/px-mutg px-mg1 sh tools/test-one.sh tests/test_prepfit.py -k test_a_slip_past_one_degree
+px-mh1 cmd cloud/px-muth px-mh1 sh tools/test-one.sh tests/test_prepfit.py -k test_the_halves_are_the_motions
+px-mi1 cmd cloud/px-muti px-mi1 sh tools/test-one.sh tests/test_prepfit.py -k test_the_still_window_skips
+px-mj1 cmd cloud/px-mutj px-mj1 sh tools/test-one.sh tests/test_recalibrate.py -k test_level_not_measured
