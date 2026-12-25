@@ -53,12 +53,14 @@ TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it
 PQADR = 6  # HB slot: the plate's free joint's qpos address (plant/impact.py)
 # hits slots after plant/impact.py's: 1 on the plate, else 0; the hold's anchor (m); its age T (s); the give's anchors (x, y each)
 STATE, AX, AY, AGE, GIVE = 12, 13, 14, 15, 16
-NH = GIVE + 2 * len(GIVES)
+EASED = GIVE + 2 * len(GIVES)  # LAB the part of the relief's slope that has eased (x, y)
+NH = EASED + 2
 KI = 17  # B slot: plant/impact.py's k
 # B slots after plant/impact.py's (`constants`): the breakaway and the kinetic slope (roll/r); `prompt`; a (slope, length m) of each of the give's
 # elements; the relief's waves, a row each: wave vector (3, 1/m, the ball's frame), phase, height (m); none for a round ball
 FS, FK, ONCE, EL = 21, 22, 23, 24
-RELIEF = EL + 2 * len(GIVES)
+EASE = EL + 2 * len(GIVES)  # LAB share that eases, 1/s
+RELIEF = EASE + 2
 ROW = 5
 
 
@@ -74,12 +76,12 @@ def constants(ball: Ball) -> np.ndarray:
         rng = np.random.default_rng(int(ball.relief_seed))
         k, phase = rng.normal(0.0, 1.0 / ball.relief_len, (WAVES, 3)), rng.uniform(0.0, 2.0 * math.pi, WAVES)
         waves = np.column_stack([k, phase, np.full(WAVES, ball.relief * ball.relief_len * math.sqrt(2.0 / WAVES))])
-    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, *waves.ravel()])
+    return np.array([ball.breakaway / ball.radius, fk, ball.prompt, *el, ball.ease, 1.0 / ball.ease_s, *waves.ravel()])
 
 
 def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> None:
     """The anchors of a ball that stands at `at` (m, plate frame) against a push of N·`slope`: the give carries what it can, the hold the rest."""
-    push, f, length = float(np.hypot(*slope)), B[EL:RELIEF:2], B[EL + 1 : RELIEF : 2]
+    push, f, length = float(np.hypot(*slope)), B[EL:EASE:2], B[EL + 1 : EASE : 2]
     grid = np.array([0.0, *length])  # (ascending, as GIVES)
     carries = np.minimum(1.0, grid[:, None] / length) @ f
     stretch = np.interp(push, carries, grid) if f.any() else 0.0
@@ -93,7 +95,7 @@ def load(hits: np.ndarray, B: np.ndarray, at: np.ndarray, slope: np.ndarray) -> 
 def _give(hits, B, N, x, y):
     """The give's force on a ball at (x, y), its anchors moved on, and the slope all its elements hold together."""
     fx = fy = given = 0.0
-    for i in range(GIVE, NH, 2):
+    for i in range(GIVE, EASED, 2):
         f, length = B[EL + i - GIVE], B[EL + i - GIVE + 1]
         if f == 0.0:
             continue
@@ -177,9 +179,10 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
     u2 = qvel[o + 2] - qvel[q + 2] - (pw0 * d1 - pw1 * d0)
     vx, vy = R00 * u0 + R10 * u1 + R20 * u2, R01 * u0 + R11 * u1 + R21 * u2
     speed = math.sqrt(vx * vx + vy * vy)
-    if hits[STATE] == 0.0:
+    fresh_ball = hits[STATE] == 0.0
+    if fresh_ball:
         hits[STATE], hits[AX], hits[AY], hits[AGE] = 1.0, x, y, LAID if speed < V_LAID else 0.0
-        for i in range(GIVE, NH, 2):
+        for i in range(GIVE, EASED, 2):
             hits[i], hits[i + 1] = x, y
     N = B[MASS] * abs(grav[0] * R02 + grav[1] * R12 + grav[2] * R22)
     fx, fy, given = _give(hits, B, N, x, y)
@@ -187,7 +190,12 @@ def apply(hits, qpos, qvel, B, HB, grav, xfrc, dt):
     fx, fy = fx + hx, fy + hy
     if len(B) > RELIEF:
         w0, w1, w2 = _downhill(B, qpos, a, r, R02, R12, R22)
-        fx, fy = fx + N * (R00 * w0 + R10 * w1 + R20 * w2), fy + N * (R01 * w0 + R11 * w1 + R21 * w2)
+        sx, sy = R00 * w0 + R10 * w1 + R20 * w2, R01 * w0 + R11 * w1 + R21 * w2
+        if fresh_ball:
+            hits[EASED], hits[EASED + 1] = (sx, sy) if speed < V_LAID else (0.0, 0.0)
+        e = 1.0 - math.exp(-dt * B[EASE + 1])
+        hits[EASED], hits[EASED + 1] = hits[EASED] + (sx - hits[EASED]) * e, hits[EASED + 1] + (sy - hits[EASED + 1]) * e
+        fx, fy = fx + N * (sx - B[EASE] * hits[EASED]), fy + N * (sy - B[EASE] * hits[EASED + 1])
     b = HB[BODY]
     xfrc[b, 0] += R00 * fx + R01 * fy
     xfrc[b, 1] += R10 * fx + R11 * fy
