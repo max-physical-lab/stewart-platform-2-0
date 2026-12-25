@@ -98,7 +98,7 @@ class _SentTicks(list):
 
 def commanded_accel(rows) -> list[float]:
     """The runtime guard's reading of each tick of a `sent_with_status` log (deg/s², the largest leg's), by host/safety/accel.py
-    `guard_readings`; a tick whose time does not advance is left out, as AccelGuard.push leaves it."""
+    `guard_readings`; a tick whose time does not advance is left out, as the daemon's guard leaves it."""
     keep, last = [], -np.inf
     for i, t in enumerate(rows.times):
         if t > last:

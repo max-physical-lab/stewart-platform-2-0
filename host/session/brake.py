@@ -1,6 +1,6 @@
 """A stop the drives can follow (#347): the host leaves whatever was driving it by braking from the command's own velocity to rest, then
 holds there. Hold(setpoint) at once dropped the command's speed to 0 in one tick, a crank acceleration of v / tick (15 deg/s in 1.25 ms
-is 12,000 deg/s²): over the cap, so the runtime guard (host/safety/accel.py AccelGuard) killed the host on every Stop during motion, and
+is 12,000 deg/s²): over the cap, so the runtime guard (AccelGuard, now rtcore sp2-core safety/accel.rs) killed the host on every Stop during motion, and
 the drives were asked to stop faster than the transmission holds (slips from 6,000 deg/s²).
 
 The brake: the pose goes on along the command's last velocity u0 (pose units per s), slowing at a constant rate to rest over T,

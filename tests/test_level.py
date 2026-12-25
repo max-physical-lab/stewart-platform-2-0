@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.safety.accel import AccelGuard
+from host.safety.accel import A_LIM, guard_readings
 from host.session.host import Hold, Host
 from host.rules.level import RAMP, RAMP_ACC, TICK_MAX_S, ramp, tick_s
 from host.base.linkvocab import Status
@@ -63,12 +63,14 @@ def test_a_trim_under_jittered_ticks_stays_under_the_acceleration_cap(rig_json):
     h.mode = Hold(np.zeros(6))
     rng = np.random.default_rng(0)
     q = h.q.copy()
-    t, guard = 0.0, AccelGuard()
+    t, ts, qs = 0.0, [], []
     for k in range(int(9 * h.rate)):
         if k == 100:
             h.cal = np.r_[0.0, np.radians(-18.1), np.zeros(4)]
         t += rng.uniform(0.3e-3, 1.9e-3)
         sent = h.tick(t, Status(np.full(6, t), q, state="on"))
         q = sent.copy()
-        guard.push(t, sent)  # (raises past the cap)
+        ts.append(t)
+        qs.append(q)
+    assert guard_readings(ts, qs)[1].max() <= A_LIM
     assert h.trim is not None and h.trim[1] == pytest.approx(np.radians(-18.1))

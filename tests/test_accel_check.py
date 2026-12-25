@@ -1,5 +1,5 @@
-"""The crank's acceleration against the cap, at the host tick: a certification refuses a path past it (host/served/realscripts.py, realtwin) and the
-runtime guard (realrun's AccelGuard) stops a commanded crank past it. The rig is the assets' (plant/plant.py ASSETS)."""
+"""The crank's acceleration against the cap, at the host tick: a certification refuses a path past it (host/served/realscripts.py, realtwin).
+The rig is the assets' (plant/plant.py ASSETS)."""
 
 import numpy as np
 import pytest
@@ -57,35 +57,3 @@ def test_a_gentle_cosine_passes():
     t = np.arange(0.0, 2.0 + 0.5 / HOST_HZ, 1 / HOST_HZ)  # one period of a 0.5 Hz heave, 20 mm, from rest at both ends
     poses = [np.asarray(HOME, float) + np.array([0, 0, 10 * (1 - np.cos(2 * np.pi * 0.5 * x)), 0, 0, 0]) for x in t]
     accel.check_poses(fresh_rig(), poses, HOST_HZ, "cosine")  # no raise
-
-
-def test_the_runtime_guard_passes_a_smooth_path_and_stops_a_velocity_step():
-    g = accel.AccelGuard()
-    for i in range(3000):  # a 2° sine at 1 Hz on every leg (about 80 deg/s²): no tick past the cap
-        t = i / HOST_HZ
-        g.push(t, np.radians(np.full(6, 2 * np.sin(2 * np.pi * t))))
-    g.reset()
-    q = 0.0
-    with pytest.raises(
-        RuntimeError, match=r"commanded crank accelerates .* deg/s² \(leg 0, t = 0\.0\d+ s\) > 5,000 deg/s²"
-    ):
-        for i in range(10):  # still for 5 ticks, then 10°/s: a velocity step of 8,000 deg/s² over one tick (1.25 ms)
-            if i >= 5:
-                q += np.radians(10.0) / HOST_HZ
-            g.push(i / HOST_HZ, np.full(6, q))
-
-
-def test_a_late_tick_is_not_read_as_acceleration():
-    """11-30: 4,000 deg/s² sampled at the ticks with one tick a period late (dt 2/HOST_HZ then 1/HOST_HZ): the second divided difference reads
-    4,000 (the time between the two velocities is (dt + dt_prev)/2); Δv/dt alone read it 1.5× (6,000: past the cap, the host stopped)."""
-    g, acc = accel.AccelGuard(), 4000.0
-    times = [i / HOST_HZ for i in range(10)] + [11 / HOST_HZ + i / HOST_HZ for i in range(10)]  # tick 10 never came
-    for t in times:
-        g.push(t, np.radians(np.full(6, 0.5 * acc * t * t)))
-
-
-def test_the_guard_needs_two_ticks_for_a_reference_then_checks():
-    g = accel.AccelGuard()
-    g.push(0.0, np.zeros(6))
-    g.push(1 / HOST_HZ, np.radians(np.full(6, 50.0)) / 1000)  # the reference is the first velocity: never a stop on it
-    assert g.n == 2

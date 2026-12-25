@@ -114,26 +114,26 @@ def test_an_omega_out_of_range_is_refused_before_anything_changes():
 @pytest.mark.parametrize(("omega", "late"), [(50.0, 0.015), (50.0, 0.030), (224.0, 0.003), (400.0, 0.015)])
 def test_a_stalled_tick_while_streaming_keeps_the_guard_within_its_cap(omega, late):
     """#393: the platform's filter on the built rig, a slider stepping 8 mm on x every 33 ms, one tick `late` s late mid-stream: the
-    commanded crank read the runtime guard's way (AccelGuard) stays within the cap (held to 10 ms, a 15 ms stall read 5,064-5,826 deg/s²
+    commanded crank read the runtime guard's way (guard_readings) stays within the cap (held to 10 ms, a 15 ms stall read 5,064-5,826 deg/s²
     at ωn 50; shortened to H_MAX/ωn, a 3 ms one read 22,873 at 224)."""
     import json
 
     from host.rules.streambudget import stream_filter
-    from host.safety.accel import A_PLAN, AccelGuard
+    from host.safety.accel import A_PLAN, guard_readings
     from kin.crank import CrankIK
     from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())
     home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
-    ik, f, g = CrankIK(rig), stream_filter(rig, HOST_HZ, home), AccelGuard()
+    ik, f = CrankIK(rig), stream_filter(rig, HOST_HZ, home)
     f.omega = omega
-    t, nxt, prev, target, worst = 0.0, 0.0, None, home.copy(), 0.0
+    t, nxt, prev, target, ts, qs = 0.0, 0.0, None, home.copy(), [], []
     for i in range(int(0.6 * HOST_HZ)):
         t += 1 / HOST_HZ + (late if i == 200 else 0.0)
         if t >= nxt and i < 300:
             target, nxt = target + [8.0, 0, 0, 0, 0, 0], t + 1 / 30
             f.set(target)
         prev, _ = ik.reach(f.at(t), prev)
-        g.push(t, prev)  # raises past the cap
-        worst = max(worst, 0.0 if g.a is None else float(g.a.max()))
-    assert worst <= A_PLAN * (1 + 1e-6)
+        ts.append(t)
+        qs.append(prev)
+    assert guard_readings(ts, qs)[1].max() <= A_PLAN * (1 + 1e-6)
