@@ -1,0 +1,41 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+....F.......................................................             [100%]
+=================================== FAILURES ===================================
+_________ test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under __________
+
+    def test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under():
+        """mm/s² rms. A ball whose centre of mass is off its middle (113 mm/s² of pull, #2123) is told, `_late` ahead as the law
+        compensates it, the pull turned by the way rolled until then; a centred ball learns no heavy side to shake the plate with."""
+        lean = np.array([120.0, -90.0])
+        side = np.array([1.0, 0.4, 0.6])
+        for hv0, most_heavy in [(113.0 * side / np.linalg.norm(side), 45.0), (np.zeros(3), 20.0)]:
+            b = Ball(v=(120.0, 0.0), drag=10.0, pull=lambda p: lean, heavy=hv0, radius=20.0)
+            law = Balancer(0.55, (0.0, 0.0, 60.0), 19.5)
+            law.shape(18.6, 6900.0)
+            ahead, heavy = [], []
+    
+            def look(s, b=b, law=law, ahead=ahead, heavy=heavy):
+                if b.t < 4.0:
+                    return
+                v, speed = b.v, float(np.hypot(*b.v))
+                u = np.array([-v[1], v[0], 0.0]) / speed if speed > 0 else np.zeros(3)
+                ang = speed * law._late / b.radius
+                hv = b.hv * math.cos(ang) + np.cross(u, b.hv) * math.sin(ang) + u * (u @ b.hv) * (1 - math.cos(ang))
+                ahead.append(law._bias(s) - (lean + hv[:2] - (s["pull"] - s["bias"])))
+                heavy.append(s["heavy"] - b.hv)
+    
+            b.run(7.0, lambda t, b=b: -lean - 9 * (b.p - [40 * math.sin(3 * t), 40 * math.cos(2 * t)]) - 4 * b.v, look)
+>           assert math.sqrt(np.mean(np.square(ahead))) < 45.0, np.sqrt(np.mean(np.square(ahead)))
+E           AssertionError: np.float64(45.44335477649028)
+E           assert 45.44335477649028 < 45.0
+E            +  where 45.44335477649028 = <built-in function sqrt>(np.float64(2065.098493341962))
+E            +    where <built-in function sqrt> = math.sqrt
+E            +    and   np.float64(2065.098493341962) = <function mean at 0x7fa31c565670>(array([[1960.90287379, 7192.92789506],\n       [1965.21858005, 7194.6563127 ],\n       [1969.55161315, 7196.39484282],\n ...762496,  116.98410553],\n       [5045.04347956,  113.40082291],\n       [5059.71880953,  109.89354232]], shape=(2401, 2)))
+E            +      where <function mean at 0x7fa31c565670> = np.mean
+E            +      and   array([[1960.90287379, 7192.92789506],\n       [1965.21858005, 7194.6563127 ],\n       [1969.55161315, 7196.39484282],\n ...762496,  116.98410553],\n       [5045.04347956,  113.40082291],\n       [5059.71880953,  109.89354232]], shape=(2401, 2)) = <ufunc 'square'>([array([-44.28208299,  84.81113073]), array([-44.33078592,  84.82131992]), array([-44.37963061,  84.83156749]), array([-44.42861159,  84.84178482]), array([-44.47772352,  84.85188657]), array([-44.52696114,  84.86179054]), ...])
+E            +        where <ufunc 'square'> = np.square
+
+tests/test_ballfilter.py:137: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ballfilter.py::test_a_heavy_ball_is_told_the_pull_ahead_it_will_roll_under
+1 failed, 59 passed in 40.42s
