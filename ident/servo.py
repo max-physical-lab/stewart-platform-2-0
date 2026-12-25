@@ -42,8 +42,8 @@ class Fit:
 
 
 def j0() -> float:
-    """The rotor inertia J0 (kg·m²), fixed and not identified (#1293). It is the bench's value, `fixed.j0` of the servo fit
-    (`npm run servo`, from mech/servo_bench.py; the sim's nominal too): J0 = J_b − J_part from the printed-load bench of
+    """The rotor inertia J0 (kg·m²), fixed and not identified (#1293). It is the bench's value, `fixed.j0` of
+    hw/servo.json (the sim's nominal too): J0 = J_b − J_part from the printed-load bench of
     2026-10-17 (bench/results/2026-10-17-servo42d-load), 128 g·cm² (docs/mechanics.md §2); the split of the arm's mass leaves
     80–165 g·cm² (the sensitivity of the twin to it: docs/bringup.md §3). It is the last physical identification before
     0df99013b; no REAL one exists. The response fixes kv_eff = kv·J0/(J0 + Jr) (the plant's kv is kv_eff·(J0 + Jr)/J0 at this

@@ -181,9 +181,9 @@ needs = ["hardware"]
 match = '''(?x)
   ^(?!.*linux-run\.sh)   # a run on a Linux node: its product comes back by --out, not into this checkout
   .*?(?:
-  npm\ run\ (bootstrap|build|assets|display|servo|delivery|lag|limits|clearance|space|vendor:three|fw:build)(?![\w:-])
-| stages\.py\ (run|exec)\ (assets|space|build|delivery|servo|lag|limits|clearance|fw-build)(?![\w-])
-| -m\ (twin\.(build|display|restamp)|mech\.servo_fit|host\.session\.(delivery|balllag)|source\.publish|space\.constrain|control\.envelope
+  npm\ run\ (bootstrap|build|assets|display|delivery|lag|limits|clearance|space|vendor:three|fw:build)(?![\w:-])
+| stages\.py\ (run|exec)\ (assets|space|build|delivery|lag|limits|clearance|fw-build)(?![\w-])
+| -m\ (twin\.(build|display|restamp)|host\.session\.(delivery|balllag)|source\.publish|space\.constrain|control\.envelope
       |space\ (limits|clearance|space))(?![\w.])
   (?!(?<=space\ space)(?:\ +--[\w-]+\ +\d+)*\ +/tmp/)   # a search told to write under /tmp leaves the checkout alone
 | tools/bootstrap\.sh

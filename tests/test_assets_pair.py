@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def pair_into(tmp: Path) -> Path:
-    """An assets dir holding a copy of the built rig JSON, stewart XML and the drive fit the model loads beside it (#215; a missing one fails
+    """An assets dir holding a copy of the built rig JSON and stewart XML (a missing one fails
     the test: `npm run build`, never skips)."""
     assets = tmp / "assets"
     assets.mkdir()
-    for name in ("rig.json", "stewart.xml", "servo.json"):
+    for name in ("rig.json", "stewart.xml"):
         (assets / name).write_bytes(_built(name).read_bytes())
     return assets
 
