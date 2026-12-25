@@ -1,0 +1,87 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+sure        Traceback (most recent call last):
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/cases.py", line 61, in <module>
+sure            for n in want: case(n, globals()[n])
+sure                           ~~~~^^^^^^^^^^^^^^^^^
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/cases.py", line 12, in case
+sure            rows.append((b, *f(b, i)))
+sure                             ~^^^^^^
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/cases.py", line 16, in hand
+sure            r = Run(b, i, at=(60.0, 0.0)); r.held = lambda t: t < 3.0; r.run(8.0); q = r.a(); return r.rails, max(0, -q[q[:,0] > 3, 1].min())
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/loop.py", line 30, in __init__
+sure            s.law = law(); s.kn = s.law.k; s.k, s.r, s.P, s.waves = BALLS[ball]
+sure                    ~~~^^
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/loop.py", line 23, in law
+sure            p = Plant("tennis"); _plant = p, CrankIK(p.rig)
+sure          File "/tmp/v-sure-gzl7216o/plant/plant.py", line 111, in __init__
+sure            rig_cad = rig_of(xml.parent)
+sure          File "/tmp/v-sure-gzl7216o/core/rig.py", line 22, in rig_of
+sure            return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+sure                              ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sure          File "/tmp/v-sure-gzl7216o/core/rig.py", line 17, in rig_bytes
+sure            return (paths.rig_json() if path is None else path).read_bytes()
+sure                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+sure          File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+sure            with self.open(mode='rb') as f:
+sure                 ~~~~~~~~~^^^^^^^^^^^
+sure          File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+sure            return io.open(self, mode, buffering, encoding, errors, newline)
+sure                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sure        FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-sure-gzl7216o/web/assets/rig.json'
+sure        Traceback (most recent call last):
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/round2.py", line 16, in <module>
+sure            for a, b in ((12, 0), (16, 0), (20, 0), (40, 0), (0, 80), (60, 85), (70, 90), (-70, 90)): table(f"laid at {a}, target {b} mm", move(a, b))
+sure                                                                                                      ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/round2.py", line 5, in table
+sure            rows = [(b, *f(b, i)) for i, b in enumerate(c.BALL)]
+sure                         ~^^^^^^
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/round2.py", line 12, in f
+sure            r = Run(ball, i, at=(a, 0.0), lean=lean); r.law.set_target([b, 0]); r.run(secs); q = r.a(); e = q[q[:,0] > secs - 0.5]; s = 1 if b >= a else -1
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/loop.py", line 30, in __init__
+sure            s.law = law(); s.kn = s.law.k; s.k, s.r, s.P, s.waves = BALLS[ball]
+sure                    ~~~^^
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/loop.py", line 23, in law
+sure            p = Plant("tennis"); _plant = p, CrankIK(p.rig)
+sure          File "/tmp/v-sure-gzl7216o/plant/plant.py", line 111, in __init__
+sure            rig_cad = rig_of(xml.parent)
+sure          File "/tmp/v-sure-gzl7216o/core/rig.py", line 22, in rig_of
+sure            return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+sure                              ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sure          File "/tmp/v-sure-gzl7216o/core/rig.py", line 17, in rig_bytes
+sure            return (paths.rig_json() if path is None else path).read_bytes()
+sure                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+sure          File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+sure            with self.open(mode='rb') as f:
+sure                 ~~~~~~~~~^^^^^^^^^^^
+sure          File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+sure            return io.open(self, mode, buffering, encoding, errors, newline)
+sure                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sure        FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-sure-gzl7216o/web/assets/rig.json'
+sure        Traceback (most recent call last):
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/past.py", line 4, in <module>
+sure            l = law(); print("omega %.0f 1/s, w_cap %.0f, a_cap %.0f, 2/omega %.4f s" % (l.omega, l.w_cap, l.a_cap, 2 / l.omega))
+sure          File "/tmp/v-sure-gzl7216o/lab/rev/loop.py", line 23, in law
+sure            p = Plant("tennis"); _plant = p, CrankIK(p.rig)
+sure          File "/tmp/v-sure-gzl7216o/plant/plant.py", line 111, in __init__
+sure            rig_cad = rig_of(xml.parent)
+sure          File "/tmp/v-sure-gzl7216o/core/rig.py", line 22, in rig_of
+sure            return json.loads(rig_bytes(None if assets is None else assets / "rig.json"))
+sure                              ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sure          File "/tmp/v-sure-gzl7216o/core/rig.py", line 17, in rig_bytes
+sure            return (paths.rig_json() if path is None else path).read_bytes()
+sure                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+sure          File "/usr/local/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+sure            with self.open(mode='rb') as f:
+sure                 ~~~~~~~~~^^^^^^^^^^^
+sure          File "/usr/local/lib/python3.13/pathlib/_local.py", line 537, in open
+sure            return io.open(self, mode, buffering, encoding, errors, newline)
+sure                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sure        FileNotFoundError: [Errno 2] No such file or directory: '/tmp/v-sure-gzl7216o/web/assets/rig.json'
+sure        hold           tennis  0.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.2/1.2 rmax 60/60 rest 3.6/8.8/9 swing 0.00/0.0 | level off: before 0.36/0.6, at 1.59/2.1, most 1.59/2.1, end 1.25/1.5 | tilt at 10.9/11.9 | pull most 736/908 drag 105>103 gain -0.13>-0.11
+sure        hold           tennis  1.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.1/1.4 rmax 60/60 rest 3.2/6.5/9 swing 0.00/0.0 | level off: before 0.70/0.8, at 1.70/2.2, most 1.71/2.2, end 1.33/1.7 | tilt at 10.7/11.5 | pull most 860/970 drag 88>92 gain -0.14>-0.12
+sure        hold           golf    0.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.0/1.1 rmax 60/60 rest 1.4/2.9/4 swing 1.20/1.7 | level off: before 0.23/0.3, at 1.77/2.1, most 1.77/2.1, end 1.05/1.3 | tilt at 10.8/11.3 | pull most 907/941 drag 65>65 gain -0.27>-0.27
+sure        hold           golf    1.5 new  n  6 runs with a hit  0 (0) out  0 never back  0 back 1.0/1.1 rmax 60/60 rest 2.9/3.2/3 swing 1.17/1.6 | level off: before 0.72/0.8, at 1.70/2.4, most 1.70/2.4, end 1.09/1.6 | tilt at 10.3/11.4 | pull most 913/962 drag 64>62 gain -0.28>-0.28
+sure        handend        tennis  0.5 new  n  6 runs with a hit  0 (0) out  0 never back  3 back 0.5/1.4 rmax 60/60 rest 10.9/15.2/18 swing 0.00/0.0 | level off: before 0.36/0.6, at 1.59/2.1, most 1.60/2.1, end 1.21/1.6 | tilt at 10.9/11.9 | pull most 736/908 drag 105>104 gain -0.13>-0.13
+sure        handend        tennis  1.5 new  n  6 runs with a hit  0 (0) out  0 never back  2 back 0.5/0.9 rmax 60/60 rest 8.0/18.1/19 swing 0.00/0.0 | level off: before 0.70/0.8, at 1.70/2.2, most 1.72/2.2, end 1.38/1.7 | tilt at 10.7/11.4 | pull most 860/970 drag 88>99 gain -0.14>-0.14
+sure        handend        golf    0.5 new  n  6 runs with a hit  4 (6) out  4 never back  6 back nan/nan rmax 60/60 rest 33.8/122.0/122 swing 1.03/2.9 | level off: before 0.23/0.3, at 1.77/2.1, most 1.77/2.1, end 0.53/0.6 | tilt at 10.8/11.3 | pull most 907/941 drag 65>61 gain -0.27>-0.30
+sure        handend        golf    1.5 new  n  6 runs with a hit  6 (8) out  6 never back  6 back nan/nan rmax 60/60 rest 44.3/122.0/122 swing 0.51/1.8 | level off: before 0.72/0.8, at 1.70/2.4, most 1.70/2.4, end 0.53/0.8 | tilt at 10.3/11.4 | pull most 913/962 drag 64>63 gain -0.28>-0.30
