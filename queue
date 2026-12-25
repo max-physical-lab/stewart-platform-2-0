@@ -89,6 +89,8 @@ fbz7d cmd fb-mut3-2034 fb-2034-mut3 make -C firmware/g474 build/fwtest && ./firm
 fbw9lint2 cmd fw-quiet-bus fbw9lint2 npm run lint
 fbw9app2 cmd fw-quiet-bus fbw9app2 sh tools/test-one.sh tests/test_g474c_app.py
 fbw9scen2 cmd fw-quiet-bus fbw9scen2 sh tools/test-one.sh tests/test_g474c_scenarios.py
+fbw9c133app cmd fbw9c133 fbw9c133app sh tools/test-one.sh tests/test_g474c_app.py
+fbw9c133scen cmd fbw9c133 fbw9c133scen sh tools/test-one.sh tests/test_g474c_scenarios.py
 be-test1 cmd ball-env be-ballenv-test sh tools/test-one.sh tests/test_ballenv.py
 be-lint1 cmd ball-env be-ballenv-lint npm run lint
 be-bench1 cmd ball-env be-ballenv-bench uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
