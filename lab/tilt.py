@@ -3,7 +3,7 @@ at 120 Hz, the engine's pose filter with its two caps at 800 Hz, the drives.  py
 
 LAWS   ;-separated: a name, then |k=v,… for ControlSpec, KFSpec and the lab's own: eng (rad/s of the daemon's filter), omega (rad/s of the law's shaper), rate (× the
        law's rate bound), vlaw (deg/s of crank the law's bounds are cut for), and a time of lateness from `lo` s after the start for `len` s: gap (ms between the
-       host's ticks), late (ms from an order to the engine), cam (ms more from a frame to the host)
+       host's ticks), jit (ms: the time from one of them to the next drawn from 5 to this), late (ms from an order to the engine), cam (ms more from a frame to the host)
 TESTS  ,-separated: G1 … F17, L1.4 (a circle of 60 mm in 1.4 s), R (24 s at rest at the centre), N40 (there, knocked to 40 mm/s every 4 s), D1 (there, the base leans 1 deg more from 8 s on)
 TRUTHS tennis (its felt drawn by the seed) | rand (any ball, drawn by the seed) | glued (it does not move: what the camera's noise alone does) | any spec"""
 import argparse, json, math, os, sys
@@ -120,7 +120,8 @@ def fly(name, test, seed, truth, keep=False):
     P, waves = params(ball)
     law, new_kf, o = made(name)
     w_eng, lo, span = o.get("eng", W_ENG), o.get("lo", 8.0), o.get("len", 5.0)
-    gap, late, cam = (o.get(k, 0.0) / 1000 for k in ("gap", "late", "cam"))
+    gap, late, cam, jit = (o.get(k, 0.0) / 1000 for k in ("gap", "late", "cam", "jit"))
+    draws, due = np.random.default_rng([seed, 41]), 0.0
     orders, acted, came = deque(), -1.0, 0.0
     hops, now = np.random.default_rng([seed, 31]), None
     est, prog = new_kf(), program(test, seed)
@@ -179,14 +180,14 @@ def fly(name, test, seed, truth, keep=False):
             now = None if not hop else (now if now is not None else HOP[1] * np.array([math.cos(b := hops.uniform(0, 2 * math.pi)), math.sin(b)]))
             frames.append((t, t + latency + (cam if hit else 0.0), s[:2] + rng.normal(0, noise_px / PX_MM, 2) + (0.0 if now is None else now)))
             next_f += 1 / 120
-        if t >= next_l:  # the host's tick (host/session/modes.py Balance.pose)
-            next_l += 1 / LAW_HZ
+        if t >= next_l or (hit and jit and t >= due):  # the host's tick (host/session/modes.py Balance.pose)
+            next_l += 1 / LAW_HZ if t >= next_l else 0.0
             est.predict(t, a_exp)
             if last_l is not None:
                 a_exp = a_exp + (cmd - a_exp) * (1 - math.exp(-(t - last_l) / LAG))
             last_l = t
-            if not hit or t - acted >= gap - 1e-9:  # (held up, it goes on later with what it then knows of the plate)
-                acted = t
+            if not hit or (t >= due if jit else t - acted >= gap - 1e-9):  # (held up, it goes on later with what it then knows of the plate)
+                acted, due = t, t + (draws.uniform(0.005, jit) if jit else 0.0)
                 while frames and frames[0][1] <= t:
                     f = frames.popleft()
                     seen.append((f[0], *f[2]))
