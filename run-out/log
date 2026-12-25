@@ -1,0 +1,25 @@
+   Compiling sp2-core v0.1.0 (/home/user/stewart-platform-2-0/rtcore/crates/sp2-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.72s
+     Running unittests src/lib.rs (rtcore/target/debug/build/sp2-core/cb90bfabcccaf5b8/out/sp2_core-cb90bfabcccaf5b8)
+
+running 4 tests
+test engine::modes::tests::traverse_time_is_the_covering_time_at_the_allowance_along_the_way ... ok
+test engine::modes::tests::dt_min_is_the_least_of_the_window_and_the_step ... ok
+test engine::crank_check::tests::crank_limited_counts_each_cut_step_and_work_max_counts_the_most_solves ... ok
+test engine::crank_check::tests::the_deep_brake_step_is_verified_at_a_g ... FAILED
+
+failures:
+
+---- engine::crank_check::tests::the_deep_brake_step_is_verified_at_a_g stdout ----
+
+thread 'engine::crank_check::tests::the_deep_brake_step_is_verified_at_a_g' (20173) panicked at crates/sp2-core/src/engine/crank_check/tests.rs:367:5:
+a verified step was taken: 0.0000000023419488570652902 of 4486.241860775021
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    engine::crank_check::tests::the_deep_brake_step_is_verified_at_a_g
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 125 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sp2-core --lib`
