@@ -1,0 +1,13 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== N1 1 failed, 91 passed in 19.54s
+LOGgrep E   AssertionError: assert ['cal.diff', ...on.live', ...] == ['cal.diff', ...on.live', ...]
+test_every_command_of_the_hub_has_a_row_or_a_reason
+== N1r 1 failed, 92 passed in 22.96s
+LOGgrep E   AssertionError: after a Stop
+test_nothing_a_command_does_comes_after_a_stop[home]
+== N2 1 failed, 91 passed in 21.16s
+LOGgrep E   AssertionError: assert ['cal.diff', ...on.live', ...] == ['cal.diff', ...on.live', ...]
+test_every_command_of_the_hub_has_a_row_or_a_reason
+== N3 1 failed, 91 passed in 19.91s
+LOGgrep E   AssertionError: assert ['cal.diff', ...on.live', ...] == ['cal.diff', ...on.live', ...]
+test_every_command_of_the_hub_has_a_row_or_a_reason
