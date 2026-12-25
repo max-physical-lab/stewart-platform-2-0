@@ -12,11 +12,6 @@ statements. Today's offenders are listed in tools/complexity_baseline.json; the 
 radon's JSON gives each function's and each closure's line span (lineno..endline) and complexity. The length is the BODY:
 from the first statement after the docstring to the end, so the signature's layout (one parameter per line once it passes the
 line length: ruff format) and the docstring do not count.
-
-The zone size helpers (`zone_sizes`, `zone_sizes_at`, `window_base`, `tests_allowance`, `budget_left`, `check_zones`) are kept for
-`tools/dailysize.py` reporting only; the zone budget gate is retired (it incentivised line-golfing).
-A statement is what no formatter can change (a call wrapped over three lines is one; ruff format's blank lines are none): a .py file's `ast.stmt`
-nodes, and for a .mjs/.js file its code lines (not blank, not only a comment: prettier puts one statement on a line).
 """
 
 from __future__ import annotations
@@ -27,11 +22,8 @@ import json
 import os
 import subprocess
 import sys
-from datetime import UTC, datetime, timedelta
-from collections.abc import Iterable, Iterator
 from importlib import metadata
 from pathlib import Path
-from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # the repo's core package under isolated mode
@@ -40,29 +32,6 @@ from core import durable
 BASELINE = ROOT / "tools" / "complexity_baseline.json"
 CC_LIMIT = 16  # the offence is cyclomatic complexity >= 16
 STMT_LIMIT = 50  # ... or more than 50 statements (pylint/ruff max-statements' default)
-ZONES = {
-    "host": "host/",
-    "tests": "tests/",
-}  # zone -> path prefix; its .py/.mjs/.js files (JSON, fixtures and npz are data)
-ZONE_SUFFIXES = (".py", ".mjs", ".js")
-# host/: half of last week's pace (2026-12-07..12-14, `git diff --shortstat` over py/mjs/js: host +14,078 = 2,011/day), the coordinator's ruling of
-# 2026-12-14: the goal is to halve the growth first; lower the budget again at each weekly review (data: tools/debtreport.py). Physical lines.
-BUDGET_PER_DAY = {"host": 1000}
-WINDOW_DAYS = 2
-# tests/ (statements; 2026-12-15, #1028). The 1,800 lines a day it had was half of a burst week's pace and had no cost behind it: the fix flow alone
-# (the 12-10..12-15 history: 475 `Fixes #` commits, median +20 and mean +34 test lines each, host +9 and +21) asked for 2.7k lines a day.
-# TESTS_PER_HOST = the tests-to-host ratio the repository holds: 124,415 / 56,472 = 2.2 lines on 2026-12-15 (2.28 on 12-06), and the 2-day growth of
-# the two zones over 12-06..12-14 has a median ratio of 2.1 (tests have followed the product).
-# TESTS_FLOOR = what a window of ordinary work adds to tests/ whatever host/ does. Measured over the 1,270 commits of 12-10..12-15, in statements: a
-# fix commit adds a mean +26.4 to tests (median +17, p90 +67; 81 % of them touch tests and a third of those add no host line); the 1.67 other
-# commits per fix add a mean +15.0 (55 % touch tests): 0.81 x 26.4 + 1.67 x 0.555 x 15.0 = 35 statements per fix. At 50 fixes a day (the rate the
-# coordinator expects after the 12-13/14 rewrite burst; the measured one was 80) over WINDOW_DAYS that is 3,500. The host line budget caps host/'s
-# own growth near 1,400 statements a window (R x that = 3,080), so this floor is the term that binds. 1,400 (14 statements a fix, the median fix's
-# lines) was the first ruling: it left main 1,090 over on the day it was set. Re-measure with the per-commit statement deltas at the weekly review.
-TESTS_PER_HOST = 2.2
-TESTS_FLOOR = 3500
-# The window never reaches back before the gate existed, or the first run would judge the week before it (drop this line after 2026-12-16).
-ADOPTED = datetime(2026, 12, 14, 5, 40, tzinfo=UTC)
 NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", ".claude/")
 
 
@@ -118,134 +87,6 @@ def _offenders(file: str, units: list[dict]) -> dict[str, dict[str, int]]:
         for closure in unit.get("closures", []):
             visit(f"{name}.{closure['name']}", closure)
     return found
-
-
-def _zone_of(path: str) -> str | None:
-    return next((z for z, prefix in ZONES.items() if path.startswith(prefix) and path.endswith(ZONE_SUFFIXES)), None)
-
-
-class Size(NamedTuple):
-    lines: int  # physical lines
-    stmts: int  # statements (the module docstring says what one is)
-
-
-def _stmts(path: str, data: bytes) -> int:
-    """One file's statements: a .py file's `ast.stmt` nodes, a .mjs/.js file's code lines (a .py file that does not parse is no program yet: its
-    code lines too)."""
-    if path.endswith(".py"):
-        try:
-            return sum(isinstance(n, ast.stmt) for n in ast.walk(ast.parse(data)))
-        except (SyntaxError, ValueError):
-            pass
-    return sum(
-        1
-        for line in data.decode(errors="replace").splitlines()
-        if (s := line.strip()) and not s.startswith(("//", "/*", "*", "#"))
-    )
-
-
-def _tally(files: Iterable[tuple[str, bytes]]) -> dict[str, Size]:
-    sizes = dict.fromkeys(ZONES, Size(0, 0))
-    for path, data in files:
-        if zone := _zone_of(path):
-            sizes[zone] = Size(sizes[zone].lines + data.count(b"\n"), sizes[zone].stmts + _stmts(path, data))
-    return sizes
-
-
-def zone_sizes() -> dict[str, Size]:
-    """-> {zone: Size} of its py/mjs/js files in the working tree (tracked or new, not deleted)."""
-    out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    return _tally((f, (ROOT / f).read_bytes()) for f in out.splitlines() if _zone_of(f) and (ROOT / f).is_file())
-
-
-def zone_sizes_at(rev: str) -> dict[str, Size]:
-    """-> the same at a commit, read from its blobs (one `git cat-file --batch`)."""
-    tree = subprocess.run(
-        ["git", "ls-tree", "-r", "-z", rev, "--", *ZONES.values()], cwd=ROOT, capture_output=True, check=True
-    ).stdout.decode()
-    blobs = []
-    for rec in filter(None, tree.split("\0")):
-        meta, _, path = rec.partition("\t")
-        if _zone_of(path):
-            blobs.append((path, meta.split()[2]))
-    raw = subprocess.run(
-        ["git", "cat-file", "--batch"],
-        cwd=ROOT,
-        input="".join(f"{sha}\n" for _, sha in blobs).encode(),
-        capture_output=True,
-        check=True,
-    ).stdout
-
-    def contents() -> Iterator[tuple[str, bytes]]:
-        at = 0
-        for path, _ in blobs:
-            end = raw.index(b"\n", at)
-            size = int(raw[at:end].split()[2])
-            yield path, raw[end + 1 : end + 1 + size]
-            at = end + 1 + size + 1
-
-    return _tally(contents())
-
-
-def window_base(now: datetime) -> tuple[str, str] | None:
-    """-> (commit, its date) of the newest commit on origin/main (else HEAD) that is WINDOW_DAYS old, never older than ADOPTED; None when the
-    history has none (a shallow clone)."""
-    since = max(now - timedelta(days=WINDOW_DAYS), ADOPTED).isoformat()
-    for ref in ("origin/main", "HEAD"):
-        proc = subprocess.run(
-            ["git", "log", "-1", f"--before={since}", "--format=%H %cs", ref], cwd=ROOT, capture_output=True, text=True
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            sha, day = proc.stdout.split()
-            return sha, day
-    return None
-
-
-def tests_allowance(now: dict[str, Size], base: dict[str, Size]) -> int:
-    """The statements tests/ may have grown by in the window: TESTS_PER_HOST x what host/ grew by in it, and at least TESTS_FLOOR."""
-    return max(round(TESTS_PER_HOST * max(now["host"].stmts - base["host"].stmts, 0)), TESTS_FLOOR)
-
-
-def budget_left(now: dict[str, Size], base: dict[str, Size]) -> dict[str, int]:
-    """-> what each zone may still add in the window (negative: over it): host/ in lines, tests/ in statements."""
-    return {
-        "host": base["host"].lines + WINDOW_DAYS * BUDGET_PER_DAY["host"] - now["host"].lines,
-        "tests": tests_allowance(now, base) - (now["tests"].stmts - base["tests"].stmts),
-    }
-
-
-def check_zones(now: dict[str, Size], base: dict[str, Size], at: str) -> list[str]:
-    """-> one problem per zone over its budget in the window that began at the base commit (`at`: its name and date)."""
-    left, problems = budget_left(now, base), []
-    if left["host"] < 0:
-        problems.append(
-            f"zone host/ is {-left['host']:,} lines over its budget ({now['host'].lines:,} lines; {base['host'].lines:,} at {at} + {WINDOW_DAYS} days x "
-            f"{BUDGET_PER_DAY['host']:,}): delete dead code or a second implementation before adding (#1028)"
-        )
-    else:
-        print(
-            f"complexity: zone host/ {now['host'].lines:,} lines, {left['host']:,} of budget left (base {base['host'].lines:,} at {at})",
-            file=sys.stderr,
-        )
-    grew, host_grew = now["tests"].stmts - base["tests"].stmts, now["host"].stmts - base["host"].stmts
-    if left["tests"] < 0:
-        problems.append(
-            f"zone tests/ is {-left['tests']:,} statements over its allowance (grew {grew:,} statements since {at}; allowed max({TESTS_PER_HOST} x host/'s "
-            f"{host_grew:,}, {TESTS_FLOOR:,}) = {tests_allowance(now, base):,}): delete a test that repeats another, or merge a hand-written stand-in into "
-            "the shared kit, before adding (#1028)"
-        )
-    else:
-        print(
-            f"complexity: zone tests/ {now['tests'].stmts:,} statements, grew {grew:,}, {left['tests']:,} of allowance left (base at {at})",
-            file=sys.stderr,
-        )
-    return problems
 
 
 def _cache_path() -> Path:

@@ -192,27 +192,13 @@ def test_the_sweep_reads_50_by_number_with_state_reason_up_to_the_first_all_null
 
 def _day(over):
     """A rendered day through the public report: every metric not measured, with `over` replacing some."""
-    keys = ("waits", "land", "lint", "size", "card", "bench", "last_graded", "real_trials", "link_stall")
-    base = {
-        k: report.nm("x")
-        for k in (
-            *keys,
-            "issues",
-            "suite_cpu",
-            "felix_out_of_pool",
-            "mac_only",
-            "runner",
-            "migrations",
-            "skips",
-            "cost_of_change",
-        )
-    }
+    keys = ("waits", "lint", "issues", "link_stall", "suite_cpu", "mac_only", "skips", "cost_of_change")
+    base = {k: report.nm("x") for k in keys}
     base |= {
         "date": "2026-12-17",
         "ran_at": "2026-12-17T07:10:00+08:00",
         "span": {"since": "2026-12-16T07:10:00+08:00", "until": "2026-12-17T07:10:00+08:00"},
         "trigger": "auto",
-        "phase0": {"numbers": 0, "of": 8, "automatic": True, "streak": 0, "need": 2},
     }
     return base | over
 
