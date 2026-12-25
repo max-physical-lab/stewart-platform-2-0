@@ -2,7 +2,7 @@
   "schema": "sp2.storage/1",
   "about": "The one place that says what keeps what, where, and for how long. Caps and rules live where they are enforced (deploy/ops.json backup.retain, the gc tools named below); this file names each producer, its layer and its enforcer, and tests/test_storage_policy.py fails when a state-dir folder, a retain rule or a named tool is missing from it. Read it with `uv run python -m core.storage report`.",
   "layers": {
-    "kept": "hot on the host, then moved to the offload disk (the SSD, backup.dest: local disk extension) once its hash is proven there (hwc ops retain; the hash stays in RETAINED.sha256). Never deleted there; the cold HDD is a pure one-way backup of state + offload (backup.mirror), read by no workflow.",
+    "kept": "hot on the host, then moved to the offload disk (the SSD, backup.dest: local disk extension) once its hash is proven there (hwc ops retain; the hash stays in RETAINED.sha256). Never deleted there, and once retention has run it is the only copy (no cold mirror).",
     "regenerable": "can be built again from the repo and recorded inputs; a cache or a SIM/emu product; deleted by its own gc, never copied twice.",
     "working": "a person's or an agent's own files; mirrored to the drive, never removed automatically; the owner clears it.",
     "garbage": "scratch with no reader after its job; removed by age."
@@ -10,7 +10,6 @@
   "state": {
     "root": "~/sp2-state",
     "offload": "/Volumes/SSD-OFFLOAD/sp2-state",
-    "mirror": "/Volumes/TOSHIBA EXT/sp2-state",
     "producers": [
       {"path": "board", "layer": "kept", "real": true, "what": "trial recordings: camera video, tapes, analysis inputs (REAL and SIM trials)", "hot": "retain board/* cap_mb", "offload": "forever", "enforcer": "retain"},
       {"path": "links", "layer": "kept", "real": true, "what": "hub link logs: event logs and raw byte segments (.raw.<n>.gz, compressed by the writer: host/base/eventlog.py)", "hot": "archive.globs after local_h, retain links/*.raw.* cap_mb", "offload": "forever", "enforcer": "retain"},
