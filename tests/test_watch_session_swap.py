@@ -94,7 +94,7 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
         current_trial=None,
         _finishing=None,
         _out=lambda m: held.append(("out", m)),
-        hold=lambda why=None, label="idle", stopped=False: held.append(why),
+        hold=lambda why=None, label="idle", stopped=False, ends=None: held.append(why),
     )
     realhold.watch(live)
     realhold.watch(live)  # (the same trip: not held again)
