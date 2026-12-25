@@ -1,0 +1,32 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+F10 206 tennis -- {'why': 'rail', 'at_s': 19.07, 'out_mm': 125.1, 'speed_mm_s': 201, 'unseen_s': 0.036, 'told_s': 0.97, 'change': 8, 'tilt_deg': 16.8, 'behind_deg': 0.0, 'cap_deg': 21.2} way averaged sigma=0.061
+ 16.07 r=  79.6 dAsk=   2.2 dLed=   2.2 v=   200     HOLD push=      0 drag=  174 |u|=   920
+ 16.18 r=  82.2 dAsk=   3.6 dLed=   4.2 v=   195     HOLD push=      0 drag=  175 |u|=   804
+ 16.27 r=  81.0 dAsk=   3.9 dLed=   4.2 v=   206     HOLD push=      0 drag=  177 |u|=   635
+ 16.38 r=  77.9 dAsk=   3.6 dLed=   3.2 v=   215     HOLD push=      0 drag=  176 |u|=   420
+ 16.47 r=  77.5 dAsk=   3.2 dLed=   2.5 v=   202     HOLD push=      0 drag=  177 |u|=   770
+ 16.57 r=  78.6 dAsk=   2.2 dLed=   1.7 v=   198     HOLD push=      0 drag=  176 |u|=   802
+ 16.68 r=  79.6 dAsk=   1.6 dLed=   2.0 v=   206     HOLD push=      0 drag=  176 |u|=   830
+ 16.77 r=  79.7 dAsk=   2.7 dLed=   3.1 v=   209     HOLD push=      0 drag=  177 |u|=   453
+ 16.88 r=  77.8 dAsk=   4.5 dLed=   3.3 v=   204     HOLD push=      0 drag=  177 |u|=   551
+ 16.97 r=  77.6 dAsk=   4.1 dLed=   2.4 v=   148     HOLD push=      0 drag=  177 |u|=   622
+ 17.07 r=  80.1 dAsk=   0.4 dLed=   1.7 v=    47     HOLD push=      0 drag=  174 |u|=   336
+ 17.18 r=  81.6 dAsk=   3.0 dLed=   2.6 v=    79     HOLD push=      0 drag=  178 |u|=  1100
+ 17.27 r=  77.9 dAsk=   5.2 dLed=   5.6 v=    48     HOLD push=      0 drag=  176 |u|=   746
+ 17.38 r=  77.1 dAsk=   3.0 dLed=   3.0 v=    65     HOLD push=      0 drag=  182 |u|=   725
+ 17.47 r=  82.6 dAsk=   2.9 dLed=   2.9 v=    25     HOLD push=      0 drag=  185 |u|=   537
+ 17.57 r=  79.2 dAsk=   0.8 dLed=   0.8 v=    68          push=      0 drag=  158 |u|=   350
+ 17.68 r=  76.7 dAsk=   3.4 dLed=   3.4 v=    32          push=      0 drag=  231 |u|=   304
+ 17.77 r=  81.8 dAsk=   1.8 dLed=   1.8 v=    31          push=      0 drag=  164 |u|=   204
+ 17.88 r=  79.3 dAsk=   1.0 dLed=   1.0 v=    47          push=      0 drag=  175 |u|=   222
+ 17.97 r=  78.5 dAsk=   2.4 dLed=   2.4 v=    31          push=      0 drag=  263 |u|=   560
+ 18.07 r=  79.9 dAsk=   0.1 dLed=   0.1 v=    39     HOLD push=      0 drag=  351 |u|=   165
+ 18.18 r=  78.6 dAsk=   1.5 dLed=   1.6 v=    33     HOLD push=      0 drag=  390 |u|=   144
+ 18.27 r=  79.3 dAsk=   1.2 dLed=   1.0 v=    13     HOLD push=      0 drag=  368 |u|=   516
+ 18.38 r=  78.7 dAsk=   4.6 dLed=   3.6 v=    54     HOLD push=      0 drag=  360 |u|=   840
+ 18.47 r=  79.7 dAsk=   6.0 dLed=   4.1 v=    28     HOLD push=      0 drag=  384 |u|=  1971
+ 18.57 r=  80.0 dAsk=   3.4 dLed=   5.0 v=    60     HOLD push=      0 drag=  393 |u|=  2253
+ 18.68 r=  77.7 dAsk=  11.5 dLed=  11.6 v=   213     HOLD push=      0 drag=  388 |u|=   603
+ 18.77 r=  78.3 dAsk=   6.8 dLed=   6.2 v=   324     HOLD push=      0 drag=  384 |u|=  1421
+ 18.88 r=  87.7 dAsk=   9.8 dLed=  10.6 v=   377     HOLD push=      0 drag=  383 |u|=  1963
+ 18.97 r= 106.9 dAsk=  30.8 dLed=  31.6 v=   375     HOLD push=      0 drag=  378 |u|=  2289
