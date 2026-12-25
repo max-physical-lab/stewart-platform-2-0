@@ -106,6 +106,36 @@ def _keeps(speed2, dt, s):
 
 
 @numba.njit(cache=True)
+def _turn_slopes(F, x, dt, s):
+    """Into F: the heavy side's turn (h' = h + a x h + (a x (a x h))/2, a = (z x v)/r * dt, the old v): its rows, and its plane
+    part joining the pull (less the h it was)."""
+    vx, vy = x[2], x[3]
+    ax, ay = -vy * dt / s.radius_mm, vx * dt / s.radius_mm
+    h0, h1, h2 = x[13], x[14], x[15]
+    u0, u1, u2 = ay * h2, -ax * h2, ax * h1 - ay * h0
+    F[13, 13], F[13, 14], F[13, 15] = 1 - ay * ay / 2, ax * ay / 2, ay
+    F[14, 13], F[14, 14], F[14, 15] = ax * ay / 2, 1 - ax * ax / 2, -ax
+    F[15, 13], F[15, 14], F[15, 15] = -ay, ax, 1 - (ax * ax + ay * ay) / 2
+    F[4, 13] += F[13, 13] - 1.0
+    F[4, 14] += F[13, 14]
+    F[4, 15] += F[13, 15]
+    F[5, 13] += F[14, 13]
+    F[5, 14] += F[14, 14] - 1.0
+    F[5, 15] += F[14, 15]
+    for c in range(2):  # dh'/dv, b = da/dv per axis
+        dtv = dt / s.radius_mm
+        bx, by = (0.0, dtv) if c == 0 else (-dtv, 0.0)
+        bh0, bh1, bh2 = by * h2, -bx * h2, bx * h1 - by * h0
+        bu0, bu1, bu2 = by * u2, -bx * u2, bx * u1 - by * u0
+        dh0 = bh0 + (bu0 + ay * bh2) / 2
+        dh1 = bh1 + (bu1 - ax * bh2) / 2
+        dh2 = bh2 + (bu2 + ax * bh1 - ay * bh0) / 2
+        F[13, 2 + c], F[14, 2 + c], F[15, 2 + c] = dh0, dh1, dh2
+        F[4, 2 + c] += dh0
+        F[5, 2 + c] += dh1
+
+
+@numba.njit(cache=True)
 def _slopes1(x, a0, a1, dt, s):
     """F (N, N) of one `_ahead1` step: what it makes of a small change of x."""
     F = np.eye(N)
@@ -157,30 +187,7 @@ def _slopes1(x, a0, a1, dt, s):
     F[4, 3] += jxy * dt
     F[5, 2] += jxy * dt
     F[5, 3] += jyy * dt
-    # the heavy side's turn: h' = h + a x h + (a x (a x h))/2, a = (z x v)/r * dt; its plane part joins the pull (less the h it was)
-    ax, ay = -vy * dt / s.radius_mm, vx * dt / s.radius_mm
-    h0, h1, h2 = x[13], x[14], x[15]
-    u0, u1, u2 = ay * h2, -ax * h2, ax * h1 - ay * h0
-    F[13, 13], F[13, 14], F[13, 15] = 1 - ay * ay / 2, ax * ay / 2, ay
-    F[14, 13], F[14, 14], F[14, 15] = ax * ay / 2, 1 - ax * ax / 2, -ax
-    F[15, 13], F[15, 14], F[15, 15] = -ay, ax, 1 - (ax * ax + ay * ay) / 2
-    F[4, 13] += F[13, 13] - 1.0
-    F[4, 14] += F[13, 14]
-    F[4, 15] += F[13, 15]
-    F[5, 13] += F[14, 13]
-    F[5, 14] += F[14, 14] - 1.0
-    F[5, 15] += F[14, 15]
-    for c in range(2):  # dh'/dv, b = da/dv per axis
-        dtv = dt / s.radius_mm
-        bx, by = (0.0, dtv) if c == 0 else (-dtv, 0.0)
-        bh0, bh1, bh2 = by * h2, -bx * h2, bx * h1 - by * h0
-        bu0, bu1, bu2 = by * u2, -bx * u2, bx * u1 - by * u0
-        dh0 = bh0 + (bu0 + ay * bh2) / 2
-        dh1 = bh1 + (bu1 - ax * bh2) / 2
-        dh2 = bh2 + (bu2 + ax * bh1 - ay * bh0) / 2
-        F[13, 2 + c], F[14, 2 + c], F[15, 2 + c] = dh0, dh1, dh2
-        F[4, 2 + c] += dh0
-        F[5, 2 + c] += dh1
+    _turn_slopes(F, x, dt, s)
     return F
 
 
