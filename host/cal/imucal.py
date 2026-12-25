@@ -64,9 +64,7 @@ def ideal(rig: dict | None = None) -> Cal:
 
 
 def attitude(ik, q) -> np.ndarray:
-    """The plate's rotation matrix (plate to base) the FK of the crank angles `q` (rad, calibrated) gives. ValueError: no pose closes. The route
-    the IMU's checks take from the reads to an attitude (host/calrun/slipsolve.py `tilt_rms`, imuturn.py).
-    Other modules build rotations from scipy directly (bench/ballreplay.py, host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
+    """The plate's rotation matrix (plate to base) the FK of the crank angles `q` (rad, calibrated) gives. ValueError: no pose closes. Other modules build rotations from scipy directly (bench/ballreplay.py, host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
     pose = forward_unique(
@@ -121,11 +119,6 @@ def trim_deg(doc: dict, history) -> np.ndarray:
     if not isinstance(s, dict) or stale(history):
         return np.zeros(2)
     return np.degrees(np.asarray(s["level_rad"], float))
-
-
-def angle_deg(a, b) -> float:
-    """deg between two unit vectors."""
-    return float(np.degrees(np.arccos(np.clip(np.asarray(a) @ np.asarray(b), -1.0, 1.0))))
 
 
 def of(doc: dict, rig: dict | None = None) -> Cal:

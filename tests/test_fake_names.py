@@ -111,7 +111,7 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_relink_backoff.py": 3,
     "test_reprobe.py": 1,
     "test_require_on_settle.py": 3,
-    "test_restwindow.py": 8,
+    "test_restwindow.py": 4,
     "test_rezero_reconcile.py": 1,
     "test_run_health.py": 1,
     "test_run_save_peak.py": 2,

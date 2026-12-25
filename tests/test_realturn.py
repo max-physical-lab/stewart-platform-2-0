@@ -289,10 +289,7 @@ def test_a_fresh_camera_pose_verifies_a_leg_unconfirmed_with_no_camera():
 
 
 def test_matching_last_pose_and_imu_never_confirm_without_camera(monkeypatch):
-    from host.calrun import restwindow
-
     monkeypatch.setattr(c, "read_last_pose", lambda *a: SimpleNamespace(q=np.zeros(6), doubt=()))
-    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: pytest.fail("IMU must not authorize a turn"))
     s, _ = _session(fresh=False, keeper=SimpleNamespace(path="/x", frame=lambda: None))
     turns = Turns()
     turns.gone = set(range(6))

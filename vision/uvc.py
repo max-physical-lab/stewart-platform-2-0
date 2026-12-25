@@ -3,7 +3,7 @@ program sends the requests through IOKit).
 
 OpenCV's AVFoundation backend neither sets nor reads a UVC camera's exposure (felix's camd has run on the camera's own auto exposure: the picture's brightness compresses and
 adapts, and nothing the host measures of the lamp or the ball's contrast is then the scene's alone). camd (vision/camd.py `--exposure-ms`, `--gain`) calls `apply` after each open
-and reports what the camera answers when read back (`/status` `camera_params`): the camera's parameters are camd's, and anything that wants them (ident/lampcurve.py, a recorder
+and reports what the camera answers when read back (`/status` `camera_params`): the camera's parameters are camd's, and anything that wants them (a recorder
 source declaration) reads them there, not from here.
 
 The order is the camera's: auto-exposure-mode to 1 (manual exposure and iris) first, then the exposure time (a write while an auto mode is on stalls: 0xe000404f), then the gain.

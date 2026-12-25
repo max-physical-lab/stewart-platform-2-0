@@ -1,5 +1,5 @@
 """The emulated ESP32-C3 on the G474's USART3, with its plate IMU (firmware/esp32c3-link: main.cpp, imu.cpp): the sim's plate IMU feeds the
-same host code as the bench's (host/machine/espaux.py, host/calrun/imuturn.py), through the firmware's own AUX tunnel (fw_aux.c, fw_app.c).
+same host code as the bench's (host/machine/espaux.py, host/calrun/imuwindow.py), through the firmware's own AUX tunnel (fw_aux.c, fw_app.c).
 
 What it says, as the firmware does: `$ESP,<seq>,<up_ms>` at HEARTBEAT_HZ; an answer to each host line (`ping`, `imu`, `imu cfg a g d`,
 `imu N`, `status`, else `? <line>`); and, at the asked rate, `imu ax ay az gx gy gz temp stamp` samples of the plate it rides on. A sample
