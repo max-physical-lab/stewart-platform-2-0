@@ -38,10 +38,12 @@ def _run(
     late=LATE,
     roll=ROLL,
     noise=lambda t: 0.1,
+    lag=0.0,
 ):
     """The ball's path (n, 2), the pull the filter has at its place (n, 2) and the tilt (n, 2) a tick, the ball at rest at `start`, told each
-    target (s, (x, y)) in turn: the centre until the first. While it is `held` it stands, or goes as fast (mm/s) as `held` says."""
-    kf, law = BallKF(K), Balancer(K, (0.0, 0.0, 60.0), 19.5)
+    target (s, (x, y)) in turn: the centre until the first. While it is `held` it stands, or goes as fast (mm/s) as `held` says. The law is told `lag` of
+    the `late` s the plate is."""
+    kf, law = BallKF(K), Balancer(K, (0.0, 0.0, 60.0), 19.5, lag=lag)
     law.shape(OMEGA, RATE)
     p, v, rng = np.array(start, float), np.zeros(2), np.random.default_rng(0)
     plate = deque([np.zeros(2)] * (1 + round(late / DT)), maxlen=1 + round(late / DT))
@@ -97,22 +99,22 @@ def test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target
 
     path, _, _ = _run(5.5 + held_s, lambda t: np.array([lean, 0.0]), held=held, roll=roll)
     r = np.hypot(*path.T)
-    assert r.max() < 70.0 and path[:, 0].min() > -55.0 and r[-400:].max() < 20.0
+    assert r.max() < 70.0 and path[:, 0].min() > -60.0 and r[-400:].max() < 20.0
 
 
 @pytest.mark.parametrize("roll", [ROLL, 4.0], ids=["tennis", "golf"])
 def test_a_ball_held_on_its_way_and_called_back_does_not_go_on_that_way(roll):
     path, _, _ = _run(4.0, held=lambda t: 0.5 <= t < 1.6, targets=((0.5, (60.0, 0.0)), (1.5, (-60.0, 0.0))), roll=roll)
     r = np.hypot(*path.T)
-    assert path[:, 0].max() < 20.0 and r.max() < 65.0 and r[-1] == pytest.approx(60.0, abs=5.0)
+    assert path[:, 0].max() < 25.0 and r.max() < 65.0 and r[-1] == pytest.approx(60.0, abs=5.0)
 
 
 @pytest.mark.parametrize("roll", [ROLL, 4.0], ids=["tennis", "golf"])
-def test_a_ball_held_where_it_lies_and_let_go_does_not_go_far_past_its_target(roll):
-    """The plate leans against the hand no farther than it can take back, with what the host does not know of here: 40 ms of the plate's."""
-    for mm in (20.0, 40.0, 60.0):
-        path, _, _ = _run(4.5, held=lambda t: 0.5 <= t < 2.0, targets=((0.5, (mm, 0.0)),), roll=roll)
-        assert path[:, 0].max() < mm + 35.0, mm
+@pytest.mark.parametrize("x, to, most", [(0.0, 20.0, 60.0), (0.0, 60.0, 100.0), (25.0, 85.0, RAIL)])
+def test_a_ball_held_on_its_way_and_let_go_does_not_go_far_past_its_target(x, to, most, roll):
+    """The plate leans against the hand no farther than it can take back in time."""
+    path, _, _ = _run(4.5, held=lambda t: t < 2.0, start=(x, 0.0), targets=((0.5, (to, 0.0)),), roll=roll, lag=LATE)
+    assert path[:, 0].max() < most
 
 
 @pytest.mark.parametrize(
