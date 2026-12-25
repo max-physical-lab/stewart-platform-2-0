@@ -1,0 +1,114 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+.F
+=================================== FAILURES ===================================
+_ test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[reboot-2] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f549eedbad0>
+action = 'reboot', leg = 2
+
+    @pytest.mark.parametrize("action, leg", [("enable", None), ("reboot", 2), ("clear", None)])
+    def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474(monkeypatch, action, leg):
+        """#228: the Enable waits for the runner's lock while a Stop is admitted and sent (and its state applied); once the lock frees, the Enable
+        is refused under it: no enable reaches the G474 after the stop. The session's own drive_power runs (bound to the stub)."""
+        import types
+    
+        from host.served.realsession import Session as RealSession
+        from host.safety import powerview
+    
+        lock, waiting_r = threading.RLock(), threading.Event()
+        machine = _PlatformMachine()
+        session = session_stub(
+            host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, mode=None), machine=machine, mode="idle"
+        )
+        session.runner.lock = _AnnouncingLock(lock, waiting_r)  # (the Enable's wait for R is its entry into the lock)
+        monkeypatch.setattr(
+            powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off")
+        )  # (the reads are not this test's)
+        for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
+            setattr(session, name, types.MethodType(getattr(RealSession, name), session))
+    
+        monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
+        live = power_live(None)
+        live.session = session
+        live.vision = None
+        live.hold = lambda *a, **k: None
+        live.stops = stops_for(live)
+        admitted = live.stops.epoch
+        live.admitted_epoch = lambda: admitted  # the Enable is admitted here
+    
+        hold_ev, held = threading.Event(), threading.Event()
+    
+        def zero():  # a zero or a long hold: the runner's lock is held
+            with lock:
+                held.set()
+                hold_ev.wait(5.0)
+    
+        threading.Thread(target=zero, daemon=True).start()
+        wait_until(held.is_set, 5, "the zero never took the runner's lock")
+        errors: list[BaseException] = []
+    
+        def enable_body():
+            try:
+                powerverb.power(live, {"type": "power", "action": action, "leg": leg})
+            except (Refused, ValueError) as e:  # the refusal is the fix: a Stop came since the admission
+                if "Stop" not in str(e):
+                    errors.append(e)
+            except BaseException as e:
+                errors.append(e)
+    
+        enable = threading.Thread(target=enable_body, daemon=True)
+        enable.start()  # the Enable is now waiting for R, inside its critical section's entry
+        wait_until(lambda: waiting_r.is_set() or errors, 5, "the Enable never reached its wait for R")
+        assert not errors, f"the Enable failed before its wait for R: {errors}"
+        live.stops.admit(
+            "stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()
+        )  # the Stop comes after the Enable's admission
+        powerverb.power(
+            live, {"type": "power", "action": "stop"}
+        )  # its G474 stop goes out before any lock; its state waits for R
+        hold_ev.set()
+        enable.join(3.0)
+        assert not enable.is_alive(), "the Enable did not finish once R freed"
+>       assert not errors, f"the Enable crashed: {errors}"
+E       AssertionError: the Enable crashed: [AttributeError("'_PlatformMachine' object has no attribute 'status'")]
+E       assert not [AttributeError("'_PlatformMachine' object has no attribute 'status'")]
+
+tests/test_enable_after_stop.py:120: AssertionError
+=============================== warnings summary ===============================
+tests/test_enable_after_stop.py::test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[reboot-2]
+  /home/user/stewart-platform-2-0/.venv/lib/python3.13/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread platform-stop-hold
+  
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "/usr/local/lib/python3.13/threading.py", line 995, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/session/powerverb.py", line 64, in <lambda>
+      target=live.end.guarded(lambda: _platform_stop_hold(live, s, sp, completed), "platform-stop-hold"),
+                                      ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/session/powerverb.py", line 98, in _platform_stop_hold
+      result = _try_stop_hold(live, s, sp)
+    File "/home/user/stewart-platform-2-0/host/session/powerverb.py", line 86, in _try_stop_hold
+      end = live.hold_locked(None, True, session=s, spec=sp)
+    File "/home/user/stewart-platform-2-0/host/served/reallive.py", line 656, in hold_locked
+      return realhold.locked(self, why, stopped, session=session, label=label, spec=spec)
+             ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/served/realhold.py", line 53, in locked
+      stop_mode(s.host, label),
+      ~~~~~~~~~^^^^^^^^^^^^^^^
+    File "/home/user/stewart-platform-2-0/host/session/brake.py", line 56, in stop_mode
+      if len(host.ticks) < 2:
+             ^^^^^^^^^^
+  AttributeError: 'types.SimpleNamespace' object has no attribute 'ticks'
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_enable_after_stop.py::test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g474[reboot-2]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 passed, 1 warning in 1.54s

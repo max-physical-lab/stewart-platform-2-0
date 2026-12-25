@@ -1,0 +1,26 @@
+delivery 0 02:18:21
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+continuity_emu 0 5 passed in 21.92s 
+client_hub 0 23 passed in 1.11s 
+playframe 0 11 passed in 1.16s 
+continuity_slowboot_emu 0 1 passed in 7.68s 
+realpowerup_emu 0 3 passed, 1 deselected in 17.75s 
+turns_away_from_home_emu 0 1 passed in 27.62s 
+reboot_limit_emu 0 4 passed in 87.53s (0:01:27) 
+realturn_emu 0 13 passed in 122.65s (0:02:02) 
+replug 0 4 passed in 3.64s 
+real_client 0 6 passed in 39.51s 
+readiness_push 0 12 passed in 2.54s 
+readiness_push_faults 0 23 passed in 1.76s 
+real_fatal_exit 0 1 passed in 14.10s 
+gate_rows 0 17 passed in 1.11s 
+zeros_frame_log 0 2 passed in 19.73s 
+enable_after_stop 1             powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off")         assert not errors, f"the Enable failed before its wait for R: {errors}" FAILED tests/test_ena
+real_safety 0 10 passed, 1 warning in 73.04s (0:01:13) 
+enable_barrier 0 4 passed in 1.18s 
+reboot_refused 0 15 passed in 1.18s 
+client_power_wait 0 9 passed in 13.30s 
+fault_matrix_supply_emu 0 6 passed in 206.82s (0:03:26) 
+recalibrate 0 32 passed in 46.69s 
+02:21:51
