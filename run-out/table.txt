@@ -1,0 +1,98 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+== none
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 25 44 55 63 69 70 69 63 55 44 25 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 24 34 61 73 82 86 82 73 61 34 24 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 40.11s
+238 passed in 134.37s (0:02:14)
+   (234 s)
+== hand: drag stays sure
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 25 44 55 63 69 70 69 63 55 44 25 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 24 34 61 73 82 86 82 73 61 34 24 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 32.66s
+238 passed in 108.46s (0:01:48)
+   (150 s)
+== hand: level stays sure
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 25 44 55 63 69 70 69 63 55 44 25 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 24 34 61 73 82 86 82 73 61 34 24 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 32.30s
+FAILED tests/test_ballfilter.py::test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls
+1 failed, 237 passed in 109.36s (0:01:49)
+   (152 s)
+== hand: stays sure
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 25 44 55 63 69 70 69 63 55 44 25 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 24 34 61 73 82 86 82 73 61 34 24 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 32.25s
+FAILED tests/test_ballfilter.py::test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls
+1 failed, 237 passed in 109.04s (0:01:49)
+   (153 s)
+== hand: place is kept
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 25 44 55 63 69 70 69 63 55 44 25 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 24 34 61 73 82 86 82 73 61 34 24 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 35.18s
+238 passed in 126.78s (0:02:06)
+   (216 s)
+== hand: unsure of what it taught
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 25 44 55 63 69 70 69 63 55 44 25 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 24 34 61 73 82 86 82 73 61 34 24 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 79 90 103 105 103 90 79 55 57 61 68 76
+1 passed in 35.64s
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[leans back-0.3-golf]
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[leans back-0.6-golf]
+FAILED tests/test_ball_push.py::test_a_ball_carried_off_by_a_hand_and_let_go_does_not_go_far_past_its_target[leans back-3.0-golf]
+3 failed, 235 passed in 127.39s (0:02:07)
+   (226 s)
+== unsure: pull and level apart
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 24 23 21 13 17 30 50 61 68 70 68 61 50 30 17 13 21 23
+LEFT base 1.5: not as asked 0 of 18, left most 89, all 60 59 55 49 43 32 50 75 86 89 86 75 50 32 43 49 55 59
+LEFT base 2.1: not as asked 0 of 18, left most 112, all 108 95 83 72 65 60 104 112 96 101 96 112 104 60 65 72 83 95
+1 passed in 37.90s
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+1 failed, 237 passed in 129.21s (0:02:09)
+   (258 s)
+== lies: level not told
+LEFT base 1.0: not as asked 0 of 18, left most 71, all 32 32 33 37 40 49 57 64 69 71 69 64 57 49 40 37 33 32
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 66 65 65 62 59 61 71 81 88 92 88 81 71 61 59 62 65 65
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 97 104 116 117 116 104 97 78 81 86 94 103
+1 passed in 34.41s
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+2 failed, 236 passed in 120.74s (0:02:00)
+   (210 s)
+== lies: level always told
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 9 11 17 25 25 44 55 63 69 70 69 63 55 44 25 25 17 11
+LEFT base 1.5: not as asked 0 of 18, left most 86, all 39 37 38 36 24 34 61 73 82 86 82 73 61 34 24 36 38 37
+LEFT base 2.1: not as asked 0 of 18, left most 105, all 76 76 68 61 57 55 61 90 103 105 103 90 61 55 57 61 68 76
+1 passed in 35.15s
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+1 failed, 237 passed in 122.09s (0:02:02)
+   (211 s)
+== lies: level told as sure as the pull
+LEFT base 1.0: not as asked 0 of 18, left most 91, all 71 73 77 83 71 91 88 79 71 67 71 79 88 91 71 83 77 73
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 45 49 51 61 70 83 92 79 61 53 61 79 92 83 70 61 51 49
+LEFT base 2.1: not as asked 0 of 18, left most 89, all 1 6 14 27 36 43 70 89 60 41 60 89 70 43 36 27 14 6
+1 passed in 35.09s
+E             comparison failed
+FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[38.0]
+FAILED tests/test_ballplay.py::test_the_end_leaves_the_plate_level_not_at_the_tilt_that_held_this_ball[40.0]
+FAILED tests/test_ballplay.py::test_the_plate_goes_by_the_level_the_ball_shows_now
+FAILED tests/test_ballfilter.py::test_the_drag_turns_with_the_ball_and_the_level_does_not
+FAILED tests/test_ballfilter.py::test_what_friction_is_known_to_hold_a_ball_is_told[113.0]
+FAILED tests/test_ball_push.py::test_a_ball_held_for_a_second_and_let_go_comes_back[60.0-0.04]
+FAILED tests/test_ball_push.py::test_a_camera_that_gets_six_times_worse_during_a_move_does_not_send_the_ball_far_past[tennis]
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+8 failed, 230 passed in 121.35s (0:02:01)
+   (206 s)
+== lies: only within the drag itself
+LEFT base 1.0: not as asked 0 of 18, left most 70, all 32 32 33 37 29 49 57 64 69 70 69 64 57 49 29 37 33 32
+LEFT base 1.5: not as asked 0 of 18, left most 92, all 66 65 65 62 59 61 71 81 88 92 88 81 71 61 59 62 65 65
+LEFT base 2.1: not as asked 3 of 18, left most 117, all 105 103 94 86 81 78 97 104 116 117 116 104 97 78 81 86 94 103
+1 passed in 34.70s
+FAILED tests/test_ballplay.py::test_a_base_that_leans_as_far_as_the_bench_does_is_left_level_enough_for_the_ball[160.0]
+FAILED tests/test_kfkernel.py::test_the_frames_are_pinned_on_every_platform
+2 failed, 236 passed in 121.51s (0:02:01)
+   (191 s)
