@@ -163,8 +163,8 @@ class Balance:
         return self._rest_trial(t, pos, speed)
 
     def _capture_rest(self, t: float, est: dict, pos: np.ndarray, speed: float) -> np.ndarray | None:
-        """Take `rest` once the ball has lain still by CENTRE for REST_S (the filter's level, or its pull once
-        that did not hold it); at `end_by` without it, rest at the level anyway and say if the ball is rolling."""
+        """Take `rest` once the ball has lain still by CENTRE (REST_S at the filter's level, PULL_S at its pull
+        once that did not hold it); at `end_by` without it, rest at that anyway and say if the ball is rolling."""
         end_by = self.end_by
         assert end_by is not None  # (`_end_rest` set it)
         if not (math.dist(pos, CENTRE) <= REST_MM and speed <= SETTLE_V):

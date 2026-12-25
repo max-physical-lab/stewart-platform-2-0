@@ -11,7 +11,7 @@ Each mode has levels, each harder than the one before. A test (`G4`) with a seed
 
 A run has three parts. The start: the ball is brought to CENTRE and has to stay within REST_MM of it for REST_S; how it got there is recorded and not
 scored. The program: SECS long, its clock from the end of the start, played by the host's own tick (host/session/ballplay.py). The end: the ball is brought
-to CENTRE and left at rest on a level plate (host/session/modes.py). host/base/balljudge.py judges a run, evals/balltests.py climbs the levels."""
+to CENTRE and left at rest on the plate it lies still on, the level or the tilt that held it there (host/session/modes.py). host/base/balljudge.py judges a run, evals/balltests.py climbs the levels."""
 
 from __future__ import annotations
 
