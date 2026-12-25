@@ -16,6 +16,7 @@ Units: mm, s, plate frame (plant/plant.py ball_state's `pos`).
 from __future__ import annotations
 
 import math
+import os
 from collections import deque
 from dataclasses import replace
 
@@ -63,7 +64,12 @@ class Sensor:
         ball = p.ball
         assert ball is not None  # placed
         d_px = self.cam.diameter(center, R, ball.radius_mm, px) + self.rng_d.normal(0, self.spec.noise_d_px)
-        return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
+        off = 0.0
+        if os.environ.get("LAB_JUMP"):  # LAB
+            from lab.jump import aside
+
+            off = aside(s["pos"], self.rng)
+        return Frame(t, ready, px + off + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
 
     def idle_until(self) -> tuple[float, float]:
         """(t, ready): update has nothing to do on a step that ends before t and before
