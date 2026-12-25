@@ -25,7 +25,8 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -80,10 +81,10 @@ FATAL_EXIT: Callable[[], None] | None = (
 )
 
 
-class _CommandEpoch(threading.local):
-    """The Stop count a command was admitted under, per thread: None on a thread that runs no command (every thread starts there)."""
+class _Given(threading.local):
+    """The work a thread was given (`under`): None on a thread that has none (every thread starts there)."""
 
-    epoch: int | None = None
+    work: certify.Work | None = None
 
 
 _LOG = logging.getLogger("host.served.reallive")
@@ -188,7 +189,7 @@ class RealLive:
         self.swap = threading.Lock()
         # Orders a Follow's already-locked store publication against session replacement.
         self.cal_publication = threading.Lock()
-        self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`run_command`)
+        self._given = _Given()  # what this thread works on: a command, a recalibration, the idle park (`under`)
         self._finishing: Any = (
             None  # the page that left while its certified move or script ran on to its end (logged once), or None
         )
@@ -366,12 +367,6 @@ class RealLive:
         self._wake.set()
 
     @property
-    def finish_threads(self) -> tuple[threading.Thread, ...]:
-        """The trial-finish threads still tracked (a finished one is dropped when the next is started)."""
-        with self.trials.finish_lock:
-            return tuple(self.trials.finishers)
-
-    @property
     def frames_body(self):
         """The frame loop's body (what `start` runs on the frame thread, unguarded here: the thread's guard is the constructor's)."""
         return self._frames
@@ -391,8 +386,23 @@ class RealLive:
         """The watchdog thread's body with its thread guard (what `start` runs on the watchdog thread)."""
         return self.end.guarded(self.watchdog, "watchdog")
 
+    @property
+    def work(self) -> certify.Work:
+        """What this thread was given to do (`under`); a thread that was given nothing: a Work of the hub's own, admitted now."""
+        return self._given.work or certify.Work(self.stops)
+
+    @contextmanager
+    def under(self, work: certify.Work | None) -> Iterator[None]:
+        """This thread works on `work` within."""
+        self._given.work = work
+        try:
+            yield
+        finally:
+            self._given.work = None
+
     def admitted_epoch(self) -> int:
-        return self.stops.admitted_epoch(self._cmd.epoch)  # (this thread's command, or the current)
+        """The Stop count this thread's work was admitted at: a Stop since voids what it writes."""
+        return self.work.epoch
 
     def stop_completed(self, page, msg) -> None:
         """An id-bearing public power Stop is answered only after its own board outcome is known."""
@@ -437,12 +447,13 @@ class RealLive:
         if why is not None:
             self._out(realcmd.refused(msg, why, page))
             return False
+        epoch = self.stops.take_admitted(key)
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
         else:
-            leasing.stamp(self, msg, page)
+            leasing.stamp(self, msg, page, epoch)
         try:
-            self.waiting.queued(msg, self.policy, self.planning)
+            self.waiting.queued(msg)
             dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
         except Exception as e:
             if not is_stop:
@@ -450,7 +461,6 @@ class RealLive:
             self._stopped_here.discard(key)
             return self._stop_fallback(kind, msg, page, e)
         for _, m, _ in dropped:
-            self.stops.drop_admitted(id(m))
             self.waiting.forget(m)
         try:
             for p, m, why in dropped:
@@ -510,14 +520,14 @@ class RealLive:
                 self.late_frames += 1
             nxt = max(nxt, now - period)
 
-    def run_command(self, page, msg, epoch: int | None = None) -> str | None:
-        """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page (none: nobody to tell).
-        `epoch`: the Stop count it was admitted under (admitted_epoch). Returns the refusal's words, or None when it went."""
-        self._cmd.epoch = epoch
+    def run_command(self, page, msg) -> str | None:
+        """One command under its Work (leasing.stamp; a Stop has none: nothing voids it), its refusal (anything it raises: a bug is a refusal, not a dead
+        thread) said to its page (none: nobody to tell). Returns the refusal's words, or None when it went."""
         code: str | None = None
         job: str | None = None
         try:
-            realcmd.run(self, page, msg)
+            with self.under(msg.pop(leasing.WORK, None)):
+                realcmd.run(self, page, msg)
             return None
         except Refused as e:
             why, code, job = str(e), e.code, e.job
@@ -525,8 +535,6 @@ class RealLive:
             why = str(e)
         except Exception as e:  # noqa: BLE001 the refusal's text is the reason the page is told
             why = f"{type(e).__name__}: {e}"
-        finally:
-            self._cmd.epoch = None
         if page is not None:
             self._out({**realcmd.refused(msg, why, page, code), **({"job": job} if job is not None else {})})
         return why
@@ -538,24 +546,21 @@ class RealLive:
             self.run_queued()
 
     def run_queued(self) -> None:
-        """Run what is queued, until it is empty: an urgent one first; one a Stop came after, or one that waited with no command running, is refused."""
+        """Run what is queued, until it is empty: an urgent one first; one that waited with no command running, or that a recalibration keeps out, is
+        refused here, one whose work is over as it is run (leasing.check_run)."""
         while not self.inbox.empty() and not self._stop.is_set():
             before = (
                 self.stops.epoch
             )  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
             page, msg = self.inbox.get()
-            epoch = self.stops.take_admitted(id(msg))
             late = self.waiting.refusal(msg, self.policy) or self.recal.refusal(msg, self.policy, realcmd.is_stop(msg))
             if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
                 self._stopped_here.discard(id(msg))
                 continue
-            if late or (
-                epoch is not None and epoch != self.stops.epoch and self.policy.key(msg) not in verbs.stop_now_keys()
-            ):
-                # admitted before a Stop: it never runs after that Stop (#198: the enable queued in the gap between admission and the put)
-                self._out(realcmd.refused(msg, late or "a Stop came after it was admitted: not run", page))
+            if late:
+                self._out(realcmd.refused(msg, late, page))
                 continue
-            self.waiting.timed(self.run_command, page, msg, epoch)
+            self.waiting.timed(self.run_command, page, msg)
             if (
                 self.stops.epoch != before
                 and msg.get("type") == "power"
@@ -575,16 +580,16 @@ class RealLive:
         mode,
         recording: realrecord.ServedRecording | None = None,
         since=None,
-        epoch: int | None = None,
+        work: certify.Work | None = None,
         action: str = "move",
         rate_deg_s: float | None = None,
     ) -> None:
         """A mode the page `page` started, the host's from now under that page's lease; `recording` taps the host from the same tick. `since` (the setpoint
-        a start was certified from) and `epoch` (the Stop count taken before certifying) are what `check_install` looks at again."""
+        a start was certified from) and `work` (this thread's) are what `check_install` looks at again."""
         s, _ = self.snapshot()
         with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
-            self.check_install(s, page, since, epoch, self.planning)
+            self.check_install(s, page, work or self.work, since)
             if (why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
                 raise refused_for("not run", why)
             zerogate.arm_home_recovery(self, s, mode, action)
@@ -619,13 +624,12 @@ class RealLive:
     def make_way(self, s, why: str, given: list) -> None:
         realhold.make_way(self, s, why, given)
 
-    def check_install(self, s, page, since, epoch: int | None, watch: certify.Watch | None) -> None:
+    def check_install(self, s, page, work: certify.Work, since=None) -> None:
         """What the start of a move, a script, a stream or a trial by `page` was let through on, looked at again where its mode replaces the hold, under
-        `s`'s runner lock (ValueError: nothing is installed). No Stop since the count `epoch`, and no `mode idle` or Release (the start's `watch`). With
-        `since`, the setpoint it was certified from: on, the lease still the page's, no script, the setpoint where it was."""
-        self.stops.check(epoch)
-        if watch is not None:
-            watch.check()
+        `s`'s runner lock (ValueError: nothing is installed); it waits for nothing and changes nothing. Its `work` is not over: no Stop first, then
+        nothing else that ended it. Then, with `since`, the setpoint it was certified from: on, the lease still the page's, no script, the setpoint
+        where it was."""
+        work.check()
         if since is None:
             return
         h = s.host
@@ -639,18 +643,22 @@ class RealLive:
         if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
             raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
 
-    def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
+    def start_trial(self, page, p, rec, sig: str, work: certify.Work | None = None) -> None:
         """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""
-        realmodes.install_trial(self, page, p, rec, sig, epoch)
+        realmodes.install_trial(self, page, p, rec, sig, work or self.work)
 
-    def hold(self, why: str | None = None, label: str | None = "idle", stopped: bool = False) -> None:
+    def hold(self, why: str | None = None, label: str | None = "idle", stopped: bool = False, ends=None) -> bool:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `label`: the session mode the
         hold says (idle; None: the mode's own stays, a script or move that ended, or was stopped: still Script or Move). `stopped`: a Stop's
-        trailing hold (the move's verdict says stopped); the trim's freeze is the daemon's, mirrored, never a hold's to write (#1678)."""
+        trailing hold (the move's verdict says stopped); the trim's freeze is the daemon's, mirrored, never a hold's to write (#1678). `ends`: the mode
+        this is the end of: once another has its place, nothing is held. -> whether it held."""
         s, sp = self.snapshot()
         with s.runner.lock:
+            if ends is not None and s.host.mode is not ends:
+                return False
             end = realhold.locked(self, why, stopped, session=s, label=label, spec=sp)
         realhold.after(self, end, why, session=s)
+        return True
 
     def hold_locked(self, why: str | None, stopped: bool, session=None, label: str | None = "idle", spec=None):
         return realhold.locked(self, why, stopped, session=session, label=label, spec=spec)

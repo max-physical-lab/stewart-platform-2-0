@@ -16,6 +16,7 @@ from host import jsonlog
 from host.link import stopnote, wire
 from host.machine import light as lightmod
 from host.machine import motorsupply
+from host.safety.certify import Work
 from host.session.basicmodes import at_rest, cut
 
 
@@ -248,12 +249,9 @@ def power(live, msg: dict, page=None) -> dict | None:
     if action == "stop":
         _platform_stop(live, leg)
         return
-    epoch = (
-        live.admitted_epoch()
-    )  # (the Stop count this command was admitted under: a Stop that came since refuses an energizing verb, #228)
     try:
         if action in ENERGIZING:
-            energize_locked(live, action, leg, epoch)
+            energize_locked(live, action, leg, live.work)
         else:
             if action == "release":
                 _hold(live, "power release")
@@ -268,9 +266,9 @@ def power(live, msg: dict, page=None) -> dict | None:
 ENERGIZING = ("enable", "reboot", "clear")
 
 
-def energize_locked(live, action: str, leg, epoch: int) -> None:
+def energize_locked(live, action: str, leg, work: Work) -> None:
     """The one energizing helper of every platform verb that turns drives on (enable, clear, reboot; the H5 record's enable): under the runner's
-    lock (R), all reads first (the View, the rules: `power_rules`), then the final Stop check, then the one write, with nothing between the check
+    lock (R), all reads first (the View, the rules: `power_rules`), then the final check that its `work` is not over, then the one write, with nothing between the check
     and the write but the write (#242). A Stop admitted during the write (its G474 stop is never queued behind R, so it may go out before this
     write) is answered inline here, under R: the drives are on for one serial write at most, never a queue or thread hop away from the stop."""
     s = live.session
@@ -279,7 +277,7 @@ def energize_locked(live, action: str, leg, epoch: int) -> None:
         if rec is not None and rec.meta.get("homing_capture"):
             raise ValueError("power: homing capture is recording with the drives off")
         s.power_rules(action, leg)  # I/O: every read comes before the final check
-        live.stops.check(epoch)  # the final check; from here to the write, no I/O
+        work.check()  # the final check; from here to the write, no I/O
         s.send_power(action, leg)  # the write
-        if live.stops.came_since(epoch):  # (a brief admission-lock read: no I/O)
+        if live.stops.came_since(work.epoch):  # (a brief admission-lock read: no I/O)
             s.machine.power("stop")  # the bound on the ON window: one serial write (docs/pitfalls.md)

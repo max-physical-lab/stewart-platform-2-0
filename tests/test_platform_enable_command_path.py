@@ -8,7 +8,7 @@ from types import MethodType, SimpleNamespace
 import numpy as np
 import pytest
 
-from host.safety import powerrules, powerview
+from host.safety import certify, powerrules, powerview
 from host.served import realcmd
 from host.served.realsession import Session
 from host.session import powerverb
@@ -128,11 +128,10 @@ def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch
     live = real_live(session, lambda m: None, lease=LeaseStub(holder=1))
     live.vision = None
     live.stops = stops_for(live)
-    epoch = live.stops.epoch  # the H5 command is admitted here
-    live.admitted_epoch = lambda: epoch
+    work = certify.Work(live.stops)  # the H5 command is admitted here
     live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop comes after it
     live.stops.give_token()
-    with pytest.raises(ValueError, match="Stop"):
+    with pytest.raises(ValueError, match="Stop"), live.under(work):
         calrecord.h5(live, 1, {"type": "calrun", "action": "record"})
     assert [a for a, _ in machine.sent if a == "enable"] == [], (
         f"the H5 Enable reached the G474 after a Stop: {machine.sent}"

@@ -171,13 +171,12 @@ def _live(s, monkeypatch):
     s.log = SimpleNamespace(add=lambda *a, **k: None)
 
     def drive(
-        page, mode, rec, since, epoch, label=None, **_kw
+        page, mode, rec, since, work, label=None, **_kw
     ):  # (the install's action and planned rate are the gate's, not this test's)
         driven.append((mode, np.asarray(since, float).copy()))
 
     live = live_stub(
         session=s,
-        admitted_epoch=lambda: 0,
         planning=None,
         vision=None,
         _out=told.append,

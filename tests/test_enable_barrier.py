@@ -9,7 +9,7 @@ from types import MethodType, SimpleNamespace
 import numpy as np
 import pytest
 
-from host.safety import powerrules, powerview
+from host.safety import certify, powerrules, powerview
 from host.served import realcmd
 from host.served.realsession import Session
 from host.session import powerverb
@@ -77,21 +77,17 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
         run=lambda msg: realcmd.run(live, None, msg),
         start=lambda fn: threading.Thread(target=fn, daemon=True).start(),
     )
-    live.admitted_epoch = lambda: epoch_of(live)
-    real_check = live.stops.check
+    real_check = certify.Work.check
 
-    def check(epoch):
-        events.append(("check",))
-        real_check(epoch)
-        if after_check is not None:
-            after_check(live)
+    def check(work, what=""):
+        real_check(work, what)
+        if inspect.stack(0)[1].function == "energize_locked":  # (the final one: the command's turn asks it too)
+            events.append(("check",))
+            if after_check is not None:
+                after_check(live)
 
-    live.stops.check = check
+    monkeypatch.setattr(certify.Work, "check", check)
     return live, machine
-
-
-def epoch_of(live) -> int:
-    return live.stops.epoch
 
 
 def _stop_now(live, machine) -> None:

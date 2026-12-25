@@ -22,7 +22,12 @@ def _to_end(bal: Balance, ends: str, lost: str | None):
     held: list[str | None] = []
     log = SimpleNamespace(add=lambda what, **_: told.append(what))
     session = session_stub(host=host_stub(mode=bal, power="on", lost=lost, t=20.0), log=log)
-    live = live_stub(session=session, hold=lambda why=None, **_: held.append(why))
+
+    def hold(why=None, ends=None):
+        assert ends is bal, "the hold does not say what it ends: it would end what took the Balance's place"
+        held.append(why)
+
+    live = live_stub(session=session, hold=hold)
     if ends != "its time is up":
         live.started_by = 1
     if ends != "its page has left":

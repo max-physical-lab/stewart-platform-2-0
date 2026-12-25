@@ -9,7 +9,6 @@ import atexit
 import logging
 import os
 import threading
-import time
 from collections.abc import Sequence
 from concurrent.futures import Future
 from pathlib import Path
@@ -131,22 +130,10 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             events,
             rec.events_dropped,
         )
-        saver = threading.Thread(target=_save, args=(live, rec.name, ended, args), name="run export", daemon=True)
-        live.recs.savers[:] = [t for t in live.recs.savers if t.is_alive()] + [
-            saver
-        ]  # (the shutdown joins them: a recording is not a daemon's to lose)
-        saver.start()
+        live.recs.saves.run(lambda: _save(live, rec.name, ended, args))
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.recs.saving.discard(rec.name)
         live._out({"type": "error", "record": rec.name, "message": f"record {rec.name}: {type(e).__name__}: {e}"})
-
-
-def join_saves(live) -> None:
-    """The run exports still running at the shutdown get SAVE_JOIN_S together (a save waits up to EXPORT_WAIT_S for the other hub's export, then
-    writes: both are covered), so the recordings are on disk before the port is let go."""
-    end = time.monotonic() + SAVE_JOIN_S
-    for t in list(live.recs.savers):
-        t.join(max(0.0, end - time.monotonic()))
 
 
 def _make_in_turn(args: tuple) -> dict[str, object]:

@@ -1,4 +1,4 @@
-"""A Stop that lands while a start is being built voids that start (host/served/reallive.py `admitted_epoch`, `drive`, `check_stop`).
+"""A Stop that lands while a start is being built voids that start (host/served/reallive.py `work`, `drive`, `check_install`).
 
 The epoch is taken when the command is admitted (`command`), so a Stop admitted after it refuses the start whatever the start's own
 snapshot timing is. Each start (script, Go, Balance, stream) is run through the real `command` -> `_commands` -> `realcmd.run` path with a
@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from hwc.serve.access import ALLOW
 
 from core.rig import rig_of
 from host.base.refused import SETPOINT_MOVED, Refused
@@ -24,13 +25,13 @@ from host.rules.excite import home as stream_home
 from host.safety import certify
 from host.served import reallive, realmodes, realmove, realpark, realscripts
 from host.served.realmodes import Plan, Request
-from host.session import leasing, streamverb
+from host.session import holding, leasing, streamverb
 from host.session.host import Hold
 from host.session.modegate import Snapshot
 from host.session.scriptrun import AtHome
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from tests.helpers import routine_cmd
-from tests.livestub import CommandEpoch, LeaseStub, double_live, live_stub, resting_machine, runner_stub, session_stub
+from tests.livestub import LeaseStub, admitted, double_live, live_stub, resting_machine, runner_stub, session_stub
 
 STOP = {"type": "stopScript"}
 GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
@@ -86,14 +87,10 @@ def _session():
     )
 
 
-def make_live(monkeypatch, build_hook, cmd=None):
-    """A RealLive with the queues, admission and the real command path; `build_hook(live)` runs inside the start's certification step. `cmd`: the
-    command thread-local a test drives (its `epoch`), default a fresh one."""
+def make_live(monkeypatch, build_hook):
+    """A RealLive with the queues, admission and the real command path; `build_hook(live)` runs inside the start's certification step."""
     said: list = []
-    live: Any = double_live(
-        said.append, body={"_guarded": lambda self, fn, name: fn}, cmd=cmd or CommandEpoch()
-    )  # (the constructor's own queues,
-    # Stop counts and events: none can lag the class)
+    live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn})
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.session, live.lease = _session(), LeaseStub(holder=1, clock=lambda: 0.0, last=0.0)
@@ -196,25 +193,22 @@ def balance_fakes(monkeypatch, live):
 
 
 def test_a_command_admitted_before_a_stop_is_voided_and_one_after_it_is_not(monkeypatch):
-    cmd = CommandEpoch()
-    live, _ = make_live(monkeypatch, lambda live_: None, cmd=cmd)
-    live.stops.epoch = 0
-    start = routine_cmd()
-    live.stops.admitted[id(start)] = 0
-    live.stops.epoch = 1  # a Stop admitted after the start
-    cmd.epoch = live.stops.admitted[id(start)]
-    assert live.admitted_epoch() == 0
-    cmd.epoch = None
+    live, _ = make_live(monkeypatch, lambda live_: None)
+    with admitted(live, routine_cmd()):
+        live.stops.epoch = 1  # a Stop admitted after the start
+        assert live.admitted_epoch() == 0
+        with pytest.raises(ValueError, match="a Stop came"):
+            live.work.check()
     assert live.admitted_epoch() == 1, "on no command's thread: the current count (a direct call)"
 
 
 def test_a_direct_drive_after_a_stop_is_refused_even_after_an_enable(monkeypatch):
-    """The guard itself, with no start in front of it: an epoch taken before a Stop does not pass (check_stop)."""
+    """The guard itself, with no start in front of it: work admitted before a Stop does not pass (check_install)."""
     live, _ = make_live(monkeypatch, lambda live_: None)
-    epoch = live.stops.epoch
+    work = certify.Work(live.stops)
     live.stops.epoch += 1  # a Stop
-    with pytest.raises(ValueError, match="a Stop came while it was certified"):
-        live.drive(1, object(), None, None, epoch)
+    with pytest.raises(ValueError, match="a Stop came"):
+        live.drive(1, object(), None, None, work)
     assert live.session.host.mode is None
 
 
@@ -235,7 +229,7 @@ def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_
     )
     stops: list[threading.Thread] = []
 
-    def trial_while_a_stop_comes(page, p, rec, sig, epoch=None):
+    def trial_while_a_stop_comes(page, p, rec, sig, work=None):
         th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: admitted on its own thread
         stops.append(th)
         th.start()
@@ -305,8 +299,8 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
     )
     real_drive = live.drive
 
-    def drive_then_stop(page, mode, recording=None, since=None, epoch=None):
-        real_drive(page, mode, recording, since, epoch)
+    def drive_then_stop(page, mode, recording=None, since=None, work=None):
+        real_drive(page, mode, recording, since, work)
         stop_and_wait(live)
 
     monkeypatch.setattr(live, "drive", drive_then_stop)
@@ -319,7 +313,7 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
 def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial():
     """Realmodes checks under the runner lock, then installs the mode, then start_trial checks again under the same lock. The Stop
     count is bumped outside that lock, so a Stop can land between the two: start_trial must refuse (ValueError) and install no trial,
-    and realmodes' except holds the installed Balance. Pinned here, deterministic: the stale epoch is what the second check sees."""
+    and realmodes' except holds the installed Balance. Pinned here, deterministic: the second check sees the Stop."""
     from typing import Any, cast
 
     from host.served import reallive
@@ -327,11 +321,10 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
     stub = live_stub(
         session=session_stub(ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
     )
-    stub.check_stop = lambda epoch: stub.stops.check(epoch)
     from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
 
     stub.stops = stops_for(stub)
-    epoch = 0  # taken by the caller before the build
+    work = certify.Work(stub.stops)
     stub.stops.epoch = 1  # a Stop lands between the caller's check and start_trial's
     import pytest as _pt
 
@@ -342,7 +335,7 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
             Plan(Request("balance", 1.0, 1.0, None, "home"), "s", 1.0),
             None,
             "sig",
-            epoch,
+            work,
         )
     assert stub.trials.trial is None and stub.trials.meter is None, "a refused trial installed bookkeeping"
 
@@ -350,12 +343,19 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
 STARTS = ["script", "move", "stream", "balance"]
 
 
-def start_with(monkeypatch, which, certified):
-    """(the hub, `which` start on it, what it installed as a trial): `certified(live)` runs at the start's last step before its install."""
+def start_with(monkeypatch, which, certified, hold=None):
+    """(the hub, `which` start on it, what it installed as a trial): the start is page 1's, sent already (under the bench hold `hold`); `certified(live)`
+    runs at its last step before its install."""
     import host.session.automodes as automodes
 
     live, _ = make_live(monkeypatch, certified)
     installed: list = []
+    if hold is not None:
+        holding.take(holding.record_path(), hold, "a job", "a window")
+        request = SimpleNamespace(query={"hold": hold}, app={ALLOW: SimpleNamespace(own=lambda r: False)})
+        leasing.on_page(live.lease)(1, request)
+        leasing.watch_hold(live)
+    sent = admitted(live, {"type": {"balance": "mode"}.get(which, which)})
     if which == "script":
         monkeypatch.setattr(realscripts.zerogate, "drive_gate", lambda *a, **k: None)
         loaded = SimpleNamespace(
@@ -381,29 +381,50 @@ def start_with(monkeypatch, which, certified):
         )
         monkeypatch.setattr(live, "start_trial", lambda *a, **k: installed.append(a))
         start = lambda: realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
-    return live, start, installed
+
+    def run():
+        with sent:
+            start()
+
+    return live, run, installed
 
 
+def _idles(live) -> None:
+    leasing.stamp(live, {"type": "mode", "mode": "idle"}, 1)
+
+
+def _hold_ran_out(live) -> None:
+    holding.take(holding.record_path(), "job-1", "a job", "a window", now=holding.clock() - 100)
+    leasing.watch_hold(live)
+
+
+@pytest.mark.parametrize(
+    "ends, why", [(_idles, "superseded by mode idle"), (_hold_ran_out, "the hold on the bench ran out")]
+)
+@pytest.mark.parametrize("announced", [True, False], ids=["certified", "not begun"])
 @pytest.mark.parametrize("which", STARTS)
-def test_a_start_cancelled_after_its_last_certification_installs_nothing(monkeypatch, which):
-    """A `mode idle` or a Release cancels the start's Watch and then waits its turn behind the start: the install asks the Watch, as it asks the Stop count."""
-    live, start, installed = start_with(
-        monkeypatch, which, lambda live_: live_.planning.cancel("superseded by mode idle")
-    )
-    with pytest.raises(ValueError, match="not run: superseded by mode idle"):
+def test_what_ends_a_start_before_its_install_installs_nothing(monkeypatch, tmp_path, which, announced, ends, why):
+    """A `mode idle` waits its turn behind the start, and the watchdog looks at the hold 20 times a second: either may come between the start's leaving
+    the queue and its place in `planning` (#1965), or after its last certification. Its Work, which the install asks, is there from its admission."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    live, start, installed = start_with(monkeypatch, which, ends if announced else lambda live_: None, hold="job-1")
+    if not announced:
+        ends(live)
+    with pytest.raises(ValueError, match=f"not run: {why}"):
         start()
-    assert live.session.host.mode is None and not installed and live.planning is None, "nothing is installed"
+    assert live.planning is None and not installed, "a trial is installed"
+    assert live.session.host.mode is None or isinstance(live.session.host.mode, Hold), "a mode is installed"
 
 
 @pytest.mark.parametrize("which", STARTS)
 def test_a_stop_admitted_after_a_starts_last_certification_refuses_its_install(monkeypatch, which):
-    """The Stop is counted as it is admitted and cancels the start's Watch when it runs: the install may come in between."""
+    """The Stop is counted as it is admitted and frees the command thread when it runs: the install may come in between."""
 
     def counted(live_):
         live_.stops.epoch += 1
 
     live, start, installed = start_with(monkeypatch, which, counted)
-    with pytest.raises(ValueError, match="a Stop came while it was certified"):
+    with pytest.raises(ValueError, match="a Stop came"):
         start()
     assert live.session.host.mode is None and not installed, "nothing is installed"
 
@@ -417,9 +438,9 @@ def test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages(monkeyp
         if parks:
             return  # (the park's own certification, if it gets that far)
         parks.append("begun")
-        with contextlib.suppress(ValueError):
-            realmove.start(live_, None, GO, park=True, epoch=0)
-        live_.waiting.queued({"type": "mode", "mode": "idle"}, live_.policy, live_.planning)
+        with contextlib.suppress(ValueError), live_.under(certify.Work(live_.stops)):
+            realmove.start(live_, None, GO, park=True)
+        _idles(live_)
 
     live, start, installed = start_with(monkeypatch, which, park_then_idle)
     with pytest.raises(ValueError, match="not run: superseded by"):
@@ -472,8 +493,10 @@ def test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_ha
 def test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified(monkeypatch, which):
     """Only the idle park gives way: a person's command never waits for it."""
     live, start, installed = start_with(monkeypatch, which, lambda live_: None)
-    live.planning = certify.Watch({"kind": "move"})
+    parks = certify.Work(live.stops)
+    live.planning = certify.Watch(parks, {"kind": "move"})
     start()
+    assert parks.over == ("another start took its place", None), "the park would be installed over the page's"
     assert live.session.host.mode is not None and (which != "balance" or len(installed) == 1), "the start is installed"
 
 
@@ -493,7 +516,7 @@ def test_an_idle_park_certified_while_somebody_came_back_to_the_machine_installs
 
     monkeypatch.setattr(realmove, "ask", come_back)
     with pytest.raises(ValueError, match="something else was started" if meanwhile == "started" else "has control"):
-        realpark.start(live, None, {}, 0)
+        realpark.start(live, None, {})
     assert not isinstance(live.session.host.mode, realmove.Go), "the park is not installed"
 
 
@@ -535,12 +558,12 @@ def test_a_start_waits_once_outside_the_runners_lock_and_is_certified_from_where
 
 
 def test_a_park_decided_before_a_stop_never_starts(monkeypatch):
-    """The idle park's thread runs no command: the Stop count it was decided at comes with it (host/served/idlepark.py), and a Stop since voids it."""
+    """The idle park's Work is admitted at the Stop count it was decided at (host/served/idlepark.py), and a Stop since voids it."""
     live, _ = make_live(monkeypatch, lambda live_: None)
     live.session.host.mode = hold = Hold(HOME.copy())
     live.stops.epoch = 1  # a Stop, since the park was decided at count 0
-    with pytest.raises(ValueError, match="not run: a Stop came while it was certified"):
-        realpark.start(live, None, {}, 0)
+    with pytest.raises(ValueError, match="not run: a Stop came"), live.under(certify.Work(live.stops, 0)):
+        realpark.start(live, None, {})
     assert live.session.host.mode is hold
 
 

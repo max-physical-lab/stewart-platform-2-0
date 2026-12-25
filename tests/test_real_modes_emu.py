@@ -209,7 +209,7 @@ def test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves
 
 def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, monkeypatch):
     """realmodes.start: the build takes seconds; a Stop that lands in it holds the machine, and the trial (its way home, clock, meter, record)
-    is not installed over that Hold (the Stop count taken before the build, checked under the tick's lock: RealLive.check_stop)."""
+    is not installed over that Hold (its Work, asked under the tick's lock: RealLive.check_install)."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     entered, go = threading.Event(), threading.Event()
     real = automodes.build
@@ -231,7 +231,7 @@ def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, mon
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state != "on", 30)
             go.set()
-            assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="mode"))["message"]
+            assert "a Stop came" in (await next_msg(a, "refused", re="mode"))["message"]
             assert live.trials.trial is None and live.trials.meter is None and live.recs.recording is None
             assert isinstance(live.session.host.mode, Hold) and live.session.mode == "idle"
             await a.close()
