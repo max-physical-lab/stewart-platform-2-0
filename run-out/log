@@ -1,0 +1,9 @@
+clean: rc 0 | 371793 checks, 0 failed;
+window-ten-times: rc 1 | test/ut_ping.c:90: CHECK(back_now() == 0 && w.now - t0 <= FW_BACK_WINDOW + 0.01) failed;test/ut_ping.c:117: CHECK(w.f.state == FW_FAULT && !(w.f.qok_mask >> 3 & 1) && back_now() == 0) failed;371793 checks, 2 failed;
+window-below-the-period: rc 1 | test/ut_ping.c:99: CHECK(back_now() == FW_ALL_LEGS && w.f.state == FW_FAULT) failed;371793 checks, 1 failed;
+window-forever: rc 1 | test/ut_ping.c:42: CHECK(st.pings && st.back == 0) failed;test/ut_ping.c:55: CHECK(back_now() == 0) failed;test/ut_ping.c:77: CHECK(w.f.state == FW_FAULT && back_now() == 0) failed;
+reported-in-its-reboot: rc 1 | test/ut_ping.c:101: CHECK((back_now() & (1u << 4)) == 0) failed;371793 checks, 1 failed;
+reported-with-an-angle: rc 1 | test/ut_ping.c:103: CHECK(w.f.qok_mask == 1u << 4 && (back_now() & (1u << 4)) == 0) failed;test/ut_ping.c:106: CHECK(pings(4, at) == 0 && (back_now() & (1u << 4)) == 0) failed;test/ut_ping.c:114: CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS && back_now() == 0) failed;
+reported-in-every-state: rc 1 | test/ut_core.c:37: CHECK(strstr(w.f.fault, "legs [0, 1, 2, 3, 4, 5]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)") != NULL) failed;test/ut_ping.c:52: CHECK(w.f.leg[i].giveups == giveups[i] && w.f.leg[i].misses == 0 && w.f.leg[i].asks > asks[i]) failed;test/ut_ping.c:52: CHECK(w.f.leg[i].giveups == give
+never-reported: rc 1 | test/ut_ping.c:82: CHECK(seen == 1u << 2) failed;test/ut_ping.c:83: CHECK(w.now - t0 <= FW_PING_PERIOD + 0.05) failed;test/ut_ping.c:86: CHECK(back_now() == 1u << 2) failed;
+off-only: rc 1 | test/ut_ping.c:51: CHECK(n >= 7 && n <= 9) failed;test/ut_ping.c:52: CHECK(w.f.leg[i].giveups == giveups[i] && w.f.leg[i].misses == 0 && w.f.leg[i].asks > asks[i]) failed;test/ut_ping.c:51: CHECK(n >= 7 && n <= 9) failed;
