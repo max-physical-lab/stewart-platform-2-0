@@ -59,7 +59,7 @@ RATES = (("search", "miss"), ("search", "false"), ("sensor", "hit"), ("sensor", 
 
 
 class Scene(NamedTuple):
-    """The camera the clips are read with: the board's model, and its raw -> model pixels (host/rules/applied.py)."""
+    """The camera the clips are read with: the board's model, and the detector's pixels -> model pixels (host/rules/applied.py)."""
 
     cam: Camera
     to_model: Any
@@ -129,7 +129,11 @@ def truth_of(t: np.ndarray, at: np.ndarray, px: np.ndarray) -> np.ndarray:
 def placed(truth: np.ndarray, where: np.ndarray, raw: str | None) -> np.ndarray:
     """`truth` with the frames `where` holding the hand-given point `raw` (raw full-size px "u,v"; None: not known)."""
     truth[where] = (
-        np.nan if raw is None else scene(paths.calibration_path()).to_model([float(x) for x in raw.split(",")])[0]
+        np.nan
+        if raw is None
+        else scene(paths.calibration_path()).to_model([float(x) + 0.5 for x in raw.split(",")])[
+            0
+        ]  # (a hand-given point is OpenCV's pixel; the map takes the detector's)
     )
     return truth
 

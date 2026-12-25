@@ -143,13 +143,16 @@ class Applied:
         return None if self.model is None or self.lens is None else Intrinsics.from_json(self.lens)
 
     def pixel_map(self, cam):
-        """raw pixels -> the model's ideal pixels for the rig's `cam` (identity unless the board's lens is applied)."""
+        """The detector's pixels -> the model's ideal pixels for the rig's `cam` (identity unless the board's lens is
+        applied). The detector's convention is the model's (pixel i covers [i, i+1): vision/detect.py); `to_model`
+        takes OpenCV's (centered at i), so the half pixel comes off here, the one place the ball's pixel meets the
+        lens. Corners (OpenCV's own) go through `to_model` directly and are not shifted."""
         from vision.intrinsics import to_model  # lazy: defers cv2
 
         intr = self._board_lens()
         if intr is None:
             return lambda px: px
-        return lambda px: to_model(intr, px, cam)
+        return lambda px: to_model(intr, np.asarray(px, float) - 0.5, cam)
 
     @property
     def latency(self) -> float:
