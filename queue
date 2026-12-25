@@ -609,3 +609,10 @@ ss11t4 cmd sharp-stop ss-admcom4 sh tools/test-one.sh tests/test_stop_admission_
 ss11t5 cmd sharp-stop ss-zerocon4 sh tools/test-one.sh tests/test_stop_zero_consistency.py
 ss11t6 cmd sharp-stop ss-drive4 sh tools/test-one.sh tests/test_real_drive_guard.py
 ss11t7 cmd sharp-stop ss-turn4 sh tools/test-one.sh tests/test_turn_apply.py
+ck-m1-a cmd clock-m1 ckm1a sh tools/test-one.sh tests/test_powerview.py
+ck-m2-a cmd clock-m2 ckm2a sh tools/test-one.sh tests/test_cal_sync.py
+ck-m3-a cmd clock-m3 ckm3a sh tools/test-one.sh tests/test_script_pause.py
+ck-m4-a cmd clock-m4 ckm4a sh tools/test-one.sh tests/test_cal_sync.py
+ck-m5-a cmd clock-m5 ckm5a sh tools/test-one.sh tests/test_cal_sync.py
+ck-m6-a cmd clock-m6 ckm6a sh tools/test-one.sh tests/test_cal_sync.py
+ck-final-e2e cmd clock ckfe2e sh tools/test-one.sh tests/test_rtclient_e2e.py
