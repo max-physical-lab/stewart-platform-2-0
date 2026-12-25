@@ -1,0 +1,20 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+H6 tennis 120 at 26 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.7, 0.708, 0.708, 1.5] | ended done late% 0.164 late False lean 15.59 tiltv [31.4, 64.5, 69.8] limits None err None
+F6 tennis 120 at 99 ok | void None | fail None | rail 0 | path 7.5 14.2 | settle [] | back [] | ended done late% 0.153 late False lean 10.38 tiltv [31.3, 58.2, 62.2] limits None err None
+F7 tennis 120 at 169 -- | void None | fail {'why': 'rail', 'at_s': 4.21, 'out_mm': 208.5, 'speed_mm_s': 72, 'unseen_s': 0.008, 'tilt_deg': 16.1, 'behind_deg': 0.3, 'cap_deg': 21.2} | rail 1 | path 30.0 158.1 | settle [] | back [] | ended done late% 0.102 late False lean 21.19 tiltv [18.2, 56.0, 61.7] limits None err {'code': 'failed', 'message': 'the trial did not pass: F7 seed 120: at the rail at 4.21 s, 208.5 mm out, at 72 mm/s; the tilt asked was 16.1° of 21.2°, the plate up to 0.3° behind'}
+H6 tennis 121 at 21 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.733, 1.017, 0.775, 0.683] | ended done late% 0.262 late True lean 17.11 tiltv [31.3, 64.7, 68.4] limits None err None
+F6 tennis 121 at 90 ok | void None | fail None | rail 0 | path 7.3 14.3 | settle [] | back [] | ended done late% 0.228 late True lean 10.71 tiltv [30.8, 57.1, 63.6] limits None err None
+F7 tennis 121 at 162 ok | void None | fail None | rail 0 | path 7.8 18.2 | settle [] | back [] | ended done late% 0.137 late False lean 14.42 tiltv [39.5, 58.4, 62.2] limits None err None
+H6 tennis 122 at 20 ok | void None | fail None | rail 0 | path None None | settle [] | back [0.725, 0.725, 0.75, 0.717] | ended done late% 0.159 late False lean 16.98 tiltv [29.6, 64.6, 67.5] limits None err None
+F6 tennis 122 at 98 ok | void None | fail None | rail 0 | path 7.4 13.1 | settle [] | back [] | ended done late% 0.204 late True lean 11.43 tiltv [31.2, 57.6, 61.9] limits None err None
+F7 tennis 122 at 170 -- | void None | fail {'why': 'rail', 'at_s': 5.07, 'out_mm': 205.8, 'speed_mm_s': 245, 'unseen_s': 0.008, 'tilt_deg': 17.7, 'behind_deg': 0.3, 'cap_deg': 21.2} | rail 1 | path 25.6 148.9 | settle [] | back [] | ended done late% 0.046 late False lean 21.18 tiltv [20.4, 58.1, 63.7] limits None err {'code': 'failed', 'message': 'the trial did not pass: F7 seed 122: at the rail at 5.07 s, 205.8 mm out, at 245 mm/s; the tilt asked was 17.7° of 21.2°, the plate up to 0.3° behind'}
+-- plate and ball (npz): start tilt, end tilt, most; ball first seen at mm, its speed, farthest, last
+today-F6-tennis-120 start 0.88 end 1.04 most 10.4 | first 0.1 mm 1 mm/s far 14 last 4.9 n 2882
+today-F6-tennis-121 start 1.85 end 1.57 most 10.7 | first 0.3 mm 1 mm/s far 14 last 3.8 n 2882
+today-F6-tennis-122 start 1.42 end 1.55 most 11.4 | first 0.7 mm 1 mm/s far 13 last 2.7 n 2883
+today-F7-tennis-120 start 1.04 end 0.64 most 21.3 | first 0.1 mm 0 mm/s far 158 last 158.1 n 532
+today-F7-tennis-121 start 1.57 end 1.50 most 14.4 | first 0.3 mm 1 mm/s far 18 last 5.8 n 2884
+today-F7-tennis-122 start 1.55 end 0.88 most 21.3 | first 0.7 mm 1 mm/s far 149 last 148.9 n 630
+today-H6-tennis-120 start 0.00 end 0.87 most 15.6 | first 90.2 mm 2 mm/s far 93 last 2.9 n 2882
+today-H6-tennis-121 start 0.00 end 1.85 most 17.1 | first 89.4 mm 1 mm/s far 97 last 3.9 n 2881
+today-H6-tennis-122 start 0.00 end 1.42 most 17.0 | first 87.0 mm 3 mm/s far 95 last 6.3 n 2883
