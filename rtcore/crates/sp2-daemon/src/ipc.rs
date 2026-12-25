@@ -25,6 +25,7 @@ use crate::diag::warn;
 use crate::event_tx::EventTx;
 use crate::health_ring::DropOldestRing;
 use crate::link_clock::LinkTime;
+use crate::os_rt::promote_as_hub;
 use crate::protocol::*;
 use crate::rawlog::{AnchorLog, RawAnchor};
 use crate::rt_loop::StagedTrajectory;
@@ -179,6 +180,7 @@ pub fn run_ipc_thread(
     estop: Arc<AtomicU64>,
     mut ch: IpcChannels,
 ) -> io::Result<()> {
+    promote_as_hub("ipc-bridge");
     let listener = bind_secure_unix(sock_path)?;
     let mut held = Held::default();
     let mut stops = StopWaiters::default();

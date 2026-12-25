@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use crate::event_tx::EventTx;
 use crate::link_clock::LinkTime;
 
-use crate::os_rt::elapsed_s;
+use crate::os_rt::{elapsed_s, promote_as_hub};
 use crate::process_usage::{Counters, Meter, Usage};
 use crate::protocol::IpcEvent;
 use crate::reader_history::{Event, Phase, Stream};
@@ -225,6 +225,7 @@ pub fn spawn(
     thread::Builder::new()
         .name("link-watch".to_string())
         .spawn(move || {
+            promote_as_hub("link-watch");
             let mut target_watch = Watch::started(link.tick_s(), meter.read());
             let mut gap = RunGap {
                 last: elapsed_s(origin),

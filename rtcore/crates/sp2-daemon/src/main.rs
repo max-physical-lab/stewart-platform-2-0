@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use sp2_core::wire::CURRENT_DEFAULT;
 use sp2_daemon::diag::warn;
+use sp2_daemon::os_rt::promote_as_hub;
 use sp2_daemon::rig::{DaemonConfigFile, load_rig};
 use sp2_daemon::serial_io::{LINK_TIMEOUT_S, SerialConfig};
 use sp2_daemon::{DaemonOptions, run_daemon};
@@ -176,6 +177,7 @@ fn run(args: &[String]) -> ExitCode {
     let sig_poller = std::thread::Builder::new()
         .name("sig-watch".to_string())
         .spawn(move || {
+            promote_as_hub("sig-watch");
             while !sh_watch.load(Ordering::Relaxed) {
                 // The owner's death is a SIGTERM: the same flag, so the same shutdown (the brake-and-hold stop, then the port let go). A
                 // daemon outliving its owner held the serial port (flock + TIOCEXCL) from the owner's successor, and a test's stdout (#1393).

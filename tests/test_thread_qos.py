@@ -1,4 +1,5 @@
 """Every thread a REAL hub or the camera daemon starts is user-initiated unless it asks for less; a SIM hub's stay at the default class (core/threadqos.py; #1111: a GIL holder at the default class stalls the link reader).
+Of sp2-daemon's threads, those that carry motion or a Stop are real-time or go with the hub's (rtcore's os_rt.rs, #1990).
 The class a thread asked for is not yet the priority it gets: in a process an application started, macOS takes the class back (#1971)."""
 
 import ctypes
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -17,8 +19,11 @@ from hwc.serve.qos import set_class
 
 from core import threadqos
 from host.base import lowthread
+from host.rtclient.conn import RtDaemonProcess
+from tests import built
 from tests.allowance import allowed
 from tests.camd_fakes import LiveSrc
+from tests.rtstub import sp2_daemon_binary
 from tests.test_camd_uds import subscribe
 from tests.waiting import holds_within
 from vision import camd, camd_http
@@ -163,3 +168,41 @@ def test_every_thread_of_camd_is_raised(monkeypatch):
     # with them in hand, and the detector would wait for it)
     names = {"MainThread", "grab", "work", "png", "watch", "uds-serve", "uds", "vision", "ball-seconds"}
     assert got == dict.fromkeys(names, 0x19)
+
+
+class _ThreadInfo(ctypes.Structure):
+    """What proc_pidinfo tells of one thread of another process (libproc's PROC_PIDTHREADINFO)."""
+
+    _fields_ = [("times", ctypes.c_uint64 * 2), ("state", ctypes.c_int32 * 6)]
+    _fields_ += [("priority", ctypes.c_int32), ("max_priority", ctypes.c_int32), ("name", ctypes.c_char * 64)]
+
+
+def _priorities(pid: int) -> dict[str, int]:
+    """The priority the kernel schedules each thread of `pid` at, by the thread's name."""
+    lib, handles, got = ctypes.CDLL("/usr/lib/libproc.dylib"), (ctypes.c_uint64 * 64)(), {}
+    n = lib.proc_pidinfo(pid, 6, ctypes.c_uint64(0), handles, ctypes.sizeof(handles)) // 8
+    for handle in handles[:n]:
+        info = _ThreadInfo()
+        if lib.proc_pidinfo(pid, 5, ctypes.c_uint64(handle), ctypes.byref(info), ctypes.sizeof(info)):
+            got[info.name.decode()] = info.priority
+    return got
+
+
+def test_the_daemons_threads_that_carry_motion_or_a_stop_do_not_wait_behind_the_machines_other_work(tmp_path):
+    """#1990: at the default class the IPC thread (`main`: the pose targets, a Stop) waited for a core behind felix's jobs: REAL's plate followed
+    targets up to 124 ms old (12-25), a dry run beside busy loops up to 481 ms; at the hub's class none over 15 ms beside the same loops.
+    `sig-watch` writes the stop of a shutdown; `link-watch` tells how long the others stood still. The raw log gives way to them."""
+    default, hub, real_time = 31, threadqos.PRIORITY, 97
+    board, device = os.openpty()  # (nobody answers: the threads run without a board)
+    proc = RtDaemonProcess(sp2_daemon_binary(), os.ttyname(device), built.rig_path(), raw_base=tmp_path / "log.raw")
+    want = {"main": hub, "sig-watch": hub, "link-watch": hub, "serial-io": real_time, "rt-tick": real_time}
+    want |= {"raw-log": default, "raw-seal": default}
+    try:
+        until = time.monotonic() + 5.0
+        while (got := _priorities(proc.proc.pid)) != want and time.monotonic() < until:
+            time.sleep(0.02)  # (each thread asks for its class when it starts)
+        assert got == want, "31 for 37: in an application's shell no thread gets more; run this test through jobdesk"
+    finally:
+        proc.close()
+        os.close(board)
+        os.close(device)
