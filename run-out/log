@@ -1,0 +1,9 @@
+cut:45 rc=0
+cut:55 rc=0
+lock:300 rc=0
+cut:650 rc=1
+cut:750 rc=1
+cut:135 rc=0
+cut:260 rc=0
+cam:80 rc=0
+cam:115 rc=0

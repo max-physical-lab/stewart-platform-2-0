@@ -1,0 +1,15 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+{"ts": "2026-12-25T00:32:55.659+00:00", "level": "INFO", "event": "geometry", "logger": "__main__", "msg": "emulator geometry: CAD"}
+sp2-daemon rt-tick: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial-io: scheduling class SCHED_FIFO priority 80 + mlockall held
+sp2-daemon serial: 468 bytes held from before the open: in the raw log, not decoded
+the lamp read 0 with 1 asked last: sent again
+sp2-daemon ipc: client disconnected: it asked the daemon to shut down
+Traceback (most recent call last):
+  File "/home/user/stewart-platform-2-0/lab/sa.py", line 348, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/stewart-platform-2-0/lab/sa.py", line 317, in main
+    rx = rx[np.r_[True, np.diff(rx) > 6e-4]]
+         ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+IndexError: boolean index did not match indexed array along axis 0; size of axis is 0 but size of corresponding boolean axis is 1
