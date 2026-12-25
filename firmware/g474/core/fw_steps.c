@@ -104,7 +104,6 @@ static void cleared(fw_t *f, unsigned which, double until) {
             l->drive = DV_OFF;
         } else {
             f->unproven |= 1u << i; /* enabled again, by itself: it shows that it follows before the machine is on (fw_prove.c) */
-            fw_zero_here(f, i); /* resync: the lag it dropped shifted the coordinates (servo42d-model §5) */
             fw_f5(f, i, 0.0);
             l->drive = DV_ON;
         }
