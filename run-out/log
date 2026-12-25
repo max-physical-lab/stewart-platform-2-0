@@ -1,0 +1,34 @@
+
+> lint
+> uv run python tools/stages.py exec lint -- sh tools/lint.sh
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+lint: ruff ok (1 s)
+lint: ruff-format ok (1 s)
+lint: baseline ok (0 s)
+lint: complexity ok (8 s)
+lint: allowances ok (1 s)
+lint: test_weaken ok (0 s)
+lint: step-trailer ok (0 s)
+lint: suppression ok (2 s)
+lint: regen ok (2 s)
+lint: imports ok (1 s)
+lint: lizard ok (2 s)
+[lint] 1/1 sh tools/lint.sh  30s  out 271B  cpu 0s  writing  (idle 0s)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+strict: 0 of 185 listed paths unchanged since their pass, not checked
+strict: control/reference.py is listed but not strict-clean (21):
+  239: Type of "c" is partially unknown (reportUnknownVariableType)
+  239: Type of parameter "a" is unknown (reportUnknownLambdaType)
+  239: Type of parameter "b" is unknown (reportUnknownLambdaType)
+  239: Type of parameter "c" is unknown (reportUnknownLambdaType)
+  239: Type of parameter "d" is unknown (reportUnknownLambdaType)
+strict: 185 listed paths, 0 of 3 candidates checked (failed)
+lint: basedpyright FAILED (21 s)
+lint: vulture ok (6 s)
+lint: rules ok (28 s)
+lint: hub-imports ok (3 s)
+lint: real-imports ok (4 s)
+lint: failed: basedpyright (the later tiers did not run: fix these, run again)
+[lint] 1/1 sh tools/lint.sh: failed rc=1 in 56s  (01-sh-tools-lint-sh.log)
