@@ -1,0 +1,9 @@
+221ceca15 Throw-away: the park test on a clean main
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......                                                                   [100%]
+6 passed, 10 deselected in 0.94s
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+......                                                                   [100%]
+6 passed, 10 deselected in 0.86s
+16 passed in 36.51s
+336 passed in 151.64s (0:02:31)
