@@ -159,14 +159,6 @@
   "cc": 17,
   "stmts": 0
  },
- "space/box.py::certify_box": {
-  "cc": 31,
-  "stmts": 0
- },
- "space/boxrun.py::Pool.__call__": {
-  "cc": 27,
-  "stmts": 0
- },
  "space/calibrate.py::_Worker.__init__": {
   "cc": 16,
   "stmts": 0

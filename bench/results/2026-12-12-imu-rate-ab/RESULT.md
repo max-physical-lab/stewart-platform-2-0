@@ -1,6 +1,6 @@
 # IMU 串流速率 A/B（2026-12-12，REAL，六腿 Enable 持住、板靜止）
 
-每格一個 60 秒窗（前 5 秒穩定期不計），HEALTH 計數的每秒增量；`ab.py` 產生，原始列在 run*.jsonl，tape 在 felix `~/sp2-state/tapes/imuab-*`。
+每格一個 60 秒窗（前 5 秒穩定期不計），HEALTH 計數的每秒增量；`ab.py` 產生（`git show 48d638897:bench/results/2026-12-12-imu-rate-ab/ab.py`），原始列在 run*.jsonl，tape 在 felix `~/sp2-state/tapes/imuab-*`。
 hub 為 02d9be156（G474 韌體版本當時沒有記錄）；hub 把 `IMU_RATE_MAX` 暫時提到 1000（只在 felix 部署樹，已還原為 200）。felix load average 3.5–4.6（同時有別的 session 的 CPU 工作），量測期間 6 條腿 giveups = 0、misses = 0、無 fault。
 
 | 條件 | tx_refused/s | f5_deferred/s | skips/s（六腿和） | slips/s（六腿和） |
