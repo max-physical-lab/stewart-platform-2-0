@@ -767,3 +767,6 @@ ps-aF14r cmd cloud/ps-after ps-aF14r uv run python lab/fast.py main F14 200-259 
 ps-iso206e cmd cloud/ps-after ps-iso206e uv run python lab/isolate.py F10 206 tennis 16.0 20.5
 ps-iso216e cmd cloud/ps-after ps-iso216e uv run python lab/isolate.py F10 216 tennis 9.5 12.5
 fb2065red1 cmd cloud/fb-base2065 fb2065red1 export SP2_NO_JOBDESK="fb cloud"; sh tools/test-one.sh tests/test_applied.py
+er2071lint cmd end-rest er2071lint npm run lint
+er2071end cmd end-rest er2071end sh tools/test-one.sh tests/test_balance_ending.py
+er2071play cmd end-rest er2071play sh tools/test-one.sh tests/test_ballplay.py
