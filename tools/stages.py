@@ -71,7 +71,6 @@ PIPELINES = {
     "assets": [
         "npm run build",
         "npm run display",
-        "npm run servo",
         *SPACE,
         "npm run delivery",
     ],  # (was `npm run assets`)

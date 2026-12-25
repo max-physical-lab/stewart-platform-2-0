@@ -11,6 +11,7 @@ from pathlib import Path
 from core import paths
 from host.base.rate import HOST_HZ
 from hw.ball import BALLS
+from hw.servo import load
 from source import assetsfresh
 
 OUT = paths.ASSETS / "ball_lag.json"
@@ -19,8 +20,8 @@ PROTOCOL = {"f": 4.0, "amp": 3.0, "settle": 0.5, "cycles": 4, "seed": 0, "rate":
 
 
 def lag_terms() -> dict:
-    """What the fit depends on besides its input files: the protocol and each ball's physics (source/provenance.py TERMS)."""
-    return {"protocol": PROTOCOL, "balls": {name: asdict(BALLS[name]) for name in sorted(BALLS)}}
+    """What the fit depends on besides the built files: the protocol, each ball's physics and the drive's numbers (source/provenance.py TERMS)."""
+    return {"protocol": PROTOCOL, "balls": {name: asdict(BALLS[name]) for name in sorted(BALLS)}, "servo": load()[0]}
 
 
 def ball_lag(ball: str, path: Path | None = None) -> float:

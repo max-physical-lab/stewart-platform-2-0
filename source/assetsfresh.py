@@ -120,13 +120,7 @@ def delivery_check(path: Path | None = None) -> float:
     if not path.exists():
         raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.session.delivery`")
     js = json.loads(path.read_text())
-    now = provenance.terms_now("delivery.json", path.parent) or {}  # the judged directory's own servo, stewart and rig
-    if absent := [
-        k for k in now if k.startswith("absent ")
-    ]:  # its timing model reads a built file the judged directory lacks: not judged
-        raise RuntimeError(
-            f"{absent[0][len('absent ') :]} is absent, so {path.name}'s timing model cannot be judged: run `npm run assets`"
-        )
+    now = provenance.terms_now("delivery.json", path.parent)  # the judged directory's own stewart and rig
     if js["timing"] != json.loads(json.dumps(now)):
         raise RuntimeError(
             f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`"
@@ -136,7 +130,7 @@ def delivery_check(path: Path | None = None) -> float:
 
 def lag_check(path: Path | None = None) -> dict:
     """{ball: tau (s)} of the ball lag product (host/session/balllag.py); RuntimeError when it is missing, has no provenance record, or is
-    stale: its input files, or its terms (the fit's protocol, the ball set) changed since it was made (source/provenance.py)."""
+    stale: its input files, or its terms (the fit's protocol, the balls, the drive) changed since it was made (source/provenance.py)."""
     path = paths.ASSETS / "ball_lag.json" if path is None else Path(path)
     if not path.is_file():
         raise RuntimeError(f"no {path.parent.name}/{path.name}: run `npm run lag`")
@@ -203,7 +197,7 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
 
 
 def report(path: Path | None = None) -> list[str]:
-    """The provenance's stale lines (a term whose built input is absent reads stale, naming the file: source/provenance.py terms_now)."""
+    """The provenance's stale lines."""
     return provenance.stale_lines(provenance.report(path))
 
 

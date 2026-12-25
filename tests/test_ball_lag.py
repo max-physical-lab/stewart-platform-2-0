@@ -106,6 +106,10 @@ def test_the_judge_calls_the_product_stale_when_an_input_or_a_term_changes(tmp_p
     monkeypatch.setitem(balllag.PROTOCOL, "seed", 1)  # another fit protocol: the terms differ
     with pytest.raises(RuntimeError, match="ball_lag.json is stale"):
         assetsfresh.lag_check(out)
+    monkeypatch.undo()
+    monkeypatch.setattr(balllag, "load", lambda: ({"kp": 1.0}, {}))  # another drive
+    with pytest.raises(RuntimeError, match=r"ball_lag.json is stale \(term servo"):
+        assetsfresh.lag_check(out)
 
 
 def test_the_judge_refuses_a_product_without_a_record(tmp_path, monkeypatch):

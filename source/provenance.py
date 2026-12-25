@@ -275,7 +275,7 @@ def upgrade(path: Path | None = None) -> list[str]:
 TERMS = {  # product -> "module:function" giving its terms now: the module that owns them, imported where they are asked for
     "joint_limits.json": "space.terms:limits_terms",
     "delivery.json": "host.machine.timing:timing",
-    "ball_lag.json": "host.machine.balllag:lag_terms",  # the fit's protocol and ball set (host/session/balllag.py)
+    "ball_lag.json": "host.machine.balllag:lag_terms",  # the fit's protocol, balls and drive (host/session/balllag.py)
     "clearance.npz": "space.clearstamp:clearance_terms",  # the code its tables were made by (#216)
     "build": "twin.buildterms:build_terms",  # the build code's VERSION (#336)
     "model_display.glb": "twin.displayterms:display_terms",  # the display model's bound, bake version and simplifier (#488)
@@ -289,18 +289,14 @@ ASSET_TERMS = frozenset(
 
 def terms_now(product: str, assets: Path | None = None) -> dict[str, Any] | None:
     """The terms `product` depends on now (TERMS), or None when it has none. `assets`: the built assets directory a product's own inputs
-    are read from (ASSET_TERMS): a peer's copy is judged by its own files, not this checkout's. A term whose built input is missing
-    (a fresh clone) is absent, not an error: {"absent <file>": True}, which differs from any record, so the product reads stale (#167)."""
+    are read from (ASSET_TERMS): a peer's copy is judged by its own files, not this checkout's."""
     if product not in TERMS:
         return None
     mod, fn = TERMS[product].split(":")
     f = getattr(__import__(mod, fromlist=[fn]), fn)
-    try:
-        if product in ASSET_TERMS and assets is not None:
-            return f(Path(assets))
-        return f()
-    except FileNotFoundError as e:
-        return {f"absent {Path(e.filename or '?').name}": True}
+    if product in ASSET_TERMS and assets is not None:
+        return f(Path(assets))
+    return f()
 
 
 def report(path: Path | None = None) -> list[str]:
