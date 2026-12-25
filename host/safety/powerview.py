@@ -84,7 +84,7 @@ def view(
         tuple(st.drives),
         bool(st.clearable),
         int(machine.qok),
-        pose_lost=pose_lost,
+        pose_lost=host.lost,
         host_dead=failed,
         crank_speed=speed,
         unread=unread,
