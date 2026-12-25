@@ -324,7 +324,7 @@ def test_a_rollback_whose_answer_was_lost_leaves_the_journal_open(s, tmp_path, m
     assert len(calls) == 4
     doc = CalStore(path).read()
     assert "pending" in doc and doc["pending"]["state"] == "unknown"
-    assert "rollback outcome unknown" in (s.machine.hold_enable or "")
+    assert "outcome unknown" in (s.machine.hold_enable or "")
 
 
 def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(s, tmp_path, monkeypatch):

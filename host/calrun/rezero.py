@@ -245,13 +245,7 @@ def undo(
             store.abort(op_id, ACTOR, why, rolled_back=False, origin=rolling)
         return
     m = session.machine
-    try:
-        m.origin(floor0, origin=rolling)
-    except (
-        LinkError
-    ) as e:  # the rollback's answer was lost: the G474 may hold floor0 or the new frame; the journal stays open
-        _hold(m, store, op_id, f"rollback outcome unknown ({type(e).__name__}: {e})", ACTOR, origin)
-        return
+    m.origin(floor0, origin=rolling)
     session.calib = replace(session.calib, zero=base.zero)  # (the turns the G474 holds stay: its CRC is then ours)
     if not closed:
         store.abort(op_id, ACTOR, why, rolled_back=True, origin=rolling)
