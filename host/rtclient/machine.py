@@ -45,17 +45,21 @@ TELEM_STRIDE = 16
 _log = logging.getLogger(__name__)
 
 
+def silence_s(rate_hz: float) -> float:
+    """Link s without telemetry after which the daemon is silent: a frame leaves every TELEM_STRIDE ticks (20 ms at 800 Hz), and by the end of the
+    G474's host-silence budget past that (FW_USB_QUIET, 250 ms) the board holds against its host by itself."""
+    return TELEM_STRIDE / rate_hz + const("USB_QUIET")
+
+
 def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
     """Wall s open() waits for the daemon's first telemetry before it refuses (#1346 B3: no machine that reports nothing), derived per machine
-    kind (#1530). The first frame leaves after TELEM_STRIDE ticks of link time (20 ms at 800 Hz). On the real machine link time is the wall,
-    and a daemon that cannot run those ticks within the G474's host-silence budget (FW_USB_QUIET, 250 ms: past it the board holds against
-    its host) is not fit to drive, so the open refuses and the relink tries again. On the emulator link time is its clock file's, which is
+    kind (#1530). On the real machine link time is the wall, and a daemon that is silent (`silence_s`) is not fit to drive, so the open refuses
+    and the relink tries again. On the emulator link time is its clock file's, which is
     held while the emulator's world lags, up to HOLD_MAX (host/base/clock.py: a lag shorter than that is latency, not a loss), and runs at
     the clock's scale. Until 12-19 a flat 3 s, not derived; it refused one emulator open on a loaded oscar (job 34518)."""
-    stride = TELEM_STRIDE / rate_hz
     if clock.path is None:
-        return stride + const("USB_QUIET")
-    return stride / clock.k + HOLD_MAX
+        return silence_s(rate_hz)
+    return TELEM_STRIDE / rate_hz / clock.k + HOLD_MAX
 
 
 # s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, REPLY_TIMEOUT_S in
@@ -236,6 +240,7 @@ class RtMachine:
         # guards the turns-proven state's count and flag: an end and a proof's set are serialized (host/rules/zeros.py prove_turns_unless_ended)
         self.turns_lock = threading.Lock()
         self.rx = 0.0
+        self._heard: float | None = None  # when the daemon's last telemetry came (host s); None: none yet
         # `jumps` (#1507): the daemon's count of whole-turn relabels, in every board state, read from the same telemetry frame as the reads
         # (Telemetry.relabels), so the keeper (host/safety/lastpose.py), which samples the reads and then the count, never follows a
         # relabelled read its count has not reached. `_jumps_last`: the most it has read (under `_jumps_lock`: never back), for a call with no
@@ -287,7 +292,7 @@ class RtMachine:
         # a connection's HEALTH is its own: the last connection's is not this machine's state (host_silence)
         with self._health_lock:
             self._health_rx.clear()
-        self._link_off, self._link_unknown, self._untimed = None, False, 0
+        self._link_off, self._link_unknown, self._untimed, self._heard = None, False, 0, None
         self._rises.clear()
         try:
             self._proc = RtDaemonProcess(
@@ -392,16 +397,25 @@ class RtMachine:
             self._stops_heard += 1
             self._stops.notify_all()
 
+    @property
+    def silent(self) -> str | None:
+        """Why the daemon's last frame no longer tells how the machine is: no other has come for `silence_s` (#2003). None: they come, or one is there
+        that this host has yet to read (a host held up itself says nothing about the daemon)."""
+        limit = silence_s(self._rate_hz)
+        if (c := self._client) is None or self._heard is None or self.clock.now() - self._heard <= limit or c.unread():
+            return None
+        return f"sp2-daemon has said nothing for over {limit:.2g} s"
+
     def _snap(self) -> Telemetry | None:
-        return (
-            None
-            if (
-                (c := self._client) is None
-                or not c.connected
-                or (self._proc is not None and self._proc.poll() is not None)
-            )
-            else c.latest_telemetry()
-        )
+        """The daemon's last frame; None: no daemon. While it is silent the frame says of the board what one with the link down does: nothing."""
+        if (
+            (c := self._client) is None
+            or not c.connected
+            or (self._proc is not None and self._proc.poll() is not None)
+            or (s := c.latest_telemetry()) is None
+        ):
+            return None
+        return s if self.silent is None else s.unlinked()
 
     @property
     def client(self) -> RtClient | None:
@@ -418,7 +432,7 @@ class RtMachine:
         if (s := self._snap()) is None:
             return self.reader_failed or self._link_lost or "IPC disconnected"
         # a recorded loss outranks the snapshot: telemetry can trail the link_state report either way
-        return self._link_lost or (None if s.link_up else "link down")
+        return self._link_lost or (None if s.link_up else self.silent or "link down")
 
     @property
     def qok(self) -> int:
@@ -569,9 +583,9 @@ class RtMachine:
         )
 
     def _lost_fault(self) -> str:
-        """A lost link's fault (#1532): the daemon's reason, and the state the board last said while the link was up, when it said one."""
+        """A lost link's fault (#1532): the daemon's reason, or that it is silent, and the state the board last said while the link was up, when it said one."""
         said = f" (the G474 last said {self._last_said})" if self._last_said is not None else ""
-        return f"link lost: {self._link_lost or 'link down'}{said}"
+        return f"link lost: {self._link_lost or self.silent or 'link down'}{said}"
 
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
         try:
@@ -898,7 +912,7 @@ class RtMachine:
         return client
 
     def handle_telemetry(self, snap: Telemetry) -> None:
-        now = self.clock.arrival(snap.link_s)
+        self._heard = now = self.clock.arrival(snap.link_s)
         # A NaN stamp must not latch the offset: min(nan, x) keeps nan. Link-time stamps are NaN
         # while the daemon's clock file is unreadable (#1309).
         if math.isfinite(link := now - snap.link_s):
