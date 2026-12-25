@@ -1,0 +1,5 @@
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+ok   B: no gearbox hold on a one-phase leg (kernel): rc=1
+      FAILED tests/test_enable_proof_emu.py::test_a_leg_that_comes_up_with_one_phase_is_enabled_again_and_the_machine_is_on
+      FAILED tests/test_enable_proof_emu.py::test_a_leg_that_never_comes_up_right_ends_the_enable_in_a_fault_that_names_it
+LIVE E: a booted machine never makes the stroke again: rc=0
