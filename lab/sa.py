@@ -48,6 +48,7 @@ def spread(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case"), ap.add_argument("out"), ap.add_argument("--secs", type=float, default=10.0)
+    ap.add_argument("--every", type=float, default=0.0, help="the hub sends a target at most this often, link ms (a slow computer's hub makes far more passes a link second than the machine's)")
     a = ap.parse_args()
     kind, n, form = (a.case.split(":") + ["", ""])[:3]
     assert form in ("", "keep", "cut"), a.case
@@ -108,7 +109,7 @@ def main():
                 return armed.is_set() and t >= t0[0] and (t - t0[0]) % period < late
 
             send = client.send_pose_target
-            made = [math.nan]
+            made, gave, far = [math.nan], [-math.inf], []
 
             def judged(item):
                 """The ttl a target read now goes on with; None: refused."""
@@ -141,6 +142,9 @@ def main():
 
             def give(pose, ttl):
                 t = now()
+                if a.every and t - gave[0] < a.every / 1e3:
+                    return
+                gave[0] = t
                 item = (made[0] if math.isfinite(made[0]) else t, newest[0], list(pose), ttl)
                 asked.append((t - item[0]) * 1e3)
                 if kind == "cut" and window(t):
@@ -229,7 +233,8 @@ def main():
             out["board_before"] = str(board())
             t0[0] = now()
             armed.set()
-            await until(lambda: now() > t0[0] + 0.7, 60)  # (a delay that begins is a hole of its own length: not part of the case)
+            if not form and not (kind == "cut" and late >= 0.6):
+                await until(lambda: now() > t0[0] + 0.7, 60)  # (a delay that begins is a hole of its own length: not part of the case)
             events0 = len(link.log.events())
             exp0 = link.stats.get("stream_expiries")
             for x in (sent, lost, refused, ticks, pics, asked):
@@ -240,17 +245,20 @@ def main():
             def over():
                 if end_at[0] is None and s.host.mode is not mode:
                     end_at[0] = now() - l0
+                if s.host.mode is mode and mode.ball is not None:
+                    far.append(float(np.hypot(*(mode.ball[1] - mode._goal(now())))))
                 cam_state[(s.report()["camera"] or {}).get("state")] += 1
                 return end_at[0] is not None or now() > l0 + a.secs
 
             await until(over, 200)
             end = now()
+            out["ball_from_its_point_mm"] = spread(far)
             out["stream_expiries"] = [exp0, link.stats.get("stream_expiries")]
             await asyncio.sleep(0.3)
             out["ran_s"] = round(end_at[0] if end_at[0] is not None else now() - l0, 2)
             out["ended_by_itself"] = end_at[0] is not None
             out["link_per_wall"] = round((now() - l0) / (time.monotonic() - w0), 3)
-            out["clock_offset_ms"] = round((link._link_off or math.nan) * 1e3, 3)  # one clock file for both: the offset is all error
+            out["clock_offset_ms"] = None if link._link_off is None else round(link._link_off * 1e3, 3)  # one clock file for both: the offset is all error
             out["mode_after"], out["state_after"] = type(s.host.mode).__name__, s.status().state
             rows = link.log.events()[events0:]
             stop.set()
@@ -313,6 +321,10 @@ def main():
             tk = np.array([x[:2] for x in ticks], float)
             ok = np.isfinite(tk).all(1) & (tk[:, 0] <= out.pop("end"))
             t, age = tk[ok, 0], tk[ok, 1]
+            out["age_the_record_shows_ms"] = spread(age)
+            if not sent:
+                out["targets"] = {"written": 0, "refused_by_the_form": len(refused), "not_written": len(lost), "taken_by_a_tick": 0}
+                raise SystemExit
             rx = np.unique(np.round(t - age / 1e3, 4))
             rx = rx[np.r_[True, np.diff(rx) > 6e-4]]
             w = np.array(sent, float)
@@ -321,6 +333,8 @@ def main():
             i, rx = i[keep], rx[keep]
             took = np.unique(i)
             origin = (rx - w[i, 0]) * 1e3
+            gaps = np.diff(rx) * 1e3
+            out["between_targets_taken_ms"], out["targets_a_link_s"] = spread(gaps), round(len(took) / out["ran_s"], 1) if out["ran_s"] else None
             out["age_when_the_hub_sends_ms"] = spread(asked)
             q = np.degrees(np.array([x[3:9] for x in ticks], float)[ok])
             acc = (q[16:] - 2 * q[8:-8] + q[:-16]) / 0.01**2  # over 10 ms each side, 800 Hz ticks
@@ -332,10 +346,13 @@ def main():
             out["taken_over_50ms_old"] = int((origin > 50).sum())
             out["taken_over_law_old"] = int((origin > out["law_allows_ms"]).sum())
             out["age_from_worked_out_ms"] = spread(origin)
+            j = np.searchsorted(rx, t + 1e-4) - 1
+            out["age_from_worked_out_every_tick_ms"] = spread((t[j >= 0] - w[i, 0][j[j >= 0]]) * 1e3)
             out["age_from_picture_ms"] = spread((rx - w[i, 1]) * 1e3)
-            out["age_the_record_shows_ms"] = spread(age)
             out["stretches_over_50ms_shown"] = int(((age[1:] > 50) & (age[:-1] <= 50)).sum())
             out["pictures"] = {"to_the_filter": len(pics), "not_used": sum(not p[2] for p in pics), "age_at_the_filter_ms": spread([(p[1] - p[0]) * 1e3 for p in pics]), "age_of_used_ms": spread([(p[1] - p[0]) * 1e3 for p in pics if p[2]]), "age_of_not_used_ms": spread([(p[1] - p[0]) * 1e3 for p in pics if not p[2]])}
+    except SystemExit:
+        pass
     except BaseException as e:  # noqa: BLE001 a case that failed is a line too
         out["failed"] = f"{type(e).__name__}: {str(e)[:600]}"
         Path(a.out).write_text(json.dumps(out) + "\n")
