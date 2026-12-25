@@ -118,6 +118,7 @@ strict = [
     "core/owner.py",
     "core/proc.py",
     "core/rig.py",
+    "core/stateformat.py",
     "core/tol.py",
     "core/units.py",
     "evals/__init__.py",

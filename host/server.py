@@ -52,7 +52,7 @@ from host.rtclient import env as rtenv
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
 from host.contract import verbs
-from core import paths, threadqos
+from core import paths, stateformat, threadqos
 from .served import reallive
 from host.rules.opening import Opening
 from core.rig import rig_of
@@ -298,6 +298,7 @@ def main() -> None:
         result = preflight.check(spec, camera=opening.camera)  # (the camera spec the hub opens with)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)
+    stateformat.mark()  # before anything of this version is written there
     reallive.FATAL_EXIT = lifecycle.fatal_exit
     heap.enable()  # the heap is frozen at the first session's open (host/base/heap.py), never per session (#398)
     # a thread out of its pause gets the interpreter within 0.1 ms, not Python's 5: the one that sends a balance its targets shares it with a dozen (#2061)
