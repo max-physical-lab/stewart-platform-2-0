@@ -7,7 +7,6 @@ definition per number. Theta is a leg's crank angle (90 = vertical up, 0 = horiz
   PARK_POSE, PARK_TOL   the park pose, and how near it the encoders must say before `park` releases (host/served/realpark.py)
   FK_SEEDS, FK_STARTS   poses FK's Newton also starts from when pose 0 does not converge (the park pose's height among them)
   HOME_TOL              deg of theta a leg may sit from pose 0 and still be at home (the release check, the skip monitor's rest check)
-  EASE                  s: the ramp a pause or a resume takes to reach full rate
   MAP_SIGN, MAP_OFFSET, REST_DEG   the crank map (host/rules/rigmap.py) and the crank angle of pose 0
 """
 
@@ -44,7 +43,6 @@ def at_park(pose: Iterable[float]) -> bool:
 
 
 HOME_TOL = 0.5  # deg: at pose 0 to within this (the release check, the skip monitor's rest check); awaits its real-machine check
-EASE = 0.8  # s: chosen, not derived (the ramp time v_peak / a_max, with a_max from the servo fit, is not applied)
 
 # The crank map (the one definition, host/rules/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
 # (90 = vertical up). Even legs are mirrored (REST_DEG − θ), odd legs are not (θ − REST_DEG); the map is its own inverse per leg.

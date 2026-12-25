@@ -3,7 +3,6 @@ nothing moves. The verbs are the verb table's rows that need the machine on, so 
 
 import asyncio
 import json
-from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -16,9 +15,7 @@ from tests.waiting import Budget
 
 # the rows that need power on and move nothing by themselves
 MOVES_NOTHING = {
-    "script.pause": "holds the run where it stands",
     "target": "names the point of a running trial: with none there is nothing to drive",
-    "script.resume": "a case of its own below: it needs a paused run",
 }
 MARK = "SC9-unsafe"
 
@@ -109,25 +106,6 @@ def test_no_verb_moves_the_plate_in_an_unsafe_state(make_unsafe):
             await a.close()
 
     run(go(), 600)
-
-
-@pytest.mark.parametrize("make_unsafe", [doubt, hold_enable], ids=["zeros doubted", "enable held"])
-def test_a_paused_run_is_not_resumed_in_an_unsafe_state(make_unsafe):
-    async def go():
-        async with emu_server(booted=True) as (c, hub, live):
-            a, _ = await claimed_ws(c, hub)
-            await enable_on(a, live, 30)
-            await home_on(a, live)
-            await a.send_str(json.dumps(routine_cmd(params={"secs": 6.0, "taper": 1.0})))
-            await next_msg(a, "frame", timeout=90, mode="script")
-            await a.send_str(json.dumps({"type": "script", "action": "pause"}))
-            await until(lambda: not cast(Any, live.session.host.mode).progress.want, 60)
-            make_unsafe(live)
-            said = await answer(a, {"type": "script", "action": "resume"})
-            assert MARK in said, said
-            await a.close()
-
-    run(go(), 300)
 
 
 def test_no_verb_moves_the_plate_in_a_fault():

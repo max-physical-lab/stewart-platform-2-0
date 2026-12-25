@@ -126,35 +126,6 @@ def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeo
     return out
 
 
-STILL_S = 0.2  # host s without progress that say a script stands (a paused one slows down for rigdata.EASE, its progress moving all the while)
-
-
-def script_clock(c: Client, msg: dict, timeout: float) -> None:
-    """`script pause` or `script resume`, sent, then waited for within `timeout` s: until the script's progress stands still, or moves again. The
-    run itself is not waited for. TimeoutError when that does not come; a script that ends while it is being paused is a failure."""
-    c.command(msg)
-    stood: tuple[float, float] | None = None  # (its progress, the host time of the first frame that showed it)
-
-    def there(f: dict) -> bool:
-        nonlocal stood
-        script = f["host"]["script"]
-        if script is None:
-            return True
-        if stood is None:
-            stood = script["elapsed"], f["t"]
-        moved = script["elapsed"] != stood[0]
-        if msg["action"] == "resume":
-            return moved
-        if moved:
-            stood = script["elapsed"], f["t"]
-        return f["t"] - stood[1] >= STILL_S
-
-    if not c.wait_for(there, timeout):
-        raise TimeoutError(f"script {msg['action']}: the script did not {msg['action']} within {timeout:g} s")
-    if msg["action"] == "pause" and c.frame()["host"]["script"] is None:
-        raise Fail("failed", "the script ended before the pause held it")
-
-
 def timed_trial(msg: dict) -> bool:
     return msg["type"] == "mode" and msg.get("mode") == "balance" and ("secs" in msg or "test" in msg)
 
